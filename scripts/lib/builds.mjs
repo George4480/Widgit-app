@@ -30,6 +30,7 @@ const git = (args, cwd = ROOT) => execFileSync('git', args, { cwd, encoding: 'ut
  * stops the step in progress: a build, an install or a Playwright run is sent
  * SIGINT, which Playwright takes as its own Ctrl+C. The callers' cleanup then
  * runs: the servers stop and the temporary builds and worktree are removed.
+ * Then runMain ends the run with 130 (SIGINT) or 143 (SIGTERM).
  * One Ctrl+C can arrive twice, from the terminal and passed on by npm, so a
  * repeat within a second counts as the same one. A later one quits at once and
  * says how to remove what the run leaves behind.
@@ -44,10 +45,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
         if (stopSignal) {
             if (Date.now() - stoppedAt < 1000) return;
-            console.error(leftovers.size
-                ? `Quitting at once. To remove what this run leaves behind:\n${[...leftovers.values()].map((c) => `  ${c}`).join('\n')}`
-                : 'Quitting at once.');
-            process.exit(130);
+            console.error(`Quitting at once.${leftoverText()}`);
+            process.exit(exitCodeFor(signal));
         }
         stopSignal = signal;
         stoppedAt = Date.now();
@@ -56,9 +55,38 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     });
 }
 
+/** The exit code of a run stopped by this signal: 128 plus its number. */
+const exitCodeFor = (signal) => (signal === 'SIGTERM' ? 143 : 130);
+
+/** The commands that remove what the run leaves behind, if anything is left. */
+function leftoverText() {
+    return leftovers.size
+        ? ` To remove what this run leaves behind:\n${[...leftovers.values()].map((c) => `  ${c}`).join('\n')}`
+        : '';
+}
+
 /** Throws once a stop signal has been received. */
 function checkStopped() {
     if (stopSignal) throw new Error(`Stopped by ${stopSignal}.`);
+}
+
+/**
+ * Run a script's work, then end it as the scripts document. A stopped run,
+ * once cleaned up, ends with 130 (SIGINT) or 143 (SIGTERM) and one line, not a
+ * stack trace; any other failure ends with 3. So exit code 1 means only what a
+ * script makes it mean: a measure worse, or an export different.
+ */
+export async function runMain(work) {
+    try {
+        await work();
+    } catch (e) {
+        if (stopSignal) {
+            console.error(`Stopped by ${stopSignal}.${leftoverText()}`);
+            process.exit(exitCodeFor(stopSignal));
+        }
+        console.error(e);
+        process.exit(3);
+    }
 }
 
 /**
@@ -115,26 +143,34 @@ export function describeWorkingTree() {
     return `working tree (${git(['rev-parse', '--short', 'HEAD'])}${dirty ? ' + changes' : ''})`;
 }
 
-/** The test-mode build of this working tree, in a new temporary folder. */
+/**
+ * The test-mode build of this working tree, in a new temporary folder. Its
+ * label describes the tree as the build began.
+ */
 export async function buildWorkingTree() {
     const dist = newFolder('working-tree-');
-    const remove = () => removeFolder(dist);
+    const remove = async () => removeFolder(dist);
     try {
+        const label = describeWorkingTree();
         await viteBuild(ROOT, dist);
         checkHook(dist, 'The working tree');
+        return { label, dist, remove };
     } catch (e) {
-        remove();
+        await remove();
         throw e;
     }
-    return { label: describeWorkingTree(), dist, remove };
 }
 
 /**
  * A git ref's test-mode build, made in a new temporary worktree. Its
  * node_modules is this tree's when the lockfiles match, and its own `npm ci`
  * otherwise; either way it is built with that node_modules' Vite.
+ *
+ * With `keep`, the worktree is kept for inspection, whether the run ends well,
+ * fails (in the install or the build too) or is stopped: `remove` then says
+ * where it is instead of removing it.
  */
-export async function buildRef(ref) {
+export async function buildRef(ref, { keep = false } = {}) {
     const sha = git(['rev-parse', '--verify', `${ref}^{commit}`]);
     const dir = newFolder(`${sha.slice(0, 12)}-`);
     try {
@@ -143,8 +179,14 @@ export async function buildRef(ref) {
         removeFolder(dir);
         throw e;
     }
-    leftovers.set(dir, `git worktree remove --force ${dir}`);
-    const remove = () => removeWorktree(dir);
+    const removeCommand = `git worktree remove --force ${dir}`;
+    leftovers.set(dir, removeCommand);
+    const remove = keep
+        ? async () => {
+            leftovers.delete(dir);
+            console.log(`\nKept ${ref}'s worktree at ${dir}. To remove it: ${removeCommand}`);
+        }
+        : () => removeWorktree(dir);
     try {
         const lock = (d) => fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8');
         if (lock(dir) === lock(ROOT)) {
@@ -157,22 +199,31 @@ export async function buildRef(ref) {
         checkHook(dist, ref);
         return { label: `${ref} (${sha.slice(0, 7)})`, dist, worktree: dir, remove };
     } catch (e) {
-        remove();
+        await remove();
         throw e;
     }
 }
 
 /**
- * Remove a worktree made by buildRef. Git removes a linked node_modules as a
- * link: the folder it points to is left alone.
+ * Remove a worktree made by buildRef; resolves when git is done. Git removes a
+ * linked node_modules as a link: the folder it points to is left alone. Git
+ * runs in a process group of its own, so a second Ctrl+C at the terminal, which
+ * quits this run at once, doesn't stop it half-way through the removal.
  */
 export function removeWorktree(dir) {
-    try {
-        git(['worktree', 'remove', '--force', dir]);
-        leftovers.delete(dir);
-    } catch (e) {
-        console.warn(`Could not remove the worktree at ${dir}: ${e.message}`);
-    }
+    return new Promise((resolve) => {
+        const failed = (why) => {
+            console.warn(`Could not remove the worktree at ${dir} (${why}). To remove it: git worktree remove --force ${dir}`);
+            resolve();
+        };
+        const child = spawn('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT, detached: true, stdio: 'ignore' });
+        child.once('error', (e) => failed(e.message));
+        child.once('exit', (code, signal) => {
+            if (code !== 0) return failed(signal ? `git was stopped by ${signal}` : `git exited with code ${code}`);
+            leftovers.delete(dir);
+            resolve();
+        });
+    });
 }
 
 /**

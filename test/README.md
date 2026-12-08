@@ -507,13 +507,17 @@ so from Release 0 on.
 
 Every run makes its own builds and worktree, in new folders, and removes them
 when it ends, also after a failure or when it is stopped. Ctrl+C, or SIGINT or
-SIGTERM sent to the run, stops the step in progress, and the run then cleans
-up. A second Ctrl+C, more than a second after the first, quits at once and
-prints the commands that remove what the run leaves. Only a run killed
-outright (`kill -9`) leaves its folders behind, under `seesong-builds` in the
-system's temporary folder. No run reuses another's; `--keep-worktree` keeps the
-worktree for inspection. A run refuses a port that something already answers
-on, which it would otherwise measure in place of its own build.
+SIGTERM sent to the run, stops the step in progress; the run then cleans up
+and exits with 130 (SIGINT) or 143 (SIGTERM). A second Ctrl+C, more than a
+second after the first, quits at once and prints the commands that remove what
+the run leaves; a worktree already being removed is removed all the same. Only
+a run killed outright (`kill -9`) leaves its folders behind, under
+`seesong-builds` in the system's temporary folder. No run reuses another's;
+`--keep-worktree` keeps the worktree for inspection, also when the run fails
+or is stopped. A run refuses a port that something already answers on, which
+it would otherwise measure in place of its own build. Wrong options exit with
+2, and a run that fails (a build, a server or a Playwright run) with 3, so 1
+means only that a measure is worse.
 
 What is measured (`bench/bench.spec.ts`):
 
@@ -536,14 +540,15 @@ whole song.
 **Comparing.** `--compare <ref>` first makes one warm-up run, which isn't counted
 (`--warmup <n>`, 0 to 5), so the first run's cold caches count against neither
 build. It then runs the two builds alternately, three rounds each (`--rounds
-<n>`, 3 to 10), swapping the order every round. A measure fails only when all
-three of these hold (`scripts/lib/compare.mjs`, checked by
-`test/unit/bench-compare.test.ts`):
+<n>`, 3 to 10): the ref, then this tree, in every round, so neither build runs
+twice in a row. A measure fails only when all three of these hold
+(`scripts/lib/compare.mjs`, checked by `test/unit/bench-compare.test.ts`):
 
 - its median is more than 20% worse than the ref's. A draw p95 fails only
   beyond 50%. The frames a real-time recording captured, a share near 1 by
   design, fail when they drop by more than 0.02: a 20% limit would let them
-  lose one frame in five;
+  lose one frame in five. Where the ref's median is 0, any rise is more than
+  20% of it, so the next two conditions decide (the change column shows –);
 - it is worse by more than its noise floor (0.25 ms for a time, 2 MB for memory,
   0.02 for a ratio), so that a 20% swing in a very small number never fails on
   its own;
@@ -559,17 +564,33 @@ A median more than 20% worse would have failed unchanged code in 7 of the 20,
 each time on a draw p95, whose rounds varied by up to 2.8 times within one
 recording; the 50% limit for draw p95s alone removes those failures.
 
-The rank test is for what these recordings didn't contain. The order runs each
-build twice in a row, so a burst of other work can slow two of one build's
-rounds and move its median. In the same 20 splits, slowing two of one build's
-three rounds by 1.6 times or more fails unchanged code almost every time with
-the limits alone, and 21% to 25% of the time with the rank test, because the
-build's third round must also be worse than all of the ref's. The test costs
-power: a slowdown of 25%, 30% or 50% in every round of a measure other than a
-draw p95 is caught in 78%, 86% and 95% of the splits, against 88%, 97% and 100%
-with the limits alone, and a doubled draw p95 in 92%, against 99%. A failure, or
-a change near a limit, is worth confirming with more rounds (`--rounds 5` or
-more), which let a change show despite some overlap.
+The order and the rank test are for what these recordings didn't contain: a
+burst of other work on the machine, which slows every timing in the runs it
+spans. Simulated on the same 20 splits, with each build's rounds placed in its
+runs in every order, and a burst in every position that makes each timing in
+its runs 1.25, 1.6, 2 or 3 times as long, a comparison of unchanged code fails
+(any of its measures) as follows:
+
+| Burst | Limits and rank test | Limits alone |
+|---|---|---|
+| none | 0% | 0% |
+| over two runs | 0% | 40% to 60% |
+| over three runs | 2% to 7% | 40% to 50% |
+
+A burst over two runs slows one round of each build. The limits alone still
+fail, because the two medians move by different amounts, depending on which of
+its rounds the burst slows; the rank test doesn't. A longer burst can slow two
+rounds of one build, which then fails a measure only if its third round is also
+worse than all of the other build's. (Were the order swapped every round, a
+burst over two runs could slow two rounds of one build: 9% to 17% of such
+comparisons would fail even with the rank test.)
+
+The rank test costs power: a slowdown of 25%, 30% or 50% in every round of a
+measure where lower is better, other than a draw p95, is caught in 78%, 86%
+and 95% of the splits, against 88%, 97% and 100% with the limits alone, and a
+doubled draw p95 in 92%, against 99%. A failure, or a change near a limit, is
+worth confirming with more rounds (`--rounds 5` or more), which let a change
+show despite some overlap.
 
 Each run's numbers, and a summary, are written to `bench/results/` (git-ignored).
 
@@ -604,8 +625,9 @@ Builds `<ref>` and this tree as `npm run bench -- --compare` does, runs
 - the decoded audio (48 kHz, SHA-256) of the fast path's Full and Backing videos
   of `micro` and `long`.
 
-It lists the first differences and exits 1 if anything differs. Later releases
-use it to show that exports are unchanged.
+It lists the first differences and exits 1 if anything differs; its other exit
+codes, and `--keep-worktree`, are as for `npm run bench`. Later releases use it
+to show that exports are unchanged.
 
 ## Continuous integration
 

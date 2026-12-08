@@ -10,5 +10,7 @@ export interface Measure {
 export const THRESHOLD: number;
 export const ALPHA: number;
 export const MAX_ROUNDS: number;
+export function runOrder(rounds: number): { round: number; who: 'ref' | 'here' }[];
 export function pWorse(refRuns: number[], hereRuns: number[], better: 'lower' | 'higher'): number;
-export function judge(ref: Measure, here: Measure): { loss: number; change: number; p: number; regressed: boolean };
+export function judge(ref: Measure, here: Measure): { loss: number; change: number | null; p: number; regressed: boolean };
+export function changeText(result: { loss: number; change: number | null }): string;

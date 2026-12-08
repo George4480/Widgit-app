@@ -3,7 +3,7 @@
 // recordings of bench/baseline.json, so the noise is real.
 
 import { describe, expect, it } from 'vitest';
-import { judge, pWorse, THRESHOLD, type Measure } from '../../scripts/lib/compare.mjs';
+import { changeText, judge, pWorse, runOrder, THRESHOLD, type Measure } from '../../scripts/lib/compare.mjs';
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const ms = (runs: number[]): Measure => ({ value: median(runs), runs, better: 'lower', noise: 0.25 });
@@ -51,9 +51,14 @@ describe('bench --compare', () => {
     });
 
     it('counts a tie as half a worse pair', () => {
-        // Twice as slow in the median, but one round equals the ref's slowest.
+        // Twice as slow in the median, but one round equals the ref's slowest,
+        // so not every round is worse.
         expect(pWorse([1, 2, 3], [3, 4, 5], 'lower')).toBe(0.1);
         expect(judge(ms([1, 2, 3]), ms([3, 4, 5])).regressed).toBe(false);
+        // With three rounds a side, how a tie scores never changes p when the
+        // rounds share a value; with four it can. Here a tie scored as no worse
+        // pair would give 9/70, and as a whole worse pair 18/70.
+        expect(pWorse([1, 1, 2, 4], [2, 3, 3, 3], 'lower')).toBeCloseTo(15 / 70, 12);
     });
 
     it('lets more rounds show a change despite some overlap', () => {
@@ -73,12 +78,39 @@ describe('bench --compare', () => {
     it('does not fail a change of 20% or less, even in every round', () => {
         const ref = ms([25214.9, 22443.3, 21423.5]);
         expect(judge(ref, ms(ref.runs.map((v) => v * 1.19))).regressed).toBe(false);
+        // Exactly 20%: 1.68 - 1.4 comes out as 0.28, a hair above 0.2 * 1.4.
+        expect(1.68 - 1.4 > 0.2 * 1.4, 'the rounding this guards against').toBe(true);
+        expect(judge(ms([1.4, 1.4, 1.4]), ms([1.68, 1.68, 1.68])).regressed).toBe(false);
+        expect(judge(ms([1.4, 1.4, 1.4]), ms([1.69, 1.69, 1.69])).regressed).toBe(true);
     });
 
     it('does not fail a change within the noise floor', () => {
         // A 0.4 ms draw taking 0.6 ms in every round: 50% worse, but by less
         // than 0.25 ms.
         expect(judge(ms([0.4, 0.41, 0.39]), ms([0.6, 0.61, 0.59])).regressed).toBe(false);
+        // Exactly the noise floor: 0.54 - 0.29 comes out a hair above 0.25.
+        expect(0.54 - 0.29 > 0.25, 'the rounding this guards against').toBe(true);
+        expect(judge(ms([0.29, 0.29, 0.29]), ms([0.54, 0.54, 0.54])).regressed).toBe(false);
+        expect(judge(ms([0.29, 0.29, 0.29]), ms([0.55, 0.55, 0.55])).regressed).toBe(true);
+    });
+
+    it('judges a rise from a median of 0 by the noise floor and the rounds, and says so', () => {
+        // Any rise is more than 20% of 0, so a draw that took 0 ms and now
+        // takes 0.4 ms in every round fails; one that takes 0.2 ms doesn't.
+        const zero = ms([0, 0, 0]);
+        const risen = judge(zero, ms([0.4, 0.4, 0.5]));
+        expect(risen).toMatchObject({ regressed: true, change: null });
+        expect(changeText(risen)).toBe('– worse');
+        expect(judge(zero, ms([0.2, 0.2, 0.2])).regressed).toBe(false);
+        expect(judge(zero, zero)).toMatchObject({ regressed: false, change: 0 });
+    });
+
+    it('labels the change by its direction', () => {
+        const ref = ms([100, 100, 100]);
+        expect(changeText(judge(ref, ms([130, 130, 130])))).toBe('+30.0% worse');
+        expect(changeText(judge(ref, ms([90, 90, 90])))).toBe('-10.0% better');
+        expect(changeText(judge(ref, ref))).toBe('0.0% same');
+        expect(changeText(judge(share([0.9, 0.9, 0.9]), share([0.99, 0.99, 0.99])))).toBe('-10.0% better');
     });
 
     it('holds a draw p95 to 50%: unchanged code fails at 20%, but not at 50%', () => {
@@ -109,6 +141,14 @@ describe('bench --compare', () => {
         expect(medianOnly(ref, dropped), 'a 20% limit would let it pass').toBe(false);
         expect(judge(ref, dropped).regressed).toBe(true);
         expect(judge(ref, share([0.99, 0.989, 0.991])).regressed, 'a drop under 0.02').toBe(false);
+    });
+
+    it('runs the ref, then this tree, in every round', () => {
+        const order = runOrder(4);
+        expect(order.map((r) => `${r.who}${r.round}`)).toEqual(['ref1', 'here1', 'ref2', 'here2', 'ref3', 'here3', 'ref4', 'here4']);
+        // So any two runs in a row are one of each build: a burst of other work
+        // over two runs slows one round of each, never two of one.
+        for (let i = 1; i < order.length; i++) expect(order[i].who).not.toBe(order[i - 1].who);
     });
 
     it('never fails an improvement', () => {
