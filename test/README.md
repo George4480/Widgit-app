@@ -231,6 +231,51 @@ expected-fail test, and a fixed one only normal tests.
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 
+## Golden frames
+
+`test/e2e/golden.spec.ts` compares the pictures the preview and the exports draw
+with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (260 files, about 8 MB). Every frame is drawn
+through the test hook at a video-frame time (*i* / 30 s), after every picture has
+decoded and `document.fonts.ready` has resolved, at device pixel ratio 1. None is
+a screenshot of playback.
+
+| Set | Projects | Modes | Sizes |
+|---|---|---|---|
+| key moments | `basic`, `multipage-repeats`, `image-board` | all six | 640×360 |
+| key moments | `basic` | all six | 1280×720 |
+| mid-way through tile 3 | `basic` | all six | 1920×1080 |
+| reduced motion emulated | `basic` | conveyor, phrase line (the modes it affects today) | 640×360 |
+| each stage, at the first step each stage hides and at the end | `multipage-repeats` | conveyor, sheet | 640×360 |
+| key moments and quarter points | `round`, `canon` | conveyor (the other modes don't draw them) | 640×360, 1280×720 |
+
+Key moments: the intro, the first tile, mid-way through tile 3, one frame either
+side of the change to tile 4, mid-way through the last tile, and the video's last
+frame. The frame on which a tile change falls is left out: a tap is stored to the
+microsecond, so which side of it that frame lands on is chance.
+
+640×360 is the preview canvas (`frameAt`); 1280×720 and 1920×1080 are drawn
+through the app's own high-resolution begin and end functions, as an export
+draws (`frameAtSize`, `exportFrameAt`).
+
+**Comparison** (`support/golden.ts`):
+
+- by default, `toMatchSnapshot` with `maxDiffPixelRatio` 0.002, so up to about
+  460 pixels may differ at 640×360. That tolerance can't show two images are the
+  same;
+- `GOLDEN_EXACT=1`: every PNG must be byte for byte its golden file. Every
+  commit and acceptance criterion that claims identical output is checked this
+  way. The canvas PNG encoder is deterministic within one browser build, so
+  equal bytes mean equal pixels.
+
+Stability: `GOLDEN_EXACT=1 npm run test:e2e -- golden --repeat-each=3` passes.
+
+The goldens belong to the pinned browser build and the bundled fonts. Update
+them only in a commit marked [visual], or [fix] when the fix shows:
+
+```
+npm run test:e2e -- golden --update-snapshots=all
+```
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.

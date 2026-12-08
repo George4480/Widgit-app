@@ -1,0 +1,149 @@
+// Golden frames: the pictures the preview and the exports draw, pixel for pixel.
+//
+// Every frame is drawn through the test hook at a video-frame time (i / 30 s, the
+// times an export draws), after every picture has decoded and the fonts are
+// ready. Nothing here is a screenshot of playback.
+//   - 360 draws the preview canvas (640×360), as __importProbe.frameAt does;
+//   - 720 and 1080 draw at those export sizes through the app's own
+//     beginHiResRender/endHiResRender, as an export does.
+//
+// Comparison: see support/golden.ts. GOLDEN_EXACT=1 requires every PNG to be byte
+// for byte its golden file.
+//
+// Goldens change only in a commit marked [visual], or [fix] when the fix shows:
+//   npm run test:e2e -- golden --update-snapshots=all
+
+import type { Page, TestInfo } from '@playwright/test';
+import { hook, pngSize } from './support/app';
+import { compareGolden } from './support/golden';
+import { buildProject } from './support/project';
+import { expect, test } from './support/test';
+
+const FPS = 30;
+/** The progressive video's title card (PROGRESSIVE_TITLE_SEC). */
+const TITLE_SEC = 2.5;
+const MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
+type Mode = (typeof MODES)[number];
+
+interface Moment { name: string; t: number }
+
+interface Timeline {
+    /** Start and end of every step, in order. */
+    steps: { start: number; end: number }[];
+    /** A single export's length, as the export works it out. */
+    videoSec: number;
+}
+
+async function timeline(page: Page): Promise<Timeline> {
+    const steps = await hook(page, 'getTimings');
+    const levels = (await hook(page, 'getStages')).config.levelCount + 1;
+    // The progressive video is (levels) × (title card + one performance).
+    const total = await hook(page, 'progressiveDurationSec');
+    return { steps, videoSec: total / levels - TITLE_SEC };
+}
+
+/** The video frame nearest to t. */
+const frameOf = (t: number) => Math.round(t * FPS);
+const at = (name: string, frame: number): Moment => ({ name, t: frame / FPS });
+const midStep = (tl: Timeline, k: number) => frameOf((tl.steps[k].start + tl.steps[k].end) / 2);
+/** The video's last frame: an export draws ceil(length × 30) frames. */
+const lastFrame = (tl: Timeline) => Math.ceil(tl.videoSec * FPS - 1e-6) - 1;
+
+/**
+ * Intro, the first tile, mid-way through tile 3, one frame either side of the
+ * change to tile 4, mid-way through the last tile, and the video's last frame.
+ * The frame on which a change falls is left out: a tap is stored to the
+ * microsecond, so which side of it that frame lands is chance.
+ */
+function keyMoments(tl: Timeline): Moment[] {
+    const change = frameOf(tl.steps[3].start);
+    return [
+        at('intro', frameOf(tl.steps[0].start / 2)),
+        at('tile1', frameOf(tl.steps[0].start) + 1),
+        at('tile3', midStep(tl, 2)),
+        at('tile4-before', change - 1),
+        at('tile4-after', change + 1),
+        at('last', midStep(tl, tl.steps.length - 1)),
+        at('end', lastFrame(tl)),
+    ];
+}
+
+async function showMode(page: Page, mode: Mode): Promise<void> {
+    await page.locator(`.seg-group[data-style="displayMode"] button[data-value="${MODES.indexOf(mode)}"]`).click();
+    await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe(mode);
+}
+
+/** Frames of one project in the given modes, at one height. */
+async function shoot(
+    page: Page, testInfo: TestInfo, project: string, prefix: string, height: number,
+    modes: readonly Mode[], moments: Moment[],
+    draw: (t: number) => Promise<string> = (t) => hook(page, 'frameAtSize', t, height),
+): Promise<void> {
+    for (const mode of modes) {
+        await showMode(page, mode);
+        const hashes = new Set<string>();
+        for (const [i, m] of moments.entries()) {
+            const png = await draw(m.t);
+            if (i === 0) expect(await pngSize(page, png)).toEqual({ w: (height * 16) / 9, h: height });
+            hashes.add(compareGolden(testInfo, png, [project, `${prefix}-${mode}-${m.name}.png`]));
+        }
+        // A suite of blank or frozen frames would record blank goldens.
+        if (moments.length > 3) expect(hashes.size, `${project} ${mode}: distinct frames`).toBeGreaterThanOrEqual(3);
+    }
+}
+
+test.describe('golden frames', () => {
+    test.describe.configure({ timeout: 300_000 });
+
+    for (const project of ['basic', 'multipage-repeats', 'image-board']) {
+        test(`${project}: every mode, 640×360`, { tag: '@golden' }, async ({ page }, testInfo) => {
+            await buildProject(page, project);
+            const tl = await timeline(page);
+            await shoot(page, testInfo, project, '360', 360, MODES, keyMoments(tl));
+        });
+    }
+
+    test('basic: every mode, 1280×720', { tag: '@golden' }, async ({ page }, testInfo) => {
+        await buildProject(page, 'basic');
+        await shoot(page, testInfo, 'basic', '720', 720, MODES, keyMoments(await timeline(page)));
+    });
+
+    test('basic: every mode mid-way through tile 3, 1920×1080', { tag: '@golden' }, async ({ page }, testInfo) => {
+        await buildProject(page, 'basic');
+        const tl = await timeline(page);
+        await shoot(page, testInfo, 'basic', '1080', 1080, MODES, [at('tile3', midStep(tl, 2))]);
+    });
+
+    test('basic: reduced motion, 640×360', { tag: '@golden' }, async ({ page }, testInfo) => {
+        // Today only the conveyor's pop and hop dot and the phrase line's slide
+        // follow the computer's reduced-motion setting.
+        await buildProject(page, 'basic');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await shoot(page, testInfo, 'basic', 'reduced', 360, ['conveyor', 'phraseLine'], keyMoments(await timeline(page)));
+    });
+
+    test('multipage-repeats: every stage, conveyor and sheet', { tag: '@golden' }, async ({ page }, testInfo) => {
+        const spec = await buildProject(page, 'multipage-repeats');
+        const tl = await timeline(page);
+        // Mid-way through the first step each stage hides, then the last frame.
+        const firstHidden = Object.keys(spec.stages!.assign!).sort().map((k) => spec.stages!.assign![k][0]);
+        const moments = [...firstHidden.map((s) => at(`step${s}`, midStep(tl, s - 1))), at('end', lastFrame(tl))];
+        for (let stage = 0; stage <= spec.stages!.count; stage++) {
+            await shoot(page, testInfo, 'multipage-repeats', `stage${stage}`, 360, ['conveyor', 'sheet'], moments,
+                (t) => hook(page, 'exportFrameAt', 'stage', t, 360, { stage }));
+        }
+    });
+
+    for (const project of ['round', 'canon']) {
+        test(`${project}: conveyor, 640×360 and 1280×720`, { tag: '@golden' }, async ({ page }, testInfo) => {
+            // The other modes don't draw rounds or canons.
+            await buildProject(page, project);
+            const tl = await timeline(page);
+            // Quarter points catch the following voices and their count-ins.
+            const moments = [...keyMoments(tl), ...[1, 2, 3].map((q) => at(`q${q}`, frameOf((tl.videoSec * q) / 4)))];
+            for (const height of [360, 720]) {
+                await shoot(page, testInfo, project, String(height), height, ['conveyor'], moments);
+            }
+        });
+    }
+});
