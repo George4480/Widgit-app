@@ -427,6 +427,27 @@ Recorded as they are, not treated as defects:
 - Obsolete `gridConfig` keys are kept and saved again.
 - `sourceFiles` is written but never read.
 
+## Module harness
+
+`test/harness/index.html` is a page in the test-mode build that imports
+`src/detect.ts`, `src/scaffold.ts` and `src/render.ts` without the app, so their
+results can be checked on their own (`test/e2e/harness.spec.ts`):
+
+- `detectTiles` on every synthetic board page, at several sensitivity
+  thresholds, against the results recorded from today's code in
+  `test/expected/detect/`. At the default sensitivity every drawn frame is found,
+  empty ones included;
+- scaffold mask drawing (a golden image) and mask colours (`test/expected/masks.json`).
+  Recorded as it is: the mask-colour cache is keyed by the caller's key, so a
+  different picture asked for under the same key gets the first picture's colour;
+- the fast export path's codec choice (`test/expected/codecs.json`).
+
+Record these again only in a commit that intends to change them:
+
+```
+SEESONG_RECORD=1 npm run test:e2e -- harness
+```
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.
