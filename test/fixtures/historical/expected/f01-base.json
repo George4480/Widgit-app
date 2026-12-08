@@ -1,0 +1,76 @@
+{
+  "_fixture": "252ddca (\"Widget Machine\"): per-page sequences (page 1 repeats tile 2, page 2 is empty), no globalSequence, no timings, a custom picture on page 1 tile 3. Keys added later load as today's defaults.",
+  "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f01"},
+  "getOrder": {
+    "_note": "Known defect: see migration.spec.ts, 'f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it'. Not compared here: the order, the timings, getStages.steps and .tiles, and the saved globalSequence and timings."
+  },
+  "getPages": [
+    {
+      "width": 800,
+      "height": 1100,
+      "sequence": [0,1,2,1,3],
+      "tiles": [{"custom":false},{"custom":false},{"custom":true},{"custom":false}]
+    },
+    {"width":800,"height":1100,"sequence":[],"tiles":[{"custom":false},{"custom":false},{"custom":false}]}
+  ],
+  "getStyle": {
+    "backgroundColor": "#fdf6e3",
+    "activeScale": 1.2,
+    "nextCount": 3,
+    "nextScale": 0.6,
+    "nextOpacity": 0.5,
+    "spacing": 220,
+    "prevCount": 1,
+    "prevScale": 0.6,
+    "prevOpacity": 0.3,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "exportRes": "720",
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": false,
+      "levelCount": 3,
+      "levelModes": ["symbol","word","blank","blank","blank","blank"],
+      "wordBand": 0.3,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 0,
+      "exportMode": "single"
+    }
+  },
+  "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
+  "getCanon": {
+    "_note": "Recorded as it is: the file has no canonEntries, so the merge keeps the open page's value. The documented default is [2, 4, 6], but init() normalises it against an empty tile list to [1, 1, 1] (normalizeCanonEntries via syncStyleControls), and that is what loads.",
+    "enabled": false,
+    "voices": 2,
+    "entries": [1,1,1],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": -1,
+    "loopEnd": -1,
+    "loopRepeats": 0,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":0.05},
+  "save": {
+    "_about": "Saving the loaded file writes today's format.",
+    "app": "See Song",
+    "version": "0.1.0",
+    "currentView": "define-symbols-view",
+    "round": {"start":-1,"end":-1},
+    "gridConfig": {
+      "_note": "Recorded as it is: the four gridConfig keys removed in 9bcca6e are merged in and written back on every save.",
+      "rowBreakThreshold": 50,
+      "colBreakThreshold": 10,
+      "minSymbolWidth": 20,
+      "minSymbolHeight": 20,
+      "contentThreshold": 240
+    }
+  }
+}

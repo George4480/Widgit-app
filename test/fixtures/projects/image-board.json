@@ -1,0 +1,10 @@
+{
+  "description": "Three PNG pages (the image route), 26 tiles in reading order, full track only.",
+  "title": "Image board",
+  "mode": "karaoke",
+  "board": "image-3page",
+  "audio": { "full": "audio/song30-full-44k.wav" },
+  "song": "song30",
+  "order": ["1:1-9", "2:1-9", "3:1-8"],
+  "stages": { "enabled": false, "count": 3, "modes": ["symbol", "word", "blank"] }
+}

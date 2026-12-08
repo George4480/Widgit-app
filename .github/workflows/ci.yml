@@ -1,0 +1,141 @@
+# Lint, build and test every pull request and every push to main.
+#
+# The browser tests run Playwright 1.63.0's own Chromium headless shell with the
+# fonts committed under test/fonts, so golden frames match a local run
+# (test/README.md, "The test environment"). In one job, the browser tests take
+# about 11 minutes on a 4-core machine with CI's 2 workers. So they run in three
+# shards side by side, with the tests tagged @slow (the three-minute exports of
+# `long`) in a fourth job, to keep each job's browser tests under ten minutes.
+# Firefox and WebKit run a smoke subset in a job that doesn't block. Benchmarks
+# run only when started by hand.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: Also run the benchmarks (npm run bench)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, build and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Type check, then the repository checks: nothing tracked under
+      # test/private/, every pdf.js getDocument call hardened, and a tagged test
+      # for every characterisation row.
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:unit
+      - name: Dependency audit (a report; doesn't fail the build)
+        if: always()
+        continue-on-error: true
+        run: npm audit --omit=dev
+
+  chromium:
+    # Every browser test except @slow, in three shards that run side by side.
+    name: Chromium tests (shard ${{ matrix.shard }} of 3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright's Chromium headless shell
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e -- --grep-invert @slow --shard=${{ matrix.shard }}/3
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  slow:
+    name: Slow Chromium tests (@slow)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e -- --grep @slow
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-slow
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  other-browsers:
+    name: Firefox and WebKit smoke tests (non-blocking)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - run: npx playwright test --project firefox --project webkit --trace off
+        env:
+          SEESONG_BROWSERS: firefox,webkit
+
+  bench:
+    name: Benchmarks
+    if: github.event_name == 'workflow_dispatch' && inputs.bench
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: bench/results/
+          retention-days: 30

@@ -1,0 +1,61 @@
+{
+  "_fixture": "fb7b857: scaffold without levelModes or wordBand, so every stage loads as blank; removalLevel on steps; an armed stage (reset on load).",
+  "getView": {"view":"sync-view","mode":"karaoke","page":0,"title":"Fixture f07"},
+  "getOrder": {
+    "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":1}],
+    "count": 5
+  },
+  "getTimings": [
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""}
+  ],
+  "getStyle": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 200,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "exportRes": "720",
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": true,
+      "levelCount": 4,
+      "levelModes": ["blank","blank","blank","blank","blank","blank"],
+      "wordBand": 0.3,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 2,
+      "exportMode": "progressive"
+    },
+    "steps": [1,0,2,4,3],
+    "tiles": [1,0,2,4,3]
+  },
+  "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
+  "getCanon": {
+    "enabled": false,
+    "voices": 2,
+    "entries": [2,4,6],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": -1,
+    "loopEnd": -1,
+    "loopRepeats": 0,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":0}
+}

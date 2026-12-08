@@ -1,0 +1,19 @@
+{
+  "description": "A canon with per-voice phrases and a tail loop: three voices, entering on the leader's steps 5 and 9.",
+  "title": "Canon",
+  "mode": "karaoke",
+  "board": "a4p-4x4",
+  "audio": { "full": "audio/song30-full-44k.wav", "backing": "audio/song30-backing-44k.wav" },
+  "song": "song30",
+  "order": ["1:1-16"],
+  "stages": { "enabled": false, "count": 3, "modes": ["symbol", "word", "blank"] },
+  "canon": {
+    "voices": 3,
+    "entries": [5, 9],
+    "phrases": { "starts": [1, 3], "ends": [null, 12] },
+    "loop": { "from": 13, "to": 16, "repeats": 0 },
+    "unisonFinish": true,
+    "countdown": true,
+    "countInBeats": 4
+  }
+}

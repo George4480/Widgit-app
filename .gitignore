@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Tests
+dist-test
+test-results/
+playwright-report/
+blob-report/
+coverage/
+test/fixtures/out/
+# Real boards and songs for local runs only. Never commit anything from here.
+# No trailing slash, so a link named test/private is ignored as well as a folder.
+/test/private
+# Benchmark and frame-comparison output (npm run bench, npm run compare-frames)
+bench/results/

@@ -1,0 +1,125 @@
+{
+  "app": "Widget Machine",
+  "version": "0.1.0",
+  "date": "2026-07-07T10:00:00.000Z",
+  "songTitle": "Fixture f01",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "fixture-f01.pdf",
+    "imageNames": [],
+    "audioVocalName": "fixture-f01-full.wav",
+    "audioBackingName": "fixture-f01-backing.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#fdf6e3",
+    "activeScale": 1.2,
+    "nextCount": 3,
+    "nextScale": 0.6,
+    "nextOpacity": 0.5,
+    "spacing": 220,
+    "prevScale": 0.6,
+    "prevOpacity": 0.3
+  },
+  "gridConfig": {
+    "rowBreakThreshold": 50,
+    "colBreakThreshold": 10,
+    "minSymbolWidth": 20,
+    "minSymbolHeight": 20,
+    "contentThreshold": 240
+  },
+  "latencyOffset": 0.05,
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 800,
+      "height": 1100,
+      "symbols": [
+        {
+          "x": 50,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 50,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAEElEQVR4nGNgmNaBjmgrBADiQig5ZWe9sQAAAABJRU5ErkJggg=="
+        },
+        {
+          "x": 260,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": [
+        0,
+        1,
+        2,
+        1,
+        3
+      ]
+    },
+    {
+      "pageIndex": 1,
+      "width": 800,
+      "height": 1100,
+      "symbols": [
+        {
+          "x": 50,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 470,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": []
+    }
+  ]
+}

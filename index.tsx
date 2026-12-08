@@ -309,6 +309,30 @@ let dom = {} as any;
     phraseLines: () => computePhraseLines(),
 };
 
+// Test hooks (window.__seesongTest), only in a `--mode test` build. Every other
+// build replaces MODE with a constant, so this branch and the module it imports
+// are dropped from the bundle.
+let markTestReady = () => {};
+if (import.meta.env.MODE === 'test') {
+    const ready = new Promise<void>((resolve) => { markTestReady = resolve; });
+    import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
+        ready, appState, undoStack, redoStack,
+        resultCanvas: () => dom.result.canvas,
+        previewTime: () => dom.sync.audio.currentTime || 0,
+        drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
+        beginHiResRender, endHiResRender, exportSize,
+        exportBitrate: () => exportBitrate(false),
+        getRenderLevelOverride: () => scaffoldRenderLevelOverride,
+        setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
+        setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        ui: () => ({
+            syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
+            canonPickVoice, canonPhrasePicking, canonLoopPicking,
+            defineScale: defineScale(), exporting: renderAbort !== null,
+        }),
+    }));
+}
+
 // Allow hover-to-reveal affordances only on a device with NO touch at all.
 //
 // The obvious test, @media (hover: none), is not trustworthy: a phone set to
@@ -555,6 +579,7 @@ function init() {
     };
 
     setupEventListeners();
+    if (import.meta.env.MODE === 'test') markTestReady();
 }
 
 function setupEventListeners() {
@@ -2671,7 +2696,10 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
 async function processPdf(file: File) {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
+    // which a crafted PDF could use to run script here (CVE-2024-4367).
+    // scripts/check-repo.mjs fails any getDocument call without it.
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
     
     for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);

@@ -1,0 +1,600 @@
+# Tests
+
+```
+npm ci
+npm run lint        # type check, plus the repository checks in scripts/
+npm run build
+npm run test:unit   # Vitest: pure modules, in Node
+npm run test:e2e    # Playwright: the app in Chromium
+```
+
+## The test environment
+
+Golden frames and recorded audio hashes are only comparable when every machine
+runs the same browser, draws canvas text with the same fonts and decodes audio at
+the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in CI.
+
+- **Browser.** `@playwright/test` is pinned to exactly `1.63.0`, and the tests run
+  its headless Chromium shell, 153.0.8010.12. In CI,
+  `npx playwright install --with-deps --only-shell chromium` installs it. In the
+  Claude Code container, `playwright.config.ts` sets `CHROMIUM_HEADLESS_SHELL=playwright`,
+  which makes the preinstalled wrapper start the same build.
+- **Chromium switches.** The config passes `--font-render-hinting=none`,
+  `--disable-lcd-text`, `--force-color-profile=srgb` and `--disable-gpu`.
+- **Fonts.** `FONTCONFIG_FILE` points at `test/fonts/fonts.conf`, which offers only
+  the fonts in `test/fonts/`: Liberation Sans and Liberation Serif (SIL Open Font
+  License 1.1), and DejaVu Sans (Bitstream Vera and Arev licences) for the symbols Liberation
+  lacks. The canvas asks for `sans-serif` and `Georgia, serif`; they resolve to
+  Liberation Sans and Liberation Serif. Licences are beside the fonts.
+- **Audio.** An init script makes the app's default `AudioContext` run at 44.1 kHz.
+  Timing tests render through an `OfflineAudioContext` at an explicit rate.
+- **Network.** Every browser test fails if the page requests another origin. The
+  analytics script, which the app requests from its own origin, gets an empty
+  response.
+- **Build.** The browser tests run against a test-mode build (`npm run build:test`,
+  written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
+  Localhost is a secure context, which WebCodecs needs.
+- **Traces** are off. To debug a failure, run that test again with `--trace on`.
+- **Sharing a server.** Each run builds and serves its own test-mode build. To run
+  several suites at once against one build, start
+  `npm run build:test && npx vite preview --outDir dist-test --port 4173 --strictPort --host localhost`,
+  then run each with `SEESONG_E2E_REUSE=1` and its own `--output` folder inside
+  `test-results/` (for example `--output test-results/golden`), which is git-ignored.
+  `SEESONG_E2E_PORT` moves a run to another port.
+
+## Reference fixtures
+
+Everything the tests upload is synthetic and made by `test/fixtures/generate.mjs`,
+into the git-ignored `test/fixtures/out/`. It has its own small PDF, PNG and WAV
+writers (stored, uncompressed deflate; no jsPDF, canvas or compression library),
+so two runs give byte-identical files on any machine (`test/unit/fixtures.test.ts`),
+and app dependency upgrades never change a fixture. `npm run fixtures` regenerates
+them when the generator has changed; `pretest:unit`, `pretest:e2e`, the Vitest
+global setup and `playwright.config.ts` all do the same, so a plain test run never
+uses stale files.
+
+- **Boards:** bordered tiles, each a flat shape in a colour-blind-safe colour
+  above a common English word, none taken from a real songboard. PDFs use the
+  standard Helvetica font; some tiles carry a small embedded raster picture.
+  `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
+  `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
+  pictures) and `image-3page` (three PNG pages, the image route).
+- **Pictures:** `pictures/custom-1.png` and `custom-2.png`, for custom pictures.
+- **Songs:** mono 16-bit WAV. *full* = chords, a click on every beat and a short
+  sung note at each word onset, its pitch stepping through an 8-note pentatonic
+  cycle (neighbouring words differ; the pitch repeats every 8 words); *backing* =
+  the same without the notes. `song8`, `song30`, `song180` and a different song,
+  `other30`; variants of `song30` at 48 kHz, 350 ms late, drifting by +300 ppm
+  (what the full track plays at time T, the drifted backing plays at
+  T × (1 + 300e-6)), and with 12–20 s cut out; `song180` drifting too.
+- **`manifest.json`** lists every file's SHA-256, each board's tiles and words, and
+  each song's word onsets, which give the tap times.
+
+`test/e2e/fixtures.spec.ts` checks that pdf.js opens every board and the app's
+detector finds exactly its tiles. It finds empty frames too: that is today's
+behaviour, recorded as such.
+
+## Reference projects
+
+`test/fixtures/projects/*.json` describe eight projects; `buildProject(page, spec)`
+in `test/e2e/support/project.ts` builds one through the UI, as a teacher would:
+the file picker, Create, a custom picture in the Define view, clicks on the Order
+canvas, tap recording, the stage buttons, and the round and canon controls. It
+checks each step through the test hook and never writes app state directly.
+
+- Pages, tiles and steps count from 1: `"2:5"` is page 2, tile 5 in detected
+  reading order; `"1:1-9"` is tiles 1–9 of page 1; steps are positions in the
+  reading order.
+- **Exact taps.** Recording takes N + 2 presses for N steps (start, one per step,
+  and one to end the last). Before each press after the first, the song is paused
+  and its clock set so that the stored time (clock − 0.15 s at speed 1) is the
+  target. Step k starts at the song's k-th word onset; Chromium keeps media time
+  in whole microseconds, so stored times can be 1 µs off.
+- **Stages** are set explicitly in every spec (count and mask modes), so changing
+  the defaults for new projects never changes a reference project. Stage
+  assignments are per step, as the app makes them. The app has no control to
+  remove a stage, so a spec can't ask for fewer than a new project starts with.
+
+| Project | Board | Song | Steps | Covers |
+|---|---|---|---|---|
+| `basic` | `a4p-4x4` | `song30` | 16 | one page, each tile once |
+| `multipage-repeats` | `two-page` | `song30` | 23 | repeats, a custom picture, three stages with tiles assigned |
+| `image-board` | `image-3page` | `song30` | 26 | the image route; full track only |
+| `round` | `a4p-4x4` | `song30` | 16 | a round: three voices, a loop phrase, a count-in |
+| `canon` | `a4p-4x4` | `song30` | 16 | a canon with per-voice phrases, a tail loop and a unison finish |
+| `long` | `three-page-40` | `song180` | 60 | benchmarks and memory |
+| `micro` | `a4p-4x4` | `song8` | 4 | real-time and progressive exports |
+| `board-mode` | blank page | – | – | board mode: two uploaded pictures and an empty tile |
+
+## Characterisation checklist
+
+Each row is a feature area the app has today. Characterisation tests record what
+the app does now, through the real UI, so that a later release can't change it
+unnoticed. Every row's ID is a tag (`@C01`…), and `npm run lint` runs
+`scripts/check-tags.mjs`, which fails unless every row has at least one tagged
+test. It reads the test list with `playwright test --list`, so it needs no
+browser.
+
+| ID | Area | Tests |
+|---|---|---|
+| C01 | Karaoke and board modes | `characterisation/c01-modes.spec.ts` |
+| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
+| C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
+| C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
+| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts` |
+| C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
+| C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
+| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
+| C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
+| C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts` |
+| C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
+| C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
+| C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
+| C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
+
+Characterisation tests never assert a defective outcome: a defect is left out of
+them and recorded as an expected failure instead (see "Known defects").
+
+### Behaviours recorded as they are
+
+These look odd, or may change one day, but they are today's behaviour and are
+asserted as such. Changing one is an intentional change, made in a marked commit
+and listed in the changelog.
+
+- C01: after Start Project, the loading message keeps its last value ("Processed page 2 of 2").
+- C01: board mode's PDF and ZIP downloads have fixed names; unlike every other output, they don't use the project name.
+- C02: audio is sorted by plain substrings of its name, so "Instructions" counts as backing (it contains "inst") and "remix" as vocal (it contains "mix").
+- C02: the same picture chosen twice is listed twice, and one picture is counted as "1 images loaded".
+- C03: Fill on a page made from video frames removes every tile, because the page behind them is plain white.
+- C04: the sensitivity slider shows 246 ("Very High") while detection runs at 245: the HTML value is off the slider's step of 2.
+- C04: Fill drops a page's custom-picture tile, and the page keeps the height it grew to for that picture.
+- C06: every click appends, so a double-click on a tile adds it twice.
+- C06: Auto on a page that already has steps moves all its tiles to the end of the song, dropping its earlier steps and repeats.
+- C06: Finish with nothing ordered doesn't ask: it plays every tile of every page in page order, and the reading order itself stays empty.
+- C07: loop marking stays on after leaving the Order view, so the first tap on coming back marks a loop instead of adding a step.
+- C07: on the Result view's round strip, a tap on an earlier tile starts the phrase again from there; the Order view swaps the two instead.
+- C08: after Reset Recording, the hidden selection label still names the tile that was selected.
+- C09: switching stages on fills the reading order with every tile on the page, and switching them off leaves the order as it is.
+- C09: Clear all removes every stage assignment without asking, although Clear page and Reset Recording both ask first.
+- C10: in a gap between tiles, the conveyor draws no tile, and Follow the sheet goes back to the top of the page with no highlight.
+- C10: a round's entry gap is measured start to start, while its repeating phrase runs to the end tile's end, so the following voices are cut off at the song's end.
+- C10: a canon keeps an entry slot for each of voices 2–4, whatever the number of voices.
+- C11: untimed tiles match any time, so with nothing timed the preview shows the first tile all the way through.
+- C11: the preview goes back to 0 after an export, cancelled or not.
+- C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
+- C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or a canon's following voices + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer.
+- C11: a canon's leader doesn't count: when its ending loop runs on past the last following voice, the video stops 1.5 s after that voice and cuts the leader's loop short.
+- C12: saving again a project that was loaded without its files writes empty source-file names: Save writes the names of the files uploaded now, and nothing reads them back.
+- C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
+- C13: every Undo and Redo disarms the armed stage.
+- C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
+
+## Known defects
+
+Each defect below is recorded as an expected failure: a test that states the
+correct behaviour and fails today because of the defect. Playwright reports it
+as passing while it fails, and as failing once something fixes the defect, so a
+fix can't go unnoticed. The tests are in `test/e2e/known-defects/` (and, for
+loading, in `migration.spec.ts`); each carries `@known-defect`, its checklist row
+and its ID, and a `known-defect` annotation saying what happens today and where.
+
+A release fixes a defect only where it already changes that code. The fix is its
+own commit, marked [fix]; its expected-fail tests become normal tests in that
+commit, and the row's status changes from `open` to `fixed in <release>`.
+`scripts/check-tags.mjs` checks both directions: an open defect must have an
+expected-fail test, and a fixed one only normal tests.
+
+| ID | Status | Row | Defect | Tests |
+|---|---|---|---|---|
+| KD01 | open | C01 | Save stays disabled after a project is created, until the first undo snapshot; in board mode no action takes one, so a new board can't be saved. | `known-defects/upload-define.spec.ts`, `migration.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD02 | open | C02 | After the audio cards are swapped, the file lists still name the old files, so the × beside a name removes the other file. | `known-defects/upload-define.spec.ts` |
+| KD03 | open | C03 | The video capture misses tile changes: micro's video keeps no frame for its first and last steps. | `known-defects/upload-define.spec.ts` |
+| KD04 | open | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. | `known-defects/upload-define.spec.ts` |
+| KD05 | open | C03 | Apply and Use whole frames tick again every frame the teacher unticked. | `known-defects/upload-define.spec.ts` |
+| KD06 | open | C03 | After Create from a video, the Define view's sensitivity slider shows its old value, not the detection setting in use. | `known-defects/upload-define.spec.ts` |
+| KD07 | open | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
+| KD08 | open | C03 | The crop editor's sensitivity slider doesn't change which tiles are found: detection always uses a fixed margin. | `known-defects/upload-define.spec.ts` |
+| KD09 | open | C03 | Reconstruct recovers 2 of the 8 steps of a sheet-mode video. | `known-defects/upload-define.spec.ts` |
+| KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
+| KD11 | open | C05 | At desktop widths (1280 px), zoom doesn't enlarge the board on screen: a CSS rule holds the canvas at the container's width. | `known-defects/upload-define.spec.ts` |
+| KD12 | open | C05 | A press on stacked tiles selects the oldest tile, not the topmost one drawn. | `known-defects/upload-define.spec.ts` |
+| KD13 | open | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed. | `known-defects/order-sync-stages.spec.ts` |
+| KD14 | open | C06 | Pictures are cached by tile position: a replaced picture doesn't reach the video (except in sheet mode), the Order thumbnail or the mask colours, and a moved or resized tile keeps its old thumbnail. | `known-defects/order-sync-stages.spec.ts`, `known-defects/result-exports.spec.ts` |
+| KD15 | open | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
+| KD16 | open | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
+| KD17 | open | C07 | In the Sync view, the nav strip's loop marks aren't redrawn after a start-only mark or Clear. | `known-defects/order-sync-stages.spec.ts` |
+| KD18 | open | C08 | In the Sync view, Enter and Space reach the recording handler even when a confirmation, a button or a nav-strip tile has them: they start a recording that wipes the timings, or take a tap. | `known-defects/order-sync-stages.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD19 | open | C08 | A press after a finished recording starts a new one and clears every timing without asking. | `known-defects/order-sync-stages.spec.ts` |
+| KD20 | open | C08 | With every tile timed and tile 1 at 0 s, the record button says START RECORDING. | `known-defects/order-sync-stages.spec.ts` |
+| KD21 | open | C08 | Nudges and timeline drags can move a tile's start past its own end. | `known-defects/order-sync-stages.spec.ts` |
+| KD22 | open | C08 | A timeline drag can move a tile's start before the previous tile's start. | `known-defects/order-sync-stages.spec.ts` |
+| KD23 | open | C09 | Pressed stage, preview and mode buttons lose their highlight, although aria-pressed is right. | `known-defects/order-sync-stages.spec.ts` |
+| KD24 | open | C10 | The latency slider runs the wrong way: towards "Later", every picture appears earlier than its tap. | `known-defects/result-exports.spec.ts` |
+| KD25 | open | C10 | Undo restores the latency but leaves the slider and its read-out at the undone value. | `known-defects/result-exports.spec.ts` |
+| KD26 | open | C10 | Stage changes made on the Result view aren't announced to screen readers: the only live region is in the Sync view. | `known-defects/result-exports.spec.ts` |
+| KD27 | open | C10 | The warning that a mode can't show the round or canon is written into a section that mode hides, so it is never seen. | `known-defects/result-exports.spec.ts` |
+| KD28 | open | C10 | Tile cards change size with their pictures, and in rounds and canons the cards differ in size within a lane and spill into the lane above and off the frame. | `known-defects/result-exports.spec.ts` |
+| KD29 | open | C11 | Keys still reach the app during an export: Ctrl+Z undoes into the video being drawn, and Enter starts another render. | `known-defects/result-exports.spec.ts` |
+| KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
+| KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
+| KD32 | open | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
+| KD33 | open | C12 | An undecodable custom picture hangs the load. | `migration.spec.ts` |
+| KD34 | open | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
+| KD35 | open | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
+| KD36 | open | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `known-defects/project-undo-settings.spec.ts` |
+| KD37 | open | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `known-defects/project-undo-settings.spec.ts` |
+| KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
+| KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
+| KD40 | open | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. | `known-defects/project-undo-settings.spec.ts` |
+| KD41 | open | C13 | One drag of the word-strip slider takes a snapshot for every movement, so it can push the whole history out. | `known-defects/project-undo-settings.spec.ts` |
+| KD42 | open | C13 | Undo during a recording resets the recording, but the song keeps playing. | `known-defects/project-undo-settings.spec.ts` |
+| KD43 | open | C14 | The stepper doesn't tell screen readers which step is the current one (no aria-current). | `known-defects/project-undo-settings.spec.ts` |
+| KD44 | open | C15 | The Motion button calms only the page's CSS: the canvas (beat pulse) and the app's scripted smooth scrolling ignore it. | `known-defects/project-undo-settings.spec.ts` |
+| KD45 | open | C15 | The Motion setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
+| KD46 | open | C15 | The Motion button doesn't report its state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
+| KD47 | open | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
+| KD48 | open | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
+| KD49 | open | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
+| KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
+| KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
+| KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
+| KD53 | open | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
+
+## Golden frames
+
+`test/e2e/golden.spec.ts` compares the pictures the preview and the exports draw
+with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (267 files, about 8 MB). Every frame is drawn
+through the test hook at a video-frame time (*i* / 30 s), after every picture has
+decoded and `document.fonts.ready` has resolved, at device pixel ratio 1. None is
+a screenshot of playback.
+
+| Set | Projects | Modes | Sizes |
+|---|---|---|---|
+| key moments | `basic`, `multipage-repeats`, `image-board` | all six | 640×360 |
+| key moments | `basic` | all six | 1280×720 |
+| mid-way through tile 3 | `basic` | all six | 1920×1080 |
+| key moments, beat pulse on | `basic` | conveyor (its pop and hop dot) | 640×360 |
+| key moments, beat pulse on, reduced motion emulated | `basic` | conveyor, phrase line (the modes it affects today) | 640×360 |
+| each stage, at the first step each stage hides and at the end | `multipage-repeats` | conveyor, sheet | 640×360 |
+| key moments and quarter points | `round`, `canon` | conveyor (the other modes don't draw them) | 640×360, 1280×720 |
+
+Key moments: half a second before the first tile (mid-way through the intro
+fades), the first tile, mid-way through tile 3, one frame either side of the
+change to tile 4, mid-way through the last tile, and the video's last frame. The
+frame on which a tile change falls is left out, the quarter points' included: a
+tap is stored to the microsecond, so which side of it that frame lands on is
+chance. The beat pulse is off by default, so only its own sets draw the pop and
+the hop dot; the reduced-motion set must differ from them one frame into tile 1.
+
+640×360 frames are drawn on the preview canvas with `frameAtSize(t, 360)`, as
+`__importProbe.frameAt` draws, and the per-stage set with
+`exportFrameAt('stage', t, 360, { stage })`. 1280×720 and 1920×1080 frames are
+drawn with `frameAtSize`, through the app's own high-resolution begin and end
+functions, as an export draws.
+
+**Comparison** (`support/golden.ts`):
+
+- by default, `toMatchSnapshot` with `threshold` 0.02 and `maxDiffPixelRatio`
+  0.002. A pixel counts as different only when its colour moves by more than
+  about 5 levels of grey (pixelmatch's distance; Playwright's default threshold,
+  0.2, would allow about 52, so a lighter background or a fainter tile would
+  pass), and pixels taken for anti-aliasing aren't counted. Up to 0.2% of pixels
+  (about 460 at 640×360) may differ by more than that. This absorbs small
+  rendering differences between machines; it can't show two images are the
+  same;
+- `GOLDEN_EXACT=1`: every PNG must be byte for byte its golden file. Every
+  commit and acceptance criterion that claims identical output is checked this
+  way. The canvas PNG encoder is deterministic within one browser build, so
+  equal bytes mean equal pixels.
+
+Stability: `GOLDEN_EXACT=1 npm run test:e2e -- golden --repeat-each=3` passes.
+
+The goldens belong to the pinned browser build and the bundled fonts. Update
+them only in a commit marked [visual], or [fix] when the fix shows:
+
+```
+npm run test:e2e -- golden --update-snapshots=all
+```
+
+## PDF hardening
+
+pdf.js 3.11.174, the locked version, compiles some font outlines with `eval`
+unless told not to, so opening a crafted PDF could run script in the app's page
+(CVE-2024-4367, fixed in pdf.js 4.2.67). The app opens boards with
+`isEvalSupported: false`, the published workaround for 3.x.
+
+`scripts/lib/pdf-eval-check.mjs`, run by `npm run lint` through
+`scripts/check-repo.mjs`, checks every use of the name `getDocument` in app
+code, tests and scripts, including files not yet committed:
+
+- A call must be direct, `getDocument({ ... })`. Its one argument must be an
+  object literal whose last top-level `isEvalSupported` is exactly `false`,
+  with no spread after it that could turn it back on.
+- A binding that keeps the name (`{ getDocument }`) is allowed, and each call
+  made through it is checked. So is `typeof`.
+- Any other use is reported, because the options passed through it can't be
+  seen: an alias, a rename, `.call` or `.bind`, an optional call, or the name
+  in a string (`lib['getDocument']`).
+
+It reads code only, skipping comments, strings and regex literals
+(`test/unit/pdf-eval-check.test.ts`). A name built at run time is beyond any
+check of this kind.
+
+Every golden frame is identical before and after the fix
+(`GOLDEN_EXACT=1`), which shows that boards render as before.
+
+## Exports
+
+`test/e2e/export.spec.ts` makes each video through its own button and reads the
+file back: `support/webm.ts` parses the WebM, and `support/exports.ts` decodes it
+in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
+48 kHz for audio).
+
+- **Fast path (WebCodecs), every reference project, Full and Backing at
+  1280×720:**
+  - a VP9 track of 1280×720, and an Opus track; a Backing video with no backing
+    file has no audio track (a silent video of the Full length);
+  - `ceil(length × 30)` frames ±1, where length is the longer of the song and
+    the last tile's end + 1.5 s, or a canon's following voices;
+  - first and last frames not blank, and the frame mid-way through tile 3 at
+    least 30 dB PSNR against what `exportFrameAt` draws there (the video is
+    lossy, so never identity);
+  - picture and sound in step (criterion 0.7). The muxer starts both tracks at
+    0 whatever times it is given, so the blocks' times can't show this. The
+    frames one either side of the change to tile 4 must each be nearer, by
+    more than 3 dB, to what `exportFrameAt` draws there (tile 3, then tile 4)
+    than to the other; and the audio must sit on its source file to within
+    5 ms, at a clear peak in the correlation of their 1 ms loudness (above
+    0.8, and at least 0.15 above any lag 2 ms or more away). Measured here on
+    every track: +1 ms, 0.88–0.90 at the peak, at most 0.63 elsewhere. The
+    audio is as long as the video ±1 frame;
+  - the decoded audio against `test/expected/pcm.json` (below).
+
+  `long` runs only in the `@slow` CI job.
+- **Real-time path (MediaRecorder), `micro`'s Full video:** the video's length
+  ±200 ms, and the audio start within two frames. It is timed by the live audio
+  clock, so its frames are never compared.
+- **Progressive video (always real time), `micro`:**
+  `(stages + 1) × (2.5 s + song)` ±200 ms, with the song's length worked out
+  from the fixtures, and the audio start within two frames.
+- **Stage videos (fast path), `micro`:** one stage as one file, with the stage's
+  masking checked against `exportFrameAt` and its audio against micro's Full
+  entry in `pcm.json`; every stage as a zip, with the file names inside it.
+
+Recorded as they are on the real-time path, not treated as defects:
+
+- MediaRecorder starts its audio track after the first video frame: here 13–14 ms
+  for `micro`'s single video and 28–45 ms for its progressive video, over five
+  runs each. So on the real-time path the audio start is checked to two frames
+  (67 ms), not one. Criterion 0.7's one-frame limit is checked on the fast path,
+  as above.
+- The audio track ends when the song's audio ends; the video runs on to the last
+  tile's end + 1.5 s.
+
+**Recorded audio.** `test/expected/pcm.json` holds, for each project's Full and
+Backing export, the decoded audio's sample rate, channels, length, SHA-256 and a
+loudness envelope (RMS per 100 ms window); `null` means no audio track. By
+default a run compares the channels, length (±1 ms) and envelope (±0.01 in every
+window) of the audio decoded at 48 kHz; the recorded rate is the decoder's, so
+it isn't compared. With `GOLDEN_EXACT=1` it also compares the SHA-256, as pixel
+identity is: the hashes are deterministic on one machine (checked over repeated
+runs), but Opus encoding and decoding may differ in the last bits between CPUs.
+Record again only in a commit marked [audio]:
+
+```
+SEESONG_RECORD=1 npm run test:e2e -- export
+```
+
+**Decoding colour.** The fast path writes full-range BT.709 VP9 and says so in
+both the container (`Colour`: matrix 1, transfer 13, primaries 1, range 2) and
+the bitstream. Chromium's `VideoDecoder` ignores both unless `colorSpace` is
+passed to `configure()`, and then treats the frames as limited range (about
+28 dB against the drawn frame). The decoder is configured from the container's
+`Colour` element, which gives about 46 dB. This is a property of the decoder,
+not of the app's files.
+
+## Save formats and migration
+
+`test/e2e/migration.spec.ts` checks that every format the app has ever saved still
+loads, and that saving loses nothing.
+
+- **Historical files** (`test/fixtures/historical/`). Fifteen hand-built,
+  synthetic files for the thirteen loader branches (`f06` and `f11` have two
+  variants each), each mirroring the save code of the commits named in its
+  expected file, plus four malformed files. Each loads in a fresh page, and
+  the state read through the test hook must equal `expected/<name>.json`, on the
+  keys that file lists; some also save again and compare the file written.
+
+  | Fixture | Mirrors | Exercises |
+  |---|---|---|
+  | `f01-base` | 252ddca | "Widget Machine"; per-page `sequence` with a repeat and an empty page; a custom picture |
+  | `f02-all-empty` | 252ddca | every page sequence empty, so every tile plays in page order |
+  | `f03-global` | 3d001ab, fd75962, 1d47268 | `globalSequence`, round fields, `sheetMode: true` |
+  | `f04-round-marks` | e65b008, 92b8d9e, 88050ce | "See Song"; `round {start, end}`; count-in fields |
+  | `f05-canon-legacy` | 02798e7 | `roundCanon` and `roundEntries`, which load as a 3-voice round; old keys kept |
+  | `f06-canon`, `f06-canon-upload-view` | 86fc836, 0ff2f14 | canon fields; a resumable and a non-resumable `currentView` |
+  | `f07-stages-early` | fb7b857 | stages without `levelModes`; `removalLevel` |
+  | `f08-grid-reduced` | 9bcca6e, 061e725, 3656b0f | `gridConfig` with one key; `canonStarts`, `canonEnds`; `exportRes` |
+  | `f09-timings` | 870fc3c, 169bcaf | `timings`; a canon loop |
+  | `f10-level-modes` | f5a336e, 5a63419 | `levelModes`, `wordBand`, `durationFill`, `activeCard`, `beatPulse` |
+  | `f11-presentation`, `f11-presentation-unknown` | b9b42ed | `presentationMode`, and an unknown value that falls back |
+  | `f12-phrases-inferred` | before 57a4e1e | no `canonPhrasesEnabled`; phrases on because `canonStarts` is set |
+  | `f13-current` | 5ee6c68 | today's format, every field set |
+  | `m1-no-pages` … `m4-wrong-app` | – | malformed files (below) |
+
+- **Malformed files.** `m4-wrong-app` is rejected with the existing message.
+  `m1`–`m3`, loading `f01-base` after `f13-current` in one page, and `f01-base`
+  losing its unordered page 2 are known defects, recorded as expected failures
+  (see "Known defects").
+- **Round trips.** Each reference project is built, saved, loaded in a fresh page
+  (with its board and audio uploaded first, as the app expects) and saved again.
+  The loaded state must equal the built one (the loader shows page 1), and the two
+  files must be equal apart from `date` and `scaffold.selectedAssignmentLevel`,
+  which the loader resets. Tap times may differ by 2 µs: Chromium keeps media
+  time in whole microseconds.
+- **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
+  round trip saves is committed, with the state it loads as, and every committed
+  file must keep loading as recorded. Today that is format 0.1.0, for every
+  reference project except `board-mode`, whose Save stays disabled (a known
+  defect). A release that changes the format adds its files in its last commit:
+
+  ```
+  SEESONG_WRITE_FORMATS=1 npm run test:e2e -- migration
+  ```
+
+Recorded as they are, not treated as defects:
+
+- A fresh page's `canonEntries` default is `[1, 1, 1]`.
+- 02798e7's 4-voice canon loads as a 3-voice round: 86fc836, which split the
+  round and the canon 25 minutes later, gives older files the new fields'
+  defaults, so the canon's own entry points are ignored.
+- Obsolete `gridConfig` keys are kept and saved again.
+- `sourceFiles` is written but never read.
+
+## Module harness
+
+`test/harness/index.html` is a page in the test-mode build that imports
+`src/detect.ts`, `src/scaffold.ts` and `src/render.ts` without the app, so their
+results can be checked on their own (`test/e2e/harness.spec.ts`):
+
+- `detectTiles` on every synthetic board page, at several sensitivity
+  thresholds, against the results recorded from today's code in
+  `test/expected/detect/`. At the default sensitivity every drawn frame is found,
+  empty ones included;
+- scaffold mask drawing (a golden image) and mask colours (`test/expected/masks.json`).
+  The masks are drawn in a dark blue, not the picture's own mask colour: that is
+  white, like the picture's background, and would hide their corners, edges and
+  insets. Recorded as it is: the mask-colour cache is keyed by the caller's key,
+  so a different picture asked for under the same key gets the first picture's
+  colour. That is the cause of KD14, so the commit that fixes KD14 updates this
+  check too;
+- the fast export path's codec choice (`test/expected/codecs.json`).
+
+Record these again only in a commit that intends to change them:
+
+```
+SEESONG_RECORD=1 npm run test:e2e -- harness --update-snapshots=all
+```
+
+## Benchmarks
+
+```
+npm run bench                       # measure this working tree once
+npm run bench -- --compare <ref>    # <ref> against this tree; fails if a median is >20% worse
+npm run bench -- --baseline         # write bench/baseline.json (3 runs, medians)
+```
+
+Not part of `npm test`. `scripts/bench.mjs` makes a test-mode build of this tree
+(and, with `--compare`, of `<ref>` in a temporary git worktree, sharing
+`node_modules` when the lockfiles match), serves each with `vite preview` on its
+own port (4175 and 4176), and runs `bench/bench.spec.ts` with
+`playwright.bench.config.ts`: one worker, the same browser build, fonts and
+audio rate as the tests. A ref can be compared only if it has the test hook,
+so from Release 0 on.
+
+What is measured (`bench/bench.spec.ts`):
+
+| Measure | Project | How |
+|---|---|---|
+| `fast-export-720p`, `fast-export-1080p` | `long` | the fast export's own loop (`renderFast`) over 60 s: drawing, video frames and VP9 encoding, without audio or a download |
+| `realtime-export-wall-per-video-sec` | `basic` | a real-time (MediaRecorder) Full export: wall time ÷ video length |
+| `realtime-frames-captured` | `basic` | video frames in that file ÷ the frames a 30 fps video of that length has |
+| `progressive-export-wall-per-video-sec` | `micro` | the progressive video: wall time ÷ video length |
+| `draw-360p-<mode>-median` / `-p95`, `draw-1080p-…` | `long` | drawing one preview frame (then reading one pixel back), at 120 times through the song, in each of the six modes |
+| `heap-after-build` | `long` | used JS heap after garbage collection, once the project is built |
+| `heap-peak-1080p-export` | `long` | the highest used JS heap during the 1080p export, sampled every 200 ms |
+| `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
+| `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
+
+Deviations from the plan's list: the real-time path is measured on `basic` (a
+30 s song), not a 20 s clip, because a real-time export always records the
+whole song.
+
+**Comparing.** `--compare <ref>` runs the two builds alternately, three rounds
+each, swapping the order every round, and compares the medians. A measure fails
+when it is more than 20% worse *and* worse by more than its noise floor (0.25 ms
+for a time, 2 MB for memory, 0.02 for a ratio), so that a 20% swing in a very
+small number never fails a comparison on its own. Each run's numbers, and a
+summary, are written to `bench/results/` (git-ignored).
+
+**The baseline.** `bench/baseline.json` holds Release 0's medians, each with
+every round's value, round 1's counts and sizes (`details`), and a description
+of the machine they were measured on (CPU, cores, memory, browser version,
+default `AudioContext` rate, device pixel ratio, software rendering). It is a
+record, not a gate: later releases' limits are checked with `--compare` on one
+machine. Absolute limits in later releases (1b.7, 3a.6, 4.5) apply to that
+machine; elsewhere they are scaled by the ratio of the Release 0 build's results
+on the two machines.
+
+**Private runs.** With `SEESONG_PRIVATE=1`, specs come from
+`test/private/projects/`, `SEESONG_BENCH_PROJECT=<name>` measures that project in
+place of `long`, `basic` and `micro`, and every result is written under
+`test/private/bench/`. A private run never writes `bench/baseline.json`.
+
+## Comparing exports
+
+```
+npm run compare-frames -- <ref>
+```
+
+Builds `<ref>` and this tree as `npm run bench -- --compare` does, runs
+`bench/compare-frames.spec.ts` against each, and compares:
+
+- the RGBA pixels (SHA-256) of every frame `exportFrameAt` draws at 1280×720 for
+  `micro`'s single video, each stage video and the progressive video, and of one
+  frame a second of `long`'s single video;
+- the decoded audio (48 kHz, SHA-256) of the fast path's Full and Backing videos
+  of `micro` and `long`.
+
+It lists the first differences and exits 1 if anything differs. Later releases
+use it to show that exports are unchanged.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`,
+on Node 22:
+
+- **Lint, build and unit tests:** `npm ci`, `npm run lint` (the type check and
+  every repository check), `npm run build` and `npm run test:unit`.
+  `npm audit --omit=dev` runs as a report that doesn't fail the build.
+- **Chromium tests, in three shards:** the Playwright headless shell
+  (`npx playwright install --with-deps --only-shell chromium`), then every
+  browser test except those tagged `@slow`, split three ways (`--shard=1/3` to
+  `3/3`) and run side by side. In one job they take about 11 minutes on a 4-core
+  machine with CI's 2 workers. Each shard uploads its report and results if
+  anything fails.
+- **Slow Chromium tests:** the tests tagged `@slow` (`long`'s three-minute
+  exports), in a job of their own alongside the shards.
+- **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
+  that doesn't block.
+- **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
+  ticked); the results are uploaded. CI machines are not the bench machine, so
+  these numbers are for comparison within one run only.
+
+Every step also runs locally through the npm scripts.
+
+## Private runs
+
+`test/private/` is for checking real boards and songs locally. It is git-ignored,
+as a folder or as a link to one, and `npm run lint` fails if any file in it is
+tracked. `npm run test:private` uses `playwright.private.config.ts`. It builds
+every spec in `test/private/projects/` through the UI (`projects.spec.ts`) and
+round-trips it through save and load (`migration.spec.ts`, whose tests of the
+synthetic historical files run too). The other suites use the fixed synthetic
+projects, so they aren't run.
+
+Every path a private run can write to is inside `test/private/`: results,
+snapshots and the report. Run it without `--output`. With `SEESONG_PRIVATE=1`,
+each test stops before it opens a page if its output or snapshot folder is
+anywhere else (`test/e2e/support/test.ts`). `npm run dev` listens on every
+network interface, so `vite.config.ts` stops it serving anything under
+`test/private/` (`server.fs.deny`); test runs use `vite preview`, which serves
+only the build. Nothing from a private run goes into a commit, a pull request or
+a PR description.
+
+In a private run, specs come from `test/private/projects/`, and file names in them
+are read from `test/private/` first. A private spec names its board files with
+`boardFiles` and gives its tap times with `taps` (N + 1 times for N steps), since a
+real song has no generated onsets.

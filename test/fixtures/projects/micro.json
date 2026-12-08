@@ -1,0 +1,15 @@
+{
+  "description": "8 seconds and 4 tiles, three stages: for the real-time and progressive export tests.",
+  "title": "Micro",
+  "mode": "karaoke",
+  "board": "a4p-4x4",
+  "audio": { "full": "audio/song8-full-44k.wav", "backing": "audio/song8-backing-44k.wav" },
+  "song": "song8",
+  "order": ["1:1-4"],
+  "stages": {
+    "enabled": true,
+    "count": 3,
+    "modes": ["symbol", "word", "blank"],
+    "assign": { "1": [2], "2": [3], "3": [4] }
+  }
+}

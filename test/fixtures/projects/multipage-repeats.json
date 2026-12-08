@@ -1,0 +1,18 @@
+{
+  "description": "Two pages, repeated tiles, one custom picture, and three stages with tiles assigned to each.",
+  "title": "Multipage repeats",
+  "mode": "karaoke",
+  "board": "two-page",
+  "audio": { "full": "audio/song30-full-44k.wav", "backing": "audio/song30-backing-44k.wav" },
+  "song": "song30",
+  "order": ["1:1-9", "1:1-2", "2:1-9", "2:1", "2:5", "1:3"],
+  "customPictures": [
+    { "tile": "1:3", "file": "pictures/custom-1.png" }
+  ],
+  "stages": {
+    "enabled": true,
+    "count": 3,
+    "modes": ["symbol", "word", "blank"],
+    "assign": { "1": [2, 14], "2": [5, 18], "3": [8, 13, 20, 23] }
+  }
+}

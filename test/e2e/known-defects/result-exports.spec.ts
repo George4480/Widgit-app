@@ -1,0 +1,575 @@
+// Known defects in rows 10 and 11: the Result view and the exports. Each test is
+// expected to fail: it runs the real steps, then asserts last what a fix must
+// achieve. The steps before that are covered by normal tests in
+// characterisation/c10-result.spec.ts and c11-exports-ui.spec.ts. A release's
+// [fix] commit turns a test here into a normal test.
+
+import { deflateSync } from 'node:zlib';
+import type { Page } from '@playwright/test';
+import { test, expect } from '../support/test';
+import { captureDownload, hook, undoInfo } from '../support/app';
+import { analyseVideo } from '../support/exports';
+import { buildProject } from '../support/project';
+import {
+    backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
+    openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
+    syncReady, tapTiles, timedProject, timings,
+} from '../characterisation/c06-09-helpers';
+import {
+    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, frame, pixelAt, rgb,
+    renderUnderWay, resultReady, segButton, setMode, toResult, VOICE_COLOURS, type DrawnRect, type PresentationMode,
+} from '../characterisation/c10-11-helpers';
+
+const fmt = (n: number) => n.toFixed(1);
+
+/**
+ * Wait until every render the page started has finished: each video encoder made
+ * (counted by encoderProbe) is closed, a file has arrived for each, and no
+ * export is running.
+ */
+async function rendersSettled(page: Page, downloads: unknown[]): Promise<void> {
+    await expect.poll(async () => {
+        const c = await encoderCounts(page);
+        return c.videoEncoders > 0 && c.videoClosed === c.videoEncoders && downloads.length >= c.videoEncoders
+            && !(await hook(page, 'getUi')).exporting;
+    }, { timeout: 45_000 }).toBe(true);
+}
+
+// ---- Row 11: exports -----------------------------------------------------
+
+test.fail('Ctrl+Z during an export leaves the project as it was', {
+    tag: ['@known-defect', '@KD29', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The rendering overlay stops the mouse but not the keyboard: the export button keeps the focus and the global keydown handler (index.tsx 1133-1184) still runs, so Ctrl+Z undoes (historyUndo, index.tsx 8211) while the video is being drawn; here the undone snapshot has no tiles, so the rest of the video is drawn without them. beginRenderUI (index.tsx 7017) neither moves the focus nor blocks keys. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    await hook(page, 'forceExportPath', 'fast');
+    const before = { undoDepth: (await undoInfo(page)).depth, timings: await timings(page) };
+    await page.locator('#download-full-mix').click();
+    await renderUnderWay(page, 5);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#rendering-overlay')).toBeHidden({ timeout: 30_000 });
+    expect({ undoDepth: (await undoInfo(page)).depth, timings: await timings(page) }, 'the project after Ctrl+Z during the export')
+        .toEqual(before);
+});
+
+test.fail('Enter during an export does not start another render', {
+    tag: ['@known-defect', '@KD29', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The export button keeps the keyboard focus under the rendering overlay, so Enter clicks it again and confirmExport starts a second renderVideo (index.tsx 980, 7096) while the first runs: nothing checks whether an export is already running (renderAbort, index.tsx 7016). Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await page.addInitScript(encoderProbe());
+    await timedProject(page);
+    await toResult(page);
+    await hook(page, 'forceExportPath', 'fast');
+    const downloads = collectDownloads(page);
+    await page.locator('#download-full-mix').click();
+    await renderUnderWay(page, 5);
+    await page.keyboard.press('Enter');
+    await rendersSettled(page, downloads);
+    expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
+});
+
+test.fail('a second export started during the first cannot start, or both files come out right', {
+    tag: ['@known-defect', '@KD30', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Two renders share the result canvas. When the first ends, runRenderBatch\'s finally (index.tsx 7149-7156) calls endHiResRender (index.tsx 6106) and hides the overlay, so the second goes on drawing 640 x 360 frames into its 1280 x 720 video (about 34 dB against what it should draw), with no overlay and no working Cancel. The second starts from the keyboard (Tab to Backing, Enter), which the overlay does not block. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(encoderProbe());
+    await timedProject(page);
+    await toResult(page);
+    await hook(page, 'forceExportPath', 'fast');
+    const downloads = collectDownloads(page);
+    await page.locator('#download-full-mix').click();
+    // Half way, so that much of the second video is drawn after the first ends.
+    await renderUnderWay(page, 50);
+    // The mouse can't reach Backing under the overlay; the keyboard can.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await rendersSettled(page, downloads);
+    const renders = (await encoderCounts(page)).videoEncoders;
+
+    // What every frame of either video should be.
+    const FRAMES = [30, 120, 200, 254];
+    const expected = [];
+    for (const f of FRAMES) expected.push({ frame: f, png: await hook(page, 'exportFrameAt', 'single', f / 30, 720) });
+    const wrong: string[] = [];
+    for (const file of downloads) {
+        const a = await analyseVideo(page, file.buffer, expected);
+        a.psnr.forEach((p, i) => { if (p < 40) wrong.push(`${file.name} frame ${FRAMES[i]}: ${p.toFixed(1)} dB`); });
+    }
+    expect(renders === 1 ? [] : wrong, `frames of ${renders} videos unlike what the export draws (PSNR under 40 dB)`).toEqual([]);
+});
+
+test.fail('a video\'s file name tags the stage that was previewed when its export started', {
+    tag: ['@known-defect', '@KD31', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'renderVideo works out the stage tag for the name only after the render (index.tsx 7114-7116), and the stage buttons still work during an export from the keyboard, so choosing another stage while a video renders names it after the new stage (and the frames after the change draw that stage too). Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await buildProject(page, 'micro');
+    await resultReady(page);
+    const STAGES = '#scaffold-result-preview-buttons';
+    await previewButton(page, 'Stage 1', STAGES).click();
+    expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
+    await hook(page, 'forceExportPath', 'fast');
+    const file = await captureDownload(page, async () => {
+        await page.locator('#download-full-mix').click();
+        await renderUnderWay(page, 5);
+        await previewButton(page, 'Stage 2', STAGES).focus();
+        await page.keyboard.press('Enter');
+    });
+    expect(file.name).toBe('Micro_stage1_full.webm');
+});
+
+// ---- Row 10: the Result view ---------------------------------------------
+
+test.fail('towards "Later" on the latency slider, a tile\'s picture appears later than its tap', {
+    tag: ['@known-defect', '@KD24', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'drawPreviewFrame adds the offset to the time it draws (index.tsx 6120: time = rawTime + latencyOffset), so the slider\'s "Later" end (+1 s, index.html 2401-2406) shows every picture earlier than its tap, and "Earlier" later. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    // In Spotlight a tile's frame is the same all through its window.
+    await setMode(page, 'spotlight');
+    const tile1 = await frame(page, 1.75);
+    const tile2 = await frame(page, 3.25);
+    await page.locator('#latency-slider').fill('500');
+    expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
+    const shown: Record<string, string> = {};
+    for (const t of [2.05, 2.95, 3.05]) {
+        const f = await frame(page, t);
+        shown[t.toFixed(2)] = f === tile1 ? 'tile 1' : f === tile2 ? 'tile 2' : 'neither';
+    }
+    expect(shown, 'tile 2 is tapped at 2.5 s; the slider is 0.5 s towards Later')
+        .toEqual({ '2.05': 'tile 1', '2.95': 'tile 1', '3.05': 'tile 2' });
+});
+
+test.fail('after Undo restores the latency, the slider shows it', {
+    tag: ['@known-defect', '@KD25', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Undo restores latencyOffset from the snapshot (applyHistorySnapshot, index.tsx 8241) but leaves #latency-slider and #latency-val as they were, so the slider shows a value the video no longer uses. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    const slider = page.locator('#latency-slider');
+    const stagesOn = page.locator('#scaffold-result-enabled');
+    // The slider takes no undo step itself: the stages switch takes the snapshots.
+    await slider.fill('250');
+    await stagesOn.check();
+    await slider.fill('500');
+    await stagesOn.uncheck();
+    expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(async () => (await hook(page, 'getTiming')).latencyOffset).toBe(0.25);
+    expect([await slider.inputValue(), await page.locator('#latency-val').textContent()], 'slider and read-out')
+        .toEqual(['250', '0.25']);
+});
+
+test.fail('a stage chosen on the Result view is announced in a polite live region there', {
+    tag: ['@known-defect', '@KD26', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Previewing a stage (setScaffoldPreviewLevel, index.tsx 4460) announces nothing, and the stage-look buttons announce through announceScaffold (index.tsx 4300) into #scaffold-status, which is in the Sync view, so nothing is read out on the Result view. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    await page.locator('#scaffold-result-enabled').check();
+    await previewButton(page, 'Stage 1', '#scaffold-result-preview-buttons').click();
+    expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
+    const live = page.locator('#result-view').locator('[aria-live="polite"], [role="status"]').filter({ hasText: /stage 1/i });
+    await expect(live.first(), 'a visible polite live region in the Result view that names stage 1').toBeVisible({ timeout: 2_000 });
+});
+
+test.fail('with a round on, a presentation mode that cannot show it says so where the round is set up', {
+    tag: ['@known-defect', '@KD27', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'In any mode but Conveyor, updateRoundCanonStatus (index.tsx 5859) writes a warning into #round-status (and #canon-status) that the round or canon will not be shown (roundCanonModeWarning, index.tsx 5853), but the Round and Canon sections carry data-hide-in-sheet (index.html 2572, 2622) and are hidden in every mode but Conveyor (index.html 1709), so the warning is never seen. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    await page.locator('#style-round-enabled').check();
+    await setMode(page, 'spotlight');
+    const status = page.locator('#round-status');
+    await expect(status).toContainText('The Spotlight presentation plays a single voice');
+    await expect(status, 'the warning').toBeVisible({ timeout: 2_000 });
+});
+
+test.fail('a picture replaced in the Define view reaches the conveyor video', {
+    tag: ['@known-defect', '@KD14', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'After a tile\'s picture is replaced in the Define view, the conveyor (and every mode but Follow the sheet) still draws the old picture: finishOrderingSymbols (index.tsx 4113) keeps the flat tiles when they still match the order, so their pictures (buildFlatSymbolFor, index.tsx 4020) are never rebuilt. Follow the sheet draws the page\'s own custom pictures (index.tsx 6674) and shows the new one. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await page.locator('#back-to-order-from-sync').click();
+    await orderReady(page);
+    await backToDefine(page);
+    await replacePicture(page, 0, 'pictures/custom-1.png');
+    await openOrder(page);
+    await finishOrder(page);
+    expect(await timings(page), 'the timings survive').toEqual(SONG8_TIMINGS);
+    await toResult(page);
+    const pink = async (t: number) => (await colourBox(page, await frame(page, t), CUSTOM1_PINK, 12))?.count ?? 0;
+    await setMode(page, 'sheet');
+    expect(await pink(1.75), 'pink pixels in Follow the sheet on tile 1').toBeGreaterThan(1000);
+    await setMode(page, 'conveyor');
+    expect(await pink(1.75), 'pink pixels in the conveyor on tile 1').toBeGreaterThan(1000);
+});
+
+test.fail('after a picture is replaced, its masked card takes the new picture\'s colour', {
+    tag: ['@known-defect', '@KD14', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'tileMaskColor (src/scaffold.ts 63) returns the colour cached under tileSourceKey (index.tsx 4059: page and box), which only a project load clears (index.tsx 7967), so after a picture is replaced its mask keeps the old picture\'s colour. Today the flat tile also keeps the old picture (\'a picture replaced in the Define view reaches the conveyor video\'), so this test passes only once both are fixed. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    const BLUE = [40, 90, 200];
+    await timedProject(page);
+    await stagesSwitch(page).check();
+    await levelButton(page, 3).click();
+    await navItems(page).nth(0).click();
+    const stages = await hook(page, 'getStages');
+    expect({ tiles: stages.tiles, stage3: stages.config.levelModes[2] }).toEqual({ tiles: [3, 0, 0, 0], stage3: 'blank' });
+    await toResult(page);
+    // Tile 1 (1-2.5 s) at stage 3. The first draw caches its mask colour.
+    const stage3 = () => hook(page, 'exportFrameAt', 'stage', 1.75, 360, { stage: 3 });
+    await stage3();
+
+    await page.locator('#back-to-sync-from-result').click();
+    await syncReady(page);
+    await page.locator('#back-to-order-from-sync').click();
+    await orderReady(page);
+    await backToDefine(page);
+    // One solid colour, so every point the mask colour is sampled from is BLUE.
+    await uploadPicture(page, 0, solidPng(120, 120, BLUE, BLUE));
+    await openOrder(page);
+    await finishOrder(page);
+    expect({ timings: await timings(page), stages: await stagesOf(page) }, 'the timings and stages survive')
+        .toEqual({ timings: SONG8_TIMINGS, stages: [3, 0, 0, 0] });
+    await toResult(page);
+    // The conveyor centres the highlighted tile at 39% of the width (CONVEYOR_ANCHOR) and half the height.
+    const centre = async () => pixelAt(page, await stage3(), Math.round(640 * 0.39), 180);
+    await expect.poll(async () => colourDistance(await centre(), BLUE), {
+        message: 'the centre of tile 1\'s masked card against the new picture\'s colour', timeout: 2_000,
+    }).toBeLessThanOrEqual(6);
+});
+
+// ---- Row 10: a custom picture's shape --------------------------------------
+
+/** CRC-32, as PNG chunks carry it. */
+function crc32(bytes: Buffer): number {
+    let c = ~0;
+    for (const b of bytes) {
+        c ^= b;
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+}
+
+/** An RGB PNG filled with one colour inside a 1 px border of another. */
+function solidPng(w: number, h: number, fill: number[], border: number[]): Buffer {
+    const row = 1 + w * 3; // filter byte 0 (none), then the row's pixels
+    const raw = Buffer.alloc(row * h);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+            raw.set(edge ? border : fill, y * row + 1 + x * 3);
+        }
+    }
+    const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(data.length);
+        const crc = Buffer.alloc(4);
+        crc.writeUInt32BE(crc32(body));
+        return Buffer.concat([length, body, crc]);
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(w, 0);
+    header.writeUInt32BE(h, 4);
+    header[8] = 8; // bits per channel
+    header[9] = 2; // RGB
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
+/** As replacePicture, with a picture made in the test. */
+async function uploadPicture(page: Page, tile: number, png: Buffer): Promise<void> {
+    const upload = page.locator('#btn-upload-symbol');
+    if (!(await upload.isVisible())) {
+        await page.locator('#define-symbols-view summary').filter({ hasText: 'Add your own image as a tile' }).click();
+    }
+    await expect(upload).toBeVisible();
+    const { page: shown } = await hook(page, 'getView');
+    const t = (await hook(page, 'getPages'))[shown].tiles[tile];
+    await defineClick(page, t.x + t.width / 2, t.y + t.height / 2);
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles({ name: 'wide.png', mimeType: 'image/png', buffer: png });
+    await expect.poll(async () => (await hook(page, 'getPages'))[shown].tiles[tile].custom).toBe(true);
+}
+
+test.fail('a custom picture keeps its own shape where it is drawn', {
+    tag: ['@known-defect', '@KD52', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'A custom picture is stretched to fill its tile\'s box: buildFlatSymbolFor draws it into a canvas the size of the box (index.tsx 4028), which the conveyor and the other modes then show, and Follow the sheet draws it over the page at the box\'s size (index.tsx 6679). A wide picture on a tall tile comes out tall. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    // Pure green: no blend of the fixtures' colours, the background or the
+    // sheet's yellow glow comes within 60 of it.
+    const GREEN = [0, 255, 0];
+    await freshProject(page);
+    // 300 x 100 on tile 1, whose box is portrait.
+    await uploadPicture(page, 0, solidPng(300, 100, GREEN, [20, 20, 20]));
+    const own = 298 / 98; // the green inside the border
+    const box = (await hook(page, 'getPages'))[0].tiles[0];
+    expect(own / (box.width / box.height), 'times wider than the tile, for its height').toBeGreaterThan(1.5);
+    await openOrder(page);
+    await tapTiles(page, [0, 1, 2, 3]);
+    await finishOrder(page);
+    await recordTaps(page, SONG8_TAPS);
+    await toResult(page);
+
+    const missing: string[] = [];
+    const problems: string[] = [];
+    for (const [mode, name] of [['conveyor', 'Conveyor'], ['sheet', 'Follow the sheet']] as const) {
+        await setMode(page, mode);
+        // Mid-way through tile 1 (1-2.5 s), at 1280 x 720.
+        const drawn = await colourBox(page, await hook(page, 'frameAtSize', 1.75, 720), GREEN, 60);
+        if (!drawn || drawn.count < 1000) {
+            missing.push(`${name}: ${drawn?.count ?? 0} green pixels`);
+            continue;
+        }
+        const w = drawn.x1 - drawn.x0, h = drawn.y1 - drawn.y0, ratio = w / h;
+        // 1% of the ratio, or 1 px of rounding on each side where that allows more.
+        const allowed = Math.max(own * 0.01, (w + 2) / (h - 2) - ratio);
+        if (Math.abs(ratio - own) > allowed) {
+            problems.push(`${name}, 1280x720, 1.75 s: tile 1's picture is drawn ${w} x ${h} px, width/height `
+                + `${ratio.toFixed(3)}; its own is ${own.toFixed(3)} (allowed ±${allowed.toFixed(3)})`);
+        }
+    }
+    expect(missing, 'modes that do not show the picture').toEqual([]);
+    expect(problems, 'modes that change the picture\'s shape').toEqual([]);
+});
+
+// ---- Row 10: card sizes ----------------------------------------------------
+//
+// Cards are measured from what the app draws: drawnRects records each rounded
+// rectangle (its roundRect helper, index.tsx 3449) filled or stroked while the
+// hook draws one frame. In round and canon lanes, a card is a fill in the voice's
+// colour at alpha 0.22 (the highlighted tile) or 0.14 x its fade (a neighbour),
+// the ring is a stroke in that colour, and the label pill a fill at alpha 1
+// (drawVoiceConveyor, index.tsx 6955; drawRoundFrame, index.tsx 6751). Outside
+// lanes the highlighted card is a fill in CONVEYOR_ACCENT at alpha 0.22 with a
+// stroke ring (drawSym, index.tsx 6214; drawModeTile, index.tsx 6415). Each
+// ring is checked against the ring's colour in the frame's pixels, so the
+// measuring itself is tested.
+
+interface CardReport { missing: string[]; measuring: string[]; problems: string[] }
+
+/** A rectangle with a stroke of `lw` around it, as pixels cover it. */
+const outer = (r: DrawnRect) => ({ x0: r.x - r.lineWidth / 2, y0: r.y - r.lineWidth / 2, x1: r.x + r.w + r.lineWidth / 2, y1: r.y + r.h + r.lineWidth / 2 });
+
+/** Check every lane of one round or canon frame; `what` names the project and active size. */
+async function checkLanes(page: Page, report: CardReport, what: string, voices: number, t: number, height: number) {
+    const width = Math.round((height * 16) / 9);
+    const { png, rects } = await drawnRects(page, t, height);
+    const bandH = height / voices;
+    const label = `${what}, ${voices} voices, ${width}x${height}, ${t} s`;
+    const lanes = [];
+    for (let v = 0; v < voices; v++) {
+        const tint = VOICE_COLOURS[v];
+        const mine = (r: DrawnRect) => r.style === tint && Math.floor((r.y + r.h / 2) / bandH) === v;
+        const cards = rects.filter((r) => r.op === 'fill' && r.alpha < 0.5 && mine(r));
+        const rings = rects.filter((r) => r.op === 'stroke' && mine(r));
+        const pill = rects.find((r) => r.op === 'fill' && r.alpha >= 0.5 && mine(r));
+        const hi = cards.find((r) => Math.abs(r.alpha - 0.22) < 0.005);
+        const lane = `${label}: lane ${v + 1}`;
+        if (!hi || cards.length < 2 || rings.length !== 1 || !pill) {
+            report.missing.push(`${lane}: ${cards.length} cards, ${hi ? 'one' : 'none'} highlighted, ${rings.length} rings`);
+            continue;
+        }
+        lanes.push({ v, lane, tint, cards, ring: rings[0], pill, hi });
+    }
+
+    // The ring in the pixels: across the lane's middle row (right of the label)
+    // for its sides, and down its middle column for its top and bottom edges,
+    // from the lane's middle to just past the edge (pictures can hold the
+    // tint). An edge outside the frame isn't checked, and lanes drawn later can
+    // cover a ring's bottom, so the bottom is checked on the last lane only.
+    const queries = lanes.flatMap(({ tint, ring, pill }) => {
+        const o = outer(ring), m = ring.lineWidth + 1;
+        const cy = ring.y + ring.h / 2, cx = ring.x + ring.w / 2;
+        return [
+            { colour: rgb(tint), tolerance: 24, region: { x0: pill.x + pill.w + 2, y0: cy - 1, x1: width, y1: cy + 2 } },
+            { colour: rgb(tint), tolerance: 24, region: { x0: cx - 1, y0: Math.max(0, o.y0 - m), x1: cx + 2, y1: cy } },
+            { colour: rgb(tint), tolerance: 24, region: { x0: cx - 1, y0: cy, x1: cx + 2, y1: Math.min(height, o.y1 + m) } },
+        ];
+    });
+    const boxes = await colourBoxes(page, png, queries);
+    lanes.forEach(({ v, lane, ring }, i) => {
+        const [row, upper, lower] = boxes.slice(3 * i, 3 * i + 3);
+        const o = outer(ring);
+        const top = o.y0 >= 0, bottom = v === voices - 1 && o.y1 <= height;
+        const near = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) <= ring.lineWidth + 1;
+        const ok = near(row?.x0, o.x0) && near(row?.x1, o.x1)
+            && (!top || near(upper?.y0, o.y0)) && (!bottom || near(lower?.y1, o.y1));
+        if (!ok) {
+            report.measuring.push(`${lane}: ring drawn at x ${fmt(o.x0)}-${fmt(o.x1)}, y ${fmt(o.y0)}-${fmt(o.y1)}; `
+                + `in the pixels x ${row?.x0}-${row?.x1}, top ${upper?.y0}, bottom ${lower?.y1}`
+                + ` (edges checked: sides${top ? ', top' : ''}${bottom ? ', bottom' : ''})`);
+        }
+    });
+
+    for (const { v, lane, cards, ring, hi } of lanes) {
+        const top = bandH * v, bottom = bandH * (v + 1), clear = bandH * 0.04;
+        const hx = hi.x + hi.w / 2;
+        // Name each card by its place: the highlighted one, or the n-th next / previous.
+        const next = cards.filter((c) => c.x + c.w / 2 > hx + 1).sort((a, b) => a.x - b.x);
+        const prev = cards.filter((c) => c.x + c.w / 2 < hx - 1).sort((a, b) => b.x - a.x);
+        const named: [string, DrawnRect][] = [
+            ['the highlighted card', hi],
+            ...next.map((c, i): [string, DrawnRect] => [`next card ${i + 1}`, c]),
+            ...prev.map((c, i): [string, DrawnRect] => [`previous card ${i + 1}`, c]),
+        ];
+        for (const [name, c] of named.slice(1)) {
+            if (Math.abs(c.w - hi.w) > 1 || Math.abs(c.h - hi.h) > 1) {
+                report.problems.push(`${lane}: ${name} is ${fmt(c.w)} x ${fmt(c.h)}, the highlighted card ${fmt(hi.w)} x ${fmt(hi.h)}`);
+            }
+        }
+        const within = `the lane is y ${fmt(top)}-${fmt(bottom)}, so it must stay within ${fmt(top + clear)}-${fmt(bottom - clear)}`;
+        for (const [name, c] of named) {
+            if (c.y < top + clear || c.y + c.h > bottom - clear) {
+                report.problems.push(`${lane}: ${name} spans y ${fmt(c.y)}-${fmt(c.y + c.h)}; ${within}`);
+            }
+        }
+        const o = outer(ring);
+        if (o.y0 < top + clear || o.y1 > bottom - clear) {
+            report.problems.push(`${lane}: the ring (${ring.lineWidth} px) spans y ${fmt(o.y0)}-${fmt(o.y1)}; ${within}`);
+        }
+    }
+}
+
+test.fail('in round and canon lanes every card is one size and stays inside its own lane', {
+    tag: ['@known-defect', '@KD28', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'drawVoiceConveyor (index.tsx 6955-7009) sizes each card from its own picture and scale (the highlighted tile at the active size, its neighbours at 0.7 and smaller), and the highlighted picture alone is about 0.92 of the lane height, with padding of 12 px x frame scale and a 3 px ring that do not shrink with the lane: cards differ in size, a lower voice\'s card is drawn over the one above, and the top one is cut off by the frame edge. Plan: known defect.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    const report: CardReport = { missing: [], measuring: [], problems: [] };
+    const activeSize = page.locator('#style-active-scale');
+    // Times when every lane shows a highlighted tile and a neighbour.
+    for (const [project, t, counts] of [['round', 16.5, [3, 2]], ['canon', 12.5, [3, 4, 2]]] as const) {
+        await buildProject(page, project);
+        await resultReady(page);
+        for (const voices of counts) {
+            await segButton(page, `${project}Voices`, voices).click();
+            await expect.poll(async () => (await hook(page, 'getStyle'))[project === 'round' ? 'roundVoices' : 'canonVoices']).toBe(voices);
+            for (const size of ['1.1', '2']) {
+                await activeSize.fill(size);
+                for (const height of [360, 720]) {
+                    await checkLanes(page, report, `${project}, active size ${size}`, voices, t, height);
+                }
+            }
+        }
+    }
+    expect(report.missing, 'lanes without a highlighted card, a neighbour, a ring and a label').toEqual([]);
+    expect(report.measuring, 'rings the pixels do not confirm').toEqual([]);
+    expect(report.problems, 'cards that differ in size or leave their lane').toEqual([]);
+});
+
+test.fail('the highlighted card is one size whatever the shape of the tile\'s picture, in every presentation mode', {
+    tag: ['@known-defect', '@KD28', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'drawSym (index.tsx 6214-6256) and drawModeTile (index.tsx 6415) fit the picture into a box and draw the card around the fitted picture, not around the box, so the card follows the picture\'s shape: a tile whose detection box was resized to half its height gets a wide, short card in every mode. (A custom picture is stretched to its own tile\'s box by buildFlatSymbolFor, index.tsx 4020, so here it keeps the board\'s shape.) Plan: known defect.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    // Tile 2 gets pictures/custom-1.png; tile 3's box is resized to half its height.
+    await freshProject(page);
+    await replacePicture(page, 1, 'pictures/custom-1.png');
+    const box = (await hook(page, 'getPages'))[0].tiles[2];
+    await defineClick(page, box.x + box.width / 2, box.y + box.height / 2);
+    await defineDrag(page, { x: box.x + box.width, y: box.y + box.height }, { x: box.x + box.width, y: box.y + box.height / 2 });
+    const resized = (await hook(page, 'getPages'))[0].tiles[2];
+    expect(resized.height / box.height, 'tile 3 is half as tall').toBeCloseTo(0.5, 1);
+    await openOrder(page);
+    await tapTiles(page, [0, 1, 2, 3]);
+    await finishOrder(page);
+    await recordTaps(page, SONG8_TAPS);
+    await toResult(page);
+    // The custom picture really is drawn at tile 2's time.
+    expect((await colourBox(page, await frame(page, 3.25), CUSTOM1_PINK, 12))?.count ?? 0, 'pink pixels on tile 2').toBeGreaterThan(1000);
+    await page.locator('#style-active-card').check();
+
+    const TILES = [
+        [1.75, 'tile 1 (board picture)'], [3.25, 'tile 2 (custom picture)'],
+        [4.75, 'tile 3 (box resized to half height)'], [6.25, 'tile 4 (board picture)'],
+    ] as const;
+    const MODES: [PresentationMode, string][] = [
+        ['conveyor', 'Conveyor with the active card'], ['spotlight', 'Spotlight'], ['phraseLine', 'Phrase line'],
+        ['nowNext', 'Now / Next'], ['vertical', 'Vertical'],
+    ];
+    const report: CardReport = { missing: [], measuring: [], problems: [] };
+    for (const [mode, modeName] of MODES) {
+        await setMode(page, mode);
+        for (const height of [360, 720]) {
+            const width = Math.round((height * 16) / 9);
+            const where = `${modeName}, ${width}x${height}`;
+            const cards: { name: string; card: DrawnRect }[] = [];
+            for (const [t, name] of TILES) {
+                const { png, rects } = await drawnRects(page, t, height);
+                const card = rects.filter((r) => r.op === 'fill' && r.style === ACCENT && Math.abs(r.alpha - 0.22) < 0.005);
+                const ring = rects.filter((r) => r.op === 'stroke' && r.style === ACCENT);
+                if (card.length !== 1 || ring.length !== 1) {
+                    report.missing.push(`${where}, ${name}: ${card.length} cards, ${ring.length} rings`);
+                    continue;
+                }
+                const px = await colourBox(page, png, rgb(ACCENT), 24);
+                const o = outer(ring[0]);
+                const want = { x0: Math.max(0, o.x0), y0: Math.max(0, o.y0), x1: Math.min(width, o.x1), y1: Math.min(height, o.y1) };
+                const near = (a: number, b: number) => Math.abs(a - b) <= ring[0].lineWidth + 1;
+                if (!px || !near(px.x0, want.x0) || !near(px.y0, want.y0) || !near(px.x1, want.x1) || !near(px.y1, want.y1)) {
+                    report.measuring.push(`${where}, ${name}: ring drawn at ${fmt(want.x0)},${fmt(want.y0)}-${fmt(want.x1)},${fmt(want.y1)}; `
+                        + `in the pixels ${px?.x0},${px?.y0}-${px?.x1},${px?.y1}`);
+                }
+                cards.push({ name, card: card[0] });
+            }
+            const [first, ...rest] = cards;
+            for (const { name, card } of rest) {
+                if (first && (Math.abs(card.w - first.card.w) > 1 || Math.abs(card.h - first.card.h) > 1)) {
+                    report.problems.push(`${where}: ${name} has a ${fmt(card.w)} x ${fmt(card.h)} card, `
+                        + `${first.name} ${fmt(first.card.w)} x ${fmt(first.card.h)}`);
+                }
+            }
+        }
+    }
+    expect(report.missing, 'frames without one highlighted card and ring').toEqual([]);
+    expect(report.measuring, 'rings the pixels do not confirm').toEqual([]);
+    expect(report.problems, 'highlighted cards that differ in size').toEqual([]);
+});

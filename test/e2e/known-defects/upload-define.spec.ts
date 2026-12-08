@@ -1,0 +1,334 @@
+// Known defects in rows 1-5 (modes, upload, video import, tile detection and the
+// Define view), as expected-fail tests. Each drives the app through the UI and
+// then asserts the correct behaviour, so it fails today because of the defect
+// and passes once the defect is fixed. The steps before each final assertion are
+// covered by normal tests in ../characterisation/c01-c05.
+
+import type { Page } from '@playwright/test';
+import { test, expect } from '../support/test';
+import { hook, openApp } from '../support/app';
+import {
+    centreOf, chooseFiles, clickCanvas, clickTile, cropBox, defineReady, dragBy, fixtureFile, gradedBoard,
+    importVideo, openManualPicker, outlineRects, sheetVideo, startBoard, startKaraoke, ticked, undoTop, VIDEO_SPECS,
+} from '../characterisation/upload-define-helpers';
+
+/** Each picture in the video picker's grid, as drawn on a canvas: its middle pixel's RGB. */
+function gridMiddles(page: Page): Promise<number[][]> {
+    return page.locator('#video-frame-grid img').evaluateAll(async (els) => {
+        const imgs = els as HTMLImageElement[];
+        await Promise.all(imgs.map((im) => im.decode()));
+        return imgs.map((im) => {
+            const c = document.createElement('canvas');
+            c.width = im.naturalWidth;
+            c.height = im.naturalHeight;
+            const g = c.getContext('2d')!;
+            g.drawImage(im, 0, 0);
+            return [...g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data.slice(0, 3)];
+        });
+    });
+}
+
+/**
+ * For each frame in the picker's grid (whole 1280 x 720 frames of micro's video),
+ * whether each card of the board's top row wears the highlight ring: the ring
+ * (#ffd21e, red well above blue) runs just above the card's top edge at y 40.
+ */
+function topRowHighlights(page: Page): Promise<boolean[][]> {
+    return page.locator('#video-frame-grid img').evaluateAll(async (els) => {
+        const imgs = els as HTMLImageElement[];
+        await Promise.all(imgs.map((im) => im.decode()));
+        return imgs.map((im) => {
+            const c = document.createElement('canvas');
+            c.width = im.naturalWidth;
+            c.height = im.naturalHeight;
+            const g = c.getContext('2d')!;
+            g.drawImage(im, 0, 0);
+            return [181, 487, 793, 1099].map((x) => {
+                const d = g.getImageData(x, 30, 1, 9).data;
+                let redOverBlue = 0;
+                for (let i = 0; i < d.length; i += 4) redOverBlue = Math.max(redOverBlue, d[i] - d[i + 2]);
+                return redOverBlue > 100;
+            });
+        });
+    });
+}
+
+const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+test.fail('board mode: Save is enabled once a board has been created', {
+    tag: ['@known-defect', '@KD01', '@C01'],
+    annotation: {
+        type: 'known-defect',
+        description: 'In board mode the Save button stays disabled. Only updateUndoRedoUI (index.tsx 8203) updates it, '
+            + 'and that runs when an undo snapshot is taken; startBoardMode (1459) takes none, and neither do the board '
+            + 'tools (Add Tile, Upload Image). Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await startBoard(page);
+    await page.locator('#btn-add-tile').click();
+    expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(1);
+    await expect(page.locator('#btn-global-save')).toBeEnabled({ timeout: 2_000 });
+});
+
+test.fail('after the audio cards are swapped, the file lists follow the files, and the × beside a name removes that file', {
+    tag: ['@known-defect', '@KD02', '@C02'],
+    annotation: {
+        type: 'known-defect',
+        description: 'After the vocal and backing cards are swapped, the file lists under them still name the old files, '
+            + 'so the × beside a name removes the other file. The card click handler (handleAudioCardClick, index.tsx 759) '
+            + 'updates the status lines but does not redraw the lists (renderUploadedFilesList, 1312). Plan: known defect.',
+    },
+}, async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, [
+        fixtureFile('boards/a4p-4x4.pdf'), fixtureFile('audio/song8-full-44k.wav'), fixtureFile('audio/song30-backing-44k.wav'),
+    ]);
+    await page.locator('#card-vocal').click();
+    await page.locator('#card-backing').click();
+    expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'song30-backing-44k.wav', backing: 'song8-full-44k.wav' });
+
+    const names = (list: string) => page.locator(`${list} .card-file-item span`).allTextContents();
+    expect({ vocal: await names('#list-vocal'), backing: await names('#list-backing') })
+        .toEqual({ vocal: ['song30-backing-44k.wav'], backing: ['song8-full-44k.wav'] });
+    await page.locator('.card-file-item', { hasText: 'song30-backing-44k.wav' }).locator('.remove-btn').click();
+    expect(await hook(page, 'getFiles')).toMatchObject({ vocal: null, backing: 'song8-full-44k.wav' });
+});
+
+test.describe('video import of micro', () => {
+    // One export of micro's video per worker, shared in order.
+    test.describe.configure({ mode: 'default' });
+
+    test.fail('the capture keeps a frame for each of micro\'s 4 steps', {
+        tag: ['@known-defect', '@KD03', '@C03'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Importing micro\'s sheet-mode video (4 steps, one per card of the top row) keeps 3 frames: '
+                + 'the opening one and the 2nd and 3rd steps. The 1st and 4th steps get no frame of their own '
+                + '(sampleSceneFrames, index.tsx 1726; NEW_TILE 1790). Found in Release 0.',
+        },
+    }, async ({ page }) => {
+        await openManualPicker(page, await sheetVideo(page, 'micro'));
+        const frames = await topRowHighlights(page);
+        // Each step's card (the top row, left to right) is highlighted on a kept frame.
+        expect([0, 1, 2, 3].map((card) => frames.some((lit) => lit[card]))).toEqual([true, true, true, true]);
+    });
+
+    test.fail('Apply crops every frame to the tile chosen on the first', {
+        tag: ['@known-defect', '@KD04', '@C03'],
+        annotation: {
+            type: 'known-defect',
+            description: 'On micro\'s later frames the chosen tile is detected as a taller box, so the shape-first match '
+                + '(matchFrameBox, index.tsx 2044) takes the neighbouring tile and those crops show it, while applyVideoCrop '
+                + '(2362) reports the tile found on every frame. Found in Release 0.',
+        },
+    }, async ({ page }) => {
+        const { frames } = await openManualPicker(page, await sheetVideo(page, 'micro'));
+        await page.locator('#btn-crop-apply').click();
+        await expect(page.locator('#crop-status')).toHaveText(new RegExp(`^Cropped ${frames} frames?\\. `));
+        // The first crop is the proposed tile's picture; every crop should show that picture.
+        const middles = await gridMiddles(page);
+        expect(middles.filter((m) => distance(m, middles[0]) > 60), 'crops whose middle differs from the first crop\'s')
+            .toEqual([]);
+    });
+
+    test.fail('Apply and Use whole frames leave unticked frames unticked', {
+        tag: ['@known-defect', '@KD05', '@C03'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Apply to all frames and Use whole frames redraw the frame grid (renderVideoGrid, index.tsx 1819, '
+                + 'called from applyVideoCrop 2362 and resetVideoCrop 2403), which ticks every frame that is not blank again, '
+                + 'so a frame the user unticked goes back into the project. Found in Release 0.',
+        },
+    }, async ({ page }) => {
+        const { frames } = await openManualPicker(page, await sheetVideo(page, 'micro'));
+        await page.locator('#video-frame-grid input[type="checkbox"]').nth(1).uncheck();
+        const want = [...Array(frames).keys()].map((i) => i !== 1);
+        expect(await ticked(page)).toEqual(want);
+        await page.locator('#btn-crop-apply').click();
+        await expect(page.locator('#crop-status')).toHaveText(new RegExp(`^Cropped ${frames} frames?\\. `));
+        expect(await ticked(page), 'after Apply').toEqual(want);
+        await page.locator('#btn-crop-reset').click();
+        await expect(page.locator('#crop-status')).toHaveText('Using whole frames.');
+        expect(await ticked(page), 'after Use whole frames').toEqual(want);
+    });
+
+    test.fail('after Create, the Define view\'s sensitivity slider shows the value chosen in the crop editor', {
+        tag: ['@known-defect', '@KD06', '@C03'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A value set on the crop editor\'s sensitivity slider becomes the project\'s detection setting '
+                + '(listener at index.tsx 702), but after Create (createProjectFromVideoFrames, 2607) the Define view\'s '
+                + 'slider still shows its old value, not the one Fill will use. Found in Release 0.',
+        },
+    }, async ({ page }) => {
+        await openManualPicker(page, await sheetVideo(page, 'micro'));
+        await dragBy(page, await centreOf(page.locator('#video-crop-box')), 30, 20);
+        const moved = await cropBox(page);
+        await page.locator('#crop-sensitivity').fill('200');
+        await expect.poll(() => cropBox(page)).not.toEqual(moved);
+        await page.locator('#btn-video-create').click();
+        await defineReady(page);
+        expect((await undoTop(page)).gridConfig).toEqual({ contentThreshold: 200 });
+        expect({
+            value: await page.locator('#grid-sensitivity').inputValue(),
+            label: await page.locator('#grid-sensitivity-val').textContent(),
+        }).toEqual({ value: '200', label: 'Low' });
+    });
+
+    test.fail('after Create, the picker lets go of the captured frames, and only the song\'s object URL is left', {
+        tag: ['@known-defect', '@KD07', '@C03'],
+        annotation: {
+            type: 'known-defect',
+            description: 'After Create (createProjectFromVideoFrames, index.tsx 2607) the captured frames stay in memory: '
+                + 'the hidden picker keeps every frame picture (#video-frame-grid, #video-crop-img), and _videoCandidates and '
+                + '_videoCroppedUrls (1634-1638) are never cleared. Of the object URLs, the video\'s is revoked '
+                + '(handleVideoImport, 1670) and the song\'s is in use. Plan: known defect.',
+        },
+    }, async ({ page }) => {
+        const video = await sheetVideo(page, 'micro');
+        // Record every object URL made and revoked from the next page load on.
+        await page.addInitScript(() => {
+            const calls: string[][] = [];
+            (window as any).__objectUrlCalls = calls;
+            const create = URL.createObjectURL, revoke = URL.revokeObjectURL;
+            URL.createObjectURL = (obj: Blob | MediaSource) => {
+                const url = create.call(URL, obj);
+                calls.push(['create', url]);
+                return url;
+            };
+            URL.revokeObjectURL = (url: string) => {
+                calls.push(['revoke', url]);
+                revoke.call(URL, url);
+            };
+        });
+        await openManualPicker(page, video);
+        await page.locator('#btn-video-create').click();
+        await defineReady(page);
+
+        // Every object URL made since the page loaded is revoked, except the ones media elements play (the song).
+        const calls = await page.evaluate(() => (window as any).__objectUrlCalls as string[][]);
+        const revoked = new Set(calls.filter(([what]) => what === 'revoke').map(([, url]) => url));
+        const playing = await page.evaluate(() => [...document.querySelectorAll('audio, video')].map((m) => (m as HTMLMediaElement).src));
+        expect(calls.filter(([what, url]) => what === 'create' && !revoked.has(url) && !playing.includes(url))).toEqual([]);
+        // The picker keeps no frame.
+        expect({
+            framesInGrid: await page.locator('#video-frame-grid img').count(),
+            frameInEditor: /^(data|blob):/.test((await page.locator('#video-crop-img').getAttribute('src')) ?? ''),
+        }).toEqual({ framesInGrid: 0, frameInEditor: false });
+    });
+});
+
+test.fail('the crop sensitivity slider changes which tiles are found on a frame', {
+    tag: ['@known-defect', '@KD08', '@C03'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The crop editor\'s sensitivity slider stores its value and searches the frame again (listener at '
+            + 'index.tsx 702), but frame detection (detectFrameTiles, 1982) always uses the fixed FRAME_INK_MARGIN (1876), '
+            + 'so the tiles found never change, though the comment at 1843 says it uses the same sensitivity setting as '
+            + 'Define. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    await openManualPicker(page, await sheetVideo(page, 'faint'));
+    const found: Record<string, number[][]> = {};
+    for (const value of ['150', '254']) {
+        await dragBy(page, await centreOf(page.locator('#video-crop-box')), 30, 20);
+        const moved = await cropBox(page);
+        await page.locator('#crop-sensitivity').fill(value);
+        await expect.poll(() => cropBox(page), `box proposed again at ${value}`).not.toEqual(moved);
+        found[value] = await outlineRects(page);
+    }
+    // On a row of tiles from dark to faint, the highest setting finds more of them than the lowest.
+    expect(found['254'].length, `tiles found at 254 (${found['150'].length} at 150)`).toBeGreaterThan(found['150'].length);
+});
+
+test.fail('Reconstruct automatically recovers all 8 steps of a sheet video, in order and on time', {
+    tag: ['@known-defect', '@KD09', '@C03'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Reconstructing the app\'s own sheet-mode video of an 8-step project (eight) gives 2 steps, the first '
+            + 'from 0 s (reconstructFullPageProject, index.tsx 2435; a highlight must score above HIGHLIGHT_MIN_SCORE, 2416). '
+            + 'The capture also misses the first step (sampleSceneFrames, 1726), and sheet mode scrolls the board part-way '
+            + 'through. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    const video = await sheetVideo(page, 'eight');
+    await openApp(page);
+    expect(await importVideo(page, video)).toBe('fullpage');
+    await page.locator('#btn-fullpage-reconstruct').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+
+    // The project's 8 steps are 8 different tiles, tapped at 0.5, 1.3, ... 6.1 s.
+    const taps = VIDEO_SPECS.eight().taps!.slice(0, 8);
+    const { steps } = await hook(page, 'getOrder');
+    const starts = (await hook(page, 'getTimings')).map((t) => t.start);
+    expect({ steps: steps.length, tiles: new Set(steps.map((s) => s.sym)).size }).toEqual({ steps: 8, tiles: 8 });
+    // Each step starts within 0.75 s of its tap (a frame is kept once the picture has settled).
+    expect(starts.map((s, i) => Math.abs(s - taps[i]) <= 0.75), `step starts ${starts.join(', ')}`)
+        .toEqual(taps.map(() => true));
+});
+
+test.describe('re-detection and the selection', () => {
+    // Today the canvas press throws a TypeError in handleDefineCanvasDown (reading 'x' of a missing tile).
+    test.use({ allowPageErrors: true });
+
+    test.fail('re-detection drops selected tiles that no longer exist, so the next canvas press does not throw', {
+        tag: ['@known-defect', '@KD10', '@C04'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Re-detection (the sensitivity slider or Fill; runGridDetection, index.tsx 3124) replaces the '
+                + 'page\'s tiles but keeps the selected tile numbers. When they point past the new last tile, the next press '
+                + 'on the canvas throws in handleDefineCanvasDown\'s resize-handle loop (3170-3175). '
+                + 'Found in Release 0.',
+        },
+    }, async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await startKaraoke(page, { board: [gradedBoard()] });
+        await clickTile(page, 8);
+        expect((await hook(page, 'getUi')).selected).toEqual([8]);
+        await page.locator('#grid-sensitivity').fill('200');
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(3);
+
+        await clickCanvas(page, { x: 20, y: 20 });
+        const { selected } = await hook(page, 'getUi');
+        expect(errors, 'errors thrown in the page').toEqual([]);
+        expect(selected.filter((i) => i >= 3), 'selected tiles past the last').toEqual([]);
+    });
+});
+
+test.fail('zooming in enlarges the board on screen at a 1280 px viewport', {
+    tag: ['@known-defect', '@KD11', '@C05'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Zoom raises the Define canvas\'s resolution, but the CSS rule canvas { max-width: 100%; height: auto } '
+            + '(index.html 389-402) holds it to the container\'s width (only the 600 px narrow-screen rule, 758-760, lifts '
+            + 'that), so the board does not get bigger on screen, though the comment on defineScale (index.tsx 3006-3007) '
+            + 'says zoom enlarges and the container scrolls. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    await startKaraoke(page);
+    const canvas = page.locator('#define-canvas');
+    const shown = (await canvas.boundingBox())!.width;
+    await page.locator('#btn-zoom-in').click();
+    expect((await hook(page, 'getUi')).zoomLevel).toBeCloseTo(1.1, 10);
+    expect((await canvas.boundingBox())!.width, `on-screen width (${shown} before)`).toBeGreaterThan(shown * 1.05);
+});
+
+test.fail('a press on stacked tiles picks the topmost (newest) tile', {
+    tag: ['@known-defect', '@KD12', '@C05'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Where tiles overlap, a press selects the oldest one (findIndex in handleDefineCanvasDown, index.tsx '
+            + '3186), though drawCanvas draws later tiles on top (3049), so the tile picked is not the one under the '
+            + 'pointer. Found in Release 0.',
+    },
+}, async ({ page }) => {
+    await startBoard(page);
+    await page.locator('#btn-add-tile').click();
+    await page.locator('#btn-add-tile').click();
+    expect((await hook(page, 'getPages'))[0].tiles.map((t) => [t.x, t.y])).toEqual([[322, 486.5], [322, 486.5]]);
+    await clickCanvas(page, { x: 20, y: 20 });
+    expect((await hook(page, 'getUi')).selected).toEqual([]);
+    await clickTile(page, 1);
+    expect((await hook(page, 'getUi')).selected).toEqual([1]);
+});

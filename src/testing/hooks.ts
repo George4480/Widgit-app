@@ -1,0 +1,323 @@
+// Test-only hooks.
+//
+// index.tsx imports this module only when import.meta.env.MODE === 'test', which
+// is true only for `npm run build:test`. Every other build replaces MODE with a
+// constant, so the import and this module are dropped from the bundle (checked
+// by test/e2e/build.spec.ts).
+//
+// Everything hangs off one global, window.__seesongTest. Tests read app state
+// only through the accessors below, never through window.__seesong directly, so
+// a later change to how state is held updates an accessor rather than the tests.
+
+import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
+import { pickVideoCodec, renderFast } from '../render';
+
+/** What index.tsx hands over. Nothing here is reachable from production code. */
+export interface TestInternals {
+    ready: Promise<void>;
+    appState: AppState;
+    undoStack: string[];
+    redoStack: string[];
+    resultCanvas(): HTMLCanvasElement;
+    /** The preview audio element's position; the preview draws at this time. */
+    previewTime(): number;
+    drawPreviewFrame(t: number): void;
+    drawScaffoldTitleCard(ctx: CanvasRenderingContext2D, w: number, h: number, level: number, progress: number): void;
+    tileTimelineDuration(): number;
+    beginHiResRender(): { w: number; h: number };
+    endHiResRender(): void;
+    exportSize(): { w: number; h: number };
+    exportBitrate(): number;
+    getRenderLevelOverride(): number | null;
+    setRenderLevelOverride(level: number | null): void;
+    setFastPathChoice(choice: { key: string; codec: string | null } | null): void;
+    /** UI state that index.tsx keeps in module-level variables, not in appState. */
+    ui(): {
+        syncPlaybackRate: number; orderLoopMode: boolean; orderInsertAt: number; scaffoldLastTile: number;
+        canonPickVoice: number; canonPhrasePicking: boolean; canonLoopPicking: boolean;
+        defineScale: number; exporting: boolean;
+    };
+}
+
+export type ExportKind = 'single' | 'stage' | 'progressive';
+
+/** The progressive video's title card length (renderProgressiveVideo's TITLE_DUR). */
+const PROGRESSIVE_TITLE_SEC = 2.5;
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+export function installTestHooks(I: TestInternals) {
+    const S = I.appState;
+    const durations = new WeakMap<File, number>();
+
+    /** Wait until every picture the preview and the sheet mode draw has decoded. */
+    async function imagesReady(): Promise<void> {
+        const images: HTMLImageElement[] = [
+            ...S.preview.loadedImages.values(),
+            ...S.pages.map((p) => p.image).filter(Boolean),
+            ...S.symbols.map((s) => s.customImage).filter((im): im is HTMLImageElement => !!im),
+        ];
+        await Promise.all(images.map((im) => im.decode().catch(() => undefined)));
+        await document.fonts.ready;
+    }
+
+    /**
+     * Draw with the result canvas at the size an export of this height uses, through
+     * the app's own beginHiResRender/endHiResRender. Height 360 draws at the
+     * preview size.
+     */
+    function atHeight<T>(height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => T): T {
+        if (height === 360) {
+            const c = I.resultCanvas();
+            return draw(c.getContext('2d')!, c.width, c.height);
+        }
+        const style = S.styleConfig;
+        const previousRes = style.exportRes;
+        style.exportRes = String(height);
+        try {
+            const size = I.beginHiResRender();
+            if (size.h !== height) throw new Error(`No export size with height ${height}`);
+            return draw(I.resultCanvas().getContext('2d')!, size.w, size.h);
+        } finally {
+            style.exportRes = previousRes;
+            I.endHiResRender();
+        }
+    }
+
+    function withOverride<T>(level: number | null, fn: () => T): T {
+        const previous = I.getRenderLevelOverride();
+        I.setRenderLevelOverride(level);
+        try {
+            return fn();
+        } finally {
+            I.setRenderLevelOverride(previous);
+        }
+    }
+
+    const png = () => I.resultCanvas().toDataURL('image/png');
+
+    /** The progressive video's performance length, worked out as the export does. */
+    async function progressivePerformanceSec(): Promise<number> {
+        const track = S.files.audioVocal || S.files.audioBacking;
+        let audioSec = 0;
+        if (track) {
+            if (!durations.has(track)) {
+                const ctx = new AudioContext();
+                try {
+                    const buffer = await ctx.decodeAudioData(await track.arrayBuffer());
+                    durations.set(track, buffer.duration);
+                } catch {
+                    durations.set(track, 0);
+                } finally {
+                    await ctx.close();
+                }
+            }
+            audioSec = durations.get(track)!;
+        }
+        return Math.max(audioSec, I.tileTimelineDuration());
+    }
+
+    const api = {
+        ready: I.ready,
+        imagesReady,
+
+        /** Pin the cached fast-path decision for the current export size. */
+        async forceExportPath(path: 'fast' | 'realtime' | null): Promise<string | null> {
+            if (path === null) {
+                I.setFastPathChoice(null);
+                return null;
+            }
+            const size = I.exportSize();
+            const codec = path === 'fast' ? await pickVideoCodec(size, I.exportBitrate()) : null;
+            if (path === 'fast' && !codec) throw new Error(`No WebCodecs video codec at ${size.w}x${size.h}`);
+            I.setFastPathChoice({ key: `${size.w}x${size.h}`, codec });
+            return codec;
+        },
+
+        undo: {
+            depth: () => I.undoStack.length,
+            redoDepth: () => I.redoStack.length,
+            /** Length in UTF-16 code units of each undo snapshot, oldest first. */
+            sizes: () => I.undoStack.map((s) => s.length),
+            top: () => (I.undoStack.length ? JSON.parse(I.undoStack[I.undoStack.length - 1]) : null),
+        },
+
+        /** The preview frame at time t (before the latency offset), drawn at an export height. */
+        async frameAtSize(t: number, height: number): Promise<string> {
+            await imagesReady();
+            return atHeight(height, () => {
+                I.drawPreviewFrame(t);
+                return png();
+            });
+        },
+
+        /**
+         * Exactly what an export of this kind draws at video time t, title cards
+         * included: 'single' draws the previewed stage; 'stage' draws opts.stage;
+         * 'progressive' is a title card then one performance per stage.
+         */
+        async exportFrameAt(kind: ExportKind, t: number, height: number, opts: { stage?: number } = {}): Promise<string> {
+            await imagesReady();
+            if (kind === 'single' || (kind === 'progressive' && !S.scaffold.enabled)) {
+                return atHeight(height, () => withOverride(null, () => { I.drawPreviewFrame(t); return png(); }));
+            }
+            if (kind === 'stage') {
+                if (opts.stage === undefined) throw new Error('exportFrameAt("stage") needs opts.stage');
+                return atHeight(height, () => withOverride(opts.stage!, () => { I.drawPreviewFrame(t); return png(); }));
+            }
+            const perfSec = await progressivePerformanceSec();
+            const levels = S.scaffold.levelCount + 1;
+            const sectionSec = PROGRESSIVE_TITLE_SEC + perfSec;
+            const section = Math.min(levels - 1, Math.floor(t / sectionSec));
+            const local = t - section * sectionSec;
+            return atHeight(height, (ctx, w, h) => {
+                if (local < PROGRESSIVE_TITLE_SEC) {
+                    return withOverride(null, () => {
+                        I.drawScaffoldTitleCard(ctx, w, h, section, local / PROGRESSIVE_TITLE_SEC);
+                        return png();
+                    });
+                }
+                return withOverride(section, () => { I.drawPreviewFrame(local - PROGRESSIVE_TITLE_SEC); return png(); });
+            });
+        },
+
+        /**
+         * SHA-256 of the pixels exportFrameAt draws (RGBA, not PNG): what
+         * `npm run compare-frames` compares between two builds.
+         */
+        async exportFrameHash(kind: ExportKind, t: number, height: number, opts: { stage?: number } = {}): Promise<string> {
+            const dataUrl = await api.exportFrameAt(kind, t, height, opts);
+            const im = new Image();
+            im.src = dataUrl;
+            await im.decode();
+            const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(im, 0, 0);
+            const px = ctx.getImageData(0, 0, c.width, c.height).data;
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', px));
+            return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+        },
+
+        // ---- Benchmarks (npm run bench) ----
+
+        /**
+         * Milliseconds to draw each preview time at an export height (360 = the
+         * preview canvas). A one-pixel read after each draw makes sure the frame
+         * has really been drawn, not just queued.
+         */
+        async benchDraw(height: number, times: number[]): Promise<number[]> {
+            await imagesReady();
+            return atHeight(height, (ctx) => times.map((t) => {
+                const t0 = performance.now();
+                I.drawPreviewFrame(t);
+                ctx.getImageData(0, 0, 1, 1);
+                return performance.now() - t0;
+            }));
+        },
+
+        /**
+         * The fast export's own loop (renderFast) over the first `seconds` of the
+         * song at an export height: drawing, video frames and encoding, without
+         * audio or a download.
+         */
+        async benchFastExport(seconds: number, height: number): Promise<{ frames: number; ms: number; bytes: number }> {
+            await imagesReady();
+            const style = S.styleConfig;
+            const previousRes = style.exportRes;
+            style.exportRes = String(height);
+            try {
+                const size = I.beginHiResRender();
+                if (size.h !== height) throw new Error(`No export size with height ${height}`);
+                const t0 = performance.now();
+                const blob = await renderFast({
+                    size, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
+                    drawFrame: (t) => I.drawPreviewFrame(t), audioBuffer: null,
+                    onProgress: () => {}, signal: new AbortController().signal,
+                });
+                return { frames: Math.max(1, Math.ceil(seconds * 30)), ms: performance.now() - t0, bytes: blob.size };
+            } finally {
+                style.exportRes = previousRes;
+                I.endHiResRender();
+            }
+        },
+
+        /** Length of a progressive video, as renderProgressiveVideo works it out. */
+        async progressiveDurationSec(): Promise<number> {
+            const perfSec = await progressivePerformanceSec();
+            return (S.scaffold.levelCount + 1) * (PROGRESSIVE_TITLE_SEC + perfSec);
+        },
+
+        // ---- State accessors (plain JSON) ----
+
+        getView: () => ({
+            view: S.currentView, mode: S.mode, page: S.currentPageIndex, title: S.songTitle,
+        }),
+        getPages: () => S.pages.map((p) => ({
+            width: p.width, height: p.height, sequence: [...(p.sequence || [])],
+            tiles: p.symbols.map((t) => ({
+                x: t.x, y: t.y, width: t.width, height: t.height,
+                direction: t.direction || '', custom: !!t.customImage,
+            })),
+        })),
+        getFiles: () => ({
+            pdf: S.files.pdf?.name ?? null,
+            images: S.files.images.map((f) => f.name),
+            vocal: S.files.audioVocal?.name ?? null,
+            backing: S.files.audioBacking?.name ?? null,
+        }),
+        getOrder: () => ({
+            steps: S.globalSequence.map((s) => ({ page: s.page, sym: s.sym })),
+            count: S.symbols.length,
+        }),
+        getTimings: () => S.symbols.map((s) => ({
+            start: s.startTime ?? 0, end: s.endTime ?? 0, direction: s.direction ?? '',
+        })),
+        getStyle: (): StyleConfig => clone(S.styleConfig),
+        getStages: (): { config: ScaffoldConfig; steps: number[]; tiles: number[] } => ({
+            config: clone(S.scaffold),
+            steps: S.globalSequence.map((s) => s.removalLevel ?? 0),
+            tiles: S.symbols.map((s) => s.removalLevel ?? 0),
+        }),
+        getRound: () => ({
+            start: S.round.start, end: S.round.end,
+            enabled: S.styleConfig.roundEnabled, voices: S.styleConfig.roundVoices,
+            gap: S.styleConfig.roundGap, countdown: S.styleConfig.roundCountdown,
+            countInBeats: S.styleConfig.roundCountInBeats,
+        }),
+        getCanon: () => {
+            const c = S.styleConfig;
+            return {
+                enabled: c.canonEnabled, voices: c.canonVoices, entries: [...c.canonEntries],
+                phrasesEnabled: c.canonPhrasesEnabled, starts: [...c.canonStarts], ends: [...c.canonEnds],
+                loopStart: c.canonLoopStart, loopEnd: c.canonLoopEnd, loopRepeats: c.canonLoopRepeats,
+                unisonFinish: c.canonUnisonFinish, countdown: c.canonCountdown, countInBeats: c.canonCountInBeats,
+            };
+        },
+        getTiming: () => ({ latencyOffset: S.interaction.latencyOffset }),
+        /** Selection, zoom, recording and picker state: what the UI is doing now. */
+        getUi: () => {
+            const i = S.interaction;
+            return {
+                ...I.ui(),
+                selected: [...i.selectedIndices].sort((a, b) => a - b),
+                dragAction: i.dragAction, isDragging: i.isDragging,
+                zoomLevel: i.zoomLevel, timelineZoom: i.timelineZoom,
+                selectedSyncIndex: i.selectedSyncIndex, syncScrollX: i.syncScrollX,
+                isRecordingSync: S.isRecordingSync, currentSyncIndex: S.currentSyncIndex,
+                currentPageIndex: S.currentPageIndex,
+            };
+        },
+        getPreview: () => ({
+            playing: S.preview.isPlaying,
+            time: I.previewTime(),
+            loadedImages: S.preview.loadedImages.size,
+            tiles: S.symbols.length,
+            canvas: { w: I.resultCanvas().width, h: I.resultCanvas().height },
+        }),
+    };
+
+    (window as any).__seesongTest = api;
+    return api;
+}
+
+export type SeeSongTestApi = ReturnType<typeof installTestHooks>;

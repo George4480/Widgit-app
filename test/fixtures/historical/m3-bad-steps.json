@@ -1,0 +1,192 @@
+{
+  "app": "See Song",
+  "version": "0.1.0",
+  "date": "2026-12-01T10:00:00.000Z",
+  "songTitle": "Fixture m3",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "fixture-m3.pdf",
+    "imageNames": [],
+    "audioVocalName": "fixture-m3-full.wav",
+    "audioBackingName": "fixture-m3-backing.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#fff5e6",
+    "activeScale": 1.3,
+    "nextCount": 3,
+    "nextScale": 0.6,
+    "nextOpacity": 0.5,
+    "spacing": 180,
+    "prevCount": 2,
+    "prevScale": 0.5,
+    "prevOpacity": 0.3,
+    "durationFill": true,
+    "activeCard": true,
+    "beatPulse": true,
+    "roundEnabled": false,
+    "roundVoices": 3,
+    "roundGap": 2.5,
+    "roundCountdown": false,
+    "roundCountInBeats": 6,
+    "canonEnabled": true,
+    "canonVoices": 3,
+    "canonEntries": [
+      2,
+      4,
+      5
+    ],
+    "canonPhrasesEnabled": true,
+    "canonStarts": [
+      1,
+      2,
+      0
+    ],
+    "canonEnds": [
+      5,
+      -1,
+      6
+    ],
+    "canonLoopStart": 5,
+    "canonLoopEnd": 7,
+    "canonLoopRepeats": 2,
+    "canonUnisonFinish": true,
+    "canonCountdown": false,
+    "exportRes": "1080",
+    "canonCountInBeats": 3,
+    "sheetMode": true,
+    "presentationMode": "sheet"
+  },
+  "gridConfig": {
+    "contentThreshold": 245
+  },
+  "scaffold": {
+    "enabled": false,
+    "levelCount": 3,
+    "levelModes": [
+      "symbol",
+      "word",
+      "blank",
+      "blank",
+      "blank",
+      "blank"
+    ],
+    "wordBand": 0.3,
+    "selectedAssignmentLevel": 0,
+    "previewLevel": 0,
+    "exportMode": "single"
+  },
+  "latencyOffset": 0,
+  "currentView": "sync-view",
+  "globalSequence": [
+    {
+      "page": 0,
+      "sym": 0
+    },
+    {
+      "page": 0,
+      "sym": 1
+    },
+    {
+      "page": 0,
+      "sym": 7
+    },
+    {
+      "page": 0,
+      "sym": 2
+    },
+    {
+      "page": 2,
+      "sym": 0
+    },
+    {
+      "page": 0,
+      "sym": 3
+    }
+  ],
+  "timings": [
+    {
+      "st": 1,
+      "et": 2,
+      "dir": ""
+    },
+    {
+      "st": 2,
+      "et": 3,
+      "dir": ""
+    },
+    {
+      "st": 3,
+      "et": 4,
+      "dir": "gone"
+    },
+    {
+      "st": 4,
+      "et": 5,
+      "dir": ""
+    },
+    {
+      "st": 5,
+      "et": 6,
+      "dir": "gone"
+    },
+    {
+      "st": 6,
+      "et": 7,
+      "dir": ""
+    }
+  ],
+  "round": {
+    "start": -1,
+    "end": -1
+  },
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 800,
+      "height": 1100,
+      "symbols": [
+        {
+          "x": 50,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 50,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": []
+    }
+  ]
+}

@@ -6,8 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:test": "vite build --mode test --outDir dist-test",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit && node scripts/check-repo.mjs && node scripts/check-tags.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "fixtures": "node test/fixtures/generate.mjs",
+    "pretest:unit": "node test/fixtures/generate.mjs",
+    "test:unit": "vitest run",
+    "pretest:e2e": "node test/fixtures/generate.mjs",
+    "test:e2e": "playwright test --trace off",
+    "pretest:private": "node test/fixtures/generate.mjs",
+    "test:private": "playwright test --config playwright.private.config.ts --trace off",
+    "prebench": "node test/fixtures/generate.mjs",
+    "bench": "node scripts/bench.mjs",
+    "precompare-frames": "node test/fixtures/generate.mjs",
+    "compare-frames": "node scripts/compare-frames.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -18,9 +31,11 @@
     "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/file-saver": "^2.0.7",
     "@types/node": "^22.14.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   }
 }

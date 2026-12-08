@@ -1,0 +1,442 @@
+{
+  "note": "Measurements on the bench machine described below: a record, not a gate. Each metric is the median of the rounds, with every round's value; details are round 1's counts and sizes. Later releases compare builds on one machine with npm run bench -- --compare (test/README.md, \"Benchmarks\").",
+  "build": "Release 0",
+  "rounds": 3,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "memoryGB": 15.7,
+    "os": "Linux 6.18.44-fc-v1362 x64",
+    "node": "v22.23.5",
+    "browser": "chromium 153.0.8010.12",
+    "rendering": "software (--disable-gpu)",
+    "loadAverageAtStart": [
+      1.67,
+      2.92,
+      3.16
+    ],
+    "date": "2026-12-08T09:47:47.980Z",
+    "defaultAudioContextRate": 44100,
+    "devicePixelRatio": 1
+  },
+  "details": {
+    "draw": {
+      "project": "long",
+      "samples": 120,
+      "songSec": 180
+    },
+    "fastExport": {
+      "project": "long",
+      "seconds": 60,
+      "720p": {
+        "frames": 1800,
+        "ms": 25214.9,
+        "fps": 71.39,
+        "timesRealTime": 2.38,
+        "bytes": 1532648
+      },
+      "1080p": {
+        "frames": 1800,
+        "ms": 59361.8,
+        "fps": 30.32,
+        "timesRealTime": 1.01,
+        "bytes": 2390625
+      }
+    },
+    "memory": {
+      "project": "long",
+      "undoSnapshots": 50,
+      "undoSnapshotMB": 26.673,
+      "heapSampling": "Runtime.getHeapUsage every 200 ms",
+      "renderer": "VmRSS and VmHWM from /proc"
+    },
+    "realtime": {
+      "project": "basic",
+      "songSec": 30,
+      "wallSec": 30.413,
+      "framesCaptured": 893,
+      "framesExpected": 900
+    },
+    "progressive": {
+      "project": "micro",
+      "videoSec": 44,
+      "wallSec": 44.443
+    }
+  },
+  "metrics": {
+    "draw-1080p-conveyor-median": {
+      "value": 25.05,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        25.25,
+        25.05,
+        24.9
+      ]
+    },
+    "draw-1080p-conveyor-p95": {
+      "value": 30.46,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        30.94,
+        30.46,
+        29.41
+      ]
+    },
+    "draw-1080p-nowNext-median": {
+      "value": 14.6,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        15.9,
+        13.9,
+        14.6
+      ]
+    },
+    "draw-1080p-nowNext-p95": {
+      "value": 17.31,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        19.6,
+        17.1,
+        17.31
+      ]
+    },
+    "draw-1080p-phraseLine-median": {
+      "value": 9.6,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        10,
+        9.3,
+        9.6
+      ]
+    },
+    "draw-1080p-phraseLine-p95": {
+      "value": 11.62,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        11.71,
+        11.62,
+        11.5
+      ]
+    },
+    "draw-1080p-sheet-median": {
+      "value": 11.9,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        12.7,
+        11.9,
+        11.9
+      ]
+    },
+    "draw-1080p-sheet-p95": {
+      "value": 16.715,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        16.715,
+        13.705,
+        28.065
+      ]
+    },
+    "draw-1080p-spotlight-median": {
+      "value": 20.1,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        22.1,
+        19.1,
+        20.1
+      ]
+    },
+    "draw-1080p-spotlight-p95": {
+      "value": 22.51,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        28.6,
+        21.905,
+        22.51
+      ]
+    },
+    "draw-1080p-vertical-median": {
+      "value": 7.4,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        7.6,
+        7.4,
+        7.2
+      ]
+    },
+    "draw-1080p-vertical-p95": {
+      "value": 9.11,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        10.31,
+        9.11,
+        8.2
+      ]
+    },
+    "draw-360p-conveyor-median": {
+      "value": 2.4,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        3,
+        2.4,
+        2.4
+      ]
+    },
+    "draw-360p-conveyor-p95": {
+      "value": 3.71,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        4.12,
+        3.4,
+        3.71
+      ]
+    },
+    "draw-360p-nowNext-median": {
+      "value": 1.6,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.2,
+        1.5,
+        1.6
+      ]
+    },
+    "draw-360p-nowNext-p95": {
+      "value": 1.9,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.6,
+        1.705,
+        1.9
+      ]
+    },
+    "draw-360p-phraseLine-median": {
+      "value": 1.6,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.3,
+        1.6,
+        1.45
+      ]
+    },
+    "draw-360p-phraseLine-p95": {
+      "value": 2,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        5.3,
+        2,
+        1.905
+      ]
+    },
+    "draw-360p-sheet-median": {
+      "value": 1.7,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.1,
+        1.7,
+        1.7
+      ]
+    },
+    "draw-360p-sheet-p95": {
+      "value": 2.5,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.4,
+        2.8,
+        2.5
+      ]
+    },
+    "draw-360p-spotlight-median": {
+      "value": 1.7,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        3.3,
+        1.7,
+        1.65
+      ]
+    },
+    "draw-360p-spotlight-p95": {
+      "value": 2.2,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        3.605,
+        2.2,
+        1.9
+      ]
+    },
+    "draw-360p-vertical-median": {
+      "value": 1.1,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        1.6,
+        1.1,
+        1.1
+      ]
+    },
+    "draw-360p-vertical-p95": {
+      "value": 1.605,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        2.1,
+        1.6,
+        1.605
+      ]
+    },
+    "fast-export-1080p": {
+      "value": 54494.3,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        59361.8,
+        54494.3,
+        53338.8
+      ]
+    },
+    "fast-export-720p": {
+      "value": 22443.3,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        25214.9,
+        22443.3,
+        21423.5
+      ]
+    },
+    "heap-after-50-undo": {
+      "value": 57.178,
+      "unit": "MB",
+      "better": "lower",
+      "noise": 2,
+      "runs": [
+        57.178,
+        57.176,
+        57.186
+      ]
+    },
+    "heap-after-build": {
+      "value": 17.8,
+      "unit": "MB",
+      "better": "lower",
+      "noise": 2,
+      "runs": [
+        17.8,
+        17.8,
+        17.802
+      ]
+    },
+    "heap-peak-1080p-export": {
+      "value": 19.104,
+      "unit": "MB",
+      "better": "lower",
+      "noise": 2,
+      "runs": [
+        19.115,
+        19.089,
+        19.104
+      ]
+    },
+    "progressive-export-wall-per-video-sec": {
+      "value": 1.0101,
+      "unit": "×",
+      "better": "lower",
+      "noise": 0.02,
+      "runs": [
+        1.0101,
+        1.0101,
+        1.0116
+      ]
+    },
+    "realtime-export-wall-per-video-sec": {
+      "value": 1.0138,
+      "unit": "×",
+      "better": "lower",
+      "noise": 0.02,
+      "runs": [
+        1.0138,
+        1.0147,
+        1.0108
+      ]
+    },
+    "realtime-frames-captured": {
+      "value": 0.9989,
+      "unit": "×",
+      "better": "higher",
+      "noise": 0.02,
+      "runs": [
+        0.9922,
+        0.9989,
+        0.9989
+      ]
+    },
+    "renderer-peak-rss": {
+      "value": 771.406,
+      "unit": "MB",
+      "better": "lower",
+      "noise": 2,
+      "runs": [
+        772.316,
+        766.039,
+        771.406
+      ]
+    },
+    "renderer-rss": {
+      "value": 416.254,
+      "unit": "MB",
+      "better": "lower",
+      "noise": 2,
+      "runs": [
+        480.781,
+        411.742,
+        416.254
+      ]
+    }
+  }
+}
