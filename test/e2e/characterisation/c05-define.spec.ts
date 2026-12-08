@@ -1,13 +1,16 @@
 // Row 5: the Define (Refine Grid) view's tools. Each test checks the tool's
-// effect through the hook (getPages, getUi, getView) and records whether it
-// takes an undo snapshot. None of these tools takes one today; Fill and the
-// sensitivity slider, which do, are in c04-detection.spec.ts.
+// effect through the hook (getPages, getUi, getView). The tools that change no
+// tile (select, marquee, match colour, zoom, pan, change page) are checked to
+// take no undo snapshot; Fill and the sensitivity slider, which take one, are in
+// c04-detection.spec.ts. The edits (move, resize, delete, clear page, Add Tile,
+// custom pictures) take none today, a known defect: see
+// known-defects/project-undo-settings.spec.ts.
 
 import { test, expect } from '../support/test';
 import { hook, undoInfo } from '../support/app';
 import {
-    acceptDialog, canvasPosition, clickCanvas, clickTile, defineReady, deleteButton, dragCanvas, fixtureFile,
-    openOrder, pagePerClientPx, startBoard, startKaraoke, tileCentre,
+    acceptDialog, canvasPosition, clickCanvas, clickTile, defineReady, defineTileColours, deleteButton, dragCanvas,
+    fixtureFile, meanDifference, openOrder, pagePerClientPx, startBoard, startKaraoke, tileCentre,
 } from './upload-define-helpers';
 
 type Page = import('@playwright/test').Page;
@@ -48,7 +51,6 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
 
     test('move: dragging a selected tile moves every selected tile by the pointer\'s travel, unclamped', async ({ page }) => {
         await startKaraoke(page);
-        const d0 = await depth(page);
         const before = await tiles(page);
         await clickTile(page, 0);
         await clickTile(page, 1, ['Shift']);
@@ -71,12 +73,11 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
         await dragCanvas(page, c2, { x: 40, y: c2.y });
         expect((await tiles(page))[0].x).toBeLessThan(0);
         expect(await hook(page, 'getUi')).toMatchObject({ dragAction: 'none', isDragging: false });
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 
     test('resize: the bottom-right handle resizes every selected tile, to no less than 10 px', async ({ page }) => {
         await startKaraoke(page);
-        const d0 = await depth(page);
         const before = await tiles(page);
         await clickTile(page, 0);
         await clickTile(page, 1, ['Shift']);
@@ -97,7 +98,7 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
         await dragCanvas(page, { x: small.x + small.width, y: small.y + small.height }, { x: small.x + 4, y: small.y + 4 });
         const min = await tiles(page);
         expect([min[0].width, min[0].height, min[1].width, min[1].height]).toEqual([10, 10, 10, 10]);
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 
     test('marquee: dragging from empty space selects every tile it touches; Shift adds to the selection', async ({ page }) => {
@@ -129,7 +130,6 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
 test.describe('@C05 Define view: delete, match colour, clear page', () => {
     test('delete: the button and the Delete and Backspace keys remove the selected tiles', async ({ page }) => {
         await startKaraoke(page);
-        const d0 = await depth(page);
         const before = await tiles(page);
 
         // Nothing selected: nothing happens.
@@ -156,7 +156,7 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         await page.keyboard.press('Delete');
         expect(await tiles(page)).toHaveLength(12);
         expect(await selected(page)).toEqual([0]);
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 
     test('match colour: adds every tile whose centre pixel is near the first selected tile\'s; alerts with none selected', async ({ page }) => {
@@ -182,7 +182,6 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
 
     test('clear page: asks first; Cancel, Escape and the backdrop keep the tiles; an empty page clears without asking', async ({ page }) => {
         await startKaraoke(page, { board: 'two-page' });
-        const d0 = await depth(page);
         const modal = page.locator('.warning-modal-overlay:not([id])');
         const clear = page.locator('#btn-clear-page');
 
@@ -214,7 +213,7 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         await clear.click();
         await expect(modal).toHaveCount(0);
         expect((await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([0, 9]);
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 });
 
@@ -230,7 +229,6 @@ test.describe('@C05 Define view: delete and clear page in the reading order', ()
         await page.locator('#btn-back-to-define').click();
         await defineReady(page);
         expect((await hook(page, 'getView')).page).toBe(1);
-        const d0 = await depth(page);
 
         await clickTile(page, 2);
         await page.keyboard.press('Delete');
@@ -246,7 +244,7 @@ test.describe('@C05 Define view: delete and clear page in the reading order', ()
         expect((await hook(page, 'getOrder')).steps).toEqual(
             steps.slice(9).filter((s) => s.sym !== 2).map((s) => ({ page: 1, sym: s.sym > 2 ? s.sym - 1 : s.sym })));
         expect((await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([0, 8]);
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 });
 
@@ -336,7 +334,6 @@ test.describe('@C05 Define view: zoom, pan, change page', () => {
 test.describe('@C05 Define view: add tile and custom pictures', () => {
     test('add tile (board mode): a 150 px tile in the middle of the page, selected; more stack on top', async ({ page }) => {
         await startBoard(page);
-        const d0 = await depth(page);
         await page.locator('#btn-add-tile').click();
         expect(await tiles(page)).toEqual([{ x: 322, y: 486.5, width: 150, height: 150, direction: '', custom: false }]);
         expect(await selected(page)).toEqual([0]);
@@ -351,12 +348,11 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         await page.keyboard.press('Delete');
         expect(await tiles(page)).toEqual([{ x: 322, y: 486.5, width: 150, height: 150, direction: '', custom: false }]);
         expect(await selected(page)).toEqual([]);
-        expect(await depth(page)).toBe(d0);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 
     test('custom picture: replaces the selected tile\'s picture; with no selection, adds a tile in the next grid slot', async ({ page }) => {
         await startKaraoke(page);
-        const d0 = await depth(page);
         const before = await tiles(page);
 
         await clickTile(page, 2);
@@ -378,16 +374,21 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         expect(await page.locator('#define-canvas').evaluate((c: HTMLCanvasElement) => c.height)).toBe(Math.trunc(1888 * s));
 
         // The new tile stays selected, so the next upload replaces its picture.
+        const shown = await defineTileColours(page, 16);
         await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-1.png'));
         await page.waitForFunction(() => (document.getElementById('input-upload-symbol') as HTMLInputElement).value === '');
         expect(await tiles(page)).toEqual(pg.tiles);
         expect(await selected(page)).toEqual([16]);
-        expect(await depth(page)).toBe(d0);
+        expect(meanDifference(await defineTileColours(page, 16), shown), 'tile 16 shows another picture').toBeGreaterThan(40);
+        // Unselected, tile 16 looks like tile 2, which also shows custom-1.
+        await clickCanvas(page, EMPTY);
+        expect(await selected(page)).toEqual([]);
+        expect(meanDifference(await defineTileColours(page, 16), await defineTileColours(page, 2))).toBeLessThan(3);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 
     test('custom picture (board mode, through Upload Image): first tile 220 px at 5% in, the next under it', async ({ page }) => {
         await startBoard(page);
-        const d0 = await depth(page);
         const upload = async (file: string) => {
             const chooser = page.waitForEvent('filechooser');
             await page.locator('#btn-upload-symbol').click();
@@ -400,9 +401,11 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         expect(await selected(page)).toEqual([0]);
 
         // Still selected: the second picture replaces the first.
+        const shown = await defineTileColours(page, 0);
         await upload('pictures/custom-2.png');
         await page.waitForFunction(() => (document.getElementById('input-upload-symbol') as HTMLInputElement).value === '');
         expect(await tiles(page)).toEqual([{ x: 40, y: 56, width: 220, height: 220, direction: '', custom: true }]);
+        expect(meanDifference(await defineTileColours(page, 0), shown), 'tile 0 shows another picture').toBeGreaterThan(40);
 
         // One tile counts as a full row, so the next starts a new row.
         await page.locator('#define-canvas').click({ position: await canvasPosition(page, { x: 600, y: 900 }) });
@@ -410,6 +413,10 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         await expect.poll(async () => (await tiles(page)).length).toBe(2);
         expect((await tiles(page))[1]).toEqual({ x: 40, y: 309, width: 220, height: 220, direction: '', custom: true });
         expect(await hook(page, 'getPages')).toMatchObject([{ width: 794, height: 1123 }]);
-        expect(await depth(page)).toBe(d0);
+        // Unselected, tile 0 looks like tile 1, which also shows custom-2.
+        await clickCanvas(page, EMPTY);
+        expect(await selected(page)).toEqual([]);
+        expect(meanDifference(await defineTileColours(page, 0), await defineTileColours(page, 1))).toBeLessThan(3);
+        // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 });

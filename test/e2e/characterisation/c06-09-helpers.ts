@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '../support/test';
 import { hook, openApp } from '../support/app';
 import { boardFiles, createProject, defineCanvasReady, fixtureFile, uploadFiles } from '../support/fixtures';
+import { acceptDialog } from './upload-define-helpers';
 
 /** The 8-second song: word onsets at 1, 2.5, 4 and 5.5 s. */
 export const SONG8 = 'audio/song8-full-44k.wav';
@@ -415,15 +416,9 @@ export function confirmModal(page: Page) {
     };
 }
 
-/** Run an action that shows a native alert(); accept it and return its message. */
+/** Run an action that makes the app show one native dialog; accept it and return '<type>: <message>' (e.g. 'alert: ...'). */
 export async function alertFrom(page: Page, action: () => Promise<unknown>): Promise<string> {
-    const shown = new Promise<string>((resolve) => {
-        page.once('dialog', async (d) => {
-            const text = `${d.type()}: ${d.message()}`;
-            await d.accept();
-            resolve(text);
-        });
-    });
-    await action();
-    return shown;
+    // These dialogs open inside the click or key handler, so 5 s is ample.
+    const { type, message } = await acceptDialog(page, action, 5_000);
+    return `${type}: ${message}`;
 }

@@ -49,16 +49,19 @@ test.describe('@C06 Order view: adding tiles', () => {
         expect(await orderOutline(page, 2)).toEqual(INDIGO);
         expect(await orderOutline(page, 1)).not.toEqual(INDIGO);
 
-        // A tap on the page margin hits no tile.
+        // A tap on the page margin or in the gap between two tiles hits no tile.
+        const pages = await hook(page, 'getPages');
+        const box = (await page.locator('#order-canvas').boundingBox())!;
+        const k = box.width / pages[0].width;
         await page.locator('#order-canvas').click({ position: { x: 10, y: 10 } });
+        expect(await orderRefs(page)).toEqual(['1:3', '1:1', '1:3']);
+        const [a, b] = pages[0].tiles;
+        await page.locator('#order-canvas').click({ position: { x: ((a.x + a.width + b.x) / 2) * k, y: (a.y + a.height / 2) * k } });
         expect(await orderRefs(page)).toEqual(['1:3', '1:1', '1:3']);
 
         // Recorded as it is: every click event appends, so a double-click on a
         // tile adds it twice.
-        const pages = await hook(page, 'getPages');
         const t = pages[0].tiles[3];
-        const box = (await page.locator('#order-canvas').boundingBox())!;
-        const k = box.width / pages[0].width;
         await page.locator('#order-canvas').dblclick({ position: { x: (t.x + t.width / 2) * k, y: (t.y + t.height / 2) * k } });
         expect(await orderRefs(page)).toEqual(['1:3', '1:1', '1:3', '1:4', '1:4']);
     });

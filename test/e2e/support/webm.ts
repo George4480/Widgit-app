@@ -1,13 +1,13 @@
 // A small WebM (Matroska) reader for the export tests: tracks, the duration field
 // and every block's track, time and keyframe flag.
 //
-// MediaRecorder writes the Segment and each Cluster with an unknown size and no
-// Duration, so a file's real length has to come from its blocks. Master elements
-// are therefore read as transparent (their children follow straight on), which
-// works for known and unknown sizes alike; everything else is read or skipped by
-// its size. A BlockGroup is read whole: MediaRecorder puts each video frame in
-// one (with its alpha plane as a BlockAddition), and a Block is a keyframe when
-// its group has no ReferenceBlock.
+// MediaRecorder writes the Segment and each Cluster with an unknown size, and
+// its Duration, where it writes one, can't be relied on, so a file's real length
+// has to come from its blocks. Master elements are therefore read as transparent
+// (their children follow straight on), which works for known and unknown sizes
+// alike; everything else is read or skipped by its size. A BlockGroup is read
+// whole: MediaRecorder puts each video frame in one (with its alpha plane as a
+// BlockAddition), and a Block is a keyframe when its group has no ReferenceBlock.
 
 export interface WebmTrack {
     number: number;

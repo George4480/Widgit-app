@@ -1,12 +1,13 @@
 // Row 3: Import from video. The videos are the app's own "Follow the sheet"
 // exports of small projects, made once per worker by sheetVideo:
 //  - micro (the reference project, 4 steps): its capture opens the manual picker;
-//  - faint (one row of tiles from dark to faint, one step): for the crop
-//    editor's sensitivity slider;
+//  - faint (one row of tiles from dark to faint, then a dark tile; one step):
+//    for the crop editor's sensitivity slider;
 //  - eight (micro's board and song with 8 steps): its capture is taken as a full
 //    board.
-// How many frames a capture keeps is not fixed here: micro's capture misses
-// steps today (a known defect), so counts and layouts follow the frames found.
+// How many frames micro's capture keeps, and how many steps Reconstruct finds,
+// have floors at today's values (3 and 2) rather than exact values: both miss
+// steps today (known defects), so layouts follow the frames found.
 // Each test imports into a fresh page load. The groups that share a video run
 // in order in one worker, so only the first test in each pays for the export.
 
@@ -96,6 +97,7 @@ test.describe('@C03 video import: the manual flow (micro)', () => {
         const route = await importVideo(page, video);
         const texts = await log.jsonValue();
         const n = texts.filter((t) => t.startsWith('Found ')).length;
+        expect(n, 'frames kept: no fewer than Release 0 (3); the known defect wants one per step').toBeGreaterThanOrEqual(3);
         expect(texts).toEqual(importLog(n));
         // Known defect: see known-defects/upload-define.spec.ts, "the capture keeps a frame for each of micro's 4 steps".
         // Fewer than 6 frames never reach the full-board check (FULL_PAGE_MIN_TILES).
@@ -167,8 +169,12 @@ test.describe('@C03 video import: the manual flow (micro)', () => {
         const { frames: n } = await openManualPicker(page, await sheetVideo(page, 'micro'));
         await page.locator('#btn-crop-apply').click();
         await expect(cropStatus(page)).toHaveText(new RegExp(`^Cropped ${n} frames?\\. `));
-        // The first frame is cropped to the proposed box, at the frame's own scale (2x the editor's).
-        expect((await gridSizes(page))[0]).toEqual([126, 158]);
+        // The first frame is cropped to the proposed box, at the frame's own scale (2x the editor's),
+        // and no frame is left whole.
+        const sizes = await gridSizes(page);
+        expect(sizes[0]).toEqual([126, 158]);
+        expect(sizes).toHaveLength(n);
+        expect(sizes.filter(([w, h]) => w >= 1280 || h >= 720), 'frames left whole after Apply').toEqual([]);
         // Known defect: see known-defects/upload-define.spec.ts, "Apply crops every frame to the tile chosen on the first".
         // Known defect: see known-defects/upload-define.spec.ts, "Apply and Use whole frames leave unticked frames unticked".
 
@@ -308,7 +314,7 @@ test.describe('@C03 video import: the full-board flow (eight)', () => {
         // Each step is one of the page's tiles, timed, and ends where the next starts.
         const { steps } = await hook(page, 'getOrder');
         const timings = await hook(page, 'getTimings');
-        expect(steps.length).toBeGreaterThan(0);
+        expect(steps.length, 'no fewer than Release 0 (2); the known defect wants 8').toBeGreaterThanOrEqual(2);
         expect(timings).toHaveLength(steps.length);
         for (const s of steps) expect(s).toEqual({ page: 0, sym: expect.any(Number) });
         expect(steps.every((s) => s.sym < regions)).toBe(true);

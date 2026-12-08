@@ -277,7 +277,8 @@ test.describe('@C08 Sync: fine-tuning', () => {
         expect(await zoom()).toBe(40);
         expect((await hook(page, 'getUi')).syncScrollX).toBe(0);
 
-        // At 40 px per second a drag of 20 px moves a start by 0.5 s.
+        // At 40 px per second one pixel is 0.025 s. Tile 2, grabbed just after its start, gets its
+        // start (and tile 1 its end) where the pointer is released (3 s), give or take one pixel.
         await timelineDrag(page, 2.55, 3);
         await expectTimingsNear(page, [[1, 3], [3, 4], [4, 5.5], [5.5, 7]], 0.026);
 

@@ -155,9 +155,10 @@ export async function dragCanvas(page: Page, from: { x: number; y: number }, to:
 /**
  * Run an action that makes the app show a native dialog; accept it and return
  * its type and message. The dialog is accepted inside the listener, so an action
- * that waits on it can't stall.
+ * that waits on it can't stall. Waits up to `timeout` ms for the dialog (the
+ * default allows for a video import), then checks that only one appeared.
  */
-export async function acceptDialog(page: Page, action: () => Promise<unknown>): Promise<{ type: string; message: string }> {
+export async function acceptDialog(page: Page, action: () => Promise<unknown>, timeout = 60_000): Promise<{ type: string; message: string }> {
     const seen: { type: string; message: string }[] = [];
     const listener = (d: Dialog) => {
         seen.push({ type: d.type(), message: d.message() });
@@ -166,7 +167,7 @@ export async function acceptDialog(page: Page, action: () => Promise<unknown>): 
     page.on('dialog', listener);
     try {
         await action();
-        await expect.poll(() => seen.length, { timeout: 60_000 }).toBeGreaterThan(0);
+        await expect.poll(() => seen.length, { timeout }).toBeGreaterThan(0);
     } finally {
         page.off('dialog', listener);
     }
@@ -182,6 +183,36 @@ export function undoTop(page: Page): Promise<any> {
 /** Text of the Define view's delete button, which carries the selection count. */
 export function deleteButton(page: Page) {
     return page.locator('#btn-delete-symbol');
+}
+
+/**
+ * Colours of the Define canvas inside one tile of the page on show: a 6 x 6
+ * grid of points across the middle half of the tile, as flat RGB values.
+ */
+export async function defineTileColours(page: Page, tile: number): Promise<number[]> {
+    const pg = await shownPage(page);
+    const t = pg.tiles[tile];
+    if (!t) throw new Error(`no tile ${tile}`);
+    return page.locator('#define-canvas').evaluate((c: HTMLCanvasElement, a) => {
+        const k = c.width / a.pageWidth;
+        const g = c.getContext('2d')!;
+        const out: number[] = [];
+        for (let j = 0; j < 6; j++) {
+            for (let i = 0; i < 6; i++) {
+                const x = Math.round((a.x + a.w * (0.25 + (0.5 * i) / 5)) * k);
+                const y = Math.round((a.y + a.h * (0.25 + (0.5 * j) / 5)) * k);
+                const d = g.getImageData(x, y, 1, 1).data;
+                out.push(d[0], d[1], d[2]);
+            }
+        }
+        return out;
+    }, { pageWidth: pg.width, x: t.x, y: t.y, w: t.width, h: t.height });
+}
+
+/** Mean absolute difference between two equally long lists of colour values. */
+export function meanDifference(a: number[], b: number[]): number {
+    expect(a.length).toBe(b.length);
+    return a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
 }
 
 /** An RGB PNG drawn pixel by pixel in Node (stored rows, zlib-compressed). */
@@ -237,11 +268,12 @@ export function gradedBoard(): Payload {
 export const FAINT_LEVELS = [200, 120, 90, 64, 50, 40, 30, 200];
 
 /**
- * A 1200 x 900 white page with one row of eight 110 px grey tiles, dark at both
- * ends and fainter towards the middle (FAINT_LEVELS). Define finds all eight at
- * its default sensitivity. Video-frame detection counts a pixel as ink when it
- * sits more than a margin from the background (frameInkMask), so which of these
- * tiles it finds depends on that margin.
+ * A 1200 x 900 white page with one row of eight 110 px grey tiles that fade
+ * from dark (tile 1) to faintest (tile 7), then one dark tile (tile 8)
+ * (FAINT_LEVELS). Define finds all eight at its default sensitivity.
+ * Video-frame detection counts a pixel as ink when it sits more than a margin
+ * from the background (frameInkMask), so which of these tiles it finds depends
+ * on that margin.
  */
 export function faintBoard(): Payload {
     const buffer = makePng(1200, 900, (x, y) => {

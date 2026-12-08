@@ -375,6 +375,8 @@ test.describe('@C09 Stages: the Result view', () => {
 
         await page.locator('#btn-finish-sync').click();
         await waitForView(page, 'result-view');
+        // setupResultView builds the trigger strips only after every tile picture has loaded.
+        await expect(page.locator('#round-pick-strip .trigger-tile')).toHaveCount(4);
         const resultOn = page.locator('#scaffold-result-enabled');
         const note = page.locator('#scaffold-result-disabled');
         const controls = page.locator('#scaffold-result-controls');

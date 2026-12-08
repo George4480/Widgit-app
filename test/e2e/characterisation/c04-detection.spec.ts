@@ -161,16 +161,20 @@ test.describe('@C04 the sensitivity slider and Fill', () => {
         expect(await counts(page)).toEqual([8, 9]);
     });
 
-    test('Fill drops the page\'s steps from the reading order', async ({ page }) => {
-        await startKaraoke(page);
+    test('Fill drops the shown page\'s steps from the reading order and keeps the other page\'s', async ({ page }) => {
+        await startKaraoke(page, { board: 'two-page' });
         await openOrder(page);
         await page.locator('#btn-auto-order').click();
-        expect((await hook(page, 'getOrder')).steps).toHaveLength(16);
+        await page.locator('#btn-order-next-page').click();
+        await page.locator('#btn-auto-order').click();
+        const steps = (await hook(page, 'getOrder')).steps;
+        expect(steps.map((s) => s.page)).toEqual([...Array(9).fill(0), ...Array(9).fill(1)]);
         await page.locator('#btn-back-to-define').click();
         await defineReady(page);
+        expect((await hook(page, 'getView')).page).toBe(1);
         await page.locator('#btn-autocomplete-grid').click();
-        expect((await hook(page, 'getOrder')).steps).toEqual([]);
-        expect(await counts(page)).toEqual([16]);
+        expect((await hook(page, 'getOrder')).steps).toEqual(steps.slice(0, 9));
+        expect(await counts(page)).toEqual([9, 9]);
     });
 });
 
