@@ -309,6 +309,25 @@ let dom = {} as any;
     phraseLines: () => computePhraseLines(),
 };
 
+// Test hooks (window.__seesongTest), only in a `--mode test` build. Every other
+// build replaces MODE with a constant, so this branch and the module it imports
+// are dropped from the bundle.
+let markTestReady = () => {};
+if (import.meta.env.MODE === 'test') {
+    const ready = new Promise<void>((resolve) => { markTestReady = resolve; });
+    import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
+        ready, appState, undoStack, redoStack,
+        resultCanvas: () => dom.result.canvas,
+        previewTime: () => dom.sync.audio.currentTime || 0,
+        drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
+        beginHiResRender, endHiResRender, exportSize,
+        exportBitrate: () => exportBitrate(false),
+        getRenderLevelOverride: () => scaffoldRenderLevelOverride,
+        setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
+        setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+    }));
+}
+
 // Allow hover-to-reveal affordances only on a device with NO touch at all.
 //
 // The obvious test, @media (hover: none), is not trustworthy: a phone set to
@@ -555,6 +574,7 @@ function init() {
     };
 
     setupEventListeners();
+    if (import.meta.env.MODE === 'test') markTestReady();
 }
 
 function setupEventListeners() {

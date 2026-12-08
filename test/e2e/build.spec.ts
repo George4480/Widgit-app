@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The production build: built here exactly as `npm run build` builds it (into
+ * test-results/, so dist/ is left alone), checked for test code, then served
+ * from disk and started. The test hook must not exist in it.
+ */
+const outDir = path.resolve('test-results/production-build');
+const ORIGIN = 'http://localhost:4174';
+
+const TYPES: Record<string, string> = {
+    '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
+};
+
+function filesUnder(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? filesUnder(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+}
+
+test.describe('production build @build', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    test.beforeAll(() => {
+        execFileSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'pipe' });
+    });
+
+    test('contains no test hook and no src/testing module', () => {
+        const files = filesUnder(outDir);
+        expect(files.length).toBeGreaterThan(0);
+        for (const file of files) {
+            const text = fs.readFileSync(file, 'latin1');
+            for (const marker of ['__seesongTest', 'installTestHooks', 'forceExportPath', 'testing/hooks']) {
+                expect(text.includes(marker), `${marker} in ${path.relative(outDir, file)}`).toBe(false);
+            }
+        }
+        expect(files.some((f) => /hooks-[\w-]+\.js$/.test(f))).toBe(false);
+    });
+
+    test('starts, without the test hook', async ({ browser }) => {
+        // A plain context: the app is served from disk under its own origin.
+        const context = await browser.newContext();
+        const external: string[] = [];
+        await context.route('**/*', async (route) => {
+            const url = new URL(route.request().url());
+            if (url.origin !== ORIGIN) { external.push(url.href); return route.abort('blockedbyclient'); }
+            if (url.pathname.startsWith('/_vercel/')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
+            const file = path.join(outDir, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+            if (!file.startsWith(outDir) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+            return route.fulfill({
+                status: 200, body: fs.readFileSync(file),
+                contentType: TYPES[path.extname(file)] || 'application/octet-stream',
+            });
+        });
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        await page.goto(`${ORIGIN}/`);
+        await page.waitForFunction(() => document.readyState === 'complete');
+        await expect(page.locator('#upload-view')).toBeVisible();
+        // init() ran: its DOM wiring makes the help button toggle the help panel.
+        await page.locator('#btn-global-help').click();
+        await expect(page.locator('#global-help-panel')).toBeVisible();
+        expect(await page.evaluate(() => typeof (window as any).__seesong)).toBe('object');
+        expect(await page.evaluate(() => typeof (window as any).__seesongTest)).toBe('undefined');
+        expect(errors).toEqual([]);
+        expect(external).toEqual([]);
+        await context.close();
+    });
+});
