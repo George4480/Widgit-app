@@ -1,8 +1,16 @@
 import { defineConfig } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureFixtures } from './test/fixtures/generate.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+// The synthetic boards and songs (test/fixtures/out). Test files read the
+// generator's manifest while Playwright lists the tests, which happens before any
+// global setup, so they are made here, once, in the main process. It is a no-op
+// when they are already current; worker processes (which also load this file)
+// only use them.
+if (!process.env.TEST_WORKER_INDEX) ensureFixtures();
 
 // One browser build everywhere. In the Claude Code container, this variable makes
 // the Chromium wrapper start the headless shell that Playwright itself downloads,

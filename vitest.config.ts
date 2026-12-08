@@ -7,5 +7,7 @@ export default defineConfig({
         include: ['test/unit/**/*.test.ts'],
         environment: 'node',
         testTimeout: 30_000,
+        // Makes the synthetic fixtures if they are missing or out of date.
+        globalSetup: ['test/unit/global-setup.ts'],
     },
 });

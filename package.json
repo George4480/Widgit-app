@@ -10,8 +10,12 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit && node scripts/check-repo.mjs",
     "test": "npm run test:unit && npm run test:e2e",
+    "fixtures": "node test/fixtures/generate.mjs",
+    "pretest:unit": "node test/fixtures/generate.mjs",
     "test:unit": "vitest run",
+    "pretest:e2e": "node test/fixtures/generate.mjs",
     "test:e2e": "playwright test --trace off",
+    "pretest:private": "node test/fixtures/generate.mjs",
     "test:private": "playwright test --config playwright.private.config.ts --trace off"
   },
   "dependencies": {

@@ -1,0 +1,15 @@
+{
+  "description": "Three pages, 40 tiles and 60 occurrences over a 3-minute song, for benchmarks and memory.",
+  "title": "Long",
+  "mode": "karaoke",
+  "board": "three-page-40",
+  "audio": { "full": "audio/song180-full-44k.wav", "backing": "audio/song180-backing-44k.wav" },
+  "song": "song180",
+  "order": ["1:1-16", "2:1-16", "3:1-8", "1:1-8", "2:1-8", "3:1-4"],
+  "stages": {
+    "enabled": true,
+    "count": 3,
+    "modes": ["symbol", "word", "blank"],
+    "assign": { "1": [1, 6, 19], "2": [9, 26, 34], "3": [14, 31, 47] }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "description": "A round: three voices, a 5 s entry gap set before steps 1-8 are marked as the repeating phrase, with a count-in.",
+  "title": "Round",
+  "mode": "karaoke",
+  "board": "a4p-4x4",
+  "audio": { "full": "audio/song30-full-44k.wav", "backing": "audio/song30-backing-44k.wav" },
+  "song": "song30",
+  "order": ["1:1-16"],
+  "stages": { "enabled": false, "count": 3, "modes": ["symbol", "word", "blank"] },
+  "round": { "voices": 3, "gapSec": 5, "countdown": true, "countInBeats": 4, "from": 1, "to": 8 }
+}

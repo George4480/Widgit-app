@@ -1,0 +1,10 @@
+{
+  "description": "Board mode (Create Symbol Board, no audio): a blank A4 page with two uploaded pictures and one empty tile. Only the Define view exists in this mode.",
+  "title": "Board mode",
+  "mode": "board",
+  "boardTiles": [
+    { "picture": "pictures/custom-1.png" },
+    { "picture": "pictures/custom-2.png" },
+    { "empty": true }
+  ]
+}
