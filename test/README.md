@@ -103,6 +103,69 @@ checks each step through the test hook and never writes app state directly.
 | `micro` | `a4p-4x4` | `song8` | 4 | real-time and progressive exports |
 | `board-mode` | blank page | – | – | board mode: two uploaded pictures and an empty tile |
 
+## Characterisation checklist
+
+Each row is a feature area the app has today. Characterisation tests record what
+the app does now, through the real UI, so that a later release can't change it
+unnoticed. Every row's ID is a tag (`@C01`…), and `npm run lint` runs
+`scripts/check-tags.mjs`, which fails unless every row has at least one tagged
+test. It reads the test list with `playwright test --list`, so it needs no
+browser.
+
+| ID | Area | Tests |
+|---|---|---|
+| C01 | Karaoke and board modes | `characterisation/c01-modes.spec.ts` |
+| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
+| C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
+| C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
+| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts` |
+| C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
+| C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
+| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
+| C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
+| C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts` |
+| C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
+| C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
+| C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
+| C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
+
+Characterisation tests never assert a defective outcome: a defect is left out of
+them and recorded as an expected failure instead (see "Known defects").
+
+### Behaviours recorded as they are
+
+These look odd, or may change one day, but they are today's behaviour and are
+asserted as such. Changing one is an intentional change, made in a marked commit
+and listed in the changelog.
+
+- C01: after Start Project, the loading message keeps its last value ("Processed page 2 of 2").
+- C01: board mode's PDF and ZIP downloads have fixed names; unlike every other output, they don't use the project name.
+- C02: audio is sorted by plain substrings of its name, so "Instructions" counts as backing (it contains "inst") and "remix" as vocal (it contains "mix").
+- C02: the same picture chosen twice is listed twice, and one picture is counted as "1 images loaded".
+- C03: Fill on a page made from video frames removes every tile, because the page behind them is plain white.
+- C04: the sensitivity slider shows 246 ("Very High") while detection runs at 245: the HTML value is off the slider's step of 2.
+- C04: Fill drops a page's custom-picture tile, and the page keeps the height it grew to for that picture.
+- C06: every click appends, so a double-click on a tile adds it twice.
+- C06: Auto on a page that already has steps moves all its tiles to the end of the song, dropping its earlier steps and repeats.
+- C06: Finish with nothing ordered doesn't ask: it plays every tile of every page in page order, and the reading order itself stays empty.
+- C07: loop marking stays on after leaving the Order view, so the first tap on coming back marks a loop instead of adding a step.
+- C07: on the Result view's round strip, a tap on an earlier tile starts the phrase again from there; the Order view swaps the two instead.
+- C08: after Reset Recording, the hidden selection label still names the tile that was selected.
+- C09: switching stages on fills the reading order with every tile on the page, and switching them off leaves the order as it is.
+- C09: Clear all removes every stage assignment without asking, although Clear page and Reset Recording both ask first.
+- C10: in a gap between tiles, the conveyor draws no tile, and Follow the sheet goes back to the top of the page with no highlight.
+- C10: a round's entry gap is measured start to start, while its repeating phrase runs to the end tile's end, so the following voices are cut off at the song's end.
+- C10: a canon keeps an entry slot for each of voices 2–4, whatever the number of voices.
+- C11: untimed tiles match any time, so with nothing timed the preview shows the first tile all the way through.
+- C11: the preview goes back to 0 after an export, cancelled or not.
+- C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
+- C12: saving again a project that was loaded without its files writes empty source-file names: Save writes the names of the files uploaded now, and nothing reads them back.
+- C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
+- C13: every Undo and Redo disarms the armed stage.
+- C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.

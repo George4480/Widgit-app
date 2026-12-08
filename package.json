@@ -8,7 +8,7 @@
     "build": "vite build",
     "build:test": "vite build --mode test --outDir dist-test",
     "preview": "vite preview",
-    "lint": "tsc --noEmit && node scripts/check-repo.mjs",
+    "lint": "tsc --noEmit && node scripts/check-repo.mjs && node scripts/check-tags.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "fixtures": "node test/fixtures/generate.mjs",
     "pretest:unit": "node test/fixtures/generate.mjs",
