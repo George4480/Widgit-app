@@ -82,6 +82,22 @@ export async function createProject(page: Page): Promise<void> {
     await page.waitForFunction(() => (window as any).__seesongTest.getView().view === 'define-symbols-view', null, { timeout: 60_000 });
     // startProject redraws the Define canvas 100 ms after switching view.
     await page.evaluate(() => new Promise((r) => setTimeout(r, 150)));
+    await defineCanvasReady(page);
+}
+
+/**
+ * Wait until the Define canvas is sized for the current page. switchView sizes it
+ * 50 ms after the view opens (resizeCanvas); a click before that lands on a
+ * canvas of another size, so tile positions worked out from its box are wrong.
+ */
+export async function defineCanvasReady(page: Page): Promise<void> {
+    await page.waitForFunction(() => {
+        const T = (window as any).__seesongTest;
+        const p = T.getPages()[T.getView().page];
+        const s = T.getUi().defineScale;
+        const c = document.getElementById('define-canvas') as HTMLCanvasElement | null;
+        return !!p && !!c && c.width === Math.floor(p.width * s) && c.height === Math.floor(p.height * s);
+    });
 }
 
 /** Detected tile counts per page, read through the hook. */

@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { hook, openApp } from './app';
-import { boardFiles, createProject, fixtureFile, manifest, PRIVATE, PRIVATE_DIR, ROOT, uploadFiles } from './fixtures';
+import { boardFiles, createProject, defineCanvasReady, fixtureFile, manifest, PRIVATE, PRIVATE_DIR, ROOT, uploadFiles } from './fixtures';
 
 export type MaskMode = 'symbol' | 'word' | 'alternate' | 'blank';
 
@@ -146,6 +146,7 @@ async function buildBoardMode(page: Page, spec: ProjectSpec): Promise<void> {
     await page.locator('#btn-create-board').click();
     await waitForView(page, 'define-symbols-view');
     await page.evaluate(() => new Promise((r) => setTimeout(r, 150)));
+    await defineCanvasReady(page);
     for (const t of spec.boardTiles ?? []) {
         // A click on an empty part of the page clears the selection, so an upload
         // adds a new tile instead of replacing the selected one.
@@ -171,7 +172,14 @@ async function addCustomPictures(page: Page, spec: ProjectSpec): Promise<void> {
 async function setOrder(page: Page, spec: ProjectSpec): Promise<void> {
     await page.locator('#btn-goto-order').click();
     await waitForView(page, 'order-view');
-    // setupOrderView runs 50 ms after the switch and sizes the canvas to the page.
+    // setupOrderView runs 50 ms after the switch and sizes the canvas to the
+    // container. The page indicator can't show that: its HTML already says
+    // "Page 1 / 1".
+    await page.waitForFunction(() => {
+        const c = document.getElementById('order-canvas') as HTMLCanvasElement | null;
+        const box = document.getElementById('order-canvas-container');
+        return !!c && !!box && box.clientWidth > 0 && Math.abs(c.width - box.clientWidth) <= 1;
+    });
     await expect(page.locator('#order-page-indicator')).toHaveText(/^Page 1 \//);
     await goToPage(page, 0, '#btn-order-prev-page', '#btn-order-next-page');
     const steps = expandOrder(spec.order!);
