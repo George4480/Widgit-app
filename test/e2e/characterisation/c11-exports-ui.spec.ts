@@ -17,7 +17,7 @@ import { exportFile, setExportSize } from '../support/exports';
 import { buildProject } from '../support/project';
 import { parseWebm } from '../support/webm';
 import {
-    confirmModal, CUSTOM1_PINK, finishOrder, levelButton, navItems, orderReady, previewButton, stagesSwitch,
+    animationsDone, confirmModal, CUSTOM1_PINK, finishOrder, levelButton, navItems, orderReady, previewButton, stagesSwitch,
     stripButton, stripItems, syncReady, timedProject, timings, untimedSync,
 } from './c06-09-helpers';
 import {
@@ -233,6 +233,11 @@ test.describe('@C11 rendering overlay', () => {
         const overlay = page.locator('#rendering-overlay');
         await expect(overlay).toBeHidden();
 
+        // The view's 0.3 s fade-in moves the page. A click during it fails Playwright's
+        // stability check, and the retry scrolls with block 'end', which leaves the button
+        // on the window's bottom edge instead of the page at its end.
+        await animationsDone(page, '#result-view');
+        const clickedAt = Date.now();
         await page.locator('#download-full-mix').click();
         await expect(overlay).toBeVisible();
         await expect(page.locator('#rendering-title')).toHaveText('Rendering video…');
@@ -245,21 +250,43 @@ test.describe('@C11 rendering overlay', () => {
         // If any of the button is outside the window, it is first scrolled just into view,
         // so that point is on screen however the page lies; otherwise it stays where it
         // is, low on the page, where only an overlay over the whole window covers it.
-        // If the check fails, the record says what was there.
+        // The record says where the button was before any scroll, and what was there.
         const under = await page.locator('#download-full-mix').evaluate((b) => {
+            const label = (el: Element) =>
+                el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + [...el.classList].map((c) => `.${c}`).join('');
+            const canvas = document.getElementById('preview-canvas') as HTMLCanvasElement;
+            const r0 = b.getBoundingClientRect();
+            const before = {
+                y: Math.round(r0.y + r0.height / 2), scrollY: Math.round(scrollY),
+                pageHeight: document.documentElement.scrollHeight,
+                canvasHeight: Math.round(canvas.getBoundingClientRect().height),
+            };
+            const outside = r0.top < 0 || r0.bottom > innerHeight;
             b.scrollIntoView({ block: 'nearest', behavior: 'instant' });
             const r = b.getBoundingClientRect();
             const x = r.x + r.width / 2, y = r.y + r.height / 2;
             const hit = document.elementFromPoint(x, y);
             return {
                 covered: !!hit?.closest('#rendering-overlay'),
-                found: hit ? hit.tagName.toLowerCase() + (hit.id ? `#${hit.id}` : '') : null,
+                found: hit ? label(hit) : null,
+                foundIn: hit && !hit.id ? hit.closest('[id]')?.id ?? null : null,
                 point: [Math.round(x), Math.round(y)], window: [innerWidth, innerHeight],
+                scrolledFrom: outside ? before : null,
                 overlay: getComputedStyle(document.getElementById('rendering-overlay')!).display,
+                title: document.getElementById('rendering-title')!.textContent,
                 progress: document.getElementById('rendering-progress-text')!.textContent,
+                // The canvas's own size: the export's while the render runs, the preview's once it has ended.
+                canvas: [canvas.width, canvas.height],
+                exporting: (window as any).__seesongTest.getUi().exporting as boolean,
             };
         });
-        const seen = { ...under, exporting: (await hook(page, 'getUi')).exporting, dialogs };
+        const seen = { ...under, msSinceClick: Date.now() - clickedAt, downloads: downloads.map((d) => d.name), dialogs };
+        if (seen.scrolledFrom) {
+            // Not a failure, as the point is on screen now; but the fade-in wait above should
+            // leave the button on screen, so the output and the report say that it didn't.
+            console.log(`The overlay check scrolled the export button into view first: ${JSON.stringify(seen)}`);
+            test.info().annotations.push({ type: 'overlay check scrolled', description: JSON.stringify(seen) });
+        }
         expect(seen.covered, `the overlay covers the button's centre: ${JSON.stringify(seen)}`).toBe(true);
 
         await page.locator('#btn-cancel-render').click();
