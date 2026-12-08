@@ -242,10 +242,23 @@ test.describe('@C11 rendering overlay', () => {
         await expect(page.locator('#rendering-progress-bar')).toHaveAttribute('style', /width: \d+%/);
         await expect(page.locator('#rendering-eta')).toHaveText(/^(About \d+s left|Almost done…)$/);
         // It covers the page: the point at the centre of the export button now belongs to it.
-        expect(await page.locator('#download-full-mix').evaluate((b) => {
+        // The button is scrolled to the middle of the window first, so that point is on
+        // screen however the page lies; if the check fails, the record says what was there.
+        const under = await page.locator('#download-full-mix').evaluate((b) => {
+            b.scrollIntoView({ block: 'center', behavior: 'instant' });
             const r = b.getBoundingClientRect();
-            return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#rendering-overlay');
-        })).toBe(true);
+            const x = r.x + r.width / 2, y = r.y + r.height / 2;
+            const hit = document.elementFromPoint(x, y);
+            return {
+                covered: !!hit?.closest('#rendering-overlay'),
+                found: hit ? hit.tagName.toLowerCase() + (hit.id ? `#${hit.id}` : '') : null,
+                point: [Math.round(x), Math.round(y)], window: [innerWidth, innerHeight],
+                overlay: getComputedStyle(document.getElementById('rendering-overlay')!).display,
+                progress: document.getElementById('rendering-progress-text')!.textContent,
+            };
+        });
+        const seen = { ...under, exporting: (await hook(page, 'getUi')).exporting, dialogs };
+        expect(seen.covered, `the overlay covers the button's centre: ${JSON.stringify(seen)}`).toBe(true);
 
         await page.locator('#btn-cancel-render').click();
         await expect(page.locator('#rendering-title')).toHaveText('Cancelling…');
