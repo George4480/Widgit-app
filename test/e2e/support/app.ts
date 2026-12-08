@@ -50,16 +50,25 @@ export interface Downloaded { name: string; buffer: Buffer }
 /** Run an action that makes the app download one file, and return that file. */
 export async function captureDownload(page: Page, action: () => Promise<unknown>, timeout = 60_000): Promise<Downloaded> {
     const pending = page.waitForEvent('download', { timeout });
-    await action();
+    try {
+        await action();
+    } catch (e) {
+        pending.catch(() => {}); // nothing will be downloaded now
+        throw e;
+    }
     const d = await pending;
     const path = await d.path();
     const fs = await import('node:fs');
     return { name: d.suggestedFilename(), buffer: fs.readFileSync(path!) };
 }
 
-/** The app's own confirmation dialog (showConfirm). Native alert()s are separate. */
+/**
+ * The app's own confirmation dialog (showConfirm), which it appends to <body>.
+ * The video-import pickers share its class but sit inside <main>, hidden.
+ * Native alert()s are separate.
+ */
 export function confirmDialog(page: Page) {
-    const overlay = page.locator('.warning-modal-overlay');
+    const overlay = page.locator('body > .warning-modal-overlay');
     return {
         overlay,
         title: overlay.locator('.warning-modal-title'),
