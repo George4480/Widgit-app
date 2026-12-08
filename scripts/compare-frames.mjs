@@ -14,8 +14,9 @@
 // fails or is stopped; it is never reused.
 //
 // Exit codes: 0 identical; 1 something differs; 2 the arguments are wrong;
-// 3 the run failed (a build, a server or a Playwright run); 130 or 143 stopped
-// by SIGINT (Ctrl+C) or SIGTERM, after cleaning up.
+// 3 the run failed (a build, a server or a Playwright run). A run stopped by
+// SIGINT (Ctrl+C) or SIGTERM cleans up, then ends by that signal, which a shell
+// reports as 130 or 143.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';

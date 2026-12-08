@@ -25,7 +25,8 @@
 //
 // Exit codes: 0 done (with --compare, no measure worse); 1 a measure worse;
 // 2 the options are wrong; 3 the run failed (a build, a server or a Playwright
-// run); 130 or 143 stopped by SIGINT (Ctrl+C) or SIGTERM, after cleaning up.
+// run). A run stopped by SIGINT (Ctrl+C) or SIGTERM cleans up, then ends by
+// that signal, which a shell reports as 130 or 143.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -176,9 +177,9 @@ async function compare(ref) {
         servers.ref = await serve(there.dist, PORTS.ref);
         servers.here = await serve(here.dist, PORTS.here);
         await warmUp(servers.ref.url, there.label, `compare-${id}-ref`);
-        // The ref, then this tree, in every round (runOrder): neither build
-        // runs twice in a row, so a burst of other work over two runs slows
-        // one round of each.
+        // The ref, then this tree, in every round (runOrder): no two counted
+        // runs in a row are of the same build, so a burst of other work over
+        // two of them slows one round of each.
         for (const { round, who } of runOrder(rounds)) {
             const label = who === 'ref' ? there.label : here.label;
             console.log(`\nRound ${round} of ${rounds}: ${label}`);

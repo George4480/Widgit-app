@@ -6,9 +6,12 @@
 // Every run makes its own builds, each in a new temporary folder, and removes
 // them when it ends, after a failure or Ctrl+C too. So two runs side by side
 // never share a build, and no run reuses an earlier run's worktree or its
-// dependencies. Only a run killed outright (kill -9) leaves its folders behind,
-// under seesong-builds in the system's temporary folder: remove them, then run
-// git worktree prune.
+// dependencies. A run quit at once (a second Ctrl+C) leaves its folders behind
+// and prints the commands that remove them. So does a run ended by a signal it
+// doesn't handle (kill -9, or SIGHUP when its terminal closes), without a word:
+// its folders are under seesong-builds in the system's temporary folder. Remove
+// its worktree with git worktree remove --force <folder> (git worktree list
+// shows it), and the rest with rm -r.
 //
 // A ref's build must carry the test hook, so only refs from Release 0 on can be
 // compared.
@@ -30,10 +33,11 @@ const git = (args, cwd = ROOT) => execFileSync('git', args, { cwd, encoding: 'ut
  * stops the step in progress: a build, an install or a Playwright run is sent
  * SIGINT, which Playwright takes as its own Ctrl+C. The callers' cleanup then
  * runs: the servers stop and the temporary builds and worktree are removed.
- * Then runMain ends the run with 130 (SIGINT) or 143 (SIGTERM).
+ * Then runMain ends the run by that same signal (endBySignal).
  * One Ctrl+C can arrive twice, from the terminal and passed on by npm, so a
- * repeat within a second counts as the same one. A later one quits at once and
- * says how to remove what the run leaves behind.
+ * repeat within a second counts as the same one. A later one quits at once: it
+ * says how to remove what the run leaves behind, and ends the run by its own
+ * signal.
  */
 let stopSignal = null;
 let stoppedAt = 0;
@@ -41,12 +45,15 @@ let stoppedAt = 0;
 let step = null;
 /** Each temporary folder not yet removed, with the command that removes it. */
 const leftovers = new Map();
+/** The stop function of each server still running. */
+const running = new Set();
 for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
         if (stopSignal) {
             if (Date.now() - stoppedAt < 1000) return;
             console.error(`Quitting at once.${leftoverText()}`);
-            process.exit(exitCodeFor(signal));
+            endBySignal(signal);
+            return;
         }
         stopSignal = signal;
         stoppedAt = Date.now();
@@ -55,8 +62,26 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     });
 }
 
-/** The exit code of a run stopped by this signal: 128 plus its number. */
+/** The exit status a shell reports for a run ended by this signal: 128 plus its number. */
 const exitCodeFor = (signal) => (signal === 'SIGTERM' ? 143 : 130);
+
+/**
+ * End the run by `signal` itself, as if it had no handler. A shell or npm then
+ * sees a program stopped by that signal: it reports 130 (SIGINT) or 143
+ * (SIGTERM), and a loop or list of commands that ran it stops too, as for any
+ * program stopped by Ctrl+C. Exiting with code 130 instead would tell a shell
+ * that the run had dealt with the Ctrl+C itself, and a loop would go on to its
+ * next run. Servers still running are stopped first, because a run ended by a
+ * signal skips the 'exit' listeners that would stop them.
+ */
+function endBySignal(signal) {
+    for (const stop of [...running]) stop();
+    process.removeAllListeners('SIGINT');
+    process.removeAllListeners('SIGTERM');
+    process.kill(process.pid, signal);
+    // Should the signal not end the process, end it as a shell would report it.
+    setTimeout(() => process.exit(exitCodeFor(signal)), 500);
+}
 
 /** The commands that remove what the run leaves behind, if anything is left. */
 function leftoverText() {
@@ -72,9 +97,9 @@ function checkStopped() {
 
 /**
  * Run a script's work, then end it as the scripts document. A stopped run,
- * once cleaned up, ends with 130 (SIGINT) or 143 (SIGTERM) and one line, not a
- * stack trace; any other failure ends with 3. So exit code 1 means only what a
- * script makes it mean: a measure worse, or an export different.
+ * once cleaned up, prints one line, not a stack trace, and ends by the signal
+ * that stopped it; any other failure ends with 3. So exit code 1 means only
+ * what a script makes it mean: a measure worse, or an export different.
  */
 export async function runMain(work) {
     try {
@@ -82,7 +107,8 @@ export async function runMain(work) {
     } catch (e) {
         if (stopSignal) {
             console.error(`Stopped by ${stopSignal}.${leftoverText()}`);
-            process.exit(exitCodeFor(stopSignal));
+            endBySignal(stopSignal);
+            return;
         }
         console.error(e);
         process.exit(3);
@@ -241,7 +267,11 @@ export async function serve(dist, port) {
     const child = spawn(process.execPath, [VITE, 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', 'localhost'], {
         cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'],
     });
-    const stop = () => { if (child.exitCode === null) child.kill(); };
+    const stop = () => {
+        running.delete(stop);
+        if (child.exitCode === null) child.kill();
+    };
+    running.add(stop);
     process.once('exit', stop);
     for (let i = 0; i < 120 && !stopSignal; i++) {
         if (child.exitCode !== null) break;

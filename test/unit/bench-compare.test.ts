@@ -1,6 +1,8 @@
 // The rule npm run bench -- --compare applies to each measure
-// (scripts/lib/compare.mjs). The rounds are Release 0's own, from its two
-// recordings of bench/baseline.json, so the noise is real.
+// (scripts/lib/compare.mjs). Rounds marked with a measure's name are Release
+// 0's own, from its two recordings of bench/baseline.json, so their noise is
+// real. The others are made up, or scaled from those, each to show one property
+// of the rule.
 
 import { describe, expect, it } from 'vitest';
 import { changeText, judge, pWorse, runOrder, THRESHOLD, type Measure } from '../../scripts/lib/compare.mjs';
@@ -55,9 +57,9 @@ describe('bench --compare', () => {
         // so not every round is worse.
         expect(pWorse([1, 2, 3], [3, 4, 5], 'lower')).toBe(0.1);
         expect(judge(ms([1, 2, 3]), ms([3, 4, 5])).regressed).toBe(false);
-        // With three rounds a side, how a tie scores never changes p when the
-        // rounds share a value; with four it can. Here a tie scored as no worse
-        // pair would give 9/70, and as a whole worse pair 18/70.
+        // Above, a tie's score can't change p: both splits that score as high
+        // hold the tie. Here it does: scored as no worse pair, a tie would give
+        // 9/70, and as a whole worse pair 18/70.
         expect(pWorse([1, 1, 2, 4], [2, 3, 3, 3], 'lower')).toBeCloseTo(15 / 70, 12);
     });
 
@@ -76,7 +78,7 @@ describe('bench --compare', () => {
     });
 
     it('does not fail a change of 20% or less, even in every round', () => {
-        const ref = ms([25214.9, 22443.3, 21423.5]);
+        const ref = ms([25214.9, 22443.3, 21423.5]); // fast-export-720p
         expect(judge(ref, ms(ref.runs.map((v) => v * 1.19))).regressed).toBe(false);
         // Exactly 20%: 1.68 - 1.4 comes out as 0.28, a hair above 0.2 * 1.4.
         expect(1.68 - 1.4 > 0.2 * 1.4, 'the rounding this guards against').toBe(true);
@@ -152,7 +154,7 @@ describe('bench --compare', () => {
     });
 
     it('never fails an improvement', () => {
-        const ref = ms([25214.9, 22443.3, 21423.5]);
+        const ref = ms([25214.9, 22443.3, 21423.5]); // fast-export-720p
         const result = judge(ref, ms(ref.runs.map((v) => v * 0.5)));
         expect(result.regressed).toBe(false);
         expect(result.change).toBeLessThan(0);

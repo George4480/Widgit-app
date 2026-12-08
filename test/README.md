@@ -507,17 +507,20 @@ so from Release 0 on.
 
 Every run makes its own builds and worktree, in new folders, and removes them
 when it ends, also after a failure or when it is stopped. Ctrl+C, or SIGINT or
-SIGTERM sent to the run, stops the step in progress; the run then cleans up
-and exits with 130 (SIGINT) or 143 (SIGTERM). A second Ctrl+C, more than a
-second after the first, quits at once and prints the commands that remove what
-the run leaves; a worktree already being removed is removed all the same. Only
-a run killed outright (`kill -9`) leaves its folders behind, under
-`seesong-builds` in the system's temporary folder. No run reuses another's;
-`--keep-worktree` keeps the worktree for inspection, also when the run fails
-or is stopped. A run refuses a port that something already answers on, which
-it would otherwise measure in place of its own build. Wrong options exit with
-2, and a run that fails (a build, a server or a Playwright run) with 3, so 1
-means only that a measure is worse.
+SIGTERM sent to the run, stops the step in progress; the run then cleans up and
+ends by that same signal, so a shell reports 130 (SIGINT) or 143 (SIGTERM), and
+a loop or script that ran it stops too. A second Ctrl+C, more than a second
+after the first, quits at once and prints the commands that remove what the run
+leaves; a worktree already being removed is removed all the same. A run ended by
+a signal it doesn't handle (`kill -9`, or SIGHUP when its terminal closes)
+leaves its folders behind without a word, under `seesong-builds` in the system's
+temporary folder: remove its worktree with
+`git worktree remove --force <folder>` (`git worktree list` shows it), and the
+rest with `rm -r`. No run reuses another's; `--keep-worktree` keeps the worktree
+for inspection, also when the run fails or is stopped. A run refuses a port that
+something already answers on, which it would otherwise measure in place of its
+own build. Wrong options exit with 2, and a run that fails (a build, a server or
+a Playwright run) with 3, so 1 means only that a measure is worse.
 
 What is measured (`bench/bench.spec.ts`):
 
@@ -540,8 +543,9 @@ whole song.
 **Comparing.** `--compare <ref>` first makes one warm-up run, which isn't counted
 (`--warmup <n>`, 0 to 5), so the first run's cold caches count against neither
 build. It then runs the two builds alternately, three rounds each (`--rounds
-<n>`, 3 to 10): the ref, then this tree, in every round, so neither build runs
-twice in a row. A measure fails only when all three of these hold
+<n>`, 3 to 10): the ref, then this tree, in every round, so no two counted runs
+in a row are of the same build (the warm-up, on the ref, comes just before
+round 1). A measure fails only when all three of these hold
 (`scripts/lib/compare.mjs`, checked by `test/unit/bench-compare.test.ts`):
 
 - its median is more than 20% worse than the ref's. A draw p95 fails only
@@ -577,13 +581,13 @@ its runs 1.25, 1.6, 2 or 3 times as long, a comparison of unchanged code fails
 | over two runs | 0% | 40% to 60% |
 | over three runs | 2% to 7% | 40% to 50% |
 
-A burst over two runs slows one round of each build. The limits alone still
-fail, because the two medians move by different amounts, depending on which of
-its rounds the burst slows; the rank test doesn't. A longer burst can slow two
-rounds of one build, which then fails a measure only if its third round is also
-worse than all of the other build's. (Were the order swapped every round, a
-burst over two runs could slow two rounds of one build: 9% to 17% of such
-comparisons would fail even with the rank test.)
+A burst over two counted runs slows one round of each build. The limits alone
+still fail, because the two medians move by different amounts, depending on
+which of its rounds the burst slows; the rank test doesn't. A longer burst can
+slow two rounds of one build, which then fails a measure only if its third round
+is also worse than all of the other build's. (Were the order swapped every
+round, a burst over two runs could slow two rounds of one build: 9% to 17% of
+such comparisons would fail even with the rank test.)
 
 The rank test costs power: a slowdown of 25%, 30% or 50% in every round of a
 measure where lower is better, other than a draw p95, is caught in 78%, 86%
