@@ -233,9 +233,11 @@ test.describe('@C11 rendering overlay', () => {
         const overlay = page.locator('#rendering-overlay');
         await expect(overlay).toBeHidden();
 
-        // The view's 0.3 s fade-in moves the page. A click during it fails Playwright's
-        // stability check, and the retry scrolls with block 'end', which leaves the button
-        // on the window's bottom edge instead of the page at its end.
+        // The Result view fades in over 0.3 s, moving up 10 px as it does. A click during that
+        // fails Playwright's stability check, which comes before any scroll, and is retried until
+        // the button is still. Only the attempt that finds it still scrolls, with the alignment its
+        // number gives (a plain scroll into view first, then block 'end', 'center' and 'start');
+        // 'end' leaves the button on the window's bottom edge instead of the page at its end.
         await animationsDone(page, '#result-view');
         const clickedAt = Date.now();
         await page.locator('#download-full-mix').click();
@@ -250,7 +252,8 @@ test.describe('@C11 rendering overlay', () => {
         // If any of the button is outside the window, it is first scrolled just into view,
         // so that point is on screen however the page lies; otherwise it stays where it
         // is, low on the page, where only an overlay over the whole window covers it.
-        // The record says where the button was before any scroll, and what was there.
+        // The record says where the button was and how the page lay before any scroll, and
+        // what was there.
         const under = await page.locator('#download-full-mix').evaluate((b) => {
             const label = (el: Element) =>
                 el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + [...el.classList].map((c) => `.${c}`).join('');
@@ -260,8 +263,8 @@ test.describe('@C11 rendering overlay', () => {
                 y: Math.round(r0.y + r0.height / 2), scrollY: Math.round(scrollY),
                 pageHeight: document.documentElement.scrollHeight,
                 canvasHeight: Math.round(canvas.getBoundingClientRect().height),
+                inWindow: r0.top >= 0 && r0.bottom <= innerHeight,
             };
-            const outside = r0.top < 0 || r0.bottom > innerHeight;
             b.scrollIntoView({ block: 'nearest', behavior: 'instant' });
             const r = b.getBoundingClientRect();
             const x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -271,7 +274,7 @@ test.describe('@C11 rendering overlay', () => {
                 found: hit ? label(hit) : null,
                 foundIn: hit && !hit.id ? hit.closest('[id]')?.id ?? null : null,
                 point: [Math.round(x), Math.round(y)], window: [innerWidth, innerHeight],
-                scrolledFrom: outside ? before : null,
+                before,
                 overlay: getComputedStyle(document.getElementById('rendering-overlay')!).display,
                 title: document.getElementById('rendering-title')!.textContent,
                 progress: document.getElementById('rendering-progress-text')!.textContent,
@@ -281,9 +284,10 @@ test.describe('@C11 rendering overlay', () => {
             };
         });
         const seen = { ...under, msSinceClick: Date.now() - clickedAt, downloads: downloads.map((d) => d.name), dialogs };
-        if (seen.scrolledFrom) {
+        if (!seen.before.inWindow) {
             // Not a failure, as the point is on screen now; but the fade-in wait above should
-            // leave the button on screen, so the output and the report say that it didn't.
+            // leave the button on screen, so the output says that it didn't (an annotation
+            // carries the same record, for an HTML report).
             console.log(`The overlay check scrolled the export button into view first: ${JSON.stringify(seen)}`);
             test.info().annotations.push({ type: 'overlay check scrolled', description: JSON.stringify(seen) });
         }
