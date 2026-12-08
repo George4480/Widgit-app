@@ -336,35 +336,47 @@ in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
     file has no audio track (a silent video of the Full length);
   - `ceil(length × 30)` frames ±1, where length is the longer of the song and
     the last tile's end + 1.5 s, or a canon's following voices;
-  - the first audio block within one frame of the first video frame, and audio
-    as long as the video ±1 frame;
-  - first and last frames not blank, and the frame mid-way through tile 3 within
-    30 dB PSNR of what `exportFrameAt` draws there (the video is lossy, so never
-    identity);
+  - first and last frames not blank, and the frame mid-way through tile 3 at
+    least 30 dB PSNR against what `exportFrameAt` draws there (the video is
+    lossy, so never identity);
+  - picture and sound in step (criterion 0.7). The muxer starts both tracks at
+    0 whatever times it is given, so the blocks' times can't show this. The
+    frames one either side of the change to tile 4 must each be nearer, by
+    more than 3 dB, to what `exportFrameAt` draws there (tile 3, then tile 4)
+    than to the other; and the audio must sit on its source file to within
+    5 ms, at a clear peak in the correlation of their 1 ms loudness (above
+    0.8, and at least 0.15 above any lag 2 ms or more away). Measured here on
+    every track: +1 ms, 0.88–0.90 at the peak, at most 0.63 elsewhere. The
+    audio is as long as the video ±1 frame;
   - the decoded audio against `test/expected/pcm.json` (below).
 
   `long` runs only in the `@slow` CI job.
 - **Real-time path (MediaRecorder), `micro`'s Full video:** the video's length
-  ±200 ms. It is timed by the live audio clock, so its frames are never compared.
+  ±200 ms, and the audio start within two frames. It is timed by the live audio
+  clock, so its frames are never compared.
 - **Progressive video (always real time), `micro`:**
-  `(stages + 1) × (2.5 s + song)` ±200 ms.
+  `(stages + 1) × (2.5 s + song)` ±200 ms, with the song's length worked out
+  from the fixtures, and the audio start within two frames.
 - **Stage videos (fast path), `micro`:** one stage as one file, with the stage's
-  masking checked against `exportFrameAt`; every stage as a zip, with the file
-  names inside it.
+  masking checked against `exportFrameAt` and its audio against micro's Full
+  entry in `pcm.json`; every stage as a zip, with the file names inside it.
 
 Recorded as they are on the real-time path, not treated as defects:
 
-- MediaRecorder starts its audio track 28–34 ms after the first video frame here,
-  so the audio start is checked to ±200 ms, not to one frame (criterion 0.7's
-  one-frame limit holds on the fast path, where the offset is 0).
+- MediaRecorder starts its audio track after the first video frame: here 13–14 ms
+  for `micro`'s single video and 28–45 ms for its progressive video, over five
+  runs each. So on the real-time path the audio start is checked to two frames
+  (67 ms), not one. Criterion 0.7's one-frame limit is checked on the fast path,
+  as above.
 - The audio track ends when the song's audio ends; the video runs on to the last
   tile's end + 1.5 s.
 
 **Recorded audio.** `test/expected/pcm.json` holds, for each project's Full and
 Backing export, the decoded audio's sample rate, channels, length, SHA-256 and a
 loudness envelope (RMS per 100 ms window); `null` means no audio track. By
-default a run compares the rate, channels, length (±1 ms) and envelope (±0.01 in
-every window). With `GOLDEN_EXACT=1` it also compares the SHA-256, as pixel
+default a run compares the channels, length (±1 ms) and envelope (±0.01 in every
+window) of the audio decoded at 48 kHz; the recorded rate is the decoder's, so
+it isn't compared. With `GOLDEN_EXACT=1` it also compares the SHA-256, as pixel
 identity is: the hashes are deterministic on one machine (checked over repeated
 runs), but Opus encoding and decoding may differ in the last bits between CPUs.
 Record again only in a commit marked [audio]:

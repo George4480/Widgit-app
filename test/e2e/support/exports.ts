@@ -80,7 +80,19 @@ export interface VideoAnalysis {
     /** PSNR (dB) of each compared frame against its PNG; Infinity when identical. */
     psnr: number[];
     pcm: Pcm | null;
+    /**
+     * Where the audio sits against the source file it was made from (the
+     * `source` option): the lag in seconds at which their 1 ms loudness
+     * envelopes match best (positive: the export's audio is late), how well
+     * they match there (correlation, 0–1), and the best match at any lag 2 ms or
+     * more from that one (runnerUp), which shows how clear the peak is. null
+     * without a source or audio.
+     */
+    sourceLag: { sec: number; corr: number; runnerUp: number } | null;
 }
+
+/** Lags tried when placing an export's audio against its source: ±200 ms. */
+const MAX_LAG_MS = 200;
 
 const DECODER_CODECS: Record<string, string> = { V_VP9: 'vp09.00.10.08', V_VP8: 'vp8' };
 
@@ -103,10 +115,13 @@ export const ENVELOPE_SEC = 0.1;
 
 /**
  * Parse a WebM, decode its first and last frames (and any frames to compare
- * with PNGs, by frame index) and its audio, in the page.
+ * with PNGs, by frame index) and its audio, in the page. With `source` (the
+ * audio file the export's track was made from), also find where the export's
+ * audio sits against it.
  */
 export async function analyseVideo(
     page: Page, bytes: Buffer, compare: { frame: number; png: string }[] = [],
+    opts: { source?: Buffer } = {},
 ): Promise<VideoAnalysis> {
     const file = parseWebm(bytes);
     const v = file.tracks.find((t) => t.type === 'video');
@@ -127,10 +142,15 @@ export async function analyseVideo(
     };
     for (const c of compare) expect(c.frame, 'compared frame is in the video').toBeLessThan(vb.length);
 
-    const url = `/__export__/${Date.now()}-${Math.random().toString(36).slice(2)}.webm`;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const url = `/__export__/${id}.webm`;
+    const sourceUrl = opts.source ? `/__export__/${id}-source.wav` : null;
     await page.route(`**${url}`, (route) => route.fulfill({ status: 200, contentType: 'video/webm', body: bytes }));
+    if (sourceUrl) {
+        await page.route(`**${sourceUrl}`, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: opts.source! }));
+    }
     try {
-        const decoded = await page.evaluate(async ({ url, codec, width, height, colorSpace, runs, pngs, hasAudio, envelopeSec }) => {
+        const decoded = await page.evaluate(async ({ url, codec, width, height, colorSpace, runs, pngs, hasAudio, envelopeSec, sourceUrl, maxLagMs }) => {
             type Chunk = { offset: number; length: number; time: number; key: boolean };
             const buf = await (await fetch(url)).arrayBuffer();
 
@@ -187,10 +207,52 @@ export async function analyseVideo(
             const compared: number[] = [];
             for (let i = 0; i < pngs.length; i++) compared.push(await psnr(await pixels(runs[2 + i]), pngs[i]));
 
+            /** Mean absolute level of all channels in each 1 ms window. */
+            function loudness(audio: AudioBuffer): Float32Array {
+                const win = Math.round(audio.sampleRate / 1000);
+                const out = new Float32Array(Math.floor(audio.length / win));
+                for (let c = 0; c < audio.numberOfChannels; c++) {
+                    const d = audio.getChannelData(c);
+                    for (let w = 0; w < out.length; w++) {
+                        let s = 0;
+                        for (let i = w * win; i < (w + 1) * win; i++) s += Math.abs(d[i]);
+                        out[w] += s / (win * audio.numberOfChannels);
+                    }
+                }
+                return out;
+            }
+            /**
+             * The lag (ms) at which a[i + lag] best follows b[i], by correlation,
+             * and the best correlation at any lag 2 ms or more from it.
+             */
+            function bestLag(a: Float32Array, b: Float32Array, max: number) {
+                const mean = (x: Float32Array) => x.reduce((s, v) => s + v, 0) / x.length;
+                const ma = mean(a), mb = mean(b);
+                const corrs: number[] = [];
+                for (let lag = -max; lag <= max; lag++) {
+                    let ab = 0, aa = 0, bb = 0;
+                    for (let i = Math.max(0, -lag); i < Math.min(b.length, a.length - lag); i++) {
+                        const x = a[i + lag] - ma, y = b[i] - mb;
+                        ab += x * y; aa += x * x; bb += y * y;
+                    }
+                    corrs.push(ab / Math.sqrt(aa * bb));
+                }
+                const k = corrs.indexOf(Math.max(...corrs));
+                const runnerUp = Math.max(...corrs.filter((_, j) => Math.abs(j - k) >= 2));
+                return { ms: k - max, corr: corrs[k], runnerUp };
+            }
+
             let pcm = null;
+            let sourceLag = null;
             if (hasAudio) {
                 const ctx = new OfflineAudioContext(1, 1, 48000);
                 const audio = await ctx.decodeAudioData(buf.slice(0));
+                if (sourceUrl) {
+                    const source = await ctx.decodeAudioData(await (await fetch(sourceUrl)).arrayBuffer());
+                    const lag = bestLag(loudness(audio), loudness(source), maxLagMs);
+                    const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+                    sourceLag = { sec: lag.ms / 1000, corr: r4(lag.corr), runnerUp: r4(lag.runnerUp) };
+                }
                 const channels: Float32Array[] = [];
                 for (let c = 0; c < audio.numberOfChannels; c++) channels.push(audio.getChannelData(c));
                 let peak = 0;
@@ -214,12 +276,13 @@ export async function analyseVideo(
                     envelope,
                 };
             }
-            return { first, last, compared, pcm };
+            return { first, last, compared, pcm, sourceLag };
         }, {
             url, codec: DECODER_CODECS[v!.codec] ?? v!.codec, width: v!.width!, height: v!.height!,
             colorSpace: colourSpace(v!.colour),
             runs: [run(0), run(vb.length - 1), ...compare.map((c) => run(c.frame))],
             pngs: compare.map((c) => c.png), hasAudio: ab.length > 0, envelopeSec: ENVELOPE_SEC,
+            sourceUrl, maxLagMs: MAX_LAG_MS,
         });
         return {
             file,
@@ -232,9 +295,11 @@ export async function analyseVideo(
             lastFrame: decoded.last,
             psnr: decoded.compared,
             pcm: decoded.pcm,
+            sourceLag: decoded.sourceLag,
         };
     } finally {
         await page.unroute(`**${url}`);
+        if (sourceUrl) await page.unroute(`**${sourceUrl}`);
     }
 }
 
@@ -292,7 +357,8 @@ export function matchPcm(project: string, track: 'full' | 'backing', pcm: Pcm | 
         expect(actual, `${project} ${track}: audio track`).toEqual(expected);
         return;
     }
-    expect.soft({ rate: actual.sampleRate, channels: actual.channels }).toEqual({ rate: expected.sampleRate, channels: expected.channels });
+    // sampleRate is the decoder's (always 48 kHz), so it isn't compared.
+    expect.soft(actual.channels, `${project} ${track}: channels`).toBe(expected.channels);
     expect.soft(Math.abs(actual.duration - expected.duration), `${project} ${track}: decoded length`).toBeLessThanOrEqual(0.001);
     expect.soft(actual.envelope.length, `${project} ${track}: envelope windows`).toBe(expected.envelope.length);
     const worst = actual.envelope.reduce((m, x, i) => Math.max(m, Math.abs(x - (expected.envelope[i] ?? 0))), 0);

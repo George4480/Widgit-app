@@ -5,15 +5,23 @@
 //     backing file has no audio track: it is a silent video of the Full length;
 //   - ceil(length × 30) frames ±1, where length is the longer of the track and
 //     the tiles (the last tile's end + 1.5 s, or a canon's following voices);
-//   - the first audio block within one frame of the first video frame;
 //   - first and last frames not blank, and the frame mid-way through tile 3
 //     matching what exportFrameAt says the export draws there. The video is
 //     lossy, so the match is PSNR ≥ 30 dB, never identity;
+//   - picture and sound in step (criterion 0.7). The muxer starts both tracks
+//     at 0 whatever times it is given (firstTimestampBehavior 'offset'), so
+//     the first blocks' times can't show it. Instead, the frames one either
+//     side of the change to tile 4 must be tile 3 and tile 4 as exportFrameAt
+//     draws them, and the audio must sit on its source file to within
+//     SOURCE_LAG_MAX, at a clear peak in the correlation of their loudness;
 //   - the decoded audio against test/expected/pcm.json (see support/exports.ts).
-// Real-time path (MediaRecorder): micro's Full video, length ±200 ms. It is
-//   timed by the live audio clock, so its frames are never compared.
-// Progressive video (always real time): micro, (stages + 1) × (2.5 s + song) ±200 ms.
+// Real-time path (MediaRecorder): micro's Full video, length ±200 ms, audio
+//   start within two frames. It is timed by the live audio clock, so its frames
+//   are never compared.
+// Progressive video (always real time): micro, (stages + 1) × (2.5 s + song)
+//   ±200 ms, audio start within two frames.
 // Stage videos (fast path): micro, one stage as one file, every stage as a zip.
+//   The one-stage video's audio is micro's Full audio.
 // Length (fast path), recorded as it is: the last tile in the order sets it,
 //   not the tile that ends last; a canon's leader doesn't count, so the video
 //   can cut its ending loop short.
@@ -21,6 +29,7 @@
 // Record the audio again only in a commit marked [audio]:
 //   SEESONG_RECORD=1 npm run test:e2e -- export
 
+import fs from 'node:fs';
 import JSZip from 'jszip';
 import type { Page } from '@playwright/test';
 import { hook } from './support/app';
@@ -30,15 +39,39 @@ import {
 } from './support/exports';
 import { segButton } from './characterisation/c10-11-helpers';
 import { openSaved, savedJson } from './characterisation/c12-16-helpers';
-import { manifest } from './support/fixtures';
+import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject, type ProjectSpec } from './support/project';
 import { expect, test } from './support/test';
 import { parseWebm, trackBlocks } from './support/webm';
 
 const FRAME = 1 / FPS;
 const REALTIME_TOLERANCE = 0.2;
+/**
+ * MediaRecorder starts its audio track after the first video frame: here,
+ * 13–14 ms for micro's single video and 28–45 ms for its progressive video, over
+ * five runs each. So on the real-time path the audio start is checked to two
+ * frames, not one.
+ */
+const REALTIME_AV_START = 2 * FRAME;
+/**
+ * The fast path's audio against its source file, by the correlation of their
+ * 1 ms loudness. Measured here on every Full and Backing track of the reference
+ * projects: a lag of +1 ms, a correlation of 0.88–0.90 there, and at most 0.63
+ * at any lag 2 ms or more away. The limits leave room for other builds of the codecs, and
+ * are far inside one frame (33 ms).
+ */
+const SOURCE_LAG_MAX = 0.005;
+const SOURCE_MIN_CORR = 0.8;
+const SOURCE_MIN_CLEARNESS = 0.15;
 const MIN_PSNR = 30;
-/** A frame of one flat colour has no spread of brightness; every drawn frame has some. */
+/** A clearly better match: the frame is nearer one picture than the other by this many dB. */
+const CLEARLY = 3;
+/**
+ * A frame of one flat colour has no spread of brightness. Every export here
+ * uses the default conveyor, whose first frame shows the title and "Get
+ * Ready..." (luma spread about 14). The now/next, phrase line, spotlight and
+ * vertical modes open on a flat frame, so this check doesn't fit their first frame.
+ */
 const MIN_LUMA_STD = 2;
 
 /** Short projects run in every suite; `long` (3 minutes of video, twice) is @slow. */
@@ -55,7 +88,8 @@ function expectNotBlank(a: VideoAnalysis, what: string): void {
 /**
  * The length an export should have, worked out here from the fixtures and the
  * timings rather than taken from the hook, which the hook is then checked
- * against. A canon's following voices are left to the hook.
+ * against. A canon's following voices are left to the hook, so a canon's
+ * length is the hook's.
  */
 async function expectedSongSec(page: Page, spec: ProjectSpec): Promise<number> {
     const song = await songSec(page);
@@ -66,9 +100,12 @@ async function expectedSongSec(page: Page, spec: ProjectSpec): Promise<number> {
     // Stems of one song are the same length, so Full and Backing videos are too.
     expect(new Set(tracks.map((t) => audio[t].seconds)).size, `${spec.name}: stems of one length`).toBe(1);
     const own = Math.max(audio[tracks[0]].seconds, (last.end || last.start) + 1.5);
-    if (spec.canon) expect(song).toBeGreaterThanOrEqual(own - 1e-6);
-    else expect(song, `${spec.name}: the hook's length`).toBeCloseTo(own, 6);
-    return song;
+    if (spec.canon) {
+        expect(song).toBeGreaterThanOrEqual(own - 1e-6);
+        return song;
+    }
+    expect(song, `${spec.name}: the hook's length`).toBeCloseTo(own, 6);
+    return own;
 }
 
 async function title(page: Page): Promise<string> {
@@ -86,8 +123,15 @@ test.describe('exports', () => {
             await setExportSize(page, 720);
             const song = await expectedSongSec(page, spec);
             const base = await title(page);
-            const mid = midFrame((await hook(page, 'getTimings'))[2]);
+            const timings = await hook(page, 'getTimings');
+            const mid = midFrame(timings[2]);
             const png = await hook(page, 'exportFrameAt', 'single', mid / FPS, 720);
+            // One frame either side of the change to tile 4 (the frame the tap
+            // lands on is left out, as in golden.spec.ts).
+            const change = Math.round(timings[3].start * FPS);
+            const before = await hook(page, 'exportFrameAt', 'single', (change - 1) / FPS, 720);
+            const after = await hook(page, 'exportFrameAt', 'single', (change + 1) / FPS, 720);
+            expect(before, `${project}: the frames either side of the change differ`).not.toBe(after);
 
             for (const track of ['full', 'backing'] as const) {
                 const what = `${project} ${track}`;
@@ -95,15 +139,31 @@ test.describe('exports', () => {
                     path: 'fast', timeoutSec: slow ? 540 : 180,
                 });
                 expect(file.name).toBe(`${base}_${track}.webm`);
-                const a = await analyseVideo(page, file.buffer, [{ frame: mid, png }]);
+                const sourceName = spec.audio![track];
+                const a = await analyseVideo(page, file.buffer, [
+                    { frame: mid, png },
+                    { frame: change - 1, png: before }, { frame: change - 1, png: after },
+                    { frame: change + 1, png: after }, { frame: change + 1, png: before },
+                ], { source: sourceName ? fs.readFileSync(fixtureFile(sourceName)) : undefined });
                 expect(a.video).toMatchObject({ codec: 'V_VP9', width: 1280, height: 720 });
+                // The muxer starts every track at 0 (see the top of this file).
                 expect(a.video.first, `${what}: video starts at 0`).toBe(0);
                 expect(Math.abs(a.video.frames - frameCount(song)), `${what}: frames`).toBeLessThanOrEqual(1);
+                expect(a.psnr[1] - a.psnr[2], `${what}: tile 3 shows until the change`).toBeGreaterThan(CLEARLY);
+                expect(a.psnr[3] - a.psnr[4], `${what}: tile 4 shows from the change`).toBeGreaterThan(CLEARLY);
                 if (track === 'backing' && !spec.audio!.backing) {
                     expect(a.audio, `${what}: no backing file, so no audio track`).toBeNull();
                 } else {
                     expect(a.audio?.codec, `${what}: audio track`).toBe('A_OPUS');
-                    expect(Math.abs(a.audio!.first - a.video.first), `${what}: audio start`).toBeLessThanOrEqual(FRAME);
+                    expect(a.audio!.first, `${what}: audio starts at 0`).toBe(0);
+                    const lag = a.sourceLag!;
+                    test.info().annotations.push({ type: 'audio lag',
+                        description: `${what}: ${lag.sec * 1000} ms, correlation ${lag.corr}, next best ${lag.runnerUp}` });
+                    expect(lag.corr, `${what}: the audio follows its source file`).toBeGreaterThan(SOURCE_MIN_CORR);
+                    expect(lag.corr - lag.runnerUp, `${what}: a clear peak (${lag.corr} against ${lag.runnerUp})`)
+                        .toBeGreaterThan(SOURCE_MIN_CLEARNESS);
+                    expect(Math.abs(lag.sec), `${what}: audio lag against its source, ${lag.sec * 1000} ms`)
+                        .toBeLessThanOrEqual(SOURCE_LAG_MAX);
                     expect(Math.abs(a.pcm!.duration - song), `${what}: audio length`).toBeLessThanOrEqual(FRAME);
                     expect(a.pcm!.peak, `${what}: audio is not silent`).toBeGreaterThan(0.01);
                 }
@@ -129,9 +189,8 @@ test.describe('exports', () => {
         const length = a.video.last + FRAME - a.video.first;
         expect(Math.abs(length - song), `video length ${length.toFixed(3)} s`).toBeLessThanOrEqual(REALTIME_TOLERANCE);
         expect(a.audio?.codec).toBe('A_OPUS');
-        // MediaRecorder starts its audio track a little after the first frame
-        // (28–34 ms here): start-up jitter, so the real-time tolerance applies.
-        expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_TOLERANCE);
+        test.info().annotations.push({ type: 'audio start', description: `${Math.round((a.audio!.first - a.video.first) * 1000)} ms after the video` });
+        expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_AV_START);
         // Recorded as it is: the audio track ends with the song's audio, not
         // with the video, which runs on to the last tile's end + 1.5 s.
         const audioSec = manifest().audio[spec.audio!.full!].seconds;
@@ -155,7 +214,8 @@ test.describe('exports', () => {
         const length = a.video.last + FRAME - a.video.first;
         expect(Math.abs(length - total), `video length ${length.toFixed(3)} s`).toBeLessThanOrEqual(REALTIME_TOLERANCE);
         expect(a.audio?.codec).toBe('A_OPUS');
-        expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_TOLERANCE);
+        test.info().annotations.push({ type: 'audio start', description: `${Math.round((a.audio!.first - a.video.first) * 1000)} ms after the video` });
+        expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_AV_START);
         // As in the real-time single export, the audio track ends when the
         // last section's audio does, before that section's tiles finish.
         const audioEnd = total - (song - manifest().audio[spec.audio!.full!].seconds);
@@ -188,7 +248,9 @@ test.describe('exports', () => {
         expect(one.name).toBe(`${base} - Stage ${stage}.webm`);
         const a = await analyseVideo(page, one.buffer, [{ frame, png: atStage }, { frame, png: atFull }]);
         expect(Math.abs(a.video.frames - frameCount(song)), 'frames').toBeLessThanOrEqual(1);
-        expect(a.audio?.codec, 'stage videos use the Full track').toBe('A_OPUS');
+        expect(a.audio?.codec, 'an audio track').toBe('A_OPUS');
+        // The same track over the same length as micro's Full video.
+        matchPcm('micro', 'full', a.pcm);
         expect(a.psnr[0], `the stage ${stage} video draws stage ${stage}`).toBeGreaterThanOrEqual(MIN_PSNR);
         expect(a.psnr[0] - a.psnr[1], 'and is clearly closer to it than to full support').toBeGreaterThan(3);
 
@@ -234,11 +296,11 @@ test.describe('export length', () => {
     test('canon: the leader\'s ending loop doesn\'t count, so the video can cut it short', { tag: ['@export', '@C11'] }, async ({ page }) => {
         test.setTimeout(300_000);
         const spec = await buildProject(page, 'canon');
-        // canon's 16 tiles run a second each, 2 to 18 s, over a 30 s song; voices
-        // 2 and 3 enter 4 and 8 tiles behind the leader. With unison off and an
-        // 8-tile ending loop (tiles 9–16) sung twice by the leader, voice 2 sings
-        // it once and voice 3 not at all: the leader ends at 34 s, voice 2 at 30 s
-        // and voice 3 at 28 s.
+        // canon's 16 tiles run a second each, 2 to 18 s, over a 30 s song. Voices
+        // 2 and 3 enter at the leader's tiles 5 and 9, and voice 3 sings tiles
+        // 3–12, so it is 6 tiles behind. With unison off and an 8-tile ending loop
+        // (tiles 9–16) sung twice by the leader, voices 2 and 3 each sing it once:
+        // the leader ends at 34 s, voice 2 at 30 s and voice 3 at 28 s.
         await page.locator('#style-canon-unison').uncheck();
         await page.locator('#btn-canon-loop-clear').click();
         await page.locator('#canon-loop-strip .trigger-tile').nth(8).click();
