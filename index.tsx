@@ -2696,7 +2696,10 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
 async function processPdf(file: File) {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
+    // which a crafted PDF could use to run script here (CVE-2024-4367).
+    // scripts/check-repo.mjs fails any getDocument call without it.
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
     
     for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);

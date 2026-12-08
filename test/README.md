@@ -276,6 +276,33 @@ them only in a commit marked [visual], or [fix] when the fix shows:
 npm run test:e2e -- golden --update-snapshots=all
 ```
 
+## PDF hardening
+
+pdf.js 3.11.174, the locked version, compiles some font outlines with `eval`
+unless told not to, so opening a crafted PDF could run script in the app's page
+(CVE-2024-4367, fixed in pdf.js 4.2.67). The app opens boards with
+`isEvalSupported: false`, the published workaround for 3.x.
+
+`scripts/lib/pdf-eval-check.mjs`, run by `npm run lint` through
+`scripts/check-repo.mjs`, checks every use of the name `getDocument` in app
+code, tests and scripts, including files not yet committed:
+
+- A call must be direct, `getDocument({ ... })`. Its one argument must be an
+  object literal whose last top-level `isEvalSupported` is exactly `false`,
+  with no spread after it that could turn it back on.
+- A binding that keeps the name (`{ getDocument }`) is allowed, and each call
+  made through it is checked. So is `typeof`.
+- Any other use is reported, because the options passed through it can't be
+  seen: an alias, a rename, `.call` or `.bind`, an optional call, or the name
+  in a string (`lib['getDocument']`).
+
+It reads code only, skipping comments, strings and regex literals
+(`test/unit/pdf-eval-check.test.ts`). A name built at run time is beyond any
+check of this kind.
+
+Every golden frame is identical before and after the fix
+(`GOLDEN_EXACT=1`), which shows that boards render as before.
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.
