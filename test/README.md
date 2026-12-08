@@ -166,6 +166,71 @@ and listed in the changelog.
 - C13: every Undo and Redo disarms the armed stage.
 - C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
 
+## Known defects
+
+Each defect below is recorded as an expected failure: a test that states the
+correct behaviour and fails today because of the defect. Playwright reports it
+as passing while it fails, and as failing once something fixes the defect, so a
+fix can't go unnoticed. The tests are in `test/e2e/known-defects/`; each carries `@known-defect`, its checklist row
+and its ID, and a `known-defect` annotation saying what happens today and where.
+
+A release fixes a defect only where it already changes that code. The fix is its
+own commit, marked [fix]; its expected-fail tests become normal tests in that
+commit, and the row's status changes from `open` to `fixed in <release>`.
+`scripts/check-tags.mjs` checks both directions: an open defect must have an
+expected-fail test, and a fixed one only normal tests.
+
+| ID | Status | Row | Defect | Tests |
+|---|---|---|---|---|
+| KD01 | open | C01 | Save stays disabled after a project is created, until the first undo snapshot; in board mode no action takes one, so a new board can't be saved. | `known-defects/upload-define.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD02 | open | C02 | After the audio cards are swapped, the file lists still name the old files, so the × beside a name removes the other file. | `known-defects/upload-define.spec.ts` |
+| KD03 | open | C03 | The video capture misses tile changes: micro's video keeps no frame for its first and last steps. | `known-defects/upload-define.spec.ts` |
+| KD04 | open | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. | `known-defects/upload-define.spec.ts` |
+| KD05 | open | C03 | Apply and Use whole frames tick again every frame the teacher unticked. | `known-defects/upload-define.spec.ts` |
+| KD06 | open | C03 | After Create from a video, the Define view's sensitivity slider shows its old value, not the detection setting in use. | `known-defects/upload-define.spec.ts` |
+| KD07 | open | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
+| KD08 | open | C03 | The crop editor's sensitivity slider doesn't change which tiles are found: detection always uses a fixed margin. | `known-defects/upload-define.spec.ts` |
+| KD09 | open | C03 | Reconstruct recovers 2 of the 8 steps of a sheet-mode video. | `known-defects/upload-define.spec.ts` |
+| KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
+| KD11 | open | C05 | At desktop widths (1280 px), zoom doesn't enlarge the board on screen: a CSS rule holds the canvas at the container's width. | `known-defects/upload-define.spec.ts` |
+| KD12 | open | C05 | A press on stacked tiles selects the oldest tile, not the topmost one drawn. | `known-defects/upload-define.spec.ts` |
+| KD13 | open | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed. | `known-defects/order-sync-stages.spec.ts` |
+| KD14 | open | C06 | Pictures are cached by tile position: a replaced picture doesn't reach the video (except in sheet mode), the Order thumbnail or the mask colours, and a moved or resized tile keeps its old thumbnail. | `known-defects/order-sync-stages.spec.ts`, `known-defects/result-exports.spec.ts` |
+| KD15 | open | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
+| KD16 | open | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
+| KD17 | open | C07 | In the Sync view, the nav strip's loop marks aren't redrawn after a start-only mark or Clear. | `known-defects/order-sync-stages.spec.ts` |
+| KD18 | open | C08 | In the Sync view, Enter and Space reach the recording handler even when a confirmation, a button or a nav-strip tile has them: they start a recording that wipes the timings, or take a tap. | `known-defects/order-sync-stages.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD19 | open | C08 | A press after a finished recording starts a new one and clears every timing without asking. | `known-defects/order-sync-stages.spec.ts` |
+| KD20 | open | C08 | With every tile timed and tile 1 at 0 s, the record button says START RECORDING. | `known-defects/order-sync-stages.spec.ts` |
+| KD21 | open | C08 | Nudges and timeline drags can move a tile's start past its own end. | `known-defects/order-sync-stages.spec.ts` |
+| KD22 | open | C08 | A timeline drag can move a tile's start before the previous tile's start. | `known-defects/order-sync-stages.spec.ts` |
+| KD23 | open | C09 | Pressed stage, preview and mode buttons lose their highlight, although aria-pressed is right. | `known-defects/order-sync-stages.spec.ts` |
+| KD24 | open | C10 | The latency slider runs the wrong way: towards "Later", every picture appears earlier than its tap. | `known-defects/result-exports.spec.ts` |
+| KD25 | open | C10 | Undo restores the latency but leaves the slider and its read-out at the undone value. | `known-defects/result-exports.spec.ts` |
+| KD26 | open | C10 | Stage changes made on the Result view aren't announced to screen readers: the only live region is in the Sync view. | `known-defects/result-exports.spec.ts` |
+| KD27 | open | C10 | The warning that a mode can't show the round or canon is written into a section that mode hides, so it is never seen. | `known-defects/result-exports.spec.ts` |
+| KD28 | open | C10 | Tile cards change size with their pictures, and in rounds and canons the cards differ in size within a lane and spill into the lane above and off the frame. | `known-defects/result-exports.spec.ts` |
+| KD29 | open | C11 | Keys still reach the app during an export: Ctrl+Z undoes into the video being drawn, and Enter starts another render. | `known-defects/result-exports.spec.ts` |
+| KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
+| KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
+| KD36 | open | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `known-defects/project-undo-settings.spec.ts` |
+| KD37 | open | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `known-defects/project-undo-settings.spec.ts` |
+| KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
+| KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
+| KD40 | open | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. | `known-defects/project-undo-settings.spec.ts` |
+| KD41 | open | C13 | One drag of the word-strip slider takes a snapshot for every movement, so it can push the whole history out. | `known-defects/project-undo-settings.spec.ts` |
+| KD42 | open | C13 | Undo during a recording resets the recording, but the song keeps playing. | `known-defects/project-undo-settings.spec.ts` |
+| KD43 | open | C14 | The stepper doesn't tell screen readers which step is the current one (no aria-current). | `known-defects/project-undo-settings.spec.ts` |
+| KD44 | open | C15 | The Motion button calms only the page's CSS: the canvas (beat pulse) and the app's scripted smooth scrolling ignore it. | `known-defects/project-undo-settings.spec.ts` |
+| KD45 | open | C15 | The Motion setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
+| KD46 | open | C15 | The Motion button doesn't report its state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
+| KD47 | open | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
+| KD48 | open | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
+| KD49 | open | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
+| KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
+| KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
+| KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.
