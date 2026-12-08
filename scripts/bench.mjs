@@ -3,14 +3,20 @@
 //
 //   npm run bench                       measure this working tree once
 //   npm run bench -- --compare <ref>    measure <ref> and this tree alternately,
-//                                       3 rounds each, and compare the medians;
-//                                       fails if any is more than 20% worse
+//                                       3 rounds each, and compare them; fails
+//                                       if a measure is worse by the rule in
+//                                       scripts/lib/compare.mjs
 //   npm run bench -- --baseline         measure this tree 3 times and write the
 //                                       medians to bench/baseline.json, with a
 //                                       description of the machine
 //
-// Options: --rounds <n> (default 3); --label <text> (names this tree's build in
-// the results and the baseline).
+// Options: --rounds <n> (default 3; 3 to 10 with --compare, because with fewer
+// no difference between the rounds can count as more than chance, and 1 to 10
+// with --baseline); --warmup <n> (runs made first and not counted, 0 to 5,
+// default 1); --label <text> (names this tree's build in the results and the
+// baseline); --keep-worktree (keeps <ref>'s worktree for inspection; it is
+// never reused). --rounds and --warmup apply only with --compare or
+// --baseline, and --keep-worktree only with --compare.
 //
 // Each build is a test-mode build served on its own port (scripts/lib/builds.mjs).
 // Results go to bench/results/ (git-ignored), or to test/private/bench/ when
@@ -19,20 +25,40 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-    buildRef, buildWorkingTree, removeWorktree, resultsDir, ROOT, runPlaywright, serve, stamp,
+    buildRef, buildWorkingTree, resultsDir, ROOT, runPlaywright, serve, stamp,
 } from './lib/builds.mjs';
+import { ALPHA, judge, MAX_ROUNDS, THRESHOLD } from './lib/compare.mjs';
 
 const { values: opts } = parseArgs({
     options: {
         compare: { type: 'string' },
         baseline: { type: 'boolean', default: false },
         rounds: { type: 'string' },
+        warmup: { type: 'string' },
         label: { type: 'string' },
         'keep-worktree': { type: 'boolean', default: false },
     },
 });
-const THRESHOLD = 0.2;
 const SPEC = 'bench/bench.spec.ts';
+
+// The options are checked before anything is built.
+const comparing = opts.compare !== undefined;
+if (comparing && !opts.compare.trim()) throw new Error('--compare needs a ref, such as main.');
+if (comparing && opts.baseline) throw new Error('Give --compare or --baseline, not both.');
+for (const name of ['rounds', 'warmup']) {
+    if (opts[name] !== undefined && !comparing && !opts.baseline) throw new Error(`--${name} applies only with --compare or --baseline.`);
+}
+if (opts['keep-worktree'] && !comparing) throw new Error('--keep-worktree applies only with --compare.');
+
+/** A whole-number option. */
+function count(name, fallback, min, max) {
+    if (opts[name] === undefined) return fallback;
+    const v = /^\d+$/.test(opts[name]) ? Number(opts[name]) : NaN;
+    if (!(v >= min && v <= max)) throw new Error(`--${name} must be a whole number from ${min} to ${max}.`);
+    return v;
+}
+const ROUNDS = comparing ? count('rounds', 3, 3, MAX_ROUNDS) : count('rounds', 3, 1, MAX_ROUNDS);
+const WARMUP = count('warmup', 1, 0, 5);
 const PORTS = { here: 4175, ref: 4176 };
 
 const median = (xs) => {
@@ -41,11 +67,11 @@ const median = (xs) => {
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** One run of the benchmark spec against a served build; returns its results. */
-function measure(url, label, name) {
+/** One run of the benchmark spec against a served build; resolves to its results. */
+async function measure(url, label, name) {
     const out = path.join(resultsDir(), `${name}.json`);
     fs.rmSync(out, { force: true });
-    runPlaywright([SPEC], { SEESONG_BENCH_URL: url, SEESONG_BENCH_OUT: out, SEESONG_BENCH_LABEL: label });
+    await runPlaywright([SPEC], { SEESONG_BENCH_URL: url, SEESONG_BENCH_OUT: out, SEESONG_BENCH_LABEL: label });
     return JSON.parse(fs.readFileSync(out, 'utf8'));
 }
 
@@ -54,9 +80,24 @@ function medians(runs) {
     const names = [...new Set(runs.flatMap((r) => Object.keys(r.metrics)))].sort();
     return Object.fromEntries(names.map((n) => {
         const values = runs.map((r) => r.metrics[n]?.value).filter((v) => typeof v === 'number');
-        const { unit, better, noise } = runs.find((r) => r.metrics[n]).metrics[n];
-        return [n, { value: Number(median(values).toFixed(4)), unit, better, noise, runs: values }];
+        const { unit, better, noise, maxChange, maxLoss } = runs.find((r) => r.metrics[n]).metrics[n];
+        return [n, {
+            value: Number(median(values).toFixed(4)), unit, better, noise,
+            ...(maxChange === undefined ? {} : { maxChange }), ...(maxLoss === undefined ? {} : { maxLoss }), runs: values,
+        }];
     }));
+}
+
+/**
+ * Runs made before the measured rounds and not counted: the first run on a
+ * machine pays for cold caches, which would count against whichever build ran
+ * first.
+ */
+async function warmUp(url, label, name) {
+    for (let w = 1; w <= WARMUP; w++) {
+        console.log(`\nWarm-up run ${w} of ${WARMUP} (not counted): ${label}`);
+        await measure(url, label, `${name}-warmup-${w}`);
+    }
 }
 
 function table(rows) {
@@ -65,27 +106,34 @@ function table(rows) {
 }
 
 async function single() {
-    const here = buildWorkingTree();
-    const server = await serve(here.dist, PORTS.here);
+    const here = await buildWorkingTree();
+    let server = null;
     try {
+        server = await serve(here.dist, PORTS.here);
         const name = `bench-${stamp()}`;
-        const result = measure(server.url, opts.label || here.label, name);
+        const result = await measure(server.url, opts.label || here.label, name);
         console.log(`\n${table([['measure', 'value'], ...Object.entries(result.metrics).map(([n, m]) => [n, `${m.value} ${m.unit}`])])}`);
         console.log(`\nResults: ${path.relative(ROOT, path.join(resultsDir(), `${name}.json`))}`);
     } finally {
-        server.stop();
+        server?.stop();
+        here.remove();
     }
 }
 
 async function baseline() {
-    const rounds = Number(opts.rounds || 3);
-    const here = buildWorkingTree();
-    const server = await serve(here.dist, PORTS.here);
+    if (process.env.SEESONG_PRIVATE === '1') throw new Error('A private run never writes bench/baseline.json.');
+    const rounds = ROUNDS;
+    const here = await buildWorkingTree();
+    let server = null;
     const runs = [];
     try {
-        for (let r = 1; r <= rounds; r++) runs.push(measure(server.url, opts.label || here.label, `baseline-${stamp()}-${r}`));
+        server = await serve(here.dist, PORTS.here);
+        const label = opts.label || here.label;
+        await warmUp(server.url, label, `baseline-${stamp()}`);
+        for (let r = 1; r <= rounds; r++) runs.push(await measure(server.url, label, `baseline-${stamp()}-${r}`));
     } finally {
-        server.stop();
+        server?.stop();
+        here.remove();
     }
     const doc = {
         note: 'Measurements on the bench machine described below: a record, not a gate. Each metric is the median of the rounds, with every round\'s value; details are round 1\'s counts and sizes. Later releases compare builds on one machine with npm run bench -- --compare (test/README.md, "Benchmarks").',
@@ -95,62 +143,67 @@ async function baseline() {
         details: Object.fromEntries(Object.entries(runs[0].details).filter(([k]) => k !== 'machine')),
         metrics: medians(runs),
     };
-    if (process.env.SEESONG_PRIVATE === '1') throw new Error('A private run never writes bench/baseline.json.');
     fs.writeFileSync(path.join(ROOT, 'bench/baseline.json'), `${JSON.stringify(doc, null, 2)}\n`);
     console.log('\nWrote bench/baseline.json');
 }
 
 async function compare(ref) {
-    const rounds = Number(opts.rounds || 3);
-    const there = buildRef(ref);
-    const here = buildWorkingTree();
-    if (opts.label) here.label = opts.label;
-    const servers = { ref: await serve(there.dist, PORTS.ref), here: await serve(here.dist, PORTS.here) };
+    const rounds = ROUNDS;
+    const there = await buildRef(ref);
+    let here = null;
+    const servers = {};
     const runs = { ref: [], here: [] };
     const id = stamp();
     try {
+        here = await buildWorkingTree();
+        if (opts.label) here.label = opts.label;
+        servers.ref = await serve(there.dist, PORTS.ref);
+        servers.here = await serve(here.dist, PORTS.here);
+        await warmUp(servers.ref.url, there.label, `compare-${id}-ref`);
         // Alternate the order each round, so neither build always runs on a
         // warmer (or more tired) machine.
         for (let r = 1; r <= rounds; r++) {
             for (const who of r % 2 ? ['ref', 'here'] : ['here', 'ref']) {
                 const label = who === 'ref' ? there.label : here.label;
                 console.log(`\nRound ${r} of ${rounds}: ${label}`);
-                runs[who].push(measure(servers[who].url, label, `compare-${id}-${who}-${r}`));
+                runs[who].push(await measure(servers[who].url, label, `compare-${id}-${who}-${r}`));
             }
         }
     } finally {
-        servers.ref.stop();
-        servers.here.stop();
-        if (!opts['keep-worktree']) removeWorktree(there.worktree);
+        servers.ref?.stop();
+        servers.here?.stop();
+        here?.remove();
+        if (opts['keep-worktree']) console.log(`\nKept ${ref}'s worktree at ${there.worktree}.`);
+        else there.remove();
     }
 
     const a = medians(runs.ref);
     const b = medians(runs.here);
-    const rows = [['measure', there.label, here.label, 'change', '']];
+    const rows = [['measure', there.label, here.label, 'change', 'p', '']];
     const worse = [];
     for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
         if (!a[name] || !b[name]) {
-            rows.push([name, a[name]?.value ?? '–', b[name]?.value ?? '–', '', a[name] ? 'gone' : 'new']);
+            rows.push([name, a[name]?.value ?? '–', b[name]?.value ?? '–', '', '', a[name] ? 'gone' : 'new']);
             continue;
         }
-        const { better, noise, unit } = b[name];
-        const loss = better === 'lower' ? b[name].value - a[name].value : a[name].value - b[name].value;
-        const change = a[name].value ? loss / Math.abs(a[name].value) : 0;
-        const regressed = change > THRESHOLD && loss > noise;
+        const { unit } = b[name];
+        const { change, p, regressed } = judge(a[name], b[name]);
         if (regressed) worse.push(name);
         rows.push([name, `${a[name].value} ${unit}`, `${b[name].value} ${unit}`,
-            `${change >= 0 ? '+' : ''}${(change * 100).toFixed(1)}% ${change > 0 ? 'worse' : 'better'}`, regressed ? 'FAIL' : '']);
+            `${change >= 0 ? '+' : ''}${(change * 100).toFixed(1)}% ${change > 0 ? 'worse' : 'better'}`, p.toFixed(3), regressed ? 'FAIL' : '']);
     }
-    console.log(`\nMedians of ${rounds} rounds each:\n\n${table(rows)}\n`);
+    console.log(`\nMedians of ${rounds} rounds each. A measure fails when its median is worse by more than ${THRESHOLD * 100}% (or its\n`
+        + `own limit) and by more than its noise floor, and its rounds are worse beyond chance: p, from a one-sided\n`
+        + `rank test, at most ${ALPHA} (scripts/lib/compare.mjs).\n\n${table(rows)}\n`);
     const summary = path.join(resultsDir(), `compare-${id}.json`);
-    fs.writeFileSync(summary, `${JSON.stringify({ ref: there.label, here: here.label, rounds, threshold: THRESHOLD, ref_metrics: a, here_metrics: b, worse }, null, 2)}\n`);
+    fs.writeFileSync(summary, `${JSON.stringify({ ref: there.label, here: here.label, rounds, threshold: THRESHOLD, alpha: ALPHA, ref_metrics: a, here_metrics: b, worse }, null, 2)}\n`);
     console.log(`Summary: ${path.relative(ROOT, summary)}`);
     if (worse.length) {
-        console.error(`\n${worse.length} measure(s) more than ${THRESHOLD * 100}% worse: ${worse.join(', ')}`);
+        console.error(`\n${worse.length} measure(s) worse: ${worse.join(', ')}`);
         process.exitCode = 1;
     }
 }
 
-if (opts.compare) await compare(opts.compare);
+if (comparing) await compare(opts.compare);
 else if (opts.baseline) await baseline();
 else await single();

@@ -492,17 +492,28 @@ SEESONG_RECORD=1 npm run test:e2e -- harness --update-snapshots=all
 
 ```
 npm run bench                       # measure this working tree once
-npm run bench -- --compare <ref>    # <ref> against this tree; fails if a median is >20% worse
-npm run bench -- --baseline         # write bench/baseline.json (3 runs, medians)
+npm run bench -- --compare <ref>    # <ref> against this tree, 3 rounds each (see Comparing)
+npm run bench -- --baseline         # write bench/baseline.json (3 rounds, medians)
 ```
 
 Not part of `npm test`. `scripts/bench.mjs` makes a test-mode build of this tree
-(and, with `--compare`, of `<ref>` in a temporary git worktree, sharing
-`node_modules` when the lockfiles match), serves each with `vite preview` on its
+(and, with `--compare`, of `<ref>` in a temporary git worktree, with this tree's
+`node_modules` when the lockfiles match and its own `npm ci` otherwise, built
+with that `node_modules`' Vite). It serves each build with `vite preview` on its
 own port (4175 and 4176), and runs `bench/bench.spec.ts` with
 `playwright.bench.config.ts`: one worker, the same browser build, fonts and
 audio rate as the tests. A ref can be compared only if it has the test hook,
 so from Release 0 on.
+
+Every run makes its own builds and worktree, in new folders, and removes them
+when it ends, also after a failure or when it is stopped. Ctrl+C, or SIGINT or
+SIGTERM sent to the run, stops the step in progress, and the run then cleans
+up. A second Ctrl+C, more than a second after the first, quits at once and
+prints the commands that remove what the run leaves. Only a run killed
+outright (`kill -9`) leaves its folders behind, under `seesong-builds` in the
+system's temporary folder. No run reuses another's; `--keep-worktree` keeps the
+worktree for inspection. A run refuses a port that something already answers
+on, which it would otherwise measure in place of its own build.
 
 What is measured (`bench/bench.spec.ts`):
 
@@ -522,17 +533,52 @@ Deviations from the plan's list: the real-time path is measured on `basic` (a
 30 s song), not a 20 s clip, because a real-time export always records the
 whole song.
 
-**Comparing.** `--compare <ref>` runs the two builds alternately, three rounds
-each, swapping the order every round, and compares the medians. A measure fails
-when it is more than 20% worse *and* worse by more than its noise floor (0.25 ms
-for a time, 2 MB for memory, 0.02 for a ratio), so that a 20% swing in a very
-small number never fails a comparison on its own. Each run's numbers, and a
-summary, are written to `bench/results/` (git-ignored).
+**Comparing.** `--compare <ref>` first makes one warm-up run, which isn't counted
+(`--warmup <n>`, 0 to 5), so the first run's cold caches count against neither
+build. It then runs the two builds alternately, three rounds each (`--rounds
+<n>`, 3 to 10), swapping the order every round. A measure fails only when all
+three of these hold (`scripts/lib/compare.mjs`, checked by
+`test/unit/bench-compare.test.ts`):
 
-**The baseline.** `bench/baseline.json` holds Release 0's medians, each with
-every round's value, round 1's counts and sizes (`details`), and a description
-of the machine they were measured on (CPU, cores, memory, browser version,
-default `AudioContext` rate, device pixel ratio, software rendering). It is a
+- its median is more than 20% worse than the ref's. A draw p95 fails only
+  beyond 50%. The frames a real-time recording captured, a share near 1 by
+  design, fail when they drop by more than 0.02: a 20% limit would let them
+  lose one frame in five;
+- it is worse by more than its noise floor (0.25 ms for a time, 2 MB for memory,
+  0.02 for a ratio), so that a 20% swing in a very small number never fails on
+  its own;
+- its rounds are worse beyond chance: a one-sided exact rank test
+  (Mann–Whitney U, a tie counting as half) gives p ≤ 0.05, shown in the `p`
+  column. With three rounds each, that means every round of this tree is worse
+  than every round of the ref.
+
+What the limits and the rank test each do, on the two recordings of
+`bench/baseline.json` in Release 0's history: their six rounds of each measure,
+of the same code, split every way into two builds of three rounds (20 ways).
+A median more than 20% worse would have failed unchanged code in 7 of the 20,
+each time on a draw p95, whose rounds varied by up to 2.8 times within one
+recording; the 50% limit for draw p95s alone removes those failures.
+
+The rank test is for what these recordings didn't contain. The order runs each
+build twice in a row, so a burst of other work can slow two of one build's
+rounds and move its median. In the same 20 splits, slowing two of one build's
+three rounds by 1.6 times or more fails unchanged code almost every time with
+the limits alone, and 21% to 25% of the time with the rank test, because the
+build's third round must also be worse than all of the ref's. The test costs
+power: a slowdown of 25%, 30% or 50% in every round of a measure other than a
+draw p95 is caught in 78%, 86% and 95% of the splits, against 88%, 97% and 100%
+with the limits alone, and a doubled draw p95 in 92%, against 99%. A failure, or
+a change near a limit, is worth confirming with more rounds (`--rounds 5` or
+more), which let a change show despite some overlap.
+
+Each run's numbers, and a summary, are written to `bench/results/` (git-ignored).
+
+**The baseline.** `bench/baseline.json` holds Release 0's medians over three
+rounds, after one warm-up run, each with every round's value, round 1's counts
+and sizes (`details`), and a description of the machine they were measured on
+(CPU, cores, memory, browser version, default `AudioContext` rate, device pixel
+ratio, software rendering, and the load average as round 1 began, which
+includes the warm-up run). It is a
 record, not a gate: later releases' limits are checked with `--compare` on one
 machine. Absolute limits in later releases (1b.7, 3a.6, 4.5) apply to that
 machine; elsewhere they are scaled by the ratio of the Release 0 build's results
@@ -580,8 +626,9 @@ on Node 22:
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
   that doesn't block.
 - **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
-  ticked); the results are uploaded. CI machines are not the bench machine, so
-  these numbers are for comparison within one run only.
+  ticked); the results are uploaded, also when the run fails. CI runners are not
+  the bench machine: these numbers describe one build on one runner. Compare
+  builds with `npm run bench -- --compare <ref>` on one machine.
 
 Every step also runs locally through the npm scripts.
 

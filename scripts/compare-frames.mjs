@@ -9,11 +9,13 @@
 // (every frame of micro's single, stage and progressive videos; one frame a
 // second of long) and the decoded audio hashes (fast-path Full and Backing of
 // micro and long). Exits 1 if anything differs.
+//
+// --keep-worktree keeps <ref>'s worktree for inspection; it is never reused.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-    buildRef, buildWorkingTree, removeWorktree, resultsDir, ROOT, runPlaywright, serve, stamp,
+    buildRef, buildWorkingTree, resultsDir, ROOT, runPlaywright, serve, stamp,
 } from './lib/builds.mjs';
 
 const { values: opts, positionals } = parseArgs({
@@ -26,24 +28,29 @@ if (!ref) {
     process.exit(2);
 }
 
-const there = buildRef(ref);
-const here = buildWorkingTree();
-const servers = { ref: await serve(there.dist, 4176), here: await serve(here.dist, 4175) };
+const there = await buildRef(ref);
+let here = null;
+const servers = {};
 const id = stamp();
 const results = {};
 try {
+    here = await buildWorkingTree();
+    servers.ref = await serve(there.dist, 4176);
+    servers.here = await serve(here.dist, 4175);
     for (const [who, build] of [['ref', there], ['here', here]]) {
         const out = path.join(resultsDir(), `frames-${id}-${who}.json`);
         console.log(`\nFingerprinting ${build.label}`);
-        runPlaywright(['bench/compare-frames.spec.ts'], {
+        await runPlaywright(['bench/compare-frames.spec.ts'], {
             SEESONG_BENCH_URL: servers[who].url, SEESONG_BENCH_OUT: out, SEESONG_BENCH_LABEL: build.label,
         });
         results[who] = JSON.parse(fs.readFileSync(out, 'utf8'));
     }
 } finally {
-    servers.ref.stop();
-    servers.here.stop();
-    if (!opts['keep-worktree']) removeWorktree(there.worktree);
+    servers.ref?.stop();
+    servers.here?.stop();
+    here?.remove();
+    if (opts['keep-worktree']) console.log(`\nKept ${ref}'s worktree at ${there.worktree}.`);
+    else there.remove();
 }
 
 let differences = 0;
