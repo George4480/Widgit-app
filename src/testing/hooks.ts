@@ -269,6 +269,12 @@ export function installTestHooks(I: TestInternals) {
             steps: S.globalSequence.map((s) => ({ page: s.page, sym: s.sym })),
             count: S.symbols.length,
         }),
+        /**
+         * Which source tile each entry of the flat list is: its page and its place
+         * on that page. Not a state accessor, so the committed expected states
+         * don't list it.
+         */
+        getFlatSources: () => S.symbols.map((s) => ({ page: s.pageIndex, x: s.x, y: s.y })),
         getTimings: () => S.symbols.map((s) => ({
             start: s.startTime ?? 0, end: s.endTime ?? 0, direction: s.direction ?? '',
         })),

@@ -2,7 +2,7 @@
   "_fixture": "252ddca (\"Widget Machine\"): every page sequence empty, so every tile plays in page order.",
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f02"},
   "getOrder": {
-    "_note": "No reading order is migrated (globalSequence stays empty); the flat list falls back to every tile on every page in page order (effectiveSequence). No accessor shows which tile each flat entry is, so the order itself is not compared.",
+    "_note": "No reading order is migrated (globalSequence stays empty); the flat list falls back to every tile on every page in page order (effectiveSequence). The state accessors show only its length; its order is checked by its own test in migration.spec.ts (getFlatSources).",
     "steps": [],
     "count": 7
   },
