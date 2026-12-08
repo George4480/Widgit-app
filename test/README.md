@@ -23,7 +23,7 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   `--disable-lcd-text`, `--force-color-profile=srgb` and `--disable-gpu`.
 - **Fonts.** `FONTCONFIG_FILE` points at `test/fonts/fonts.conf`, which offers only
   the fonts in `test/fonts/`: Liberation Sans and Liberation Serif (SIL Open Font
-  License 1.1), and DejaVu Sans (Bitstream Vera licence) for the symbols Liberation
+  License 1.1), and DejaVu Sans (Bitstream Vera and Arev licences) for the symbols Liberation
   lacks. The canvas asks for `sans-serif` and `Georgia, serif`; they resolve to
   Liberation Sans and Liberation Serif. Licences are beside the fonts.
 - **Audio.** An init script makes the app's default `AudioContext` run at 44.1 kHz.

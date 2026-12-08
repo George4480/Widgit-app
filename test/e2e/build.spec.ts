@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /**
- * The production build: built here exactly as `npm run build` builds it (into
- * test-results/, so dist/ is left alone), checked for test code, then served
- * from disk and started. The test hook must not exist in it.
+ * The production build: built here exactly as `npm run build` builds it (into a
+ * new temporary folder, so dist/ is left alone and runs side by side don't
+ * share one), checked for test code, then served from disk and started. The
+ * test hook must not exist in it.
  */
-const outDir = path.resolve('test-results/production-build');
+let outDir = '';
 const ORIGIN = 'http://localhost:4174';
 
 const TYPES: Record<string, string> = {
@@ -25,8 +27,10 @@ test.describe('production build @build', () => {
     test.describe.configure({ mode: 'serial' });
 
     test.beforeAll(() => {
+        outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'seesong-production-build-'));
         execFileSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'pipe' });
     });
+    test.afterAll(() => fs.rmSync(outDir, { recursive: true, force: true }));
 
     test('contains no test hook and no src/testing module', () => {
         const files = filesUnder(outDir);
