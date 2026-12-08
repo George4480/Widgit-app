@@ -325,6 +325,11 @@ if (import.meta.env.MODE === 'test') {
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
         setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        ui: () => ({
+            syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
+            canonPickVoice, canonPhrasePicking, canonLoopPicking,
+            defineScale: defineScale(), exporting: renderAbort !== null,
+        }),
     }));
 }
 

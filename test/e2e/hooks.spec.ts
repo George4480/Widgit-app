@@ -26,6 +26,14 @@ test.describe('test hook @hooks', () => {
         expect(stages.config.levelModes.slice(0, 3)).toEqual(['symbol', 'word', 'blank']);
         expect(stages.steps).toEqual([]);
         expect(await undoInfo(page)).toEqual({ depth: 0, redoDepth: 0, sizes: [] });
+        expect(await hook(page, 'getUi')).toEqual({
+            syncPlaybackRate: 1, orderLoopMode: false, orderInsertAt: -1, scaffoldLastTile: -1,
+            canonPickVoice: 1, canonPhrasePicking: false, canonLoopPicking: false,
+            defineScale: 1, exporting: false,
+            selected: [], dragAction: 'none', isDragging: false, zoomLevel: 1, timelineZoom: 100,
+            selectedSyncIndex: -1, syncScrollX: 0, isRecordingSync: false, currentSyncIndex: 0,
+            currentPageIndex: 0,
+        });
     });
 
     test('draws frames at the preview and export sizes, then restores the preview canvas', async ({ page }) => {

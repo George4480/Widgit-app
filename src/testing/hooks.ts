@@ -31,6 +31,12 @@ export interface TestInternals {
     getRenderLevelOverride(): number | null;
     setRenderLevelOverride(level: number | null): void;
     setFastPathChoice(choice: { key: string; codec: string | null } | null): void;
+    /** UI state that index.tsx keeps in module-level variables, not in appState. */
+    ui(): {
+        syncPlaybackRate: number; orderLoopMode: boolean; orderInsertAt: number; scaffoldLastTile: number;
+        canonPickVoice: number; canonPhrasePicking: boolean; canonLoopPicking: boolean;
+        defineScale: number; exporting: boolean;
+    };
 }
 
 export type ExportKind = 'single' | 'stage' | 'progressive';
@@ -228,6 +234,19 @@ export function installTestHooks(I: TestInternals) {
             };
         },
         getTiming: () => ({ latencyOffset: S.interaction.latencyOffset }),
+        /** Selection, zoom, recording and picker state: what the UI is doing now. */
+        getUi: () => {
+            const i = S.interaction;
+            return {
+                ...I.ui(),
+                selected: [...i.selectedIndices].sort((a, b) => a - b),
+                dragAction: i.dragAction, isDragging: i.isDragging,
+                zoomLevel: i.zoomLevel, timelineZoom: i.timelineZoom,
+                selectedSyncIndex: i.selectedSyncIndex, syncScrollX: i.syncScrollX,
+                isRecordingSync: S.isRecordingSync, currentSyncIndex: S.currentSyncIndex,
+                currentPageIndex: S.currentPageIndex,
+            };
+        },
         getPreview: () => ({
             playing: S.preview.isPlaying,
             time: I.previewTime(),

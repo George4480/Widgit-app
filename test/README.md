@@ -35,6 +35,11 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
   Localhost is a secure context, which WebCodecs needs.
 - **Traces** are off. To debug a failure, run that test again with `--trace on`.
+- **Sharing a server.** Each run builds and serves its own test-mode build. To run
+  several suites at once against one build, start
+  `npm run build:test && npx vite preview --outDir dist-test --port 4173 --strictPort --host localhost`,
+  then run each with `SEESONG_E2E_REUSE=1` and its own `--output` folder.
+  `SEESONG_E2E_PORT` moves a run to another port.
 
 ## Reference fixtures
 

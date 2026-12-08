@@ -34,7 +34,8 @@ export const CHROMIUM_ARGS = [
     '--disable-gpu',
 ];
 
-export const PORT = 4173;
+/** SEESONG_E2E_PORT runs a second suite beside the first on another port. */
+export const PORT = Number(process.env.SEESONG_E2E_PORT || 4173);
 export const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
@@ -72,7 +73,9 @@ export default defineConfig({
         // host would serve it. Localhost is a secure context, which WebCodecs needs.
         command: `npm run build:test && npx vite preview --outDir dist-test --port ${PORT} --strictPort --host localhost`,
         url: BASE_URL,
-        reuseExistingServer: false,
+        // SEESONG_E2E_REUSE=1 uses a test-mode preview already serving PORT, so
+        // several runs can share one build; otherwise each run builds its own.
+        reuseExistingServer: process.env.SEESONG_E2E_REUSE === '1',
         timeout: 180_000,
         stdout: 'ignore',
         stderr: 'pipe',
