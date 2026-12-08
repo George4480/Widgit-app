@@ -124,7 +124,7 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
@@ -161,6 +161,8 @@ and listed in the changelog.
 - C11: untimed tiles match any time, so with nothing timed the preview shows the first tile all the way through.
 - C11: the preview goes back to 0 after an export, cancelled or not.
 - C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
+- C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or a canon's following voices + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer.
+- C11: a canon's leader doesn't count: when its ending loop runs on past the last following voice, the video stops 1.5 s after that voice and cuts the leader's loop short.
 - C12: saving again a project that was loaded without its files writes empty source-file names: Save writes the names of the files uploaded now, and nothing reads them back.
 - C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
 - C13: every Undo and Redo disarms the armed stage.
@@ -302,6 +304,64 @@ check of this kind.
 
 Every golden frame is identical before and after the fix
 (`GOLDEN_EXACT=1`), which shows that boards render as before.
+
+## Exports
+
+`test/e2e/export.spec.ts` makes each video through its own button and reads the
+file back: `support/webm.ts` parses the WebM, and `support/exports.ts` decodes it
+in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
+48 kHz for audio).
+
+- **Fast path (WebCodecs), every reference project, Full and Backing at
+  1280×720:**
+  - a VP9 track of 1280×720, and an Opus track; a Backing video with no backing
+    file has no audio track (a silent video of the Full length);
+  - `ceil(length × 30)` frames ±1, where length is the longer of the song and
+    the last tile's end + 1.5 s, or a canon's following voices;
+  - the first audio block within one frame of the first video frame, and audio
+    as long as the video ±1 frame;
+  - first and last frames not blank, and the frame mid-way through tile 3 within
+    30 dB PSNR of what `exportFrameAt` draws there (the video is lossy, so never
+    identity);
+  - the decoded audio against `test/expected/pcm.json` (below).
+
+  `long` runs only in the `@slow` CI job.
+- **Real-time path (MediaRecorder), `micro`'s Full video:** the video's length
+  ±200 ms. It is timed by the live audio clock, so its frames are never compared.
+- **Progressive video (always real time), `micro`:**
+  `(stages + 1) × (2.5 s + song)` ±200 ms.
+- **Stage videos (fast path), `micro`:** one stage as one file, with the stage's
+  masking checked against `exportFrameAt`; every stage as a zip, with the file
+  names inside it.
+
+Recorded as they are on the real-time path, not treated as defects:
+
+- MediaRecorder starts its audio track 28–34 ms after the first video frame here,
+  so the audio start is checked to ±200 ms, not to one frame (criterion 0.7's
+  one-frame limit holds on the fast path, where the offset is 0).
+- The audio track ends when the song's audio ends; the video runs on to the last
+  tile's end + 1.5 s.
+
+**Recorded audio.** `test/expected/pcm.json` holds, for each project's Full and
+Backing export, the decoded audio's sample rate, channels, length, SHA-256 and a
+loudness envelope (RMS per 100 ms window); `null` means no audio track. By
+default a run compares the rate, channels, length (±1 ms) and envelope (±0.01 in
+every window). With `GOLDEN_EXACT=1` it also compares the SHA-256, as pixel
+identity is: the hashes are deterministic on one machine (checked over repeated
+runs), but Opus encoding and decoding may differ in the last bits between CPUs.
+Record again only in a commit marked [audio]:
+
+```
+SEESONG_RECORD=1 npm run test:e2e -- export
+```
+
+**Decoding colour.** The fast path writes full-range BT.709 VP9 and says so in
+both the container (`Colour`: matrix 1, transfer 13, primaries 1, range 2) and
+the bitstream. Chromium's `VideoDecoder` ignores both unless `colorSpace` is
+passed to `configure()`, and then treats the frames as limited range (about
+28 dB against the drawn frame). The decoder is configured from the container's
+`Colour` element, which gives about 46 dB. This is a property of the decoder,
+not of the app's files.
 
 ## Private runs
 
