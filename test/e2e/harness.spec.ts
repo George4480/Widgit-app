@@ -1,7 +1,8 @@
 // Module checks on the harness page (test/harness): src/detect, src/scaffold and
 // src/render, without the app. Results are compared with what today's code
-// gives, recorded in test/expected/. SEESONG_RECORD=1 records them again; only a
-// commit that intends to change these results may do that.
+// gives, recorded in test/expected/, and the mask sheet with a golden image.
+// SEESONG_RECORD=1 records the results again and --update-snapshots=all the
+// image; only a commit that intends to change them may do either.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,6 +59,8 @@ test.describe('module harness @harness', () => {
         );
         // Recorded as it is: the colour cache is keyed by the caller's key, so a
         // different picture asked for under the same key gets the first colour.
+        // This is the cause of KD14; the commit that fixes KD14 by keying the
+        // cache by picture changes this line too.
         expect(result.otherUnderSameKey).toBe(result.color);
         expect(result.otherColor).not.toBe(result.color);
         matchRecorded('masks.json', { color: result.color, otherColor: result.otherColor });

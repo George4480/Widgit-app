@@ -16,6 +16,10 @@ interface BoardPage { image: HTMLImageElement; width: number; height: number }
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
+/** The mask fill on the mask sheet: a dark blue that contrasts with the white
+ *  picture background and the picture's shape (see masks below). */
+const MASK_INK = '#0072B2';
+
 function decode(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.src = src;
@@ -62,10 +66,13 @@ const harness = {
     },
 
     /**
-     * Every mask mode at three word bands, on a tile at two sizes, filled with the
-     * picture's own mask colour. Returns the sheet as a PNG data URL, and the mask
-     * colours: tileMaskColor caches by the caller's key, not by the picture, so
-     * another picture asked for under the same key gets the first one's colour.
+     * Every mask mode at three word bands, on a tile at two sizes. The masks are
+     * filled with MASK_INK, not the picture's own mask colour: that is white, like
+     * the picture's background, so white masks would show only where they cut the
+     * shape, and not their corners, side edges or insets. Returns the sheet as a
+     * PNG data URL, and the mask colours, which the test records:
+     * tileMaskColor caches by the caller's key, not by the picture, so another
+     * picture asked for under the same key gets the first one's colour (KD14).
      */
     async masks(picture: string, other: string) {
         clearMaskColorCache();
@@ -85,7 +92,7 @@ const harness = {
         modes.forEach((mode, m) => bands.forEach((band, b) => sizes.forEach((s, r) => {
             const x = (m * bands.length + b) * cell.w + 10, y = r * cell.h + 10;
             ctx.drawImage(img, x, y, s.w, s.h);
-            drawContentMask(ctx, color, x, y, s.w, s.h, mode, band);
+            drawContentMask(ctx, MASK_INK, x, y, s.w, s.h, mode, band);
         })));
         return {
             color,

@@ -54,14 +54,16 @@ global setup and `playwright.config.ts` all do the same, so a plain test run nev
 uses stale files.
 
 - **Boards:** bordered tiles, each a flat shape in a colour-blind-safe colour
-  above a made-up word. PDFs use the standard Helvetica font; some tiles carry a
-  small embedded raster picture. `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
+  above a common English word, none taken from a real songboard. PDFs use the
+  standard Helvetica font; some tiles carry a small embedded raster picture.
+  `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
   `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
   pictures) and `image-3page` (three PNG pages, the image route).
 - **Pictures:** `pictures/custom-1.png` and `custom-2.png`, for custom pictures.
 - **Songs:** mono 16-bit WAV. *full* = chords, a click on every beat and a short
-  sung note at each word onset (a different pitch for each word); *backing* = the
-  same without the notes. `song8`, `song30`, `song180` and a different song,
+  sung note at each word onset, its pitch stepping through an 8-note pentatonic
+  cycle (neighbouring words differ; the pitch repeats every 8 words); *backing* =
+  the same without the notes. `song8`, `song30`, `song180` and a different song,
   `other30`; variants of `song30` at 48 kHz, 350 ms late, drifting by +300 ppm
   (what the full track plays at time T, the drifted backing plays at
   T × (1 + 300e-6)), and with 12–20 s cut out; `song180` drifting too.
@@ -462,14 +464,18 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   `test/expected/detect/`. At the default sensitivity every drawn frame is found,
   empty ones included;
 - scaffold mask drawing (a golden image) and mask colours (`test/expected/masks.json`).
-  Recorded as it is: the mask-colour cache is keyed by the caller's key, so a
-  different picture asked for under the same key gets the first picture's colour;
+  The masks are drawn in a dark blue, not the picture's own mask colour: that is
+  white, like the picture's background, and would hide their corners, edges and
+  insets. Recorded as it is: the mask-colour cache is keyed by the caller's key,
+  so a different picture asked for under the same key gets the first picture's
+  colour. That is the cause of KD14, so the commit that fixes KD14 updates this
+  check too;
 - the fast export path's codec choice (`test/expected/codecs.json`).
 
 Record these again only in a commit that intends to change them:
 
 ```
-SEESONG_RECORD=1 npm run test:e2e -- harness
+SEESONG_RECORD=1 npm run test:e2e -- harness --update-snapshots=all
 ```
 
 ## Benchmarks

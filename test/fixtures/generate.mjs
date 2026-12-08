@@ -551,7 +551,8 @@ function pictures() {
 /**
  * A synthetic song. The backing is chords plus a click on every beat (louder on
  * the first beat of a bar); the full track adds a "voice": a sung-note burst at
- * each word onset, a different pitch for each word.
+ * each word onset. Its pitch steps through an 8-note pentatonic cycle, so
+ * neighbouring words differ and the pitch repeats every 8 words.
  */
 const SONGS = {
     song8: { seconds: 8, bpm: 120, intro: 1.0, every: 1.5, words: 4, chords: 0 },
