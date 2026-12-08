@@ -1,0 +1,70 @@
+{
+  "_fixture": "88050ce (\"See Song\", after e65b008 and 92b8d9e): round {start, end}, round count-in fields.",
+  "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f04"},
+  "getOrder": {
+    "steps": [
+      {"page":0,"sym":0},
+      {"page":0,"sym":1},
+      {"page":0,"sym":2},
+      {"page":0,"sym":3},
+      {"page":0,"sym":2},
+      {"page":0,"sym":3}
+    ],
+    "count": 6
+  },
+  "getTimings": [
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""},
+    {"start":0,"end":0,"direction":""}
+  ],
+  "getStyle": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 200,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "exportRes": "720",
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": false,
+      "levelCount": 3,
+      "levelModes": ["symbol","word","blank","blank","blank","blank"],
+      "wordBand": 0.3,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 0,
+      "exportMode": "single"
+    },
+    "steps": [0,0,0,0,0,0],
+    "tiles": [0,0,0,0,0,0]
+  },
+  "getRound": {"start":1,"end":4,"enabled":true,"voices":2,"gap":3,"countdown":false,"countInBeats":3},
+  "getCanon": {
+    "_note": "Recorded as it is: the file has no canonEntries, so the merge keeps the open page's value. The documented default is [2, 4, 6], but init() normalises it against an empty tile list to [1, 1, 1] (normalizeCanonEntries via syncStyleControls), and that is what loads.",
+    "enabled": false,
+    "voices": 2,
+    "entries": [1,1,1],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": -1,
+    "loopEnd": -1,
+    "loopRepeats": 0,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":-0.1}
+}

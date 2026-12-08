@@ -1,0 +1,184 @@
+{
+  "app": "See Song",
+  "version": "0.1.0",
+  "date": "2026-08-03T02:00:00.000Z",
+  "songTitle": "Fixture f08",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "fixture-f08.pdf",
+    "imageNames": [],
+    "audioVocalName": "fixture-f08-full.wav",
+    "audioBackingName": "fixture-f08-backing.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 200,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "roundEnabled": false,
+    "roundVoices": 2,
+    "roundGap": 4,
+    "roundCountdown": true,
+    "roundCountInBeats": 4,
+    "canonEnabled": true,
+    "canonVoices": 2,
+    "canonEntries": [
+      3,
+      4,
+      6
+    ],
+    "canonStarts": [
+      0,
+      0,
+      0
+    ],
+    "canonEnds": [
+      4,
+      -1,
+      -1
+    ],
+    "canonCountdown": true,
+    "exportRes": "1080",
+    "canonCountInBeats": 4,
+    "sheetMode": false
+  },
+  "gridConfig": {
+    "contentThreshold": 236
+  },
+  "scaffold": {
+    "enabled": false,
+    "levelCount": 3,
+    "selectedAssignmentLevel": 0,
+    "previewLevel": 0,
+    "exportMode": "single"
+  },
+  "latencyOffset": 0,
+  "currentView": "result-view",
+  "globalSequence": [
+    {
+      "page": 0,
+      "sym": 0
+    },
+    {
+      "page": 0,
+      "sym": 1
+    },
+    {
+      "page": 0,
+      "sym": 2
+    },
+    {
+      "page": 0,
+      "sym": 3
+    },
+    {
+      "page": 1,
+      "sym": 0
+    },
+    {
+      "page": 1,
+      "sym": 1
+    },
+    {
+      "page": 1,
+      "sym": 2
+    }
+  ],
+  "round": {
+    "start": -1,
+    "end": -1
+  },
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 800,
+      "height": 1100,
+      "symbols": [
+        {
+          "x": 50,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 50,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 270,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": []
+    },
+    {
+      "pageIndex": 1,
+      "width": 800,
+      "height": 1100,
+      "symbols": [
+        {
+          "x": 50,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 260,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "x": 470,
+          "y": 60,
+          "width": 160,
+          "height": 160,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": []
+    }
+  ]
+}

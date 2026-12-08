@@ -1,0 +1,12 @@
+{
+  "_fixture": "Today's format; step 3 points at a missing tile and step 5 at a missing page. Their timings carry dir \"gone\".",
+  "_correct": "Each remaining tile keeps the timing saved for its own step. Whether the broken steps stay in globalSequence is left open, so only the count is compared.",
+  "getView": {"view":"sync-view","mode":"karaoke","page":0,"title":"Fixture m3"},
+  "getOrder": {"count":4},
+  "getTimings": [
+    {"start":1,"end":2,"direction":""},
+    {"start":2,"end":3,"direction":""},
+    {"start":4,"end":5,"direction":""},
+    {"start":6,"end":7,"direction":""}
+  ]
+}

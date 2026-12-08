@@ -1,0 +1,7 @@
+{
+  "_fixture": "A file from another app (\"app\": \"Fixture Other App\").",
+  "alert": "Invalid project file. Must be a See Song project.",
+  "getView": {"view":"upload-view","mode":"karaoke","page":0,"title":""},
+  "getOrder": {"steps":[],"count":0},
+  "getPages": []
+}

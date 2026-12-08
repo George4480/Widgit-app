@@ -1,0 +1,71 @@
+{
+  "_fixture": "169bcaf (after 870fc3c): timings with directions, the canon ending loop.",
+  "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f09"},
+  "getOrder": {
+    "steps": [
+      {"page":0,"sym":0},
+      {"page":0,"sym":1},
+      {"page":0,"sym":2},
+      {"page":0,"sym":3},
+      {"page":1,"sym":0},
+      {"page":1,"sym":1},
+      {"page":1,"sym":2}
+    ],
+    "count": 7
+  },
+  "getTimings": [
+    {"start":1.5,"end":2.25,"direction":""},
+    {"start":2.25,"end":3,"direction":"clap"},
+    {"start":3,"end":3.75,"direction":""},
+    {"start":3.75,"end":4.5,"direction":""},
+    {"start":4.5,"end":5.25,"direction":"quiet"},
+    {"start":5.25,"end":6,"direction":""},
+    {"start":6,"end":7.5,"direction":""}
+  ],
+  "getStyle": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 200,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "exportRes": "720",
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": false,
+      "levelCount": 3,
+      "levelModes": ["blank","blank","blank","blank","blank","blank"],
+      "wordBand": 0.3,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 0,
+      "exportMode": "single"
+    },
+    "steps": [0,0,0,0,0,0,0],
+    "tiles": [0,0,0,0,0,0,0]
+  },
+  "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
+  "getCanon": {
+    "enabled": true,
+    "voices": 3,
+    "entries": [2,4,6],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": 4,
+    "loopEnd": 6,
+    "loopRepeats": 2,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":0.08}
+}

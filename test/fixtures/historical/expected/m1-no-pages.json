@@ -1,0 +1,6 @@
+{
+  "_fixture": "Today's format without a pages array, loaded over an open project (f13-current).",
+  "_correct": "The open project is left untouched: every accessor listed reads as it did before the load.",
+  "openProject": "f13-current",
+  "unchanged": ["getView","getOrder","getTimings","getPages","getStyle","getStages","getRound","getCanon","getTiming"]
+}

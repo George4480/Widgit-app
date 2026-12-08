@@ -1,0 +1,61 @@
+{
+  "_fixture": "5a63419 (after f5a336e): levelModes and wordBand; durationFill, activeCard and beatPulse; resumes on the Order view.",
+  "getView": {"view":"order-view","mode":"karaoke","page":0,"title":"Fixture f10"},
+  "getOrder": {
+    "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":0}],
+    "count": 5
+  },
+  "getTimings": [
+    {"start":0.5,"end":1.25,"direction":""},
+    {"start":1.25,"end":2,"direction":"soft"},
+    {"start":2,"end":2.75,"direction":""},
+    {"start":2.75,"end":3.5,"direction":""},
+    {"start":3.5,"end":4.5,"direction":""}
+  ],
+  "getStyle": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 150,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": true,
+    "activeCard": false,
+    "beatPulse": true,
+    "exportRes": "720",
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": true,
+      "levelCount": 3,
+      "levelModes": ["word","alternate","symbol","blank","blank","blank"],
+      "wordBand": 0.42,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 1,
+      "exportMode": "single"
+    },
+    "steps": [0,1,2,3,1],
+    "tiles": [0,1,2,3,1]
+  },
+  "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
+  "getCanon": {
+    "enabled": false,
+    "voices": 2,
+    "entries": [2,4,6],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": -1,
+    "loopEnd": -1,
+    "loopRepeats": 0,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":0}
+}

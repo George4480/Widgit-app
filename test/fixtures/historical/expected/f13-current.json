@@ -1,0 +1,83 @@
+{
+  "_fixture": "5ee6c68 (today's format): every field set away from its default.",
+  "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f13"},
+  "getOrder": {
+    "steps": [
+      {"page":0,"sym":0},
+      {"page":0,"sym":1},
+      {"page":1,"sym":0},
+      {"page":1,"sym":1},
+      {"page":0,"sym":2},
+      {"page":0,"sym":3},
+      {"page":1,"sym":2},
+      {"page":0,"sym":1}
+    ],
+    "count": 8
+  },
+  "getTimings": [
+    {"start":2,"end":2.8,"direction":""},
+    {"start":2.8,"end":3.6,"direction":"clap"},
+    {"start":3.6,"end":4.4,"direction":""},
+    {"start":4.4,"end":5.2,"direction":""},
+    {"start":5.2,"end":6,"direction":"louder"},
+    {"start":6,"end":6.8,"direction":""},
+    {"start":6.8,"end":7.6,"direction":""},
+    {"start":7.6,"end":8.8,"direction":"hold"}
+  ],
+  "getPages": [
+    {
+      "width": 800,
+      "height": 1100,
+      "sequence": [],
+      "tiles": [{"custom":false},{"custom":false},{"custom":false},{"custom":true}]
+    },
+    {"width":800,"height":1100,"sequence":[],"tiles":[{"custom":false},{"custom":false},{"custom":false}]}
+  ],
+  "getStyle": {
+    "backgroundColor": "#fff5e6",
+    "activeScale": 1.3,
+    "nextCount": 3,
+    "nextScale": 0.6,
+    "nextOpacity": 0.5,
+    "spacing": 180,
+    "prevCount": 2,
+    "prevScale": 0.5,
+    "prevOpacity": 0.3,
+    "durationFill": true,
+    "activeCard": true,
+    "beatPulse": true,
+    "exportRes": "1080",
+    "sheetMode": true,
+    "presentationMode": "sheet"
+  },
+  "getStages": {
+    "_note": "selectedAssignmentLevel 2 in the file is reset to 0 by normalizeScaffold.",
+    "config": {
+      "enabled": true,
+      "levelCount": 4,
+      "levelModes": ["word","symbol","alternate","blank","word","symbol"],
+      "wordBand": 0.4,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 2,
+      "exportMode": "progressive"
+    },
+    "steps": [1,0,2,0,3,0,4,1],
+    "tiles": [1,0,2,0,3,0,4,1]
+  },
+  "getRound": {"start":1,"end":4,"enabled":false,"voices":3,"gap":2.5,"countdown":false,"countInBeats":6},
+  "getCanon": {
+    "enabled": true,
+    "voices": 3,
+    "entries": [2,4,5],
+    "phrasesEnabled": true,
+    "starts": [1,2,0],
+    "ends": [5,-1,6],
+    "loopStart": 5,
+    "loopEnd": 7,
+    "loopRepeats": 2,
+    "unisonFinish": true,
+    "countdown": false,
+    "countInBeats": 3
+  },
+  "getTiming": {"latencyOffset":0.12}
+}
