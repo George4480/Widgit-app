@@ -10,7 +10,7 @@
 // a later change to how state is held updates an accessor rather than the tests.
 
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
-import { pickVideoCodec } from '../render';
+import { pickVideoCodec, renderFast } from '../render';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -179,6 +179,66 @@ export function installTestHooks(I: TestInternals) {
                 }
                 return withOverride(section, () => { I.drawPreviewFrame(local - PROGRESSIVE_TITLE_SEC); return png(); });
             });
+        },
+
+        /**
+         * SHA-256 of the pixels exportFrameAt draws (RGBA, not PNG): what
+         * `npm run compare-frames` compares between two builds.
+         */
+        async exportFrameHash(kind: ExportKind, t: number, height: number, opts: { stage?: number } = {}): Promise<string> {
+            const dataUrl = await api.exportFrameAt(kind, t, height, opts);
+            const im = new Image();
+            im.src = dataUrl;
+            await im.decode();
+            const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(im, 0, 0);
+            const px = ctx.getImageData(0, 0, c.width, c.height).data;
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', px));
+            return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+        },
+
+        // ---- Benchmarks (npm run bench) ----
+
+        /**
+         * Milliseconds to draw each preview time at an export height (360 = the
+         * preview canvas). A one-pixel read after each draw makes sure the frame
+         * has really been drawn, not just queued.
+         */
+        async benchDraw(height: number, times: number[]): Promise<number[]> {
+            await imagesReady();
+            return atHeight(height, (ctx) => times.map((t) => {
+                const t0 = performance.now();
+                I.drawPreviewFrame(t);
+                ctx.getImageData(0, 0, 1, 1);
+                return performance.now() - t0;
+            }));
+        },
+
+        /**
+         * The fast export's own loop (renderFast) over the first `seconds` of the
+         * song at an export height: drawing, video frames and encoding, without
+         * audio or a download.
+         */
+        async benchFastExport(seconds: number, height: number): Promise<{ frames: number; ms: number; bytes: number }> {
+            await imagesReady();
+            const style = S.styleConfig;
+            const previousRes = style.exportRes;
+            style.exportRes = String(height);
+            try {
+                const size = I.beginHiResRender();
+                if (size.h !== height) throw new Error(`No export size with height ${height}`);
+                const t0 = performance.now();
+                const blob = await renderFast({
+                    size, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
+                    drawFrame: (t) => I.drawPreviewFrame(t), audioBuffer: null,
+                    onProgress: () => {}, signal: new AbortController().signal,
+                });
+                return { frames: Math.max(1, Math.ceil(seconds * 30)), ms: performance.now() - t0, bytes: blob.size };
+            } finally {
+                style.exportRes = previousRes;
+                I.endHiResRender();
+            }
         },
 
         /** Length of a progressive video, as renderProgressiveVideo works it out. */

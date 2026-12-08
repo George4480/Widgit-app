@@ -16,7 +16,11 @@
     "pretest:e2e": "node test/fixtures/generate.mjs",
     "test:e2e": "playwright test --trace off",
     "pretest:private": "node test/fixtures/generate.mjs",
-    "test:private": "playwright test --config playwright.private.config.ts --trace off"
+    "test:private": "playwright test --config playwright.private.config.ts --trace off",
+    "prebench": "node test/fixtures/generate.mjs",
+    "bench": "node scripts/bench.mjs",
+    "precompare-frames": "node test/fixtures/generate.mjs",
+    "compare-frames": "node scripts/compare-frames.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

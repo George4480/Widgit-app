@@ -448,6 +448,79 @@ Record these again only in a commit that intends to change them:
 SEESONG_RECORD=1 npm run test:e2e -- harness
 ```
 
+## Benchmarks
+
+```
+npm run bench                       # measure this working tree once
+npm run bench -- --compare <ref>    # <ref> against this tree; fails if a median is >20% worse
+npm run bench -- --baseline         # write bench/baseline.json (3 runs, medians)
+```
+
+Not part of `npm test`. `scripts/bench.mjs` makes a test-mode build of this tree
+(and, with `--compare`, of `<ref>` in a temporary git worktree, sharing
+`node_modules` when the lockfiles match), serves each with `vite preview` on its
+own port (4175 and 4176), and runs `bench/bench.spec.ts` with
+`playwright.bench.config.ts`: one worker, the same browser build, fonts and
+audio rate as the tests. A ref can be compared only if it has the test hook,
+so from Release 0 on.
+
+What is measured (`bench/bench.spec.ts`):
+
+| Measure | Project | How |
+|---|---|---|
+| `fast-export-720p`, `fast-export-1080p` | `long` | the fast export's own loop (`renderFast`) over 60 s: drawing, video frames and VP9 encoding, without audio or a download |
+| `realtime-export-wall-per-video-sec` | `basic` | a real-time (MediaRecorder) Full export: wall time ÷ video length |
+| `realtime-frames-captured` | `basic` | video frames in that file ÷ the frames a 30 fps video of that length has |
+| `progressive-export-wall-per-video-sec` | `micro` | the progressive video: wall time ÷ video length |
+| `draw-360p-<mode>-median` / `-p95`, `draw-1080p-…` | `long` | drawing one preview frame (then reading one pixel back), at 120 times through the song, in each of the six modes |
+| `heap-after-build` | `long` | used JS heap after garbage collection, once the project is built |
+| `heap-peak-1080p-export` | `long` | the highest used JS heap during the 1080p export, sampled every 200 ms |
+| `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
+| `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
+
+Deviations from the plan's list: the real-time path is measured on `basic` (a
+30 s song), not a 20 s clip, because a real-time export always records the
+whole song.
+
+**Comparing.** `--compare <ref>` runs the two builds alternately, three rounds
+each, swapping the order every round, and compares the medians. A measure fails
+when it is more than 20% worse *and* worse by more than its noise floor (0.25 ms
+for a time, 2 MB for memory, 0.02 for a ratio), so that a 20% swing in a very
+small number never fails a comparison on its own. Each run's numbers, and a
+summary, are written to `bench/results/` (git-ignored).
+
+**The baseline.** `bench/baseline.json` holds Release 0's medians, each with
+every round's value, round 1's counts and sizes (`details`), and a description
+of the machine they were measured on (CPU, cores, memory, browser version,
+default `AudioContext` rate, device pixel ratio, software rendering). It is a
+record, not a gate: later releases' limits are checked with `--compare` on one
+machine. Absolute limits in later releases (1b.7, 3a.6, 4.5) apply to that
+machine; elsewhere they are scaled by the ratio of the Release 0 build's results
+on the two machines.
+
+**Private runs.** With `SEESONG_PRIVATE=1`, specs come from
+`test/private/projects/`, `SEESONG_BENCH_PROJECT=<name>` measures that project in
+place of `long`, `basic` and `micro`, and every result is written under
+`test/private/bench/`. A private run never writes `bench/baseline.json`.
+
+## Comparing exports
+
+```
+npm run compare-frames -- <ref>
+```
+
+Builds `<ref>` and this tree as `npm run bench -- --compare` does, runs
+`bench/compare-frames.spec.ts` against each, and compares:
+
+- the RGBA pixels (SHA-256) of every frame `exportFrameAt` draws at 1280×720 for
+  `micro`'s single video, each stage video and the progressive video, and of one
+  frame a second of `long`'s single video;
+- the decoded audio (48 kHz, SHA-256) of the fast path's Full and Backing videos
+  of `micro` and `long`.
+
+It lists the first differences and exits 1 if anything differs. Later releases
+use it to show that exports are unchanged.
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.

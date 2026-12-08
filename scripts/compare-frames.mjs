@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// Are this working tree's exports the same as <ref>'s? (test/README.md,
+// "Comparing exports".) Not part of npm test.
+//
+//   npm run compare-frames -- <ref>
+//
+// Builds <ref> in a temporary worktree and this tree, runs
+// bench/compare-frames.spec.ts against each, and compares the frame hashes
+// (every frame of micro's single, stage and progressive videos; one frame a
+// second of long) and the decoded audio hashes (fast-path Full and Backing of
+// micro and long). Exits 1 if anything differs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import {
+    buildRef, buildWorkingTree, removeWorktree, resultsDir, ROOT, runPlaywright, serve, stamp,
+} from './lib/builds.mjs';
+
+const { values: opts, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { 'keep-worktree': { type: 'boolean', default: false } },
+});
+const ref = positionals[0];
+if (!ref) {
+    console.error('Usage: npm run compare-frames -- <ref>');
+    process.exit(2);
+}
+
+const there = buildRef(ref);
+const here = buildWorkingTree();
+const servers = { ref: await serve(there.dist, 4176), here: await serve(here.dist, 4175) };
+const id = stamp();
+const results = {};
+try {
+    for (const [who, build] of [['ref', there], ['here', here]]) {
+        const out = path.join(resultsDir(), `frames-${id}-${who}.json`);
+        console.log(`\nFingerprinting ${build.label}`);
+        runPlaywright(['bench/compare-frames.spec.ts'], {
+            SEESONG_BENCH_URL: servers[who].url, SEESONG_BENCH_OUT: out, SEESONG_BENCH_LABEL: build.label,
+        });
+        results[who] = JSON.parse(fs.readFileSync(out, 'utf8'));
+    }
+} finally {
+    servers.ref.stop();
+    servers.here.stop();
+    if (!opts['keep-worktree']) removeWorktree(there.worktree);
+}
+
+let differences = 0;
+for (const group of ['frames', 'pcm']) {
+    const a = results.ref[group];
+    const b = results.here[group];
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    const differ = keys.filter((k) => a[k] !== b[k]);
+    differences += differ.length;
+    console.log(`\n${group}: ${keys.length - differ.length} of ${keys.length} identical`);
+    for (const k of differ.slice(0, 20)) {
+        console.log(`  ${k}: ${a[k] === undefined ? 'missing' : (a[k] ?? 'no audio')} → ${b[k] === undefined ? 'missing' : (b[k] ?? 'no audio')}`);
+    }
+    if (differ.length > 20) console.log(`  … and ${differ.length - 20} more`);
+}
+console.log(`\nFingerprints: ${path.relative(ROOT, resultsDir())}/frames-${id}-{ref,here}.json`);
+if (differences) {
+    console.error(`\n${differences} difference(s) between ${there.label} and ${here.label}.`);
+    process.exitCode = 1;
+} else {
+    console.log(`\nIdentical: ${there.label} and ${here.label}.`);
+}

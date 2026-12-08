@@ -1,0 +1,260 @@
+// Benchmarks (npm run bench). Not tests of behaviour: each test measures, checks
+// only that what it measured makes sense, and writes its numbers to the file
+// named by SEESONG_BENCH_OUT (see playwright.bench.config.ts).
+//
+// On `long` (3 pages, 40 tiles, 60 occurrences, a 3-minute song):
+//   - the fast export's own loop (renderFast) over 60 s at 720p and at 1080p:
+//     drawing, video frames and VP9 encoding, without audio or a download;
+//   - preview drawing time, median and p95 over 120 times through the song, at
+//     640×360 and at 1920×1080, in each of the six presentation modes;
+//   - memory, read through the DevTools protocol: the JS heap once the project is
+//     built (after garbage collection); the peak JS heap during the 1080p export
+//     (sampled every 200 ms); the renderer's resident memory and its peak (from
+//     /proc, on Linux only); the JS heap after 50 undo snapshots.
+// On `basic` (30 s): a real-time (MediaRecorder) export of the Full video, wall
+//   time ÷ video length, and the share of its frames the recorder captured.
+// On `micro`: the progressive video, wall time ÷ video length.
+//
+// SEESONG_BENCH_PROJECT replaces all three projects, for private runs.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Browser, CDPSession, Page } from '@playwright/test';
+import { hook, undoInfo } from '../test/e2e/support/app';
+import { exportFile, frameCount, songSec } from '../test/e2e/support/exports';
+import { buildProject } from '../test/e2e/support/project';
+import { expect, test } from '../test/e2e/support/test';
+import { parseWebm, trackBlocks } from '../test/e2e/support/webm';
+
+const OUT = process.env.SEESONG_BENCH_OUT!;
+const OVERRIDE = process.env.SEESONG_BENCH_PROJECT;
+const PROJECT = { long: OVERRIDE || 'long', realtime: OVERRIDE || 'basic', progressive: OVERRIDE || 'micro' };
+
+const MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
+const DRAW_SAMPLES = 120;
+const EXPORT_SEC = 60;
+const MB = 2 ** 20;
+
+type Better = 'lower' | 'higher';
+/**
+ * One measurement. `noise` is the smallest change that counts as a change at
+ * all, so that a 20% swing in a very small number (a 0.4 ms draw) never fails
+ * a comparison on its own.
+ */
+interface Metric { value: number; unit: string; better: Better; noise: number }
+
+const round = (v: number, places = 3) => Number(v.toFixed(places));
+const ms = (value: number): Metric => ({ value: round(value), unit: 'ms', better: 'lower', noise: 0.25 });
+const mb = (value: number): Metric => ({ value: round(value), unit: 'MB', better: 'lower', noise: 2 });
+const ratio = (value: number, better: Better = 'lower'): Metric => ({ value: round(value, 4), unit: '×', better, noise: 0.02 });
+
+/** Merge results into the output file, which every test of the run shares. */
+function record(section: string, metrics: Record<string, Metric>, details: Record<string, unknown> = {}): void {
+    const doc = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
+    doc.label ??= process.env.SEESONG_BENCH_LABEL || 'working tree';
+    doc.metrics = { ...doc.metrics, ...metrics };
+    doc.details = { ...doc.details, [section]: details };
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, `${JSON.stringify(doc, null, 2)}\n`);
+}
+
+function quantile(sorted: number[], q: number): number {
+    const i = (sorted.length - 1) * q;
+    const lo = Math.floor(i);
+    return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (i - lo);
+}
+
+async function showMode(page: Page, mode: (typeof MODES)[number]): Promise<void> {
+    await page.locator(`.seg-group[data-style="displayMode"] button[data-value="${MODES.indexOf(mode)}"]`).click();
+    await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe(mode);
+}
+
+/** Used JS heap, in MB, after a full garbage collection. */
+async function heapAfterGc(cdp: CDPSession): Promise<number> {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Runtime.getHeapUsage')).usedSize / MB;
+}
+
+/** The highest used JS heap seen while `work` runs, sampled every 200 ms. */
+async function peakHeapDuring<T>(cdp: CDPSession, work: Promise<T>): Promise<{ result: T; peakMB: number }> {
+    let peak = 0;
+    let done = false;
+    const sampler = (async () => {
+        while (!done) {
+            peak = Math.max(peak, (await cdp.send('Runtime.getHeapUsage')).usedSize);
+            await new Promise((r) => setTimeout(r, 200));
+        }
+    })();
+    try {
+        return { result: await work, peakMB: peak / MB };
+    } finally {
+        done = true;
+        await sampler;
+    }
+}
+
+/**
+ * Resident memory of the page's renderer process now (VmRSS) and at its highest
+ * (VmHWM), in MB. Linux only; null elsewhere. With several renderers (a spare
+ * one, say), the largest is the page's.
+ */
+async function rendererMemory(browser: Browser): Promise<{ rssMB: number; peakMB: number } | null> {
+    if (process.platform !== 'linux') return null;
+    const cdp = await browser.newBrowserCDPSession();
+    try {
+        const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+        let rss = 0;
+        let peak = 0;
+        for (const p of processInfo.filter((p) => p.type === 'renderer')) {
+            const status = fs.readFileSync(`/proc/${p.id}/status`, 'utf8');
+            const kb = (key: string) => Number(status.match(new RegExp(`^${key}:\\s+(\\d+) kB`, 'm'))?.[1] ?? 0);
+            rss = Math.max(rss, kb('VmRSS'));
+            peak = Math.max(peak, kb('VmHWM'));
+        }
+        return rss ? { rssMB: rss / 1024, peakMB: peak / 1024 } : null;
+    } finally {
+        await cdp.detach();
+    }
+}
+
+async function requireBenchHooks(page: Page): Promise<void> {
+    const missing = await page.evaluate(() => ['benchDraw', 'benchFastExport']
+        .filter((k) => typeof (window as any).__seesongTest?.[k] !== 'function'));
+    if (missing.length) throw new Error(`This build has no ${missing.join(' or ')} hook: it predates Release 0's benchmarks.`);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async ({ browser }) => {
+    const cpus = os.cpus();
+    record('machine', {}, {
+        cpu: cpus[0]?.model ?? 'unknown',
+        cores: cpus.length,
+        memoryGB: round(os.totalmem() / 2 ** 30, 1),
+        os: `${os.type()} ${os.release()} ${os.arch()}`,
+        node: process.version,
+        browser: `${browser.browserType().name()} ${browser.version()}`,
+        rendering: 'software (--disable-gpu)',
+        loadAverageAtStart: os.loadavg().map((v) => round(v, 2)),
+        date: new Date().toISOString(),
+    });
+});
+
+test(`${PROJECT.long}: drawing, fast exports and memory`, async ({ page, browser }) => {
+    await buildProject(page, PROJECT.long);
+    await requireBenchHooks(page);
+    const cdp = await page.context().newCDPSession(page);
+
+    const env = await page.evaluate(() => {
+        // The test fixture pins the app's AudioContext to 44.1 kHz; read the
+        // computer's own default rate from the class underneath.
+        const Pinned = window.AudioContext as any;
+        const Native = Pinned.__seesongPinned ? Object.getPrototypeOf(Pinned) : Pinned;
+        const ctx = new Native();
+        const rate = ctx.sampleRate;
+        void ctx.close();
+        return { defaultAudioContextRate: rate, devicePixelRatio: window.devicePixelRatio };
+    });
+    const doc = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    record('machine', {}, { ...doc.details.machine, ...env });
+
+    const heapLoaded = await heapAfterGc(cdp);
+
+    // Preview drawing, in every mode at two sizes.
+    const song = await songSec(page);
+    const times = Array.from({ length: DRAW_SAMPLES }, (_, k) => ((k + 0.5) * song) / DRAW_SAMPLES);
+    const draw: Record<string, Metric> = {};
+    for (const height of [360, 1080]) {
+        for (const mode of MODES) {
+            await showMode(page, mode);
+            await hook(page, 'benchDraw', height, times.slice(0, 10)); // warm-up
+            const sorted = (await hook(page, 'benchDraw', height, times)).sort((a, b) => a - b);
+            expect(sorted).toHaveLength(DRAW_SAMPLES);
+            draw[`draw-${height}p-${mode}-median`] = ms(quantile(sorted, 0.5));
+            draw[`draw-${height}p-${mode}-p95`] = ms(quantile(sorted, 0.95));
+        }
+    }
+    await showMode(page, 'conveyor');
+    record('draw', draw, { project: PROJECT.long, samples: DRAW_SAMPLES, songSec: round(song) });
+
+    // The fast export's loop, 60 s (or the whole song if shorter).
+    const seconds = Math.min(EXPORT_SEC, song);
+    const fast: Record<string, Metric> = {};
+    const fastDetails: Record<string, unknown> = { project: PROJECT.long, seconds: round(seconds) };
+    let peakHeap1080 = 0;
+    for (const height of [720, 1080] as const) {
+        const { result, peakMB } = await peakHeapDuring(cdp, hook(page, 'benchFastExport', seconds, height));
+        expect(result.frames).toBe(frameCount(seconds));
+        expect(result.bytes).toBeGreaterThan(0);
+        fast[`fast-export-${height}p`] = ms(result.ms);
+        fastDetails[`${height}p`] = {
+            frames: result.frames, ms: round(result.ms), fps: round(result.frames / (result.ms / 1000), 2),
+            timesRealTime: round(seconds / (result.ms / 1000), 2), bytes: result.bytes,
+        };
+        if (height === 1080) peakHeap1080 = peakMB;
+    }
+    record('fastExport', fast, fastDetails);
+
+    // Memory: the heap once built, its peak during the 1080p export, the renderer.
+    const renderer = await rendererMemory(browser);
+    const memory: Record<string, Metric> = {
+        'heap-after-build': mb(heapLoaded),
+        'heap-peak-1080p-export': mb(peakHeap1080),
+    };
+    if (renderer) {
+        memory['renderer-rss'] = mb(renderer.rssMB);
+        memory['renderer-peak-rss'] = mb(renderer.peakMB);
+    }
+
+    // The heap after 50 undo snapshots. Each step of the word-band slider takes
+    // one; stepping back and forth makes every snapshot differ from the last.
+    const band = page.locator('#scaffold-result-word-band');
+    await expect(band).toBeVisible();
+    await band.focus();
+    const atMax = (await band.inputValue()) === (await band.getAttribute('max'));
+    const keys = atMax ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+    for (let i = 0; i < 50; i++) await page.keyboard.press(keys[i % 2]);
+    const undo = await undoInfo(page);
+    expect(undo.depth, 'the undo history is full').toBe(50);
+    memory['heap-after-50-undo'] = mb(await heapAfterGc(cdp));
+    record('memory', memory, {
+        project: PROJECT.long,
+        undoSnapshots: undo.depth,
+        undoSnapshotMB: round(undo.sizes.reduce((a, b) => a + b, 0) / MB),
+        heapSampling: 'Runtime.getHeapUsage every 200 ms',
+        renderer: renderer ? 'VmRSS and VmHWM from /proc' : 'not available on this platform',
+    });
+    await cdp.detach();
+});
+
+test(`${PROJECT.realtime}: real-time export`, async ({ page }) => {
+    await buildProject(page, PROJECT.realtime);
+    await requireBenchHooks(page);
+    const song = await songSec(page);
+    const t0 = performance.now();
+    const file = await exportFile(page, '#download-full-mix', { path: 'realtime', timeoutSec: song * 3 + 60 });
+    const wall = (performance.now() - t0) / 1000;
+    const video = trackBlocks(parseWebm(file.buffer), 'video');
+    expect(video.length).toBeGreaterThan(0);
+    const captured = video.length / frameCount(song);
+    record('realtime', {
+        'realtime-export-wall-per-video-sec': ratio(wall / song),
+        'realtime-frames-captured': ratio(captured, 'higher'),
+    }, {
+        project: PROJECT.realtime, songSec: round(song), wallSec: round(wall), framesCaptured: video.length,
+        framesExpected: frameCount(song),
+    });
+});
+
+test(`${PROJECT.progressive}: progressive video`, async ({ page }) => {
+    await buildProject(page, PROJECT.progressive);
+    await requireBenchHooks(page);
+    const total = await hook(page, 'progressiveDurationSec');
+    const t0 = performance.now();
+    await exportFile(page, '#btn-export-progressive', { timeoutSec: total * 3 + 90 });
+    const wall = (performance.now() - t0) / 1000;
+    record('progressive', {
+        'progressive-export-wall-per-video-sec': ratio(wall / total),
+    }, { project: PROJECT.progressive, videoSec: round(total), wallSec: round(wall) });
+});
