@@ -38,7 +38,8 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
 - **Sharing a server.** Each run builds and serves its own test-mode build. To run
   several suites at once against one build, start
   `npm run build:test && npx vite preview --outDir dist-test --port 4173 --strictPort --host localhost`,
-  then run each with `SEESONG_E2E_REUSE=1` and its own `--output` folder.
+  then run each with `SEESONG_E2E_REUSE=1` and its own `--output` folder inside
+  `test-results/` (for example `--output test-results/golden`), which is git-ignored.
   `SEESONG_E2E_PORT` moves a run to another port.
 
 ## Reference fixtures
@@ -547,11 +548,22 @@ Every step also runs locally through the npm scripts.
 
 ## Private runs
 
-`test/private/` is for running the same tests locally on real boards and songs.
-It is git-ignored, and `npm run lint` fails if any file in it is tracked.
-`npm run test:private` uses `playwright.private.config.ts`, which writes its
-results, golden frames and report only inside `test/private/`. Nothing from a
-private run goes into a commit, a pull request or a PR description.
+`test/private/` is for checking real boards and songs locally. It is git-ignored,
+as a folder or as a link to one, and `npm run lint` fails if any file in it is
+tracked. `npm run test:private` uses `playwright.private.config.ts`. It builds
+every spec in `test/private/projects/` through the UI (`projects.spec.ts`) and
+round-trips it through save and load (`migration.spec.ts`, whose tests of the
+synthetic historical files run too). The other suites use the fixed synthetic
+projects, so they aren't run.
+
+Every path a private run can write to is inside `test/private/`: results,
+snapshots and the report. Run it without `--output`. With `SEESONG_PRIVATE=1`,
+each test stops before it opens a page if its output or snapshot folder is
+anywhere else (`test/e2e/support/test.ts`). `npm run dev` listens on every
+network interface, so `vite.config.ts` stops it serving anything under
+`test/private/` (`server.fs.deny`); test runs use `vite preview`, which serves
+only the build. Nothing from a private run goes into a commit, a pull request or
+a PR description.
 
 In a private run, specs come from `test/private/projects/`, and file names in them
 are read from `test/private/` first. A private spec names its board files with

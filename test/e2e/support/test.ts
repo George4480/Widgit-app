@@ -1,4 +1,6 @@
+import path from 'node:path';
 import { test as base, expect } from '@playwright/test';
+import { PRIVATE, PRIVATE_DIR } from './fixtures';
 
 /**
  * Makes the app's default AudioContext run at 44.1 kHz in every test, without
@@ -30,7 +32,18 @@ export const test = base.extend<SeeSongFixtures>({
         await use([]);
     },
 
-    context: async ({ context, baseURL, externalRequests }, use) => {
+    context: async ({ context, baseURL, externalRequests }, use, testInfo) => {
+        // A private run loads real boards and songs, so every file it can write
+        // (results, failure context, golden frames) must stay inside test/private/.
+        // This stops it before any page opens if a run would write elsewhere: the
+        // main config, or the private config with --output.
+        if (PRIVATE) {
+            const inside = (p: string) => path.resolve(p).startsWith(PRIVATE_DIR + path.sep);
+            if (!inside(testInfo.outputDir) || !inside(testInfo.snapshotPath('probe.png'))) {
+                throw new Error('SEESONG_PRIVATE=1 loads real boards and songs, so the run must write only inside '
+                    + 'test/private/. Use npm run test:private (without --output), or the bench scripts.');
+            }
+        }
         const origin = new URL(baseURL!).origin;
         await context.addInitScript(PIN_AUDIO_RATE);
         await context.route('**/*', (route) => {

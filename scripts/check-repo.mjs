@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Repository checks run by `npm run lint`, so they run before every commit and in CI.
+// Repository checks, run by `npm run lint` locally and in CI. No commit hook runs
+// them, so run `npm run lint` before committing.
 //
 // 1. Nothing under test/private/ is tracked. That folder holds real boards and
 //    songs for local runs only; it is git-ignored, and this check catches a file
