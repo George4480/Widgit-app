@@ -360,6 +360,13 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     await waitForView(page, 'result-view');
     await setRound(page, spec);
     await setCanon(page, spec);
+    // The Result view loads its tile pictures after it opens (setupResultView),
+    // and drawing skips any tile whose picture hasn't arrived. imagesReady only
+    // decodes the pictures already loaded, so wait for every one first.
+    await expect.poll(async () => {
+        const p = await hook(page, 'getPreview');
+        return p.tiles > 0 && p.loadedImages === p.tiles;
+    }, { timeout: 30_000 }).toBe(true);
     await page.evaluate(() => (window as any).__seesongTest.imagesReady());
     return spec;
 }

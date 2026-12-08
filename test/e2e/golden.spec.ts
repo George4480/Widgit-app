@@ -50,15 +50,17 @@ const midStep = (tl: Timeline, k: number) => frameOf((tl.steps[k].start + tl.ste
 const lastFrame = (tl: Timeline) => Math.ceil(tl.videoSec * FPS - 1e-6) - 1;
 
 /**
- * Intro, the first tile, mid-way through tile 3, one frame either side of the
- * change to tile 4, mid-way through the last tile, and the video's last frame.
+ * Half a second before the first tile (mid-way through the intro fades, which
+ * run through the last second before it), the first tile, mid-way through
+ * tile 3, one frame either side of the change to tile 4, mid-way through the
+ * last tile, and the video's last frame.
  * The frame on which a change falls is left out: a tap is stored to the
  * microsecond, so which side of it that frame lands is chance.
  */
 function keyMoments(tl: Timeline): Moment[] {
     const change = frameOf(tl.steps[3].start);
     return [
-        at('intro', frameOf(tl.steps[0].start / 2)),
+        at('intro', frameOf(Math.max(0, tl.steps[0].start - 0.5))),
         at('tile1', frameOf(tl.steps[0].start) + 1),
         at('tile3', midStep(tl, 2)),
         at('tile4-before', change - 1),
@@ -114,12 +116,23 @@ test.describe('golden frames', () => {
         await shoot(page, testInfo, 'basic', '1080', 1080, MODES, [at('tile3', midStep(tl, 2))]);
     });
 
-    test('basic: reduced motion, 640×360', { tag: '@golden' }, async ({ page }, testInfo) => {
+    test('basic: beat pulse, then reduced motion, 640×360', { tag: '@golden' }, async ({ page }, testInfo) => {
         // Today only the conveyor's pop and hop dot and the phrase line's slide
-        // follow the computer's reduced-motion setting.
+        // follow the computer's reduced-motion setting. The pop and the hop dot
+        // are the beat pulse, which is off by default, so it is turned on here:
+        // the 'pulse' set draws them, and the 'reduced' set must not.
         await buildProject(page, 'basic');
+        await page.locator('#style-beat-pulse').check();
+        await expect.poll(async () => (await hook(page, 'getStyle')).beatPulse).toBe(true);
+        const moments = keyMoments(await timeline(page));
+        await shoot(page, testInfo, 'basic', 'pulse', 360, ['conveyor'], moments);
+        // One frame into tile 1 the pop and the hop dot are drawn (they last
+        // 0.15 s and 0.3 s), so this frame must change under reduced motion.
+        const tile1 = moments.find((m) => m.name === 'tile1')!.t;
+        const moving = await hook(page, 'frameAtSize', tile1, 360);
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await shoot(page, testInfo, 'basic', 'reduced', 360, ['conveyor', 'phraseLine'], keyMoments(await timeline(page)));
+        expect(await hook(page, 'frameAtSize', tile1, 360), 'reduced motion stops the pop and the hop dot').not.toBe(moving);
+        await shoot(page, testInfo, 'basic', 'reduced', 360, ['conveyor', 'phraseLine'], moments);
     });
 
     test('multipage-repeats: every stage, conveyor and sheet', { tag: '@golden' }, async ({ page }, testInfo) => {
@@ -139,8 +152,17 @@ test.describe('golden frames', () => {
             // The other modes don't draw rounds or canons.
             await buildProject(page, project);
             const tl = await timeline(page);
-            // Quarter points catch the following voices and their count-ins.
-            const moments = [...keyMoments(tl), ...[1, 2, 3].map((q) => at(`q${q}`, frameOf((tl.videoSec * q) / 4)))];
+            // Quarter points catch the following voices and their count-ins. As
+            // with key moments, none may fall on the frame of a tile change, so
+            // one that does moves on a frame. The following voices enter on
+            // the leader's steps, whose taps are whole seconds in these
+            // projects, so they change on the leader's frames too.
+            const changes = new Set(tl.steps.map((s) => frameOf(s.start)));
+            const quarter = (q: number) => {
+                const f = frameOf((tl.videoSec * q) / 4);
+                return changes.has(f) ? f + 1 : f;
+            };
+            const moments = [...keyMoments(tl), ...[1, 2, 3].map((q) => at(`q${q}`, quarter(q)))];
             for (const height of [360, 720]) {
                 await shoot(page, testInfo, project, String(height), height, ['conveyor'], moments);
             }
