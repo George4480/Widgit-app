@@ -1,5 +1,5 @@
 {
-  "_fixture": "5ee6c68 (today's format): every field set away from its default.",
+  "_fixture": "5ee6c68 (today's format): every field present, and every setting away from its default except `styleConfig.roundEnabled` (false) and `mode` (karaoke, which the Result view needs). The pages keep the loader's fallback size (800 x 1100), and the page sequences and the page tiles' directions and times keep the only values today's app writes. Saved again, it must write the same values (`save`).",
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f13"},
   "getOrder": {
     "steps": [
@@ -79,5 +79,77 @@
     "countdown": false,
     "countInBeats": 3
   },
-  "getTiming": {"latencyOffset":0.12}
+  "getTiming": {"latencyOffset":0.12},
+  "save": {
+    "_note": "Saved again after loading, every value must come back as the file has it, apart from scaffold.selectedAssignmentLevel, which the loader resets to 0.",
+    "songTitle": "Fixture f13",
+    "mode": "karaoke",
+    "styleConfig": {
+      "backgroundColor": "#fff5e6",
+      "activeScale": 1.3,
+      "nextCount": 3,
+      "nextScale": 0.6,
+      "nextOpacity": 0.5,
+      "spacing": 180,
+      "prevCount": 2,
+      "prevScale": 0.5,
+      "prevOpacity": 0.3,
+      "durationFill": true,
+      "activeCard": true,
+      "beatPulse": true,
+      "roundEnabled": false,
+      "roundVoices": 3,
+      "roundGap": 2.5,
+      "roundCountdown": false,
+      "roundCountInBeats": 6,
+      "canonEnabled": true,
+      "canonVoices": 3,
+      "canonEntries": [2,4,5],
+      "canonPhrasesEnabled": true,
+      "canonStarts": [1,2,0],
+      "canonEnds": [5,-1,6],
+      "canonLoopStart": 5,
+      "canonLoopEnd": 7,
+      "canonLoopRepeats": 2,
+      "canonUnisonFinish": true,
+      "canonCountdown": false,
+      "exportRes": "1080",
+      "canonCountInBeats": 3,
+      "sheetMode": true,
+      "presentationMode": "sheet"
+    },
+    "gridConfig": {"contentThreshold":230},
+    "scaffold": {
+      "enabled": true,
+      "levelCount": 4,
+      "levelModes": ["word","symbol","alternate","blank","word","symbol"],
+      "wordBand": 0.4,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 2,
+      "exportMode": "progressive"
+    },
+    "latencyOffset": 0.12,
+    "currentView": "result-view",
+    "globalSequence": [
+      {"page":0,"sym":0,"removalLevel":1},
+      {"page":0,"sym":1},
+      {"page":1,"sym":0,"removalLevel":2},
+      {"page":1,"sym":1},
+      {"page":0,"sym":2,"removalLevel":3},
+      {"page":0,"sym":3},
+      {"page":1,"sym":2,"removalLevel":4},
+      {"page":0,"sym":1,"removalLevel":1}
+    ],
+    "timings": [
+      {"st":2,"et":2.8,"dir":""},
+      {"st":2.8,"et":3.6,"dir":"clap"},
+      {"st":3.6,"et":4.4,"dir":""},
+      {"st":4.4,"et":5.2,"dir":""},
+      {"st":5.2,"et":6,"dir":"louder"},
+      {"st":6,"et":6.8,"dir":""},
+      {"st":6.8,"et":7.6,"dir":""},
+      {"st":7.6,"et":8.8,"dir":"hold"}
+    ],
+    "round": {"start":1,"end":4}
+  }
 }

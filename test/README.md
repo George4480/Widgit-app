@@ -421,7 +421,7 @@ loads, and that saving loses nothing.
   | `f10-level-modes` | f5a336e, 5a63419 | `levelModes`, `wordBand`, `durationFill`, `activeCard`, `beatPulse` |
   | `f11-presentation`, `f11-presentation-unknown` | b9b42ed | `presentationMode`, and an unknown value that falls back |
   | `f12-phrases-inferred` | before 57a4e1e | no `canonPhrasesEnabled`; phrases on because `canonStarts` is set |
-  | `f13-current` | 5ee6c68 | today's format, every field set |
+  | `f13-current` | 5ee6c68 | today's format, every field set, all settings but two away from their defaults; saved again and checked |
   | `m1-no-pages` … `m4-wrong-app` | – | malformed files (below) |
 
 - **Malformed files.** `m4-wrong-app` is rejected with the existing message.
@@ -432,13 +432,23 @@ loads, and that saving loses nothing.
   (with its board and audio uploaded first, as the app expects) and saved again.
   The loaded state must equal the built one (the loader shows page 1), and the two
   files must be equal apart from `date` and `scaffold.selectedAssignmentLevel`,
-  which the loader resets. Tap times may differ by 2 µs: Chromium keeps media
-  time in whole microseconds.
+  which the loader resets. The reference projects keep the default style,
+  latency and grid settings, so `f13-current`, which sets them away from their
+  defaults, is also saved again and checked against its own values.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
-  file must keep loading as recorded. Today that is format 0.1.0, for every
-  reference project except `board-mode`, whose Save stays disabled (a known
-  defect). A release that changes the format adds its files in its last commit:
+  file must keep loading as recorded, on the keys its recorded state lists. Today
+  that is format 0.1.0, for every reference project except `board-mode`, whose
+  Save stays disabled (a known defect). A new build's tap times may differ from
+  the committed file's by up to 2 µs: each is within 1 µs of its target, because
+  Chromium keeps media time in whole microseconds.
+
+  Each round trip compares its save with the committed file of the same version.
+  So the commit that first saves a new version writes that version's files, and
+  each later commit that changes what a reference project saves rewrites them;
+  files of older versions never change. A browser upgrade can change the PNG
+  bytes of a custom picture, which the app encodes again on save, so that commit
+  rewrites the current version's files too:
 
   ```
   SEESONG_WRITE_FORMATS=1 npm run test:e2e -- migration
