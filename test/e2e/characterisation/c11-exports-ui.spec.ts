@@ -242,10 +242,12 @@ test.describe('@C11 rendering overlay', () => {
         await expect(page.locator('#rendering-progress-bar')).toHaveAttribute('style', /width: \d+%/);
         await expect(page.locator('#rendering-eta')).toHaveText(/^(About \d+s left|Almost done…)$/);
         // It covers the page: the point at the centre of the export button now belongs to it.
-        // The button is scrolled to the middle of the window first, so that point is on
-        // screen however the page lies; if the check fails, the record says what was there.
+        // If any of the button is outside the window, it is first scrolled just into view,
+        // so that point is on screen however the page lies; otherwise it stays where it
+        // is, low on the page, where only an overlay over the whole window covers it.
+        // If the check fails, the record says what was there.
         const under = await page.locator('#download-full-mix').evaluate((b) => {
-            b.scrollIntoView({ block: 'center', behavior: 'instant' });
+            b.scrollIntoView({ block: 'nearest', behavior: 'instant' });
             const r = b.getBoundingClientRect();
             const x = r.x + r.width / 2, y = r.y + r.height / 2;
             const hit = document.elementFromPoint(x, y);
