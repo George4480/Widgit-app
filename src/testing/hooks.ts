@@ -218,9 +218,11 @@ export function installTestHooks(I: TestInternals) {
         /**
          * The fast export's own loop (renderFast) over the first `seconds` of the
          * song at an export height: drawing, video frames and encoding, without
-         * audio or a download.
+         * audio or a download. `frames` counts the frames renderFast drew; with
+         * `keepFile`, `file` is the WebM it made, base64-encoded, so a test can
+         * count the frames in it too. `ms` doesn't include that encoding.
          */
-        async benchFastExport(seconds: number, height: number): Promise<{ frames: number; ms: number; bytes: number }> {
+        async benchFastExport(seconds: number, height: number, opts: { keepFile?: boolean } = {}): Promise<{ frames: number; ms: number; bytes: number; file?: string }> {
             await imagesReady();
             const style = S.styleConfig;
             const previousRes = style.exportRes;
@@ -228,13 +230,23 @@ export function installTestHooks(I: TestInternals) {
             try {
                 const size = I.beginHiResRender();
                 if (size.h !== height) throw new Error(`No export size with height ${height}`);
+                let drawn = 0;
                 const t0 = performance.now();
                 const blob = await renderFast({
                     size, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
-                    drawFrame: (t) => I.drawPreviewFrame(t), audioBuffer: null,
+                    drawFrame: (t) => { drawn++; I.drawPreviewFrame(t); }, audioBuffer: null,
                     onProgress: () => {}, signal: new AbortController().signal,
                 });
-                return { frames: Math.max(1, Math.ceil(seconds * 30)), ms: performance.now() - t0, bytes: blob.size };
+                const result: { frames: number; ms: number; bytes: number; file?: string } = {
+                    frames: drawn, ms: performance.now() - t0, bytes: blob.size,
+                };
+                if (opts.keepFile) {
+                    const bytes = new Uint8Array(await blob.arrayBuffer());
+                    let text = '';
+                    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                    result.file = btoa(text);
+                }
+                return result;
             } finally {
                 style.exportRes = previousRes;
                 I.endHiResRender();

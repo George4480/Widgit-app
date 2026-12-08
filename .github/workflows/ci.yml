@@ -135,6 +135,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run bench
       - uses: actions/upload-artifact@v4
+        # Also when the run fails, so the measures it did make are kept.
+        if: ${{ !cancelled() }}
         with:
           name: bench
           path: bench/results/

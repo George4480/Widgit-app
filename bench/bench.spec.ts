@@ -40,14 +40,31 @@ type Better = 'lower' | 'higher';
 /**
  * One measurement. `noise` is the smallest change that counts as a change at
  * all, so that a 20% swing in a very small number (a 0.4 ms draw) never fails
- * a comparison on its own.
+ * a comparison on its own. `maxChange`, where set, replaces the 20% limit with
+ * another share, and `maxLoss` with an absolute one (scripts/lib/compare.mjs).
  */
-interface Metric { value: number; unit: string; better: Better; noise: number }
+interface Metric { value: number; unit: string; better: Better; noise: number; maxChange?: number; maxLoss?: number }
 
 const round = (v: number, places = 3) => Number(v.toFixed(places));
 const ms = (value: number): Metric => ({ value: round(value), unit: 'ms', better: 'lower', noise: 0.25 });
 const mb = (value: number): Metric => ({ value: round(value), unit: 'MB', better: 'lower', noise: 2 });
 const ratio = (value: number, better: Better = 'lower'): Metric => ({ value: round(value, 4), unit: '×', better, noise: 0.02 });
+/**
+ * A share that is near 1 by design, such as the frames a recording captured
+ * (0.992 to 1 in the rounds of bench/baseline.json's two recordings): a 20%
+ * limit would let it lose one frame in five, so it fails once it drops by more
+ * than 0.02.
+ */
+const share = (value: number): Metric => ({ ...ratio(value, 'higher'), maxLoss: 0.02 });
+/**
+ * A draw p95 moves with any burst of other work on the machine: in one
+ * recording of bench/baseline.json, the same build's p95s varied by up to 2.8
+ * times between rounds. The six rounds of its two recordings, split every way
+ * into two builds of three, fail unchanged code at a 20% limit in 2 of the 20
+ * splits, even with the rank test, and in none at 50%. So a p95 fails only
+ * beyond 50%.
+ */
+const p95 = (value: number): Metric => ({ ...ms(value), maxChange: 0.5 });
 
 /** Merge results into the output file, which every test of the run shares. */
 function record(section: string, metrics: Record<string, Metric>, details: Record<string, unknown> = {}): void {
@@ -172,7 +189,7 @@ test(`${PROJECT.long}: drawing, fast exports and memory`, async ({ page, browser
             const sorted = (await hook(page, 'benchDraw', height, times)).sort((a, b) => a - b);
             expect(sorted).toHaveLength(DRAW_SAMPLES);
             draw[`draw-${height}p-${mode}-median`] = ms(quantile(sorted, 0.5));
-            draw[`draw-${height}p-${mode}-p95`] = ms(quantile(sorted, 0.95));
+            draw[`draw-${height}p-${mode}-p95`] = p95(quantile(sorted, 0.95));
         }
     }
     await showMode(page, 'conveyor');
@@ -240,7 +257,7 @@ test(`${PROJECT.realtime}: real-time export`, async ({ page }) => {
     const captured = video.length / frameCount(song);
     record('realtime', {
         'realtime-export-wall-per-video-sec': ratio(wall / song),
-        'realtime-frames-captured': ratio(captured, 'higher'),
+        'realtime-frames-captured': share(captured),
     }, {
         project: PROJECT.realtime, songSec: round(song), wallSec: round(wall), framesCaptured: video.length,
         framesExpected: frameCount(song),
