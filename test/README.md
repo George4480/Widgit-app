@@ -521,6 +521,30 @@ Builds `<ref>` and this tree as `npm run bench -- --compare` does, runs
 It lists the first differences and exits 1 if anything differs. Later releases
 use it to show that exports are unchanged.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`,
+on Node 22:
+
+- **Lint, build and unit tests:** `npm ci`, `npm run lint` (the type check and
+  every repository check), `npm run build` and `npm run test:unit`.
+  `npm audit --omit=dev` runs as a report that doesn't fail the build.
+- **Chromium tests, in three shards:** the Playwright headless shell
+  (`npx playwright install --with-deps --only-shell chromium`), then every
+  browser test except those tagged `@slow`, split three ways (`--shard=1/3` to
+  `3/3`) and run side by side. In one job they take about 11 minutes on a 4-core
+  machine with CI's 2 workers. Each shard uploads its report and results if
+  anything fails.
+- **Slow Chromium tests:** the tests tagged `@slow` (`long`'s three-minute
+  exports), in a job of their own alongside the shards.
+- **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
+  that doesn't block.
+- **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
+  ticked); the results are uploaded. CI machines are not the bench machine, so
+  these numbers are for comparison within one run only.
+
+Every step also runs locally through the npm scripts.
+
 ## Private runs
 
 `test/private/` is for running the same tests locally on real boards and songs.

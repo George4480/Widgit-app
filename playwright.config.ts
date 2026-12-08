@@ -67,7 +67,16 @@ export default defineConfig({
         acceptDownloads: true,
         launchOptions: { args: CHROMIUM_ARGS },
     },
-    projects: [{ name: 'chromium' }],
+    projects: [
+        { name: 'chromium' },
+        // Firefox and WebKit run the @smoke tests only, never golden frames, in a
+        // CI job that doesn't block: SEESONG_BROWSERS=firefox,webkit adds them.
+        ...(process.env.SEESONG_BROWSERS || '').split(',').filter(Boolean).map((name) => ({
+            name,
+            grep: /@smoke/,
+            use: { browserName: name as 'firefox' | 'webkit', launchOptions: {} },
+        })),
+    ],
     webServer: {
         // A test-mode build (it carries the test hook), served the way a static
         // host would serve it. Localhost is a secure context, which WebCodecs needs.
