@@ -314,14 +314,8 @@ test.fail('zooming in enlarges the board on screen at a 1280 px viewport', {
     expect((await canvas.boundingBox())!.width, `on-screen width (${shown} before)`).toBeGreaterThan(shown * 1.05);
 });
 
-test.fail('a press on stacked tiles picks the topmost (newest) tile', {
-    tag: ['@known-defect', '@KD12', '@C05'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Where tiles overlap, a press selects the oldest one (findIndex in handleDefineCanvasDown, index.tsx '
-            + '3186), though drawCanvas draws later tiles on top (3049), so the tile picked is not the one under the '
-            + 'pointer. Found in Release 0.',
-    },
+test('a press on stacked tiles picks the topmost (newest) tile', {
+    tag: ['@KD12', '@C05'],
 }, async ({ page }) => {
     await startBoard(page);
     await page.locator('#btn-add-tile').click();
