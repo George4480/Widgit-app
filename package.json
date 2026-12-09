@@ -27,8 +27,8 @@
     "file-saver": "^2.0.5",
     "jspdf": "^2.5.1",
     "jszip": "^3.10.1",
-    "pdfjs-dist": "^3.11.174",
-    "webm-muxer": "^5.1.4"
+    "mediabunny": "^1.66.5",
+    "pdfjs-dist": "^3.11.174"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
