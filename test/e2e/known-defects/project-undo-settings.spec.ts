@@ -302,12 +302,8 @@ test.fail('Undo during a recording is unavailable, or stops the song', {
 
 // ---- Row 14: the stepper -----------------------------------------------------
 
-test.fail('the stepper tells screen readers which step is the current one', {
-    tag: ['@known-defect', '@KD43', '@C14'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The current step is marked only by its "active" class and colours (index.html 2005; updateStepper, index.tsx 2781-2790) and is disabled like the steps after it, so a screen reader cannot tell it from the steps still to come: no step has aria-current. Found in Release 0.',
-    },
+test('the stepper tells screen readers which step is the current one', {
+    tag: ['@KD43', '@C14'],
 }, async ({ page }) => {
     const current = () => page.locator('#progress-stepper [aria-current="step"]')
         .evaluateAll((steps) => steps.map((s) => s.getAttribute('data-step-view')));

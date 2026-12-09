@@ -2780,7 +2780,10 @@ function updateStepper(viewId: string) {
 
     stepper.querySelectorAll('.stepper-step').forEach((btn: Element, i: number) => {
         const b = btn as HTMLButtonElement;
-        b.classList.toggle('active', i === current);
+        const isCurrent = i === current;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) b.setAttribute('aria-current', 'step');
+        else b.removeAttribute('aria-current');
         b.classList.toggle('done', i < current);
         const dot = b.querySelector('.step-dot');
         if (dot) dot.textContent = i < current ? '✓' : String(i + 1);
