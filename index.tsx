@@ -3186,7 +3186,12 @@ function handleDefineCanvasDown(e: MouseEvent | TouchEvent) {
         return;
     }
 
-    let hitIndex = page.symbols.findIndex((s: any) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height);
+    // Later tiles are drawn over earlier ones, so hit-test in reverse draw order.
+    let hitIndex = page.symbols.length - 1;
+    for (; hitIndex >= 0; hitIndex--) {
+        const tile = page.symbols[hitIndex];
+        if (x >= tile.x && x <= tile.x + tile.width && y >= tile.y && y <= tile.y + tile.height) break;
+    }
 
     if (hitIndex !== -1) {
         if (e.type === 'touchstart' && e.cancelable) e.preventDefault();
