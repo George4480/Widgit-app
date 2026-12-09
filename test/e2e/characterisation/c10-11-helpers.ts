@@ -238,7 +238,7 @@ export function collectDownloads(page: Page): { name: string; buffer: Buffer }[]
 }
 
 /**
- * The WebM header's MuxingApp: webm-muxer's address on the fast (WebCodecs)
+ * The WebM header's MuxingApp: Mediabunny on the fast (WebCodecs)
  * path, 'Chrome' for a MediaRecorder file (the real-time path). Info is the
  * first element in the header with ID 0x4D80; its size is a one-byte vint.
  */
@@ -249,7 +249,7 @@ export function muxingApp(webm: Buffer): string | null {
     if (!(size & 0x80)) return null;
     return webm.subarray(at + 3, at + 3 + (size & 0x7f)).toString('latin1');
 }
-export const FAST_PATH_MUXER = 'https://github.com/Vanilagy/webm-muxer';
+export const FAST_PATH_MUXER = /^Mediabunny\b/;
 export const REALTIME_MUXER = 'Chrome';
 
 /**

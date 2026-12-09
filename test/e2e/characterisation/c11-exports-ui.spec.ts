@@ -304,7 +304,7 @@ test.describe('@C11 rendering overlay', () => {
         // A later export is the only file that arrives.
         const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 60 });
         expect(file.name).toBe('see-song_full.webm');
-        expect(muxingApp(file.buffer)).toBe(FAST_PATH_MUXER);
+        expect(muxingApp(file.buffer)).toMatch(FAST_PATH_MUXER);
         await expect.poll(() => downloads.length).toBe(1);
         expect(downloads.map((d) => d.name)).toEqual(['see-song_full.webm']);
         expect(dialogs).toEqual([]);
@@ -323,7 +323,7 @@ test.describe('@C11 export size and file names', () => {
         const full = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 60 });
         expect(full.name).toBe('Micro_full.webm');
         expect(videoSize(full.buffer)).toEqual({ width: 1920, height: 1080 });
-        expect(muxingApp(full.buffer)).toBe(FAST_PATH_MUXER);
+        expect(muxingApp(full.buffer)).toMatch(FAST_PATH_MUXER);
 
         await setExportSize(page, 720);
         await previewButton(page, 'Stage 1', '#scaffold-result-preview-buttons').click();

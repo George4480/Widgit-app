@@ -138,25 +138,56 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
     const codec = await pickVideoCodec(size, bitrate);
     if (!codec) throw new Error('No WebCodecs video encoder available.');
 
-    // webm-muxer is only pulled down when a fast render actually happens, the
+    // mediabunny is only pulled down when a fast render actually happens, the
     // same treatment PDF.js/jsPDF/JSZip get — it never enters the initial load.
-    const { Muxer, ArrayBufferTarget } = await import('webm-muxer');
+    const {
+        Output,
+        WebMOutputFormat,
+        BufferTarget,
+        EncodedVideoPacketSource,
+        EncodedAudioPacketSource,
+        EncodedPacket,
+    } = await import('mediabunny');
 
     // Audio first: the muxer wants to know whether an audio track exists, and
     // OfflineAudioContext renders far quicker than real time so this is cheap.
     const audio = audioBuffer ? await renderAudioChunks(audioBuffer, durationSec, signal) : null;
 
-    const target = new ArrayBufferTarget();
-    const muxer = new Muxer({
+    const target = new BufferTarget();
+    const output = new Output({
+        format: new WebMOutputFormat(),
         target,
-        video: { codec: codec.startsWith('vp09') ? 'V_VP9' : 'V_VP8', width: size.w, height: size.h, frameRate: fps },
-        audio: audio ? { codec: 'A_OPUS', numberOfChannels: audio.channels, sampleRate: audio.sampleRate } : undefined,
-        firstTimestampBehavior: 'offset',
     });
+    const videoSource = new EncodedVideoPacketSource(codec.startsWith('vp09') ? 'vp9' : 'vp8');
+    output.addVideoTrack(videoSource, { frameRate: fps });
+    const audioSource = audio ? new EncodedAudioPacketSource('opus') : null;
+    if (audioSource) output.addAudioTrack(audioSource);
+    await output.start();
 
     let encodeError: Error | null = null;
+    let firstVideoChunk = true;
+    const videoAdds: Promise<void>[] = [];
     const encoder = new VideoEncoder({
-        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        output: (chunk, meta) => {
+            const packet = EncodedPacket.fromEncodedChunk(chunk);
+            const chunkMeta: EncodedVideoChunkMetadata | undefined = firstVideoChunk
+                ? {
+                    ...meta,
+                    decoderConfig: {
+                        codec,
+                        codedWidth: size.w,
+                        codedHeight: size.h,
+                        ...meta?.decoderConfig,
+                    },
+                }
+                : meta;
+            firstVideoChunk = false;
+            videoAdds.push(
+                videoSource.add(packet, chunkMeta).catch((e) => {
+                    encodeError ??= e instanceof Error ? e : new Error(String(e));
+                }),
+            );
+        },
         error: (e) => { encodeError = e instanceof Error ? e : new Error(String(e)); },
     });
     encoder.configure({
@@ -191,15 +222,24 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
             onProgress((i + 1) / totalFrames);
         }
         await encoder.flush();
+        await Promise.all(videoAdds);
         if (encodeError) throw encodeError;
         // Opus needs its decoder config (the OpusHead) carried into the container
-        // or the track will not play; webm-muxer reads it off the chunk metadata.
-        if (audio) for (const c of audio.chunks) muxer.addAudioChunkRaw(c.data, c.type, c.timestamp, c.meta);
-        muxer.finalize();
+        // or the track will not play; mediabunny reads it off the chunk metadata.
+        if (audio && audioSource) {
+            const firstAudioTs = audio.chunks[0]?.timestamp ?? 0;
+            for (const c of audio.chunks) {
+                const tsSec = Math.max(0, (c.timestamp - firstAudioTs) / 1e6);
+                const durSec = Math.max(0, c.duration / 1e6);
+                await audioSource.add(new EncodedPacket(c.data, c.type, tsSec, durSec), c.meta);
+            }
+        }
+        await output.finalize();
     } finally {
         if (encoder.state !== 'closed') encoder.close();
     }
 
+    if (!target.buffer) throw new Error('WebM muxer produced an empty buffer.');
     return new Blob([target.buffer], { type: 'video/webm' });
 }
 
@@ -222,13 +262,13 @@ async function renderAudioChunks(buffer: AudioBuffer, durationSec: number, signa
     src.start(0);
     const rendered = await offline.startRendering();
 
-    const chunks: { data: Uint8Array; type: 'key' | 'delta'; timestamp: number; meta?: EncodedAudioChunkMetadata }[] = [];
+    const chunks: { data: Uint8Array; type: 'key' | 'delta'; timestamp: number; duration: number; meta?: EncodedAudioChunkMetadata }[] = [];
     let encodeError: Error | null = null;
     const encoder = new AudioEncoder({
         output: (chunk, meta) => {
             const data = new Uint8Array(chunk.byteLength);
             chunk.copyTo(data);
-            chunks.push({ data, type: chunk.type as 'key' | 'delta', timestamp: chunk.timestamp, meta });
+            chunks.push({ data, type: chunk.type as 'key' | 'delta', timestamp: chunk.timestamp, duration: chunk.duration ?? 0, meta });
         },
         error: (e) => { encodeError = e instanceof Error ? e : new Error(String(e)); },
     });
