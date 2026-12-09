@@ -3,6 +3,16 @@
 // worktree. Each build is served by vite preview on its own port, so two builds
 // can be measured alternately on the same machine.
 //
+// Every run makes its own builds, each in a new temporary folder, and removes
+// them when it ends, after a failure or Ctrl+C too. So two runs side by side
+// never share a build, and no run reuses an earlier run's worktree or its
+// dependencies. A run quit at once (a second Ctrl+C) leaves its folders behind
+// and prints the commands that remove them. So does a run ended by a signal it
+// doesn't handle (kill -9, or SIGHUP when its terminal closes), without a word:
+// its folders are under seesong-builds in the system's temporary folder. Remove
+// its worktree with git worktree remove --force <folder> (git worktree list
+// shows it), and the rest with rm -r.
+//
 // A ref's build must carry the test hook, so only refs from Release 0 on can be
 // compared.
 import { execFileSync, spawn } from 'node:child_process';
@@ -18,10 +28,117 @@ const BUILDS = path.join(os.tmpdir(), 'seesong-builds');
 
 const git = (args, cwd = ROOT) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-function viteBuild(cwd, outDir) {
-    execFileSync(process.execPath, [VITE, 'build', '--mode', 'test', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'], {
-        cwd, stdio: 'inherit',
+/**
+ * Stopping a run. Ctrl+C, or SIGINT or SIGTERM sent to this process alone,
+ * stops the step in progress: a build, an install or a Playwright run is sent
+ * SIGINT, which Playwright takes as its own Ctrl+C. The callers' cleanup then
+ * runs: the servers stop and the temporary builds and worktree are removed.
+ * Then runMain ends the run by that same signal (endBySignal).
+ * One Ctrl+C can arrive twice, from the terminal and passed on by npm, so a
+ * repeat within a second counts as the same one. A later one quits at once: it
+ * says how to remove what the run leaves behind, and ends the run by its own
+ * signal.
+ */
+let stopSignal = null;
+let stoppedAt = 0;
+/** The child process of the step in progress. */
+let step = null;
+/** Each temporary folder not yet removed, with the command that removes it. */
+const leftovers = new Map();
+/** The stop function of each server still running. */
+const running = new Set();
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+        if (stopSignal) {
+            if (Date.now() - stoppedAt < 1000) return;
+            console.error(`Quitting at once.${leftoverText()}`);
+            endBySignal(signal);
+            return;
+        }
+        stopSignal = signal;
+        stoppedAt = Date.now();
+        console.error(`\n${signal}: stopping, then cleaning up (again to quit at once).`);
+        step?.kill('SIGINT');
     });
+}
+
+/** The exit status a shell reports for a run ended by this signal: 128 plus its number. */
+const exitCodeFor = (signal) => (signal === 'SIGTERM' ? 143 : 130);
+
+/**
+ * End the run by `signal` itself, as if it had no handler. A shell or npm then
+ * sees a program stopped by that signal: it reports 130 (SIGINT) or 143
+ * (SIGTERM), and a loop or list of commands that ran it stops too, as for any
+ * program stopped by Ctrl+C. Exiting with code 130 instead would tell a shell
+ * that the run had dealt with the Ctrl+C itself, and a loop would go on to its
+ * next run. Servers still running are stopped first, because a run ended by a
+ * signal skips the 'exit' listeners that would stop them.
+ */
+function endBySignal(signal) {
+    for (const stop of [...running]) stop();
+    process.removeAllListeners('SIGINT');
+    process.removeAllListeners('SIGTERM');
+    process.kill(process.pid, signal);
+    // Should the signal not end the process, end it as a shell would report it.
+    setTimeout(() => process.exit(exitCodeFor(signal)), 500);
+}
+
+/** The commands that remove what the run leaves behind, if anything is left. */
+function leftoverText() {
+    return leftovers.size
+        ? ` To remove what this run leaves behind:\n${[...leftovers.values()].map((c) => `  ${c}`).join('\n')}`
+        : '';
+}
+
+/** Throws once a stop signal has been received. */
+function checkStopped() {
+    if (stopSignal) throw new Error(`Stopped by ${stopSignal}.`);
+}
+
+/**
+ * Run a script's work, then end it as the scripts document. A stopped run,
+ * once cleaned up, prints one line, not a stack trace, and ends by the signal
+ * that stopped it; any other failure ends with 3. So exit code 1 means only
+ * what a script makes it mean: a measure worse, or an export different.
+ */
+export async function runMain(work) {
+    try {
+        await work();
+    } catch (e) {
+        if (stopSignal) {
+            console.error(`Stopped by ${stopSignal}.${leftoverText()}`);
+            endBySignal(stopSignal);
+            return;
+        }
+        console.error(e);
+        process.exit(3);
+    }
+}
+
+/**
+ * Run one step as a child process without blocking, so that a stop signal is
+ * acted on while it runs. Resolves when it exits with code 0; rejects when it
+ * fails, or once a stop signal has been received.
+ */
+function run(what, command, args, options = {}) {
+    checkStopped();
+    return new Promise((resolve, reject) => {
+        const child = spawn(command, args, { stdio: 'inherit', ...options });
+        step = child;
+        child.once('error', reject);
+        child.once('exit', (code, signal) => {
+            if (code === 0) resolve();
+            else reject(new Error(`${what} ${signal ? `was stopped by ${signal}` : `exited with code ${code}`}.`));
+        });
+    }).finally(() => {
+        step = null;
+        checkStopped();
+    });
+}
+
+/** Build with the Vite installed for that tree, so a ref is built as it was then. */
+function viteBuild(cwd, outDir) {
+    return run('vite build', process.execPath, [path.join(cwd, 'node_modules/vite/bin/vite.js'), 'build', '--mode', 'test', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'], { cwd });
 }
 
 /** Fail early, and say why, when a build has no test hook to drive. */
@@ -33,75 +150,146 @@ function checkHook(dist, what) {
     if (!found) throw new Error(`${what} has no test hook (src/testing/hooks.ts): it predates Release 0 and can't be measured.`);
 }
 
+/** A new, empty folder under the builds folder. */
+function newFolder(prefix) {
+    fs.mkdirSync(BUILDS, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(BUILDS, prefix));
+    leftovers.set(dir, `rm -r ${dir}`);
+    return dir;
+}
+
+function removeFolder(dir) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    leftovers.delete(dir);
+}
+
 /** A short description of the working tree: its commit, and whether it has changes. */
 export function describeWorkingTree() {
     const dirty = git(['status', '--porcelain', '--untracked-files=no']) !== '';
     return `working tree (${git(['rev-parse', '--short', 'HEAD'])}${dirty ? ' + changes' : ''})`;
 }
 
-/** The test-mode build of this working tree, in a temporary folder. */
-export function buildWorkingTree() {
-    const dist = path.join(BUILDS, 'working-tree');
-    viteBuild(ROOT, dist);
-    checkHook(dist, 'The working tree');
-    return { label: describeWorkingTree(), dist };
+/**
+ * The test-mode build of this working tree, in a new temporary folder. Its
+ * label describes the tree as the build began.
+ */
+export async function buildWorkingTree() {
+    const dist = newFolder('working-tree-');
+    const remove = async () => removeFolder(dist);
+    try {
+        const label = describeWorkingTree();
+        await viteBuild(ROOT, dist);
+        checkHook(dist, 'The working tree');
+        return { label, dist, remove };
+    } catch (e) {
+        await remove();
+        throw e;
+    }
 }
 
 /**
- * A git ref's test-mode build, made in a temporary worktree. Dependencies are
- * shared with this tree when the lockfiles match, and installed otherwise.
+ * A git ref's test-mode build, made in a new temporary worktree. Its
+ * node_modules is this tree's when the lockfiles match, and its own `npm ci`
+ * otherwise; either way it is built with that node_modules' Vite.
+ *
+ * With `keep`, the worktree is kept for inspection, whether the run ends well,
+ * fails (in the install or the build too) or is stopped: `remove` then says
+ * where it is instead of removing it.
  */
-export function buildRef(ref) {
+export async function buildRef(ref, { keep = false } = {}) {
     const sha = git(['rev-parse', '--verify', `${ref}^{commit}`]);
-    const dir = path.join(BUILDS, sha.slice(0, 12));
-    if (!fs.existsSync(path.join(dir, 'package.json'))) {
-        fs.mkdirSync(BUILDS, { recursive: true });
-        git(['worktree', 'add', '--detach', dir, sha]);
-    }
-    const modules = path.join(dir, 'node_modules');
-    if (!fs.existsSync(modules)) {
-        const lock = (d) => fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8');
-        if (lock(dir) === lock(ROOT)) fs.symlinkSync(path.join(ROOT, 'node_modules'), modules, 'dir');
-        else execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit' });
-    }
-    const dist = path.join(dir, 'dist-test');
-    viteBuild(dir, dist);
-    checkHook(dist, ref);
-    return { label: `${ref} (${sha.slice(0, 7)})`, dist, worktree: dir };
-}
-
-/** Remove a worktree made by buildRef. */
-export function removeWorktree(dir) {
+    const dir = newFolder(`${sha.slice(0, 12)}-`);
     try {
-        git(['worktree', 'remove', '--force', dir]);
+        git(['worktree', 'add', '--detach', dir, sha]);
     } catch (e) {
-        console.warn(`Could not remove the worktree at ${dir}: ${e.message}`);
+        removeFolder(dir);
+        throw e;
+    }
+    const removeCommand = `git worktree remove --force ${dir}`;
+    leftovers.set(dir, removeCommand);
+    const remove = keep
+        ? async () => {
+            leftovers.delete(dir);
+            console.log(`\nKept ${ref}'s worktree at ${dir}. To remove it: ${removeCommand}`);
+        }
+        : () => removeWorktree(dir);
+    try {
+        const lock = (d) => fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8');
+        if (lock(dir) === lock(ROOT)) {
+            fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+        } else {
+            await run('npm ci', 'npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir });
+        }
+        const dist = path.join(dir, 'dist-test');
+        await viteBuild(dir, dist);
+        checkHook(dist, ref);
+        return { label: `${ref} (${sha.slice(0, 7)})`, dist, worktree: dir, remove };
+    } catch (e) {
+        await remove();
+        throw e;
     }
 }
 
-/** Serve a build with vite preview on a port; resolves once it answers. */
+/**
+ * Remove a worktree made by buildRef; resolves when git is done. Git removes a
+ * linked node_modules as a link: the folder it points to is left alone. Git
+ * runs in a process group of its own, so a second Ctrl+C at the terminal, which
+ * quits this run at once, doesn't stop it half-way through the removal.
+ */
+export function removeWorktree(dir) {
+    return new Promise((resolve) => {
+        const failed = (why) => {
+            console.warn(`Could not remove the worktree at ${dir} (${why}). To remove it: git worktree remove --force ${dir}`);
+            resolve();
+        };
+        const child = spawn('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT, detached: true, stdio: 'ignore' });
+        child.once('error', (e) => failed(e.message));
+        child.once('exit', (code, signal) => {
+            if (code !== 0) return failed(signal ? `git was stopped by ${signal}` : `git exited with code ${code}`);
+            leftovers.delete(dir);
+            resolve();
+        });
+    });
+}
+
+/**
+ * Serve a build with vite preview on a port; resolves once that server answers
+ * with this build's index.html. Refuses a port that something already answers
+ * on (another run's server, or one left behind), which would otherwise be
+ * measured in place of this build.
+ */
 export async function serve(dist, port) {
+    const url = `http://localhost:${port}`;
+    if (await fetch(url).then(() => true, () => false)) {
+        throw new Error(`Something is already answering on ${url}. Stop it, then run this again.`);
+    }
+    const index = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
     const child = spawn(process.execPath, [VITE, 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', 'localhost'], {
         cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'],
     });
-    const stop = () => { if (child.exitCode === null) child.kill(); };
+    const stop = () => {
+        running.delete(stop);
+        if (child.exitCode === null) child.kill();
+    };
+    running.add(stop);
     process.once('exit', stop);
-    const url = `http://localhost:${port}`;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 120 && !stopSignal; i++) {
         if (child.exitCode !== null) break;
         try {
-            if ((await fetch(url)).ok) return { url, stop };
+            const res = await fetch(url);
+            if (res.ok && (await res.text()) === index && child.exitCode === null) return { url, stop };
         } catch { /* not up yet */ }
         await new Promise((r) => setTimeout(r, 500));
     }
     stop();
-    throw new Error(`vite preview did not start on port ${port}.`);
+    checkStopped();
+    throw new Error(`vite preview did not start serving ${dist} on port ${port}.`);
 }
 
 /** Run Playwright with the benchmark config against an already served build. */
 export function runPlaywright(files, env) {
-    execFileSync(process.execPath, [PLAYWRIGHT, 'test', '--config', 'playwright.bench.config.ts', '--trace', 'off', ...files], {
-        cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env },
+    return run('Playwright', process.execPath, [PLAYWRIGHT, 'test', '--config', 'playwright.bench.config.ts', '--trace', 'off', ...files], {
+        cwd: ROOT, env: { ...process.env, ...env },
     });
 }
 

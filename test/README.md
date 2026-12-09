@@ -421,7 +421,7 @@ loads, and that saving loses nothing.
   | `f10-level-modes` | f5a336e, 5a63419 | `levelModes`, `wordBand`, `durationFill`, `activeCard`, `beatPulse` |
   | `f11-presentation`, `f11-presentation-unknown` | b9b42ed | `presentationMode`, and an unknown value that falls back |
   | `f12-phrases-inferred` | before 57a4e1e | no `canonPhrasesEnabled`; phrases on because `canonStarts` is set |
-  | `f13-current` | 5ee6c68 | today's format, every field set |
+  | `f13-current` | 5ee6c68 | today's format, every field set, all settings but two away from their defaults; saved again and checked |
   | `m1-no-pages` … `m4-wrong-app` | – | malformed files (below) |
 
 - **Malformed files.** `m4-wrong-app` is rejected with the existing message.
@@ -432,13 +432,23 @@ loads, and that saving loses nothing.
   (with its board and audio uploaded first, as the app expects) and saved again.
   The loaded state must equal the built one (the loader shows page 1), and the two
   files must be equal apart from `date` and `scaffold.selectedAssignmentLevel`,
-  which the loader resets. Tap times may differ by 2 µs: Chromium keeps media
-  time in whole microseconds.
+  which the loader resets. The reference projects keep the default style,
+  latency and grid settings, so `f13-current`, which sets them away from their
+  defaults, is also saved again and checked against its own values.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
-  file must keep loading as recorded. Today that is format 0.1.0, for every
-  reference project except `board-mode`, whose Save stays disabled (a known
-  defect). A release that changes the format adds its files in its last commit:
+  file must keep loading as recorded, on the keys its recorded state lists. Today
+  that is format 0.1.0, for every reference project except `board-mode`, whose
+  Save stays disabled (a known defect). A new build's tap times may differ from
+  the committed file's by up to 2 µs: each is within 1 µs of its target, because
+  Chromium keeps media time in whole microseconds.
+
+  Each round trip compares its save with the committed file of the same version.
+  So the commit that first saves a new version writes that version's files, and
+  each later commit that changes what a reference project saves rewrites them;
+  files of older versions never change. A browser upgrade can change the PNG
+  bytes of a custom picture, which the app encodes again on save, so that commit
+  rewrites the current version's files too:
 
   ```
   SEESONG_WRITE_FORMATS=1 npm run test:e2e -- migration
@@ -482,17 +492,35 @@ SEESONG_RECORD=1 npm run test:e2e -- harness --update-snapshots=all
 
 ```
 npm run bench                       # measure this working tree once
-npm run bench -- --compare <ref>    # <ref> against this tree; fails if a median is >20% worse
-npm run bench -- --baseline         # write bench/baseline.json (3 runs, medians)
+npm run bench -- --compare <ref>    # <ref> against this tree, 3 rounds each (see Comparing)
+npm run bench -- --baseline         # write bench/baseline.json (3 rounds, medians)
 ```
 
 Not part of `npm test`. `scripts/bench.mjs` makes a test-mode build of this tree
-(and, with `--compare`, of `<ref>` in a temporary git worktree, sharing
-`node_modules` when the lockfiles match), serves each with `vite preview` on its
+(and, with `--compare`, of `<ref>` in a temporary git worktree, with this tree's
+`node_modules` when the lockfiles match and its own `npm ci` otherwise, built
+with that `node_modules`' Vite). It serves each build with `vite preview` on its
 own port (4175 and 4176), and runs `bench/bench.spec.ts` with
 `playwright.bench.config.ts`: one worker, the same browser build, fonts and
 audio rate as the tests. A ref can be compared only if it has the test hook,
 so from Release 0 on.
+
+Every run makes its own builds and worktree, in new folders, and removes them
+when it ends, also after a failure or when it is stopped. Ctrl+C, or SIGINT or
+SIGTERM sent to the run, stops the step in progress; the run then cleans up and
+ends by that same signal, so a shell reports 130 (SIGINT) or 143 (SIGTERM), and
+a loop or script that ran it stops too. A second Ctrl+C, more than a second
+after the first, quits at once and prints the commands that remove what the run
+leaves; a worktree already being removed is removed all the same. A run ended by
+a signal it doesn't handle (`kill -9`, or SIGHUP when its terminal closes)
+leaves its folders behind without a word, under `seesong-builds` in the system's
+temporary folder: remove its worktree with
+`git worktree remove --force <folder>` (`git worktree list` shows it), and the
+rest with `rm -r`. No run reuses another's; `--keep-worktree` keeps the worktree
+for inspection, also when the run fails or is stopped. A run refuses a port that
+something already answers on, which it would otherwise measure in place of its
+own build. Wrong options exit with 2, and a run that fails (a build, a server or
+a Playwright run) with 3, so 1 means only that a measure is worse.
 
 What is measured (`bench/bench.spec.ts`):
 
@@ -512,17 +540,70 @@ Deviations from the plan's list: the real-time path is measured on `basic` (a
 30 s song), not a 20 s clip, because a real-time export always records the
 whole song.
 
-**Comparing.** `--compare <ref>` runs the two builds alternately, three rounds
-each, swapping the order every round, and compares the medians. A measure fails
-when it is more than 20% worse *and* worse by more than its noise floor (0.25 ms
-for a time, 2 MB for memory, 0.02 for a ratio), so that a 20% swing in a very
-small number never fails a comparison on its own. Each run's numbers, and a
-summary, are written to `bench/results/` (git-ignored).
+**Comparing.** `--compare <ref>` first makes one warm-up run, which isn't counted
+(`--warmup <n>`, 0 to 5), so the first run's cold caches count against neither
+build. It then runs the two builds alternately, three rounds each (`--rounds
+<n>`, 3 to 10): the ref, then this tree, in every round, so no two counted runs
+in a row are of the same build (the warm-up, on the ref, comes just before
+round 1). A measure fails only when all three of these hold
+(`scripts/lib/compare.mjs`, checked by `test/unit/bench-compare.test.ts`):
 
-**The baseline.** `bench/baseline.json` holds Release 0's medians, each with
-every round's value, round 1's counts and sizes (`details`), and a description
-of the machine they were measured on (CPU, cores, memory, browser version,
-default `AudioContext` rate, device pixel ratio, software rendering). It is a
+- its median is more than 20% worse than the ref's. A draw p95 fails only
+  beyond 50%. The frames a real-time recording captured, a share near 1 by
+  design, fail when they drop by more than 0.02: a 20% limit would let them
+  lose one frame in five. Where the ref's median is 0, any rise is more than
+  20% of it, so the next two conditions decide (the change column shows –);
+- it is worse by more than its noise floor (0.25 ms for a time, 2 MB for memory,
+  0.02 for a ratio), so that a 20% swing in a very small number never fails on
+  its own;
+- its rounds are worse beyond chance: a one-sided exact rank test
+  (Mann–Whitney U, a tie counting as half) gives p ≤ 0.05, shown in the `p`
+  column. With three rounds each, that means every round of this tree is worse
+  than every round of the ref.
+
+What the limits and the rank test each do, on the two recordings of
+`bench/baseline.json` in Release 0's history: their six rounds of each measure,
+of the same code, split every way into two builds of three rounds (20 ways).
+A median more than 20% worse would have failed unchanged code in 7 of the 20,
+each time on a draw p95, whose rounds varied by up to 2.8 times within one
+recording; the 50% limit for draw p95s alone removes those failures.
+
+The order and the rank test are for what these recordings didn't contain: a
+burst of other work on the machine, which slows every timing in the runs it
+spans. Simulated on the same 20 splits, with each build's rounds placed in its
+runs in every order, and a burst in every position that makes each timing in
+its runs 1.25, 1.6, 2 or 3 times as long, a comparison of unchanged code fails
+(any of its measures) as follows:
+
+| Burst | Limits and rank test | Limits alone |
+|---|---|---|
+| none | 0% | 0% |
+| over two runs | 0% | 40% to 60% |
+| over three runs | 2% to 7% | 40% to 50% |
+
+A burst over two counted runs slows one round of each build. The limits alone
+still fail, because the two medians move by different amounts, depending on
+which of its rounds the burst slows; the rank test doesn't. A longer burst can
+slow two rounds of one build, which then fails a measure only if its third round
+is also worse than all of the other build's. (Were the order swapped every
+round, a burst over two runs could slow two rounds of one build: 9% to 17% of
+such comparisons would fail even with the rank test.)
+
+The rank test costs power: a slowdown of 25%, 30% or 50% in every round of a
+measure where lower is better, other than a draw p95, is caught in 78%, 86%
+and 95% of the splits, against 88%, 97% and 100% with the limits alone, and a
+doubled draw p95 in 92%, against 99%. A failure, or a change near a limit, is
+worth confirming with more rounds (`--rounds 5` or more), which let a change
+show despite some overlap.
+
+Each run's numbers, and a summary, are written to `bench/results/` (git-ignored).
+
+**The baseline.** `bench/baseline.json` holds Release 0's medians over three
+rounds, after one warm-up run, each with every round's value, round 1's counts
+and sizes (`details`), and a description of the machine they were measured on
+(CPU, cores, memory, browser version, default `AudioContext` rate, device pixel
+ratio, software rendering, and the load average as round 1 began, which
+includes the warm-up run). It is a
 record, not a gate: later releases' limits are checked with `--compare` on one
 machine. Absolute limits in later releases (1b.7, 3a.6, 4.5) apply to that
 machine; elsewhere they are scaled by the ratio of the Release 0 build's results
@@ -548,8 +629,9 @@ Builds `<ref>` and this tree as `npm run bench -- --compare` does, runs
 - the decoded audio (48 kHz, SHA-256) of the fast path's Full and Backing videos
   of `micro` and `long`.
 
-It lists the first differences and exits 1 if anything differs. Later releases
-use it to show that exports are unchanged.
+It lists the first differences and exits 1 if anything differs; its other exit
+codes, and `--keep-worktree`, are as for `npm run bench`. Later releases use it
+to show that exports are unchanged.
 
 ## Continuous integration
 
@@ -570,8 +652,9 @@ on Node 22:
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
   that doesn't block.
 - **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
-  ticked); the results are uploaded. CI machines are not the bench machine, so
-  these numbers are for comparison within one run only.
+  ticked); the results are uploaded, also when the run fails. CI runners are not
+  the bench machine: these numbers describe one build on one runner. Compare
+  builds with `npm run bench -- --compare <ref>` on one machine.
 
 Every step also runs locally through the npm scripts.
 

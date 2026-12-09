@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { hook } from './support/app';
 import { buildProject } from './support/project';
 import { expect, test } from './support/test';
+import { parseWebm, trackBlocks } from './support/webm';
 
 /**
  * The hooks npm run bench and npm run compare-frames rely on. Later releases
@@ -44,8 +45,12 @@ test.describe('benchmark and comparison hooks @hooks', () => {
         for (const ms of drawn) expect(ms).toBeGreaterThanOrEqual(0);
         await unchanged();
 
-        const fast = await hook(page, 'benchFastExport', 1, 1080);
-        expect(fast.frames).toBe(30);
+        // One second at 30 fps: 30 frames drawn, and 30 in the file it made.
+        const fast = await hook(page, 'benchFastExport', 1, 1080, { keepFile: true });
+        expect(fast.frames, 'frames drawn').toBe(30);
+        const file = Buffer.from(fast.file!, 'base64');
+        expect(file.length).toBe(fast.bytes);
+        expect(trackBlocks(parseWebm(file), 'video'), 'frames in the file').toHaveLength(30);
         expect(fast.bytes).toBeGreaterThan(0);
         expect(fast.ms).toBeGreaterThan(0);
         await unchanged();

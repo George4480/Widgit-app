@@ -1,10 +1,11 @@
 // Helpers for the save-format migration suite (test/e2e/migration.spec.ts).
 //
-// Fixtures live in test/fixtures/historical/ (one file per old save format, plus
-// malformed files) with their expected state in expected/<name>.json. An expected
-// file groups keys by test-hook accessor; only the keys it lists are compared, and
-// keys starting with "_" are notes. Arrays are compared element by element with the
-// same rule, so [{}, {}] checks a length of two.
+// Fixtures live in test/fixtures/historical/ (fifteen files for the thirteen loader
+// branches, plus four malformed files) with their expected state in
+// expected/<name>.json. An expected file groups keys by test-hook accessor; only
+// the keys it lists are compared, and keys starting with "_" are notes. Arrays are
+// compared element by element with the same rule, so [{}, {}] checks a length of
+// two.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -194,5 +195,10 @@ export function jsonDiff(
     return Object.is(a, b) ? [] : [`${at}: ${show(a)} != ${show(b)}`];
 }
 
-/** Chromium keeps media time in whole microseconds, so a recorded time can differ by 1 us between builds of a project. */
+/**
+ * Chromium keeps media time in whole microseconds, so each build's recorded tap
+ * time is within 1 us of its target, and two builds of a project can differ by up
+ * to 2 us. Used only against the committed files: a round trip within one build
+ * compares exactly.
+ */
 export const timingTolerance = (p: string) => (/^timings\[\d+\]\.(st|et)$|^getTimings\[\d+\]\.(start|end)$/.test(p) ? 2e-6 : 0);

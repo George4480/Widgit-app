@@ -11,11 +11,11 @@
     "browser": "chromium 153.0.8010.12",
     "rendering": "software (--disable-gpu)",
     "loadAverageAtStart": [
-      1.67,
-      2.92,
-      3.16
+      1.5,
+      1.13,
+      1.19
     ],
-    "date": "2026-12-08T09:47:47.980Z",
+    "date": "2026-12-08T11:33:01.484Z",
     "defaultAudioContextRate": 44100,
     "devicePixelRatio": 1
   },
@@ -30,16 +30,16 @@
       "seconds": 60,
       "720p": {
         "frames": 1800,
-        "ms": 25214.9,
-        "fps": 71.39,
-        "timesRealTime": 2.38,
+        "ms": 21265.7,
+        "fps": 84.64,
+        "timesRealTime": 2.82,
         "bytes": 1532648
       },
       "1080p": {
         "frames": 1800,
-        "ms": 59361.8,
-        "fps": 30.32,
-        "timesRealTime": 1.01,
+        "ms": 52396.2,
+        "fps": 34.35,
+        "timesRealTime": 1.15,
         "bytes": 2390625
       }
     },
@@ -53,37 +53,38 @@
     "realtime": {
       "project": "basic",
       "songSec": 30,
-      "wallSec": 30.413,
-      "framesCaptured": 893,
+      "wallSec": 30.32,
+      "framesCaptured": 899,
       "framesExpected": 900
     },
     "progressive": {
       "project": "micro",
       "videoSec": 44,
-      "wallSec": 44.443
+      "wallSec": 44.489
     }
   },
   "metrics": {
     "draw-1080p-conveyor-median": {
-      "value": 25.05,
+      "value": 23.8,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        25.25,
-        25.05,
-        24.9
+        23.8,
+        24,
+        23.6
       ]
     },
     "draw-1080p-conveyor-p95": {
-      "value": 30.46,
+      "value": 27.14,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        30.94,
-        30.46,
-        29.41
+        27.14,
+        27.35,
+        26.11
       ]
     },
     "draw-1080p-nowNext-median": {
@@ -92,174 +93,182 @@
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        15.9,
-        13.9,
-        14.6
+        14.7,
+        14.6,
+        14.1
       ]
     },
     "draw-1080p-nowNext-p95": {
-      "value": 17.31,
+      "value": 16.315,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        19.6,
-        17.1,
-        17.31
+        18.51,
+        16.315,
+        15.91
       ]
     },
     "draw-1080p-phraseLine-median": {
-      "value": 9.6,
+      "value": 9.35,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        10,
+        9.9,
         9.3,
-        9.6
+        9.35
       ]
     },
     "draw-1080p-phraseLine-p95": {
-      "value": 11.62,
+      "value": 12.305,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        11.71,
-        11.62,
-        11.5
+        12.305,
+        13.705,
+        11.415
       ]
     },
     "draw-1080p-sheet-median": {
-      "value": 11.9,
+      "value": 11.5,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        12.7,
-        11.9,
-        11.9
+        11.5,
+        11.7,
+        11.2
       ]
     },
     "draw-1080p-sheet-p95": {
-      "value": 16.715,
+      "value": 12.3,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        16.715,
-        13.705,
-        28.065
+        12.3,
+        13.51,
+        12.005
       ]
     },
     "draw-1080p-spotlight-median": {
-      "value": 20.1,
+      "value": 19.35,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        22.1,
-        19.1,
-        20.1
+        19.45,
+        19.35,
+        18.65
       ]
     },
     "draw-1080p-spotlight-p95": {
-      "value": 22.51,
+      "value": 22.845,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        28.6,
-        21.905,
-        22.51
+        23.635,
+        22.845,
+        22.2
       ]
     },
     "draw-1080p-vertical-median": {
-      "value": 7.4,
+      "value": 7.3,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        7.6,
+        7.3,
         7.4,
-        7.2
+        7.1
       ]
     },
     "draw-1080p-vertical-p95": {
-      "value": 9.11,
+      "value": 9.215,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        10.31,
-        9.11,
-        8.2
+        9.215,
+        9.41,
+        8.6
       ]
     },
     "draw-360p-conveyor-median": {
-      "value": 2.4,
-      "unit": "ms",
-      "better": "lower",
-      "noise": 0.25,
-      "runs": [
-        3,
-        2.4,
-        2.4
-      ]
-    },
-    "draw-360p-conveyor-p95": {
-      "value": 3.71,
-      "unit": "ms",
-      "better": "lower",
-      "noise": 0.25,
-      "runs": [
-        4.12,
-        3.4,
-        3.71
-      ]
-    },
-    "draw-360p-nowNext-median": {
-      "value": 1.6,
-      "unit": "ms",
-      "better": "lower",
-      "noise": 0.25,
-      "runs": [
-        2.2,
-        1.5,
-        1.6
-      ]
-    },
-    "draw-360p-nowNext-p95": {
-      "value": 1.9,
-      "unit": "ms",
-      "better": "lower",
-      "noise": 0.25,
-      "runs": [
-        2.6,
-        1.705,
-        1.9
-      ]
-    },
-    "draw-360p-phraseLine-median": {
-      "value": 1.6,
+      "value": 2.3,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
         2.3,
-        1.6,
-        1.45
+        2.3,
+        2.4
       ]
     },
-    "draw-360p-phraseLine-p95": {
-      "value": 2,
+    "draw-360p-conveyor-p95": {
+      "value": 3.515,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "maxChange": 0.5,
+      "runs": [
+        3.515,
+        3.505,
+        3.905
+      ]
+    },
+    "draw-360p-nowNext-median": {
+      "value": 1.5,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        5.3,
-        2,
-        1.905
+        1.5,
+        1.5,
+        1.6
+      ]
+    },
+    "draw-360p-nowNext-p95": {
+      "value": 1.8,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "maxChange": 0.5,
+      "runs": [
+        1.8,
+        1.705,
+        2
+      ]
+    },
+    "draw-360p-phraseLine-median": {
+      "value": 1.4,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "runs": [
+        1.4,
+        1.4,
+        1.4
+      ]
+    },
+    "draw-360p-phraseLine-p95": {
+      "value": 1.8,
+      "unit": "ms",
+      "better": "lower",
+      "noise": 0.25,
+      "maxChange": 0.5,
+      "runs": [
+        1.9,
+        1.705,
+        1.8
       ]
     },
     "draw-360p-sheet-median": {
@@ -268,20 +277,21 @@
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        2.1,
         1.7,
-        1.7
+        1.7,
+        1.65
       ]
     },
     "draw-360p-sheet-p95": {
-      "value": 2.5,
+      "value": 2,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        2.4,
-        2.8,
-        2.5
+        2,
+        2.105,
+        1.8
       ]
     },
     "draw-360p-spotlight-median": {
@@ -290,20 +300,21 @@
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        3.3,
+        1.6,
         1.7,
-        1.65
+        1.7
       ]
     },
     "draw-360p-spotlight-p95": {
-      "value": 2.2,
+      "value": 2.1,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        3.605,
-        2.2,
-        1.9
+        1.9,
+        2.1,
+        2.5
       ]
     },
     "draw-360p-vertical-median": {
@@ -312,97 +323,98 @@
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        1.6,
+        1.1,
         1.1,
         1.1
       ]
     },
     "draw-360p-vertical-p95": {
-      "value": 1.605,
+      "value": 1.6,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
+      "maxChange": 0.5,
       "runs": [
-        2.1,
         1.6,
-        1.605
+        1.6,
+        1.405
       ]
     },
     "fast-export-1080p": {
-      "value": 54494.3,
+      "value": 55061.5,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        59361.8,
-        54494.3,
-        53338.8
+        52396.2,
+        56897.6,
+        55061.5
       ]
     },
     "fast-export-720p": {
-      "value": 22443.3,
+      "value": 21997.7,
       "unit": "ms",
       "better": "lower",
       "noise": 0.25,
       "runs": [
-        25214.9,
-        22443.3,
-        21423.5
+        21265.7,
+        22503.7,
+        21997.7
       ]
     },
     "heap-after-50-undo": {
-      "value": 57.178,
+      "value": 57.176,
       "unit": "MB",
       "better": "lower",
       "noise": 2,
       "runs": [
-        57.178,
+        57.177,
         57.176,
-        57.186
+        57.171
       ]
     },
     "heap-after-build": {
-      "value": 17.8,
+      "value": 17.799,
       "unit": "MB",
       "better": "lower",
       "noise": 2,
       "runs": [
         17.8,
-        17.8,
-        17.802
+        17.799,
+        17.794
       ]
     },
     "heap-peak-1080p-export": {
-      "value": 19.104,
+      "value": 19.09,
       "unit": "MB",
       "better": "lower",
       "noise": 2,
       "runs": [
-        19.115,
-        19.089,
-        19.104
+        19.09,
+        19.091,
+        19.086
       ]
     },
     "progressive-export-wall-per-video-sec": {
-      "value": 1.0101,
+      "value": 1.0111,
       "unit": "×",
       "better": "lower",
       "noise": 0.02,
       "runs": [
+        1.0111,
         1.0101,
-        1.0101,
-        1.0116
+        1.0146
       ]
     },
     "realtime-export-wall-per-video-sec": {
-      "value": 1.0138,
+      "value": 1.0121,
       "unit": "×",
       "better": "lower",
       "noise": 0.02,
       "runs": [
-        1.0138,
-        1.0147,
-        1.0108
+        1.0107,
+        1.0128,
+        1.0121
       ]
     },
     "realtime-frames-captured": {
@@ -410,32 +422,33 @@
       "unit": "×",
       "better": "higher",
       "noise": 0.02,
+      "maxLoss": 0.02,
       "runs": [
-        0.9922,
         0.9989,
+        1,
         0.9989
       ]
     },
     "renderer-peak-rss": {
-      "value": 771.406,
+      "value": 773.891,
       "unit": "MB",
       "better": "lower",
       "noise": 2,
       "runs": [
-        772.316,
-        766.039,
-        771.406
+        773.891,
+        775.703,
+        772.055
       ]
     },
     "renderer-rss": {
-      "value": 416.254,
+      "value": 480.148,
       "unit": "MB",
       "better": "lower",
       "noise": 2,
       "runs": [
-        480.781,
-        411.742,
-        416.254
+        483.07,
+        415.883,
+        480.148
       ]
     }
   }

@@ -38,10 +38,18 @@ export async function waitForView(page: Page, view: string): Promise<void> {
 /**
  * Wait for an element's own CSS animations to end (a view's 0.3 s fadeIn moves
  * it by up to 10 px). Infinite animations elsewhere (the recording pulse) are
- * not on these elements.
+ * not on these elements. An animation that is cancelled while this waits (the
+ * view shown again, which restarts it) rejects its `finished`, so a cancelled
+ * animation counts as over, and any that has started since is waited for too.
  */
 export async function animationsDone(page: Page, selector: string): Promise<void> {
-    await page.locator(selector).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await page.locator(selector).evaluate(async (el) => {
+        for (;;) {
+            const live = el.getAnimations().filter((a) => a.playState === 'running');
+            if (!live.length) return;
+            await Promise.all(live.map((a) => a.finished.catch(() => undefined)));
+        }
+    });
 }
 
 // ---- Order view ----------------------------------------------------------

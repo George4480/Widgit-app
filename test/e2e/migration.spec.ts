@@ -1,9 +1,10 @@
 // Save-format migration suite (Release 0).
 //
 // Every format the app has ever saved must still load. test/fixtures/historical/
-// holds one hand-built file per old format (each mirrors the save code at the
-// commits named in its expected file), plus malformed files; expected/<name>.json
-// is the state each must load as, read through the test hook. The round trips save
+// holds fifteen hand-built files for the thirteen loader branches (each mirrors
+// the save code at the commits named in its expected file), plus four malformed
+// files; expected/<name>.json is the state each must load as, read through the
+// test hook. The round trips save
 // every reference project, load it in a fresh page and save it again, and commit
 // the first file under test/fixtures/formats/<version>/, so each later release's
 // format joins the set that must keep loading.
@@ -42,6 +43,18 @@ test.describe('@migration historical fixtures', () => {
             }
         });
     }
+
+    test('f02-all-empty plays every tile, page by page, each page in its own order', { tag: ['@C12'] }, async ({ page }) => {
+        const text = fixtureText('f02-all-empty');
+        await openApp(page);
+        expect(await loadAndWait(page, text, { name: 'f02-all-empty.json' })).toEqual([loadedMessage(titleOf(text))]);
+        await settle(page);
+        // No reading order is migrated, so the flat list falls back to every tile
+        // of every page (effectiveSequence); getOrder shows only its length.
+        const file = JSON.parse(text) as { pages: { symbols: { x: number; y: number }[] }[] };
+        const inPageOrder = file.pages.flatMap((p, pi) => p.symbols.map((s) => ({ page: pi, x: s.x, y: s.y })));
+        expect(await hook(page, 'getFlatSources')).toEqual(inPageOrder);
+    });
 
     test.fail('f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it', {
         tag: ['@known-defect', '@KD53', '@C12'],
@@ -230,7 +243,10 @@ async function roundTrip(page: Page, name: string, spec: ProjectSpec): Promise<v
     if (board && !fs.existsSync(committed) && test.info().expectedStatus === 'failed') return;
     expect(fs.existsSync(committed), `${path.relative(FORMATS_DIR, committed)} is committed (SEESONG_WRITE_FORMATS=1 writes it)`).toBe(true);
     expect(jsonDiff(readJson(committed), first.json, { ignore: ['date'], tolerance: timingTolerance })).toEqual([]);
-    expect(jsonDiff(readJson(committedState), loaded, { tolerance: timingTolerance })).toEqual([]);
+    // On the keys the recorded state lists, as the committed-formats test reads
+    // it, so a hook that later reads more doesn't force the files to be rewritten.
+    const recorded = readJson(committedState);
+    expect(jsonDiff(recorded, pickLike(loaded, recorded), { tolerance: timingTolerance })).toEqual([]);
 }
 
 test.describe('@migration round trips', () => {

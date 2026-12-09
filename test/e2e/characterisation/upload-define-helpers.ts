@@ -40,13 +40,22 @@ export async function chooseFiles(page: Page, files: (string | Payload)[]): Prom
 /**
  * Wait until the Define view is open, its canvas is sized for the current page
  * (switchView sizes it 50 ms after opening; defineCanvasReady) and its 0.3 s
- * entry animation is over, so canvas boxes read now stay put.
+ * entry animation is over, so canvas boxes read now stay put. The view's
+ * animations include its buttons' CSS transitions. One that is cancelled while
+ * this waits (a transition replaced by the next, or the entry animation
+ * restarted by showing the view again) rejects its `finished`, so a cancelled
+ * animation counts as over, and any that has started since is waited for too.
  */
 export async function defineReady(page: Page): Promise<void> {
     await expect.poll(async () => (await hook(page, 'getView')).view).toBe('define-symbols-view');
     await defineCanvasReady(page);
-    await page.locator('#define-symbols-view').evaluate((el) =>
-        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await page.locator('#define-symbols-view').evaluate(async (el) => {
+        for (;;) {
+            const live = el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+            if (!live.length) return;
+            await Promise.all(live.map((a) => a.finished.catch(() => undefined)));
+        }
+    });
 }
 
 /** Press Next: Set Order and wait until the Order canvas has been fitted to its container. */

@@ -22,7 +22,11 @@ const OUT = process.env.SEESONG_BENCH_OUT!;
 const HEIGHT = 720;
 
 function record(group: 'frames' | 'pcm', entries: Record<string, string | null>): void {
-    const doc = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : { frames: {}, pcm: {} };
+    const doc = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
+    // The file may already hold bench.spec.ts's measures, when the whole bench
+    // config is run directly: both specs write to SEESONG_BENCH_OUT.
+    doc.frames ??= {};
+    doc.pcm ??= {};
     doc.label ??= process.env.SEESONG_BENCH_LABEL || 'working tree';
     Object.assign(doc[group], entries);
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
