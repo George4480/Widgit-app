@@ -8,6 +8,8 @@ Developed for music educators, specialist teachers and accessibility practitione
 
 Live application: https://www.seesong.co.uk/
 
+Try the [four-note warm-up](examples/four-note-warmup/README.md) with a ready-to-play recording and timed visual cues.
+
 Features
 
 - Import: Load symbol-supported PDFs, images and accompanying audio.
