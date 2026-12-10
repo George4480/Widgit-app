@@ -2287,6 +2287,10 @@
             .stage-body { flex: 1 1 0; min-height: 0; align-items: stretch; }
             .stage-rail { --rt: clamp(58px, calc((100dvh - 300px) / 5), 96px); position: static; display: grid; grid-template-columns: var(--rt); grid-auto-rows: var(--rt); gap: 8px; align-content: start; overflow-y: auto; max-height: 100%; }
             .stage-rail:has(> :nth-child(5)) { grid-template-columns: repeat(2, var(--rt)); }
+            /* Refine Grid has five rows of tools: size them from the room the rail really has,
+               not from the window, because the app bar wraps to two rows on a narrow window. */
+            #define-symbols-view .stage-body { container-type: size; }
+            #define-symbols-view .stage-rail { --rt: clamp(54px, min((100dvh - 300px) / 5, (100cqh - 32px) / 5), 96px); }
             .stage-rail > #karaoke-tools:not([style*="display: none"]):not([style*="display:none"]),
             .stage-rail > #board-tools:not([style*="display: none"]):not([style*="display:none"]) { display: contents !important; }
             .stage-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -2376,7 +2380,7 @@
 
         /* A really short window: three columns of smaller tiles keep every one in view. */
         @media (min-width: 900px) and (min-height: 540px) and (max-height: 620px) {
-            .stage-rail { --rt: 54px; }
+            .stage-rail, #define-symbols-view .stage-rail { --rt: 54px; }
             .stage-rail:has(> :nth-child(5)) { grid-template-columns: repeat(3, var(--rt)); }
         }
 

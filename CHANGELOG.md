@@ -27,8 +27,10 @@ still 640×360 inside.
   names itself).
 - Per-view layouts:
   - Refine Grid and Set Order: a tool rail beside the board (two columns of
-    square tiles, sized from the window height); the Order view's audio player
-    sits in the bottom bar.
+    square tiles); the Order view's audio player sits in the bottom bar. Refine
+    Grid sizes its tiles from the room the rail really has, because the app bar
+    wraps to two rows on a window about 1000 px wide, and on a very short window
+    the rail becomes three columns of smaller tiles.
   - Sync: the strip, cue and timeline on the left; the Record tile, speed, round
     and scaffold settings on the right; the audio player in the bottom bar.
   - Result: the preview and its transport on the left, the style panel on the
