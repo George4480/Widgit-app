@@ -236,7 +236,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD46 | open | C15 | The Motion button doesn't report its state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
 | KD47 | open | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
 | KD48 | open | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
-| KD49 | open | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
+| KD49 | fixed in the UI overhaul | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
 | KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |

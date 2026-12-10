@@ -90,18 +90,20 @@ test.describe('@C14 the progress stepper', () => {
         }
         // Known defect: see known-defects/project-undo-settings.spec.ts (no
         // aria-current, so screen readers cannot tell which step is current).
-        // Light theme: the current step in indigo, its dot filled; the others grey.
-        await expect(stepButton(page, 'upload-view')).toHaveCSS('color', 'rgb(67, 56, 202)');
-        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
-        await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(86, 92, 114)');
+        // Light theme: the current step is an indigo tile with white lettering and a
+        // white dot; the others are muted.
+        await expect(stepButton(page, 'upload-view')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+        await expect(stepButton(page, 'upload-view')).toHaveCSS('color', 'rgb(255, 255, 255)');
+        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(74, 71, 132)');
     });
 
     test('Sync and Export: every earlier step is done, and each done step after Upload is enabled', async ({ page }) => {
         await untimedSync(page);
         expect(await stepperState(page)).toEqual(['✓ done', '✓ done enabled', '✓ done enabled', '4 active', '5']);
         expect(await doneConnectors(page)).toBe(3);
-        // Done steps are green.
-        await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(22, 163, 74)');
+        // Done steps carry a green dot.
+        await expect(stepButton(page, 'order-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(0, 120, 90)');
         await page.locator('#btn-finish-sync').click();
         await expect.poll(async () => (await hook(page, 'getView')).view).toBe('result-view');
         expect(await stepperState(page)).toEqual(AT_RESULT);

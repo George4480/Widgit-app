@@ -627,13 +627,18 @@ function setupEventListeners() {
         dom.global.btnToggleContrast.addEventListener('click', () => {
             document.body.classList.toggle('high-contrast');
             const active = document.body.classList.contains('high-contrast');
-            dom.global.btnToggleContrast.textContent = active ? "☀️ Normal" : "👁️ Contrast";
+            // The words stay in a .ctl-label span so they keep collapsing to icon-only.
+            dom.global.btnToggleContrast.innerHTML = active
+                ? '☀️ <span class="ctl-label">Normal</span>'
+                : '👁️ <span class="ctl-label">Contrast</span>';
         });
         
         dom.global.btnToggleMotion.addEventListener('click', () => {
             document.body.classList.toggle('reduced-motion');
             const active = document.body.classList.contains('reduced-motion');
-            dom.global.btnToggleMotion.textContent = active ? "🏃‍♂️ Normal" : "🏃‍♂️ Motion";
+            dom.global.btnToggleMotion.innerHTML = active
+                ? '🏃‍♂️ <span class="ctl-label">Normal</span>'
+                : '🏃‍♂️ <span class="ctl-label">Motion</span>';
         });
         
         dom.global.btnHelp.addEventListener('click', () => {
