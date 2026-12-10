@@ -1049,6 +1049,7 @@
             --btn-primary-hover: #4338ca;
 
             --success: #00785a;
+            --on-success: #ffffff;
             --success-edge: #00533e;
             --success-soft: #d5f1e8;
             --warn: #f4dc3c;
@@ -1094,6 +1095,7 @@
                 --btn-primary: #9a94ff;
                 --btn-primary-hover: #aca7ff;
                 --success: #4fd6a9;
+                --on-success: #06241b;
                 --success-edge: #1c8b6a;
                 --success-soft: #123a30;
                 --warn: #f4dc3c;
@@ -1132,6 +1134,7 @@
             --btn-primary: #9a94ff;
             --btn-primary-hover: #aca7ff;
             --success: #4fd6a9;
+            --on-success: #06241b;
             --success-edge: #1c8b6a;
             --success-soft: #123a30;
             --warn: #f4dc3c;
@@ -1492,9 +1495,6 @@
                 border-color: var(--border) !important;
             }
         }
-
-        /* ---- Theme toggle button label spacing ---- */
-        #btn-toggle-theme { width: auto; }
 
         /* Footer */
         footer { border-top-color: var(--border) !important; color: var(--text-faint) !important; }
@@ -2285,12 +2285,17 @@
             .stage-head { flex: none; margin: 0 0 8px; }
             .stage-frame { flex: 1 1 0; min-height: 0; gap: 10px; }
             .stage-body { flex: 1 1 0; min-height: 0; align-items: stretch; }
-            .stage-rail { --rt: clamp(58px, calc((100dvh - 300px) / 5), 96px); position: static; display: grid; grid-template-columns: var(--rt); grid-auto-rows: var(--rt); gap: 8px; align-content: start; overflow-y: auto; max-height: 100%; }
+            .stage-rail { --rt: var(--card-m); position: static; display: grid; grid-template-columns: var(--rt); grid-auto-rows: calc(var(--rt) + var(--cap-h)); gap: 6px 8px; align-content: start; overflow-y: auto; max-height: 100%; }
             .stage-rail:has(> :nth-child(5)) { grid-template-columns: repeat(2, var(--rt)); }
-            /* Refine Grid has five rows of tools: size them from the room the rail really has,
-               not from the window, because the app bar wraps to two rows on a narrow window. */
+            /* Refine Grid has ten or more tools, each a card with its word under it. The board is
+               wide and short, so when the stage is short the rail spends width, not height: three
+               columns, four rows. The card is sized from the room the rail really has (not from the
+               window), because the app bar wraps to two rows on a narrow window. */
             #define-symbols-view .stage-body { container-type: size; }
-            #define-symbols-view .stage-rail { --rt: clamp(54px, min((100dvh - 300px) / 5, (100cqh - 32px) / 5), 96px); }
+            #define-symbols-view .stage-rail { --rows: 5; --rt: clamp(52px, min(var(--card-m), (100cqh - 6px * (var(--rows) - 1)) / var(--rows) - var(--cap-h)), 66px); }
+            @container (max-height: 470px) {
+                #define-symbols-view .stage-rail:has(> :nth-child(9)) { --rows: 4; grid-template-columns: repeat(3, var(--rt)); }
+            }
             .stage-rail > #karaoke-tools:not([style*="display: none"]):not([style*="display:none"]),
             .stage-rail > #board-tools:not([style*="display: none"]):not([style*="display:none"]) { display: contents !important; }
             .stage-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -2325,7 +2330,7 @@
             #sync-symbol-properties { margin-top: 0 !important; }
             #sync-timeline-container { flex: 1 1 0; height: auto; min-height: 120px; margin: 0 !important; }
             .sync-area { position: sticky; top: 0; z-index: 5; margin: 0; gap: 0; padding: 0 6px 8px 0; flex: none; }
-            #record-tap-button { max-width: none; width: 100%; min-height: 64px; font-size: 1.25rem; margin: 0; }
+            #record-tap-button { max-width: none; }
             #sync-speed-panel { margin: 0; text-align: left; flex: none; }
             .round-panel { margin: 0; max-width: none; justify-content: flex-start; flex: none; padding: 10px 12px; gap: 6px 10px; }
             .round-panel > span:first-child { flex: 1 0 100%; }
@@ -2380,8 +2385,6 @@
 
         /* A really short window: three columns of smaller tiles keep every one in view. */
         @media (min-width: 900px) and (min-height: 540px) and (max-height: 620px) {
-            .stage-rail, #define-symbols-view .stage-rail { --rt: 54px; }
-            .stage-rail:has(> :nth-child(5)) { grid-template-columns: repeat(3, var(--rt)); }
         }
 
         /* A really short window (a 768-pixel laptop screen with its browser bars): one line of header text. */
@@ -2389,26 +2392,6 @@
             .stage-head .helper-text { -webkit-line-clamp: 1; }
         }
 
-        /* Windows narrower than a full-HD screen: the bar keeps to one row. The
-           steps shrink to their numbers (the current one names itself) and the
-           everyday toggles to their icons; Save, Load and Help keep their words
-           until the window is narrower still. */
-        @media (max-width: 1839px) {
-            .stepper-step:not(.active) .step-label { display: none; }
-            .stepper-step:not(.active) { padding-right: 6px; }
-            #btn-global-undo .ctl-label, #btn-global-redo .ctl-label,
-            #btn-toggle-theme .ctl-label, #btn-toggle-high-contrast .ctl-label,
-            #btn-toggle-reduced-motion .ctl-label { display: none; }
-        }
-        @media (max-width: 1365px) {
-            .ctl-btn .ctl-label { display: none; }
-        }
-        /* Tablet width: the brand shrinks to its mark and the steps take a row of their own. */
-        @media (max-width: 1099px) {
-            .app-bar .header h1 { display: none; }
-            .app-bar { justify-content: space-between; }
-            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; }
-        }
         @media (max-width: 899px) {
             .stage-body { flex-direction: column; align-items: stretch; }
             .stage-rail { flex-direction: row; flex-wrap: wrap; justify-content: center; width: 100%; position: static; }
@@ -2425,18 +2408,15 @@
             .app-bar .progress-stepper { order: 3; flex: 1 1 100%; }
             .global-control-bar { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
             .ctl-group { gap: 6px; }
-            .app-bar .ctl-btn { padding: 8px 10px; min-height: 42px; font-size: 1.1rem; width: auto; }
             .ctl-divider { display: none; }
 
             .stage-transport { justify-content: center; gap: 8px; }
             .transport-scrub { flex-basis: 100%; order: 3; }
 
             .stage-rail { gap: 6px; }
-            .rail-btn { width: 64px; min-width: 64px; height: 58px; }
 
             .stage-bottom { gap: 8px; }
             .stage-bottom .bottom-group { flex: 1 1 100%; }
-            .stage-bottom .bottom-group .button { flex: 1 1 0; width: auto; padding-left: 8px; padding-right: 8px; }
             .stage-bottom .bottom-group:empty { display: none; }
             .sync-area { top: 4px; }
         }
@@ -2444,9 +2424,22 @@
         /* ================================================================
            Songboard tiles: the one control shape in the app.
 
-           A tile is a picture over a word on a rounded card with a soft grey
-           offset shadow, drawn the way a songboard cell is drawn. Every control
-           is a tile, coloured by what it does rather than for decoration:
+           A tile is a PICTURE CARD with its WORD UNDERNEATH, the way a
+           songboard cell is drawn: a rounded card with a soft grey offset
+           shadow and no border, and the word hanging below it. The word is
+           still inside the <button> (so it is part of the control, a screen
+           reader reads it, and a click on it presses the button); it just
+           sits outside the card.
+
+           Cards are not all one size. A picture has to be clear, and some need
+           more room than others: the plain arrows and the cross read at 30 px,
+           but the board, the "1 2 3", the clapperboard with its microphone or
+           note, the tortoise and the six presentation diagrams do not. So the
+           size comes from a small scale, by role (--card-s .. --card-xl), and
+           the role is sized for its hardest picture. A word never sets a size,
+           and every tile in a role is the same size.
+
+           Colour says what a tile does, not decoration:
              yellow    go on (Next, Start, Record)
              lavender  everyday tools
              pink      take something away
@@ -2472,23 +2465,36 @@
             --pt-shadow: 4px 5px 6px rgba(52, 48, 110, 0.30);
             --pt-press: 1px 1px 2px rgba(52, 48, 110, 0.30);
             --pt-ring: #4f46e5;
+            --pt-on-ring: #ffffff;
+
+            /* The scale: card heights by role. */
+            --card-s: clamp(46px, 7vh, 54px);      /* plain glyphs: undo, save, theme, help */
+            --card-m: clamp(54px, 8.6vh, 66px);    /* pictures with detail: the steps, the rail tools, speeds, play */
+            --card-l: clamp(62px, 10vh, 76px);     /* the way on: Back, Next, the exports */
+            --card-xl: clamp(84px, 13vh, 112px);   /* the main thing in a view: Record, the upload actions */
+            --nav-w: clamp(132px, 12.5vw, 184px);  /* the way-on cards are wide */
+            --cap-fs: 0.8rem;
+            --cap-gap: 6px;
+            --cap-h: calc(var(--cap-gap) + 1.15 * var(--cap-fs));   /* the room one line of word takes */
         }
         :root.dark-mode {
             --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
             --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
             --pt-ring: #c9c6ff;
+            --pt-on-ring: #14122e;
         }
         @media (prefers-color-scheme: dark) {
             :root:not(.light-mode) {
                 --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
                 --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
                 --pt-ring: #c9c6ff;
+                --pt-on-ring: #14122e;
             }
         }
 
         .pi { width: var(--pi, 1.5em); height: var(--pi, 1.5em); flex: none; display: block; overflow: visible; }
 
-        /* ---- Every .button ---- */
+        /* ---- Colours by meaning ---- */
         .button {
             background: var(--pt-go);
             color: var(--pt-ink);
@@ -2516,18 +2522,16 @@
         .button.danger, .button[style*="c5221f"] { background: var(--pt-stop); color: var(--pt-ink) !important; }
         .button.danger:hover:not(:disabled), .button[style*="c5221f"]:hover:not(:disabled) { background: var(--pt-stop-h); }
         .button.good:active:not(:disabled), .button.warn:active:not(:disabled), .button.danger:active:not(:disabled) { box-shadow: var(--pt-press); }
+        /* A small button with a picture and a word side by side (a panel action, not a tile). */
         .button .pi { --pi: 1.45em; }
         .button.small .pi { --pi: 1.3em; }
 
-        /* ---- Tool rail: square tiles, picture over word ---- */
         .rail-btn {
             background: var(--pt-lav);
             color: var(--pt-ink);
-            border: 0;
-            border-radius: calc(var(--rt, 60px) * 0.26);
             box-shadow: var(--pt-shadow);
-            padding: 2px;
-            gap: calc(var(--rt, 60px) * 0.03);
+            cursor: pointer;
+            font: inherit;
         }
         .rail-btn:hover:not(:disabled) { background: var(--pt-lav-h); }
         .rail-btn:active:not(:disabled) { transform: translate(3px, 4px); box-shadow: var(--pt-press); }
@@ -2536,28 +2540,17 @@
         .rail-btn.danger:hover:not(:disabled) { background: var(--pt-stop-h); border-color: transparent; }
         .rail-btn.is-active { background: var(--pt-lav); color: var(--pt-ink); border-color: transparent; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
         .rail-btn .rail-ico { display: flex; line-height: 0; font-size: 0; }
-        .rail-btn .pi { --pi: calc(var(--rt, 60px) * 0.5); }
-        .rail-btn .rail-lbl { font-size: clamp(0.64rem, calc(var(--rt, 60px) * 0.19), 0.95rem); line-height: 1.05; }
 
-        /* ---- App bar: brand tile, step tiles, tool tiles ---- */
         .brand-mark { background: var(--pt-lav); border: 0; box-shadow: var(--pt-shadow); color: var(--pt-ink); }
-        .app-bar .ctl-btn { padding: 4px 10px; min-height: 46px; }
-        .ctl-btn .pi { --pi: 26px; }
         .ctl-help { background: var(--pt-quiet); color: var(--pt-ink); }
         body.high-contrast #btn-toggle-high-contrast, body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
 
         .stepper-step {
-            position: relative;
-            gap: 6px;
-            min-height: 48px;
-            padding: 4px 12px 4px 8px;
-            border: 0;
-            border-radius: 16px;
             background: var(--pt-quiet);
             color: var(--text-muted);
             box-shadow: var(--pt-shadow);
+            font: inherit;
         }
-        .stepper-step .step-pi { --pi: 30px; }
         .stepper-step .step-dot {
             position: absolute; top: -7px; left: -7px;
             width: 21px; height: 21px; flex: none;
@@ -2569,18 +2562,112 @@
             color: var(--pt-ink);
             box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow);
         }
-        .stepper-step.active .step-dot { background: var(--pt-ring); color: #fff; border-color: var(--surface); }
+        .stepper-step.active .step-dot { background: var(--pt-ring); color: var(--pt-on-ring); border-color: var(--surface); }
         .stepper-step.done { background: var(--pt-lav); color: var(--pt-ink); box-shadow: var(--pt-shadow); }
         .stepper-step.done:hover { background: var(--pt-lav-h); }
-        .stepper-step.done .step-dot { background: var(--success); color: #fff; border-color: var(--surface); }
+        .stepper-step.done .step-dot { background: var(--success); color: var(--on-success); border-color: var(--surface); }
         .stepper-step:disabled:not(.active) .step-pi { opacity: 0.55; filter: grayscale(0.6); }
         .stepper-connector { display: none; }
-        .progress-stepper { gap: 12px; }
 
-        /* ---- Bottom bar: big navigation tiles ---- */
-        .stage-bottom .button { flex-direction: column; gap: 2px; min-height: 64px; padding: 6px 22px; font-size: 1.02rem; }
-        .stage-bottom .button .pi { --pi: 28px; }
-        .stage-bottom .button.small { min-height: 56px; }
+        /* ================================================================
+           The tile anatomy. One rule for every picture-card control; each
+           role below only sets variables (--card, --card-w, --pic, --cap-ws,
+           --cap-spill, --cap-lines ...) that this rule reads.
+           Do not override a property of this rule with a plain selector: the
+           group contains `#upload-view .button-group .button`, so the whole
+           rule has ID-level specificity and a class-only override silently
+           never applies. Set the variable instead.
+           ================================================================ */
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn) {
+            position: relative;
+            box-sizing: border-box;
+            display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+            flex: var(--tile-flex, none);
+            width: var(--card-w, var(--card));
+            height: var(--card-h, var(--card));
+            min-width: 0; min-height: 0;
+            /* The word hangs below the card, so the card leaves room for it. */
+            margin: 0 0 var(--cap-room, calc(var(--cap-gap) + var(--cap-lines, 1) * 1.15 * var(--cap-fs)));
+            padding: 0;
+            gap: 0;
+            border: 0;
+            border-radius: calc(var(--card) * 0.26);
+            line-height: 1;
+            text-align: center;
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn)[hidden] { display: none; }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn)[style*="display: block"] { display: inline-flex !important; }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, #record-tap-button, #upload-view .button-group .button, #upload-view .browse-btn) .pi {
+            --pi: var(--pic, calc(var(--card) - 14px));
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn) > :is(.tile-label, .step-label, .ctl-label, .rail-lbl) {
+            position: absolute; top: calc(100% + var(--cap-gap)); left: 50%; transform: translateX(-50%);
+            width: max-content;
+            max-width: calc(100% + var(--cap-spill, 14px));
+            /* text-wrap is a shorthand that also switches wrapping on, so white-space has to come after it:
+               written the other way round, nowrap never applied and a long word wrapped under the card. */
+            text-align: center; text-wrap: balance; white-space: var(--cap-ws, nowrap);
+            font-size: var(--cap-fs); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-transform: none;
+            color: var(--cap-ink, var(--text));
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn):disabled > :is(.tile-label, .step-label, .ctl-label, .rail-lbl) {
+            color: var(--text-faint);
+        }
+
+        /* ---- The roles ---- */
+        /* The header. The steps are the way through the app and their pictures have
+           detail (the board, "1 2 3", the clapperboard), so they are bigger; the eight
+           tools are plain glyphs. Captions line up along the bottom. */
+        /* "Refine Grid" is as wide as the room under a step (70 px of 70), and high contrast gives each step a 2 px border that
+           takes 4 px of it, so the steps may spill a little more than the rest. */
+        .stepper-step { --card: var(--card-m); --pic: calc(var(--card-m) - 10px); --cap-spill: 22px; }
+        .app-bar .ctl-btn { --card: var(--card-s); --pic: calc(var(--card-s) - 14px); }
+        .app-bar { align-items: flex-end; padding: 6px 12px; }
+        .app-bar .header { align-self: center; }
+        .progress-stepper { gap: 16px; align-items: flex-end; }
+        .global-control-bar, .ctl-group { align-items: flex-end; }
+        .ctl-group { gap: 12px; }
+        .global-control-bar { gap: 14px; }
+        .ctl-divider { align-self: center; margin-bottom: var(--cap-h); }
+
+        /* The tool rail: size comes from --rt, which a view may set from the room it has. */
+        .rail-btn { --card: var(--rt, var(--card-m)); --pic: calc(var(--card) - 12px); }
+        .stage-rail { gap: 6px 8px; }
+        @media (max-width: 899px) {
+            .stage-rail > #karaoke-tools:not([style*="display: none"]):not([style*="display:none"]),
+            .stage-rail > #board-tools:not([style*="display: none"]):not([style*="display:none"]) { display: contents !important; }
+        }
+
+        /* The bottom bar: the way on is wide, so the pictures and words have room. */
+        .stage-bottom .button { --card: var(--card-l); --card-w: var(--nav-w); --pic: calc(var(--card) - 16px); --cap-spill: 0px; }
+        .stage-bottom .seg-group[data-style="exportRes"] button { width: 76px; }
+
+        /* Play, Pause, Rewind. */
+        .stage-transport .button { --card: var(--card-m); --pic: calc(var(--card-m) - 14px); }
+        .stage-transport { align-items: flex-start; padding: 6px 12px; }
+        .stage-transport .transport-scrub { align-self: flex-start; height: var(--card-m); }
+
+        /* The playback speeds: the tortoise, the walker and the runner need room to be told apart. */
+        .speed-group { background: none; border: 0; padding: 4px 6px 0; gap: 10px; display: inline-flex; vertical-align: top; }
+        .speed-group button {
+            --card: var(--card-m); --pic: calc(var(--card-m) - 12px);
+            background: var(--pt-lav); color: var(--pt-ink);
+            box-shadow: var(--pt-shadow);
+            font-weight: 700; cursor: pointer;
+        }
+        .speed-group button:hover { background: var(--pt-lav-h); }
+        .speed-group button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
 
         /* ---- Panels: soft, borderless, like the board's page ---- */
         .round-panel, .scaffold-panel, .latency-card, .timeline-toolbar, .stage-transport {
@@ -2595,19 +2682,6 @@
         summary { gap: 10px; }
         .head-details > summary .pi { --pi: 22px; }
 
-        /* ---- Speed choices: a picture each ---- */
-        .speed-group { background: none; border: 0; padding: 6px; gap: 10px; display: inline-flex; vertical-align: middle; }
-        .speed-group button {
-            display: flex; flex-direction: column; align-items: center; gap: 2px;
-            min-height: 0; min-width: 64px; padding: 6px 10px;
-            background: var(--pt-lav); color: var(--pt-ink);
-            border: 0; border-radius: 16px; box-shadow: var(--pt-shadow);
-            font-weight: 700; cursor: pointer;
-        }
-        .speed-group button .pi { --pi: 30px; }
-        .speed-group button:hover { background: var(--pt-lav-h); }
-        .speed-group button.active { background: var(--pt-lav); color: var(--pt-ink); border: 0; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
-
         /* ---- Upload: empty cells become tiles as they fill ---- */
         .unified-upload-area {
             background: var(--surface);
@@ -2615,7 +2689,7 @@
             border-radius: 26px;
             box-shadow: none;
         }
-        .unified-upload-area:hover, .unified-upload-area.drag-over { background: var(--pt-quiet); border-color: var(--pt-ring); }
+        .unified-upload-area:hover, .unified-upload-area.drag-over { background: var(--tile-soft); border-color: var(--pt-ring); }
         .unified-upload-area .drop-pi { --pi: clamp(44px, 7.5vh, 68px); }
         .assignment-card {
             position: relative;
@@ -2637,51 +2711,77 @@
             border: 3px solid transparent;
             box-shadow: var(--pt-shadow);
             color: var(--pt-ink);
+            /* Lavender in every theme: the words on it, the file name and the remove button take dark ink, not the theme's. */
+            --text: var(--pt-ink); --text-muted: var(--pt-ink); --text-faint: var(--pt-ink); --danger: #a3170f;
         }
         .assignment-card.filled .card-icon .pi { opacity: 1; filter: none; }
-        .assignment-card.filled .card-status { color: var(--pt-ink); }
+        .assignment-card.filled .card-status { color: var(--text); }
         .assignment-card.filled .card-check { display: block; }
+        /* The × beside a loaded file: a target a finger can hit. The negative margins keep the file row as tall as it was. */
+        .card-file-item .remove-btn { min-width: 32px; min-height: 32px; justify-content: center; font-size: 20px; line-height: 1; margin: -6px -6px -6px 0; }
         .assignment-card.selected { border: 3px solid transparent; box-shadow: 0 0 0 5px var(--pt-ring), var(--pt-shadow); transform: none; }
+
+        /* The four actions: the main thing on the page, so the biggest cards. */
+        #upload-view .button-group .button {
+            --card: var(--card-xl); --card-w: auto; --tile-flex: 1 1 0;
+            --pic: calc(var(--card-xl) * 0.66); --cap-fs: 1rem; --cap-spill: 0px;
+        }
+        #upload-view .browse-btn { --card: var(--card-l); --card-w: var(--nav-w); --pic: calc(var(--card-l) - 16px); --cap-spill: 0px; }
+        @media (max-width: 899px) {
+            #upload-view .button-group .button { --cap-ws: normal; --cap-lines: 2; }
+        }
+        @media (max-width: 600px) {
+            #upload-view .button-group { flex-wrap: wrap; }
+            #upload-view .button-group .button { --tile-flex: 1 1 calc(50% - 10px); }
+        }
 
         /* ---- Sync: the Record tile is the biggest thing on the screen ---- */
         #record-tap-button {
-            border-radius: 28px;
-            flex-direction: column;
+            --card: var(--card-xl); --card-w: 100%; --pic: calc(var(--card-xl) * 0.62);
+            --cap-fs: 1.1rem; --cap-spill: 0px; --cap-lines: 1;
             background: var(--pt-go);
             color: var(--pt-ink);
-            border: 0;
             box-shadow: var(--pt-shadow);
-            gap: 6px;
-            letter-spacing: 0.02em;
+            border-radius: 28px;
         }
+        #record-tap-button > .tile-label { font-weight: 800; letter-spacing: 0.02em; }
         #record-tap-button:hover:not(:disabled) { background: var(--pt-go-h); }
         #record-tap-button:active:not(:disabled) { box-shadow: var(--pt-press); transform: translate(4px, 5px); }
-        #record-tap-button .pi { --pi: clamp(38px, 6.5vh, 60px); }
         #record-tap-button[data-state="again"] { background: var(--pt-lav); }
         #record-tap-button[data-state="again"]:hover:not(:disabled) { background: var(--pt-lav-h); }
         #record-tap-button.recording { background: var(--pt-stop); box-shadow: 0 0 0 5px #d55e00, var(--pt-shadow); }
 
-        /* ---- Tablet and phone: icons are the labels ---- */
+        /* The speeds sit pinned under the Record tile, so scrolling the panels below them (the
+           round, the scaffold) never buries a control you use while recording. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            #sync-speed-panel {
+                position: sticky; z-index: 4; background: var(--surface); padding: 0 6px 6px 0;
+                top: calc(var(--card-xl) + var(--cap-gap) + 1.15 * 1.1rem + 16px);
+            }
+        }
+
+        /* ---- Tablet and phone ---- */
         @media (max-width: 899px) {
             .assignment-card .card-icon .pi { --pi: 56px; }
         }
 
-        /* ---- Presentation style: six pictures, one ring ---- */
-        .seg-group.seg-pics { background: none; border: 0; padding: 0; gap: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+        /* ---- Presentation style: six diagrams, one ring. Each card is the diagram
+           alone, at the size the diagram needs to be read; its name hangs below. ---- */
+        .seg-group.seg-pics { background: none; border: 0; padding: 0; gap: 0 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; align-items: start; }
         .seg-group.seg-pics button {
-            display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
-            min-height: 0; padding: 8px 6px 7px; flex: none; white-space: normal;
+            --card: 64px; --card-w: 100%; --card-h: auto; --cap-spill: 24px;
+            aspect-ratio: 96 / 60;
             background: var(--pt-lav); color: var(--pt-ink);
-            border: 0; border-radius: 16px; box-shadow: var(--pt-shadow);
-            font-size: 0.82rem; font-weight: 700; line-height: 1.1; text-align: center;
+            box-shadow: var(--pt-shadow);
+            border-radius: 16px;
+            padding: 6px;
+            font-weight: 700; cursor: pointer;
         }
         .seg-group.seg-pics button:hover { background: var(--pt-lav-h); }
-        .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); border: 0; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
         .seg-group.seg-pics .pm-pi { width: 100%; max-width: 104px; height: auto; aspect-ratio: 96 / 60; }
-        body.high-contrast .seg-group.seg-pics button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
-        body.high-contrast .seg-group.seg-pics button.active { background: #ffff00 !important; }
 
-        /* ---- Choice groups: small tiles, the ring on the chosen one ---- */
+        /* ---- Choice groups: small tiles with the word inside, the ring on the chosen one ---- */
         .seg-group:not(.seg-pics) { background: none; border: 0; padding: 0; gap: 8px; }
         .seg-group:not(.seg-pics) button {
             background: var(--pt-lav); color: var(--pt-ink);
@@ -2690,29 +2790,40 @@
         }
         .seg-group:not(.seg-pics) button:hover { background: var(--pt-lav-h); }
         .seg-group:not(.seg-pics) button.active { background: var(--pt-lav); color: var(--pt-ink); border: 0; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
-        body.high-contrast .seg-group:not(.seg-pics) button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; box-shadow: none !important; }
 
         /* ---- High contrast keeps its own colours ---- */
+        /* Every panel is black with white words and a white edge; every control is cyan or yellow with black ink. The panels take
+           their colours from these tokens, so redefining them here makes the whole theme at once, and the words that hang under
+           the cards (--cap-ink follows --text) are white wherever they hang. */
+        body.high-contrast {
+            --surface: #121212; --surface-2: #121212;
+            --border: #ffffff; --border-strong: #ffffff;
+            --text: #ffffff; --text-muted: #ffffff; --text-faint: #e6e6e6;
+            --tile-soft: #2b2b2b; --primary-text: #ffff00; --danger: #ff9a92;
+        }
+        body.high-contrast .seg-group.seg-pics button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
+        body.high-contrast .seg-group.seg-pics button.active { background: #ffff00 !important; }
+        body.high-contrast .seg-group:not(.seg-pics) button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; box-shadow: none !important; }
         body.high-contrast .rail-btn { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
         body.high-contrast .stepper-step { background: #121212 !important; box-shadow: none !important; border: 2px solid #fff !important; }
         body.high-contrast .stepper-step.active { background: #000 !important; }
         body.high-contrast .speed-group button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
-        body.high-contrast .assignment-card.filled { background: #121212 !important; color: #fff !important; }
+        body.high-contrast .assignment-card.filled { background: #121212 !important; color: #fff !important; --text: #fff; --text-muted: #fff; --text-faint: #e6e6e6; --danger: #ff9a92; }
 
         /* ---- Small helpers ---- */
         .vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
         .with-pi { display: inline-flex; align-items: center; gap: 8px; }
         .with-pi .pi { --pi: 1.5em; }
         .pi-h { --pi: 1.6em; display: inline-block; vertical-align: -0.35em; }
-        .speed-label { font-weight: 700; font-size: 0.9rem; margin-right: 10px; }
-        #sync-speed-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+        .speed-label { font-weight: 700; font-size: 0.9rem; margin-right: 10px; align-self: flex-start; line-height: var(--card-m); }
+        #sync-speed-panel { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 10px; }
 
         /* ---- Upload: drop row, name, three big cells, action tiles ---- */
         @media (min-width: 900px) and (min-height: 540px) {
             #upload-view .unified-upload-area {
                 grid-template-columns: auto minmax(0, 1fr) auto;
                 grid-template-areas: "pi main btn" "pi sub btn";
-                padding: 10px 26px; margin: 0; column-gap: 20px; flex: none;
+                padding: 8px 26px; margin: 0; column-gap: 20px; flex: none; align-items: center;
             }
             #upload-view .unified-upload-area .drop-pi { grid-area: pi; }
             #upload-view[style*="display: block"] { gap: clamp(8px, 1.8vh, 18px); }
@@ -2723,13 +2834,66 @@
             #upload-view .name-row .text-input { margin: 0; flex: 1 1 auto; font-size: 1.1rem; }
             #upload-view .assignment-grid { flex: 1 1 0; min-height: 120px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 22px); margin: 0; }
             #upload-view .assignment-card { min-height: 0; padding: 10px 14px; overflow: hidden; }
+            /* A card that holds a file also shows the file and its remove button, so its picture gives way a little. */
+            #upload-view .assignment-card.filled .card-icon .pi { --pi: clamp(40px, 8.5vh, 96px); }
             #upload-view .card-files-list { width: 100%; max-height: 4.2em; overflow: auto; }
-            #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; }
-            #upload-view .button-group .button { flex: 1 1 0; min-width: 0; flex-direction: column; min-height: clamp(66px, 10.5vh, 100px); font-size: clamp(1rem, 2.2vh, 1.2rem); padding: 8px 14px; }
-            #upload-view .button-group .button .pi { --pi: clamp(32px, 6.2vh, 52px); }
+            #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; align-items: flex-start; }
+        }
 
-            /* Sync: the Record tile is the biggest thing on the screen. */
-            #record-tap-button { min-height: clamp(84px, 13vh, 124px); font-size: clamp(1.05rem, 2.4vh, 1.35rem); padding: 10px 14px; }
+        /* ---- The round buttons, the nudge buttons: small word-only buttons in panels ---- */
+        #sync-view .round-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: stretch; justify-content: stretch; }
+        #sync-view .round-panel > span:first-child, #sync-view .round-panel #round-range-label { grid-column: 1 / -1; }
+        #sync-view .round-panel #btn-round-clear { order: 3; }
+        #sync-view .round-panel #round-range-label { order: 4; }
+        #sync-view .round-panel .button { width: auto; min-width: 0; min-height: 42px; padding: 4px; white-space: normal; line-height: 1.1; }
+        @media (min-width: 900px) {
+            #sync-fine-tuning .timeline-toolbar .button { width: 72px; flex: none; padding-left: 0; padding-right: 0; }
+        }
+
+        /* Tablet and phone: the nudge toolbar is Prev, the tile's time and Next on top, and the
+           four nudges in one equal row under them (the wrappers dissolve; their inline
+           flex style needs the !important). */
+        @media (max-width: 899px) {
+            #sync-fine-tuning .timeline-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+            #sync-fine-tuning .timeline-toolbar > div { display: contents !important; }
+            #sync-fine-tuning .timeline-toolbar .button { width: auto; min-width: 0; height: 42px; padding: 0 4px; }
+            #sync-fine-tuning #btn-tl-prev { grid-area: 1 / 1; }
+            #sync-fine-tuning #tl-selected-info { grid-area: 1 / 2 / 2 / 4; min-width: 0 !important; margin: 0; justify-content: center; text-align: center; font-size: 0.85rem; }
+            #sync-fine-tuning #btn-tl-next { grid-area: 1 / 4; }
+            #sync-fine-tuning #btn-tl-nudge-l-back { grid-area: 2 / 1; }
+            #sync-fine-tuning #btn-tl-nudge-s-back { grid-area: 2 / 2; }
+            #sync-fine-tuning #btn-tl-nudge-s-fwd { grid-area: 2 / 3; }
+            #sync-fine-tuning #btn-tl-nudge-l-fwd { grid-area: 2 / 4; }
+        }
+
+        /* A narrow header has no room for the words under the steps and tools; the
+           pictures stay, and their names are still read aloud. */
+        @media (max-width: 600px) {
+            .stepper-step, .app-bar .ctl-btn { --cap-room: 0px; }
+            .stepper-step > .step-label, .app-bar .ctl-btn > .ctl-label { display: none; }
+            .ctl-divider { margin-bottom: 0; }
+        }
+        /* Tablet width: the brand shrinks to its mark; below a wide tablet the steps take a row of their own. */
+        @media (max-width: 1099px) {
+            .app-bar .header h1 { display: none; }
+            .app-bar { justify-content: space-between; }
+            .ctl-group { gap: 8px; }
+            .progress-stepper { gap: 12px; }
+        }
+        @media (max-width: 919px) {
+            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; justify-content: center; }
+        }
+
+        /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
+           the bottom bar flows after the content instead of pinning rows over a third of
+           the screen. */
+        @media (max-width: 600px) {
+            .progress-stepper { gap: 8px; justify-content: center; }
+            .global-control-bar { flex: 1 1 100%; justify-content: center; gap: 6px 12px; }
+            .ctl-group { gap: 6px; }
+            .stage-bottom { position: static; }
+            .stage-bottom .button { --card-w: calc((100vw - 56px) / 3); }
+            .rail-btn { --card: 56px; }
         }
     </style>
 </head>
@@ -2844,8 +3008,8 @@
                 <div class="ctl-divider"></div>
 
                 <!-- Save/Load -->
-                <button id="btn-global-save" class="button secondary small ctl-btn" disabled title="Save current project to file" aria-label="Save current project to a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-save"/></svg><span class="ctl-label">Save Project</span></button>
-                <button id="btn-global-load" class="button secondary small ctl-btn" title="Load project from JSON file" aria-label="Load project from a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg><span class="ctl-label">Load Project</span></button>
+                <button id="btn-global-save" class="button secondary small ctl-btn" disabled title="Save current project to file" aria-label="Save current project to a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-save"/></svg><span class="ctl-label">Save<span class="vh"> Project</span></span></button>
+                <button id="btn-global-load" class="button secondary small ctl-btn" title="Load project from JSON file" aria-label="Load project from a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg><span class="ctl-label">Load<span class="vh"> Project</span></span></button>
                 <input type="file" id="input-global-load" style="display: none;" accept=".json">
             </div>
 
@@ -2854,7 +3018,7 @@
                 <button id="btn-toggle-theme" class="button secondary small ctl-btn" title="Switch between light and dark theme" aria-label="Toggle dark mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-moon"/></svg><span class="ctl-label">Dark</span></button>
                 <button id="btn-toggle-high-contrast" class="button secondary small ctl-btn" title="Toggle high contrast colors" aria-label="Toggle High Contrast Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-contrast"/></svg><span class="ctl-label">Contrast</span></button>
                 <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" title="Toggle animations on/off" aria-label="Toggle Reduced Motion Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-motion"/></svg><span class="ctl-label">Motion</span></button>
-                <button id="btn-global-help" class="button secondary small ctl-btn ctl-help" title="View Help Guide" aria-label="View Help Guide for this page"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-help"/></svg><span class="ctl-label">Help Guide</span></button>
+                <button id="btn-global-help" class="button secondary small ctl-btn ctl-help" title="View Help Guide" aria-label="View Help Guide for this page"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-help"/></svg><span class="ctl-label">Help<span class="vh"> Guide</span></span></button>
             </div>
         </div>
     </header>
@@ -2894,7 +3058,7 @@
             <svg class="pi drop-pi" aria-hidden="true" focusable="false"><use href="#pi-upload"/></svg>
             <p class="main-text">Drag & Drop Files Here</p>
             <p class="sub-text">Support for Images (PNG/JPG) and Audio (MP3/WAV)</p>
-            <button class="browse-btn button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg>Browse Files</button>
+            <button class="browse-btn button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg><span class="tile-label">Browse Files</span></button>
         </div>
 
         <div class="name-row">
@@ -2924,10 +3088,10 @@
         </div>
 
         <div class="button-group">
-            <button id="generate-button" class="button" disabled><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg>Start Project<span class="vh"> (Karaoke)</span></button>
-            <button id="btn-create-board" class="button warn"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg>Create Symbol Board<span class="vh"> (No Audio)</span></button>
-            <button id="btn-import-video" class="button secondary" title="Have a finished video instead of a songboard? Pull the tiles and the audio back out of it to rebuild an editable project."><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg>Import from Video<span class="vh"> (extract tiles &amp; audio)</span></button>
-            <button id="btn-clear-uploads" class="button secondary danger"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg>Clear All</button>
+            <button id="generate-button" class="button" disabled><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg><span class="tile-label">Start Project<span class="vh"> (Karaoke)</span></span></button>
+            <button id="btn-create-board" class="button warn"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg><span class="tile-label">Create Symbol Board<span class="vh"> (No Audio)</span></span></button>
+            <button id="btn-import-video" class="button secondary" title="Have a finished video instead of a songboard? Pull the tiles and the audio back out of it to rebuild an editable project."><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="tile-label">Import from Video<span class="vh"> (extract tiles &amp; audio)</span></span></button>
+            <button id="btn-clear-uploads" class="button secondary danger"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg><span class="tile-label">Clear All</span></button>
             <input type="file" id="input-video-import" style="display: none;" accept="video/*">
         </div>
     </div>
@@ -2962,10 +3126,10 @@
             <div class="stage-rail">
                 <button id="btn-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="rail-lbl">Prev pg</span></button>
                 <button id="btn-next-page" class="rail-btn" title="Next page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="rail-lbl">Next pg</span></button>
-                <button id="btn-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom</span></button>
-                <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom</span></button>
+                <button id="btn-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan up</span></button>
+                <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
+                <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
+                <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
                 <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Delete</span></button>
                 <!-- Karaoke-mode tools (hidden in board mode) -->
                 <div id="karaoke-tools" style="display:flex; flex-direction:column; gap:8px;">
@@ -3000,7 +3164,7 @@
 
           <div class="stage-bottom">
             <div class="bottom-group"></div>
-            <div class="bottom-group"><button id="btn-goto-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg>Next: Set Order</button></div>
+            <div class="bottom-group"><button id="btn-goto-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Set Order</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
@@ -3018,8 +3182,8 @@
             <div class="stage-rail">
                 <button id="btn-order-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="rail-lbl">Prev pg</span></button>
                 <button id="btn-order-next-page" class="rail-btn" title="Next page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="rail-lbl">Next pg</span></button>
-                <button id="btn-order-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-order-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan</span></button>
+                <button id="btn-order-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan up</span></button>
+                <button id="btn-order-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
                 <button id="btn-auto-order" class="rail-btn" title="Auto-order this page's tiles (reading order) and add them to the sequence"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bolt"/></svg></span><span class="rail-lbl">Auto</span></button>
                 <button id="btn-reset-order" class="rail-btn danger" title="Remove this page's tiles from the reading order"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Clear</span></button>
             </div>
@@ -3049,12 +3213,12 @@
           </div>
 
           <div class="stage-bottom">
-            <div class="bottom-group"><button id="btn-back-to-define" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg>Back</button></div>
+            <div class="bottom-group"><button id="btn-back-to-define" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button></div>
             <div class="audio-box">
                 <p class="audio-box-label">Preview Audio:</p>
                 <audio id="order-audio-player" controls></audio>
             </div>
-            <div class="bottom-group"><button id="btn-finish-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg>Next: Sync Timing</button></div>
+            <div class="bottom-group"><button id="btn-finish-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Sync Timing</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
@@ -3070,8 +3234,8 @@
           <div class="stage-body">
             <!-- Left tool-rail -->
             <div class="stage-rail">
-                <button id="btn-sync-zoom-out" class="rail-btn" title="Zoom the timeline out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom</span></button>
-                <button id="btn-sync-zoom-in" class="rail-btn" title="Zoom the timeline in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom</span></button>
+                <button id="btn-sync-zoom-out" class="rail-btn" title="Zoom the timeline out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
+                <button id="btn-sync-zoom-in" class="rail-btn" title="Zoom the timeline in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
             </div>
 
             <div class="stage-main">
@@ -3141,11 +3305,11 @@
 
         <!-- Playback speed: slow the song down to place taps / the round loop accurately -->
         <div id="sync-speed-panel">
-            <span class="speed-label">Playback speed:</span>
+            <span class="speed-label">Speed<span class="vh"> of playback</span>:</span>
             <span class="speed-group" data-speed-group>
-                <button type="button" data-speed="0.5"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-turtle"/></svg><span>0.5×</span></button>
-                <button type="button" data-speed="0.75"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-walker"/></svg><span>0.75×</span></button>
-                <button type="button" data-speed="1" class="active"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-runner"/></svg><span>1×</span></button>
+                <button type="button" data-speed="0.5"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-turtle"/></svg><span class="tile-label">0.5×</span></button>
+                <button type="button" data-speed="0.75"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-walker"/></svg><span class="tile-label">0.75×</span></button>
+                <button type="button" data-speed="1" class="active"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-runner"/></svg><span class="tile-label">1×</span></button>
             </span>
         </div>
 
@@ -3203,10 +3367,10 @@
           </div><!-- /stage-body -->
 
           <div class="stage-bottom">
-            <div class="bottom-group"><button id="back-to-order-from-sync" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg>Back</button></div>
-            <div class="bottom-group"><button id="reset-sync-button" class="button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg>Reset Recording</button></div>
+            <div class="bottom-group"><button id="back-to-order-from-sync" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button></div>
+            <div class="bottom-group"><button id="reset-sync-button" class="button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg><span class="tile-label">Reset Recording</span></button></div>
             <div class="bottom-group bottom-audio"><audio id="sync-audio-player" class="sync-audio" controls></audio></div>
-            <div class="bottom-group"><button id="btn-finish-sync" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg>Next: Preview</button></div>
+            <div class="bottom-group"><button id="btn-finish-sync" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Preview</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
@@ -3222,9 +3386,9 @@
           <!-- Transport sits above the video: play / pause / rewind, plus a
                scrubber you can drag to any point in the song. -->
           <div class="stage-transport">
-            <button id="btn-play-preview" class="button small" style="margin:0; width:auto;" title="Play"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg>Play</button>
-            <button id="btn-pause-preview" class="button secondary small" style="margin:0; width:auto;" title="Pause"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-pause"/></svg>Pause</button>
-            <button id="btn-rewind-preview" class="button secondary small" style="margin:0; width:auto;" title="Rewind to the start"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-rewind"/></svg>Rewind</button>
+            <button id="btn-play-preview" class="button small" title="Play"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg><span class="tile-label">Play</span></button>
+            <button id="btn-pause-preview" class="button secondary small" title="Pause"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-pause"/></svg><span class="tile-label">Pause</span></button>
+            <button id="btn-rewind-preview" class="button secondary small" title="Rewind to the start"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-rewind"/></svg><span class="tile-label">Rewind</span></button>
             <div class="transport-scrub">
               <input type="range" id="preview-scrubber" min="0" max="1000" value="0" step="1" aria-label="Seek through the preview" title="Drag to seek">
               <span class="transport-time" id="preview-time">0:00 / 0:00</span>
@@ -3306,7 +3470,7 @@
                     <div class="setting-item">
                         <label>Practice videos <span class="section-note">one file per stage, ready to play</span></label>
                         <div id="stage-export-picker" class="stage-picker" role="group" aria-label="Stages to export"></div>
-                        <button id="btn-export-stages" type="button" class="button" style="margin:10px 0 0;"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg>Export practice videos</button>
+                        <button id="btn-export-stages" type="button" class="button" style="margin:10px 0 0;"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="tile-label">Export practice videos</span></button>
                         <p id="stage-export-note" class="section-note" style="margin-left:0; margin-top:6px;"></p>
                     </div>
                     <div class="setting-item">
@@ -3555,7 +3719,7 @@
                reset on the right. -->
           <div class="stage-bottom">
             <div class="bottom-group">
-                <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back to the synchronization step"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg>Back</button>
+                <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back to the synchronization step"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button>
             </div>
             <div class="bottom-group">
                 <span class="bottom-label">Quality</span>
@@ -3565,12 +3729,12 @@
                 </span>
             </div>
             <div class="bottom-group">
-                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg>Full Video</button>
-                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg>Backing Video</button>
-                <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg>Export Manifest</button>
+                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
+                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
+                <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg><span class="tile-label">Export Manifest</span></button>
             </div>
             <div class="bottom-group">
-                <button id="reset-button" class="button secondary danger" title="Start a completely new project"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg>Start Over</button>
+                <button id="reset-button" class="button secondary danger" title="Start a completely new project"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg><span class="tile-label">Start Over</span></button>
             </div>
           </div>
 

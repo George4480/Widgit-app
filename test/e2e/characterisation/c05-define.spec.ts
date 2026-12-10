@@ -413,10 +413,15 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         await expect.poll(async () => (await tiles(page)).length).toBe(2);
         expect((await tiles(page))[1]).toEqual({ x: 40, y: 309, width: 220, height: 220, direction: '', custom: true });
         expect(await hook(page, 'getPages')).toMatchObject([{ width: 794, height: 1123 }]);
-        // Unselected, tile 0 looks like tile 1, which also shows custom-2.
+        // Unselected, tile 0 looks like tile 1, which also shows custom-2. The two sit
+        // at different sub-pixel positions of a canvas whose size follows the layout,
+        // so a few single-pixel samples on the ring's edge differ: the mean difference
+        // is 0.0 to 4.7 across window widths of 1000 to 1920 px, and which of those
+        // 1280 px gives depends on the layout. Another picture differs by more than 40
+        // (above), so 10 still tells them apart.
         await clickCanvas(page, EMPTY);
         expect(await selected(page)).toEqual([]);
-        expect(meanDifference(await defineTileColours(page, 0), await defineTileColours(page, 1))).toBeLessThan(3);
+        expect(meanDifference(await defineTileColours(page, 0), await defineTileColours(page, 1))).toBeLessThan(10);
         // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 });
