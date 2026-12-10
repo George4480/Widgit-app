@@ -30,7 +30,7 @@ test.describe('@C14 Start over', () => {
     test('asks first; Cancel and a click on the backdrop keep everything', async ({ page }) => {
         await openSaved(page, 'micro');
         const button = page.locator('#reset-button');
-        await expect(button).toHaveText('↺ Start Over');
+        await expect(button).toHaveText('Start Over');
         await expect(button).toHaveAttribute('title', 'Start a completely new project');
         const before = await project(page);
         const modal = confirmModal(page);
@@ -90,11 +90,11 @@ test.describe('@C14 the progress stepper', () => {
         }
         // Known defect: see known-defects/project-undo-settings.spec.ts (no
         // aria-current, so screen readers cannot tell which step is current).
-        // Light theme: the current step is an indigo tile with white lettering and a
-        // white dot; the others are muted.
-        await expect(stepButton(page, 'upload-view')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
-        await expect(stepButton(page, 'upload-view')).toHaveCSS('color', 'rgb(255, 255, 255)');
-        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        // Light theme: the current step is a lavender tile, ringed in indigo, with ink
+        // lettering and an indigo number badge; the others are muted.
+        await expect(stepButton(page, 'upload-view')).toHaveCSS('background-color', 'rgb(199, 195, 255)');
+        await expect(stepButton(page, 'upload-view')).toHaveCSS('color', 'rgb(27, 23, 64)');
+        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
         await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(74, 71, 132)');
     });
 

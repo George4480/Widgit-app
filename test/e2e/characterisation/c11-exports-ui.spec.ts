@@ -348,7 +348,7 @@ test.describe('@C11 stage picker', () => {
 
         await expect(page.locator('#scaffold-result-controls')).toBeHidden();
         await resultOn.check();
-        await expect(button).toHaveText('🎬 Export practice videos');
+        await expect(button).toHaveText('Export practice videos');
         await expect(labels).toHaveText(['Full support', 'Stage 1', 'Stage 2', 'Stage 3']);
         expect(await ticks()).toEqual([true, true, true, true]);
         await expect(button).toBeEnabled();
