@@ -418,3 +418,28 @@ test('@C17 high contrast: the picture cards hold and every word is readable at 1
     test.setTimeout(180_000);
     expect(await walk(page, 1366, 650, false, highContrast)).toEqual([]);
 });
+
+// The tests above read only what is on screen, and the style panel scrolls inside itself, so its lower half (Round and Canon)
+// was never read. A window tall enough to show the whole panel brings all of it on screen. Round is switched on as well,
+// because its status line is shown only then. (Canon is left off. Its picker is under 4.5:1: the active "Voice 2" button is
+// dark text on the voice's red, 4.3:1, and the V2 to V4 badges on its entry strip are white on the voice colours, 3.2:1 to
+// 3.9:1. The voice colours are shared with the video lanes, so that is a separate change.)
+test('@C17 style panel: with the whole panel in view, every word in it is readable in light, dark and high contrast', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await buildProject(page, 'basic'); // ends in the Result view
+    await page.setViewportSize({ width: 1280, height: 3400 });
+    await page.waitForTimeout(250);
+    const found: string[] = [];
+    for (const want of ['light', 'dark', 'high contrast'] as const) {
+        const now = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark-mode'), contrast: document.body.classList.contains('high-contrast') }));
+        if (now.contrast !== (want === 'high contrast')) await page.locator('#btn-toggle-high-contrast').click();
+        if (now.dark !== (want === 'dark')) await page.locator('#btn-toggle-theme').click();
+        await page.waitForTimeout(250);
+        found.push(...await lowContrast(page, `style panel (${want})`));
+        await page.locator('#style-round-enabled').check();
+        found.push(...await lowContrast(page, `style panel (${want}, round on)`));
+        await page.locator('#style-round-enabled').uncheck();
+    }
+    expect(found).toEqual([]);
+});

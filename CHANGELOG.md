@@ -162,10 +162,19 @@ faults that were there before this change, and two that it introduced.
 - High contrast and dark mode text contrast, and the Upload file `×`, as above.
   None of these was in Release 0's list of known defects; `@C17` now covers them
   and passes.
+- **Result style panel: the Round and Canon notes are readable.** The explanatory
+  text and status lines under Round and Canon took their colour from `--text-soft`,
+  a token that was never defined, so they fell back to a fixed grey (`#6b7280`):
+  3.3:1 on the dark panel and 3.9:1 in high contrast, under the 4.5:1 floor. They
+  now use `--text-muted`, the colour the panel's other secondary text already
+  has, which is 7:1 or better in all three looks. The words are a little darker
+  (a deeper indigo-grey in light mode); nothing else about them changes. The
+  1366 × 650 checks never read this text, because the panel scrolls inside itself
+  and Round and Canon sit below its fold; the new `@C17` case below does.
 
 ### New test
 
-- `@C17` (`characterisation/c17-window-fit.spec.ts`), eight cases:
+- `@C17` (`characterisation/c17-window-fit.spec.ts`), nine cases:
   - At 1366 × 650, 1280 × 720, 1920 × 950 and 1024 × 700 the page never scrolls,
     and every action a teacher uses each time can be pressed where it stands (the
     point at the centre of its on-screen part is hit by the control itself).
@@ -191,6 +200,15 @@ faults that were there before this change, and two that it introduced.
     least WCAG AA contrast (4.5:1, or 3:1 for large text) against what is
     physically behind it. Disabled controls are exempt; the current step, which
     is disabled but marks where you are, is not.
+  - In a window tall enough to show the whole style panel (1280 × 3400), every
+    word in it, Round and Canon included, has at least that contrast in light
+    mode, dark mode and high contrast, with Round switched on so that its status
+    line is read as well. The Canon picker is under the floor too, and is not
+    changed here: its active "Voice 2" button is dark text on the voice's red
+    (4.3:1), and the V2 to V4 badges on its entry strip are white on the voice
+    colours (3.2:1 to 3.9:1). The voice colours are shared with the video lanes,
+    so a fix has to choose between darker colours and a text colour for each;
+    this case leaves Canon switched off.
   - Each job names how many tiles it must find, so a renamed class cannot make a
     check pass by matching nothing.
 
