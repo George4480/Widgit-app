@@ -87,19 +87,50 @@ test.describe('@migration malformed files', () => {
         for (const group of unchanged) expect.soft(after[group], `m1-no-pages: ${group}`).toEqual(before[group]);
     });
 
-    test.fail('m2-bad-image loads with a placeholder', {
-        tag: ['@known-defect', '@KD33', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'An undecodable custom picture no longer hangs the load, but the whole file is refused with a message instead of opening with a placeholder where the picture was. The placeholder is the intended outcome.',
-        },
+    // The one tile whose picture no browser can decode: it keeps its place and its timing, a placeholder
+    // shows where its picture was, and the load says so, once, with what to do about it.
+    const UNREADABLE = 'The picture on tile 2 of page 1 could not be read, so a placeholder was put there. '
+        + 'To put the picture back, select the tile in the Define view and use "Add your own image as a tile".';
+
+    test('m2-bad-image loads with a placeholder where the picture was, and says so', {
+        tag: ['@KD33', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('m2-bad-image');
         await openApp(page);
-        // A bounded wait: a load that has not finished in 3 s counts as the failure.
-        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 })).toContain(loadedMessage(titleOf(text)));
+        // A bounded wait: a load that has not finished in 3 s counts as a failure (it once hung).
+        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 }))
+            .toEqual([`${loadedMessage(titleOf(text))}\n\n${UNREADABLE}`]);
         await settle(page);
         await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image');
+    });
+
+    test('m2-bad-image: the placeholder is saved as a picture, so the next load has nothing to say', {
+        tag: ['@KD33', '@C12'],
+    }, async ({ page }) => {
+        const text = fixtureText('m2-bad-image');
+        await openApp(page);
+        await loadAndWait(page, text, { name: 'm2-bad-image.json' });
+        await settle(page);
+        const saved = await saveAnyway(page);
+        const [unreadable, readable] = [saved.pages[0].symbols[1], saved.pages[0].symbols[2]];
+        // What was written is a picture a browser decodes, the size of its tile, not the bytes that failed.
+        expect(unreadable.customImageBase64).toMatch(/^data:image\/png;base64,/);
+        expect(unreadable.customImageBase64).not.toBe(JSON.parse(text).pages[0].symbols[1].customImageBase64);
+        const size = await page.evaluate((src) => new Promise<{ width: number; height: number } | null>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+            img.onerror = () => resolve(null);
+            img.src = src;
+        }), unreadable.customImageBase64 as string);
+        expect(size, 'the saved placeholder decodes').toEqual({ width: 160, height: 160 });
+        // The tile that could be read is still its own picture.
+        expect(readable.customImageBase64).toMatch(/^data:image\/png;base64,/);
+
+        // Opened again, nothing is unreadable, so the load is the plain one and the tile is still a custom picture.
+        await openApp(page);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'again.json' })).toEqual([loadedMessage(titleOf(text))]);
+        await settle(page);
+        await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image reopened');
     });
 
     test('m3-bad-steps keeps each timing with its tile', {

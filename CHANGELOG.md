@@ -57,11 +57,21 @@ app looks or exports changes, and the golden frames are untouched.
   shift onto other tiles). **A file that orders some pages and not others keeps
   the unordered pages (KD53)**; their tiles were left out of the song while the
   load reported success.
-- **A custom picture that cannot be decoded (KD33)** no longer hangs the load.
-  The whole file is refused, with a message naming the tile and page (`The
-  picture on tile 2 of page 1 could not be read.`). Opening the project with a
-  placeholder where that picture was is still to come, so KD33 stays an expected
-  failure.
+- **A custom picture that cannot be decoded (KD33)** no longer hangs the load, and
+  no longer refuses the whole file. The project opens with that tile in its place,
+  with its timing and marks, and a placeholder where its picture was (a plain card
+  with a crossed picture frame that reads "Picture missing"). The message after the
+  load says which tile and what to do: `The picture on tile 2 of page 1 could not
+  be read, so a placeholder was put there. To put the picture back, select the
+  tile in the Define view and use "Add your own image as a tile".` Several tiles
+  are named (three, then a count). The placeholder is a custom picture like any
+  other: it is saved, so opening that save says nothing, and a board dropped in
+  later leaves it alone. A picture the file does not hold as an embedded image (or
+  holds over the size limit) is still left out as before, the tile showing its crop
+  of the board; only an image that is present but will not decode gets a
+  placeholder and a message. A load reports repairs like this through
+  `LoadContext.report`, and they come back with the file's own warnings in the
+  outcome (`lostPicturesNote` writes the sentence); a load that fails reports none.
 - **A reopened project gets its pictures back (KD36).** A saved project keeps
   where its tiles are, not the artwork behind them, so a project reopened without
   its board showed grey pages, even with the board chosen first, and the message
@@ -123,8 +133,9 @@ app looks or exports changes, and the golden frames are untouched.
 - **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
   `migration.spec.ts` (they were expected failures). **KD56** is new, found and
   fixed here (`project-ids.spec.ts`). **KD36** (both tests) is fixed and now
-  ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. KD33
-  stays open until the placeholder lands; KD13 is later in the same series.
+  ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. **KD33**
+  is fixed and now two ordinary tests in `migration.spec.ts`; KD13 is later in
+  the same series.
 
 ### New tests
 
@@ -167,8 +178,10 @@ app looks or exports changes, and the golden frames are untouched.
   `[2, 4, 6]` for a file that has no canon entries (it was `[1, 1, 1]`, the
   value the open page had at the time, which the old loader kept); `f01-base`'s
   re-saved version is `0.2.0`. Each file records the reason in its `_note`.
-- `@KD32`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`: still
-  an expected failure; its annotation says what it now does.
+- `@KD32`, `@KD33`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`
+  is two tests: the load says so once and keeps the tile, its timing and its
+  place, and the saved placeholder decodes and reopens without a message.
+  `m2-bad-image`'s expected state now says the placeholder is a custom picture.
 - `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`. `@KD37`: a normal
   test now, in `c12-save-load.spec.ts`; the c12 test of a project opened with nothing
   uploaded also expects Play to be disabled.

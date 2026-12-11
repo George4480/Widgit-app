@@ -30,6 +30,12 @@ export interface LoadContext {
     issues: readonly Issue[];
     /** The format version the file says it is. */
     from: string;
+    /**
+     * Say that building the project meant repairing something, such as a picture the
+     * host could not read and replaced. A reported warning comes back in the issues of
+     * a load that succeeds; a load that fails reports nothing, because nothing opened.
+     */
+    report(issue: Issue): void;
 }
 
 export interface ProjectHost<Candidate> {
@@ -98,7 +104,8 @@ export async function loadProject<Candidate>(
     const migrated = migrate(raw);
     if (!migrated.ok) return fail('validate', migrated.issues);
     if (hasErrors(migrated.issues)) return fail('validate', migrated.issues);
-    const ctx: LoadContext = { store, issues: migrated.issues, from: migrated.from };
+    const reported: Issue[] = [];
+    const ctx: LoadContext = { store, issues: migrated.issues, from: migrated.from, report: (issue) => { reported.push(issue); } };
 
     // 3. prepare: the host builds the project without touching the open one
     let candidate: Candidate;
@@ -114,5 +121,5 @@ export async function loadProject<Candidate>(
     } catch (e) {
         return failure('commit', 'load.commit-failed', `The project could not be opened: ${reasonOf(e)}`, migrated.issues);
     }
-    return { ok: true, model: migrated.model, issues: migrated.issues, from: migrated.from };
+    return { ok: true, model: migrated.model, issues: [...migrated.issues, ...reported], from: migrated.from };
 }

@@ -10,8 +10,8 @@ import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import {
-    buildModel, draftFromSnapshot, emptyNames, idNumber, loadProject, makeId, matchBoard, nameList, pageList,
-    SIZE_TOLERANCE, serialize, songNotice, toDraft,
+    buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
+    nameList, pageList, SIZE_TOLERANCE, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames,
@@ -8235,8 +8235,45 @@ function decodeImage(src: string): Promise<HTMLImageElement> {
     });
 }
 
+/**
+ * What stands in for a picture the browser could not read: a plain card the size of
+ * its tile, crossed like an empty picture frame, saying so.
+ */
+function missingPicture(width: number, height: number): Promise<HTMLImageElement> {
+    const w = Math.max(16, Math.round(width)), h = Math.max(16, Math.round(height));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const side = Math.min(w, h);
+        const line = Math.max(2, Math.round(side * 0.025));
+        ctx.fillStyle = '#eef1f6';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#8b97a8';
+        ctx.lineWidth = line;
+        ctx.setLineDash([line * 3, line * 2]);
+        ctx.strokeRect(line / 2, line / 2, w - line, h - line);
+        ctx.setLineDash([]);
+        // The frame, crossed out.
+        const fw = side * 0.42, fh = side * 0.32, fx = (w - fw) / 2, fy = h * 0.16;
+        ctx.strokeRect(fx, fy, fw, fh);
+        ctx.beginPath();
+        ctx.moveTo(fx, fy); ctx.lineTo(fx + fw, fy + fh);
+        ctx.moveTo(fx + fw, fy); ctx.lineTo(fx, fy + fh);
+        ctx.stroke();
+        ctx.fillStyle = '#4a5568';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${Math.max(8, Math.round(side * 0.13))}px sans-serif`;
+        ctx.fillText('Picture', w / 2, h * 0.64, w * 0.9);
+        ctx.fillText('missing', w / 2, h * 0.64 + side * 0.16, w * 0.9);
+    }
+    return decodeImage(canvas.toDataURL());
+}
+
 const seeSongHost: ProjectHost<PreparedProject> = {
-    async prepare(model) {
+    async prepare(model, loading) {
         const draft = toDraft(model);
 
         // Pages: a plain backdrop, so work can continue without the original
@@ -8269,7 +8306,11 @@ const seeSongHost: ProjectHost<PreparedProject> = {
                     try {
                         customImage = await decodeImage(t.picture);
                     } catch {
-                        throw new Error(`The picture on tile ${si + 1} of page ${pi + 1} could not be read.`);
+                        // The tile keeps its place, its timing and its marks; a placeholder shows where its
+                        // picture was, and the load says so (KD33).
+                        customImage = await missingPicture(t.width, t.height);
+                        loading.report(issueWarning(UNREADABLE_PICTURE, `pages[${pi}].symbols[${si}]`,
+                            `The picture on tile ${si + 1} of page ${pi + 1} could not be read, so a placeholder was put there.`));
                     }
                 }
                 symbols.push({
@@ -8789,11 +8830,13 @@ async function handleProjectLoadFile(e: Event) {
     const songId = song ? (await assetOfFile(song, 'audio'))?.id : null;
     const songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
 
+    const picturesNote = lostPicturesNote(outcome.issues);
+
     const everyPage = !!board && appState.pages.length > 0 && board.restored.length === appState.pages.length;
     const lead = everyPage
         ? `Project "${appState.songTitle}" loaded successfully! The pictures were restored from ${nameList(board!.names)}.`
         : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
-    alert([lead, ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
+    alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
     board?.ask?.();
 }
 

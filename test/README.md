@@ -231,7 +231,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
 | KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
 | KD32 | fixed (pending release) | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
-| KD33 | open | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
+| KD33 | fixed (pending release) | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
 | KD34 | fixed (pending release) | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
 | KD35 | fixed (pending release) | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
 | KD36 | fixed (pending release) | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `reopen.spec.ts` |
@@ -462,10 +462,13 @@ loads, and that saving loses nothing.
 - **Malformed files.** `m4-wrong-app` is rejected with the existing message.
   `m1-no-pages` leaves the open project untouched, `m3-bad-steps` keeps each
   timing with its tile, loading `f01-base` after `f13-current` in one page gives
-  the keys it lacks their defaults, and `f01-base` keeps its unordered page 2:
-  these were known defects (KD32, KD34, KD35, KD53) and are normal tests now.
-  `m2-bad-image` is still an expected failure (KD33): its file is refused with
-  a message, where the intended outcome is a placeholder for the picture.
+  the keys it lacks their defaults, `f01-base` keeps its unordered page 2, and
+  `m2-bad-image` (a custom picture no browser can decode) opens with a
+  placeholder where the picture was and one message that names the tile and
+  says how to put its picture back: these were known defects (KD32 to KD35,
+  KD53) and are normal tests now. The placeholder is a custom picture like any
+  other, so a re-save writes it as a PNG the size of its tile and opening that
+  save says nothing.
 - **Round trips.** Each reference project is built, saved, loaded in a fresh page
   (with its board and audio uploaded first, as the app expects; the board is the one
   the file names, so every page's picture comes back) and saved again.

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    buildModel, draftFromSnapshot, effectiveOrder, LIMITS, loadProject, migrate, sameProject, serialize, toDraft,
+    buildModel, draftFromSnapshot, effectiveOrder, issueWarning, LIMITS, loadProject, migrate, sameProject, serialize, toDraft,
     type AppSnapshot, type LoadContext, type LoadOutcome, type ProjectHost, type ProjectModel,
 } from '../../src/project';
 import { AssetStore } from '../../src/assets';
@@ -34,7 +34,7 @@ interface Recorder {
 }
 
 function recorder(opts: {
-    prepare?: (model: ProjectModel) => Promise<ProjectModel> | ProjectModel;
+    prepare?: (model: ProjectModel, ctx: LoadContext) => Promise<ProjectModel> | ProjectModel;
     commit?: (model: ProjectModel) => void;
 } = {}): Recorder {
     const open: Recorder['open'] = { model: null };
@@ -44,7 +44,7 @@ function recorder(opts: {
         async prepare(model, ctx) {
             calls.push('prepare');
             contexts.push(ctx);
-            return opts.prepare ? opts.prepare(model) : model;
+            return opts.prepare ? opts.prepare(model, ctx) : model;
         },
         commit(candidate) {
             calls.push('commit');
@@ -119,6 +119,26 @@ describe('a good file loads in two steps, in order', () => {
         expect(ctx.issues.every((i) => i.level === 'warning')).toBe(true);
     });
 
+    it('brings back what the host says it repaired, after what the file itself needed', async () => {
+        const rec = recorder({
+            prepare: (model, ctx) => {
+                ctx.report(issueWarning('tile.picture-unreadable', 'pages[0].symbols[1]', 'The picture on tile 2 of page 1 could not be read.'));
+                return model;
+            },
+        });
+        const raw = clone(historical('f13-current'));
+        raw.globalSequence.push({ page: 9, sym: 9 });           // a step that points at no tile
+        const out = await load(asText(raw), rec);
+        expect(out.ok).toBe(true);
+        const codes = out.issues.map((i) => i.code);
+        expect(codes).toContain('sequence.invalid-steps');
+        expect(codes.at(-1)).toBe('tile.picture-unreadable');
+        expect(out.issues.at(-1)).toMatchObject({ level: 'warning', path: 'pages[0].symbols[1]' });
+        // What the host reports does not leak into what the next load is told.
+        const again = await load(asText(clone(historical('f13-current'))), recorder());
+        expect(again.issues.map((i) => i.code)).not.toContain('tile.picture-unreadable');
+    });
+
     it.each(FORMAT_NAMES)('opens the committed 0.1.0 file %s', async (name) => {
         const rec = recorder();
         const out = await load(asText(readJson(path.join(FORMATS, `${name}.json`))), rec);
@@ -186,6 +206,18 @@ describe('a file that cannot be loaded changes nothing', () => {
         expect(out.issues.at(-1)!.message).toContain('just a string');
         expect(later.open.model).toBeNull();
         expect(odd.open.model).toBeNull();
+    });
+
+    it('says nothing of what the host repaired when the load is refused, because nothing opened', async () => {
+        const rec = recorder({
+            prepare: (_model, ctx) => {
+                ctx.report(issueWarning('tile.picture-unreadable', 'pages[0].symbols[1]', 'The picture on tile 2 of page 1 could not be read.'));
+                throw new Error('a later tile failed');
+            },
+        });
+        const out = failed(await load(text, rec));
+        expect(out.issues.map((i) => i.code)).not.toContain('tile.picture-unreadable');
+        expect(rec.open.model).toBeNull();
     });
 
     it('reports a commit that throws, without pretending the project loaded', async () => {

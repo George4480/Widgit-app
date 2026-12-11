@@ -278,7 +278,7 @@ Thirteen fixtures, one for each loader branch, hand-built from that commit's sav
 | f12-phrases-inferred | before 57a4e1e | no `canonPhrasesEnabled`; phrases switched on because `canonStarts` is set |
 | f13-current | 5ee6c68 | today's format, with every field set and all settings but two away from their defaults; saved again and checked against its own values |
 | m1-no-pages | – | the load is half-applied (expected-fail: it should leave the open project untouched) |
-| m2-bad-image | – | an undecodable custom picture (expected-fail: it should load with a placeholder, not hang) |
+| m2-bad-image | – | an undecodable custom picture (loads with a placeholder and says so, rather than hanging; KD33) |
 | m3-bad-steps | – | steps that point at missing tiles (expected-fail: timings should stay with their tiles) |
 | m4-wrong-app | – | rejected with the existing message |
 
