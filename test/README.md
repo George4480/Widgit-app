@@ -659,6 +659,7 @@ What is measured (`bench/bench.spec.ts`):
 | `heap-peak-1080p-export` | `long` | the highest used JS heap during the 1080p export, sampled every 200 ms |
 | `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
 | `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
+| `hash-songs`, `hash-songs-plain` | `long` | naming both songs by their contents (SHA-256, as the loader does): the median of 5 runs over bytes read once, summed over the two songs (about 31.7 MB), with the browser's own implementation and with the plain one a page that isn't secure has to use. Builds that don't name files by content have no such measure, so a comparison shows it as new. The board's time is recorded in the details, not compared (a synthetic board is a few kilobytes) |
 
 Deviations from the plan's list: the real-time path is measured on `basic` (a
 30 s song), not a 20 s clip, because a real-time export always records the

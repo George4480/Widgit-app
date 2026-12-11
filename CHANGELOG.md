@@ -177,6 +177,12 @@ app looks or exports changes, and the golden frames are untouched.
   the refusal of a file at each stage, with the open project left unchanged.
 - `test/unit/layers.test.ts` (8 tests): the layering check finds what it must
   and ignores words in comments and strings.
+- `npm run bench` times naming a project's songs by their contents (`hash-songs`
+  with the browser's own SHA-256, `hash-songs-plain` with the plain one a page that
+  is not secure uses; about 40 ms and 200 to 250 ms for the two 15 MB songs of `long` on
+  the bench machine). Builds from before files were named by content have no such
+  measure, so a comparison with them shows it as new; later builds are held to it
+  like any other. A test hook, `timeHashing`, exists for it (test builds only).
 - `npm run compat-check` (`scripts/compat-check.mjs`, `bench/compat-check.spec.ts`,
   `test/compat-refs.json`; not part of `npm test`): builds the two older builds
   listed (Release 0 and the build before 0.2.0) and checks that each opens all

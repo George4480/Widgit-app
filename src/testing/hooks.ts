@@ -9,7 +9,7 @@
 // only through the accessors below, never through window.__seesong directly, so
 // a later change to how state is held updates an accessor rather than the tests.
 
-import type { AssetStore } from '../assets';
+import { assetIdOf, type AssetStore, type HashOptions } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickVideoCodec, renderFast } from '../render';
 
@@ -254,6 +254,35 @@ export function installTestHooks(I: TestInternals) {
                 style.exportRes = previousRes;
                 I.endHiResRender();
             }
+        },
+
+        /**
+         * Milliseconds to name each file the project holds by its contents (SHA-256, as
+         * the loader does), with the browser's own implementation and with the plain one
+         * that a page that is not secure has to use: the median of `reps` runs over bytes
+         * read once. It reads and hashes; nothing the project holds changes.
+         */
+        async timeHashing(reps = 5): Promise<{ what: string; bytes: number; subtleMs: number; plainMs: number }[]> {
+            const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+            const held: [string, File | null][] = [
+                ['board', S.files.pdf], ['full-song', S.files.audioVocal], ['backing-song', S.files.audioBacking],
+            ];
+            const out: { what: string; bytes: number; subtleMs: number; plainMs: number }[] = [];
+            for (const [what, file] of held) {
+                if (!file) continue;
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                const time = async (opts: HashOptions): Promise<number> => {
+                    const runs: number[] = [];
+                    for (let i = 0; i < reps; i++) {
+                        const t0 = performance.now();
+                        await assetIdOf(bytes, opts);
+                        runs.push(performance.now() - t0);
+                    }
+                    return median(runs);
+                };
+                out.push({ what, bytes: bytes.length, subtleMs: await time({}), plainMs: await time({ subtle: null }) });
+            }
+            return out;
         },
 
         /** Length of a progressive video, as renderProgressiveVideo works it out. */
