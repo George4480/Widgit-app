@@ -545,7 +545,13 @@ loads, and that saving loses nothing.
   that is no board are each refused with the reason and nothing changes; that a
   page the app had grown downward takes its picture at the top of a white page; and
   that a song that is not the recording a project was timed against is said, not
-  refused, while the same recording under another name raises nothing.
+  refused, while the same recording under another name raises nothing. Together
+  they cover every cell of the delivery plan's A.2: a two-page PDF board and a board
+  of three pictures, each saved by 0.1.0 and by 0.2.0, with the board held when the
+  project is opened or put on it afterwards (and, for 0.1.0, accepted when it is
+  offered), give the video the project was built as. The video is read until it
+  settles on the built one, because the pictures are drawn after the board is taken
+  (a PDF page is rendered, an image decoded).
   A project saved before 0.2.0 names no board by content, so a file that only fits
   it (the same page count and page sizes, and the name as a hint) is offered with
   "Use this board for the pictures?" and used only on "Use it"; declining leaves

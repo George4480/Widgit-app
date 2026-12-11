@@ -246,6 +246,11 @@ app looks or exports changes, and the golden frames are untouched.
   offered a fitting board and uses it only when told to (KD36, twice), and once it
   is used its video is the built one again, where before it had grey cards; a
   different recording is said, the same one under another name is not.
+- `reopen.spec.ts` (every way a board comes back): the five cells of the matrix the
+  tests above leave out (a two-page PDF board saved by 0.1.0 and by 0.2.0, an image
+  board saved by 0.1.0 and by 0.2.0, each with the board put on the project after it
+  is opened, and the image board saved by 0.1.0 with the board held when it is
+  opened) each give the video the project was built as.
 - `reopen.spec.ts` (putting pictures back safely): a board matched for one project is
   not put on another opened while it was being matched; a recording started while
   the pictures were being drawn is not ended by them; an export started then keeps

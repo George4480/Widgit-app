@@ -379,6 +379,58 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Every way the board comes back gives the video the project was built with
+// ---------------------------------------------------------------------------
+
+// The matrix of the delivery plan's A.2: the two boards (a PDF of two pages and a board of three
+// pictures), each saved by the build before boards were named by content (0.1.0) and by this one
+// (0.2.0), with the board held when the project is opened or put on it afterwards. The cells the
+// tests above leave out are here; the video's frames must be the built project's in every one.
+// A project saved by 0.1.0 is told only the board's name, page count and page sizes, so it asks
+// before using a file; one saved by 0.2.0 names the board by its contents and does not.
+test.describe('@C12 every way a board comes back gives the video the project was built with', () => {
+    const BOARDS = {
+        'multipage-repeats': () => [copyOf('boards/two-page.pdf', 'two-page.pdf', PDF)],
+        'image-board': () => boardFiles('image-3page').map((file) => ({ from: file, name: path.basename(file), mimeType: 'image/png' })),
+    } as const;
+    const CELLS = [
+        { project: 'multipage-repeats', format: '0.2.0', how: 'added after' },
+        { project: 'multipage-repeats', format: '0.1.0', how: 'added after' },
+        { project: 'image-board', format: '0.2.0', how: 'added after' },
+        { project: 'image-board', format: '0.1.0', how: 'added after' },
+        { project: 'image-board', format: '0.1.0', how: 'held' },
+    ] as const;
+
+    for (const cell of CELLS) {
+        test(`${cell.project}, saved by ${cell.format}, the board ${cell.how === 'held' ? 'held when it is opened' : 'put on it afterwards'}`, async ({ page }) => {
+            await buildProject(page, cell.project);
+            const built = await frames(page);
+            const text = fs.readFileSync(path.join(ROOT, 'test/fixtures/formats', cell.format, `${cell.project}.json`), 'utf8');
+            const files = BOARDS[cell.project]();
+
+            await reopen(page, text, `${cell.project}.json`, cell.how === 'held' ? files : []);
+            const ask = confirmDialog(page);
+            if (cell.how === 'added after') {
+                await showView(page, 'result-view');
+                expect(await frames(page), 'without the board the video is not the built one').not.toEqual(built);
+                const dropped = files.map((f) => ({ path: f.from, name: f.name, mimeType: f.mimeType }));
+                expect(await dropFiles(page, '#result-view', dropped), 'the app takes the drop').toBe(true);
+            }
+            if (cell.format === '0.1.0') {
+                // Only a file that fits by name, page count and sizes is offered, and it is used only if the person says so.
+                await expect(ask.title).toHaveText('Use this board for the pictures?');
+                await ask.confirm.click();
+            }
+            await expect(ask.overlay, 'nothing more is asked').toHaveCount(0);
+            // The pictures are drawn after the board is taken (a PDF page is rendered, an image decoded), so
+            // the video is read until it settles on the built one: it must, and the last read says how it differs if not.
+            await expect.poll(async () => (await hook(page, 'getSources')).pages.every((p: unknown) => p !== null), { timeout: 15_000 }).toBe(true);
+            await expect.poll(() => framesOnResult(page), { timeout: 15_000, message: 'the video is as it was built' }).toEqual(built);
+        });
+    }
+});
+
+// ---------------------------------------------------------------------------
 // Putting pictures back does not disturb what else is going on
 // ---------------------------------------------------------------------------
 
