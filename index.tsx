@@ -8,6 +8,7 @@ import {
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { pi } from "./src/ui/pictograms";
+import { installOverlayLock } from "./src/ui/overlay-lock";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
     levelMaskMode, resolveMaskMode, clampWordBand,
@@ -354,6 +355,7 @@ function markPointerCapability() {
 
 function init() {
     markPointerCapability();
+    installOverlayLock();
     // Map DOM elements
     dom = {
         global: {

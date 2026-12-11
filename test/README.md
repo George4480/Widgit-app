@@ -119,7 +119,7 @@ browser.
 |---|---|---|
 | C01 | Karaoke and board modes | `characterisation/c01-modes.spec.ts` |
 | C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
-| C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
+| C03 | Video import: the full-board and the manual flow, from a video the app exported; and the page behind its overlays ("Analysing video…" and both pickers) standing still, by wheel, finger and key, on a phone-sized window | `characterisation/c03-video-import.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
 | C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
@@ -127,10 +127,10 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
-| C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
+| C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
 | C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, and every word is readable in dark mode and high contrast | `characterisation/c17-window-fit.spec.ts` |
