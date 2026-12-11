@@ -21,7 +21,9 @@
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="See Song — symbol karaoke maker">
     <meta name="twitter:description" content="Turn symbol songboards into audio-synced karaoke videos, right in your browser.">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+    <!-- Tab and home-screen icons: the logo's eyes-and-quavers mark. Vite hashes and serves both. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="./src/assets/brand/favicon-32.png">
+    <link rel="apple-touch-icon" href="./src/assets/brand/apple-touch-icon.png">
     <script>
         /* Apply saved theme before first paint to avoid a flash of the wrong theme. */
         (function () {
@@ -2011,17 +2013,14 @@
             -webkit-text-fill-color: currentColor;
         }
         .app-bar .header p { display: none; }
+        /* The logo's mark. It is a picture with a frame of its own, so nothing sits behind it,
+           and it is decorative: the title beside it names the app (below 1100 px the title is
+           dropped and the mark stands alone). */
         .brand-mark {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
+            flex: none;
             width: 40px;
             height: 40px;
-            border-radius: 12px;
-            background: var(--tile);
-            color: var(--primary-text);
-            border: 2px solid var(--tile-edge);
-            box-shadow: 2px 3px 0 var(--tile-edge);
         }
         .app-bar .progress-stepper { flex: 1 1 auto; }
         .global-control-bar {
@@ -2541,7 +2540,6 @@
         .rail-btn.is-active { background: var(--pt-lav); color: var(--pt-ink); border-color: transparent; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
         .rail-btn .rail-ico { display: flex; line-height: 0; font-size: 0; }
 
-        .brand-mark { background: var(--pt-lav); border: 0; box-shadow: var(--pt-shadow); color: var(--pt-ink); }
         .ctl-help { background: var(--pt-quiet); color: var(--pt-ink); }
         body.high-contrast #btn-toggle-high-contrast, body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
 
@@ -2970,7 +2968,7 @@
          so the work below gets the window. -->
     <header class="app-bar">
         <div class="header">
-            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M9 18V6.5l10-2V16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.9" fill="currentColor"/><circle cx="16.5" cy="16" r="2.9" fill="currentColor"/></svg></span>
+            <img class="brand-mark" src="./src/assets/brand/seesong-mark.png" alt="" width="40" height="40" decoding="async">
             <h1>See Song</h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>

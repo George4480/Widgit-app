@@ -134,6 +134,7 @@ browser.
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
 | C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, and every word is readable in dark mode and high contrast | `characterisation/c17-window-fit.spec.ts` |
+| C18 | The logo: the mark in the app bar (40 px, decorative, kept when the title is dropped below 1100 px, and standing out from the bar in light, dark and high contrast), the browser's tab and touch icons, and the logo file in `docs/brand` (transparent, "SeeSong" with no domain, centred under the mark) | `characterisation/c18-brand.spec.ts` |
 
 Characterisation tests never assert a defective outcome: a defect is left out of
 them and recorded as an expected failure instead (see "Known defects").

@@ -232,3 +232,63 @@ buttons.
 
 Renaming the rail captions (`Pan up`, `Pan down`, `Zoom out`, `Zoom in`) and the
 speed label changed no test: the tests find those buttons by id.
+
+## Unreleased — The logo
+
+The app now carries its logo, the eyes-and-quavers mark. The artwork is the
+owner's own, cut from a 2048 px JPEG: ".co.uk" is taken out of the picture,
+"SeeSong" is centred under the mark, and the off-white background is
+transparent. It changes no layout, project format, export or drawing code, and
+the golden frames are untouched.
+
+### Intentional changes
+
+- **The app bar's mark** is the logo's picture where the music-note glyph on a
+  lavender tile was. It is the same 40 × 40 px box, so nothing moves. The picture
+  has a frame of its own, so the tile behind it, and that tile's shadow, are
+  gone. It is decorative (empty `alt`): the title beside it names the app. Below
+  1100 px the title is dropped and the mark stands alone, as before.
+- **The browser tab's icon** is the mark (a 32 × 32 PNG) where it was the 🎵
+  emoji. A 180 × 180 touch icon is new, for a tablet's home screen: the mark on
+  the logo's own off-white. At a real 16 px the mark is a small coloured card;
+  the eyes and the note read from about 32 px.
+- **`docs/brand/seesong-logo.png`** is the whole logo as a transparent PNG: the
+  mark over "SeeSong", 1056 × 1360 px. The app does not use it; it is for slides
+  and print. The navy "See" cannot be seen on a dark background, so on a dark page
+  use the mark alone, or put the logo on a light card.
+
+### Not changed
+
+- **The app's name.** The logo's picture reads "SeeSong"; the title, the page
+  title, the README, the file names and the examples read "See Song" (two words).
+  "See Song" is also the `app` marker inside every saved project file, which the
+  loader checks, so a rename is more than wording. Which spelling is the name is
+  the owner's to settle.
+- **The app's name for screen readers below 1100 px.** The title is hidden with
+  `display: none` there, so on a tablet or phone the app bar gives a screen reader
+  no name for the app. That was so before (the old glyph was decorative too), and
+  the mark is decorative for the same reason. It is a gap to close separately.
+
+### New test
+
+- `@C18` (`characterisation/c18-brand.spec.ts`), seven cases:
+  - The mark is an image, decoded, square, at least twice the size it is shown
+    at, served from this site and with an empty `alt`; it is 40 × 40 px; and the
+    title still reads "See Song".
+  - At 1100 px the title shows. At 1099, 768 and 390 px it is hidden and the mark
+    stays at 40 × 40 px.
+  - In light, dark and high contrast, more than 45% of the mark's box differs from
+    the bar behind it (measured: 59%, 81% and 85%), so a mark that is missing,
+    hidden or the colour of the bar fails.
+  - The tab icon and the touch icon are the page's only icons, are served from
+    this site as PNGs, and are 32 × 32 and 180 × 180 px.
+  - The logo file is transparent at its corners and holds two bands, the mark and
+    the wordmark: the mark square, the wordmark seven letters (so no ".co.uk")
+    and narrower than the mark, centred under it to within 1.5 px.
+  - Each was checked by breaking what it guards: a missing image, an invisible
+    mark, the emoji icon back, a wordmark off-centre, one with the domain left in,
+    and one with an opaque background each fail the case meant to catch them.
+
+### Tests whose expectations changed
+
+None.
