@@ -4,11 +4,9 @@
 // defect and passes once the defect is fixed. The steps before each final
 // assertion are covered by normal tests in ../characterisation/c12-c16.
 
-import fs from 'node:fs';
 import { test, expect } from '../support/test';
 import { hook, openApp, undoInfo } from '../support/app';
-import { boardFiles, fixtureFile } from '../support/fixtures';
-import { settle } from '../migration/helpers';
+import { fixtureFile } from '../support/fixtures';
 import {
     SONG8_TIMINGS, UNTIMED4, confirmModal, finishOrder, freshProject, openOrder, settleSync, startRecording, stagesSwitch,
     syncAudio, syncState, tapTiles, timedProject, timings, untimedSync,
@@ -16,51 +14,11 @@ import {
 import {
     clickTile, deleteButton, dragCanvas, gradedBoard, startBoard, startKaraoke, tileCentre,
 } from '../characterisation/upload-define-helpers';
-import {
-    appReloaded, boardTileColours, defineTileColours, meanDifference, openSaved, redoButton, saveButton, spread,
-    stepButton, undoButton,
-} from '../characterisation/c12-16-helpers';
+import { appReloaded, openSaved, redoButton, saveButton, undoButton } from '../characterisation/c12-16-helpers';
 
 const SONG30 = 'audio/song30-full-44k.wav';
 
 // ---- Row 12: save and load ---------------------------------------------------
-
-test.fail('a project reopened with its board uploaded first shows the board\'s pictures', {
-    tag: ['@known-defect', '@KD36', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'A loaded project shows grey placeholder pages instead of the board, even with the board uploaded first: handleProjectLoadFile draws a grey placeholder for every page (index.tsx 7981-7999) and never reads the uploaded board, so every tile picture, the Order and nav thumbnails and the video show grey. Plan: known defect.',
-    },
-}, async ({ page }) => {
-    const board = await boardTileColours(page, 0);
-    expect(spread(board), 'tile 1 of the board has a picture').toBeGreaterThan(100);
-    await openSaved(page, 'basic');
-    await stepButton(page, 'define-symbols-view').click();
-    await settle(page);
-    await expect.poll(async () => meanDifference(await defineTileColours(page, 0), board), { timeout: 2_000 }).toBeLessThan(3);
-});
-
-test.fail('dropping the board on a reopened project\'s Define view brings its pictures back', {
-    tag: ['@known-defect', '@KD36', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The load message (index.tsx 8090) and the placeholder pages (7993-7994) say that dropping the board on the creator area restores the pictures, but only the Upload view\'s drop zone takes a drop (index.tsx 679), and that view cannot be reopened. A board dropped on the Define view is ignored. Plan: known defect.',
-    },
-}, async ({ page }) => {
-    const board = await boardTileColours(page, 0);
-    await openSaved(page, 'basic', { uploads: false });
-    await stepButton(page, 'define-symbols-view').click();
-    await settle(page);
-    // A file drop as the browser delivers it: dragenter, dragover, drop.
-    const pdf = fs.readFileSync(boardFiles('a4p-4x4')[0]).toString('base64');
-    const files = await page.evaluateHandle((b64) => {
-        const t = new DataTransfer();
-        t.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'a4p-4x4.pdf', { type: 'application/pdf' }));
-        return t;
-    }, pdf);
-    for (const type of ['dragenter', 'dragover', 'drop']) await page.locator('#define-canvas').dispatchEvent(type, { dataTransfer: files });
-    await expect.poll(async () => meanDifference(await defineTileColours(page, 0), board), { timeout: 5_000 }).toBeLessThan(3);
-});
 
 test.fail('Save is enabled as soon as a karaoke project has been created', {
     tag: ['@known-defect', '@KD01', '@C12'],
@@ -72,31 +30,6 @@ test.fail('Save is enabled as soon as a karaoke project has been created', {
     await freshProject(page);
     expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(16);
     await expect(saveButton(page)).toBeEnabled({ timeout: 2_000 });
-});
-
-test.describe('a project loaded without its song', () => {
-    // Pause rejects the play() that Play started on the empty player: an
-    // uncaught AbortError ("The play() request was interrupted by a call to pause()").
-    test.use({ allowPageErrors: true });
-
-    test.fail('Play and Pause on the Result view raise no error', {
-        tag: ['@known-defect', '@KD37', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'With no song uploaded before the load, Play (playPreview, index.tsx 6007) calls play() on a player with no source: the preview says it is playing but nothing moves, and Pause (pausePreview, 6013) then rejects that play() with an uncaught AbortError. Found in Release 0.',
-        },
-    }, async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (e) => errors.push(e.message));
-        await openSaved(page, 'micro', { uploads: false });
-        for (const id of ['#btn-play-preview', '#btn-pause-preview']) {
-            const button = page.locator(id);
-            if (await button.isEnabled()) await button.click();
-        }
-        // The rejection is reported from a later task; let one go by.
-        await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
-        expect(errors).toEqual([]);
-    });
 });
 
 // ---- Row 13: undo and redo ---------------------------------------------------

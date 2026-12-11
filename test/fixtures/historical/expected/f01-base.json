@@ -1,5 +1,6 @@
 {
   "_fixture": "252ddca (\"Widget Machine\"): per-page sequences (page 1 repeats tile 2, page 2 is empty), no globalSequence, no timings, a custom picture on page 1 tile 3. Keys added later load as today's defaults.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f01"},
   "getOrder": {
     "_note": "Known defect: see migration.spec.ts, 'f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it'. Not compared here: the order, the timings, getStages.steps and .tiles, and the saved globalSequence and timings."
@@ -43,10 +44,10 @@
   },
   "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
   "getCanon": {
-    "_note": "Recorded as it is: the file has no canonEntries, so the merge keeps the open page's value. The documented default is [2, 4, 6], but init() normalises it against an empty tile list to [1, 1, 1] (normalizeCanonEntries via syncStyleControls), and that is what loads.",
+    "_note": "The file has no canonEntries, so the documented default [2, 4, 6] applies. Before the project loader, the open page's value was kept instead, and on a new page that was [1, 1, 1] (init() clamps the defaults against an empty tile list). The Result view clamps the entries to the tiles again when it opens.",
     "enabled": false,
     "voices": 2,
-    "entries": [1,1,1],
+    "entries": [2,4,6],
     "phrasesEnabled": false,
     "starts": [0,0,0],
     "ends": [-1,-1,-1],
@@ -61,7 +62,7 @@
   "save": {
     "_about": "Saving the loaded file writes today's format.",
     "app": "See Song",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "currentView": "define-symbols-view",
     "round": {"start":-1,"end":-1},
     "gridConfig": {

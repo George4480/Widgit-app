@@ -1,0 +1,471 @@
+# See Song: delivery plan (amended)
+
+> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. Slice A is in progress.
+
+## Context
+
+Release 0 (tests, benchmarks, CI) is merged. Priorities since then have grown, and one fact changes the order of everything: **Rhythm and Notation are not features inside See Song. They are two areas beside it, and the website opens to a start menu of three equal choices: See Song, Rhythm, Notation.** This plan decides what is built when, so that nothing is built twice.
+
+`docs/plan.md` (shared models, Releases 1a to 6, acceptance tables) stays as the specification of the See Song engine. This version of the delivery plan keeps the earlier plan, its acceptance tables and the Release 0 infrastructure, and adds eight amendments (next section).
+
+What is wanted, in order:
+1. **Reopen, adapt and keep projects.** Cues and artwork come back, Finish stops discarding timings, and a finished project moves to another device and reopens without its original files.
+2. **Pictures that stay true.** A custom picture is fitted, never stretched, and drawn sharp. Whole characters from PDFs, not cropped ones. Originals are never degraded.
+3. **Safe editing.** Undo covers every edit, recorded timings survive editing, exports cannot be disturbed and recover from failure.
+4. **A start menu with three equal choices:** See Song (today's app, one selection away), Rhythm, Notation.
+5. **Rhythm:** syllable cards ta, ta-di, ta-di-mi, ta-ka-di-mi and a rest.
+6. **Notation:** solfege first, then letter names, then reading the staff.
+7. **Everything already approved still lands:** calm motion, timing and alignment, teaching marks, the teaching timeline, practice versions, speed, live mode, observation sheets.
+
+**What removes duplicate work.** A Rhythm or Notation set has two parts that are kept apart: a **semantic musical definition** (what the music is) and a **generated See Song project** (pictures, Full and Backing tracks, timings) that presents it. Both go through the same project and asset interfaces See Song itself uses; no workspace drives another's upload screen. The generated project is the presentation and interchange form. It never becomes the only record of the music's meaning, so a set can be regenerated, transposed, re-timed or drawn differently, and the later builders reuse the same generator. Because sets are ordinary projects, exports, word cards, observation sheets, practice versions and alignment work on them with no extra code.
+
+**Teachers' own printables keep working.** A printed character set already loads as a board in See Song today; slice B2 makes its characters whole instead of cropped. The built-in Rhythm and Notation sets use independently created artwork with documented provenance and licence (process rule 4). Published sets that belong to others are never shipped. Builders (slice H) let a teacher map tiles from their own board to the same roles.
+
+**Settled points.** The menu has three equal choices and no extra layer. Moving the app to its own address costs one helper default and five direct page loads in the tests, because every test enters through `openApp` (not "about 300 tests").
+
+## The eight amendments and where each lands
+
+| # | Amendment | Lands in |
+|---|---|---|
+| 1 | Project integrity and portability: canonical versioned model, transactional loading, explicit validation, migration, asset resolution; stable ids for assets, source tiles and sequence occurrences; content-based identification of PDFs, image boards and both audio tracks; legacy matching provisional and confirmed before use; self-contained package; `npm run compat-check`; canonical round-trip comparison | A, A+ |
+| 2 | Genuinely shared engine interfaces, not relocated functions | "Shared engine interfaces" (defined in A, consumed by C to E) |
+| 3 | Picture fidelity: originals preserved, only derivatives capped; recovering artwork outside the PDF page area is proven feasible first; rotated and offset pages in the fixtures; sharpness plus visual checks; original art may be SVG or raster with provenance and licence | B1, B2, process rule 4, D |
+| 4 | Safe editing before expansion | B3 (new) |
+| 5 | The approved desktop and mobile mock-up is the visual specification; whole card clickable and keyboard accessible; flag until both new areas work | C, F |
+| 6 | Independent workspaces on one generation engine; semantic musical definitions kept apart from generated projects | Interfaces, D, E, H |
+| 7 | Synthetic regression, golden frames, accessibility checks, benchmarks, migration fixtures and independent review kept; non-blocking Firefox/WebKit kept; real-device export gate before F; defect reassessment | S, F, "Unscheduled defects" |
+| 8 | Sequence 0, A, A+, S, B1, B2, B3, C, D, E, F, G, H; map of what moved forward from `docs/plan.md` | Map, Order, "Brought forward" |
+
+## Where things stand
+
+- `main` is f148897 (PR #39). Release 0 is on `main`.
+- Slice 0: open drafts #41 (logo), #42 (scroll lock) and #40 (drawers) are green and mergeable. Merge in that order; they conflict only in `CHANGELOG.md` and `test/README.md`, resolved by merging `main` into the later branch.
+- Eight expected-fail tests wait for A: KD13, KD32 to KD35, KD36 twice, KD53. KD52 (stretched pictures) waits for B2.
+- KD55 (a PDF's page area cuts the artwork) is recorded in A and implemented in B2 after its feasibility check.
+- KD54 (canon picker text contrast under WCAG AA) is recorded in #40.
+- Not verifiable from CI: Safari export (a gate before F) and the iPhone scroll lock from #42. Both need a real device.
+
+## The map
+
+```
+ SLICE  BUILT ONCE                                                       WHAT IS SEEN
+ ─────────────────────────────────────────────────────────────────────────────────────────────
+  0     merge #41 → #42 → #40 ──────────────────────────────────────▶   nothing new
+  │
+  A     canonical model · ids · hashes · asset store · transactional ─▶   reopened work has its pictures and
+  │     loader · page reader · compat-check · canonical comparison       cues; a bad file cannot corrupt the
+  │                                                                      open project; Finish keeps timings
+  A+    self-contained package over the same model ───────────────────▶   a finished project moves device
+  │                                                                      without its original files
+  S     export smoke in Firefox/WebKit (CI) + real-device protocol ───▶   nothing (runs beside A+)
+  │
+  B1    derivative cache over the asset store · image keys ───────────▶   nothing (frames identical)
+  │
+  B2    feasibility check → fit maths · sharp drawing · whole pages ──▶   pictures stay true and sharp
+  │
+  B3    undo · save · timings kept · export lock and recovery ────────▶   editing and exporting are safe
+  │
+  C     tokens · /seesong/ · start-menu shell (flag) ─────────────────▶   nothing (menu hidden behind a flag)
+  │
+  D     rhythm definitions · synth · artwork · set compiler ──────────▶   Rhythm sets (at /?menu)
+  │
+  E     pitch definitions · same compiler ────────────────────────────▶   Notation: solfege (at /?menu)
+  │
+  F     real-device export gate → flip the flag ──────────────────────▶   the start menu opens the website
+  │
+  G     remaining approved engine plan (docs/plan.md) ────────────────▶   calm motion · sheets · timing ·
+  │                                                                      marks · timeline · versions · speed
+  H     needs timeline (3a) and teaching marks (Release 2) ───────────▶   letters, staff, builders
+```
+
+**Lanes that can run in parallel** (safe because they share no files or formats, so there is no conflict and nothing is built twice):
+- **S beside A+.** CI configuration, one test and one document.
+- **Accessibility batch (KD11, KD54)** after slice 0: DOM and CSS only; before C moves the tokens.
+- **Art gate for D and E** (one character, one badge, one set list, as pictures only). No repository change until C's art kit and provenance check exist.
+- **Gate questions to the owner** (rhythm words, bell and solfege colours, the "Style" button) at any time.
+- **Not parallel:** anything that changes the save format (A, A+, B2's optional fields, D/E definitions) and anything that edits `index.html` styles (B2 dialog, C, #40 to #42).
+
+## Shared engine interfaces
+
+The extraction creates reusable layers, not a set of relocated functions. Rhythm and Notation call the same interfaces as See Song.
+
+| Layer | Home | Responsibility | Built in |
+|---|---|---|---|
+| 1 Serializable project definition | `src/project/model.ts`, `parse.ts`, `migrate.ts`, `serialize.ts`, `canonical.ts`, `ids.ts` | the canonical versioned model, ids, validation, migration, canonical form | A |
+| 2 Musical resource definitions | `src/music/` | semantic definitions, versioned and validated; occurrences refer to them by id | D (rhythm), E (pitch) |
+| 3 Asset registration and resolution | `src/assets/` | content-hash ids for PDFs, image boards, pictures and both audio tracks; an `AssetStore` that holds originals unaltered; provenance records | A |
+| 4 Runtime decoding | `src/runtime/`, `src/images/` | PDF page readers (with a box argument), image and audio decoders, the bounded derivative cache. Derivatives only; originals are never touched | A (readers), B1 (cache) |
+| 5 Project loading and application | `src/project/load.ts`, `package.ts` | parse, validate, migrate, resolve assets, build a candidate, commit through a `ProjectHost`; JSON and package readers and writers | A, A+ |
+| 6 Rendering and export | `src/render.ts`, `src/images/draw`; later `src/draw/`, `src/timeline/` | draw and encode from a project snapshot | exists; B2, G extend |
+| 7 Workspace controls | `index.tsx` (See Song), `src/hub/`, Rhythm and Notation pages | DOM only; each implements `ProjectHost` | exists; C to E add |
+
+Rules:
+1. Imports point downward. `scripts/check-repo.mjs` fails the build if `src/project/` or `src/assets/` name a browser global, if `src/runtime/` names `document` or `window`, or if any of them imports `index.tsx`, `src/ui/` or `src/testing/`.
+2. Every consumer (See Song, Rhythm, Notation, tests, builders) calls `loadProject(source, store, host)`. None clicks a file input, calls `handleFiles`, or reproduces the upload screen.
+3. The See Song host is a thin adapter between the canonical model and `appState` in `index.tsx`. Everything else in `index.tsx` stays where it is (no unrelated restructuring); a function moves only after a test pins its behaviour.
+4. Originals live in the asset store and are never altered. Anything resized, cropped or re-encoded is a derivative: rebuilt on demand, bounded by the memory budget, discarded under pressure.
+5. Musical meaning lives in layer 2. A project may reference a definition (`occurrence.music = {definition, event}`); it never replaces it.
+
+## Build once, reuse everywhere
+
+A block is built in the first PR that needs it, and no earlier. Later PRs only call it.
+
+| Block | Built in | Reused by | Avoids |
+|---|---|---|---|
+| Canonical model, ids, validation, `migrate`, `serialize` (`src/project/`) | A | file load, packages, built-in sets, tests' `loadProject`, every later format step (0.2.1 timing, 0.3.0 marks, 0.4.0 versions) | three loaders; timings kept by position |
+| Asset ids and `AssetStore` (`src/assets/`), SHA-256 | A | loader, package, derivative cache, sets, both audio tracks, Release 2 pictures, Release 4 second board, Release 1b track-swap detection | per-feature file handling |
+| PDF page reader with a `box` argument, source ids `pdf:<hash>:<page>:<box>` | A | reopening; B2 whole pages; Release 4 | a second PDF path |
+| Canonical comparison and `compat-check` | A | migration suite, packages, sets, every later format step | ad hoc round-trip asserts |
+| Package reader and writer (`src/project/package.ts`) | A+ | See Song Save and Open, sets, builders | per-area export code |
+| Derivative cache and image keys (`src/images/cache.ts`) | B1 | drawing, fit, undo memory, sets, Release 2 | per-feature image handling |
+| `renderTile`, `fitRect`, `drawPicture`, one fit dialog | B2 | the seven stretching draw sites; Release 2 "new picture"; Release 4 pairing; sets | seven stretch sites and two upload dialogs |
+| Undo coverage, export lock and recovery (`index.tsx`) | B3 | every workspace's exports | each area guarding exports itself |
+| Tokens and fonts (`src/ui/tokens.css`), `openApp` default, art kit and provenance check | C | app, hub, library pages; calm motion | two copies of about 150 lines of CSS |
+| `src/audio/synth` and `wav` (shared `.mjs` with `.d.mts`) | D | Rhythm, Notation, Release 1b timing clip, the fixture generator | three synthesisers |
+| `src/music/` definitions: rhythm in D, pitch in E | D, E | set compiler, builders, regeneration, transposition | music hidden inside generated projects |
+| Set compiler `src/teach/compile.ts` (definition → model + assets → `loadProject`) | D | Rhythm, Notation, the four-note warm-up, builders | rebuilding it for builders |
+| Staff engraver (pure SVG) | H | Notation staff sets, builders | |
+| Snapshot and timeline compiler (Release 3a) | G | practice versions, builders | |
+
+## Brought forward from `docs/plan.md`
+
+`docs/plan.md` stays the specification. These items now ship earlier, in the slice shown, and are not implemented again in their original release. Slice A's commit 1 adds a one-line pointer under each affected release.
+
+| Specification item | Now built in | Note |
+|---|---|---|
+| 1a commit 0: `src/project.ts` (`serialize`, `migrate`), `compat-check` | A | extended to the canonical model; `src/project.ts` becomes the directory `src/project/` |
+| 1a 0f: loading fixes (KD32, 34, 35, 53) | A | |
+| 1a 1: source registry, `renderPage` | A (asset store, page reader); B1 (derivative cache); B2 (`renderTile`) | split so each piece is built once |
+| 1a 2, 2f, 3, 3f: cache connected, releases, image keys, KD14 | B1 | |
+| 1a 4, 4f: pictures restored on reopen (KD36), undecodable picture (KD33) | A | |
+| 1a 5, 5f: sharper drawing, one tile size, fit (KD52) | B2 | |
+| 1a 6, 6f: calm motion, motion and contrast buttons (KD44 to 48) | G, first item | unchanged |
+| 1a 7, 7f, 7g: undo coverage, starting snapshot, save in board mode, bounds, recording safety (KD19 to 22, 38, 40 to 42) | B3 | |
+| 1a 7h: KD13 Finish keeps timings; KD39 undo restores the slider | KD13 in A; KD39 in B3 | split |
+| 1a 8, 8f: export lock, keys and focus (KD18, 50, 51) | B3 | the lock excludes edits; Release 3a's snapshot later isolates by construction |
+| 1a 9 to 12: jsPDF, sheets, default stages, changelog | G | unchanged |
+| Acceptance 1a.1 to 1a.3, 1a.5, 1a.6 | B1 (1a.3 completes in B2) | |
+| Acceptance 1a.4, 1a.17 | B2 | |
+| Acceptance 1a.7, 1a.10, 1a.15 | A | |
+| Acceptance 1a.9, 1a.11 | B3 | |
+| Acceptance 1a.8, 1a.12 to 1a.14, 1a.16 | G | |
+| Release 3a `createSnapshot` and the draw-path move | G | not built in B3 |
+| Release 1b alignment | G | uses the audio hashes recorded in A |
+| **New, not in `docs/plan.md`** | A+ package; recovery from failed or interrupted exports (B3); semantic musical definitions (D, E); provenance manifest (C); real-device export gate (F); KD55 feasibility check (B2) | |
+
+## Order, and why
+
+| Slice | Size | Why here |
+|---|---|---|
+| **0** Merge the interface PRs | S | Finished, independent of everything below, and they touch files later slices also touch. |
+| **A** Reopen, adapt and preserve | XL | Stated priority. Defines the model, ids, hashes, asset store, loader and page reader that A+, B1 to B3 and the new areas all use. Changes nothing visible except that work reopens correctly. Cut point after commit 6 if review needs a smaller PR. |
+| **A+** Complete portability | M | Needs A's model and store. Makes video reconstruction (KD03 to 05, 09) a legacy path. |
+| **S** Cross-browser export verification | S | CI plus a protocol; can run beside A+. |
+| **B1** Derivative cache, image keys | M | Invisible, proved by identical frames; before B2 so B2's visible changes review on their own. |
+| **B2** Pictures that stay true | L | Needs A (page reader), B1 (cache). The only slice that rewrites golden frames. Starts with a feasibility check. |
+| **B3** Safe editing, export isolation | L | Needs ids (A) so timings follow occurrences, the cache (B1) for undo memory, the fit (B2) for picture undo. Before C so resource creation in all three areas starts on a safe editor. |
+| **C** Start-menu shell | M | Before D so set tests are written against the final address once. Hidden behind a flag. |
+| **D** Rhythm | L | First new area. Builds the synth, definitions, art, set compiler. |
+| **E** Notation: solfege | M | Same compiler with pitch instead of duration. |
+| **F** Public launch | S | Flag flip, only after both areas have a first set and the real-device export gate passes. |
+| **G** Remaining approved plan | L (several PRs) | `docs/plan.md` minus what moved forward. |
+| **H** Letters, staff, builders | L | Needs the timeline compiler (3a) and teaching marks (Release 2). |
+
+## Slice details
+
+### 0. Merge the interface PRs
+#41 → #42 → #40; shared-file conflicts resolved by merging `main` into the later branch. No code change. Done when all three are merged and `main` is green.
+
+### A. Reopen, adapt and preserve projects (branch `ccr-091d37a2-7t2n1s-reopen`)
+
+You see: a reopened project shows its pictures and cues; a bad or old file never alters the open project; Finish keeps timings.
+
+**Design, decided once:**
+- **Canonical model** (`src/project/model.ts`): format version; `assets[]` (content-hash id, kind, size, original name as a hint only); `pages[]` (id, source {asset, page number, box}, size); `tiles[]` (stable id, page, rectangle, direction, optional picture asset); `sequence[]` of **occurrences** (stable id, tile id, removal level, timing {start, end, direction}); the round loop as occurrence ids; settings (style, grid, scaffold, latency, view, title, mode); optional `resources[]` for musical definitions (empty until D). **Timings and every later occurrence-specific mark live on the occurrence**, never in a parallel array, so no edit, repeat, reorder, save or migration can slide them onto another tile (the structural fix for KD34).
+- **Dual-write 0.2.0.** The saved file keeps every field the Release 0 build reads (`pages`, `globalSequence`, positional `timings`, `round`) as a projection and adds the canonical fields (ids, assets, hashes). Older builds still open it; a build that re-saves it drops the additions, and the next load assigns deterministic ids. The loader trusts the canonical fields when present and consistent, and falls back to the legacy fields otherwise.
+- **Identification by content.** SHA-256 of the original bytes for the board PDF, each board image (a board of images is identified by its ordered hashes), each custom picture and both audio tracks. `crypto.subtle`, with a small pure fallback for insecure contexts such as plain-http intranets.
+- **Legacy matching is provisional.** Files saved before 0.2.0 carry file names and page sizes only. A match by name, page count and page sizes is *offered, never applied*: the app names the file and asks whether to use it to restore the pictures. Declining changes nothing; accepting records the hash, so the next save is content-identified. A hash match applies without asking. A mismatch restores nothing, says why and changes nothing. Audio: the hashes of both tracks are recorded; a different recording from the one a project was timed against is reported, never silently accepted.
+- **Transactional loading** (`src/project/load.ts`): parse → validate (structure, references, ranges; the path of the first problems is reported) → migrate (pure) → resolve assets → build a candidate in memory → commit through the host in one step. Any failure before the commit leaves the open project, its undo history and its audio exactly as they were (KD32). Validation refuses only what today's loader throws on, hangs on or cannot show (no pages, a page with no list of tiles, a tile that is not an object) and sizes past the limits in `src/project/limits.ts`; a value it cannot use is repaired and reported, not refused. The few files that opened before and are refused now are listed in the changelog.
+- **Canonical round trip** (`canonical()`): sorted keys and assets, normalised numbers, and **volatile fields removed** (`date`, build and version stamps, package creation time, asset original names, any field listed in `VOLATILE`). The helper `expectRoundTrip(file)` asserts `canonical(save(load(x))) == canonical(migrate(x))` and idempotence `canonical(save(load(save(load(x))))) == canonical(save(load(x)))`. One definition of "the same project" for the migration suite, `compat-check`, packages and sets.
+- **`npm run compat-check`** (`scripts/compat-check.mjs`, `test/compat-refs.json`): for each ref listed (Release 0's merge commit now; each release's merge commit is appended after merge), build the ref in a temporary worktree outside the repository, serve its test build, and in Playwright load every committed 0.2.0 format file and the canonical sample projects. Passes when each loads with no uncaught page error and the "loaded successfully" message, and its title, tile count, sequence length and timings match, and what a re-save in the old build loses equals the documented list (printed). Exits non-zero and names the failing ref and file. It takes minutes, so it runs once per release (a CI job on PRs that change the format version) and on demand, not on every commit.
+
+**Commits** (every one green; fixes marked [fix]):
+1. docs: this plan as `docs/delivery-plan.md`; one-line pointers in `docs/plan.md`.
+2. `src/project/`: model, ids, canonical form, validation, `migrate` (0.1.0 → 0.2.0) and `serialize`. Pure and unit-tested against every committed format file and historical fixture. Nothing in the app calls it yet.
+3. `src/assets/`: hashing (with the fallback, checked against published test vectors), `AssetStore`, provenance record type. Unit tests.
+4. `src/runtime/pdf.ts`: side-effect-free page reader with a `box` argument (today's page area only in A) and the source-id scheme. `test/fixtures/generate.mjs` gains PDFs whose page area hides artwork, rotated pages (90, 180, 270), a non-zero page origin and a page area that does not start at the origin. The reader's output equals today's `processPdf` rendering pixel for pixel on all of them. KD55 is recorded as an expected-fail test.
+5. `loadProject` and the See Song host adapter in `index.tsx`: file load goes through the loader and save through `serialize`; every fixture gives today's result. Tile and occurrence ids are assigned and carried through every edit that moves them (Finish, reorder, repeat, delete, Define edits). An id-integrity test applies each edit and asserts every occurrence keeps its timing.
+6. [fix] Loading: missing keys take defaults (KD35); a bad file leaves everything untouched (KD32); steps that point at missing tiles are dropped with their own timings (KD34); an old file keeps its unordered pages (KD53).
+7. [fix] Pictures restored on reopen (KD36 twice). Format 0.2.0 is written. Hash match restores; old saves go through the confirmation; the wrong board is refused with the reason; a board added after loading works; placeholders only when there is no board. KD37 (Pause on the Result view without a song) is fixed here, because reopening without audio is now a normal state.
+8. [fix] An undecodable custom picture loads as a placeholder (KD33).
+9. [fix] Finish with an unchanged order keeps the timings and asks nothing (KD13).
+10. `compat-check`, `test/compat-refs.json`, canonical round trip in the migration suite; `CHANGELOG.md`; `test/README.md` rows (eight expected-fails become normal tests; KD37 row).
+
+Reuses: `saveProjectJson`, `handleProjectLoadFile`, `processPdf` (index.tsx); `detectTiles` (`src/detect.ts`); the 17 fixtures and committed formats; `buildProject`, `loadProject`, `exportFrameAt` (test hooks).
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| A.1 | Eight expected-fails now pass | KD13, 32, 33, 34, 35, 36 (twice), 53 green; no other expectation changes; golden frames identical | CI, `GOLDEN_EXACT=1` |
+| A.2 | Reopening gives the same pictures | `multipage-repeats` and `image-board`, from a 0.1.0 and a 0.2.0 save, board first or added after: export frames identical to the built project | browser test |
+| A.3 | Identification by content | board PDF, board images and both audio tracks match by SHA-256; the same bytes under another name match; one changed byte does not; a wrong board or track is refused with the reason and nothing changes | unit and browser tests |
+| A.4 | Legacy matching is provisional | an old save reassociates nothing until the confirmation is accepted; declining leaves the project exactly as loaded; accepting restores the pictures and records the hash | browser test |
+| A.5 | Loading is transactional | for the 4 malformed files and 12 injected faults (missing section, dangling reference, undecodable picture, truncated JSON and others), the open project's canonical form, undo history and audio are identical before and after | unit and browser tests |
+| A.6 | Occurrences keep their data | after each edit type (delete, insert, repeat, Define edits, undo, redo, save, open), every step that remains keeps its own recorded time, and the time follows the step; reordering moves the step and its mark and leaves the times where they are (a recording is a timeline of moments); Finish with the order unchanged keeps every time and asks nothing, and otherwise asks before it discards any | browser test |
+| A.7 | Every old file still loads | 13 historical fixtures, 4 malformed files and the committed 0.1.0 formats behave as recorded; the canonical round trip holds | migration suite |
+| A.8 | Canonical comparison ignores only volatile fields | changing a volatile field leaves `canonical()` unchanged; changing any other field changes it (mutation test over every field) | unit test |
+| A.9 | Embedded pictures unaffected | the four-note warm-up reopens with all four cue cards | browser test |
+| A.10 | No leaks | the page reader changes no app state; a project change destroys its PDF | unit and browser tests |
+| A.11 | Older builds open new files | every 0.2.0 format file loads in the Release 0 build; the loss on re-save equals the documented list | `compat-check` |
+| A.12 | Layering holds | `src/project/` and `src/assets/` name no browser global, `src/runtime/` names no `document` or `window`, and none imports `index.tsx`, `src/ui/` or `src/testing/` | `check-repo`, `layers.test.ts` |
+| A.13 | Nothing slower | `npm run bench -- --compare main` fails no measure; hashing cost is recorded on the first run and guarded at +20% | bench |
+
+### A+. Complete project portability (branch `…-package`)
+
+You see: Save has two forms. **Save project** stays the lightweight JSON (what exists today, plus ids and hashes; it states which assets it does not contain). **Save package** writes one self-contained `.seesong` file. Open accepts either, recognised by content, not by extension.
+
+Package (a ZIP written with the existing JSZip dependency):
+- `manifest.json`: package version, app and format versions, and every entry's path, size, SHA-256 and kind.
+- `project.json`: the canonical project, assets referenced by hash.
+- `assets/<hash>`: original board PDF or images, custom pictures, Full and Backing audio, exactly as imported (no re-encoding, no downscaling; media stored uncompressed).
+- `definitions/` and `teaching/`: musical definitions and teaching metadata when a project has them (empty until D, E and Release 2). Entries this build does not understand are kept and written back.
+- Loading is transactional like JSON loading: every entry's hash is verified, paths are validated (no absolute paths, no `..`, no duplicates) and sizes are capped by documented limits before anything is applied.
+
+Commits:
+1. `docs/project-format.md`: JSON format, package layout, canonical comparison, volatile fields, limits. Written and reviewed first.
+2. `src/project/package.ts` (`writePackage`, `readPackage`) with manifest verification and limits. Unit tests: round trip, altered entry, missing entry, duplicate entry, traversal path, oversize declaration, unknown extra entry.
+3. See Song host: Save package, open by content, progress for large packages, messages.
+4. The governing test: build `multipage-repeats`, `image-board` and the warm-up; export Full and Backing; save a package; in a fresh browser context with no access to the original files, open only the package; export again.
+5. `CHANGELOG.md`, README, `test/README.md`.
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| A+.1 | **Portable** (governing criterion) | a package opened in a fresh context without the original files reproduces the same output: export frames pixel-identical and PCM hash identical to the original export, on the same build and browser | browser test |
+| A+.2 | No degradation | extracted originals are byte-identical (SHA-256) to what was imported; no stored asset is resized or re-encoded; package → load → package is canonical-equal with byte-identical asset entries | unit and browser tests |
+| A+.3 | Integrity | any altered, missing, duplicate, oversize or unsafe-path entry refuses the whole load, changes nothing and names the entry | unit and browser tests |
+| A+.4 | JSON unchanged for those who keep it | the JSON save of every fixture is the same as A's, and states the assets it does not contain | browser test |
+| A+.5 | Limits are explicit | documented caps; one byte over is refused with a message, at the cap succeeds; time and peak memory to save and open the largest synthetic project are recorded and guarded at +20% | unit test, bench |
+| A+.6 | Open by content | a package renamed `.json` opens; a JSON renamed `.seesong` opens; garbage is refused with a message | browser test |
+| A+.7 | Older builds | a Release 0 build offered a package shows its normal "not a project file" message and its state is unchanged | `compat-check` |
+| A+.8 | Reserved slots | a package with synthetic `definitions/` and `teaching/` entries round-trips them unchanged | unit test |
+
+Exported video bytes differ between browsers (encoders differ); portability is therefore judged on byte-identical assets and, on the same build and browser, identical decoded frames and PCM.
+
+### S. Cross-browser export verification (branch `…-smoke`, small)
+1. One `@smoke` test exports the 8-second `micro` project in the existing non-blocking Firefox and WebKit job: a download happens, duration is within one frame, the first and last frames are not blank, the audio track is present. It reports; it never blocks.
+2. `docs/verification/export-devices.md`: the real-device protocol and result table. Material: the committed four-note warm-up (WAV and JSON, or its package once A+ exists). Steps per device: add the WAV, load the JSON, export 720p Full Video and Backing Video, play each in an external player. Pass: finishes to the end, downloads, plays externally, duration about 10 s (±0.2 s), sound and cue pictures line up (each cue changes with its note, ±1 frame), file name correct. Minimum matrix: Safari on macOS, Safari on iPhone or iPad, Chrome on Android, Chrome or Edge on Windows, Firefox. One row per device: device, OS, browser and version, date, result, notes.
+
+Acceptance: S.1 the smoke test runs and uploads its result on PRs; S.2 the protocol and matrix exist; S.3 the matrix is the gate checklist for F.
+
+### B1. Derivative cache over the asset store (branch `…-pictures-cache`)
+
+You see: nothing. Commits (from Release 1a commits 2, 2f, 3, 3f). The asset store from A is the only registry; B1 adds the bounded cache of decoded and resized derivatives keyed by (asset id, box, size step).
+1. Bitmap cache (`src/images/cache.ts`), unit-tested; `prepare`, `pin` and `getSync` used by the preview and exports at today's resolution; strips use object URLs.
+2. [fix] Video-import frames and object URLs are released once a project is created from them.
+3. Image keys replace data URLs in flat symbols and undo history.
+4. [fix] A replaced picture reaches the video, the Order thumbnail and the mask colours; moved or resized tiles get fresh thumbnails (KD14 and relatives).
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| B1.1 | Nothing visible changes | golden frames identical, except projects whose picture is replaced after ordering (commit 4) | `GOLDEN_EXACT=1` |
+| B1.2 | The cache is bounded | bytes ≤ budget after every step of 10,000 seeded requests; evicted bitmaps closed (plan 1a.1) | unit test |
+| B1.3 | No duplicate decoding | `long`: 40 tile sources, one page source per page, at most one raster per source and size step per export (1a.2) | browser test |
+| B1.4 | Memory is released | pinned count returns after an export; no entry remains for an old project (1a.5) | browser test |
+| B1.5 | Undo is small | 50 snapshots of `long` ≤ 5 MB (Release 0 measured 27 MB) (1a.6) | browser test |
+| B1.6 | Originals are never altered | over 10,000 seeded cache operations, evictions, exports and undo steps, every asset's bytes in the store still hash to their import value; any derivative rebuilt from its original gives the same pixels | property test |
+
+### B2. Pictures that stay true (branch `…-pictures-true`)
+
+You see: a custom picture is fitted and never morphed; it is sharp at 1080p; whole PDF characters.
+
+Commits:
+0. **Feasibility check (no app change).** With pdf.js 3.11 and A's fixtures (page area inside the media box; rotations 0, 90, 180, 270; non-zero page origin; page area with its own offset), show that a viewport built from the whole media box (a) renders the complete artwork and (b) reproduces today's rendering exactly in the page-area region: the page-area render equals the matching sub-rectangle of the whole-page render at the same scale (coordinate preservation; exact on the synthetic fixtures, ≤ 1 px on the real-engine check). Result goes in the PR. **Go/no-go:** if any rotation or offset case disagrees, commit 5 is limited to the cases that pass, and the dialog says so; if none pass, commit 5 is dropped and the limitation is documented. Nothing else in B2 depends on the outcome.
+1. `src/images/fit.ts`: `fitRect` (fit or fill, zoom, pan, aspect always kept) and one `drawPicture` helper. Unit tests.
+2. [visual] Sharper drawing: `renderTile`, size steps, high-quality smoothing (1a commit 5). Goldens updated here.
+3. [visual] One tile size set by the layout; custom pictures fitted, not stretched, at all seven draw sites: board PDF, ZIP images, Define canvas, Order thumbnail, step thumbnail, flat symbol, sheet mode (1a commit 5f; KD52). Goldens updated here.
+4. Fit dialog for "Add your own image as a tile" and "replace picture" (`handleSymbolUpload`): live preview in the tile's shape, Fit or Fill, zoom, drag or arrow keys, Reset, Cancel. **The original is kept exactly as imported** (the asset store holds the uploaded bytes; nothing is downscaled or re-encoded). Only derivatives are stepped and capped, by the memory budget. `customFit` is saved as an optional field; one undo step. JSON saves keep today's embedded picture data; packages carry the originals.
+5. [fix] Whole PDF pages (KD55), subject to commit 0: at upload, if a file's page area hides artwork, show both previews and ask. The choice is saved as `pageBox`; older saves keep the file's page area.
+6. `CHANGELOG.md`, `test/README.md`; KD52 and KD55 become normal tests.
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| B2.1 | Pictures keep their shape | every custom picture's drawn width:height within 1% of its own, at all seven draw sites, in all modes | browser test (1a.17) |
+| B2.2 | Pictures are sharper (quantitative) | Laplacian variance in the active tile at 1080p ≥ 1.5× the Release 0 golden (1a.4) | browser test |
+| B2.3 | Resolution matches use | each PDF tile drawn comes from a source ≥ 95% of its drawn size, nothing downsized at the default budget (1a.3) | instrumented export |
+| B2.4 | One tile size | same-role cards equal (±1 px) in every mode; round and canon lanes as in 1a.17 | browser test |
+| B2.5 | The fit dialog works | keyboard only; Cancel changes nothing; Undo and Redo restore; the fit survives save → load → package; accessibility-tree snapshot | browser test |
+| B2.6 | Whole pages | on the fixtures: old saves and "file's page area" keep today's tiles; "whole page" shows the artwork outside the page area, for every case commit 0 passed (rotations, offsets) | browser test |
+| B2.7 | Older files and builds | every earlier fixture loads; `compat-check` passes | migration suite |
+| B2.8 | Visual fidelity (supplements B2.2) | six synthetic pictures (wide, tall, fine detail, transparent PNG, EXIF-rotated JPEG, 6000×4000) at 720p and 1080p, Fit and Fill: the drawn tile matches an independently computed high-quality reference (mean absolute error and SSIM thresholds calibrated on the first run, then frozen); a contact sheet of every case is reviewed by a person before the PR is marked ready | browser test, review |
+| B2.9 | Originals preserved | after fits, re-fits and exports, the stored bytes of a 6000×4000 picture are identical to the upload; derivatives respect the memory budget | browser test |
+
+### B3. Safe editing and export isolation (branch `…-safe-editing`)
+
+You see: every edit can be undone, saving is available as soon as a board exists, recorded timings survive editing, and an export cannot be disturbed or left half-finished. Brought forward from Release 1a commits 7 to 8f; recovery from failed or interrupted exports is new scope.
+
+Commits:
+1. [fix] Undo covers every edit (1a commit 7): starting snapshot; a snapshot after each recording, Finish, nudge or drag (on release), clear, round or canon pick, style change, custom picture, Define-view delete, clear, move, resize and direction edit; each slider on release (the word band takes one snapshot per drag); Undo and Redo unavailable while recording (KD38, 40, 41, 42). Save enabled in board mode once the board exists; board-mode 0.2.0 format files written. Snapshots hold ids and image keys, so they are small.
+2. [fix] Nudges and drags stop at the tile's own end and cannot move a start before the previous start (KD21, KD22).
+3. [fix] Recording: a press after a finished recording no longer clears the timings without a way back; the record button says RE-RECORD whenever timings exist (KD19, KD20).
+4. [fix] Undo and Redo move the sensitivity slider with the tiles they restore (KD39).
+5. [fix] Export lock (1a commit 8): the page behind the progress overlay is inert; shortcuts, style controls and export buttons are ignored; a second export cannot start; the stage tag is fixed in the file name at the start.
+6. [fix] Keys and focus (1a commit 8f): Enter and Space in the Sync view go to the focused control (KD18); Ctrl+Z and Ctrl+Y work while a slider has focus (KD50); the sync-issues warning takes focus and closes on Escape (KD51).
+7. **Recovery from failed or interrupted exports (new).** One `runExport` wrapper owns the lock. On any failure or interruption (encoder error, unsupported configuration, decode error, cancel, long page-hidden interval during real-time capture, storage or download failure) it stops encoders, discards partial output (no partial file is offered), releases pins and object URLs, clears the lock and overlay, restores focus to the export button, and states what happened and what to try. Project state is untouched and a retry works.
+8. [fix] Sequence and Define defects where this code is touched: KD10 (re-detecting leaves stale selections), KD15 (Auto order moves the round loop past the end), KD16 (Clear page keeps a loop whose steps it removed). Round boundaries are occurrence ids from A, so these become clamp-or-clear rules.
+9. `CHANGELOG.md`, `test/README.md`; the expected-fail tests above become normal tests.
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| B3.1 | Undo is safe | after recording a full sync, one undo restores the timings from before and changes nothing else; the first edit after creating a project can be undone; every edit type in the checklist can be undone and redone; one word-band drag adds one snapshot; undo and redo after replacing a custom picture show the right picture (1a.9) | browser test |
+| B3.2 | Save is available | Save enabled in board mode once a board exists; the saved file reloads to the same board mode | browser test |
+| B3.3 | Recorded timings are preserved | no edit discards recorded timings without an undo path or a confirmation: bounds hold (KD21, 22), a press after recording does not clear (KD19), RE-RECORD label (KD20); A.6 re-run with undo and redo | browser test |
+| B3.4 | Exports cannot be disturbed | pressing Ctrl+Z, Ctrl+Y, Enter and Space during an export leaves its frames and file name unchanged and starts no second export (1a.11) | browser test, real key presses |
+| B3.5 | Failed exports recover | with injected faults (encoder throws at frame 10; unsupported configuration; audio decode error; download blocked; cancel at 50%; page hidden during real-time capture; storage error): no partial file offered, lock and pins released, overlay gone, focus restored, project canonical form unchanged, and a second export then succeeds and passes the export checks | browser test |
+| B3.6 | Exports are serial | a second export starts only after the first finished or failed; button states are correct throughout | browser test |
+| B3.7 | Keys and focus | KD18, KD50, KD51 tests pass | browser tests |
+| B3.8 | Sequence defects | KD10, KD15, KD16 tests pass | browser tests |
+| B3.9 | Accessible | new or changed messages and the overlay are announced (`role` alert or status), focus is managed; accessibility-tree snapshot | browser test |
+| B3.10 | Nothing else changes | goldens identical; `compat-check` passes (no format change) | CI |
+
+### C. Start-menu shell (branch `…-hub`)
+
+You see: nothing, until F. The approved desktop and mobile mock-up is the visual specification.
+
+Commits:
+0. `docs/design/start-menu/`: the approved mock (desktop 1280×720 and phone 390×800 in one image, no metadata chunks) and the responsive reference page that renders it (three columns above 700 px, stacked rows below; lavender tile cards, title and short descriptor beneath, the heading "What would you like to do?").
+1. Tokens and fonts move from `index.html` (about lines 1022 to 1167) to `src/ui/tokens.css`. The app looks identical.
+2. The app moves to `seesong/index.html` (Vite multi-page build). Relative asset references become root-absolute. `openApp`'s default path and the five direct page loads change (`build.spec.ts`, `environment.spec.ts` ×3, `smoke.spec.ts`). `scripts/check-repo.mjs` reads the pictogram sprite from the new file. README and the warm-up guide link to `/seesong/`.
+3. The hub at `/` (`index.html`, `src/hub/`): three equally prominent areas, each **one link** wrapping illustration, title and description, so the whole card is clickable and keyboard accessible (Tab lands once per card, Enter activates, visible focus on the card, no nested interactive elements). No Teaching Tools layer, dashboard or intermediate navigation. See Song is one selection away and keeps its existing upload workflow. The art kit (`src/art/kit.ts`) draws the Rhythm and Notation icons in the logo's outline-and-halo style with the four-colour identity; `src/art/PROVENANCE.json` and its `check-repo` check start here (process rule 4). Light, dark, contrast and reduced motion; `#rhythm` and `#notation` library shells. **Flag:** `/` redirects to `/seesong/` (keeping `?` and `#`) unless the address has `?menu`.
+4. A small "Menu" link in the app's header (screenshot first).
+5. `check-repo`: no `page.goto(` outside `test/e2e/support/`. `CHANGELOG.md`.
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| C.1 | Teachers see no change | `/` lands in the app, keeping `?` and `#`; `/seesong/` is the app; `/?menu` shows the hub | browser test |
+| C.2 | Nothing else changes | whole existing suite green with only the helper default and five page loads changed; golden frames identical; app screenshots identical before and after the token move | CI |
+| C.3 | Both pages ship, no test code | production `dist` holds both pages; no `__seesongTest` in either | build test |
+| C.4 | Whole card, keyboard, accessible | clicks on a card's illustration, title, description and padding all navigate; one Tab stop per card in logical order; Enter activates; visible focus; targets ≥ 44 px; three links named See Song, Rhythm, Notation; text contrast ≥ 4.5:1 in light, dark and forced colours; no hover animation under reduced motion; no sideways scroll at 320 px | accessibility-tree snapshot, keyboard and pointer tests |
+| C.5 | The hub is light | no app code loaded; hub JavaScript under 30 KB | build-output check |
+| C.6 | Links and docs | README, the warm-up guide and `og:url` point at the right page | grep check |
+| C.7 | Real hosting behaves | on the PR's Vercel preview `/seesong`, `/seesong/` and `/?menu` all resolve; `trailingSlash` in a `vercel.json` only if `/seesong` does not | manual check on the preview |
+| C.8 | Matches the approved design | hub screenshots at 1280×720 and 390×800 (light) differ from the committed reference render by no more than a threshold calibrated on the first run, then frozen | browser test |
+| C.9 | Provenance enforced | every image under `src/` and `docs/brand/` has a provenance record whose hash matches; a file without one fails the check | `check-repo` |
+
+### D. Rhythm (branch `…-rhythm`)
+
+You see (at `/?menu`): the Rhythm area, a library of sets, each opening in the See Song player.
+
+**Gate first (commit 0):** one rhythm character and one note badge in the final style, plus a one-table set list, go to the owner as pictures only. No more art until approved.
+
+Commits:
+1. `src/audio/synth` and `wav`: click, clap, bell; WAV encoder. Plain `.mjs` modules with `.d.mts` typings (the pattern `scripts/lib/` uses), shared by Node scripts and the browser bundle. The fixture generator's `writeWav` moves here; no second copy.
+2. `src/music/rhythm.ts`: the **semantic rhythm definition** with stable event ids: tempo, metre, subdivisions (1, 2, 3 or 4 even sounds a beat; three is the triplet), durations from a sixteenth to a whole note, rests, ties, dotted values, accents, phrase structure; validation and a version number. A rest or a tied-on note keeps the syllable it would have had, shown in brackets, because the rhythm syllables teachers use name what is silent as well as what sounds. Unit tests.
+3. `src/teach/compile.ts`: `compile(definition)` returns the presentation project (canonical model, occurrences carrying `music: {definition, event}`) and its assets (Full and Backing WAV, tile pictures), registered through `AssetStore`. Regenerating with another tempo keeps occurrence ids, so marks and timings stay attached. Unit tests.
+4. The five rhythm characters (Beet, Cherry, Pineapple, Avocado, Shh) and the rest card: independently created SVG or raster artwork, each with a provenance record (process rule 4).
+5. `openSet(id)`: `loadProject(compile(definition), store, seeSongHost)`. It never touches a file input or `handleFiles`. `/seesong/?set=<id>` opens it, then removes `?set` from the address (otherwise Start over would reopen the set). The header's Back goes to `/#rhythm`. The teach code loads only when `?set` is present.
+6. Rhythm library page (cards from `src/teach/catalogue.ts`) and first sets (proposed: Meet the rhythm words; Echo patterns 1; Echo patterns 2). Full track = beat plus claps; Backing = beat only, so the class echoes over the Backing export.
+7. Golden frames and recorded PCM hashes per set; docs.
+
+| # | Criterion | Threshold | Checked by |
+|---|---|---|---|
+| D.1 | Timing is exact | onsets at k·beat/n within 1 sample for n = 1 to 4 (n = 3 is the triplet) at 60 to 100 bpm; dotted values, ties and rests last their exact lengths (a rest makes no sound but keeps its step); steps contiguous | unit test |
+| D.2 | Sets open fast and clean | each opens to the Result view in ≤ 2 s on the bench machine; no console error; same-origin requests only; `?set` gone from the address | browser test |
+| D.3 | Sets are ordinary projects | save → load → save canonical-equal; package round trip includes the definition; `migrate` accepts the generated JSON; Full and Backing exports pass the export checks (length ±1 frame, audio within 1 frame, first and last frames not blank) | browser test |
+| D.4 | The two tracks agree | Backing holds only the beat; Full is Backing plus claps; lag 0 ± 1 sample | unit test |
+| D.5 | One tile size | every card equal (±1 px) in all six modes; art fitted, not stretched | browser test |
+| D.6 | Provenance | every image under `src/` has a provenance record (creator, date, method, licence, hash); nothing derived from third-party printable sets; privacy grep clean | `check-repo`, grep |
+| D.7 | Accessible | library page labelled and keyboard-operable; each card has a name | accessibility snapshot, keyboard test |
+| D.8 | Nothing bigger for See Song | the app's initial JavaScript grows ≤ 1 KB (teach code is lazy) | build-output check |
+| D.9 | Meaning is kept | regenerating a set from its saved definition reproduces the same canonical project; changing the tempo changes timings and audio only, and occurrence ids and marks are unchanged; transposing or re-drawing needs no change to the definition's rhythm | unit test |
+| D.10 | Shared interfaces only | set-opening code references no file input, upload DOM or `handleFiles`; `src/music/` and `src/teach/compile.ts` use no DOM | `check-repo` |
+
+### E. Notation: solfege (branch `…-notation`)
+
+**Gate first:** the colour scheme and hand signs the class's bells use, before art.
+1. `src/music/notation.ts`: the **semantic notation definition**: pitch, scale degree, tonic, key, octave, duration, accidentals, with stable event ids. Movable do in C major is the first implementation, not a restriction: tonic and key are data. Bell-tone synthesis (equal temperament, do = C4 = 261.63 Hz).
+2. Eight badges (colour, hand sign, syllable) from the art kit, each with a provenance record. Letter names are a second label layer on the same picture, not a second art set.
+3. Notation library page and sets (Meet the notes; Up and down; Echo three notes).
+4. The four-note warm-up becomes the first set the compiler builds, keeping its README and video. Tests and docs.
+
+Acceptance: D.2 to D.10 again, plus pitch accurate (FFT peak within ±0.5% of equal-tempered), transposing a definition to another tonic changes pitches and tones but not scale degrees, durations or occurrence ids; one badge gives syllable-only, letters-only and both; the compiler's warm-up matches the shipped one (same notes, 8 steps, same timings).
+
+### F. Public launch (branch `…-menu-live`)
+**Gate:** the real-device matrix from S has passed for every minimum row (or each exception is documented and accepted), covering successful rendering, download, external playback, duration and audiovisual sync, **including Safari**. Then flip the flag; README and guides read correctly; a smoke test walks hub → See Song → back; the Firefox/WebKit job includes the hub. Acceptance: `/` shows the menu, each area opens in one selection, the See Song card reaches the Upload view, old bookmarks land on the menu, the gate checklist is complete.
+
+## After the new doors
+
+**G. The approved engine plan (`docs/plan.md`), in this order**
+1. Calm motion (1a 6, 6f), built on the shared tokens and one toggle path. First, because it carries four accessibility defects (KD44 to 48). Includes KD54 if the accessibility batch has not already fixed it.
+2. Sheets and cards (1a 9 to 12): jsPDF upgrade, observation sheets, word cards, default stages.
+3. Release 1b (timing and alignment). Its timing clip uses `src/audio/synth`; its track checks use the audio hashes from A.
+4. Release 2 (teaching marks, visual supports). New-picture upload reuses the fit dialog and the asset store.
+5. Release 3a (snapshot, timeline), 3b (practice versions), 4 (speed, second board), 5 (live), 6 (ostinato).
+
+**H. Needs 3a and Release 2.** Notation letters and staff (a pure staff engraver; the existing stages carry the teaching: staff and names, staff only, blank). Make-your-own builders for Rhythm and Notation: specialist interfaces that edit the musical definitions and compile through the same compiler and timeline, with no duplicated project management, timing, rendering or export. Teachers can already use their own printed sets through Upload today; builders let them map tiles to roles.
+
+## Unscheduled defects: reassessment
+
+Rubric: data loss, corruption, export failure, accessibility impact, interference with resource preparation. Rule: fix where a slice already touches the same code and the fix is small; schedule alone only when the rubric demands it; leave the rest recorded.
+
+| Defect | Rubric hit | Decision |
+|---|---|---|
+| KD10 re-detect leaves stale selections, next press throws | interferes with preparation, uncaught error | B3 (Define code touched) |
+| KD15, KD16 round loop left past the end or on removed steps | corrupts round state | B3 (ids make it a clamp-or-clear rule) |
+| KD37 Pause without a song throws | breaks the state reopening creates | A |
+| KD11 zoom does not enlarge the board at desktop widths | accessibility, interferes with preparation | accessibility batch after slice 0 |
+| KD54 canon picker text under 4.5:1 | accessibility | accessibility batch after slice 0 |
+| KD38 to 42, KD18 to 22, KD50, KD51 | data loss, accessibility | already scheduled: B3 |
+| KD44 to 48 | accessibility | already scheduled: G, first |
+| KD14, KD36, KD33 to 35, KD52, KD53, KD55 | corruption, quality | already scheduled: A, B1, B2 |
+| KD03, 04, 05, 09 (video import and reconstruct accuracy) | data loss on a secondary path | leave; the package (A+) is the lossless route; revisit if video import is used in classrooms |
+| KD06, KD08, KD17 | cosmetic or a control without effect; no data, export or accessibility consequence | leave recorded |
+| KD12, KD43 | fixed pending release | none |
+
+## Critical files and what to reuse
+
+- **`index.tsx`** (by function, not line): `saveProjectJson`, `handleProjectLoadFile`, `processPdf`, `handleFiles`, `handleSymbolUpload`, `computeGridSlot`, `buildFlatSymbolFor`, `getBase64Image`, the Finish click handler with `flatMatchesSequence`, the theme toggle (stores `wm-theme`).
+- **`index.html`**: the token and `@font-face` block, the relative asset references, the module script tag. The same file becomes `seesong/index.html` in C; a new `index.html` becomes the hub.
+- **Existing `src/`:** `detect.ts`, `render.ts`, `scaffold.ts`, `types.ts`, `ui/pictograms.ts`, `testing/hooks.ts`.
+- **Build and test plumbing:** `vite.config.ts`, `playwright.config.ts`, `test/e2e/support/app.ts` (`openApp`), `scripts/check-repo.mjs`, `scripts/lib/` (the `.mjs` plus `.d.mts` pattern), `.github/workflows/ci.yml` (the non-blocking Firefox/WebKit job), `test/fixtures/generate.mjs` (`writeWav`, `writeBoardPdf`), `test/fixtures/formats/`, `test/e2e/migration.spec.ts`, `test/e2e/known-defects/`, `test/README.md`, `CHANGELOG.md`, `docs/plan.md`.
+- **New:** `src/project/`, `src/assets/`, `src/runtime/`, `src/images/`, `src/music/`, `src/ui/tokens.css`, `src/art/`, `src/hub/`, `src/audio/`, `src/teach/`, `seesong/index.html`, `scripts/compat-check.mjs`, `docs/delivery-plan.md`, `docs/project-format.md`, `docs/verification/export-devices.md`, `docs/design/start-menu/`.
+
+## Process rules that stop duplicate work
+1. A feature goes in the PR where its block is first needed; later PRs only call it.
+2. One format number per slice. Later fields are optional additions with documented defaults. A new format keeps every field the previous build reads until a release removes it with a changelog entry.
+3. Every test enters through `openApp`, `loadProject` or `buildProject`; `check-repo` fails otherwise (from C).
+4. **Artwork rule.** Original artwork may be code-generated SVG, independently created SVG, or independently created raster images. Every image, icon or sound shipped under `src/` or `docs/brand/` has a provenance record in `src/art/PROVENANCE.json`: creator, date, method, licence, third-party flag, SHA-256. Third-party material needs a licence on the allow-list and attribution. Nothing is traced or derived from supplied third-party printables. `check-repo` fails on a file without a matching record (from C).
+5. A [fix] commit turns its expected-fail test into a normal test in the same commit.
+6. Specification lives in `docs/plan.md`; sequence lives only here.
+7. Privacy and licensing: nothing from third-party printable sets, commercial symbol boards, pupil data or private research material (files, tracings, renders) is committed or used as PR evidence. The committed plan names none of it.
+8. Originals are never altered; derivatives are never the only copy of anything a user supplied.
+9. Workspaces consume the shared interfaces; none drives another's DOM.
+10. Fix defects where a slice touches the code, as the reassessment table records; no other defect work is added.
+
+## Decisions (recommendation first)
+| # | Decision | Status |
+|---|---|---|
+| 1 | KD13 (Finish keeps timings) in slice A, its own commit | Decided |
+| 2 | Menu behind a flag until Rhythm and Notation each have a first set and the real-device gate passes | Decided |
+| 3 | The app moves to `/seesong/`; old bookmarks land on the menu once F ships; analytics paths change | Accepted in principle; confirmed on C's preview |
+| 4 | Rhythm words: keep beet, cherry, pineapple, avocado with independently drawn characters, so pupils' vocabulary carries over | Owner answer at the D gate |
+| 5 | Bell and solfege colours: the scheme the instruments use | Owner answer at the E gate |
+| 6 | What the circled "Style" button should change (no note came with the circle) | Open; its own small PR |
+| 7 | Accessibility batch (KD11, KD54) after slice 0 | Recommended yes |
+| 8 | Package file name and extension `.seesong` | Recommended; confirmed at A+ |
+
+## Risks
+- **Slice A is the largest and everything after depends on its format.** Mitigations: the model and loader land with no visible change first (cut point after commit 6), the canonical round trip and `compat-check` guard every later step, and the dual-write rule keeps older builds working.
+- **Hashing and package memory.** `crypto.subtle` needs a secure context (a fallback covers plain http); JSZip holds a package in memory. Limits are documented, measured and refused explicitly, never truncated silently.
+- **Provisional matching can still be confirmed wrongly.** The confirmation names the file, page count and sizes; hash identification supersedes it after the first confirmed save.
+- **Whole PDF pages may not be recoverable for every PDF.** B2 commit 0 decides, before any implementation, and the dialog never promises more than the check proved.
+- **Art quality and provenance.** Independently created characters may look plainer than hoped; the D and E gates find out after one piece, and provenance records stop an unlicensed file entering the repository.
+- **Hosting.** `/seesong` without a slash depends on Vercel's behaviour; checked on the preview (C.7), with `vercel.json` as the fallback.
+- **Golden churn.** B2 rewrites every golden frame. It is the only slice that does, and its commits are marked [visual].
+- **Safari.** Cannot be verified from CI. S reports in the non-blocking job, and F is gated on real-device results.
+
+## Verification (every PR)
+1. `npm ci`, then `npm run lint`, `npm run build`, `npm run test:unit`, `npm run test:e2e` (all green); from A also `npm run bench -- --compare main`, and `npm run compat-check` on PRs that change the format.
+2. Tick the slice's acceptance table in the PR, item by item, with evidence from synthetic projects only.
+3. Any new screen: screenshots at 1280×720 and 390×800 (light and dark) sent to the owner before the PR is marked ready; accessibility-tree snapshot; keyboard-only test.
+4. Privacy check on commit text, PR text and added diff lines: no name, file name or content from private or third-party material. The check's pattern list is kept outside the repository.
+5. One independent review pass per PR, as in Release 0. No other multi-agent runs planned.
+6. Before F: the S matrix completed on real devices, Safari included. After F: a walk-through on the Vercel preview: `/` → See Song → save, package, reopen, fit a picture, export; Rhythm set → Backing export; Notation set → export; then the iPhone scroll-lock check.

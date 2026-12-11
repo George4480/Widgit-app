@@ -9,6 +9,7 @@
 // only through the accessors below, never through window.__seesong directly, so
 // a later change to how state is held updates an accessor rather than the tests.
 
+import { assetIdOf, type AssetStore, type HashOptions } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickVideoCodec, renderFast } from '../render';
 
@@ -16,6 +17,8 @@ import { pickVideoCodec, renderFast } from '../render';
 export interface TestInternals {
     ready: Promise<void>;
     appState: AppState;
+    /** The originals the project may refer to, held as imported. */
+    assets: AssetStore;
     undoStack: string[];
     redoStack: string[];
     resultCanvas(): HTMLCanvasElement;
@@ -253,6 +256,35 @@ export function installTestHooks(I: TestInternals) {
             }
         },
 
+        /**
+         * Milliseconds to name each file the project holds by its contents (SHA-256, as
+         * the loader does), with the browser's own implementation and with the plain one
+         * that a page that is not secure has to use: the median of `reps` runs over bytes
+         * read once. It reads and hashes; nothing the project holds changes.
+         */
+        async timeHashing(reps = 5): Promise<{ what: string; bytes: number; subtleMs: number; plainMs: number }[]> {
+            const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+            const held: [string, File | null][] = [
+                ['board', S.files.pdf], ['full-song', S.files.audioVocal], ['backing-song', S.files.audioBacking],
+            ];
+            const out: { what: string; bytes: number; subtleMs: number; plainMs: number }[] = [];
+            for (const [what, file] of held) {
+                if (!file) continue;
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                const time = async (opts: HashOptions): Promise<number> => {
+                    const runs: number[] = [];
+                    for (let i = 0; i < reps; i++) {
+                        const t0 = performance.now();
+                        await assetIdOf(bytes, opts);
+                        runs.push(performance.now() - t0);
+                    }
+                    return median(runs);
+                };
+                out.push({ what, bytes: bytes.length, subtleMs: await time({}), plainMs: await time({ subtle: null }) });
+            }
+            return out;
+        },
+
         /** Length of a progressive video, as renderProgressiveVideo works it out. */
         async progressiveDurationSec(): Promise<number> {
             const perfSec = await progressivePerformanceSec();
@@ -287,6 +319,28 @@ export function installTestHooks(I: TestInternals) {
          * don't list it.
          */
         getFlatSources: () => S.symbols.map((s) => ({ page: s.pageIndex, x: s.x, y: s.y })),
+        /**
+         * The ids the project carries: each page's tile ids, each step's id, and
+         * the step id each flat entry points back to. Not a state accessor, so the
+         * committed expected states don't list it.
+         */
+        getIds: () => ({
+            tiles: S.pages.map((p) => p.symbols.map((t) => t.id ?? '')),
+            steps: S.globalSequence.map((s) => s.id ?? ''),
+            flat: S.symbols.map((s) => s.occurrenceId ?? ''),
+            counters: { tile: S.ids.tile, occurrence: S.ids.occurrence },
+        }),
+        /**
+         * What the open project says it was made from, and what is held to check
+         * it against: the board each page names (by content), what an opened file
+         * said, and every original held (by id, kind, size and the name it came
+         * with). Not a state accessor, so the committed expected states don't list it.
+         */
+        getSources: () => ({
+            pages: S.pages.map((p) => (p.source ? { ...p.source } : null)),
+            origin: clone(S.origin),
+            held: I.assets.list().map((a) => ({ id: a.id, kind: a.kind, size: a.size, name: a.name ?? '' })),
+        }),
         getTimings: () => S.symbols.map((s) => ({
             start: s.startTime ?? 0, end: s.endTime ?? 0, direction: s.direction ?? '',
         })),

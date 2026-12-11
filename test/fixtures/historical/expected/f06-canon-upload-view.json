@@ -1,5 +1,6 @@
 {
   "_fixture": "0ff2f14: as f06-canon, saved with currentView \"upload-view\", which the loader does not resume.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names the Upload view, which the app does not resume, so it opens on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f06 upload view"},
   "getOrder": {
     "steps": [
