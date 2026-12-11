@@ -367,8 +367,8 @@ async function walk(page: Page, width: number, height: number, flows: boolean, t
     await buildProject(page, 'basic'); // ends in the Result view
     await page.setViewportSize({ width, height });
     if (theme) await theme(page);
-    // The stepper only leads back (a step is enabled once it is behind the current one), and Finish on an unchanged
-    // order rebuilds the tiles and drops the timings (KD13), so the views are visited from the end to the start.
+    // The stepper only leads back (a step is enabled once it is behind the current one), so the views are visited
+    // from the end to the start.
     for (const [name, view] of VIEWS) {
         if (view !== 'result-view') {
             await page.locator(`#progress-stepper [data-step-view="${view}"]`).click();

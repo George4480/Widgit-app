@@ -8,39 +8,14 @@ import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
 import {
-    backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject,
-    highlighted, levelButton, loopBounds, loopClasses, markOrderLoop, modeButton, navItems, openOrder, orderReady,
-    pressed, previewButton, recordTaps, replacePicture, settleSync, SONG8_TIMINGS, stagesOf, stagesSwitch,
+    backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineClick, defineDrag, freshProject,
+    highlighted, levelButton, loopBounds, loopClasses, markOrderLoop, modeButton, navItems, openOrder,
+    pressed, previewButton, replacePicture, settleSync, SONG8_TIMINGS, stagesOf, stagesSwitch,
     startRecording, stripItems, stripThumbs, syncState, tapAt, tapTiles, thumbCentre, timedProject, timelineDrag,
     timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
 
 // ---- Row 6: Order view ---------------------------------------------------
-
-test.fail('Finish with an unchanged order neither asks nor discards the timings', {
-    tag: ['@known-defect', '@KD13', '@C06'],
-    annotation: {
-        type: 'known-defect',
-        description: 'With timings recorded and nothing ordered (so Finish flattened every tile), Finish asks to rebuild the tiles and discard the timings although nothing has changed. The Finish click handler (index.tsx 849) goes on quietly only when flatMatchesSequence (index.tsx 3548) is true, and that is always false for an empty order (index.tsx 3550). Found in Release 0.',
-    },
-}, async ({ page }) => {
-    await freshProject(page);
-    await openOrder(page);
-    await finishOrder(page);
-    expect(await hook(page, 'getOrder')).toEqual({ steps: [], count: 16 });
-    await recordTaps(page, Array.from({ length: 17 }, (_, k) => 0.4 + 0.4 * k));
-    const recorded = await timings(page);
-    expect(recorded.every(([s, e]) => e > s)).toBe(true);
-    await page.locator('#back-to-order-from-sync').click();
-    await orderReady(page);
-
-    await page.locator('#btn-finish-order').click();
-    const view = async () => (await hook(page, 'getView')).view;
-    const asked = () => confirmModal(page).overlay.count();
-    await expect.poll(async () => (await view()) === 'sync-view' || (await asked()) > 0).toBe(true);
-    expect({ view: await view(), asked: await asked(), timings: await timings(page) })
-        .toEqual({ view: 'sync-view', asked: 0, timings: recorded });
-});
 
 test.fail('a picture replaced in the Define view reaches the Order thumbnail', {
     tag: ['@known-defect', '@KD14', '@C06'],

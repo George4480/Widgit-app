@@ -898,7 +898,7 @@ function setupEventListeners() {
         // drifted apart (e.g. tiles were redefined) does finishing rebuild the
         // list and wipe timings, which deserves a warning.
         const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
-        if (!hasTimings || flatMatchesSequence()) { finishOrderingSymbols(); return; }
+        if (!hasTimings || flatIsCurrent()) { finishOrderingSymbols(); return; }
         showConfirm({
             title: '⏱️ Rebuild tiles and discard recorded timings?',
             message: 'You\'ve already recorded timings for this song. Continuing rebuilds the tile list from the current order and clears all recorded timings. Choose Cancel to keep your recording and return with the "Sync" step instead.',
@@ -3731,8 +3731,7 @@ function moveSequenceStep(from: number, to: number) {
 // recorded: aligned edits mirror themselves into the flat list and the
 // timings survive, instead of the list being rebuilt from scratch (which
 // wipes every recorded time).
-function flatMatchesSequence(): boolean {
-    const seq = appState.globalSequence;
+function flatMatchesSequence(seq: SequenceStep[] = appState.globalSequence): boolean {
     if (seq.length === 0 || appState.symbols.length !== seq.length) return false;
     return seq.every((step, i) => {
         const src = appState.pages[step.page]?.symbols[step.sym];
@@ -3741,6 +3740,20 @@ function flatMatchesSequence(): boolean {
             flat.x === src.x && flat.y === src.y &&
             flat.width === src.width && flat.height === src.height;
     });
+}
+
+// Whether Finish has anything to rebuild: the flat list already is the song Finish would
+// build from the reading order, tile for tile. With no order drawn that song is every tile
+// on every page in page order (effectiveSequence), so a list built from it is as current
+// as one built from a drawn order (KD13), provided no tile has been given another picture
+// since: a rebuild is how a replaced picture reaches the video, and a drawn order keeps
+// its list only because it always did (KD14). Edits use flatMatchesSequence, which is about
+// the drawn order alone: adding a first step to an empty order does change the song.
+function flatIsCurrent(): boolean {
+    if (appState.globalSequence.length > 0) return flatMatchesSequence();
+    const implicit = effectiveSequence();
+    return flatMatchesSequence(implicit)
+        && implicit.every((step, i) => appState.pages[step.page]?.symbols[step.sym]?.customImage === appState.symbols[i].customImage);
 }
 
 // Insert steps into the reading order at slot `at` (0-based), downshifting
@@ -4306,7 +4319,7 @@ function finishOrderingSymbols() {
     // reading order — inserts, moves and removals mirror themselves into it —
     // keep it as-is so recorded timings survive the round trip. Rebuild from
     // scratch only when the two have drifted apart (e.g. tiles redefined).
-    if (flatMatchesSequence()) {
+    if (flatIsCurrent()) {
         appState.symbols.forEach((s, i) => s.globalIndex = i);
         syncFlatRemovalLevels();
     } else {

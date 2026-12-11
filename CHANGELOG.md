@@ -113,6 +113,16 @@ app looks or exports changes, and the golden frames are untouched.
   recorded times. This was found by the new id tests, not by Release 0's list. The
   steps are now updated first. Detecting a page again also keeps the id of a tile
   found again in the same place and size, so a second Fill adds no undo step.
+- **Finish keeps the timings when nothing was changed (KD13).** With no order
+  drawn, Finish builds the song from every tile in page order. Going back to Order
+  after recording and pressing Finish again, without touching anything, asked
+  whether to "rebuild the tiles and discard recorded timings" and, once
+  confirmed, discarded them, because an empty order was never counted as matching
+  the song built from it. It is now: if the list is still those tiles, where they
+  were, with the pictures they had, Finish goes on without asking and keeps every
+  timing (and what was typed or marked in Sync). Moving, resizing, removing or
+  re-picturing a tile, or ordering any tile, still rebuilds the list, and asks first
+  when that would discard timings; a new picture reaches the video by that rebuild.
 - **One deliberate difference from "timing follows the step".** Reordering a step
   in Order moves the step, its tile and its mark, and keeps the recorded times in
   their places in the song, as it has always done (a recording is a timeline of
@@ -134,8 +144,9 @@ app looks or exports changes, and the golden frames are untouched.
   `migration.spec.ts` (they were expected failures). **KD56** is new, found and
   fixed here (`project-ids.spec.ts`). **KD36** (both tests) is fixed and now
   ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. **KD33**
-  is fixed and now two ordinary tests in `migration.spec.ts`; KD13 is later in
-  the same series.
+  is fixed and now two ordinary tests in `migration.spec.ts`. **KD13** is fixed and
+  now an ordinary test in `characterisation/c06-order.spec.ts` (it was an expected
+  failure in `known-defects/order-sync-stages.spec.ts`).
 
 ### New tests
 
@@ -182,6 +193,10 @@ app looks or exports changes, and the golden frames are untouched.
   is two tests: the load says so once and keeps the tile, its timing and its
   place, and the saved placeholder decodes and reopens without a message.
   `m2-bad-image`'s expected state now says the placeholder is a custom picture.
+- `@KD13`: a normal test now, moved to `c06-order.spec.ts` beside the test that
+  Finish asks after the order changes; two more there check that Finish still asks
+  when a tile was moved after the timings were recorded, and still rebuilds the
+  list (so the new picture shows in Sync) when a tile was given another picture.
 - `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`. `@KD37`: a normal
   test now, in `c12-save-load.spec.ts`; the c12 test of a project opened with nothing
   uploaded also expects Play to be disabled.
