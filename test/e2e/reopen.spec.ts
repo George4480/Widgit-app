@@ -18,8 +18,10 @@ import { confirmDialog, dropFiles, hook, openApp, saveProject, undoInfo } from '
 import { ROOT, assetIdOfFile, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject } from './support/project';
 import { jsonDiff, loadAndWait, loadedMessage, quotedNames, saveAnyway, settle } from './migration/helpers';
-import { stagesSwitch } from './characterisation/c06-09-helpers';
+import { animationsDone, stagesSwitch } from './characterisation/c06-09-helpers';
+import { renderUnderWay } from './characterisation/c10-11-helpers';
 import { acceptDialog } from './characterisation/upload-define-helpers';
+import { acceptAllDialogs, holdFileRead } from './support/hold';
 import {
     boardTileColours, defineTileColours, meanDifference, openSaved, savedJson, savedText, sourceFilesOf, spread, stepButton, undoButton,
 } from './characterisation/c12-16-helpers';
@@ -376,6 +378,152 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
     });
 });
 
+// ---------------------------------------------------------------------------
+// Putting pictures back does not disturb what else is going on
+// ---------------------------------------------------------------------------
+
+test.describe('@C12 putting pictures back does not disturb what else is going on', () => {
+    const SONGS = [
+        copyOf('audio/song8-full-44k.wav', 'song8-full-44k.wav', WAV),
+        copyOf('audio/song8-backing-44k.wav', 'song8-backing-44k.wav', WAV),
+    ];
+    const BOARD_NAME = 'a4p-4x4.pdf';
+    /** The board of `micro`, to drop under its own name. */
+    const microBoard = () => droppable('boards/a4p-4x4.pdf', BOARD_NAME, PDF);
+    // The reads of a dropped board (see support/hold.ts): 0 identifies it, 1 measures its pages, 2 draws them.
+    const MEASURING = 1;
+    const DRAWING = 2;
+
+    /** `micro` opened with its songs held and without its board: its pages are grey. */
+    async function openMicroWithSongs(page: Page): Promise<void> {
+        await openApp(page);
+        await uploadCopies(page, SONGS);
+        await heldAfter(page, SONGS.length);
+        await loadAndWait(page, committed('micro'), { name: 'micro.json' });
+        await settle(page);
+    }
+
+    test('pictures matched for one project are not put on another project opened meanwhile', async ({ page }) => {
+        // A second project of the same page size that names another board.
+        const alt = fixtureFile('boards/a4p-4x4-alt.pdf');
+        const other = JSON.parse(committed('micro'));
+        other.songTitle = 'Another';
+        other.assets[0] = { ...other.assets[0], id: assetIdOfFile(alt), bytes: fs.statSync(alt).size, name: 'a4p-4x4-alt.pdf' };
+        other.pages[0].source.asset = assetIdOfFile(alt);
+
+        await reopen(page, committed('micro'), 'micro.json');
+        const hold = await holdFileRead(page, BOARD_NAME, MEASURING);
+        const said = acceptAllDialogs(page);
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await hold.reached();
+
+        // The board is being matched against the first project when the second is opened.
+        await loadAndWait(page, JSON.stringify(other), { name: 'another.json' });
+        await settle(page);
+        const opened = (await hook(page, 'getSources')).pages;
+        expect(opened).toEqual([{ asset: assetIdOfFile(alt), page: 1 }]);
+        said.length = 0;
+
+        await hold.release();
+        await expect.poll(async () => said.length > 0 || (await hook(page, 'getSources')).pages[0]?.asset !== opened[0].asset, { timeout: 15_000 }).toBe(true);
+        expect((await hook(page, 'getSources')).pages, 'the project opened meanwhile still names its own board').toEqual(opened);
+        expect(said).toEqual(['The pictures could not be put back (another project was opened while the pictures were being put back). Nothing was changed.']);
+    });
+
+    test('a recording started while the pictures are being drawn is not interrupted by them', async ({ page }) => {
+        await openMicroWithSongs(page);
+        await showView(page, 'sync-view');
+        const grey = await picturesOn(page, 'sync-view');
+        const hold = await holdFileRead(page, BOARD_NAME, DRAWING);
+        const said = acceptAllDialogs(page);
+        expect(await dropFiles(page, '#sync-view', [microBoard()])).toBe(true);
+        await hold.reached();
+
+        // The person starts recording and places the first symbol while the pictures are still being drawn.
+        const record = page.locator('#record-tap-button');
+        await record.click();
+        await page.waitForFunction(() => {
+            const a = document.getElementById('sync-audio-player') as HTMLAudioElement;
+            return !a.paused && a.currentTime > 0.3;
+        });
+        await record.click();
+        const started = await hook(page, 'getUi');
+        expect({ recording: started.isRecordingSync, at: started.currentSyncIndex }).toEqual({ recording: true, at: 0 });
+
+        await hold.release();
+        await expect.poll(async () => said.length > 0 || !(await hook(page, 'getUi')).isRecordingSync, { timeout: 15_000 }).toBe(true);
+        const after = await hook(page, 'getUi');
+        expect({ recording: after.isRecordingSync, at: after.currentSyncIndex }, 'the recording goes on').toEqual({ recording: true, at: 0 });
+        expect(said).toEqual([
+            'The pictures could not be put back (recording started while the pictures were being drawn; finish it and drop the board again). Nothing was changed.',
+        ]);
+        expect(await picturesOn(page, 'sync-view'), 'the pictures are as they were').toEqual(grey);
+    });
+
+    test('an export started while the pictures are being drawn goes on with the pictures it started with', async ({ page }) => {
+        await openMicroWithSongs(page);
+        const grey = await picturesOn(page, 'result-view');
+        await hook(page, 'forceExportPath', 'realtime');
+        const hold = await holdFileRead(page, BOARD_NAME, DRAWING);
+        const said = acceptAllDialogs(page);
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await hold.reached();
+
+        await animationsDone(page, '#result-view');
+        await page.locator('#download-full-mix').click();
+        await renderUnderWay(page, 5);
+        expect((await hook(page, 'getUi')).exporting).toBe(true);
+
+        await hold.release();
+        await expect.poll(() => said.length, { timeout: 15_000 }).toBeGreaterThan(0);
+        expect(said).toEqual([
+            'The pictures could not be put back (an export started while the pictures were being drawn; wait for it to finish and drop the board again). Nothing was changed.',
+        ]);
+        expect((await hook(page, 'getUi')).exporting, 'the export is still going').toBe(true);
+
+        await page.locator('#btn-cancel-render').click();
+        await expect(page.locator('#rendering-overlay')).toBeHidden();
+        expect(await picturesOn(page, 'result-view'), 'the pictures are as they were').toEqual(grey);
+    });
+
+    test('a board dropped while an export is under way is refused at once', async ({ page }) => {
+        await openMicroWithSongs(page);
+        await hook(page, 'forceExportPath', 'realtime');
+        const said = acceptAllDialogs(page);
+        await animationsDone(page, '#result-view');
+        await page.locator('#download-full-mix').click();
+        await renderUnderWay(page, 5);
+
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await expect.poll(() => said.length, { timeout: 10_000 }).toBeGreaterThan(0);
+        expect(said).toEqual(['Wait for the export to finish before putting the pictures back.']);
+
+        await page.locator('#btn-cancel-render').click();
+        await expect(page.locator('#rendering-overlay')).toBeHidden();
+    });
+
+    test('a board whose pages cannot be drawn is refused with a message and changes nothing', async ({ page }) => {
+        await reopen(page, committed('micro'), 'micro.json');
+        await showView(page, 'sync-view');
+        const before = { sources: (await hook(page, 'getSources')).pages, pictures: await picturesOn(page, 'sync-view') };
+
+        // A page the browser cannot turn into a picture (a canvas that is empty, or too big to encode) comes out as no data.
+        await page.evaluate(() => {
+            (window as any).__toDataURL = HTMLCanvasElement.prototype.toDataURL;
+            HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
+        });
+        const said = await acceptDialog(page, () => dropFiles(page, '#sync-view', [microBoard()]), 10_000);
+        await page.evaluate(() => { HTMLCanvasElement.prototype.toDataURL = (window as any).__toDataURL; });
+        expect(said).toEqual({ type: 'alert', message: 'The pictures could not be put back (a page of the board could not be drawn; it may be too large for this browser). Nothing was changed.' });
+        expect((await hook(page, 'getSources')).pages).toEqual(before.sources);
+        expect(await picturesOn(page, 'sync-view')).toEqual(before.pictures);
+
+        // And the board is still good: dropped again, it is put back.
+        expect(await dropFiles(page, '#sync-view', [microBoard()])).toBe(true);
+        await expect.poll(() => picturesOn(page, 'sync-view'), { timeout: 10_000 }).not.toEqual(before.pictures);
+    });
+});
+
 test.describe('@C12 a recording is checked against the one the project was timed against', () => {
     test('the same recording under another name raises nothing', async ({ page }) => {
         await openApp(page);
@@ -453,7 +601,7 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         const ask = confirmDialog(page);
         await expect(ask.title).toHaveText('Use this board for the pictures?');
         await expect(ask.body).toContainText('"a4p-4x4.pdf" has the same name, page count and page sizes as the board this project was saved with.');
-        await expect(ask.body).toContainText('Nothing changes unless you choose Use it.');
+        await expect(ask.body).toContainText('Using it also makes the project remember this file as its board when it is saved. Nothing changes unless you choose Use it.');
         await expect(ask.cancel).toHaveText('Not now');
         await expect(ask.confirm).toHaveText('Use it');
         await ask.cancel.click();
@@ -484,6 +632,48 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         const accepted = (await saveProject(page)).json;
         expect(accepted.pages[0].source).toEqual({ asset: assetIdOfFile(pdf), page: 1 });
         expect(accepted.assets.map((a: { id: string }) => a.id)).toContain(assetIdOfFile(pdf));
+    });
+
+    test('is offered its board when the app had made a page taller than it, and the board sits at the top of a white page', { tag: ['@KD36', '@C12'] }, async ({ page }) => {
+        // The app grows a page downward when tiles are placed below its end, and a project saved then is taller than its board.
+        const taller = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.1.0/micro.json'), 'utf8'));
+        taller.pages[0].height += 100;
+        await openApp(page);
+        await uploadCopies(page, [MICRO_BOARD]);
+        await heldAfter(page, 1);
+        expect(await loadAndWait(page, JSON.stringify(taller), { name: 'taller.json' })).toEqual([loadedMessage('Micro')]);
+
+        const ask = confirmDialog(page);
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+        await expect(ask.body).toContainText('"Our board (2).pdf" has the same page count and page widths as the board this project was saved with ("a4p-4x4.pdf"), but not the same name.');
+        await expect(ask.body).toContainText("Page 1 of the project is taller than the file's page (the app makes a page taller when tiles are placed below its end), so its picture will sit at the top of a white page.");
+        await ask.confirm.click();
+        await expect(ask.overlay).toHaveCount(0);
+
+        await stepButton(page, 'define-symbols-view').click();
+        await settle(page);
+        const board = await boardTileColours(page, 0);
+        await expect.poll(async () => meanDifference(await defineTileColours(page, 0), board), { timeout: 10_000 }).toBeLessThan(3);
+        const bottom = await page.locator('#define-canvas').evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(Math.floor(c.width / 2), c.height - 3, 1, 1).data]);
+        expect(bottom.slice(0, 3), 'the 100 pixels the board does not cover are white').toEqual([255, 255, 255]);
+    });
+
+    test('several pictures are offered in page order, and the project is told what using them means', async ({ page }) => {
+        const images = boardFiles('image-3page');
+        const copy = (file: string) => ({ from: file, name: path.basename(file), mimeType: 'image/png' });
+        await openApp(page);
+        await uploadCopies(page, images.map(copy));
+        await heldAfter(page, 3);
+        const legacy = fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.1.0/image-board.json'), 'utf8');
+        expect(await loadAndWait(page, legacy, { name: 'image-board.json' })).toEqual([loadedMessage('Image board')]);
+
+        const ask = confirmDialog(page);
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+        await expect(ask.body).toContainText('"image-3page-p1.png", "image-3page-p2.png" and "image-3page-p3.png" have the same name, page count and page sizes as the board this project was saved with.');
+        await expect(ask.body).toContainText('They would go on the pages in that order, one for each.');
+        await expect(ask.body).toContainText('Using it also makes the project remember these files as its board when it is saved.');
+        await ask.cancel.click();
+        await expect(ask.overlay).toHaveCount(0);
     });
 
     test('is not offered a board of another shape', async ({ page }) => {

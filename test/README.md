@@ -544,6 +544,18 @@ loads, and that saving loses nothing.
   original tests, and the one that compares the video) is covered here. `openSaved` answers that question for the older
   files the other suites open (default: "Not now"). `dropFiles` (`support/app.ts`)
   delivers a file drop as the browser does: dragenter, dragover, drop.
+  A page the app had made taller than its board (tiles placed below its end) is
+  still the board's page, in the old format too: the file is offered when its pages
+  are the same width and no taller than the project's and at least half as tall, and
+  the question names the pages that are taller. Putting pictures back is checked
+  against what else can happen while it is under way (`support/hold.ts` holds a
+  dropped file at one of its three reads, identifying it, measuring its pages and
+  drawing them, so a test acts at a known moment): another project opened while
+  the board is being matched must not take its pictures, a recording started
+  while the pages are drawn must not be ended by the swap, an export started then
+  must keep its pictures, a drop during an export is refused at once, and a board
+  whose pages cannot be encoded (the browser's "data:," answer) is refused with a
+  message, changes nothing, and is taken when dropped again.
 - **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The
   four-note warm-up (`examples/four-note-warmup/`) embeds its four cue cards, so
   it needs no board. It opens with a message that asks for no board and repairs

@@ -22,6 +22,11 @@
 //   nothing is applied until they agree. When they do, the app records the hash,
 //   so the next save names the board by content and this question is never asked
 //   again.
+//
+//   A page the app made taller (tiles were placed below its end) is a page its
+//   board is shorter than. That is the same board, and the picture goes at the top
+//   of a white page; but a size is all a provisional match has to go on, so a file
+//   is only taken for a page's board while the page is at most twice as tall.
 
 import type { AssetId, AssetRecord, ModelAudio, PageSource, SourceNames } from './model';
 
@@ -87,6 +92,8 @@ export type BoardMatch =
         sameName: boolean;
         /** The name (or names) the project was saved with; empty if it did not say. */
         saved: string;
+        /** Pages of the project (from 0) that are taller than their board's page: the picture goes at the top of a white page. */
+        grown: number[];
     }
     | { kind: 'refused'; reason: string };
 
@@ -97,8 +104,32 @@ export type BoardMatch =
  */
 export const SIZE_TOLERANCE = 1;
 
-export function sameBoardSize(a: BoardSize, b: BoardSize): boolean {
-    return Math.abs(a.width - b.width) <= SIZE_TOLERANCE && Math.abs(a.height - b.height) <= SIZE_TOLERANCE;
+/**
+ * Whether a page of a board can be the picture of a page of a project: the same
+ * width, and the page's height or less. The app makes a page taller when tiles are
+ * placed past its end (ensurePageCanvasFits), so the board a project was made from
+ * can be shorter than its page, and its picture then goes at the top of a white
+ * page. A board taller than the page would be cut off, so it does not fit. The
+ * drawing of a board's page and the matcher both ask this, so they cannot disagree.
+ */
+export function boardFitsPage(board: BoardSize, page: BoardSize): boolean {
+    return Math.abs(board.width - page.width) <= SIZE_TOLERANCE && board.height <= page.height + SIZE_TOLERANCE;
+}
+
+/**
+ * Whether a size alone is enough to take a file for a page's board. A project saved
+ * before boards were named by content has nothing else to go on, so the rule is the
+ * stricter one: the board fits, and the page is at most twice as tall as it. A page
+ * that grew by a little is still its board's page; one that is more than twice the
+ * height of a file's page is not a page that grew, it is a page of something else.
+ */
+export function sizeSuggestsBoard(board: BoardSize, page: BoardSize): boolean {
+    return boardFitsPage(board, page) && board.height * 2 >= page.height;
+}
+
+/** The pages (from 0) taller than their board's page by more than a pixel or so: the app made them taller. */
+function grownPages(model: BoardNeeds, sizes: readonly BoardSize[]): number[] {
+    return sizes.flatMap((s, i) => (model.pages[i].height - s.height > SIZE_TOLERANCE ? [i] : []));
 }
 
 const refused = (reason: string): BoardMatch => ({ kind: 'refused', reason });
@@ -196,7 +227,7 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
         return refused('This project was made on a blank page, so it has no board to put back.');
     }
 
-    interface Fit { files: BoardFile[]; plan: BoardPagePlan[]; sameName: boolean; saved: string }
+    interface Fit { files: BoardFile[]; plan: BoardPagePlan[]; sameName: boolean; saved: string; grown: number[] }
     const fits: Fit[] = [];
     const reasons: string[] = [];
 
@@ -209,6 +240,7 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
             plan: model.pages.map((_, i) => ({ page: i, asset: file.asset, sourcePage: i + 1 })),
             sameName: model.names.pdfName !== '' && file.name === model.names.pdfName,
             saved: model.names.pdfName,
+            grown: grownPages(model, sizes),
         });
     }
 
@@ -225,6 +257,7 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
                 plan: model.pages.map((_, i) => ({ page: i, asset: images[i].asset, sourcePage: 1 })),
                 sameName: saved.length === images.length && images.every((f, i) => f.name === saved[i]),
                 saved: saved.join(', '),
+                grown: grownPages(model, sizes),
             });
         }
     }
@@ -233,14 +266,14 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
     // Two files fit: the one with the saved name is the likelier board; the person
     // is shown which one is used either way.
     const best = fits.find((f) => f.sameName) ?? fits[0];
-    return { kind: 'provisional', pages: best.plan, names: best.files.map((f) => f.name), sameName: best.sameName, saved: best.saved };
+    return { kind: 'provisional', pages: best.plan, names: best.files.map((f) => f.name), sameName: best.sameName, saved: best.saved, grown: best.grown };
 }
 
 function whyNotPdf(model: BoardNeeds, file: BoardFile, sizes: readonly BoardSize[]): string | null {
     if (sizes.length !== model.pages.length) {
         return `"${file.name}" has ${plural(sizes.length, 'page')}; this project has ${model.pages.length}.`;
     }
-    const wrong = sizes.findIndex((s, i) => !sameBoardSize(s, model.pages[i]));
+    const wrong = sizes.findIndex((s, i) => !sizeSuggestsBoard(s, model.pages[i]));
     if (wrong >= 0) {
         return `Page ${wrong + 1} of "${file.name}" would be ${px(sizes[wrong])} pixels, but this project's page ${wrong + 1} is ${px(model.pages[wrong])}.`;
     }
@@ -251,7 +284,7 @@ function whyNotImages(model: BoardNeeds, files: readonly BoardFile[], sizes: rea
     if (files.length !== model.pages.length) {
         return `${plural(files.length, 'picture')} ${files.length === 1 ? 'was' : 'were'} offered, but this project has ${plural(model.pages.length, 'page')}.`;
     }
-    const wrong = sizes.findIndex((s, i) => !sameBoardSize(s, model.pages[i]));
+    const wrong = sizes.findIndex((s, i) => !sizeSuggestsBoard(s, model.pages[i]));
     if (wrong >= 0) {
         return `Picture ${wrong + 1} ("${files[wrong].name}") is ${px(sizes[wrong])} pixels, but this project's page ${wrong + 1} is ${px(model.pages[wrong])}.`;
     }

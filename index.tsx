@@ -10,8 +10,8 @@ import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import {
-    buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
-    nameList, pageList, SIZE_TOLERANCE, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
+    boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
+    nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames,
@@ -2820,10 +2820,12 @@ async function openPdfFile(file: File): Promise<PdfReader> {
  */
 async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ image: HTMLImageElement; width: number; height: number }> {
     const { canvas } = await pdf.renderPage(pageNumber, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
-    const img = new Image();
-    img.src = canvas.toDataURL('image/png');
-    await new Promise(r => img.onload = r);
-    return { image: img, width: canvas.width, height: canvas.height };
+    // A canvas the browser cannot encode (empty, or too big) comes out as "data:,", which never loads:
+    // waiting only for a load would wait for ever.
+    const image = await decodeImage(canvas.toDataURL('image/png')).catch(() => {
+        throw new Error('a page of the board could not be drawn; it may be too large for this browser');
+    });
+    return { image, width: canvas.width, height: canvas.height };
 }
 
 async function processPdf(file: File) {
@@ -8639,7 +8641,7 @@ async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly O
  */
 async function fitDrawnPage(drawn: DrawnPage, page: ProjectPage): Promise<HTMLImageElement | null> {
     if (drawn.width === page.width && drawn.height === page.height) return drawn.image;
-    if (Math.abs(drawn.width - page.width) > SIZE_TOLERANCE || drawn.height > page.height + SIZE_TOLERANCE) return null;
+    if (!boardFitsPage(drawn, page)) return null;
     const canvas = document.createElement('canvas');
     canvas.width = page.width;
     canvas.height = page.height;
@@ -8690,13 +8692,31 @@ interface BoardRestore {
     unfit: number[];
 }
 
+/** Why pictures put back for a project that is no longer the open one are not swapped in. */
+const OPENED_MEANWHILE = 'another project was opened while the pictures were being put back';
+
+/** What to tell the person when putting the pictures back failed. Nothing was changed. */
+const couldNotPutBack = (err: unknown) =>
+    `The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`;
+
+/**
+ * What stops pictures being swapped in just now, or null. Swapping them in redraws the stage on show,
+ * which would end a recording that has begun, and change the pictures an export is partway through.
+ */
+function swapBlockedBy(): string | null {
+    if (appState.isRecordingSync) return 'recording started while the pictures were being drawn; finish it and drop the board again';
+    if (renderAbort !== null) return 'an export started while the pictures were being drawn; wait for it to finish and drop the board again';
+    return null;
+}
+
 /**
  * Draw the planned pages and, once every one is ready, swap them in as one step.
- * Throws, having changed nothing, if a page cannot be drawn or another project was
- * opened meanwhile. Not an edit of the project, so it takes no undo step.
+ * Throws, having changed nothing, if a page cannot be drawn, if the open project is
+ * no longer the one `generation` was read from (the plan was made for that one), or
+ * if a recording or an export has begun meanwhile. Not an edit of the project, so it
+ * takes no undo step.
  */
-async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[]): Promise<BoardRestore> {
-    const generation = projectGeneration;
+async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[], generation: number): Promise<BoardRestore> {
     const drawn = await drawBoardPages(plan, boards);
     const fitted = new Map<number, HTMLImageElement>();
     const unfit: number[] = [];
@@ -8707,7 +8727,9 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
         if (image) fitted.set(step.page, image);
         else unfit.push(step.page);
     }
-    if (generation !== projectGeneration) throw new Error('Another project was opened while the pictures were being drawn.');
+    if (generation !== projectGeneration) throw new Error(OPENED_MEANWHILE);
+    const blocked = swapBlockedBy();
+    if (blocked) throw new Error(blocked);
 
     // From here there is nothing to wait for: the swap is one step.
     const used = new Map(boards.map(b => [b.asset, b] as const));
@@ -8759,11 +8781,15 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Offer files as the board of the open project. Never throws; says what happened. */
 async function tryBoard(files: File[]): Promise<BoardOutcome> {
+    // Which project the files were offered for. Everything below takes a moment (the files are read, then
+    // measured, then drawn), and the plan is made for the project open now, so none of it may be applied to another.
+    const generation = projectGeneration;
     const none = (...notes: string[]): BoardOutcome => ({ restored: [], names: [], notes });
     const boards = (await Promise.all(files.map(offeredBoard))).filter((b): b is OfferedBoard => b !== null);
     if (boards.length === 0) {
         return none(`${nameList(files.map(f => f.name))} could not be read, so no pictures were put back.`);
     }
+    if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
     let match: BoardMatch;
     try {
         match = await matchBoard(boardNeedsOfApp(), boards);
@@ -8771,13 +8797,14 @@ async function tryBoard(files: File[]): Promise<BoardOutcome> {
         console.warn('Could not read the board that was offered:', err);
         return none(`${nameList(boards.map(b => b.name))} could not be read as a board, so no pictures were put back.`);
     }
+    if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
     if (match.kind === 'refused') return none(match.reason);
     if (match.kind === 'provisional') {
-        return { restored: [], names: [], notes: [], ask: () => askAboutBoard(match as Extract<BoardMatch, { kind: 'provisional' }>, boards) };
+        return { restored: [], names: [], notes: [], ask: () => askAboutBoard(match as Extract<BoardMatch, { kind: 'provisional' }>, boards, generation) };
     }
 
     try {
-        const r = await restoreBoardPages(match.pages, boards);
+        const r = await restoreBoardPages(match.pages, boards, generation);
         const notes: string[] = [];
         if (match.left.length > 0 || r.unfit.length > 0) {
             const parts: string[] = [];
@@ -8794,7 +8821,7 @@ async function tryBoard(files: File[]): Promise<BoardOutcome> {
         return { restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name), notes };
     } catch (err) {
         console.warn('Could not put the pictures back:', err);
-        return none(`The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`);
+        return none(couldNotPutBack(err));
     }
 }
 
@@ -8806,25 +8833,35 @@ function escapeHtml(text: string): string {
  * A file fits a project saved before boards were named by content: say so, and
  * use it only if the person agrees. Declining changes nothing.
  */
-function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boards: readonly OfferedBoard[]) {
+function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boards: readonly OfferedBoard[], generation: number) {
     const used = escapeHtml(nameList(match.names));
     const saved = match.saved && !match.sameName ? ` (${escapeHtml(nameList(match.saved.split(', ')))})` : '';
+    // A page the app made taller than its board is the board's page with white below it, so only the widths are the same.
+    const sizes = match.grown.length > 0 ? 'page widths' : 'page sizes';
+    const several = match.names.length > 1;
     const fit = match.sameName
-        ? `${used} has the same name, page count and page sizes as the board this project was saved with.`
-        : `${used} has the same page count and page sizes as the board this project was saved with${saved}, but not the same name.`;
+        ? `${used} ${several ? 'have' : 'has'} the same name, page count and ${sizes} as the board this project was saved with.`
+        : `${used} ${several ? 'have' : 'has'} the same page count and ${sizes} as the board this project was saved with${saved}, but not the same name${several ? 's' : ''}.`;
+    // Pictures are taken one per page in the order of their names, which is the one thing the person can still check here.
+    const order = several ? ' They would go on the pages in that order, one for each.' : '';
+    const one = match.grown.length === 1;
+    const taller = match.grown.length === 0 ? ''
+        : ` ${capital(pageList(match.grown))} of the project ${one ? 'is' : 'are'} taller than the file's ${one ? 'page' : 'pages'} `
+            + `(the app makes a page taller when tiles are placed below its end), so ${one ? 'its picture' : 'their pictures'} will sit at the top of ${one ? 'a white page' : 'white pages'}.`;
     showConfirm({
         title: 'Use this board for the pictures?',
-        message: `${fit} This project was saved before boards were recognised by what they contain, so I can't be certain it is the same one. `
-            + `If it isn't, the pictures won't match the tiles. Nothing changes unless you choose Use it.`,
+        message: `${fit}${order}${taller} This project was saved before boards were recognised by what they contain, so I can't be certain it is the same one. `
+            + `If it isn't, the pictures won't match the tiles. Using it also makes the project remember ${several ? 'these files' : 'this file'} as its board when it is saved. `
+            + `Nothing changes unless you choose Use it.`,
         confirmText: 'Use it',
         cancelText: 'Not now',
         danger: false,
         onConfirm: () => {
-            restoreBoardPages(match.pages, boards).then((r) => {
+            restoreBoardPages(match.pages, boards, generation).then((r) => {
                 if (r.unfit.length > 0) alert(`${capital(pageList(r.unfit))} could not be drawn from ${nameList(match.names)}, because its size differs from the project's.`);
             }, (err) => {
                 console.warn('Could not put the pictures back:', err);
-                alert(`The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`);
+                alert(couldNotPutBack(err));
             });
         },
     });
@@ -8835,6 +8872,10 @@ async function handleBoardDrop(dropped: File[]) {
     if (appState.pages.length === 0) return;
     if (appState.isRecordingSync) {
         alert('Finish recording before putting the pictures back.');
+        return;
+    }
+    if (renderAbort !== null) {
+        alert('Wait for the export to finish before putting the pictures back.');
         return;
     }
     const files = dropped.filter(f => isPdfFile(f) || isImageFile(f));

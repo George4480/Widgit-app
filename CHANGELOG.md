@@ -84,14 +84,35 @@ app looks or exports changes, and the golden frames are untouched.
   - a project saved before 0.2.0 names no board by content, so a file that only
     fits it (same page count and page sizes; the name is a hint) is offered with
     `Use this board for the pictures?` and used only if you choose `Use it`;
-    `Not now` leaves the project exactly as it opened;
+    `Not now` leaves the project exactly as it opened. The question says that
+    using it also makes the project remember the file as its board when it is
+    saved, and, for several pictures, that they go on the pages in the order
+    shown. A page the app had made taller (tiles placed below its end) is still
+    its board's page: the file is offered when its pages are the same width and
+    no taller than the project's, and at least half as tall (a size is all that
+    can be checked, so a file much shorter than the page is not taken for its
+    board), and the question names the pages that are taller;
   - a board that is not the one named (another file, or one with the same name and
     other contents) is refused with the reason, and nothing changes; some pages
     of an image board come back when only some pictures are offered, and the
     message says which page still needs which file;
   - every page is drawn before any is swapped in, so a board that cannot be drawn
     changes nothing; a page the app had grown downward (tiles added past its end)
-    takes its picture at the top of a white page of its size;
+    takes its picture at the top of a white page of its size. A page the browser
+    cannot draw (a canvas too big to encode used to leave the app waiting for ever)
+    now stops the putting-back with `The pictures could not be put back (a page of
+    the board could not be drawn; it may be too large for this browser). Nothing
+    was changed.`; making a project from such a PDF says so too;
+  - pictures are put on the project they were matched for and no other: if another
+    project is opened while a board is being read, measured or drawn, nothing is
+    changed and the message says so (before this the pictures could be put on the
+    project opened meanwhile, and the project then named a board it was not made
+    from);
+  - pictures are not swapped in while a recording or an export is under way, since
+    the swap redraws the stage (it ended a recording that had begun and changed
+    the pictures partway through a video): a board dropped during an export is
+    refused at once, and one whose drawing finished after a recording or an export
+    began is refused with the reason, nothing changed;
   - putting pictures back is not an edit: it takes no undo step, and an Undo to a
     state from before no longer brings the grey tile pictures back.
 - **Play is not offered when there is no song (KD37).** A project opened without
@@ -176,8 +197,17 @@ app looks or exports changes, and the golden frames are untouched.
   offered a fitting board and uses it only when told to (KD36, twice), and once it
   is used its video is the built one again, where before it had grey cards; a
   different recording is said, the same one under another name is not.
-- `test/unit/board-match.test.ts` (33 tests): which files may restore which pages,
-  in every case above, with the messages.
+- `reopen.spec.ts` (putting pictures back safely): a board matched for one project is
+  not put on another opened while it was being matched; a recording started while
+  the pictures were being drawn is not ended by them; an export started then keeps
+  the pictures it started with, and a drop during an export is refused; a board
+  whose pages cannot be drawn says so and changes nothing (and is taken when dropped
+  again); an old project whose page the app had made taller is offered its board,
+  which sits at the top of a white page; several pictures are offered in page order.
+  Each of the first five fails without its fix (`test/e2e/support/hold.ts` holds a
+  dropped file at the step the test needs).
+- `test/unit/board-match.test.ts` (41 tests): which files may restore which pages,
+  in every case above, with the messages; the one fit rule shared with the drawing.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
   repeats and marks, every step keeps its id, its tile, its mark and its own
   timing; Define-view edits keep ids and timings; a second Fill adds no undo

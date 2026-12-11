@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    matchBoard, migrate, pageList, sameBoardSize, songNotice, timedAgainst,
+    boardFitsPage, matchBoard, migrate, pageList, sizeSuggestsBoard, songNotice, timedAgainst,
     type AssetId, type BoardFile, type BoardMatch, type BoardSize, type ProjectModel,
 } from '../../src/project';
 
@@ -34,12 +34,33 @@ function picture(name: string, asset: AssetId, size: BoardSize): BoardFile & { l
 const A4: BoardSize = { width: 1190, height: 1683 };
 const pagesOf = (m: BoardMatch) => (m.kind === 'refused' ? [] : m.pages);
 
-describe('the sizes of two pages', () => {
-    it('agree within a pixel, which is how far a PDF page differs between two builds of pdf.js', () => {
-        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1190, height: 1683 })).toBe(true);
-        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1191, height: 1682 })).toBe(true);
-        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1192, height: 1683 })).toBe(false);
-        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1683, height: 1190 })).toBe(false);
+describe('whether a page of a board can be the picture of a page of a project', () => {
+    const page: BoardSize = { width: 1190, height: 1683 };
+
+    it('agrees within a pixel, which is how far a PDF page differs between two builds of pdf.js', () => {
+        expect(boardFitsPage({ width: 1190, height: 1683 }, page)).toBe(true);
+        expect(boardFitsPage({ width: 1191, height: 1682 }, page)).toBe(true);
+        expect(boardFitsPage({ width: 1189, height: 1684 }, page)).toBe(true);
+        expect(boardFitsPage({ width: 1192, height: 1683 }, page)).toBe(false);
+        expect(boardFitsPage({ width: 1683, height: 1190 }, page)).toBe(false);
+    });
+
+    it('allows a board shorter than the page, because the app makes a page taller when tiles are placed below it', () => {
+        expect(boardFitsPage({ width: 1190, height: 1583 }, page)).toBe(true);
+        expect(boardFitsPage({ width: 1190, height: 1 }, page)).toBe(true);
+    });
+
+    it('does not allow a board taller than the page, which would be cut off', () => {
+        expect(boardFitsPage({ width: 1190, height: 1685 }, page)).toBe(false);
+        expect(boardFitsPage({ width: 1190, height: 2000 }, page)).toBe(false);
+    });
+
+    it('lets a size alone point to a board only while the page is at most twice as tall as it', () => {
+        expect(sizeSuggestsBoard({ width: 1190, height: 1683 }, page)).toBe(true);
+        expect(sizeSuggestsBoard({ width: 1190, height: 1583 }, page)).toBe(true);
+        expect(sizeSuggestsBoard({ width: 1190, height: 842 }, page)).toBe(true);     // exactly half, rounded up
+        expect(sizeSuggestsBoard({ width: 1190, height: 800 }, page)).toBe(false);
+        expect(sizeSuggestsBoard({ width: 1190, height: 1685 }, page)).toBe(false);   // taller than the page: not a fit at all
     });
 });
 
@@ -154,6 +175,7 @@ describe('a project saved before boards were named by content', () => {
             names: ['two-page.pdf'],
             sameName: true,
             saved: 'two-page.pdf',
+            grown: [],
         });
     });
 
@@ -165,6 +187,61 @@ describe('a project saved before boards were named by content', () => {
     it('accepts a size a pixel out, as a different pdf.js would draw it', async () => {
         const result = await matchBoard(model, [pdf('two-page.pdf', id(1), [{ width: 1191, height: 1683 }, A4])]);
         expect(result.kind).toBe('provisional');
+    });
+
+    describe('a page the app made taller than its board (tiles were placed below the end of the page)', () => {
+        const taller = (pages: number[]): ProjectModel => ({
+            ...model, pages: model.pages.map((p, i) => (pages.includes(i) ? { ...p, height: p.height + 100 } : p)),
+        });
+
+        it('is offered its own board, with the pages that are taller than it named', async () => {
+            const result = await matchBoard(taller([1]), [pdf('two-page.pdf', id(1), [A4, A4])]);
+            expect(result).toEqual({
+                kind: 'provisional',
+                pages: [{ page: 0, asset: id(1), sourcePage: 1 }, { page: 1, asset: id(1), sourcePage: 2 }],
+                names: ['two-page.pdf'],
+                sameName: true,
+                saved: 'two-page.pdf',
+                grown: [1],
+            });
+        });
+
+        it('names every page that is taller, and none that is only a pixel out', async () => {
+            const pixelOut: BoardSize = { width: 1190, height: 1682 };
+            expect(await matchBoard(taller([1]), [pdf('two-page.pdf', id(1), [pixelOut, A4])])).toMatchObject({ kind: 'provisional', grown: [1] });
+            expect(await matchBoard(taller([0, 1]), [pdf('two-page.pdf', id(1), [A4, A4])])).toMatchObject({ kind: 'provisional', grown: [0, 1] });
+        });
+
+        it('is not offered a file that is less than half as tall as the page: a size alone does not make it the board', async () => {
+            const short: BoardSize = { width: 1190, height: 800 };
+            expect(await matchBoard(model, [pdf('x.pdf', id(1), [A4, short])])).toEqual({
+                kind: 'refused',
+                reason: 'Page 2 of "x.pdf" would be 1190 × 800 pixels, but this project\'s page 2 is 1190 × 1683. Nothing was changed.',
+            });
+        });
+
+        it('is not offered a file whose page is taller than the project\'s, which the page could not hold', async () => {
+            const tall: BoardSize = { width: 1190, height: 1783 };
+            expect(await matchBoard(model, [pdf('x.pdf', id(1), [A4, tall])])).toMatchObject({
+                kind: 'refused',
+                reason: 'Page 2 of "x.pdf" would be 1190 × 1783 pixels, but this project\'s page 2 is 1190 × 1683. Nothing was changed.',
+            });
+        });
+
+        it('is the same for a set of pictures', async () => {
+            const images = saved('0.1.0', 'image-board');
+            const size: BoardSize = { width: 1000, height: 1414 };
+            const grownImages: ProjectModel = {
+                ...images, pages: images.pages.map((p, i) => (i === 2 ? { ...p, height: p.height + 100 } : p)),
+            };
+            const three = ['image-3page-p1.png', 'image-3page-p2.png', 'image-3page-p3.png'].map((n, i) => picture(n, id(10 + i), size));
+            expect(await matchBoard(grownImages, three)).toMatchObject({ kind: 'provisional', grown: [2] });
+            const small = [three[0], three[1], picture('c.png', id(20), { width: 1000, height: 600 })];
+            expect(await matchBoard(grownImages, small)).toEqual({
+                kind: 'refused',
+                reason: 'Picture 3 ("c.png") is 1000 × 600 pixels, but this project\'s page 3 is 1000 × 1514. Nothing was changed.',
+            });
+        });
     });
 
     it('refuses a file with the wrong number of pages, giving both numbers', async () => {
@@ -212,6 +289,7 @@ describe('a project saved before boards were named by content', () => {
                 names: three.map((f) => f.name),
                 sameName: true,
                 saved: three.map((f) => f.name).join(', '),
+                grown: [],
             });
         });
 
