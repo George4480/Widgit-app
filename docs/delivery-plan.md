@@ -38,12 +38,14 @@ What is wanted, in order:
 
 ## Where things stand
 
-- `main` is f148897 (PR #39). Release 0 is on `main`.
-- Slice 0: open drafts #41 (logo), #42 (scroll lock) and #40 (drawers) are green and mergeable. Merge in that order; they conflict only in `CHANGELOG.md` and `test/README.md`, resolved by merging `main` into the later branch.
-- Eight expected-fail tests wait for A: KD13, KD32 to KD35, KD36 twice, KD53. KD52 (stretched pictures) waits for B2.
-- KD55 (a PDF's page area cuts the artwork) is recorded in A and implemented in B2 after its feasibility check.
-- KD54 (canon picker text contrast under WCAG AA) is recorded in #40.
-- Not verifiable from CI: Safari export (a gate before F) and the iPhone scroll lock from #42. Both need a real device.
+*Updated 2026-12-11, after slices 0 and A were merged.*
+
+- **Done, on `main`:** Release 0; slice 0 (the logo, the scroll lock and the drawers, #41, #42 and #40); and **slice A**, reopening projects with one model, one loader and pictures that come back (#43). Each pull request was merged only after CI passed on the combined code. Checks on the merged `main`: lint, unit tests, a production build with no test hook in it, the full browser suite, `npm run compat-check` (both older builds open every committed saved file) and the exact golden and export frames.
+- The eight expected-fail tests that waited for A (KD13, KD32 to KD35, KD36 twice, KD53) are now normal tests. Still expected-fail: KD52 (stretched pictures) and KD55 (a PDF's page area cuts the artwork), both for B2 after its feasibility check.
+- Recorded in the changelog and not fixed: some load repairs that drop data are not all named in the load message; matching an old save to a board reads every file offered, with no progress or cancel; one unreadable file stops that match.
+- **Not yet verified:** reopening on real boards (every test uses synthetic files), Safari export (a gate before F) and the iPhone scroll lock from #42. The last two need a real device. A five-step reopening check on the live site comes before A+ code builds on the 0.2.0 format.
+- Still open from the reassessment: KD54 (canon picker text under WCAG AA) and KD11 (zoom does not enlarge the board at desktop widths), the accessibility batch.
+- **Next:** A+, documents first (`docs/project-format.md`), then S. A small change to the Result settings (they start shut at every width and open one group at a time) is built while the live check is pending.
 
 ## The map
 
@@ -226,7 +228,7 @@ You see: Save has two forms. **Save project** stays the lightweight JSON (what e
 Package (a ZIP written with the existing JSZip dependency):
 - `manifest.json`: package version, app and format versions, and every entry's path, size, SHA-256 and kind.
 - `project.json`: the canonical project, assets referenced by hash.
-- `assets/<hash>`: original board PDF or images, custom pictures, Full and Backing audio, exactly as imported (no re-encoding, no downscaling; media stored uncompressed).
+- `assets/<hash>`: the original board PDF or images and the Full and Backing audio, exactly as imported (no re-encoding, no downscaling; media stored uncompressed). A custom picture stays where format 0.2.0 keeps it, embedded in `project.json` (the app saves it as a PNG). Its original bytes become an asset when B2 keeps originals, because that needs a new optional project field and A+.4 holds the JSON unchanged.
 - `definitions/` and `teaching/`: musical definitions and teaching metadata when a project has them (empty until D, E and Release 2). Entries this build does not understand are kept and written back.
 - Loading is transactional like JSON loading: every entry's hash is verified, paths are validated (no absolute paths, no `..`, no duplicates) and sizes are capped by documented limits before anything is applied.
 
@@ -448,9 +450,9 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | 3 | The app moves to `/seesong/`; old bookmarks land on the menu once F ships; analytics paths change | Accepted in principle; confirmed on C's preview |
 | 4 | Rhythm words: keep beet, cherry, pineapple, avocado with independently drawn characters, so pupils' vocabulary carries over | Owner answer at the D gate |
 | 5 | Bell and solfege colours: the scheme the instruments use | Owner answer at the E gate |
-| 6 | What the circled "Style" button should change (no note came with the circle) | Open; its own small PR |
-| 7 | Accessibility batch (KD11, KD54) after slice 0 | Recommended yes |
-| 8 | Package file name and extension `.seesong` | Recommended; confirmed at A+ |
+| 6 | The Style button on the Result screen: settings start shut at every width, Style shows a short list of the groups, and opening one group closes the one before | Decided 2026-12-11; its own small PR |
+| 7 | Accessibility batch (KD11, KD54) | Recommended yes; after S, before C |
+| 8 | Package file ending `.seesong` | Decided 2026-12-11 |
 
 ## Risks
 - **Slice A is the largest and everything after depends on its format.** Mitigations: the model and loader land with no visible change first (cut point after commit 6), the canonical round trip and `compat-check` guard every later step, and the dual-write rule keeps older builds working.
