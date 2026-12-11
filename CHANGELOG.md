@@ -4,6 +4,105 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Reopening projects: one model, one loader
+
+Saving and opening go through a versioned project model (`src/project/`) instead
+of code that reads and writes the page's own variables. This is the first part of
+making reopened work trustworthy: the file is checked and rebuilt in memory first,
+and only a complete, valid project replaces the open one. Nothing about how the
+app looks or exports changes, and the golden frames are untouched.
+
+### Intentional changes
+
+- **Format 0.2.0.** Every tile, every step of the song and every recorded timing
+  carries a stable id, and the file records the next id to hand out, so a timing
+  or a teaching mark stays with its own step through editing, repeating,
+  reordering, saving and opening. Every field the 0.1.0 format has is still
+  written, with the new ones added, so that an older build can still open a 0.2.0
+  file; a 0.2.0 build opens every 0.1.0 file. The committed formats are in
+  `test/fixtures/formats/`. Ids are assigned when a project is built and again, in
+  reading order, when an old file lacks them.
+- **Loading is all or nothing (KD32).** The file is read, checked, migrated and its
+  pictures decoded before anything in the open project is touched; if any step
+  fails the title, style, stages, latency, pages, song, undo history and audio are
+  exactly as they were. A file with no pages used to change the title, style and
+  stages first and then fail.
+- **A refused file says why.** The two messages are unchanged in their first line
+  (`Failed to parse project file. Make sure it's a valid See Song project JSON.`,
+  and `Invalid project file. Must be a See Song project.` for a file made by
+  another app); the first now continues with a line naming the first problem, for
+  example `The file is not valid JSON, so it is not a project file (it may be cut
+  short or damaged).`
+- **Missing keys take the documented default (KD35).** A file that lacks a key
+  used to keep the open project's value for it. It now gets the documented
+  default. The one difference the historical fixtures show is the canon entries:
+  `[2, 4, 6]` is the default, but a new page holds `[1, 1, 1]` until its tiles are
+  counted, and the old loader kept that. The Result view clamps the entries to the
+  tiles again when it opens.
+- **Steps that point at missing tiles are dropped with their own timings
+  (KD34)**, so the timings of the steps that remain stay with them (they used to
+  shift onto other tiles). **A file that orders some pages and not others keeps
+  the unordered pages (KD53)**; their tiles were left out of the song while the
+  load reported success.
+- **A custom picture that cannot be decoded (KD33)** no longer hangs the load.
+  The whole file is refused, with a message naming the tile and page (`The
+  picture on tile 2 of page 1 could not be read.`). Opening the project with a
+  placeholder where that picture was is still to come, so KD33 stays an expected
+  failure.
+- **The Define view keeps timings with the steps that remain (KD56).** Deleting a
+  tile, clearing a page or detecting it again edited the page's tiles before the
+  song's steps were updated, so the update was skipped and the song's tile list
+  was left as it was; the steps that remained were then paired with other steps'
+  recorded times. This was found by the new id tests, not by Release 0's list. The
+  steps are now updated first. Detecting a page again also keeps the id of a tile
+  found again in the same place and size, so a second Fill adds no undo step.
+- **One deliberate difference from "timing follows the step".** Reordering a step
+  in Order moves the step, its tile and its mark, and keeps the recorded times in
+  their places in the song, as it has always done (a recording is a timeline of
+  moments, and reordering the cards does not move the moments). Every other edit
+  (delete, insert, repeat, Finish, Define edits, undo, redo, save, open) keeps a
+  timing with its own step.
+- **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
+  names a browser global, if `src/runtime/` names `document` or `window`, or if
+  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
+  Notation will use the same project and asset code without running See Song's
+  page.
+- **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and
+  the next-id counters. It is a test hook only; production builds do not contain
+  it.
+
+### [fix]
+
+- **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
+  `migration.spec.ts` (they were expected failures). **KD56** is new, found and
+  fixed here (`project-ids.spec.ts`). KD33 stays open until the placeholder lands;
+  KD13, KD36 (twice) and KD37 are later in the same series.
+
+### New tests
+
+- `project-ids.spec.ts`: after each kind of edit on a two-page project with
+  repeats and marks, every step keeps its id, its tile, its mark and its own
+  timing; Define-view edits keep ids and timings; a second Fill adds no undo
+  step.
+- `test/unit/project-load.test.ts` (63 tests): the loader's stages, failures and
+  the refusal of a file at each stage, with the open project left unchanged.
+- `test/unit/layers.test.ts` (8 tests): the layering check finds what it must
+  and ignores words in comments and strings.
+- `test/fixtures/formats/0.2.0/`: the seven committed 0.2.0 files and what each
+  must load as; `migration.spec.ts` round-trips them.
+
+### Tests whose expectations changed
+
+- `@C12` save and load: the format version is `0.2.0`; the saved song and every
+  tile carry an `id`; the top-level keys end with `ids`; the message for a file
+  that is not JSON has the reason line.
+- `f01-base` to `f05-canon-legacy` expected states: `getCanon.entries` is
+  `[2, 4, 6]` for a file that has no canon entries (it was `[1, 1, 1]`, the
+  value the open page had at the time, which the old loader kept); `f01-base`'s
+  re-saved version is `0.2.0`. Each file records the reason in its `_note`.
+- `@KD32`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`: still
+  an expected failure; its annotation says what it now does.
+
 ## Unreleased — UI overhaul: the app is built like a songboard
 
 The interface is redesigned so that every action can be pressed without

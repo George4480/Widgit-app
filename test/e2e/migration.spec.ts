@@ -9,8 +9,8 @@
 // the first file under test/fixtures/formats/<version>/, so each later release's
 // format joins the set that must keep loading.
 //
-// Save is saveProjectJson (index.tsx:7859); load is handleProjectLoadFile
-// (index.tsx:7931), which ends with an alert, so a test waits for that alert.
+// Save is saveProjectJson; load is handleProjectLoadFile (both in index.tsx),
+// which ends with an alert, so a test waits for that alert.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,12 +56,8 @@ test.describe('@migration historical fixtures', () => {
         expect(await hook(page, 'getFlatSources')).toEqual(inPageOrder);
     });
 
-    test.fail('f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it', {
-        tag: ['@known-defect', '@KD53', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'ensureGlobalSequence (index.tsx 3276-3288) migrates only non-empty legacy page sequences, so a page the old app played in page order is dropped from the song, and the load still reports success. Found in Release 0.',
-        },
+    test('f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it', {
+        tag: ['@KD53', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('f01-base');
         await openApp(page);
@@ -77,12 +73,8 @@ test.describe('@migration historical fixtures', () => {
 });
 
 test.describe('@migration malformed files', () => {
-    test.fail('m1-no-pages leaves the open project untouched', {
-        tag: ['@known-defect', '@KD32', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A file without `pages` is half-applied: the title, mode, style, grid settings, stages and latency are replaced, then `appState.pages = []` (index.tsx 7980) empties the open project and `for (const pageData of data.pages)` throws (index.tsx 7981). The open project is left with no pages, while its tile list and order still refer to them.',
-        },
+    test('m1-no-pages leaves the open project untouched', {
+        tag: ['@KD32', '@C12'],
     }, async ({ page }) => {
         const expected = expectedFor('m1-no-pages');
         const unchanged = expected.unchanged as Accessor[];
@@ -99,7 +91,7 @@ test.describe('@migration malformed files', () => {
         tag: ['@known-defect', '@KD33', '@C12'],
         annotation: {
             type: 'known-defect',
-            description: 'An undecodable custom picture hangs the load: the loader awaits its onload with no onerror (index.tsx 8007), and an undecodable picture never fires onload.',
+            description: 'An undecodable custom picture no longer hangs the load, but the whole file is refused with a message instead of opening with a placeholder where the picture was. The placeholder is the intended outcome.',
         },
     }, async ({ page }) => {
         const text = fixtureText('m2-bad-image');
@@ -110,12 +102,8 @@ test.describe('@migration malformed files', () => {
         await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image');
     });
 
-    test.fail('m3-bad-steps keeps each timing with its tile', {
-        tag: ['@known-defect', '@KD34', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Steps that point at missing tiles shift the timings: they are dropped from the tile list, but the saved timings are still applied by position (index.tsx 8033-8044), so later tiles take earlier tiles\' timings.',
-        },
+    test('m3-bad-steps keeps each timing with its tile', {
+        tag: ['@KD34', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('m3-bad-steps');
         await openApp(page);
@@ -133,12 +121,8 @@ test.describe('@migration malformed files', () => {
 });
 
 test.describe('@migration two projects in one page', () => {
-    test.fail('f01-base loaded after f13-current gives the keys it lacks their defaults', {
-        tag: ['@known-defect', '@KD35', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Keys a loaded file lacks keep the previously open project\'s values: the loader spreads the file\'s styleConfig over the open project\'s (index.tsx 7957), round and canon options included, and keeps the open gridConfig and latency when the file has none (7963, 7969; f01-base has both, so this test does not exercise them). The scaffold (normalizeScaffold, index.tsx 61-63) and the round loop (8034) already fall back to the defaults.',
-        },
+    test('f01-base loaded after f13-current gives the keys it lacks their defaults', {
+        tag: ['@KD35', '@C12'],
     }, async ({ page }) => {
         await openApp(page);
         await loadAndWait(page, fixtureText('f13-current'));
@@ -168,7 +152,7 @@ const NOT_COMPARED = ['date', 'scaffold.selectedAssignmentLevel'];
 
 /**
  * Board mode only. The loader builds the flat tile list from the pages
- * (index.tsx:8035-8038); a board built in the app has none, because only the
+ * (seeSongHost.prepare in index.tsx); a board built in the app has none, because only the
  * Order and Sync views build it. So after a load every tile has an untimed entry,
  * and the second save lists their zero timings.
  */

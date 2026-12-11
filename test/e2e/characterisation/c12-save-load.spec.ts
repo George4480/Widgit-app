@@ -2,8 +2,8 @@
 // (every old format, malformed files, round trips of the reference projects)
 // is covered by ../migration.spec.ts; this file covers the buttons, the file
 // chooser, the messages, what a loaded project shows and plays, and the view it
-// opens on. Save is saveProjectJson (index.tsx 7859), behind confirmExport
-// (7699); Load is handleProjectLoadFile (7931).
+// opens on. Save is saveProjectJson, behind confirmExport; Load is
+// handleProjectLoadFile (both in index.tsx).
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
@@ -19,7 +19,7 @@ import {
 
 const KEYS = [
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids',
 ];
 const MICRO_SOURCES = {
     pdfName: 'a4p-4x4.pdf', imageNames: [], audioVocalName: 'song8-full-44k.wav', audioBackingName: 'song8-backing-44k.wav',
@@ -61,16 +61,19 @@ test.describe('@C12 the Save button', () => {
         expect(saved.name).toBe('Micro_project.json');
         expect(Object.keys(saved.json)).toEqual(KEYS);
         expect(saved.json).toMatchObject({
-            app: 'See Song', version: '0.1.0', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
+            app: 'See Song', version: '0.2.0', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
             latencyOffset: 0, currentView: 'result-view', round: { start: -1, end: -1 },
         });
         expect(Date.now() - Date.parse(saved.json.date)).toBeLessThan(120_000);
-        expect(saved.json.globalSequence).toEqual(savedJson('micro').globalSequence);
+        // 0.2.0 gives every step an id (its occurrence); the rest is as 0.1.0 wrote it.
+        expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
+        expect(saved.json.globalSequence.map((s: { id: string }) => s.id)).toEqual(['o1', 'o2', 'o3', 'o4']);
+        expect(saved.json.ids).toEqual({ tile: 17, occurrence: 5 });
         expect(saved.json.timings.map((t: any) => [t.st, t.et])).toEqual([[1, 2.5], [2.5, 4], [4, 5.5], [5.5, 7]].map(([s, e]) => [
             expect.closeTo(s, 6), expect.closeTo(e, 6)]));
         expect(Object.keys(saved.json.pages[0])).toEqual(['pageIndex', 'width', 'height', 'symbols', 'sequence']);
         expect(Object.keys(saved.json.pages[0].symbols[0]))
-            .toEqual(['x', 'y', 'width', 'height', 'direction', 'startTime', 'endTime', 'customImageBase64']);
+            .toEqual(['id', 'x', 'y', 'width', 'height', 'direction', 'startTime', 'endTime', 'customImageBase64']);
 
         // The same project saved from the Sync view says so.
         await page.locator('#progress-stepper .stepper-step[data-step-view="sync-view"]').click();
@@ -136,10 +139,15 @@ test.describe('@C12 the Load button', () => {
             .toEqual({ type: 'alert', message: 'Invalid project file. Must be a See Song project.' });
         expect(await editableState(page)).toEqual(loaded);
 
-        // So is a file that is not JSON.
+        // So is a file that is not JSON. The long-standing sentence comes first;
+        // since the project loader (0.2.0) it is followed by the reason.
         chooser = await loadChooser(page);
         expect(await acceptDialog(page, () => chooser.setFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('not a project') })))
-            .toEqual({ type: 'alert', message: 'Failed to parse project file. Make sure it\'s a valid See Song project JSON.' });
+            .toEqual({
+                type: 'alert',
+                message: 'Failed to parse project file. Make sure it\'s a valid See Song project JSON.\n\n'
+                    + 'The file is not valid JSON, so it is not a project file (it may be cut short or damaged).',
+            });
         expect(await editableState(page)).toEqual(loaded);
         expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Micro' });
         expect((await undoInfo(page)).depth).toBe(1);
@@ -195,7 +203,7 @@ test.describe('@C12 the Load button', () => {
         // names in the file that was loaded are not kept.
         const saved = await saveProject(page);
         expect(saved.json.sourceFiles).toEqual(NO_SOURCES);
-        expect(saved.json.globalSequence).toEqual(savedJson('micro').globalSequence);
+        expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
     });
 
     test('a loaded project opens on the view it was saved on; Upload and board mode open the Define view', async ({ page }) => {

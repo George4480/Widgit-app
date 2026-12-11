@@ -1,0 +1,454 @@
+{
+  "app": "See Song",
+  "version": "0.2.0",
+  "date": "2026-12-11T15:12:26.115Z",
+  "songTitle": "Round",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "a4p-4x4.pdf",
+    "imageNames": [],
+    "audioVocalName": "song30-full-44k.wav",
+    "audioBackingName": "song30-backing-44k.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 150,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "roundEnabled": true,
+    "roundVoices": 3,
+    "roundGap": 5,
+    "roundCountdown": true,
+    "roundCountInBeats": 4,
+    "canonEnabled": false,
+    "canonVoices": 2,
+    "canonEntries": [
+      1,
+      2,
+      3
+    ],
+    "canonPhrasesEnabled": false,
+    "canonStarts": [
+      0,
+      0,
+      0
+    ],
+    "canonEnds": [
+      -1,
+      -1,
+      -1
+    ],
+    "canonLoopStart": -1,
+    "canonLoopEnd": -1,
+    "canonLoopRepeats": 0,
+    "canonUnisonFinish": false,
+    "canonCountdown": true,
+    "exportRes": "720",
+    "canonCountInBeats": 4,
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "gridConfig": {
+    "contentThreshold": 245
+  },
+  "scaffold": {
+    "enabled": false,
+    "levelCount": 3,
+    "levelModes": [
+      "symbol",
+      "word",
+      "blank",
+      "blank",
+      "blank",
+      "blank"
+    ],
+    "wordBand": 0.3,
+    "selectedAssignmentLevel": 0,
+    "previewLevel": 0,
+    "exportMode": "single"
+  },
+  "latencyOffset": 0,
+  "currentView": "result-view",
+  "globalSequence": [
+    {
+      "id": "o1",
+      "page": 0,
+      "sym": 0
+    },
+    {
+      "id": "o2",
+      "page": 0,
+      "sym": 1
+    },
+    {
+      "id": "o3",
+      "page": 0,
+      "sym": 2
+    },
+    {
+      "id": "o4",
+      "page": 0,
+      "sym": 3
+    },
+    {
+      "id": "o5",
+      "page": 0,
+      "sym": 4
+    },
+    {
+      "id": "o6",
+      "page": 0,
+      "sym": 5
+    },
+    {
+      "id": "o7",
+      "page": 0,
+      "sym": 6
+    },
+    {
+      "id": "o8",
+      "page": 0,
+      "sym": 7
+    },
+    {
+      "id": "o9",
+      "page": 0,
+      "sym": 8
+    },
+    {
+      "id": "o10",
+      "page": 0,
+      "sym": 9
+    },
+    {
+      "id": "o11",
+      "page": 0,
+      "sym": 10
+    },
+    {
+      "id": "o12",
+      "page": 0,
+      "sym": 11
+    },
+    {
+      "id": "o13",
+      "page": 0,
+      "sym": 12
+    },
+    {
+      "id": "o14",
+      "page": 0,
+      "sym": 13
+    },
+    {
+      "id": "o15",
+      "page": 0,
+      "sym": 14
+    },
+    {
+      "id": "o16",
+      "page": 0,
+      "sym": 15
+    }
+  ],
+  "timings": [
+    {
+      "id": "o1",
+      "st": 2,
+      "et": 3,
+      "dir": ""
+    },
+    {
+      "id": "o2",
+      "st": 3,
+      "et": 4,
+      "dir": ""
+    },
+    {
+      "id": "o3",
+      "st": 4,
+      "et": 5,
+      "dir": ""
+    },
+    {
+      "id": "o4",
+      "st": 5,
+      "et": 6,
+      "dir": ""
+    },
+    {
+      "id": "o5",
+      "st": 6,
+      "et": 7,
+      "dir": ""
+    },
+    {
+      "id": "o6",
+      "st": 7,
+      "et": 8,
+      "dir": ""
+    },
+    {
+      "id": "o7",
+      "st": 8,
+      "et": 9,
+      "dir": ""
+    },
+    {
+      "id": "o8",
+      "st": 9,
+      "et": 10,
+      "dir": ""
+    },
+    {
+      "id": "o9",
+      "st": 10,
+      "et": 11,
+      "dir": ""
+    },
+    {
+      "id": "o10",
+      "st": 11,
+      "et": 12,
+      "dir": ""
+    },
+    {
+      "id": "o11",
+      "st": 12,
+      "et": 13,
+      "dir": ""
+    },
+    {
+      "id": "o12",
+      "st": 13,
+      "et": 14,
+      "dir": ""
+    },
+    {
+      "id": "o13",
+      "st": 14,
+      "et": 15,
+      "dir": ""
+    },
+    {
+      "id": "o14",
+      "st": 15,
+      "et": 15.999999,
+      "dir": ""
+    },
+    {
+      "id": "o15",
+      "st": 15.999999,
+      "et": 17,
+      "dir": ""
+    },
+    {
+      "id": "o16",
+      "st": 17,
+      "et": 18,
+      "dir": ""
+    }
+  ],
+  "round": {
+    "start": 0,
+    "end": 7
+  },
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 1190,
+      "height": 1683,
+      "symbols": [
+        {
+          "id": "t1",
+          "x": 69,
+          "y": 171,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t2",
+          "x": 338,
+          "y": 171,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t3",
+          "x": 606,
+          "y": 171,
+          "width": 248,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t4",
+          "x": 875,
+          "y": 171,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t5",
+          "x": 69,
+          "y": 512,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t6",
+          "x": 338,
+          "y": 512,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t7",
+          "x": 606,
+          "y": 512,
+          "width": 248,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t8",
+          "x": 875,
+          "y": 512,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t9",
+          "x": 69,
+          "y": 852,
+          "width": 246,
+          "height": 320,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t10",
+          "x": 338,
+          "y": 852,
+          "width": 246,
+          "height": 320,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t11",
+          "x": 606,
+          "y": 852,
+          "width": 248,
+          "height": 320,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t12",
+          "x": 875,
+          "y": 852,
+          "width": 246,
+          "height": 320,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t13",
+          "x": 69,
+          "y": 1194,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t14",
+          "x": 338,
+          "y": 1194,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t15",
+          "x": 606,
+          "y": 1194,
+          "width": 248,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t16",
+          "x": 875,
+          "y": 1194,
+          "width": 246,
+          "height": 319,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": []
+    }
+  ],
+  "ids": {
+    "tile": 17,
+    "occurrence": 17
+  }
+}

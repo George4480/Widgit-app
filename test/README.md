@@ -131,14 +131,14 @@ browser.
 | C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
 | C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
 | C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
-| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts` |
+| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, and the ids a project keeps through every edit | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
@@ -230,10 +230,10 @@ expected-fail test, and a fixed one only normal tests.
 | KD29 | open | C11 | Keys still reach the app during an export: Ctrl+Z undoes into the video being drawn, and Enter starts another render. | `known-defects/result-exports.spec.ts` |
 | KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
 | KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
-| KD32 | open | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
-| KD33 | open | C12 | An undecodable custom picture hangs the load. | `migration.spec.ts` |
-| KD34 | open | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
-| KD35 | open | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
+| KD32 | fixed (pending release) | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
+| KD33 | open | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
+| KD34 | fixed (pending release) | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
+| KD35 | fixed (pending release) | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
 | KD36 | open | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `known-defects/project-undo-settings.spec.ts` |
 | KD37 | open | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `known-defects/project-undo-settings.spec.ts` |
 | KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
@@ -251,8 +251,9 @@ expected-fail test, and a fixed one only normal tests.
 | KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
-| KD53 | open | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
+| KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
+| KD56 | fixed (pending release) | C05 | In the Define view, deleting a tile, clearing a page or detecting it again left the song's tile list as it was, so the steps that remained were paired with other steps' recorded times. | `project-ids.spec.ts` |
 
 ## Golden frames
 
@@ -342,6 +343,22 @@ check of this kind.
 
 Every golden frame is identical before and after the fix
 (`GOLDEN_EXACT=1`), which shows that boards render as before.
+
+## Layers
+
+The project model and loader (`src/project/`), the asset store (`src/assets/`)
+and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm and
+Notation areas call the same interfaces as See Song, without loading See Song's
+page. `scripts/lib/layers.mjs`, run by `npm run lint` through
+`scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
+
+- `src/project/` and `src/assets/` name no browser global (`document`,
+  `window`, `Image`, `alert`, `AudioContext` and the like), and `src/runtime/`
+  names neither `document` nor `window`: it is handed its canvas and its opener.
+- None of them imports `index.tsx`, `src/ui/` or `src/testing/`.
+
+Like the `getDocument` check it reads code only, so a word in a comment or a
+message is not a use.
 
 ## Exports
 
@@ -443,9 +460,12 @@ loads, and that saving loses nothing.
   | `m1-no-pages` … `m4-wrong-app` | – | malformed files (below) |
 
 - **Malformed files.** `m4-wrong-app` is rejected with the existing message.
-  `m1`–`m3`, loading `f01-base` after `f13-current` in one page, and `f01-base`
-  losing its unordered page 2 are known defects, recorded as expected failures
-  (see "Known defects").
+  `m1-no-pages` leaves the open project untouched, `m3-bad-steps` keeps each
+  timing with its tile, loading `f01-base` after `f13-current` in one page gives
+  the keys it lacks their defaults, and `f01-base` keeps its unordered page 2:
+  these were known defects (KD32, KD34, KD35, KD53) and are normal tests now.
+  `m2-bad-image` is still an expected failure (KD33): its file is refused with
+  a message, where the intended outcome is a placeholder for the picture.
 - **Round trips.** Each reference project is built, saved, loaded in a fresh page
   (with its board and audio uploaded first, as the app expects) and saved again.
   The loaded state must equal the built one (the loader shows page 1), and the two
@@ -453,10 +473,21 @@ loads, and that saving loses nothing.
   which the loader resets. The reference projects keep the default style,
   latency and grid settings, so `f13-current`, which sets them away from their
   defaults, is also saved again and checked against its own values.
+- **Ids** (`test/e2e/project-ids.spec.ts`). From format 0.2.0 every source tile
+  and every step of the reading order has an id (`t<n>`, `o<n>`) that lasts as
+  long as it does, so a stage mark or a recorded time never moves onto another
+  one. On the reference project with two pages, repeated tiles, stages and a
+  recording, the test repeats, removes, inserts and moves steps, undoes, redoes,
+  finishes, saves and loads, and in the Define view deletes a tile, clears a page
+  and detects it again, and after each edit checks every step's id, tile, mark
+  and time (`getIds`, which the committed expected states do not list). Recorded
+  as it is: moving a step carries its id, tile and mark with it, but each
+  recorded time stays in its slot of the song.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today
-  that is format 0.1.0, for every reference project except `board-mode`, whose
+  that is format 0.1.0 (what the Release 0 build saved) and 0.2.0 (which adds
+  the ids below), for every reference project except `board-mode`, whose
   Save stays disabled (a known defect). A new build's tap times may differ from
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.
@@ -474,7 +505,10 @@ loads, and that saving loses nothing.
 
 Recorded as they are, not treated as defects:
 
-- A fresh page's `canonEntries` default is `[1, 1, 1]`.
+- A fresh page's `canonEntries` are `[1, 1, 1]`: init() clamps the default
+  `[2, 4, 6]` against an empty tile list. (A loaded file that lacks them now gets
+  the documented default `[2, 4, 6]`; before the project loader it kept the open
+  page's `[1, 1, 1]`.)
 - 02798e7's 4-voice canon loads as a 3-voice round: 86fc836, which split the
   round and the canon 25 minutes later, gives older files the new fields'
   defaults, so the canon's own entry points are ignored.

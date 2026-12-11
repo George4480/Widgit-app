@@ -287,6 +287,17 @@ export function installTestHooks(I: TestInternals) {
          * don't list it.
          */
         getFlatSources: () => S.symbols.map((s) => ({ page: s.pageIndex, x: s.x, y: s.y })),
+        /**
+         * The ids the project carries: each page's tile ids, each step's id, and
+         * the step id each flat entry points back to. Not a state accessor, so the
+         * committed expected states don't list it.
+         */
+        getIds: () => ({
+            tiles: S.pages.map((p) => p.symbols.map((t) => t.id ?? '')),
+            steps: S.globalSequence.map((s) => s.id ?? ''),
+            flat: S.symbols.map((s) => s.occurrenceId ?? ''),
+            counters: { tile: S.ids.tile, occurrence: S.ids.occurrence },
+        }),
         getTimings: () => S.symbols.map((s) => ({
             start: s.startTime ?? 0, end: s.endTime ?? 0, direction: s.direction ?? '',
         })),

@@ -56,10 +56,10 @@
   },
   "getRound": {"start":-1,"end":-1,"enabled":true,"voices":3,"gap":2.5,"countdown":true,"countInBeats":4},
   "getCanon": {
-    "_note": "Recorded as it is: the file has no canonEntries, so the merge keeps the open page's value. The documented default is [2, 4, 6], but init() normalises it against an empty tile list to [1, 1, 1] (normalizeCanonEntries via syncStyleControls), and that is what loads.",
+    "_note": "The file has no canonEntries, so the documented default [2, 4, 6] applies. Before the project loader, the open page's value was kept instead, and on a new page that was [1, 1, 1] (init() clamps the defaults against an empty tile list). The Result view clamps the entries to the tiles again when it opens.",
     "enabled": false,
     "voices": 2,
-    "entries": [1,1,1],
+    "entries": [2,4,6],
     "phrasesEnabled": false,
     "starts": [0,0,0],
     "ends": [-1,-1,-1],

@@ -1,4 +1,10 @@
 export interface SymbolTile {
+    /**
+     * Stable id of this source tile (t1, t2, ...), handed out by the app and
+     * saved with the project. A flat-list entry carries the id of the tile it was
+     * cut from. See src/project/model.ts.
+     */
+    id?: string;
     x: number;
     y: number;
     width: number;
@@ -14,6 +20,12 @@ export interface SymbolTile {
     direction?: string;
     globalIndex?: number;
     pageIndex?: number;
+    /**
+     * Flat-list entries only: the id of the reading-order step (occurrence) this
+     * entry was built from. Anything recorded about an occurrence (a timing, a
+     * scaffold level) stays with it when the order is edited.
+     */
+    occurrenceId?: string;
     /**
      * Staged-scaffold removal level for THIS sequence occurrence, mirrored from
      * the backing SequenceStep.removalLevel when the flat list is rebuilt. Used
@@ -43,6 +55,8 @@ export interface ProjectPage {
 
 /** One step in the continuous cross-page reading order. */
 export interface SequenceStep {
+    /** Stable id of this occurrence (o1, o2, ...). Carried through every edit that moves or copies the step. */
+    id?: string;
     page: number;   // page index
     sym: number;    // symbol index within that page
     /**
@@ -259,6 +273,8 @@ export interface AppState {
     currentPageIndex: number;
     /** Canonical reading order across all pages (supports revisits & repeats). */
     globalSequence: SequenceStep[];
+    /** The next number each kind of id will be given. Only ever increases, so an id is never reused. */
+    ids: { tile: number; occurrence: number };
     /** Round loop section defined at the Sync stage, by flat tile index (-1 = unset). */
     round: { start: number; end: number };
     /**

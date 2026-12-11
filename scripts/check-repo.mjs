@@ -11,8 +11,13 @@
 // 3. Every pictogram the app names (href="#pi-NAME" in index.html, pi('NAME') in
 //    the code) is drawn in the SVG sprite at the top of index.html. A missing
 //    one would show as an empty button, with no error anywhere.
+// 4. The shared layers stay shared (scripts/lib/layers.mjs): src/project/ and
+//    src/assets/ name no browser global, src/runtime/ no document or window,
+//    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm and
+//    Notation use the same layers without See Song's page.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
 
 const failures = [];
@@ -53,6 +58,20 @@ for (const file of sources) {
 }
 if (unsafe.length) {
     failures.push('pdf.js must open every document with isEvalSupported: false (CVE-2024-4367):\n  ' + unsafe.join('\n  '));
+}
+
+// Layers: what the pure and runtime layers may use and import.
+{
+    const breaches = [];
+    for (const file of sources) {
+        if (!/\.tsx?$/.test(file) || !fs.existsSync(file)) continue;
+        for (const { line, message } of layerViolations(file, fs.readFileSync(file, 'utf8'))) {
+            breaches.push(`${file}:${line}: ${message}`);
+        }
+    }
+    if (breaches.length) {
+        failures.push('The project, asset and runtime layers must not reach the page (docs/delivery-plan.md):\n  ' + breaches.join('\n  '));
+    }
 }
 
 // Pictograms: every name used is a <symbol id="pi-NAME"> in the sprite.
