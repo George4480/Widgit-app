@@ -293,8 +293,9 @@ faults that were there before this change, and two that it introduced.
     changed here: its active "Voice 2" button is dark text on the voice's red
     (4.3:1), and the V2 to V4 badges on its entry strip are white on the voice
     colours (3.2:1 to 3.9:1). The voice colours are shared with the video lanes,
-    so a fix has to choose between darker colours and a text colour for each;
-    this case leaves Canon switched off.
+    so a fix has to choose between darker colours and a text colour for each.
+    It is recorded as KD54, an expected-fail test; this case leaves Canon
+    switched off.
   - Each job names how many tiles it must find, so a renamed class cannot make a
     check pass by matching nothing.
 

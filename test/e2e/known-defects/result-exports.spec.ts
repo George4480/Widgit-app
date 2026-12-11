@@ -5,7 +5,7 @@
 // [fix] commit turns a test here into a normal test.
 
 import { deflateSync } from 'node:zlib';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
 import { analyseVideo } from '../support/exports';
@@ -572,4 +572,47 @@ test.fail('the highlighted card is one size whatever the shape of the tile\'s pi
     expect(report.missing, 'frames without one highlighted card and ring').toEqual([]);
     expect(report.measuring, 'rings the pixels do not confirm').toEqual([]);
     expect(report.problems, 'highlighted cards that differ in size').toEqual([]);
+});
+
+// ---- Row 17: the canon picker's colours -----------------------------------
+
+/** Each element's own text colour against its own (opaque) background, as WCAG measures it. */
+const textContrast = (locator: Locator) => locator.evaluateAll((els) => els.map((el) => {
+    const rgbOf = (c: string) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const lum = (c: number[]) => {
+        const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+    const cs = getComputedStyle(el);
+    const [a, b] = [lum(rgbOf(cs.color)), lum(rgbOf(cs.backgroundColor))];
+    return { text: (el.textContent || '').trim(), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+}));
+
+test.fail('the canon picker\'s pressed voice button and voice badges have text that can be read', {
+    tag: ['@known-defect', '@KD54', '@C17'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The canon picker paints its pressed voice button and the V2 to V4 badges on its entry strip in the voice\'s row colour (VOICE_COLORS, index.tsx 6771, shared with the video lanes) and leaves the text a fixed colour: the button\'s own dark ink, 4.31:1 on voice 2\'s red (voices 3 and 4: 5.13 and 5.30), and white on the badges at 9.6 px, 3.92, 3.30 and 3.19:1. WCAG AA needs 4.5:1. Found when the style panel was first read in full (the @C17 case for it leaves Canon off).',
+    },
+}, async ({ page }) => {
+    await buildProject(page, 'basic');
+    await resultReady(page);
+    await page.locator('#style-canon-enabled').check();
+    await segButton(page, 'canonVoices', 4).click();
+    // Each following voice's button pressed in turn, and the badges the picker puts on the entry strip.
+    const read: string[] = [];
+    const low: string[] = [];
+    for (const n of [2, 3, 4]) {
+        await page.locator('#canon-voice-buttons button').filter({ hasText: `Voice ${n}` }).click();
+        for (const { text, ratio } of await textContrast(page.locator('#canon-voice-buttons button[aria-pressed="true"]'))) {
+            read.push(text);
+            if (ratio < 4.5) low.push(`"${text}" pressed: ${ratio.toFixed(2)}:1`);
+        }
+    }
+    for (const { text, ratio } of await textContrast(page.locator('#canon-pick-strip .trigger-badge'))) {
+        read.push(text);
+        if (ratio < 4.5) low.push(`badge "${text}": ${ratio.toFixed(2)}:1`);
+    }
+    expect(read, 'the three pressed buttons and the three badges').toEqual(['Voice 2', 'Voice 3', 'Voice 4', 'V2', 'V3', 'V4']);
+    expect(low, 'text under WCAG AA\'s 4.5:1').toEqual([]);
 });
