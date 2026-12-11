@@ -9,6 +9,7 @@ import { expect } from '../support/test';
 import { confirmDialog, hook, openApp, undoInfo } from '../support/app';
 import { ROOT, boardFiles, createProject, fixtureFile, uploadFiles } from '../support/fixtures';
 import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
+import { revealSettings } from '../support/settings';
 
 /**
  * Two projects as the app itself saved them (the round trips in
@@ -55,6 +56,8 @@ export async function openSaved(page: Page, name: SavedName, opts: { uploads?: b
         await expect(ask.overlay).toHaveCount(0);
     }
     await settle(page);
+    // The Result view starts with its settings shut; open them, for the tests that reach for a control in them.
+    await revealSettings(page);
 }
 
 /** Wait for a reload (Start over, or page.reload) to finish installing the test hook. */

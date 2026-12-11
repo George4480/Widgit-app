@@ -1037,6 +1037,19 @@ function setupEventListeners() {
         dom.result.settingsPanel.addEventListener('toggle', () => {
             dom.result.btnToggleSettings.classList.toggle('is-active', dom.result.settingsPanel.open);
         });
+        // One group at a time: opening a drawer shuts the others, so the panel shows a short
+        // list and only the group being worked on. This follows a person's click on a row
+        // (a tap, or Space or Enter on the focused row, which the browser turns into a click),
+        // not the drawer's `open` flag, so the page and the tests can still open several.
+        const panel = dom.result.settingsPanel as HTMLDetailsElement;
+        panel.addEventListener('click', (e) => {
+            const row = (e.target as Element).closest('summary');
+            const drawer = row?.parentElement;
+            if (!row || !(drawer instanceof HTMLDetailsElement) || !drawer.matches('.drawer') || drawer.parentElement !== panel) return;
+            // The click comes before the browser toggles the drawer, so a shut one is about to open.
+            if (drawer.open) return;
+            panel.querySelectorAll<HTMLDetailsElement>(':scope > details.drawer[open]').forEach((other) => { if (other !== drawer) other.open = false; });
+        });
     }
     dom.result.btnDownloadFull.addEventListener('click', () => confirmExport(() => renderVideo('full')));
     dom.result.btnDownloadBacking.addEventListener('click', () => confirmExport(() => renderVideo('backing')));
@@ -2898,7 +2911,7 @@ function switchView(viewId: string) {
 
     if (viewId === 'order-view') setTimeout(setupOrderView, 50);
     if (viewId === 'sync-view') setupSyncView();
-    if (viewId === 'result-view') setupResultView();
+    if (viewId === 'result-view') { shutResultSettings(); setupResultView(); }
 
     updateStepper(viewId);
 }
@@ -6255,18 +6268,24 @@ async function setupResultView() {
     // Duration may not be known until the audio metadata loads; refresh the
     // time readout / scrubber range once it is.
     dom.sync.audio.addEventListener('loadedmetadata', updatePreviewTransport, { once: true });
-    // On phones the long settings panel would bury the video and the action
-    // bar, so start it collapsed there (tap the 🎨 rail button to open); keep
-    // it open on wider screens where it sits comfortably. Each group of
-    // settings is its own drawer inside the panel: open on a wide screen, as
-    // the whole panel always was, and shut on a phone, so the panel opens as
-    // a short list to choose from. The drawers are independent of each other.
-    if (dom.result.settingsPanel) {
-        const wide = window.innerWidth > 760;
-        dom.result.settingsPanel.open = wide;
-        (dom.result.settingsPanel as HTMLDetailsElement).querySelectorAll<HTMLDetailsElement>(':scope > details.drawer').forEach((drawer) => { drawer.open = wide; });
-        if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', wide);
-    }
+}
+
+/**
+ * The settings start tucked away at every width: a long panel would bury the video and
+ * the action bar on a phone, and open on a wide window it showed every group at once,
+ * which is all or nothing. The 🎨 Style rail button opens the panel as a short list of
+ * the groups, each its own drawer, and opening one shuts the one before (see the click
+ * handler beside the rail button).
+ *
+ * Only when the Result view is entered (showView). Undo, redo and putting the pictures
+ * back set the view up again (refreshActiveView), and the group a person is working in
+ * must stay as it is when they do.
+ */
+function shutResultSettings() {
+    if (!dom.result.settingsPanel) return;
+    dom.result.settingsPanel.open = false;
+    (dom.result.settingsPanel as HTMLDetailsElement).querySelectorAll<HTMLDetailsElement>(':scope > details.drawer').forEach((drawer) => { drawer.open = false; });
+    if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', false);
 }
 /**
  * Whether the player has a song. The one chosen in the Upload view reaches it when

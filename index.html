@@ -2193,7 +2193,9 @@
            something on, and a chevron. The summary reaches the card's edges through a
            negative margin, so the tap target is the whole row. No transitions, so the
            calm-motion setting has nothing to calm here. Colours are tokens only, which
-           is what makes dark and high contrast follow. */
+           is what makes dark and high contrast follow. The panel and every drawer start
+           shut at every width, and opening a drawer shuts the others (a click handler
+           beside the Style button in index.tsx), so the panel is a short list. */
         .settings-section.drawer {
             --drawer-pad: 14px;
             padding: 0 var(--drawer-pad);
@@ -3534,8 +3536,8 @@
             </div>
           </div>
 
-        <!-- Customization Panel (toggled by the 🎨 rail button) -->
-        <details id="visual-settings-details" open>
+        <!-- Customization Panel (toggled by the 🎨 rail button; shut until then, with every drawer shut) -->
+        <details id="visual-settings-details">
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>Visual Settings &amp; Customization</summary>
 
             <details class="settings-section drawer" id="drawer-presentation">

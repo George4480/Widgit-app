@@ -21,7 +21,7 @@ import {
 } from './c06-09-helpers';
 import {
     ACCENT, canvasNow, colourBox, drawnRects, frame, MODE_VALUES, pills, pixelAt, previewAudio, previewPlaying,
-    resultReady, rgb, segButton, setMode, toResult, VOICE_COLOURS, type PresentationMode,
+    resultReady, rgb, segButton, setMode, toResult, toResultAsOpened, VOICE_COLOURS, type PresentationMode,
 } from './c10-11-helpers';
 
 const MODE_TEXTS = [
@@ -242,8 +242,10 @@ test.describe('@C10 Result view: visual settings', () => {
     });
 });
 
-// The style panel is a set of drawers: each group of settings opens and shuts on its own. A drawer is the old
-// settings section made a <details>, so the conveyor-only ones are still hidden whole in the other modes.
+// The style panel is a set of drawers, one for each group of settings. The panel and every drawer start shut at any
+// width; the Style button opens the panel as a short list, and opening a group shuts the one before (a click on its row;
+// the page and the tests can still open several by setting `open`). A drawer is the old settings section made a
+// <details>, so the conveyor-only ones are still hidden whole in the other modes.
 const DRAWERS: [id: string, title: RegExp, inside: string][] = [
     ['drawer-presentation', /^Presentation style$/, '.seg-group[data-style="displayMode"] button[data-value="0"]'],
     ['drawer-scaffold', /^Staged scaffold removal$/, '#scaffold-result-enabled'],
@@ -260,88 +262,159 @@ const drawerRow = (page: Page, id: string) => page.locator(`#visual-settings-det
 const drawerStates = (page: Page) =>
     page.locator('#visual-settings-details > details.drawer').evaluateAll((els) => els.map((e) => (e as HTMLDetailsElement).open));
 
-/** Back to Sync and on to Result at this window size: the Result view sets its panel up each time it is entered, by the width it finds. */
+/** Back to Sync and on to Result at this window size, as a person gets it: the Result view sets its panel up each time it is entered. */
 async function reenterResult(page: Page, width: number, height: number): Promise<void> {
     await page.setViewportSize({ width, height });
     await page.locator('#back-to-sync-from-result').click();
     await waitForView(page, 'sync-view');
-    await toResult(page);
+    await toResultAsOpened(page);
 }
 
+/** Open a group the way a person does, with a click on its row, unless it is open already. */
+async function openDrawer(page: Page, id: string): Promise<void> {
+    const isOpen = await page.locator(`#${id}`).evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!isOpen) await drawerRow(page, id).click();
+    await expect(page.locator(`#${id}`)).toHaveAttribute('open', '');
+}
+
+/** What drawerStates reads when exactly these drawers are open. */
+const onlyOpen = (...ids: string[]) => DRAWERS.map(([id]) => ids.includes(id));
+
 test.describe('@C10 Result view: settings drawers', () => {
-    test('each group of settings is a drawer of its own: nine, in order, all open on a wide window, and shutting one hides only what is inside it', async ({ page }) => {
+    test('each group of settings is a drawer of its own: nine, in order; the panel and every drawer start shut at any width, and Style opens the panel as a list of nine shut rows', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
+        await toResultAsOpened(page);   // 1280 x 900: a wide window used to start with everything open
+        const panel = page.locator('#visual-settings-details');
+        const styleButton = page.locator('#btn-toggle-settings');
         const drawers = page.locator('#visual-settings-details > details.drawer');
         await expect(drawers).toHaveCount(DRAWERS.length);
         expect(await drawers.evaluateAll((els) => els.map((e) => e.id))).toEqual(DRAWERS.map(([id]) => id));
         await expect(page.locator('#visual-settings-details > details.drawer > summary > h4')).toHaveText(DRAWERS.map(([, title]) => title));
 
-        // A wide window opens the panel as it always was: every group open and in reach.
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => true));
-        for (const [id, , inside] of DRAWERS) await expect(page.locator(inside), `${id}: its controls`).toBeVisible();
+        const startsShut = async (size: string) => {
+            await expect(panel, `${size}: the panel starts shut`).not.toHaveAttribute('open', '');
+            await expect(styleButton, `${size}: the Style button is not pressed`).not.toHaveClass(/\bis-active\b/);
+            expect(await drawerStates(page), `${size}: every drawer starts shut`).toEqual(onlyOpen());
+            await expect(page.locator('#style-active-scale'), `${size}: no control is on show`).toBeHidden();
+        };
+        const isAList = async (size: string) => {
+            await expect(panel).toHaveAttribute('open', '');
+            await expect(styleButton).toHaveClass(/\bis-active\b/);
+            // Nine rows to choose from, and none of what is inside them.
+            for (const [id, , inside] of DRAWERS) {
+                await expect(drawerRow(page, id), `${size}, ${id}: its row`).toBeVisible();
+                await expect(page.locator(inside), `${size}, ${id}: its controls`).toBeHidden();
+            }
+        };
 
-        // Shut one: what is inside it goes, and nothing else does.
-        await drawerRow(page, 'drawer-general').click();
+        await startsShut('1280 x 900');
+        await styleButton.click();
+        await isAList('1280 x 900');
+        // Style shuts the panel again.
+        await styleButton.click();
+        await expect(panel).not.toHaveAttribute('open', '');
+        await expect(styleButton).not.toHaveClass(/\bis-active\b/);
+
+        // A phone starts the same way, and opening a group there shows only its own controls.
+        await reenterResult(page, 390, 800);
+        await startsShut('390 x 800');
+        await styleButton.click();
+        await isAList('390 x 800');
+        await drawerRow(page, 'drawer-round').click();
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
         await expect(page.locator('#style-bg-color')).toBeHidden();
-        await expect(page.locator('#style-spacing')).toBeHidden();
-        await expect(page.locator('#style-active-scale')).toBeVisible();
-        await expect(page.locator('#style-round-enabled')).toBeVisible();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id !== 'drawer-general'));
-
-        // The drawers are independent: shut two more, open the first again, and the rest are as they were.
-        await drawerRow(page, 'drawer-main').click();
-        await drawerRow(page, 'drawer-canon').click();
-        await drawerRow(page, 'drawer-general').click();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id !== 'drawer-main' && id !== 'drawer-canon'));
-        await expect(page.locator('#style-bg-color')).toBeVisible();
-        await expect(page.locator('#style-active-scale')).toBeHidden();
-        await expect(page.locator('#style-canon-enabled')).toBeHidden();
-        await expect(page.locator('#style-round-enabled')).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
     });
 
-    test('a drawer is a native disclosure: its row takes the focus, and Space and Enter shut and open it', async ({ page }) => {
+    test('opening a group shuts the one before: one at a time, and a group can be shut again', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+
+        await drawerRow(page, 'drawer-round').click();
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
+        await expect(page.locator('#style-bg-color')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+
+        // A second shuts the first.
+        await drawerRow(page, 'drawer-general').click();
+        await expect(page.locator('#style-bg-color')).toBeVisible();
+        await expect(page.locator('#style-round-enabled')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-general'));
+
+        // A third, from the other end of the list.
+        await drawerRow(page, 'drawer-canon').click();
+        await expect(page.locator('#style-canon-enabled')).toBeVisible();
+        await expect(page.locator('#style-bg-color')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+
+        // The open one shuts when its own row is pressed again: nothing is open, and nothing else moved.
+        await drawerRow(page, 'drawer-canon').click();
+        expect(await drawerStates(page)).toEqual(onlyOpen());
+        await expect(page.locator('#style-canon-enabled')).toBeHidden();
+    });
+
+    test('a drawer is a native disclosure: its row takes the focus, and Space and Enter open and shut it, one group at a time', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
         const round = page.locator('#drawer-round');
         const row = drawerRow(page, 'drawer-round');
         await row.focus();
         await expect(row).toBeFocused();
         await page.keyboard.press('Space');
-        await expect(round).not.toHaveAttribute('open', '');
-        await expect(page.locator('#style-round-enabled')).toBeHidden();
-        await page.keyboard.press('Enter');
         await expect(round).toHaveAttribute('open', '');
         await expect(page.locator('#style-round-enabled')).toBeVisible();
-        // Nothing else moved.
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => true));
+        // Enter on another row opens that one and shuts this one.
+        await drawerRow(page, 'drawer-canon').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#drawer-canon')).toHaveAttribute('open', '');
+        await expect(round).not.toHaveAttribute('open', '');
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+        // Space on the open one shuts it. The focus never left the row.
+        await page.keyboard.press('Space');
+        expect(await drawerStates(page)).toEqual(onlyOpen());
+        await expect(drawerRow(page, 'drawer-canon')).toBeFocused();
     });
 
-    test('a phone starts with the panel shut; the Style button opens it as a list of nine shut drawers, and opening one shows only its controls', async ({ page }) => {
+    test('the Style button shuts and opens the panel without changing which group is open', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
-        await reenterResult(page, 390, 800);
+        await toResultAsOpened(page);
         const panel = page.locator('#visual-settings-details');
-        await expect(panel).not.toHaveAttribute('open', '');
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => false));
-
-        await page.locator('#btn-toggle-settings').click();
-        await expect(panel).toHaveAttribute('open', '');
-        // The list: nine rows to choose from, and none of what is inside them.
-        for (const [id, , inside] of DRAWERS) {
-            await expect(drawerRow(page, id), `${id}: its row`).toBeVisible();
-            await expect(page.locator(inside), `${id}: its controls`).toBeHidden();
-        }
-
-        // Opening one shows only its own controls, and a second opens beside it.
+        const styleButton = page.locator('#btn-toggle-settings');
+        await styleButton.click();
         await drawerRow(page, 'drawer-round').click();
         await expect(page.locator('#style-round-enabled')).toBeVisible();
-        await expect(page.locator('#style-bg-color')).toBeHidden();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id === 'drawer-round'));
-        await drawerRow(page, 'drawer-general').click();
-        await expect(page.locator('#style-bg-color')).toBeVisible();
+
+        await styleButton.click();   // shut: the whole panel goes, and with it what is in it
+        await expect(panel).not.toHaveAttribute('open', '');
+        await expect(page.locator('#style-round-enabled')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+
+        await styleButton.click();   // open again: the same group is open, no other
+        await expect(panel).toHaveAttribute('open', '');
         await expect(page.locator('#style-round-enabled')).toBeVisible();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id === 'drawer-round' || id === 'drawer-general'));
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+    });
+
+    // Undo and redo set the Result view up again (refreshActiveView). The panel is shut when the view is entered,
+    // not then, so the group someone is working in is still there to carry on with.
+    test('undo and redo leave the settings as they are: the panel and the open group stay open', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        const panel = page.locator('#visual-settings-details');
+        const scaffold = page.locator('#scaffold-result-enabled');
+        await page.locator('#btn-toggle-settings').click();
+        await openDrawer(page, 'drawer-scaffold');
+        await scaffold.check();   // takes an undo step
+        await page.locator('#btn-global-undo').click();
+        await expect(scaffold).not.toBeChecked();
+        await expect(panel).toHaveAttribute('open', '');
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-scaffold'));
+        await page.locator('#btn-global-redo').click();
+        await expect(scaffold).toBeChecked();
+        await expect(panel).toHaveAttribute('open', '');
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-scaffold'));
     });
 
     test('Follow the sheet keeps the groups that still apply: the six conveyor-only drawers go whole, and come back with the conveyor', async ({ page }) => {
@@ -359,7 +432,8 @@ test.describe('@C10 Result view: settings drawers', () => {
 
     test('a shut drawer still says what is switched on: "On" shows for Staged scaffold removal, Extra cues, Round and Canon, and follows undo and redo', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
         const mark = (id: string) => page.locator(`#${id} > summary .drawer-state`);
         const switches: [drawer: string, control: string][] = [
             ['drawer-scaffold', '#scaffold-result-enabled'],
@@ -373,16 +447,18 @@ test.describe('@C10 Result view: settings drawers', () => {
         for (const id of ['drawer-presentation', 'drawer-general', 'drawer-main', 'drawer-next', 'drawer-previous']) await expect(mark(id)).toHaveCount(0);
         for (const [id, control] of switches) {
             await expect(mark(id), `${id}: off at first`).toBeHidden();
+            await openDrawer(page, id);
             await page.locator(control).check();
             await drawerRow(page, id).click();   // shut: the mark is all that is left to see
             await expect(mark(id), `${id}: ${control} on`).toBeVisible();
             await expect(mark(id)).toHaveText('On');
-            await drawerRow(page, id).click();
+            await openDrawer(page, id);
             await page.locator(control).uncheck();
             await expect(mark(id), `${id}: ${control} off again`).toBeHidden();
         }
 
         // The mark reads the switch itself, so it follows undo and redo, which change the switch without a click.
+        await openDrawer(page, 'drawer-scaffold');
         await page.locator('#scaffold-result-enabled').check();   // takes an undo step
         await drawerRow(page, 'drawer-scaffold').click();
         await expect(mark('drawer-scaffold')).toBeVisible();

@@ -25,9 +25,10 @@
 //    before it is looked at, so what is below the fold is checked too.
 // 5. In dark mode and in high contrast, every word is readable against what it sits on (WCAG AA, 4.5:1).
 // 6. Settings drawers. Each group of the Result view's settings is a drawer of its own: a row with the group's picture and
-//    title. A phone opens the panel as a list of shut drawers, so there the nine rows are what the panel has to show: each
-//    is pressed where it stands, at least 44 px tall, with its picture and its title inside it and nothing clipped. The
-//    drawers are then all opened, so the controls inside them are held to the checks above as before. (Rows are not
+//    title. The panel starts shut at every width and the Style button opens it as a list of shut drawers, so there the nine
+//    rows are what the panel has to show: each is pressed where it stands, at least 44 px tall, with its picture and its
+//    title inside it and nothing clipped. The drawers are then all opened (a test may open several at once, though a
+//    person's click opens one), so the controls inside them are held to the checks above as before. (Rows are not
 //    picture cards: the title beside the picture is the row's own word, so the picture only has to be big enough to see.)
 //
 // Each role names how many tiles it must find, so a renamed class can't make a role match nothing and
@@ -36,6 +37,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { buildProject } from '../support/project';
+import { shutSettings } from '../support/settings';
 import { hook, openApp } from '../support/app';
 import { boardFiles, fixtureFile, uploadFiles } from '../support/fixtures';
 import { animationsDone } from './c06-09-helpers';
@@ -87,8 +89,8 @@ const ROLES: Record<string, Role[]> = {
         { name: 'speeds', sel: '#sync-speed-panel .speed-group button', min: 3, picture: 36 }, bottom(3)],
     result: [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1),
         { name: 'presentation styles', sel: '.seg-group.seg-pics button', min: 6, picture: 80 }, bottom(5)],
-    // A phone starts with the style panel closed (the six presentation styles are inside it), then opens it as a list of shut
-    // drawers (the six presentation styles are inside the first of them).
+    // The Result view starts with the style panel closed (the six presentation styles are inside it), then the Style button opens
+    // it as a list of shut drawers (the six presentation styles are inside the first of them).
     'result (style panel closed)': [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1), bottom(5)],
     'result (drawers closed)': [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1), bottom(5)],
 };
@@ -446,7 +448,8 @@ async function walk(page: Page, width: number, height: number, flows: boolean, t
     await expect(page.locator('#generate-button')).toBeEnabled();
     found.push(...await problems(page, 'upload (files loaded)', flows, !!theme));
 
-    await buildProject(page, 'basic'); // ends in the Result view
+    await buildProject(page, 'basic'); // ends in the Result view, with its settings open for the controls the build sets
+    await shutSettings(page); // the panel as a person finds it, shut, at every width
     await page.setViewportSize({ width, height });
     if (theme) await theme(page);
     // The stepper only leads back (a step is enabled once it is behind the current one), so the views are visited
@@ -461,9 +464,9 @@ async function walk(page: Page, width: number, height: number, flows: boolean, t
             found.push(...await problems(page, 'result (style panel closed)', flows, !!theme));
             await page.locator('#btn-toggle-settings').click();
             await page.waitForTimeout(250);
-            // A phone opens the panel as a list of shut drawers: the nine rows are all it has to show, and each must be a row to press.
+            // The panel opens as a list of shut drawers: the nine rows are all it has to show, and each must be a row to press.
             found.push(...await problems(page, 'result (drawers closed)', flows, !!theme));
-            // Then every drawer is opened, so the controls inside them are held to the same checks as on a wide window, where they start open.
+            // Then every drawer is opened, so the controls inside them are held to the same checks as the rest of the view.
             await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('#visual-settings-details > details.drawer').forEach((d) => { d.open = true; }));
             await page.waitForTimeout(250);
         }
@@ -537,7 +540,8 @@ test('@C17 style panel: with the whole panel in view, every word in it is readab
 test('@C17 settings drawers on a phone: every word on the shut rows, "On" marks included, is readable in light, dark and high contrast', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 1800 });
-    await buildProject(page, 'basic'); // ends in the Result view, where a phone starts with the style panel shut
+    await buildProject(page, 'basic'); // ends in the Result view with its settings open for the controls the build sets
+    await shutSettings(page); // as a person finds them: the panel shut, every drawer shut
     await page.locator('#btn-toggle-settings').click();
     const rows = page.locator('#visual-settings-details > details.drawer > summary');
     await expect(rows).toHaveCount(9);

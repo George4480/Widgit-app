@@ -9,6 +9,7 @@ import { expect, type Dialog, type Locator, type Page } from '@playwright/test';
 import { captureDownload, hook, openApp, type Downloaded } from '../support/app';
 import { boardFiles, createProject, defineCanvasReady, fixtureFile, uploadFiles } from '../support/fixtures';
 import { buildProject, loadSpec, type ProjectSpec } from '../support/project';
+import { revealSettings } from '../support/settings';
 
 /** An in-memory file for a file chooser. */
 export interface Payload { name: string; mimeType: string; buffer: Buffer }
@@ -369,6 +370,7 @@ async function buildFaintProject(page: Page): Promise<void> {
     await page.locator('#btn-finish-sync').click();
     await expect.poll(async () => (await hook(page, 'getView')).view).toBe('result-view');
     await hook(page, 'imagesReady');
+    await revealSettings(page);   // the view starts with its settings shut; the mode buttons are in the first group
 }
 
 const videoCache = new Map<string, Promise<Downloaded>>();
