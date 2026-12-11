@@ -6,7 +6,10 @@
 # about 11 minutes on a 4-core machine with CI's 2 workers. So they run in three
 # shards side by side, with the tests tagged @slow (the three-minute exports of
 # `long`) in a fourth job, to keep each job's browser tests under ten minutes.
-# Firefox and WebKit run a smoke subset in a job that doesn't block. Benchmarks
+# Firefox and WebKit run a smoke subset in a job that doesn't block. When a pull
+# request touches what defines the save format, a job builds the older builds
+# listed in test/compat-refs.json and checks that they open the files this build
+# saves (npm run compat-check, which takes minutes, so it skips the rest). Benchmarks
 # run only when started by hand.
 name: CI
 
@@ -119,6 +122,61 @@ jobs:
       - run: npx playwright test --project firefox --project webkit --trace off
         env:
           SEESONG_BROWSERS: firefox,webkit
+
+  compat:
+    # Do older builds open what this build saves? It builds each of them, so it
+    # runs only when the pull request touches a file that defines the save format
+    # (or when started by hand). The first step decides; the others follow it.
+    name: Older builds open the saved files
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The builds it compares against are commits of main's history.
+          fetch-depth: 0
+      - name: Does this change touch the save format?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Started by hand: running the check."
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE...HEAD" -- \
+            src/project test/fixtures/formats test/compat-refs.json test/e2e/migration \
+            scripts/compat-check.mjs scripts/lib/builds.mjs bench/compat-check.spec.ts)
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "These files can change what is saved:"
+            echo "$changed"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No file that defines the save format changed: skipping. Run npm run compat-check by hand to check anyway."
+          fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.scope.outputs.run == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.run == 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+      - if: steps.scope.outputs.run == 'true'
+        run: npm run compat-check
+      - name: Upload what the check saw
+        # Also when the run fails, so the report and the files each build saved are kept.
+        if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: compat
+          path: bench/results/
+          retention-days: 14
 
   bench:
     name: Benchmarks

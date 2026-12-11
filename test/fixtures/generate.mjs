@@ -214,7 +214,19 @@ function gridLayout(page, cols, rows, { margin = 36, gap = 14, blank = [] } = {}
     return cells;
 }
 
-/** Write a PDF: pages of tiles. Returns the bytes. */
+/**
+ * Write a PDF: pages of tiles. Returns the bytes.
+ *
+ * A page is `{ size, tiles }`, a board drawn on a `size` sheet whose corner is the
+ * sheet's top left. By default the file says the page is exactly that sheet
+ * (MediaBox [0 0 w h]). A page may also carry
+ *   media   the MediaBox [x0 y0 x1 y1]; the board is drawn from its lower left
+ *           corner, so a box that doesn't start at (0, 0) moves the drawing too;
+ *   crop    a CropBox [x0 y0 x1 y1], the page area a viewer shows (so anything
+ *           outside it is hidden, though it is in the file);
+ *   rotate  /Rotate: 90, 180 or 270 degrees clockwise.
+ * A page without those writes the same bytes as before they existed.
+ */
 function writeBoardPdf(pages) {
     const objects = [];          // index = object number - 1
     const add = (body) => { objects.push(body); return objects.length; };
@@ -248,7 +260,11 @@ function writeBoardPdf(pages) {
             const tw = textWidth(tile.word, size);
             ops.push(`BT 0 g /F1 ${num(size)} Tf ${num(cx - tw / 2)} ${num(yb + wordBand * 0.35)} Td (${tile.word}) Tj ET`);
         }
-        const content = Buffer.from(ops.join('\n') + '\n', 'latin1');
+        const media = page.media ?? [0, 0, page.size.w, page.size.h];
+        const body = ops.join('\n') + '\n';
+        // A MediaBox that doesn't start at (0, 0): draw the board from its corner.
+        const content = Buffer.from(media[0] || media[1]
+            ? `q 1 0 0 1 ${num(media[0])} ${num(media[1])} cm\n${body}Q\n` : body, 'latin1');
         const contentId = add({ dict: `<< /Length ${content.length} >>`, stream: content });
         const xobjects = images.map(({ name, im }) => {
             const id = add({
@@ -258,7 +274,10 @@ function writeBoardPdf(pages) {
             return `/${name} ${id} 0 R`;
         });
         const resources = `<< /Font << /F1 ${fontId} 0 R >>${xobjects.length ? ` /XObject << ${xobjects.join(' ')} >>` : ''} >>`;
-        pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(page.size.w)} ${num(page.size.h)}] /Resources ${resources} /Contents ${contentId} 0 R >>`));
+        const boxes = `/MediaBox [${media.map(num).join(' ')}]`
+            + (page.crop ? ` /CropBox [${page.crop.map(num).join(' ')}]` : '')
+            + (page.rotate ? ` /Rotate ${page.rotate}` : '');
+        pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R ${boxes} /Resources ${resources} /Contents ${contentId} 0 R >>`));
     }
     objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
@@ -506,6 +525,76 @@ function boardSpecs() {
     };
 }
 
+/**
+ * PDFs whose page is not "a MediaBox at the origin, shown whole". The PDF page
+ * reader, and every later change to which part of a page becomes the picture, is
+ * tested on these. Each is the same 3 x 3 board on an A4 sheet, described to the
+ * PDF differently:
+ *   - the page area (CropBox) is inset from the sheet by 60 x 120 pt, so the outer
+ *     tiles are cut and some artwork is in the file but outside the page;
+ *   - the page is rotated (/Rotate) by 90, 180 or 270 degrees;
+ *   - the MediaBox starts at (100, 200), not (0, 0);
+ *   - the page area starts at (160, 320), not where the MediaBox does;
+ *   - and the last two with a rotation.
+ */
+const AREA_INSET = { x: 60, y: 120 };
+const AREA_ORIGIN = { x: 100, y: 200 };
+
+function pageAreaSpecs() {
+    const layout = () => populate(gridLayout(A4, 3, 3, { margin: 24, gap: 12 }), 0, 0, 'row', 3);
+    const atOrigin = [0, 0, A4.w, A4.h];
+    const away = [AREA_ORIGIN.x, AREA_ORIGIN.y, AREA_ORIGIN.x + A4.w, AREA_ORIGIN.y + A4.h];
+    const inset = (m) => [m[0] + AREA_INSET.x, m[1] + AREA_INSET.y, m[2] - AREA_INSET.x, m[3] - AREA_INSET.y];
+    const spec = (description, media, crop, rotate) => ({
+        description,
+        pages: [{ size: A4, media, crop, rotate, tiles: layout() }],
+    });
+    return {
+        'crop-hides-art': spec('A4; the page area is inset 60 x 120 pt, so the outer tiles are cut', atOrigin, inset(atOrigin), 0),
+        'rot90': spec('A4 turned 90 degrees clockwise', atOrigin, undefined, 90),
+        'rot180': spec('A4 turned 180 degrees', atOrigin, undefined, 180),
+        'rot270': spec('A4 turned 270 degrees clockwise', atOrigin, undefined, 270),
+        'origin-offset': spec('A4 whose MediaBox starts at (100, 200)', away, undefined, 0),
+        'crop-offset': spec('MediaBox from (100, 200); the page area is inset from it, so it starts at (160, 320)', away, inset(away), 0),
+        'crop-offset-rot90': spec('crop-offset turned 90 degrees clockwise', away, inset(away), 90),
+        'crop-offset-rot180': spec('crop-offset turned 180 degrees', away, inset(away), 180),
+        'crop-offset-rot270': spec('crop-offset turned 270 degrees clockwise', away, inset(away), 270),
+    };
+}
+
+/**
+ * What the manifest says about one page-area page: the boxes, the page area pdf.js
+ * reads (the CropBox clipped to the MediaBox), that area in the board's own frame
+ * (top left, y down, from the MediaBox corner) and, for each tile, whether the
+ * page area shows all of it, some of it or none.
+ */
+function pageAreaFacts(page) {
+    const r2 = (box) => box.map((v) => +v.toFixed(2));      // as the file writes them (num)
+    const media = r2(page.media);
+    const crop = page.crop ? r2(page.crop) : null;
+    const view = crop
+        ? [Math.max(crop[0], media[0]), Math.max(crop[1], media[1]), Math.min(crop[2], media[2]), Math.min(crop[3], media[3])]
+        : media;
+    const area = [view[0] - media[0], page.size.h - (view[3] - media[1]), view[2] - media[0], page.size.h - (view[1] - media[1])];
+    const shown = (t) => {
+        const w = Math.min(t.x + t.w, area[2]) - Math.max(t.x, area[0]);
+        const h = Math.min(t.y + t.h, area[3]) - Math.max(t.y, area[1]);
+        if (w <= 0 || h <= 0) return 'none';
+        return w >= t.w - 0.01 && h >= t.h - 0.01 ? 'all' : 'some';
+    };
+    return {
+        width: page.size.w, height: page.size.h,
+        media, crop, rotate: page.rotate ?? 0, view: r2(view),
+        area: r2(area),
+        tiles: page.tiles.map((t) => ({
+            x: +t.x.toFixed(2), y: +t.y.toFixed(2), w: +t.w.toFixed(2), h: +t.h.toFixed(2),
+            word: t.blank ? null : t.word,
+            picture: t.blank ? null : (t.picture.raster ? 'raster' : `${t.picture.shape} ${t.picture.colour}`),
+            shown: shown(t),
+        })),
+    };
+}
+
 const IMAGE_PAGE = { w: 1000, h: 1414 };
 
 function imageBoardPages() {
@@ -665,6 +754,7 @@ export function isFresh(outDir = OUT_DIR) {
 export function generate(outDir = OUT_DIR) {
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(path.join(outDir, 'boards'), { recursive: true });
+    fs.mkdirSync(path.join(outDir, 'pagearea'), { recursive: true });
     fs.mkdirSync(path.join(outDir, 'audio'), { recursive: true });
     fs.mkdirSync(path.join(outDir, 'pictures'), { recursive: true });
     const files = {};
@@ -689,6 +779,12 @@ export function generate(outDir = OUT_DIR) {
             })),
         };
     }
+    const pageAreas = {};
+    for (const [name, spec] of Object.entries(pageAreaSpecs())) {
+        const rel = `pagearea/${name}.pdf`;
+        write(rel, writeBoardPdf(spec.pages));
+        pageAreas[name] = { file: rel, kind: 'pdf', description: spec.description, pages: spec.pages.map(pageAreaFacts) };
+    }
     const imagePages = imageBoardPages();
     boards['image-3page'] = {
         files: imagePages.map((_, i) => `boards/image-3page-p${i + 1}.png`), kind: 'images',
@@ -711,7 +807,7 @@ export function generate(outDir = OUT_DIR) {
     const manifest = {
         generator: sourceHash(), version: GENERATOR_VERSION,
         variants: { driftPpm: DRIFT_PPM, lateSec: LATE_SEC, missing: MISSING },
-        boards, songs, audio, files,
+        boards, pageAreas, songs, audio, files,
     };
     fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
     return manifest;

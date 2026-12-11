@@ -77,6 +77,12 @@ describe('pdf.js getDocument check', () => {
         expect(code).toContain('/ 2');
     });
 
+    it('takes a slash after ++ or -- for a division, so what lies between two of them is still read', () => {
+        expect(codeOnly('n++ / document / 2')).toContain('document');
+        expect(codeOnly('n-- / window / 2')).toContain('window');
+        expect(codeOnly('const r = /document/;\nx = a / b;')).not.toContain('document');
+    });
+
     it('passes on the app source', () => {
         for (const file of ['index.tsx', ...fs.readdirSync(path.join(ROOT, 'src')).map((f) => `src/${f}`)]) {
             const p = path.join(ROOT, file);

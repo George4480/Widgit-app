@@ -138,8 +138,25 @@ async function probe(page: Page, selectors: string[], roles: Role[], flows: bool
 
         const CAPTION = ':scope > .tile-label, :scope > .step-label, :scope > .ctl-label, :scope > .rail-lbl';
         // Boxes are kept in page coordinates (the window's plus the scroll), so they can still be compared after the page has been scrolled.
-        type Box = { left: number; right: number; top: number; bottom: number };
-        const inPage = (r: DOMRect): Box => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY });
+        // A bar pinned to the window (position fixed or sticky) is the exception on a page that scrolls: it moves against the page
+        // as the page moves, so a page box taken at one scroll position means nothing next to one taken at another (the bottom
+        // bar of a tablet's Set Order view, in page coordinates, lands on whatever is 700 px down the page). Its boxes are kept
+        // relative to the bar and compared only with what is in the same bar. That the content scrolling under it covers a
+        // control or a word is what the hit tests catch.
+        type Box = { left: number; right: number; top: number; bottom: number; bar: Element | null };
+        const pinnedBar = (el: Element): Element | null => {
+            for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+                const position = getComputedStyle(a).position;
+                if (position === 'fixed' || position === 'sticky') return a;
+            }
+            return null;
+        };
+        const inPage = (r: DOMRect, el: Element): Box => {
+            const bar = flows ? pinnedBar(el) : null;
+            const o = bar ? bar.getBoundingClientRect() : null;
+            const [dx, dy] = o ? [-o.left, -o.top] : [scrollX, scrollY];
+            return { left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy, bar };
+        };
         // A page that flows (tablet, phone) is read by scrolling down it, so each element is scrolled to before it is looked at.
         // What a page that does not flow shows without a scroll is all it has.
         // (scrollIntoView does nothing on this page, so the page is scrolled by hand.)
@@ -157,7 +174,7 @@ async function probe(page: Page, selectors: string[], roles: Role[], flows: bool
         const onTop = (el: Element) => { reveal(el); return isAtItsCentre(el); };
         const interactive: { el: Element; box: Box }[] = [];
         for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary')) {
-            if (shown(el) && onTop(el)) interactive.push({ el, box: inPage(el.getBoundingClientRect()) });
+            if (shown(el) && onTop(el)) interactive.push({ el, box: inPage(el.getBoundingClientRect(), el) });
         }
         const words: { name: string; owner: Element; cap: Element; r: Box; visible: boolean }[] = [];
         // A tile that sits partly outside a panel that scrolls (the settings panels, the strips) is cut by design; scrolling brings the rest.
@@ -193,7 +210,7 @@ async function probe(page: Page, selectors: string[], roles: Role[], flows: bool
                 else if (shown(cap)) {
                     const c = cap.getBoundingClientRect();
                     if (scrolledOut(b, c, el)) return { name: nameOf(el), w: r1(b.width), h: r1(b.height), pic: r1(pictureSize), issues };
-                    words.push({ name: nameOf(el), owner: el, cap, r: inPage(c), visible: isAtItsCentre(cap) });
+                    words.push({ name: nameOf(el), owner: el, cap, r: inPage(c, cap), visible: isAtItsCentre(cap) });
                     if (cap.scrollWidth > cap.clientWidth + 1) issues.push(`its word does not fit under its card (${cap.scrollWidth} px of text in ${cap.clientWidth} px)`);
                     // The card leaves room for as many lines as its role says (one, unless it sets --cap-lines). A word that wraps onto
                     // more than that hangs over whatever is below it, and a wrapped word always fits its box, so the check above
@@ -228,7 +245,7 @@ async function probe(page: Page, selectors: string[], roles: Role[], flows: bool
             }),
         }));
 
-        const overlap = (a: Box, b: Box) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const overlap = (a: Box, b: Box) => a.bar === b.bar && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
         const collisions: string[] = [];
         const visibleWords = words.filter((w) => w.visible);
         visibleWords.forEach((a, i) => {
@@ -367,8 +384,8 @@ async function walk(page: Page, width: number, height: number, flows: boolean, t
     await buildProject(page, 'basic'); // ends in the Result view
     await page.setViewportSize({ width, height });
     if (theme) await theme(page);
-    // The stepper only leads back (a step is enabled once it is behind the current one), and Finish on an unchanged
-    // order rebuilds the tiles and drops the timings (KD13), so the views are visited from the end to the start.
+    // The stepper only leads back (a step is enabled once it is behind the current one), so the views are visited
+    // from the end to the start.
     for (const [name, view] of VIEWS) {
         if (view !== 'result-view') {
             await page.locator(`#progress-stepper [data-step-view="${view}"]`).click();

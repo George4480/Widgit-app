@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook, openApp } from '../support/app';
+import { manifest, pageAreaFile } from '../support/fixtures';
 import {
     centreOf, chooseFiles, clickCanvas, clickTile, cropBox, defineReady, dragBy, fixtureFile, gradedBoard,
     importVideo, openManualPicker, outlineRects, sheetVideo, startBoard, startKaraoke, ticked, undoTop, VIDEO_SPECS,
@@ -325,4 +326,22 @@ test('a press on stacked tiles picks the topmost (newest) tile', {
     expect((await hook(page, 'getUi')).selected).toEqual([]);
     await clickTile(page, 1);
     expect((await hook(page, 'getUi')).selected).toEqual([1]);
+});
+
+test.fail('a PDF whose page area cuts the artwork can be read whole', {
+    tag: ['@known-defect', '@KD55', '@C02'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The app reads a PDF page through pdf.js\'s getViewport, which draws the page area (the CropBox clipped to the '
+            + 'MediaBox) and nothing outside it, and has no other way to read a page. Artwork a file keeps outside its page area, '
+            + 'such as a character whose top pokes past it, is lost. crop-hides-art is a 3 x 3 board on an A4 sheet whose page area '
+            + 'is inset 60 x 120 pt; the page the app makes is 950 x 1203 px, not the sheet\'s 1190 x 1683, and every outer tile is cut.',
+    },
+}, async ({ page }) => {
+    const sheet = manifest().pageAreas['crop-hides-art'].pages[0];
+    await startKaraoke(page, { board: [pageAreaFile('crop-hides-art')] });
+    const [pg] = await hook(page, 'getPages');
+    // The whole sheet at two pixels a point, with every tile whole.
+    expect([pg.width, pg.height]).toEqual([Math.trunc(sheet.width * 2), Math.trunc(sheet.height * 2)]);
+    expect(pg.tiles).toHaveLength(sheet.tiles.length);
 });

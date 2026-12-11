@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect } from '../support/test';
-import { hook, openApp, undoInfo } from '../support/app';
+import { confirmDialog, hook, openApp, undoInfo } from '../support/app';
 import { ROOT, boardFiles, createProject, fixtureFile, uploadFiles } from '../support/fixtures';
 import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
 
@@ -35,8 +35,13 @@ export function sourceFilesOf(name: SavedName): string[] {
  * Open the app, upload the project's board and songs first (as the app
  * expects) unless `uploads` is false, then load the saved file and wait for
  * its success message and for the view it opened on to settle.
+ *
+ * These are files from before boards were named by content, so with the board
+ * uploaded the app asks whether to use it for the pictures. `board` answers:
+ * 'decline' (the default, so a test that is not about pictures sees the project as
+ * it always opened) or 'use'.
  */
-export async function openSaved(page: Page, name: SavedName, opts: { uploads?: boolean; text?: string } = {}): Promise<void> {
+export async function openSaved(page: Page, name: SavedName, opts: { uploads?: boolean; text?: string; board?: 'use' | 'decline' } = {}): Promise<void> {
     await openApp(page);
     if (opts.uploads !== false) {
         await uploadFiles(page, sourceFilesOf(name));
@@ -44,6 +49,11 @@ export async function openSaved(page: Page, name: SavedName, opts: { uploads?: b
     }
     const text = opts.text ?? savedText(name);
     expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(JSON.parse(text).songTitle)]);
+    if (opts.uploads !== false) {
+        const ask = confirmDialog(page);
+        await (opts.board === 'use' ? ask.confirm : ask.cancel).click();
+        await expect(ask.overlay).toHaveCount(0);
+    }
     await settle(page);
 }
 

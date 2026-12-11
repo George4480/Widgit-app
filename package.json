@@ -20,7 +20,8 @@
     "prebench": "node test/fixtures/generate.mjs",
     "bench": "node scripts/bench.mjs",
     "precompare-frames": "node test/fixtures/generate.mjs",
-    "compare-frames": "node scripts/compare-frames.mjs"
+    "compare-frames": "node scripts/compare-frames.mjs",
+    "compat-check": "node scripts/compat-check.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
