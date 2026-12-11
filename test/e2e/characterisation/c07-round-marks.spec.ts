@@ -25,13 +25,13 @@ test.describe('@C07 round loop marking in the Order view', () => {
         const strip = page.locator('#order-sequence-strip');
         const items = stripItems(page);
 
-        await expect(toggle).toHaveText('🔁 Mark round loop');
+        await expect(toggle).toHaveText('Mark round loop');
         await expect(clear).toBeHidden();
         await expect(hint).toHaveText(DEFAULT_HINT);
         expect(await round(page)).toEqual([-1, -1]);
 
         await toggle.click();
-        await expect(toggle).toHaveText('🔁 Done marking');
+        await expect(toggle).toHaveText('Done marking');
         await expect(toggle).toHaveClass(/\bactive\b/);
         await expect(strip).toHaveClass(/\bloop-picking\b/);
         expect((await hook(page, 'getUi')).orderLoopMode).toBe(true);
@@ -80,7 +80,7 @@ test.describe('@C07 round loop marking in the Order view', () => {
 
         await toggle.click();
         expect((await hook(page, 'getUi')).orderLoopMode).toBe(false);
-        await expect(toggle).toHaveText('🔁 Edit round loop');
+        await expect(toggle).toHaveText('Edit round loop');
         await expect(toggle).not.toHaveClass(/\bactive\b/);
         await expect(strip).not.toHaveClass(/\bloop-picking\b/);
         await expect(stripButton(items.nth(0), '×')).toBeVisible();
@@ -96,7 +96,7 @@ test.describe('@C07 round loop marking in the Order view', () => {
         await clear.click();
         expect(await round(page)).toEqual([-1, -1]);
         await expect(clear).toBeHidden();
-        await expect(toggle).toHaveText('🔁 Mark round loop');
+        await expect(toggle).toHaveText('Mark round loop');
         await expect(hint).toHaveText(DEFAULT_HINT);
         await expect(strip.locator('.loop-start, .loop-mid, .loop-end, .loop-badge')).toHaveCount(0);
     });
@@ -121,7 +121,7 @@ test.describe('@C07 round loop marking in the Order view', () => {
         expect(await round(page)).toEqual([0, -1]);
         await page.locator('#btn-order-loop-clear').click();
         expect(await round(page)).toEqual([-1, -1]);
-        await expect(toggle).toHaveText('🔁 Done marking');
+        await expect(toggle).toHaveText('Done marking');
         await expect(page.locator('#order-loop-hint')).toHaveText('Click the tile where the loop starts (on the page or in the strip below).');
 
         // Recorded as it is: marking stays on after leaving the Order view and
@@ -131,13 +131,13 @@ test.describe('@C07 round loop marking in the Order view', () => {
         await waitForView(page, 'define-symbols-view');
         expect((await hook(page, 'getUi')).orderLoopMode).toBe(true);
         await openOrder(page);
-        await expect(toggle).toHaveText('🔁 Done marking');
+        await expect(toggle).toHaveText('Done marking');
         await expect(page.locator('#order-sequence-strip')).toHaveClass(/\bloop-picking\b/);
         await tapTile(page, 2);
         expect(await round(page)).toEqual([2, -1]);
         expect((await orderRefs(page)).length).toBe(4);
         await toggle.click();
-        await expect(toggle).toHaveText('🔁 Mark round loop');
+        await expect(toggle).toHaveText('Mark round loop');
     });
 
     test('the loop follows inserts, moves and removals in the strip; Auto and Clear still rebuild and empty the order', async ({ page }) => {
@@ -181,7 +181,7 @@ test.describe('@C07 round loop marking in the Order view', () => {
         expect(await round(page)).toEqual([3, 5]);
         await stripButton(items.nth(5), '×').click();
         expect(await round(page)).toEqual([-1, -1]);
-        await expect(toggle).toHaveText('🔁 Mark round loop');
+        await expect(toggle).toHaveText('Mark round loop');
 
         await toggle.click();
         await items.nth(1).click();
@@ -361,7 +361,7 @@ test.describe('@C07 round loop marking in the Result view', () => {
         await page.locator('#back-to-order-from-sync').click();
         await orderReady(page);
         expect(await loopClasses(stripItems(page))).toEqual(['', 'loop-start', 'loop-mid', 'loop-end']);
-        await expect(page.locator('#btn-order-loop-toggle')).toHaveText('🔁 Edit round loop');
+        await expect(page.locator('#btn-order-loop-toggle')).toHaveText('Edit round loop');
         await expect(page.locator('#order-loop-hint')).toHaveText('Round loop set: tile 2 → 4. Following voices enter after this section.');
 
         // Marked again in the Order view, it shows on the Result strip.

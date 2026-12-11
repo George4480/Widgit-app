@@ -1012,193 +1012,243 @@
             z-index: 5;
         }
         /* ============================================================
-           REDESIGN LAYER — token-driven design system (2026 refresh)
+           PRODUCT LOOK — token-driven design system (UI overhaul)
            Appended last so it overrides the legacy rules above by cascade.
            Every legacy class/id hook is preserved; only the look changes.
            ============================================================ */
 
         :root {
-            /* Surfaces & text (light) */
-            --bg: #eef0f8;
-            --bg-accent: #e7e9fb;
+            /* The app now looks like what it makes. The ground is the pale blue of
+               the videos (#f0f8ff); the tile is the lavender of a Widgit Online
+               songboard (#c7c3ff) with the offset shadow those boards carry; the
+               ring that marks the word being sung is the same indigo. Lettering
+               is Andika, a rounded humanist face built for early readers. */
+            --bg: #f0f8ff;
+            --bg-accent: #f0f8ff;
             --surface: #ffffff;
-            --surface-2: #f5f6fb;
-            --surface-3: #eaecf5;
-            --border: #e2e5f0;
-            --border-strong: #cdd2e4;
-            --text: #191b2a;
-            --text-muted: #565c72;
-            --text-faint: #878da3;
+            --surface-2: #f6f5ff;
+            --surface-3: #e7e5ff;
+            --tile: #c7c3ff;
+            --tile-hover: #b8b3ff;
+            --tile-soft: #e3e1ff;
+            --tile-edge: #9d97ef;
+            --border: #d9d6ff;
+            --border-strong: #aaa5f0;
+            --text: #1b1740;
+            --text-muted: #4a4784;
+            --text-faint: #6a679e;
 
             /* Brand & semantic */
             --primary: #4f46e5;
-            --primary-soft: #eef1ff;
-            --primary-text: #4338ca;
-            --btn-primary: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-            --btn-primary-hover: linear-gradient(135deg, #5b57f0 0%, #4036c9 100%);
+            --primary-hover: #4338ca;
+            --primary-edge: #2f2a9c;
+            --primary-soft: #e7e5ff;
+            --primary-text: #3730a3;
+            --on-primary: #ffffff;
+            --btn-primary: #4f46e5;
+            --btn-primary-hover: #4338ca;
 
-            --success: #16a34a;
-            --success-soft: #dcfce7;
-            --danger: #dc2626;
-            --danger-soft: #fee2e2;
+            --success: #00785a;
+            --on-success: #ffffff;
+            --success-edge: #00533e;
+            --success-soft: #d5f1e8;
+            --warn: #f4dc3c;
+            --warn-hover: #ecd22a;
+            --warn-edge: #a89412;
+            --danger: #a3170f;
+            --danger-soft: #fde3e0;
 
-            /* Elevation & shape */
-            --shadow-sm: 0 1px 2px rgba(23, 23, 60, 0.06);
-            --shadow: 0 6px 20px rgba(23, 23, 60, 0.08);
-            --shadow-lg: 0 18px 42px rgba(23, 23, 60, 0.16);
-            --radius-lg: 20px;
-            --radius: 14px;
-            --radius-sm: 10px;
-            --ring: rgba(79, 70, 229, 0.35);
+            /* Elevation & shape: soft offset shadows like the tiles' */
+            --shadow-sm: 2px 3px 8px rgba(40, 36, 110, 0.14);
+            --shadow: 4px 6px 16px rgba(40, 36, 110, 0.16);
+            --shadow-lg: 6px 10px 28px rgba(40, 36, 110, 0.26);
+            --radius-lg: 24px;
+            --radius: 18px;
+            --radius-sm: 12px;
+            --ring: rgba(79, 70, 229, 0.45);
+
+            --font-ui: 'Andika', 'Atkinson Hyperlegible', 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {
             :root:not(.light-mode) {
-                --bg: #0d0f16;
-                --bg-accent: #121520;
-                --surface: #181b26;
-                --surface-2: #1f2331;
-                --surface-3: #292f41;
-                --border: #2b3042;
-                --border-strong: #3a4157;
-                --text: #e9ebf5;
-                --text-muted: #a6acc2;
-                --text-faint: #767d96;
-                --primary: #818cf8;
-                --primary-soft: #20264a;
-                --primary-text: #bcc4ff;
-                --success: #4ade80;
-                --success-soft: #123020;
-                --danger: #f87171;
-                --danger-soft: #3a1c1c;
-                --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-                --shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
-                --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.6);
-                --ring: rgba(129, 140, 248, 0.4);
+                --bg: #15132f;
+                --bg-accent: #15132f;
+                --surface: #1f1c47;
+                --surface-2: #28245a;
+                --surface-3: #332e6b;
+                --tile: #3d3883;
+                --tile-hover: #4a449c;
+                --tile-soft: #2f2b66;
+                --tile-edge: #6a63c8;
+                --border: #38337a;
+                --border-strong: #5a54b3;
+                --text: #efeeff;
+                --text-muted: #bdb9ef;
+                --text-faint: #928ecb;
+                --primary: #9a94ff;
+                --primary-hover: #aca7ff;
+                --primary-edge: #5c55c4;
+                --primary-soft: #2d2970;
+                --primary-text: #d4d1ff;
+                --on-primary: #14122e;
+                --btn-primary: #9a94ff;
+                --btn-primary-hover: #aca7ff;
+                --success: #4fd6a9;
+                --on-success: #06241b;
+                --success-edge: #1c8b6a;
+                --success-soft: #123a30;
+                --warn: #f4dc3c;
+                --warn-hover: #f8e466;
+                --warn-edge: #a89412;
+                --danger: #ff9a92;
+                --danger-soft: #4a1d1b;
+                --shadow-sm: 2px 3px 8px rgba(0, 0, 0, 0.4);
+                --shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+                --shadow-lg: 6px 10px 28px rgba(0, 0, 0, 0.6);
+                --ring: rgba(154, 148, 255, 0.5);
             }
         }
 
         :root.dark-mode {
-            --bg: #0d0f16;
-            --bg-accent: #121520;
-            --surface: #181b26;
-            --surface-2: #1f2331;
-            --surface-3: #292f41;
-            --border: #2b3042;
-            --border-strong: #3a4157;
-            --text: #e9ebf5;
-            --text-muted: #a6acc2;
-            --text-faint: #767d96;
-            --primary: #818cf8;
-            --primary-soft: #20264a;
-            --primary-text: #bcc4ff;
-            --success: #4ade80;
-            --success-soft: #123020;
-            --danger: #f87171;
-            --danger-soft: #3a1c1c;
-            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-            --shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
-            --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.6);
-            --ring: rgba(129, 140, 248, 0.4);
+            --bg: #15132f;
+            --bg-accent: #15132f;
+            --surface: #1f1c47;
+            --surface-2: #28245a;
+            --surface-3: #332e6b;
+            --tile: #3d3883;
+            --tile-hover: #4a449c;
+            --tile-soft: #2f2b66;
+            --tile-edge: #6a63c8;
+            --border: #38337a;
+            --border-strong: #5a54b3;
+            --text: #efeeff;
+            --text-muted: #bdb9ef;
+            --text-faint: #928ecb;
+            --primary: #9a94ff;
+            --primary-hover: #aca7ff;
+            --primary-edge: #5c55c4;
+            --primary-soft: #2d2970;
+            --primary-text: #d4d1ff;
+            --on-primary: #14122e;
+            --btn-primary: #9a94ff;
+            --btn-primary-hover: #aca7ff;
+            --success: #4fd6a9;
+            --on-success: #06241b;
+            --success-edge: #1c8b6a;
+            --success-soft: #123a30;
+            --warn: #f4dc3c;
+            --warn-hover: #f8e466;
+            --warn-edge: #a89412;
+            --danger: #ff9a92;
+            --danger-soft: #4a1d1b;
+            --shadow-sm: 2px 3px 8px rgba(0, 0, 0, 0.4);
+            --shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+            --shadow-lg: 6px 10px 28px rgba(0, 0, 0, 0.6);
+            --ring: rgba(154, 148, 255, 0.5);
         }
 
         /* ---- Base ---- */
+        @font-face {
+            font-family: 'Andika';
+            src: url('./src/assets/fonts/andika-latin-400-normal.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Andika';
+            src: url('./src/assets/fonts/andika-latin-700-normal.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+
         body {
-            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background:
-                radial-gradient(1100px 600px at 12% -8%, var(--bg-accent), transparent 60%),
-                radial-gradient(900px 500px at 100% 0%, var(--primary-soft), transparent 55%),
-                var(--bg);
-            background-attachment: fixed;
+            font-family: var(--font-ui);
+            background: var(--bg);
             color: var(--text);
             -webkit-font-smoothing: antialiased;
             transition: background-color 0.3s ease, color 0.3s ease;
         }
+        button, input, select, textarea { font-family: inherit; }
 
-        main.container { max-width: 1080px; }
-
-        .header { color: var(--text); margin-bottom: 22px; }
-        .header h1 {
-            font-size: 2.4rem;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            background: linear-gradient(120deg, #6366f1 0%, #a855f7 55%, #ec4899 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .header p { color: var(--text-muted); }
+        main.container { max-width: 1180px; position: relative; }
 
         /* ---- Cards / views ---- */
         .view-section {
             background: var(--surface);
-            border: 1px solid var(--border);
+            border: 2px solid var(--border);
             border-radius: var(--radius-lg);
             box-shadow: var(--shadow);
-            padding: 32px;
+            padding: 24px;
         }
-        .view-section h2 { color: var(--text); letter-spacing: -0.02em; }
+        .view-section h2 { color: var(--text); letter-spacing: 0; font-weight: 700; }
         .helper-text, .card-status { color: var(--text-muted); }
 
-        /* ---- Global control bar ---- */
-        .global-control-bar {
-            background: var(--surface) !important;
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow-sm) !important;
-            border-radius: var(--radius) !important;
-        }
-
-        /* ---- Buttons ---- */
+        /* ---- Buttons: tiles you press ----
+           The same lavender tile as a songboard card, with its offset shadow;
+           pressing one sinks it into the page. Solid (indigo) = the main action
+           of a screen; lavender = everything else. */
         .button {
-            background: var(--btn-primary);
-            border-radius: var(--radius-sm);
-            font-weight: 600;
-            letter-spacing: 0.01em;
-            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
-            transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease, filter 0.2s ease;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0;
+            line-height: 1.2;
+            color: var(--on-primary);
+            background: var(--primary);
+            border: 2px solid var(--primary-edge);
+            border-radius: 14px;
+            box-shadow: 3px 4px 0 var(--primary-edge);
+            padding: 10px 20px;
+            min-height: 46px;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
         }
-        .button:hover {
-            background: var(--btn-primary-hover);
-            transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.34);
-        }
-        .button:active { transform: translateY(0); }
+        .button:hover:not(:disabled) { background: var(--primary-hover); }
+        .button:active:not(:disabled) { transform: translate(3px, 4px); box-shadow: 0 0 0 var(--primary-edge); }
         .button:disabled {
             background: var(--surface-3);
             color: var(--text-faint);
+            border-color: var(--border);
             box-shadow: none;
             transform: none;
+            cursor: not-allowed;
         }
         .button.secondary {
-            background: var(--surface-2);
+            background: var(--tile);
             color: var(--text);
-            border: 1px solid var(--border);
-            box-shadow: none;
+            border-color: var(--tile-edge);
+            box-shadow: 3px 4px 0 var(--tile-edge);
         }
-        .button.secondary:hover {
-            background: var(--surface-3);
-            border-color: var(--border-strong);
-            transform: translateY(-1px);
-        }
+        .button.secondary:hover:not(:disabled) { background: var(--tile-hover); }
+        .button.secondary:active:not(:disabled) { box-shadow: 0 0 0 var(--tile-edge); }
+        .button.secondary:disabled { background: var(--surface-3); border-color: var(--border); box-shadow: none; }
+        .button.small { padding: 8px 14px; font-size: 0.92rem; min-height: 42px; }
 
-        /* Semantic action buttons — the base gradient would otherwise flatten
-           these to indigo and lose their meaning. Restyle as themed gradients.
-           (These IDs previously carried inline background-color values.) */
-        #download-full-mix, #btn-add-tile {
-            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important;
-            color: #fff !important;
-            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.32) !important;
-        }
-        #download-backing, #btn-create-board {
-            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%) !important;
-            color: #1a1c2a !important;
-            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.32) !important;
-        }
+        /* Meaning, not decoration: green exports the video you hear, yellow the
+           backing-only one, red is destructive. Always with words as well. */
+        .button.good { background: var(--success); border-color: var(--success-edge); box-shadow: 3px 4px 0 var(--success-edge); color: #fff; }
+        .button.good:hover:not(:disabled) { background: #006a4f; }
+        .button.good:active:not(:disabled) { box-shadow: 0 0 0 var(--success-edge); }
+        .button.warn { background: var(--warn); border-color: var(--warn-edge); box-shadow: 3px 4px 0 var(--warn-edge); color: #1b1740; }
+        .button.warn:hover:not(:disabled) { background: var(--warn-hover); }
+        .button.warn:active:not(:disabled) { box-shadow: 0 0 0 var(--warn-edge); }
+        .button.danger, .rail-btn.danger, .button[style*="c5221f"] { color: var(--danger); }
+        .button.danger:hover:not(:disabled), .button[style*="c5221f"]:hover:not(:disabled) { background: var(--danger-soft); }
+
         #record-tap-button {
-            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important;
+            background: var(--success);
+            border-color: var(--success-edge);
+            box-shadow: 4px 5px 0 var(--success-edge);
+            color: #fff;
         }
+        #record-tap-button:hover:not(:disabled) { background: #006a4f; }
+        #record-tap-button:active:not(:disabled) { box-shadow: 0 0 0 var(--success-edge); transform: translate(4px, 5px) scale(1); }
         #record-tap-button.recording {
-            background: linear-gradient(135deg, #f87171 0%, #ef4444 100%) !important;
+            background: #b3261e;
+            border-color: #7f1710;
+            box-shadow: 4px 5px 0 #7f1710;
         }
 
         /* ---- Inputs ---- */
@@ -1347,23 +1397,68 @@
             border-radius: var(--radius-sm);
         }
 
-        /* ---- Progress stepper ---- */
+        /* ---- Progress stepper: five tiles in a row ---- */
         .progress-stepper {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow-sm);
-            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: transparent;
+            border: 0;
+            box-shadow: none;
+            padding: 0;
+            margin: 0;
+            overflow: visible;
+            min-width: 0;
         }
-        .stepper-step { color: var(--text-muted); }
-        .stepper-step .step-dot { background: var(--surface-3); color: var(--text-muted); }
-        .stepper-step.active { color: var(--primary-text); }
-        .stepper-step.active .step-dot { background: var(--primary); color: #fff; }
-        .stepper-step.done { color: var(--success); }
-        .stepper-step.done .step-dot { background: var(--success-soft); color: var(--success); }
-        .stepper-step.done:hover { background: var(--success-soft); }
-        .stepper-connector { background: var(--border-strong); }
+        .stepper-step {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 5px 14px 5px 6px;
+            border-radius: 999px;
+            border: 2px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: default;
+            white-space: nowrap;
+        }
+        .stepper-step .step-dot {
+            width: 30px;
+            height: 30px;
+            flex: 0 0 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+            background: var(--surface);
+            color: var(--text-muted);
+            border: 2px solid var(--border);
+        }
+        .stepper-step.active {
+            background: var(--primary);
+            border-color: var(--primary-edge);
+            color: var(--on-primary);
+            box-shadow: 2px 3px 0 var(--primary-edge);
+        }
+        .stepper-step.active .step-dot { background: var(--on-primary); color: var(--primary); border-color: transparent; }
+        .stepper-step.done {
+            background: var(--tile);
+            border-color: var(--tile-edge);
+            color: var(--text);
+            cursor: pointer;
+        }
+        .stepper-step.done .step-dot { background: var(--success); color: #fff; border-color: transparent; }
+        .stepper-step.done:hover { background: var(--tile-hover); }
+        .stepper-step:disabled:not(.active) { opacity: 0.72; }
+        .stepper-connector { flex: 0 1 14px; min-width: 6px; height: 3px; border-radius: 2px; background: var(--border-strong); }
         .stepper-connector.done { background: var(--success); }
-
 
         /* ---- Modal ---- */
         .warning-modal-content {
@@ -1400,9 +1495,6 @@
                 border-color: var(--border) !important;
             }
         }
-
-        /* ---- Theme toggle button label spacing ---- */
-        #btn-toggle-theme { width: auto; }
 
         /* Footer */
         footer { border-top-color: var(--border) !important; color: var(--text-faint) !important; }
@@ -1873,160 +1965,1067 @@
 
 
         /* ================================================================
-           Radical stage frame — one consistent shell for every creator
-           stage: an optional transport bar on top, a vertical icon TOOL-RAIL
-           down the left edge, and a bottom action bar for Back / Next /
-           downloads. The main panel (canvas or video) fills the rest.
+           App bar, stage frame and the window-fitting shell.
+
+           Every creator stage has the same anatomy: a slim app bar on top
+           (brand, the five steps, the project tools), then a header line, a
+           tool rail down the left, the work area, and a bottom bar holding
+           Back / Next / the exports. On a computer-sized window the whole
+           thing is exactly as tall as the window: the work area takes what is
+           left and scrolls inside itself, so the buttons that matter are
+           never below the fold and nobody has to zoom out. On a small or
+           short window the page flows and scrolls as it always did, but the
+           bottom bar (and the Record button) stay pinned.
            ================================================================ */
-        .stage-frame { display: flex; flex-direction: column; gap: 14px; }
+
+        /* ---- App bar ---- */
+        .app-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+            padding: 8px 12px;
+            margin-bottom: 14px;
+        }
+        .app-bar .header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            text-align: left;
+            color: var(--text);
+            flex: 0 0 auto;
+        }
+        .app-bar .header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0;
+            color: var(--primary-text);
+            background: none;
+            -webkit-text-fill-color: currentColor;
+        }
+        .app-bar .header p { display: none; }
+        .brand-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--tile);
+            color: var(--primary-text);
+            border: 2px solid var(--tile-edge);
+            box-shadow: 2px 3px 0 var(--tile-edge);
+        }
+        .app-bar .progress-stepper { flex: 1 1 auto; }
+        .global-control-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            padding: 0;
+            background: none;
+            border: 0;
+            box-shadow: none;
+            flex: 0 0 auto;
+        }
+        .ctl-group { display: flex; align-items: center; gap: 8px; }
+        .app-bar .ctl-btn { margin: 0; width: auto; padding: 6px 12px; min-height: 44px; }
+        .ctl-divider { width: 2px; height: 26px; background: var(--border); border-radius: 2px; margin: 0 2px; }
+        .ctl-help { background: var(--primary-soft); color: var(--primary-text); }
+
+        #global-help-panel {
+            background: var(--surface);
+            border: 2px solid var(--border-strong);
+            border-radius: var(--radius);
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            line-height: 1.5;
+            font-size: 0.95rem;
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* ---- Stage header line ---- */
+        .stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 10px; }
+        .stage-head h2 { margin: 0; font-size: 1.35rem; text-align: left; }
+        .stage-head .helper-text { margin: 0; flex: 1 1 280px; text-align: left; font-size: 0.92rem; line-height: 1.4; }
+        .page-caption { margin: 0 0 6px; text-align: center; font-weight: 700; font-size: 0.95rem; color: var(--text-muted); }
+
+        /* A small extra that lives in the header row and opens over the work area. */
+        .head-details {
+            position: relative; flex: 0 0 auto; align-self: center; margin: 0; padding: 0;
+            background: var(--tile); border: 2px solid var(--tile-edge); border-radius: 999px;
+            box-shadow: 2px 3px 0 var(--tile-edge);
+        }
+        .head-details > summary { min-height: 36px; padding: 0 16px; font-size: 0.9rem; cursor: pointer; color: var(--text); border-radius: 999px; }
+        .head-details:hover { background: var(--tile-hover); }
+        .head-details[open] { background: var(--primary); border-color: var(--primary-edge); box-shadow: 2px 3px 0 var(--primary-edge); }
+        .head-details[open] > summary { color: var(--on-primary); }
+        .head-details-body {
+            position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; width: min(360px, 86vw);
+            background: var(--surface); color: var(--text); border: 2px solid var(--border-strong);
+            border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-lg);
+        }
+        .head-details-body p { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-muted); }
+        .head-details-body .button-group { margin: 0; justify-content: flex-start; }
+
+        /* ---- Stage frame ---- */
+        .stage-frame { display: flex; flex-direction: column; gap: 12px; }
 
         .stage-transport {
             display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-            background: var(--surface-2); border: 1px solid var(--border);
-            border-radius: 12px; padding: 8px 14px;
+            background: var(--surface-2); border: 2px solid var(--border);
+            border-radius: var(--radius); padding: 8px 12px;
         }
+        .stage-transport .button { margin: 0; width: auto; }
         .transport-scrub { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; min-width: 150px; }
         .transport-scrub input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--primary); }
-        .transport-time { font-family: monospace; font-size: 0.8rem; color: var(--text-muted); min-width: 96px; text-align: right; white-space: nowrap; }
+        .transport-time { font-family: ui-monospace, 'DejaVu Sans Mono', monospace; font-size: 0.85rem; color: var(--text-muted); min-width: 96px; text-align: right; white-space: nowrap; }
 
         .stage-body { display: flex; gap: 14px; align-items: flex-start; }
-        .stage-rail { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; position: sticky; top: 12px; }
+        .stage-rail { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; position: sticky; top: 12px; padding: 2px 4px 6px 2px; }
         .stage-main { flex: 1 1 auto; min-width: 0; }
 
         .rail-btn {
-            /* Touch-sized unconditionally. The 62x50 enlargement used to live only
-               in @media (max-width: 600px), which never matches on a phone asking
-               for the desktop site. Harmless with a mouse. */
-            width: 68px; min-width: 68px; height: 68px; padding: 5px 3px; margin: 0;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-            background: var(--surface); color: var(--text);
-            border: 1px solid var(--border); border-radius: 14px;
-            cursor: pointer; line-height: 1; transition: background 0.15s, border-color 0.15s, transform 0.05s;
+            /* Touch-sized unconditionally (a phone asking for the desktop site
+               never matches a max-width query). */
+            width: var(--rt, 60px); min-width: var(--rt, 60px); height: var(--rt, 60px); padding: 4px 2px; margin: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+            background: var(--tile); color: var(--text);
+            border: 2px solid var(--tile-edge); border-radius: 16px;
+            box-shadow: 2px 3px 0 var(--tile-edge);
+            cursor: pointer; line-height: 1; font: inherit;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+            touch-action: manipulation;
         }
-        .rail-btn:hover { background: var(--surface-2); border-color: var(--primary); }
-        .rail-btn:active { transform: translateY(1px); }
-        .rail-btn.is-active { background: var(--primary); color: #fff; border-color: var(--primary); }
-        .rail-btn .rail-ico { font-size: 1.55rem; }
-        .rail-btn .rail-lbl { font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
-        .rail-btn.danger { color: #c5221f; }
-        .rail-btn.danger:hover { border-color: #c5221f; background: rgba(197,34,31,0.08); }
+        .rail-btn:hover:not(:disabled) { background: var(--tile-hover); }
+        .rail-btn:active:not(:disabled) { transform: translate(2px, 3px); box-shadow: 0 0 0 var(--tile-edge); }
+        .rail-btn:disabled { opacity: 0.5; box-shadow: none; cursor: not-allowed; }
+        .rail-btn.is-active { background: var(--primary); color: var(--on-primary); border-color: var(--primary-edge); box-shadow: 2px 3px 0 var(--primary-edge); }
+        .rail-btn .rail-ico { font-size: 1.4rem; line-height: 1; }
+        .rail-btn .rail-lbl { font-size: 0.68rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
+        .rail-btn.danger:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-soft); }
 
         .stage-bottom {
-            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-            border-top: 1px solid var(--border); padding-top: 16px; margin-top: 2px;
+            position: sticky; bottom: 0; z-index: 40;
+            display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
+            background: var(--surface); border-top: 2px solid var(--border);
+            padding: 12px 0 4px; margin-top: 4px;
         }
-        .stage-bottom .bottom-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .stage-bottom .bottom-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .stage-bottom .button { margin: 0; width: auto; }
+        .bottom-label { font-weight: 700; font-size: 0.85rem; color: var(--text-muted); }
 
-        /* Narrow screens: the rail becomes a horizontal strip above the panel
-           so it never squeezes the canvas. */
-        @media (max-width: 760px) {
-            .stage-body {
+        /* ---- Sync view pieces ---- */
+        .sync-area { position: sticky; top: 8px; z-index: 30; background: var(--surface); padding: 4px 0; }
+        #sync-speed-panel { text-align: center; margin: 0 0 10px 0; }
+        #sync-speed-panel > span:first-child { font-weight: 700; font-size: 0.9rem; margin-right: 8px; }
+        .round-panel, .scaffold-panel, .latency-card {
+            background: var(--surface-2);
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            padding: 12px 14px;
+        }
+        .round-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 0 auto 8px; max-width: 680px; }
+        .round-panel > span:first-child { font-weight: 700; font-size: 0.9rem; }
+        .sync-audio { width: 100%; margin: 12px 0 8px; }
+
+        /* ---- Result view pieces ---- */
+        #preview-container { text-align: center; }
+        #preview-canvas {
+            display: inline-block;
+            max-width: 100%;
+            background: #fff;
+            border: 3px solid var(--tile-edge);
+            border-radius: 14px;
+            box-shadow: var(--shadow);
+        }
+        .latency-card { margin: 14px auto 0; max-width: 640px; }
+        .latency-card label { font-weight: 700; color: var(--primary-text); }
+        .latency-card input[type="range"] { width: 100%; }
+        .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
+        .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
+        #visual-settings-details { background: var(--surface); }
+
+        /* ---- Order view pieces ---- */
+        .audio-box { margin-top: 12px; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
+        .audio-box-label { margin: 0 0 4px; font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
+        .audio-box audio { width: 100%; }
+
+        /* ---- Footer ---- */
+        .app-footer { text-align: center; margin-top: 28px; padding: 18px 0 6px; border-top: 2px solid var(--border); font-size: 0.85rem; color: var(--text-muted); line-height: 1.6; }
+        .app-footer p { margin: 2px 0 0; }
+        .app-footer .foot-title { margin: 0; font-weight: 700; color: var(--text); }
+        .app-footer .foot-privacy { font-style: italic; color: var(--text-faint); }
+
+        /* ---- Looks shared by every control ---- */
+        .text-input {
+            border: 2px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: 1rem;
+        }
+        .text-input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--ring); outline: none; }
+
+        input[type="range"] { height: 8px; background: var(--surface-3); border: 1px solid var(--border-strong); }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 24px; height: 24px;
+            background: var(--primary);
+            border: 3px solid var(--surface);
+            box-shadow: 0 0 0 2px var(--primary-edge), 1px 2px 0 2px var(--primary-edge);
+        }
+        input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; background: var(--primary); border: 3px solid var(--surface); }
+        input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+
+        .seg-group, .speed-group {
+            background: var(--surface-2);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 4px;
+            gap: 4px;
+        }
+        .seg-group button, .speed-group button {
+            min-height: 40px;
+            border-radius: 10px;
+            color: var(--text);
+            font-weight: 700;
+            font-size: 0.92rem;
+            border: 2px solid transparent;
+        }
+        .seg-group button:hover, .speed-group button:hover { background: var(--tile-soft); }
+        .seg-group button.active, .speed-group button.active {
+            background: var(--primary);
+            color: var(--on-primary);
+            border-color: var(--primary-edge);
+            box-shadow: 2px 3px 0 var(--primary-edge);
+        }
+
+        details { border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 6px 12px; }
+        summary { color: var(--primary-text); font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+        .settings-section-title { font-size: 0.92rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--primary-text); border-bottom: 2px solid var(--border); }
+        .setting-item label { color: var(--text); font-weight: 700; font-size: 0.92rem; }
+        .setting-val { font-family: ui-monospace, 'DejaVu Sans Mono', monospace; background: var(--tile-soft); color: var(--primary-text); border-radius: 8px; padding: 2px 8px; }
+
+        .unified-upload-area { border: 3px dashed var(--tile-edge); border-radius: 22px; background: var(--surface-2); }
+        .unified-upload-area:hover, .unified-upload-area.drag-over { border-color: var(--primary); background: var(--tile-soft); }
+        .assignment-card { border: 2px solid var(--border); border-radius: var(--radius); box-shadow: 3px 4px 0 var(--border); }
+        .assignment-card.filled { background: var(--tile); border-color: var(--tile-edge); color: var(--text); box-shadow: 3px 4px 0 var(--tile-edge); }
+        .assignment-card.selected { border: 2px solid var(--success); box-shadow: 3px 4px 0 var(--success); }
+        .assignment-card:hover { transform: none; box-shadow: 3px 4px 0 var(--tile-edge); }
+
+        .canvas-container { background: var(--surface-3); border: 2px solid var(--border); border-radius: var(--radius); }
+        .symbol-nav-strip, .order-sequence-strip { background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
+        .nav-symbol-item, .order-sequence-item {
+            background: #fff;
+            border: 3px solid var(--tile);
+            border-radius: 14px;
+            box-shadow: 2px 3px 0 var(--tile-edge);
+        }
+        .nav-symbol-item.active, .order-sequence-item.active { border-color: var(--primary); box-shadow: 0 0 0 4px var(--ring); }
+        #sync-visual-cue { background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
+        .cue-box img { border-radius: 12px; }
+        .cue-box.next img { border: 3px solid var(--primary); box-shadow: 0 0 0 4px var(--ring); }
+        .timeline-toolbar { background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
+        .timeline-scroll-container { border: 2px solid var(--border-strong); border-radius: var(--radius); }
+        .scaffold-panel { max-width: none; margin: 0 0 8px; }
+
+        .warning-modal-content { border-radius: var(--radius-lg); border: 2px solid var(--border-strong); border-top: 8px solid var(--tile-edge); box-shadow: var(--shadow-lg); }
+        .warning-modal-title { letter-spacing: 0; }
+        #error-box { border-radius: var(--radius); font-weight: 700; }
+
+        /* ================================================================
+           Window-fitting shell: a computer-sized, not-too-short window.
+           ================================================================ */
+        @media (min-width: 900px) and (min-height: 540px) {
+            html, body { height: 100%; }
+            body { overflow: hidden; }
+
+            main.container {
+                max-width: none;
+                height: 100dvh;
+                min-height: 0;
+                margin: 0;
+                padding: 10px 14px 12px;
+                box-sizing: border-box;
+                display: flex;
                 flex-direction: column;
-                /* Row layout's align-items:flex-start means, in a COLUMN, that
-                   children shrink-to-fit their content — so a long order strip
-                   inflated .stage-main to its full content width, widening the
-                   page with every added tile and over-sizing the fitted canvas
-                   (the "zoom"). Stretch pins children to the container width so
-                   the strip scrolls inside itself instead. */
-                align-items: stretch;
+                gap: 10px;
             }
+            .app-bar { flex: none; margin: 0; }
+            #error-box { flex: none; margin: 0; }
+            #global-help-panel { position: absolute; z-index: 90; top: 80px; left: 14px; right: 14px; margin: 0; max-height: calc(100dvh - 100px); overflow: auto; }
+
+            /* One view at a time takes everything below the bar. The app shows
+               a view by writing display:block on it, so the rule matches that. */
+            .view-section[style*="display: block"] {
+                display: flex !important;
+                flex-direction: column;
+                flex: 1 1 0;
+                min-height: 0;
+                min-width: 0;
+                margin: 0;
+                padding: 12px 16px 14px;
+                overflow: hidden;
+            }
+            #upload-view[style*="display: block"] { overflow: auto; }
+            #loading-view[style*="display: block"] { align-items: center; justify-content: center; }
+
+            .app-footer { display: none; }
+            body:has(#upload-view[style*="display: block"]) .app-footer { display: block; flex: none; margin: 0; padding: 6px 0 0; border-top: 0; }
+            body:has(#upload-view[style*="display: block"]) .app-footer p { display: inline; }
+            body:has(#upload-view[style*="display: block"]) .app-footer p::after { content: '  ·  '; }
+            body:has(#upload-view[style*="display: block"]) .app-footer p:last-child::after { content: ''; }
+
+            .stage-head { flex: none; margin: 0 0 8px; }
+            .stage-frame { flex: 1 1 0; min-height: 0; gap: 10px; }
+            .stage-body { flex: 1 1 0; min-height: 0; align-items: stretch; }
+            .stage-rail { --rt: var(--card-m); position: static; display: grid; grid-template-columns: var(--rt); grid-auto-rows: calc(var(--rt) + var(--cap-h)); gap: 6px 8px; align-content: start; overflow-y: auto; max-height: 100%; }
+            .stage-rail:has(> :nth-child(5)) { grid-template-columns: repeat(2, var(--rt)); }
+            /* Refine Grid has ten or more tools, each a card with its word under it. The board is
+               wide and short, so when the stage is short the rail spends width, not height: three
+               columns, four rows. The card is sized from the room the rail really has (not from the
+               window), because the app bar wraps to two rows on a narrow window. */
+            #define-symbols-view .stage-body { container-type: size; }
+            #define-symbols-view .stage-rail { --rows: 5; --rt: clamp(52px, min(var(--card-m), (100cqh - 6px * (var(--rows) - 1)) / var(--rows) - var(--cap-h)), 66px); }
+            @container (max-height: 470px) {
+                #define-symbols-view .stage-rail:has(> :nth-child(9)) { --rows: 4; grid-template-columns: repeat(3, var(--rt)); }
+            }
+            .stage-rail > #karaoke-tools:not([style*="display: none"]):not([style*="display:none"]),
+            .stage-rail > #board-tools:not([style*="display: none"]):not([style*="display:none"]) { display: contents !important; }
+            .stage-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+            .stage-bottom { position: static; flex: none; margin: 0; padding: 10px 0 0; }
+            .page-caption { flex: none; margin: 0; }
+
+            /* Define and Order: the page fills what is left; the board scrolls inside it. */
+            #define-symbols-view .stage-main, #order-view .stage-main { overflow: hidden; }
+            .canvas-container { flex: 1 1 0; min-height: 120px; max-height: none; margin: 0; }
+            .grid-sensitivity-bar { flex: none; margin: 0; padding: 6px 14px; }
+            #order-view .stage-main > .helper-text { flex: none; margin: 0; font-size: 0.85rem; }
+            #order-view .stage-main > div:not(.canvas-container):not(.page-caption) { flex: none; }
+            #order-view .stage-main > div[style*="flex-wrap"] { margin: 0 !important; }
+            #order-sequence-strip { flex: none; margin: 0; min-height: 100px; padding: 8px; }
+            .stage-bottom .audio-box { flex: 1 1 260px; min-width: 0; max-width: 620px; margin: 0; padding: 4px 10px; align-items: center; gap: 10px; }
+            .stage-bottom .audio-box[style*="display: block"], .stage-bottom .audio-box:not([style]) { display: flex !important; }
+            .audio-box-label { margin: 0; white-space: nowrap; }
+            .audio-box audio { flex: 1 1 auto; min-width: 0; height: 40px; }
+
+            /* Sync: the strip, cue and timeline on the left, the Record button and the
+               panels that go with it on the right. */
+            #sync-view .stage-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 380px); gap: 14px; overflow: hidden; }
+            .sync-col-main, .sync-col-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+            .sync-col-main { overflow: hidden; }
+            .sync-col-side { overflow-y: auto; padding: 0 6px 6px 2px; }
+            #sync-visual-cue { flex: none; margin: 0; padding: 8px 12px; gap: 24px; }
+            #sync-visual-cue img { width: 72px; height: 72px; }
+            .cue-box.next img { width: 88px; height: 88px; }
+            #symbol-nav-strip { flex: none; margin: 0; min-height: 0; padding: 10px 8px; }
+            #sync-fine-tuning[style*="display: block"] { display: flex !important; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 8px; animation: none; }
+            #sync-fine-tuning .timeline-toolbar { flex: none; margin: 0; }
+            #sync-symbol-properties { margin-top: 0 !important; }
+            #sync-timeline-container { flex: 1 1 0; height: auto; min-height: 120px; margin: 0 !important; }
+            .sync-area { position: sticky; top: 0; z-index: 5; margin: 0; gap: 0; padding: 0 6px 8px 0; flex: none; }
+            #record-tap-button { max-width: none; }
+            #sync-speed-panel { margin: 0; text-align: left; flex: none; }
+            .round-panel { margin: 0; max-width: none; justify-content: flex-start; flex: none; padding: 10px 12px; gap: 6px 10px; }
+            .round-panel > span:first-child { flex: 1 0 100%; }
+            #btn-round-clear { order: 3; }
+            #round-range-label { order: 4; flex: 1 0 100%; }
+            .stage-bottom .bottom-audio { flex: 1 1 260px; min-width: 0; max-width: 560px; }
+            .stage-bottom .bottom-audio audio { width: 100%; height: 40px; }
+            .scaffold-panel { flex: none; margin: 0; padding: 10px 12px; }
+            .sync-audio { margin: 0; flex: none; }
+
+            /* Result: the picture and its transport on the left, the style panel on the right. */
+            #result-view .stage-frame { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 440px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px 14px; }
+            #result-view .stage-transport { grid-column: 1 / -1; }
+            #result-view .stage-body { grid-column: 1; }
+            #result-view #visual-settings-details { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; margin: 0; }
+            #result-view #visual-settings-details:not([open]) { align-self: start; }
+            #result-view .stage-frame:has(#visual-settings-details:not([open])) { grid-template-columns: minmax(0, 1fr) auto; }
+            #result-view .stage-bottom { grid-column: 1 / -1; }
+            #result-view .stage-main { overflow: hidden; }
+            #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+            #preview-canvas { display: block; width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; max-width: none; }
+            .latency-card { flex: none; margin: 0; max-width: none; padding: 8px 14px; }
+            .latency-card .setting-item { gap: 2px; }
+
+            /* Upload: compact enough that every action shows at once. */
+            #upload-view .unified-upload-area {
+                display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main btn" "sub btn";
+                align-items: center; column-gap: 24px; text-align: left; padding: 14px 28px; margin-bottom: 10px;
+            }
+            #upload-view .unified-upload-area p { margin: 0; }
+            #upload-view .unified-upload-area p.main-text { grid-area: main; font-size: 1.2rem; }
+            #upload-view .unified-upload-area p.sub-text { grid-area: sub; }
+            #upload-view .unified-upload-area .browse-btn { grid-area: btn; margin: 0; }
+            #upload-view .text-input { margin-bottom: 10px; }
+            #upload-view .assignment-grid { gap: 14px; margin-bottom: 8px; }
+            #upload-view .assignment-card { min-height: 84px; padding: 10px; }
+            #upload-view .card-icon { font-size: 1.5rem; margin-bottom: 4px; }
+            #upload-view .button-group { margin: 6px 0; }
+        }
+
+        /* A short computer window: trim what can be trimmed, not the controls. */
+        @media (min-width: 900px) and (min-height: 540px) and (max-height: 760px) {
+            .stage-head .helper-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+            .latency-help, .latency-ends { display: none; }
+            #order-view .stage-main > .helper-text { display: none; }
+            #sync-visual-cue { display: none !important; }
+            .app-footer { display: none !important; }
+            #result-view .stage-head { display: none; }
+            .latency-card .setting-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 16px; }
+            .latency-card .setting-item label { margin: 0; }
+        }
+
+        /* A really short window: three columns of smaller tiles keep every one in view. */
+        @media (min-width: 900px) and (min-height: 540px) and (max-height: 620px) {
+        }
+
+        /* A really short window (a 768-pixel laptop screen with its browser bars): one line of header text. */
+        @media (min-width: 900px) and (min-height: 540px) and (max-height: 700px) {
+            .stage-head .helper-text { -webkit-line-clamp: 1; }
+        }
+
+        @media (max-width: 899px) {
+            .stage-body { flex-direction: column; align-items: stretch; }
             .stage-rail { flex-direction: row; flex-wrap: wrap; justify-content: center; width: 100%; position: static; }
             .stage-bottom { justify-content: center; }
+            .app-bar { position: relative; }
         }
 
         /* ================================================================
-           Mobile polish (phones): denser, calmer, fewer taps to scroll past.
+           Phones: denser and calmer, with the bottom bar still pinned.
            ================================================================ */
         @media (max-width: 600px) {
-            /* Header a touch tighter */
-            .header { margin-bottom: 14px; }
-            .header h1 { font-size: 1.9rem; }
-            .header p { font-size: 0.9rem; margin-top: 2px; }
-
-            /* Collapse the global control bar to a single centred icon row:
-               the labels hide, the emoji stay, tooltips/aria-labels remain. */
-            .global-control-bar { padding: 8px 10px !important; gap: 6px !important; justify-content: center; }
-            .global-control-bar > div { gap: 6px !important; justify-content: center; width: auto; }
-            .ctl-btn { padding: 9px 11px !important; min-height: 42px; font-size: 1.1rem; width: auto !important; }
-            .ctl-btn .ctl-label { display: none; }
+            .app-bar { padding: 8px; gap: 8px; justify-content: space-between; }
+            .app-bar .header h1 { font-size: 1.3rem; }
+            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; }
+            .global-control-bar { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+            .ctl-group { gap: 6px; }
             .ctl-divider { display: none; }
 
-            /* Transport: play/pause/rewind on one row, scrubber full-width below */
             .stage-transport { justify-content: center; gap: 8px; }
             .transport-scrub { flex-basis: 100%; order: 3; }
 
-            /* Roomier rail tap targets when folded to a horizontal strip */
             .stage-rail { gap: 6px; }
-            .rail-btn { width: 68px; min-width: 68px; height: 60px; }
 
-            /* Bottom action bar: full-width stacked groups */
-            .stage-bottom { flex-direction: column; align-items: stretch; gap: 8px; }
-            .stage-bottom .bottom-group { width: 100%; }
-            .stage-bottom .bottom-group .button { width: 100%; }
-
-            /* Trim the empty spacer group so it adds no gap */
+            .stage-bottom { gap: 8px; }
+            .stage-bottom .bottom-group { flex: 1 1 100%; }
             .stage-bottom .bottom-group:empty { display: none; }
+            .sync-area { top: 4px; }
+        }
+
+        /* ================================================================
+           Songboard tiles: the one control shape in the app.
+
+           A tile is a PICTURE CARD with its WORD UNDERNEATH, the way a
+           songboard cell is drawn: a rounded card with a soft grey offset
+           shadow and no border, and the word hanging below it. The word is
+           still inside the <button> (so it is part of the control, a screen
+           reader reads it, and a click on it presses the button); it just
+           sits outside the card.
+
+           Cards are not all one size. A picture has to be clear, and some need
+           more room than others: the plain arrows and the cross read at 30 px,
+           but the board, the "1 2 3", the clapperboard with its microphone or
+           note, the tortoise and the six presentation diagrams do not. So the
+           size comes from a small scale, by role (--card-s .. --card-xl), and
+           the role is sized for its hardest picture. A word never sets a size,
+           and every tile in a role is the same size.
+
+           Colour says what a tile does, not decoration:
+             yellow    go on (Next, Start, Record)
+             lavender  everyday tools
+             pink      take something away
+             peach     media and exports
+             mint      the finished thing
+             grey      quiet (Back)
+           An indigo ring means "this one is on / you are here": the same ring
+           that marks the word being sung in the videos. An empty cell is an
+           outline; a filled one is a tile. The pictures are the app's own
+           drawings (the sprite at the top of <body>): the same bold outline and
+           flat colour as a symbol board, so nothing depends on which emoji a
+           computer happens to have. Tiles stay light in dark mode, like the
+           pictures on them; only the page behind them darkens.
+           ================================================================ */
+        :root {
+            --pt-lav: #c7c3ff;   --pt-lav-h: #b4aeff;
+            --pt-go: #ffe45c;    --pt-go-h: #ffd82b;
+            --pt-stop: #fbbdb7;  --pt-stop-h: #f8a49c;
+            --pt-media: #fdd5a8; --pt-media-h: #fbc489;
+            --pt-good: #b3e9d5;  --pt-good-h: #98dec6;
+            --pt-quiet: #e7e6f3; --pt-quiet-h: #d8d6ec;
+            --pt-ink: #1b1740;
+            --pt-shadow: 4px 5px 6px rgba(52, 48, 110, 0.30);
+            --pt-press: 1px 1px 2px rgba(52, 48, 110, 0.30);
+            --pt-ring: #4f46e5;
+            --pt-on-ring: #ffffff;
+
+            /* The scale: card heights by role. */
+            --card-s: clamp(46px, 7vh, 54px);      /* plain glyphs: undo, save, theme, help */
+            --card-m: clamp(54px, 8.6vh, 66px);    /* pictures with detail: the steps, the rail tools, speeds, play */
+            --card-l: clamp(62px, 10vh, 76px);     /* the way on: Back, Next, the exports */
+            --card-xl: clamp(84px, 13vh, 112px);   /* the main thing in a view: Record, the upload actions */
+            --nav-w: clamp(132px, 12.5vw, 184px);  /* the way-on cards are wide */
+            --cap-fs: 0.8rem;
+            --cap-gap: 6px;
+            --cap-h: calc(var(--cap-gap) + 1.15 * var(--cap-fs));   /* the room one line of word takes */
+        }
+        :root.dark-mode {
+            --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
+            --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
+            --pt-ring: #c9c6ff;
+            --pt-on-ring: #14122e;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root:not(.light-mode) {
+                --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
+                --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
+                --pt-ring: #c9c6ff;
+                --pt-on-ring: #14122e;
+            }
+        }
+
+        .pi { width: var(--pi, 1.5em); height: var(--pi, 1.5em); flex: none; display: block; overflow: visible; }
+
+        /* ---- Colours by meaning ---- */
+        .button {
+            background: var(--pt-go);
+            color: var(--pt-ink);
+            border: 0;
+            border-radius: 16px;
+            box-shadow: var(--pt-shadow);
+            gap: 0.5em;
+            line-height: 1.15;
+        }
+        .button:hover:not(:disabled) { background: var(--pt-go-h); }
+        .button:active:not(:disabled) { transform: translate(3px, 4px); box-shadow: var(--pt-press); }
+        .button:disabled { background: var(--surface-3); color: var(--text-faint); box-shadow: none; transform: none; }
+        .button:disabled .pi { opacity: 0.4; filter: grayscale(0.85); }
+        .button.secondary { background: var(--pt-lav); color: var(--pt-ink); box-shadow: var(--pt-shadow); }
+        .button.secondary:hover:not(:disabled) { background: var(--pt-lav-h); }
+        .button.secondary:active:not(:disabled) { box-shadow: var(--pt-press); }
+        .button.secondary:disabled { background: var(--surface-3); color: var(--text-faint); box-shadow: none; }
+        .button.quiet { background: var(--pt-quiet); }
+        .button.quiet:hover:not(:disabled) { background: var(--pt-quiet-h); }
+        .button.good { background: var(--pt-good); color: var(--pt-ink); border: 0; box-shadow: var(--pt-shadow); }
+        .button.good:hover:not(:disabled) { background: var(--pt-good-h); }
+        .button.warn { background: var(--pt-media); color: var(--pt-ink); border: 0; box-shadow: var(--pt-shadow); }
+        .button.warn:hover:not(:disabled) { background: var(--pt-media-h); }
+        .button.danger, .button[style*="c5221f"] { border: 0; box-shadow: var(--pt-shadow); }
+        .button.danger, .button[style*="c5221f"] { background: var(--pt-stop); color: var(--pt-ink) !important; }
+        .button.danger:hover:not(:disabled), .button[style*="c5221f"]:hover:not(:disabled) { background: var(--pt-stop-h); }
+        .button.good:active:not(:disabled), .button.warn:active:not(:disabled), .button.danger:active:not(:disabled) { box-shadow: var(--pt-press); }
+        /* A small button with a picture and a word side by side (a panel action, not a tile). */
+        .button .pi { --pi: 1.45em; }
+        .button.small .pi { --pi: 1.3em; }
+
+        .rail-btn {
+            background: var(--pt-lav);
+            color: var(--pt-ink);
+            box-shadow: var(--pt-shadow);
+            cursor: pointer;
+            font: inherit;
+        }
+        .rail-btn:hover:not(:disabled) { background: var(--pt-lav-h); }
+        .rail-btn:active:not(:disabled) { transform: translate(3px, 4px); box-shadow: var(--pt-press); }
+        .rail-btn:disabled { opacity: 0.45; box-shadow: none; }
+        .rail-btn.danger { background: var(--pt-stop); color: var(--pt-ink); }
+        .rail-btn.danger:hover:not(:disabled) { background: var(--pt-stop-h); border-color: transparent; }
+        .rail-btn.is-active { background: var(--pt-lav); color: var(--pt-ink); border-color: transparent; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        .rail-btn .rail-ico { display: flex; line-height: 0; font-size: 0; }
+
+        .brand-mark { background: var(--pt-lav); border: 0; box-shadow: var(--pt-shadow); color: var(--pt-ink); }
+        .ctl-help { background: var(--pt-quiet); color: var(--pt-ink); }
+        body.high-contrast #btn-toggle-high-contrast, body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
+
+        .stepper-step {
+            background: var(--pt-quiet);
+            color: var(--text-muted);
+            box-shadow: var(--pt-shadow);
+            font: inherit;
+        }
+        .stepper-step .step-dot {
+            position: absolute; top: -7px; left: -7px;
+            width: 21px; height: 21px; flex: none;
+            font-size: 0.72rem;
+            border: 2px solid var(--surface);
+        }
+        .stepper-step.active {
+            background: var(--pt-lav);
+            color: var(--pt-ink);
+            box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow);
+        }
+        .stepper-step.active .step-dot { background: var(--pt-ring); color: var(--pt-on-ring); border-color: var(--surface); }
+        .stepper-step.done { background: var(--pt-lav); color: var(--pt-ink); box-shadow: var(--pt-shadow); }
+        .stepper-step.done:hover { background: var(--pt-lav-h); }
+        .stepper-step.done .step-dot { background: var(--success); color: var(--on-success); border-color: var(--surface); }
+        .stepper-step:disabled:not(.active) .step-pi { opacity: 0.55; filter: grayscale(0.6); }
+        .stepper-connector { display: none; }
+
+        /* ================================================================
+           The tile anatomy. One rule for every picture-card control; each
+           role below only sets variables (--card, --card-w, --pic, --cap-ws,
+           --cap-spill, --cap-lines ...) that this rule reads.
+           Do not override a property of this rule with a plain selector: the
+           group contains `#upload-view .button-group .button`, so the whole
+           rule has ID-level specificity and a class-only override silently
+           never applies. Set the variable instead.
+           ================================================================ */
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn) {
+            position: relative;
+            box-sizing: border-box;
+            display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+            flex: var(--tile-flex, none);
+            width: var(--card-w, var(--card));
+            height: var(--card-h, var(--card));
+            min-width: 0; min-height: 0;
+            /* The word hangs below the card, so the card leaves room for it. */
+            margin: 0 0 var(--cap-room, calc(var(--cap-gap) + var(--cap-lines, 1) * 1.15 * var(--cap-fs)));
+            padding: 0;
+            gap: 0;
+            border: 0;
+            border-radius: calc(var(--card) * 0.26);
+            line-height: 1;
+            text-align: center;
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn)[hidden] { display: none; }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn)[style*="display: block"] { display: inline-flex !important; }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, #record-tap-button, #upload-view .button-group .button, #upload-view .browse-btn) .pi {
+            --pi: var(--pic, calc(var(--card) - 14px));
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn) > :is(.tile-label, .step-label, .ctl-label, .rail-lbl) {
+            position: absolute; top: calc(100% + var(--cap-gap)); left: 50%; transform: translateX(-50%);
+            width: max-content;
+            max-width: calc(100% + var(--cap-spill, 14px));
+            /* text-wrap is a shorthand that also switches wrapping on, so white-space has to come after it:
+               written the other way round, nowrap never applied and a long word wrapped under the card. */
+            text-align: center; text-wrap: balance; white-space: var(--cap-ws, nowrap);
+            font-size: var(--cap-fs); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-transform: none;
+            color: var(--cap-ink, var(--text));
+        }
+        :is(.stepper-step, .app-bar .ctl-btn, .rail-btn, .stage-bottom .button, .stage-transport .button,
+            .speed-group button, .seg-group.seg-pics button, #record-tap-button,
+            #upload-view .button-group .button, #upload-view .browse-btn):disabled > :is(.tile-label, .step-label, .ctl-label, .rail-lbl) {
+            color: var(--text-faint);
+        }
+
+        /* ---- The roles ---- */
+        /* The header. The steps are the way through the app and their pictures have
+           detail (the board, "1 2 3", the clapperboard), so they are bigger; the eight
+           tools are plain glyphs. Captions line up along the bottom. */
+        /* "Refine Grid" is as wide as the room under a step (70 px of 70), and high contrast gives each step a 2 px border that
+           takes 4 px of it, so the steps may spill a little more than the rest. */
+        .stepper-step { --card: var(--card-m); --pic: calc(var(--card-m) - 10px); --cap-spill: 22px; }
+        .app-bar .ctl-btn { --card: var(--card-s); --pic: calc(var(--card-s) - 14px); }
+        .app-bar { align-items: flex-end; padding: 6px 12px; }
+        .app-bar .header { align-self: center; }
+        .progress-stepper { gap: 16px; align-items: flex-end; }
+        .global-control-bar, .ctl-group { align-items: flex-end; }
+        .ctl-group { gap: 12px; }
+        .global-control-bar { gap: 14px; }
+        .ctl-divider { align-self: center; margin-bottom: var(--cap-h); }
+
+        /* The tool rail: size comes from --rt, which a view may set from the room it has. */
+        .rail-btn { --card: var(--rt, var(--card-m)); --pic: calc(var(--card) - 12px); }
+        .stage-rail { gap: 6px 8px; }
+        @media (max-width: 899px) {
+            .stage-rail > #karaoke-tools:not([style*="display: none"]):not([style*="display:none"]),
+            .stage-rail > #board-tools:not([style*="display: none"]):not([style*="display:none"]) { display: contents !important; }
+        }
+
+        /* The bottom bar: the way on is wide, so the pictures and words have room. */
+        .stage-bottom .button { --card: var(--card-l); --card-w: var(--nav-w); --pic: calc(var(--card) - 16px); --cap-spill: 0px; }
+        .stage-bottom .seg-group[data-style="exportRes"] button { width: 76px; }
+
+        /* Play, Pause, Rewind. */
+        .stage-transport .button { --card: var(--card-m); --pic: calc(var(--card-m) - 14px); }
+        .stage-transport { align-items: flex-start; padding: 6px 12px; }
+        .stage-transport .transport-scrub { align-self: flex-start; height: var(--card-m); }
+
+        /* The playback speeds: the tortoise, the walker and the runner need room to be told apart. */
+        .speed-group { background: none; border: 0; padding: 4px 6px 0; gap: 10px; display: inline-flex; vertical-align: top; }
+        .speed-group button {
+            --card: var(--card-m); --pic: calc(var(--card-m) - 12px);
+            background: var(--pt-lav); color: var(--pt-ink);
+            box-shadow: var(--pt-shadow);
+            font-weight: 700; cursor: pointer;
+        }
+        .speed-group button:hover { background: var(--pt-lav-h); }
+        .speed-group button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+
+        /* ---- Panels: soft, borderless, like the board's page ---- */
+        .round-panel, .scaffold-panel, .latency-card, .timeline-toolbar, .stage-transport {
+            border: 0;
+            border-radius: 20px;
+        }
+        .head-details { border: 0; background: var(--pt-lav); box-shadow: var(--pt-shadow); }
+        .head-details:hover { background: var(--pt-lav-h); }
+        .head-details[open] { background: var(--pt-lav); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        .head-details[open] > summary { color: var(--pt-ink); }
+        .head-details > summary { color: var(--pt-ink); }
+        summary { gap: 10px; }
+        .head-details > summary .pi { --pi: 22px; }
+
+        /* ---- Upload: empty cells become tiles as they fill ---- */
+        .unified-upload-area {
+            background: var(--surface);
+            border: 3px dashed var(--pt-lav-h);
+            border-radius: 26px;
+            box-shadow: none;
+        }
+        .unified-upload-area:hover, .unified-upload-area.drag-over { background: var(--tile-soft); border-color: var(--pt-ring); }
+        .unified-upload-area .drop-pi { --pi: clamp(44px, 7.5vh, 68px); }
+        .assignment-card {
+            position: relative;
+            background: var(--surface);
+            border: 3px dashed var(--pt-lav-h);
+            border-radius: 26px;
+            box-shadow: none;
+            color: var(--text);
+            gap: 4px;
+        }
+        .assignment-card:hover { transform: none; box-shadow: none; border-color: var(--pt-ring); }
+        .assignment-card .card-icon { margin: 0; font-size: 0; line-height: 0; }
+        .assignment-card .card-icon .pi { --pi: clamp(54px, 14vh, 116px); opacity: 0.55; filter: saturate(0.7); }
+        .assignment-card .card-title { font-size: clamp(1.05rem, 2.5vh, 1.5rem); font-weight: 700; margin: 0; }
+        .assignment-card .card-status { font-size: 0.95rem; color: var(--text-muted); }
+        .assignment-card .card-check { position: absolute; top: 12px; right: 12px; --pi: 34px; display: none; }
+        .assignment-card.filled {
+            background: var(--pt-lav);
+            border: 3px solid transparent;
+            box-shadow: var(--pt-shadow);
+            color: var(--pt-ink);
+            /* Lavender in every theme: the words on it, the file name and the remove button take dark ink, not the theme's. */
+            --text: var(--pt-ink); --text-muted: var(--pt-ink); --text-faint: var(--pt-ink); --danger: #a3170f;
+        }
+        .assignment-card.filled .card-icon .pi { opacity: 1; filter: none; }
+        .assignment-card.filled .card-status { color: var(--text); }
+        .assignment-card.filled .card-check { display: block; }
+        /* The × beside a loaded file: a target a finger can hit. The negative margins keep the file row as tall as it was. */
+        .card-file-item .remove-btn { min-width: 32px; min-height: 32px; justify-content: center; font-size: 20px; line-height: 1; margin: -6px -6px -6px 0; }
+        .assignment-card.selected { border: 3px solid transparent; box-shadow: 0 0 0 5px var(--pt-ring), var(--pt-shadow); transform: none; }
+
+        /* The four actions: the main thing on the page, so the biggest cards. */
+        #upload-view .button-group .button {
+            --card: var(--card-xl); --card-w: auto; --tile-flex: 1 1 0;
+            --pic: calc(var(--card-xl) * 0.66); --cap-fs: 1rem; --cap-spill: 0px;
+        }
+        #upload-view .browse-btn { --card: var(--card-l); --card-w: var(--nav-w); --pic: calc(var(--card-l) - 16px); --cap-spill: 0px; }
+        @media (max-width: 899px) {
+            #upload-view .button-group .button { --cap-ws: normal; --cap-lines: 2; }
+        }
+        @media (max-width: 600px) {
+            #upload-view .button-group { flex-wrap: wrap; }
+            #upload-view .button-group .button { --tile-flex: 1 1 calc(50% - 10px); }
+        }
+
+        /* ---- Sync: the Record tile is the biggest thing on the screen ---- */
+        #record-tap-button {
+            --card: var(--card-xl); --card-w: 100%; --pic: calc(var(--card-xl) * 0.62);
+            --cap-fs: 1.1rem; --cap-spill: 0px; --cap-lines: 1;
+            background: var(--pt-go);
+            color: var(--pt-ink);
+            box-shadow: var(--pt-shadow);
+            border-radius: 28px;
+        }
+        #record-tap-button > .tile-label { font-weight: 800; letter-spacing: 0.02em; }
+        #record-tap-button:hover:not(:disabled) { background: var(--pt-go-h); }
+        #record-tap-button:active:not(:disabled) { box-shadow: var(--pt-press); transform: translate(4px, 5px); }
+        #record-tap-button[data-state="again"] { background: var(--pt-lav); }
+        #record-tap-button[data-state="again"]:hover:not(:disabled) { background: var(--pt-lav-h); }
+        #record-tap-button.recording { background: var(--pt-stop); box-shadow: 0 0 0 5px #d55e00, var(--pt-shadow); }
+
+        /* The speeds sit pinned under the Record tile, so scrolling the panels below them (the
+           round, the scaffold) never buries a control you use while recording. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            #sync-speed-panel {
+                position: sticky; z-index: 4; background: var(--surface); padding: 0 6px 6px 0;
+                top: calc(var(--card-xl) + var(--cap-gap) + 1.15 * 1.1rem + 16px);
+            }
+        }
+
+        /* ---- Tablet and phone ---- */
+        @media (max-width: 899px) {
+            .assignment-card .card-icon .pi { --pi: 56px; }
+        }
+
+        /* ---- Presentation style: six diagrams, one ring. Each card is the diagram
+           alone, at the size the diagram needs to be read; its name hangs below. ---- */
+        .seg-group.seg-pics { background: none; border: 0; padding: 0; gap: 0 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; align-items: start; }
+        .seg-group.seg-pics button {
+            --card: 64px; --card-w: 100%; --card-h: auto; --cap-spill: 24px;
+            aspect-ratio: 96 / 60;
+            background: var(--pt-lav); color: var(--pt-ink);
+            box-shadow: var(--pt-shadow);
+            border-radius: 16px;
+            padding: 6px;
+            font-weight: 700; cursor: pointer;
+        }
+        .seg-group.seg-pics button:hover { background: var(--pt-lav-h); }
+        .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        .seg-group.seg-pics .pm-pi { width: 100%; max-width: 104px; height: auto; aspect-ratio: 96 / 60; }
+
+        /* ---- Choice groups: small tiles with the word inside, the ring on the chosen one ---- */
+        .seg-group:not(.seg-pics) { background: none; border: 0; padding: 0; gap: 8px; }
+        .seg-group:not(.seg-pics) button {
+            background: var(--pt-lav); color: var(--pt-ink);
+            border: 0; border-radius: 12px; box-shadow: var(--pt-shadow);
+            min-height: 40px; padding: 6px 14px;
+        }
+        .seg-group:not(.seg-pics) button:hover { background: var(--pt-lav-h); }
+        .seg-group:not(.seg-pics) button.active { background: var(--pt-lav); color: var(--pt-ink); border: 0; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+
+        /* ---- High contrast keeps its own colours ---- */
+        /* Every panel is black with white words and a white edge; every control is cyan or yellow with black ink. The panels take
+           their colours from these tokens, so redefining them here makes the whole theme at once, and the words that hang under
+           the cards (--cap-ink follows --text) are white wherever they hang. */
+        body.high-contrast {
+            --surface: #121212; --surface-2: #121212;
+            --border: #ffffff; --border-strong: #ffffff;
+            --text: #ffffff; --text-muted: #ffffff; --text-faint: #e6e6e6;
+            --tile-soft: #2b2b2b; --primary-text: #ffff00; --danger: #ff9a92;
+        }
+        body.high-contrast .seg-group.seg-pics button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
+        body.high-contrast .seg-group.seg-pics button.active { background: #ffff00 !important; }
+        body.high-contrast .seg-group:not(.seg-pics) button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; box-shadow: none !important; }
+        body.high-contrast .rail-btn { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
+        body.high-contrast .stepper-step { background: #121212 !important; box-shadow: none !important; border: 2px solid #fff !important; }
+        body.high-contrast .stepper-step.active { background: #000 !important; }
+        body.high-contrast .speed-group button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
+        body.high-contrast .assignment-card.filled { background: #121212 !important; color: #fff !important; --text: #fff; --text-muted: #fff; --text-faint: #e6e6e6; --danger: #ff9a92; }
+
+        /* ---- Small helpers ---- */
+        .vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+        .with-pi { display: inline-flex; align-items: center; gap: 8px; }
+        .with-pi .pi { --pi: 1.5em; }
+        .pi-h { --pi: 1.6em; display: inline-block; vertical-align: -0.35em; }
+        .speed-label { font-weight: 700; font-size: 0.9rem; margin-right: 10px; align-self: flex-start; line-height: var(--card-m); }
+        #sync-speed-panel { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 10px; }
+
+        /* ---- Upload: drop row, name, three big cells, action tiles ---- */
+        @media (min-width: 900px) and (min-height: 540px) {
+            #upload-view .unified-upload-area {
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                grid-template-areas: "pi main btn" "pi sub btn";
+                padding: 8px 26px; margin: 0; column-gap: 20px; flex: none; align-items: center;
+            }
+            #upload-view .unified-upload-area .drop-pi { grid-area: pi; }
+            #upload-view[style*="display: block"] { gap: clamp(8px, 1.8vh, 18px); }
+            #upload-view .assignment-card .card-title { font-size: clamp(1.1rem, 3.4vh, 1.7rem); }
+            #upload-view .assignment-card .card-status { font-size: clamp(0.9rem, 2.2vh, 1.1rem); }
+            #upload-view .name-row { display: flex; align-items: center; gap: 14px; flex: none; }
+            #upload-view .name-row label { display: block; margin: 0; white-space: nowrap; font-size: 1.1rem; font-weight: 700; }
+            #upload-view .name-row .text-input { margin: 0; flex: 1 1 auto; font-size: 1.1rem; }
+            #upload-view .assignment-grid { flex: 1 1 0; min-height: 120px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 22px); margin: 0; }
+            #upload-view .assignment-card { min-height: 0; padding: 10px 14px; overflow: hidden; }
+            /* A card that holds a file also shows the file and its remove button, so its picture gives way a little. */
+            #upload-view .assignment-card.filled .card-icon .pi { --pi: clamp(40px, 8.5vh, 96px); }
+            #upload-view .card-files-list { width: 100%; max-height: 4.2em; overflow: auto; }
+            #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; align-items: flex-start; }
+        }
+
+        /* ---- The round buttons, the nudge buttons: small word-only buttons in panels ---- */
+        #sync-view .round-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: stretch; justify-content: stretch; }
+        #sync-view .round-panel > span:first-child, #sync-view .round-panel #round-range-label { grid-column: 1 / -1; }
+        #sync-view .round-panel #btn-round-clear { order: 3; }
+        #sync-view .round-panel #round-range-label { order: 4; }
+        #sync-view .round-panel .button { width: auto; min-width: 0; min-height: 42px; padding: 4px; white-space: normal; line-height: 1.1; }
+        @media (min-width: 900px) {
+            #sync-fine-tuning .timeline-toolbar .button { width: 72px; flex: none; padding-left: 0; padding-right: 0; }
+        }
+
+        /* Tablet and phone: the nudge toolbar is Prev, the tile's time and Next on top, and the
+           four nudges in one equal row under them (the wrappers dissolve; their inline
+           flex style needs the !important). */
+        @media (max-width: 899px) {
+            #sync-fine-tuning .timeline-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+            #sync-fine-tuning .timeline-toolbar > div { display: contents !important; }
+            #sync-fine-tuning .timeline-toolbar .button { width: auto; min-width: 0; height: 42px; padding: 0 4px; }
+            #sync-fine-tuning #btn-tl-prev { grid-area: 1 / 1; }
+            #sync-fine-tuning #tl-selected-info { grid-area: 1 / 2 / 2 / 4; min-width: 0 !important; margin: 0; justify-content: center; text-align: center; font-size: 0.85rem; }
+            #sync-fine-tuning #btn-tl-next { grid-area: 1 / 4; }
+            #sync-fine-tuning #btn-tl-nudge-l-back { grid-area: 2 / 1; }
+            #sync-fine-tuning #btn-tl-nudge-s-back { grid-area: 2 / 2; }
+            #sync-fine-tuning #btn-tl-nudge-s-fwd { grid-area: 2 / 3; }
+            #sync-fine-tuning #btn-tl-nudge-l-fwd { grid-area: 2 / 4; }
+        }
+
+        /* A narrow header has no room for the words under the steps and tools; the
+           pictures stay, and their names are still read aloud. */
+        @media (max-width: 600px) {
+            .stepper-step, .app-bar .ctl-btn { --cap-room: 0px; }
+            .stepper-step > .step-label, .app-bar .ctl-btn > .ctl-label { display: none; }
+            .ctl-divider { margin-bottom: 0; }
+        }
+        /* Tablet width: the brand shrinks to its mark; below a wide tablet the steps take a row of their own. */
+        @media (max-width: 1099px) {
+            .app-bar .header h1 { display: none; }
+            .app-bar { justify-content: space-between; }
+            .ctl-group { gap: 8px; }
+            .progress-stepper { gap: 12px; }
+        }
+        @media (max-width: 919px) {
+            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; justify-content: center; }
+        }
+
+        /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
+           the bottom bar flows after the content instead of pinning rows over a third of
+           the screen. */
+        @media (max-width: 600px) {
+            .progress-stepper { gap: 8px; justify-content: center; }
+            .global-control-bar { flex: 1 1 100%; justify-content: center; gap: 6px 12px; }
+            .ctl-group { gap: 6px; }
+            .stage-bottom { position: static; }
+            .stage-bottom .button { --card-w: calc((100vw - 56px) / 3); }
+            .rail-btn { --card: 56px; }
         }
     </style>
 </head>
 <body>
+<!-- Pictograms: the app's own drawings, one symbol each (see "pi-*"). Used as
+     <svg class="pi"><use href="#pi-NAME"/></svg>. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="pi-next" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-prev" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(64 0) scale(-1 1)"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g></g></symbol>
+<symbol id="pi-up" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-90 32 32)"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g></g></symbol>
+<symbol id="pi-down" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(90 32 32)"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g></g></symbol>
+<symbol id="pi-undo" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#1b1740" stroke-width="12"/><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#56b4e9" stroke-width="5.6"/><path d="M5 26l19-15v30z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-redo" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(64 0) scale(-1 1)"><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#1b1740" stroke-width="12"/><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#56b4e9" stroke-width="5.6"/><path d="M5 26l19-15v30z" fill="#56b4e9"/></g></g></symbol>
+<symbol id="pi-save" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h37l9 9v38a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3z" fill="#56b4e9"/><path d="M17 7v16h28V7" fill="#fff"/><path d="M38 11v8" stroke-width="3.6"/><path d="M15 57V38h34v19" fill="#fff"/><path d="M22 45h20M22 51h13" stroke-width="2.4"/></g></symbol>
+<symbol id="pi-load" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17a3 3 0 0 1 3-3h15l6 7h25a3 3 0 0 1 3 3v9H5z" fill="#e69f00"/><path d="M5 55l8-26h47l-8 26z" fill="#f0e442"/></g></symbol>
+<symbol id="pi-moon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 7C26 9 16 21 16 35c0 14 11 24 26 22 6-1 11-4 15-9-15 3-28-9-25-24 1-7 5-13 9-17z" fill="#f0e442"/><path d="M51 12l1.8 4.2 4.2 1.8-4.2 1.8L51 24l-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#fff" stroke-width="2.4"/></g></symbol>
+<symbol id="pi-sun" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="11.5" fill="#f0e442"/><path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.3 14.3l5 5M44.7 44.7l5 5M49.7 14.3l-5 5M19.3 44.7l-5 5"/></g></symbol>
+<symbol id="pi-contrast" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="23" fill="#fff"/><path d="M32 9a23 23 0 0 0 0 46z" fill="#1b1740"/></g></symbol>
+<symbol id="pi-motion" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 25c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#1b1740" stroke-width="10"/><path d="M6 25c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#56b4e9" stroke-width="4.2"/><path d="M6 45c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#1b1740" stroke-width="10"/><path d="M6 45c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#56b4e9" stroke-width="4.2"/></g></symbol>
+<symbol id="pi-help" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="25" fill="#56b4e9"/><path d="M23 26a9.5 9.5 0 1 1 13.5 8.5c-3 1.6-4.5 3.6-4.5 7.5" stroke-width="9.2"/><path d="M23 26a9.5 9.5 0 1 1 13.5 8.5c-3 1.6-4.5 3.6-4.5 7.5" stroke="#fff" stroke-width="3.8"/><circle cx="32" cy="50" r="4.8" fill="#fff"/></g></symbol>
+<symbol id="pi-book" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12c9-3 18-2 26 3v40c-8-5-17-6-26-3z" fill="#56b4e9"/><path d="M58 12c-9-3-18-2-26 3v40c8-5 17-6 26-3z" fill="#c7c3ff"/><path d="M13 22c5-1 10-1 14 1M13 31c5-1 10-1 14 1M37 23c4-2 9-2 14-1M37 32c4-2 9-2 14-1" stroke-width="2.2"/></g></symbol>
+<symbol id="pi-board" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="4" width="42" height="56" rx="4" fill="#fff"/><rect x="16" y="9" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><rect x="16" y="25" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><rect x="16" y="41" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><rect x="33" y="9" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><rect x="33" y="25" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><rect x="33" y="41" width="15" height="14" rx="3" fill="#c7c3ff" stroke-width="2.2"/><circle cx="23.5" cy="16" r="3" fill="#d55e00" stroke="none"/><path d="M37 19l4-6 4 6z" fill="#009e73" stroke="none"/><rect x="20" y="29" width="7" height="7" fill="#56b4e9" stroke="none"/><circle cx="40.5" cy="32" r="3.2" fill="#e69f00" stroke="none"/><path d="M20 51l3.5-6 3.5 6z" fill="#cc79a7" stroke="none"/><rect x="37" y="45" width="7" height="7" fill="#f0e442" stroke="none"/></g></symbol>
+<symbol id="pi-mic" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="23" y="5" width="18" height="31" rx="9" fill="#dcdcea"/><path d="M27 15h10M27 21h10M27 27h10" stroke-width="2.4"/><path d="M14 29a18 18 0 0 0 36 0"/><path d="M32 47v9M22 58h20"/></g></symbol>
+<symbol id="pi-note" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 46V9l23 7v13L30 22" fill="#1b1740"/><ellipse cx="21" cy="47" rx="10" ry="7.5" fill="#cc79a7" transform="rotate(-20 21 47)"/></g></symbol>
+<symbol id="pi-notes" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14l26-7v11l-26 7z" fill="#1b1740"/><path d="M21 19v28M47 11v28"/><ellipse cx="14" cy="48" rx="8.5" ry="6.5" fill="#cc79a7" transform="rotate(-20 14 48)"/><ellipse cx="40" cy="41" rx="8.5" ry="6.5" fill="#cc79a7" transform="rotate(-20 40 41)"/></g></symbol>
+<symbol id="pi-film" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="26" width="52" height="32" rx="4" fill="#3d3a7a"/><path d="M27 34v16l14-8z" fill="#fff" stroke-width="2.4"/><path d="M6 13l47-9 3.5 14-47 9z" fill="#fff"/><path d="M17 11.5l6.5 14M29 9.2l6.5 14M41 7l6.5 14" stroke-width="5.6"/><path d="M6 13l47-9 3.5 14-47 9z" fill="none"/></g></symbol>
+<symbol id="pi-upload" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40v12a4 4 0 0 0 4 4h40a4 4 0 0 0 4-4V40"/><path d="M32 5l17 18H38v22H26V23H15z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-image" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="52" height="44" rx="5" fill="#fff"/><circle cx="44" cy="23" r="5.5" fill="#f0e442"/><path d="M6 46l16-17 12 12 8-8 16 16v1a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#009e73"/><rect x="6" y="10" width="52" height="44" rx="5" fill="none"/></g></symbol>
+<symbol id="pi-play" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l42 25-42 25z" fill="#009e73"/></g></symbol>
+<symbol id="pi-pause" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="9" width="14" height="46" rx="3" fill="#56b4e9"/><rect x="38" y="9" width="14" height="46" rx="3" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-rewind" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="8" height="46" rx="2" fill="#1b1740"/><path d="M57 9v46L19 32z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-record" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="25" fill="#d55e00"/><path d="M17 28a16 16 0 0 1 13-12" stroke="#fff" stroke-width="3.6" opacity=".75"/></g></symbol>
+<symbol id="pi-restart" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M50 36a18 18 0 1 1-8-17" stroke="#1b1740" stroke-width="10"/><path d="M50 36a18 18 0 1 1-8-17" stroke="#d55e00" stroke-width="4.2"/><path d="M36 6l16 3-3 16z" fill="#d55e00"/></g></symbol>
+<symbol id="pi-scissors" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10l26 30M44 10L18 40" stroke-width="3.6"/><circle cx="16" cy="48" r="7" fill="#fff"/><circle cx="48" cy="48" r="7" fill="#fff"/></g></symbol>
+<symbol id="pi-clear" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l32 32M48 16L16 48" stroke="#1b1740" stroke-width="13"/><path d="M16 16l32 32M48 16L16 48" stroke="#d55e00" stroke-width="6.4"/></g></symbol>
+<symbol id="pi-add" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 8h14v17h17v14H39v17H25V39H8V25h17z" fill="#009e73"/></g></symbol>
+<symbol id="pi-zoom-in" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 41l15 15" stroke="#1b1740" stroke-width="13"/><path d="M41 41l15 15" stroke="#e69f00" stroke-width="6.4"/><circle cx="26" cy="26" r="17.5" fill="#e6f4ff"/><path d="M18 26h16M26 18v16" stroke-width="4.4"/></g></symbol>
+<symbol id="pi-zoom-out" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 41l15 15" stroke="#1b1740" stroke-width="13"/><path d="M41 41l15 15" stroke="#e69f00" stroke-width="6.4"/><circle cx="26" cy="26" r="17.5" fill="#e6f4ff"/><path d="M18 26h16" stroke-width="4.4"/></g></symbol>
+<symbol id="pi-bin" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 19l3.4 37a3 3 0 0 0 3 2.8h23.2a3 3 0 0 0 3-2.8L50 19z" fill="#56b4e9"/><path d="M9 19h46"/><path d="M24 19v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6"/><path d="M26 29v21M38 29v21" stroke-width="2.8"/></g></symbol>
+<symbol id="pi-fill" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="22" height="22" rx="5" fill="#c7c3ff"/><rect x="35" y="7" width="22" height="22" rx="5" fill="#c7c3ff"/><rect x="7" y="35" width="22" height="22" rx="5" fill="#c7c3ff"/><rect x="35" y="35" width="22" height="22" rx="5" fill="#fff" stroke-dasharray="4.5 4.5"/><path d="M46 40v12M40 46h12" stroke="#009e73" stroke-width="4.8"/></g></symbol>
+<symbol id="pi-match" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="25" fill="#fff"/><circle cx="32" cy="32" r="17" fill="#d55e00"/><circle cx="32" cy="32" r="9" fill="#fff"/><circle cx="32" cy="32" r="2.6" fill="#1b1740" stroke="none"/></g></symbol>
+<symbol id="pi-bolt" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M37 4L12 37h16l-4 23 28-35H36z" fill="#f0e442"/></g></symbol>
+<symbol id="pi-loop" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30v-3a9 9 0 0 1 9-9h24" stroke="#1b1740" stroke-width="10"/><path d="M10 30v-3a9 9 0 0 1 9-9h24" stroke="#56b4e9" stroke-width="4.2"/><path d="M43 7l15 11-15 11z" fill="#56b4e9"/><path d="M54 34v3a9 9 0 0 1-9 9H21" stroke="#1b1740" stroke-width="10"/><path d="M54 34v3a9 9 0 0 1-9 9H21" stroke="#56b4e9" stroke-width="4.2"/><path d="M21 35L6 46l15 11z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-pdf" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h24l15 15v37a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="#fff"/><path d="M38 5v15h15"/><rect x="11" y="34" width="43" height="15" rx="2.5" fill="#d55e00"/><path d="M18 41.5h6M29 41.5h6M40 41.5h6" stroke="#fff" stroke-width="3.2"/></g></symbol>
+<symbol id="pi-zip" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21l25-13 25 13-25 13z" fill="#f4d28a"/><path d="M7 21v25l25 13V34z" fill="#e69f00"/><path d="M57 21v25L32 59V34z" fill="#c98200"/><path d="M20 14.5l25 13" stroke-dasharray="3.4 3.6" stroke-width="2.6"/></g></symbol>
+<symbol id="pi-palette" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5C16 5 5 17 5 31c0 15 11 27 26 27 6 0 7-6 3.5-10-3-3.5-.5-8 4.5-8H46c8 0 13-6 13-14C59 16 47 5 32 5z" fill="#fff"/><circle cx="19" cy="28" r="4.6" fill="#d55e00"/><circle cx="29" cy="16" r="4.6" fill="#f0e442"/><circle cx="44" cy="19" r="4.6" fill="#56b4e9"/><circle cx="18" cy="43" r="4.6" fill="#009e73"/></g></symbol>
+<symbol id="pi-doc" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="40" height="50" rx="4" fill="#fff"/><rect x="23" y="4" width="18" height="9" rx="3" fill="#e69f00"/><path d="M20 26h24M20 35h24M20 44h14" stroke-width="3"/></g></symbol>
+<symbol id="pi-video-full" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="20" width="46" height="30" rx="4" fill="#3d3a7a"/><path d="M22 28v14l12-7z" fill="#fff" stroke-width="2.4"/><path d="M4 9l42-8 3 13-42 8z" fill="#fff"/><path d="M15 8l6 12M26 6l6 12M37 4l6 12" stroke-width="5"/><g transform="translate(36 34) scale(.46)"><circle cx="32" cy="32" r="31" fill="#fff"/><rect x="23" y="8" width="18" height="30" rx="9" fill="#dcdcea"/><path d="M14 30a18 18 0 0 0 36 0M32 48v8" stroke-width="4.5"/></g></g></symbol>
+<symbol id="pi-video-backing" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="20" width="46" height="30" rx="4" fill="#3d3a7a"/><path d="M22 28v14l12-7z" fill="#fff" stroke-width="2.4"/><path d="M4 9l42-8 3 13-42 8z" fill="#fff"/><path d="M15 8l6 12M26 6l6 12M37 4l6 12" stroke-width="5"/><g transform="translate(36 34) scale(.46)"><circle cx="32" cy="32" r="31" fill="#fff"/><path d="M30 46V14l16 5v10L30 24" fill="#1b1740"/><ellipse cx="23" cy="47" rx="9" ry="7" fill="#cc79a7" transform="rotate(-20 23 47)"/></g></g></symbol>
+<symbol id="pi-turtle" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="43" width="10" height="11" rx="3.5" fill="#7fd1ab"/><rect x="34" y="43" width="10" height="11" rx="3.5" fill="#7fd1ab"/><path d="M6 46l-4 4 7-1z" fill="#7fd1ab"/><circle cx="55" cy="36" r="7" fill="#7fd1ab"/><circle cx="57.5" cy="34.4" r="1.5" fill="#1b1740" stroke="none"/><path d="M5 46a24 21 0 0 1 48 0z" fill="#009e73"/><path d="M17 46l5-13h18l5 13M22 33l-3-9M40 33l3-9M31 33v-11" stroke-width="2.4"/></g></symbol>
+<symbol id="pi-walker" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="11" r="6.5" fill="#f4d6b0"/><path d="M32 18v21M32 25l-10 11M32 25l10 8M32 39l-8 17M32 39l11 16" stroke-width="4.6"/></g></symbol>
+<symbol id="pi-runner" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="38" cy="11" r="6.5" fill="#f4d6b0"/><path d="M36 18l-6 21M36 24l12 7M36 24l-12 4M30 39l15 6 1 12M30 39l-13 11-10-1" stroke-width="4.6"/></g></symbol>
+<symbol id="pi-flag" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#009e73"/></g></symbol>
+<symbol id="pi-flag-end" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#fff"/><path d="M15 8h37l-8 12 8 12H15z" fill="none"/><rect x="19" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="35" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="27" y="20" width="8" height="8" fill="#1b1740" stroke="none"/></g></symbol>
+<symbol id="pi-scaffold" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="48" height="48" rx="9" fill="#fff" stroke-dasharray="5.5 5.5"/><circle cx="25" cy="26" r="7.5" fill="#e69f00"/><path d="M14 50l13-13 9 8 7-7 9 12z" fill="#009e73" opacity=".4" stroke-dasharray="3.2 3.2"/></g></symbol>
+<symbol id="pi-tap" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="25" fill="#d55e00"/><path d="M26 22l22 11-10 3-3 10z" fill="#fff"/></g></symbol>
+<symbol id="pi-pm-conveyor" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="8" y="23" width="14" height="14" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.45"/><rect x="24" y="23" width="14" height="14" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.75"/><rect x="37.4" y="14.4" width="29.2" height="31.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="40" y="17" width="24" height="26" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="68" y="23" width="14" height="14" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.75"/></g></symbol>
+<symbol id="pi-pm-sheet" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="10" y="9" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="30" y="9" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="50" y="9" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="10" y="25" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="27.4" y="22.4" width="21.2" height="18.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="30" y="25" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="50" y="25" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="10" y="41" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="30" y="41" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="50" y="41" width="16" height="13" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="82" y="9" width="4" height="42" rx="2" fill="#dcdcea" stroke-width="1.6"/><rect x="82" y="21" width="4" height="14" rx="2" fill="#4f46e5" stroke-width="1.6"/></g></symbol>
+<symbol id="pi-pm-spotlight" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="25.4" y="6.4" width="45.2" height="47.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="28" y="9" width="40" height="42" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/></g></symbol>
+<symbol id="pi-pm-phrase" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="6" y="17" width="19" height="19" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.8"/><rect x="25.4" y="14.4" width="24.2" height="24.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="28" y="17" width="19" height="19" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="50" y="17" width="19" height="19" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.8"/><rect x="72" y="17" width="19" height="19" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.8"/><path d="M12 46h64" stroke-width="2.4"/><path d="M72 41l8 5-8 5z" fill="#1b1740" stroke-width="1.6"/></g></symbol>
+<symbol id="pi-pm-nownext" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="6.4" y="6.4" width="47.2" height="47.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="9" y="9" width="42" height="42" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="59" y="19" width="28" height="22" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity=".6" stroke-dasharray="4 3"/></g></symbol>
+<symbol id="pi-pm-vertical" viewBox="0 0 96 60"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="92" height="56" rx="7" fill="#f0f8ff"/><rect x="33" y="4" width="30" height="14" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.45"/><rect x="28.4" y="17.4" width="39.2" height="23.2" rx="5" fill="none" stroke="#4f46e5" stroke-width="3"/><rect x="31" y="20" width="34" height="18" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="1"/><rect x="33" y="41" width="30" height="14" rx="3.2" fill="#c7c3ff" stroke-width="2" opacity="0.7"/><path d="M8 29h14M74 29h14" stroke="#4f46e5" stroke-width="3"/></g></symbol>
+<symbol id="pi-steps-order" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="32" r="8.5" fill="#c7c3ff"/><circle cx="32" cy="32" r="8.5" fill="#c7c3ff"/><circle cx="52" cy="32" r="8.5" fill="#c7c3ff"/><path d="M21 32h2M41 32h2" stroke-width="3.6"/><g stroke="none" fill="#1b1740" font-family="Andika, sans-serif" font-weight="700" font-size="11" text-anchor="middle"><text x="12" y="36">1</text><text x="32" y="36">2</text><text x="52" y="36">3</text></g></g></symbol>
+<symbol id="pi-wave" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 32h6M14 22v20M22 14v36M30 24v16M38 10v44M46 20v24M54 28v8" stroke-width="4.4"/></g></symbol>
+<symbol id="pi-page-next" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5h22l13 13v38a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" fill="#fff"/><path d="M38 5v13h13"/><path d="M20 36h15v-8l14 13-14 13v-8H20z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-page-prev" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5h22l13 13v38a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" fill="#fff"/><path d="M38 5v13h13"/><g transform="translate(64 0) scale(-1 1)"><path d="M20 36h15v-8l14 13-14 13v-8H20z" fill="#56b4e9"/></g></g></symbol>
+<symbol id="pi-canon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="32" height="12" rx="6" fill="#56b4e9"/><rect x="17" y="26" width="32" height="12" rx="6" fill="#e69f00"/><rect x="27" y="43" width="32" height="12" rx="6" fill="#009e73"/></g></symbol>
+<symbol id="pi-warning" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6L60 55H4z" fill="#f0e442"/><path d="M32 23v15" stroke-width="5"/><circle cx="32" cy="46" r="3.2" fill="#1b1740" stroke="none"/></g></symbol>
+<symbol id="pi-check" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 33l14 14 26-30" stroke="#1b1740" stroke-width="13"/><path d="M12 33l14 14 26-30" stroke="#009e73" stroke-width="6.6"/></g></symbol>
+</svg>
 
 <main class="container">
-    <div class="header">
-        <h1>See Song</h1>
-        <p>Turn symbol songboards into audio-synced karaoke videos</p>
-    </div>
-
-    <!-- Global Control & Accessibility Bar -->
-    <div class="global-control-bar" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; background: var(--surface); padding: 12px 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px;">
-        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <!-- Undo/Redo -->
-            <button id="btn-global-undo" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" disabled title="Undo last change (Ctrl+Z)" aria-label="Undo last action">↩️ <span class="ctl-label">Undo</span></button>
-            <button id="btn-global-redo" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" disabled title="Redo change (Ctrl+Y)" aria-label="Redo last undone action">🔁 <span class="ctl-label">Redo</span></button>
-
-            <div class="ctl-divider" style="width: 1px; height: 24px; background: var(--border-strong); margin: 0 5px;"></div>
-
-            <!-- Save/Load -->
-            <button id="btn-global-save" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" disabled title="Save current project to file" aria-label="Save current project to a JSON file">💾 <span class="ctl-label">Save Project</span></button>
-            <button id="btn-global-load" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" title="Load project from JSON file" aria-label="Load project from a JSON file">📂 <span class="ctl-label">Load Project</span></button>
-            <input type="file" id="input-global-load" style="display: none;" accept=".json">
+    <!-- App bar: the brand, the five steps and the project tools in one slim row,
+         so the work below gets the window. -->
+    <header class="app-bar">
+        <div class="header">
+            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M9 18V6.5l10-2V16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.9" fill="currentColor"/><circle cx="16.5" cy="16" r="2.9" fill="currentColor"/></svg></span>
+            <h1>See Song</h1>
+            <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
 
-        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <!-- Accessibility Toggles -->
-            <button id="btn-toggle-theme" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" title="Switch between light and dark theme" aria-label="Toggle dark mode">🌙 <span class="ctl-label">Dark</span></button>
-            <button id="btn-toggle-high-contrast" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" title="Toggle high contrast colors" aria-label="Toggle High Contrast Mode">👁️ <span class="ctl-label">Contrast</span></button>
-            <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; width: auto;" title="Toggle animations on/off" aria-label="Toggle Reduced Motion Mode">🏃‍♂️ <span class="ctl-label">Motion</span></button>
-            <button id="btn-global-help" class="button secondary small ctl-btn" style="margin: 0; padding: 8px 12px; min-height: 40px; background-color: var(--primary-soft); color: var(--primary-text); width: auto;" title="View Help Guide" aria-label="View Help Guide for this page">❓ <span class="ctl-label">Help Guide</span></button>
-        </div>
-    </div>
-
-    <!-- Workflow Progress Stepper -->
+        <!-- Workflow Progress Stepper -->
     <nav id="progress-stepper" class="progress-stepper" aria-label="Workflow progress">
         <button type="button" class="stepper-step active" aria-current="step" data-step-view="upload-view" disabled title="Upload your songboard and audio">
-            <span class="step-dot">1</span><span class="step-label">Upload</span>
+            <span class="step-dot">1</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-upload"/></svg><span class="step-label">Upload</span>
         </button>
         <div class="stepper-connector"></div>
         <button type="button" class="stepper-step" data-step-view="define-symbols-view" disabled title="Refine the symbol grid">
-            <span class="step-dot">2</span><span class="step-label">Refine Grid</span>
+            <span class="step-dot">2</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg><span class="step-label">Refine Grid</span>
         </button>
         <div class="stepper-connector"></div>
         <button type="button" class="stepper-step" data-step-view="order-view" disabled title="Set the reading order">
-            <span class="step-dot">3</span><span class="step-label">Set Order</span>
+            <span class="step-dot">3</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-steps-order"/></svg><span class="step-label">Set Order</span>
         </button>
         <div class="stepper-connector"></div>
         <button type="button" class="stepper-step" data-step-view="sync-view" disabled title="Record and fine-tune timing">
-            <span class="step-dot">4</span><span class="step-label">Sync</span>
+            <span class="step-dot">4</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-wave"/></svg><span class="step-label">Sync</span>
         </button>
         <div class="stepper-connector"></div>
         <button type="button" class="stepper-step" data-step-view="result-view" disabled title="Preview and export the video">
-            <span class="step-dot">5</span><span class="step-label">Export</span>
+            <span class="step-dot">5</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="step-label">Export</span>
         </button>
     </nav>
 
+        <!-- Global Control & Accessibility Bar -->
+        <div class="global-control-bar">
+            <div class="ctl-group">
+                <!-- Undo/Redo -->
+                <button id="btn-global-undo" class="button secondary small ctl-btn" disabled title="Undo last change (Ctrl+Z)" aria-label="Undo last action"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-undo"/></svg><span class="ctl-label">Undo</span></button>
+                <button id="btn-global-redo" class="button secondary small ctl-btn" disabled title="Redo change (Ctrl+Y)" aria-label="Redo last undone action"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-redo"/></svg><span class="ctl-label">Redo</span></button>
+
+                <div class="ctl-divider"></div>
+
+                <!-- Save/Load -->
+                <button id="btn-global-save" class="button secondary small ctl-btn" disabled title="Save current project to file" aria-label="Save current project to a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-save"/></svg><span class="ctl-label">Save<span class="vh"> Project</span></span></button>
+                <button id="btn-global-load" class="button secondary small ctl-btn" title="Load project from JSON file" aria-label="Load project from a JSON file"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg><span class="ctl-label">Load<span class="vh"> Project</span></span></button>
+                <input type="file" id="input-global-load" style="display: none;" accept=".json">
+            </div>
+
+            <div class="ctl-group">
+                <!-- Accessibility Toggles -->
+                <button id="btn-toggle-theme" class="button secondary small ctl-btn" title="Switch between light and dark theme" aria-label="Toggle dark mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-moon"/></svg><span class="ctl-label">Dark</span></button>
+                <button id="btn-toggle-high-contrast" class="button secondary small ctl-btn" title="Toggle high contrast colors" aria-label="Toggle High Contrast Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-contrast"/></svg><span class="ctl-label">Contrast</span></button>
+                <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" title="Toggle animations on/off" aria-label="Toggle Reduced Motion Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-motion"/></svg><span class="ctl-label">Motion</span></button>
+                <button id="btn-global-help" class="button secondary small ctl-btn ctl-help" title="View Help Guide" aria-label="View Help Guide for this page"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-help"/></svg><span class="ctl-label">Help<span class="vh"> Guide</span></span></button>
+            </div>
+        </div>
+    </header>
+
     <!-- Global Help Overlay Panel -->
-    <div id="global-help-panel" style="display: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px; line-height: 1.5; font-size: 0.95rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;">📖 See Song Guide</h3>
+    <div id="global-help-panel" style="display: none;">
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> See Song Guide</h3>
         <p style="margin-bottom: 15px; color: var(--text);">Convert communication symbol charts into beautifully timed karaoke animations and boards:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -2047,7 +3046,7 @@
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
-            <span><strong>💡 Keyboard Shortcuts:</strong> <code>Spacebar</code>/<code>Enter</code> to tap while recording. On the fine-tune timeline: <code>↑</code>/<code>↓</code> select a tile, <code>←</code>/<code>→</code> nudge its timing (hold <code>Shift</code> for bigger steps). <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+            <span><strong>Keyboard shortcuts:</strong> <code>Spacebar</code>/<code>Enter</code> to tap while recording. On the fine-tune timeline: <code>↑</code>/<code>↓</code> select a tile, <code>←</code>/<code>→</code> nudge its timing (hold <code>Shift</code> for bigger steps). <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
         </div>
     </div>
 
@@ -2056,29 +3055,32 @@
     <!-- 1. Upload View -->
     <div id="upload-view" class="view-section" style="display: block;">
         <div id="unified-drop-zone" class="unified-upload-area">
+            <svg class="pi drop-pi" aria-hidden="true" focusable="false"><use href="#pi-upload"/></svg>
             <p class="main-text">Drag & Drop Files Here</p>
             <p class="sub-text">Support for Images (PNG/JPG) and Audio (MP3/WAV)</p>
-            <button class="browse-btn button secondary">Browse Files</button>
+            <button class="browse-btn button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-load"/></svg><span class="tile-label">Browse Files</span></button>
         </div>
 
-        <label for="input-song-title" style="display:block; font-weight:600; margin: 4px 0 4px;">Project name <span style="font-weight:400; color: var(--text-muted); font-size: 0.85rem;">— names your saved project file and exported videos</span></label>
-        <input type="text" id="input-song-title" placeholder="e.g. Mama Don't Allow" class="text-input">
+        <div class="name-row">
+            <label for="input-song-title">Project name <span class="vh">— names your saved project file and exported videos</span></label>
+            <input type="text" id="input-song-title" placeholder="e.g. Mama Don't Allow" class="text-input" title="Names your saved project file and exported videos">
+        </div>
 
         <div class="assignment-grid">
             <div id="card-songboard" class="assignment-card">
-                <div class="card-icon">📄</div>
+                <svg class="pi card-check" aria-hidden="true" focusable="false"><use href="#pi-check"/></svg><div class="card-icon"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg></div>
                 <div class="card-title">Songboard Pages</div>
                 <div id="status-songboard" class="card-status">No images loaded</div>
                 <div id="list-songboard" class="card-files-list"></div>
             </div>
             <div id="card-vocal" class="assignment-card">
-                <div class="card-icon">🎤</div>
+                <svg class="pi card-check" aria-hidden="true" focusable="false"><use href="#pi-check"/></svg><div class="card-icon"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-mic"/></svg></div>
                 <div class="card-title">Vocal Track</div>
                 <div id="status-vocal" class="card-status">No audio loaded</div>
                 <div id="list-vocal" class="card-files-list"></div>
             </div>
             <div id="card-backing" class="assignment-card">
-                <div class="card-icon">🎵</div>
+                <svg class="pi card-check" aria-hidden="true" focusable="false"><use href="#pi-check"/></svg><div class="card-icon"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-note"/></svg></div>
                 <div class="card-title">Backing (Optional)</div>
                 <div id="status-backing" class="card-status">No audio loaded</div>
                 <div id="list-backing" class="card-files-list"></div>
@@ -2086,14 +3088,10 @@
         </div>
 
         <div class="button-group">
-            <button id="generate-button" class="button" disabled>Start Project (Karaoke)</button>
-            <button id="btn-create-board" class="button secondary" style="background-color: #fbbc04; color: var(--text);">Create Symbol Board (No Audio)</button>
-            <button id="btn-clear-uploads" class="button secondary" style="color: #c5221f;">Clear All</button>
-        </div>
-
-        <div style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border);">
-            <p class="section-note" style="margin: 0 0 8px 0;">Have a finished video instead of a songboard? Pull the tiles and the audio back out of it to rebuild an editable project.</p>
-            <button id="btn-import-video" class="button secondary" style="background-color: var(--primary-soft); color: var(--primary-text);">🎬 Import from Video (extract tiles &amp; audio)</button>
+            <button id="generate-button" class="button" disabled><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg><span class="tile-label">Start Project<span class="vh"> (Karaoke)</span></span></button>
+            <button id="btn-create-board" class="button warn"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg><span class="tile-label">Create Symbol Board<span class="vh"> (No Audio)</span></span></button>
+            <button id="btn-import-video" class="button secondary" title="Have a finished video instead of a songboard? Pull the tiles and the audio back out of it to rebuild an editable project."><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="tile-label">Import from Video<span class="vh"> (extract tiles &amp; audio)</span></span></button>
+            <button id="btn-clear-uploads" class="button secondary danger"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg><span class="tile-label">Clear All</span></button>
             <input type="file" id="input-video-import" style="display: none;" accept="video/*">
         </div>
     </div>
@@ -2106,48 +3104,49 @@
 
     <!-- 3. Refine (Define) Symbols View -->
     <div id="define-symbols-view" class="view-section">
-        <h2 style="text-align: center; margin-top: 0;">Refine Grid</h2>
-        <p class="helper-text" style="text-align: center;">Add, remove, or resize boxes to detect all symbols correctly.</p>
-        
-        <!-- Optional: add your own image as a tile -->
-        <details>
-            <summary style="font-weight: bold; cursor: pointer; padding: 5px; color: var(--primary-text);">🖼️ Add your own image as a tile</summary>
-            <div style="padding: 15px; background: var(--surface-2); border-radius: 4px; border: 1px solid var(--border); margin-top: 5px;">
-                <p style="font-size: 0.85rem; margin-top:0; color: var(--text-muted);">Add a picture from your device as a new tile — a photo, a custom symbol, anything. It stays on your device.</p>
-                <div class="button-group" style="margin: 0; justify-content: flex-start;">
-                     <button id="btn-upload-symbol" class="button secondary small" aria-label="Upload custom image file" title="Upload Image">Upload Image</button>
-                     <input type="file" id="input-upload-symbol" style="display: none;" accept="image/*">
+        <div class="stage-head">
+            <h2>Refine Grid</h2>
+            <p class="helper-text">Add, remove, or resize boxes to detect all symbols correctly.</p>
+            <!-- Optional: add your own image as a tile -->
+            <details class="head-details">
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg>Add your own image as a tile</summary>
+                <div class="head-details-body">
+                    <p>Add a picture from your device as a new tile — a photo, a custom symbol, anything. It stays on your device.</p>
+                    <div class="button-group">
+                         <button id="btn-upload-symbol" class="button secondary small" aria-label="Upload custom image file" title="Upload Image">Upload Image</button>
+                         <input type="file" id="input-upload-symbol" style="display: none;" accept="image/*">
+                    </div>
                 </div>
-            </div>
-        </details>
+            </details>
+        </div>
 
         <div class="stage-frame">
           <div class="stage-body">
             <!-- Left tool-rail -->
             <div class="stage-rail">
-                <button id="btn-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico">◀</span><span class="rail-lbl">Prev pg</span></button>
-                <button id="btn-next-page" class="rail-btn" title="Next page"><span class="rail-ico">▶</span><span class="rail-lbl">Next pg</span></button>
-                <button id="btn-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico">↑</span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico">↓</span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico">🔍−</span><span class="rail-lbl">Zoom</span></button>
-                <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico">🔍+</span><span class="rail-lbl">Zoom</span></button>
-                <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico">🗑</span><span class="rail-lbl">Delete</span></button>
+                <button id="btn-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="rail-lbl">Prev pg</span></button>
+                <button id="btn-next-page" class="rail-btn" title="Next page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="rail-lbl">Next pg</span></button>
+                <button id="btn-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan up</span></button>
+                <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
+                <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
+                <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
+                <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Delete</span></button>
                 <!-- Karaoke-mode tools (hidden in board mode) -->
                 <div id="karaoke-tools" style="display:flex; flex-direction:column; gap:8px;">
-                    <button id="btn-autocomplete-grid" class="rail-btn" title="Auto-complete the grid"><span class="rail-ico">✚</span><span class="rail-lbl">Fill</span></button>
-                    <button id="btn-select-matching-color" class="rail-btn" title="Select tiles of a matching colour"><span class="rail-ico">🎯</span><span class="rail-lbl">Match</span></button>
-                    <button id="btn-clear-page" class="rail-btn danger" title="Clear this page"><span class="rail-ico">✕</span><span class="rail-lbl">Clear</span></button>
+                    <button id="btn-autocomplete-grid" class="rail-btn" title="Auto-complete the grid"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-fill"/></svg></span><span class="rail-lbl">Fill</span></button>
+                    <button id="btn-select-matching-color" class="rail-btn" title="Select tiles of a matching colour"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-match"/></svg></span><span class="rail-lbl">Match</span></button>
+                    <button id="btn-clear-page" class="rail-btn danger" title="Clear this page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-clear"/></svg></span><span class="rail-lbl">Clear</span></button>
                 </div>
                 <!-- Board-mode tools (hidden in karaoke mode) -->
                 <div id="board-tools" style="display:none; flex-direction:column; gap:8px;">
-                    <button id="btn-add-tile" class="rail-btn" title="Add an empty tile"><span class="rail-ico">＋</span><span class="rail-lbl">Add</span></button>
-                    <button id="btn-download-pdf" class="rail-btn" title="Download PDF"><span class="rail-ico">📄</span><span class="rail-lbl">PDF</span></button>
-                    <button id="btn-download-zip" class="rail-btn" title="Download images (ZIP)"><span class="rail-ico">🗜</span><span class="rail-lbl">ZIP</span></button>
+                    <button id="btn-add-tile" class="rail-btn" title="Add an empty tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span class="rail-lbl">Add</span></button>
+                    <button id="btn-download-pdf" class="rail-btn" title="Download PDF"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-pdf"/></svg></span><span class="rail-lbl">PDF</span></button>
+                    <button id="btn-download-zip" class="rail-btn" title="Download images (ZIP)"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zip"/></svg></span><span class="rail-lbl">ZIP</span></button>
                 </div>
             </div>
 
             <div class="stage-main">
-                <div style="text-align:center; font-weight:bold; margin-bottom:8px;"><span id="page-indicator">Page 1 / 1</span></div>
+                <div class="page-caption"><span id="page-indicator">Page 1 / 1</span></div>
 
                 <div id="define-canvas-container" class="canvas-container">
                     <canvas id="define-canvas"></canvas>
@@ -2165,30 +3164,32 @@
 
           <div class="stage-bottom">
             <div class="bottom-group"></div>
-            <div class="bottom-group"><button id="btn-goto-order" class="button">Next: Set Order ➡</button></div>
+            <div class="bottom-group"><button id="btn-goto-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Set Order</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
 
     <!-- 4. Order View -->
     <div id="order-view" class="view-section">
-        <h2 style="text-align: center; margin-top: 0;">Set Reading Order</h2>
-        <p class="helper-text" style="text-align: center;">Tap tiles in the order they're sung (1, 2, 3…). The order flows across pages — switch pages any time and revisit a page to <strong>repeat</strong> tiles for choruses. Tap the same tile again to repeat it.</p>
+        <div class="stage-head">
+            <h2>Set Reading Order</h2>
+            <p class="helper-text"><span aria-hidden="true">Tap the tiles in the order they're sung. Tap one again to repeat it.</span><span class="vh">Tap tiles in the order they're sung (1, 2, 3…). The order flows across pages — switch pages any time and revisit a page to <strong>repeat</strong> tiles for choruses. Tap the same tile again to repeat it.</span></p>
+        </div>
         
         <div class="stage-frame">
           <div class="stage-body">
             <!-- Left tool-rail -->
             <div class="stage-rail">
-                <button id="btn-order-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico">◀</span><span class="rail-lbl">Prev pg</span></button>
-                <button id="btn-order-next-page" class="rail-btn" title="Next page"><span class="rail-ico">▶</span><span class="rail-lbl">Next pg</span></button>
-                <button id="btn-order-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico">↑</span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-order-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico">↓</span><span class="rail-lbl">Pan</span></button>
-                <button id="btn-auto-order" class="rail-btn" title="Auto-order this page's tiles (reading order) and add them to the sequence"><span class="rail-ico">⚡</span><span class="rail-lbl">Auto</span></button>
-                <button id="btn-reset-order" class="rail-btn danger" title="Remove this page's tiles from the reading order"><span class="rail-ico">🗑</span><span class="rail-lbl">Clear</span></button>
+                <button id="btn-order-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="rail-lbl">Prev pg</span></button>
+                <button id="btn-order-next-page" class="rail-btn" title="Next page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="rail-lbl">Next pg</span></button>
+                <button id="btn-order-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan up</span></button>
+                <button id="btn-order-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
+                <button id="btn-auto-order" class="rail-btn" title="Auto-order this page's tiles (reading order) and add them to the sequence"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bolt"/></svg></span><span class="rail-lbl">Auto</span></button>
+                <button id="btn-reset-order" class="rail-btn danger" title="Remove this page's tiles from the reading order"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Clear</span></button>
             </div>
 
             <div class="stage-main">
-                <div style="text-align:center; font-weight:bold; margin-bottom:8px;"><span id="order-page-indicator">Page 1 / 1</span></div>
+                <div class="page-caption"><span id="order-page-indicator">Page 1 / 1</span></div>
 
                 <div id="order-canvas-container" class="canvas-container">
                     <canvas id="order-canvas"></canvas>
@@ -2197,7 +3198,7 @@
                 <p class="helper-text">Full reading order (all pages) — drag to reorder, use ‹ › to nudge, × to remove, ＋ to insert missed tiles at that spot, or tap a tile to jump to its page:</p>
 
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin: 4px 0 8px;">
-                    <button id="btn-order-loop-toggle" type="button" class="button secondary small" title="Mark the section a musical round loops over">🔁 Mark Round Loop</button>
+                    <button id="btn-order-loop-toggle" type="button" class="button secondary small" title="Mark the section a musical round loops over"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-loop"/></svg>Mark Round Loop</button>
                     <button id="btn-order-loop-clear" type="button" class="button secondary small" style="display:none; color:#c5221f;">Clear Loop</button>
                     <span id="order-loop-hint" class="helper-text" style="margin:0; flex:1; min-width:180px;">For a musical round: turn this on, then click the tile the loop <strong>starts</strong> on and the tile it <strong>ends</strong> on.</span>
                 </div>
@@ -2208,35 +3209,38 @@
                     <!-- Items injected by JS -->
                 </div>
 
-                <div style="margin-top: 15px; padding: 10px; background: var(--surface-2); border-radius: 8px;">
-                    <p style="margin: 0 0 5px 0; font-size: 0.8rem; font-weight: bold; color: var(--text-muted);">Preview Audio:</p>
-                    <audio id="order-audio-player" style="width: 100%;" controls></audio>
-                </div>
             </div>
           </div>
 
           <div class="stage-bottom">
-            <div class="bottom-group"><button id="btn-back-to-define" class="button secondary">⬅ Back</button></div>
-            <div class="bottom-group"><button id="btn-finish-order" class="button">Next: Sync Timing ➡</button></div>
+            <div class="bottom-group"><button id="btn-back-to-define" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button></div>
+            <div class="audio-box">
+                <p class="audio-box-label">Preview Audio:</p>
+                <audio id="order-audio-player" controls></audio>
+            </div>
+            <div class="bottom-group"><button id="btn-finish-order" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Sync Timing</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
 
     <!-- 5. Sync View (Record then Fine Tune) -->
     <div id="sync-view" class="view-section">
-        <h2 style="text-align: center;">Synchronize</h2>
-        <p class="helper-text" style="text-align: center;">First, tap to record timing. Then fine-tune on the timeline — click a tile or use <strong>↑ ↓</strong> to select it, and <strong>← →</strong> to nudge its timing (hold <strong>Shift</strong> for bigger steps).</p>
+        <div class="stage-head">
+            <h2>Synchronize</h2>
+            <p class="helper-text"><span aria-hidden="true">Tap to record the timing, then fine-tune it on the timeline.</span><span class="vh">First, tap to record timing. Then fine-tune on the timeline — click a tile or use <strong>↑ ↓</strong> to select it, and <strong>← →</strong> to nudge its timing (hold <strong>Shift</strong> for bigger steps).</span></p>
+        </div>
         
         <div class="stage-frame">
           <div class="stage-body">
             <!-- Left tool-rail -->
             <div class="stage-rail">
-                <button id="btn-sync-zoom-out" class="rail-btn" title="Zoom the timeline out"><span class="rail-ico">🔍−</span><span class="rail-lbl">Zoom</span></button>
-                <button id="btn-sync-zoom-in" class="rail-btn" title="Zoom the timeline in"><span class="rail-ico">🔍+</span><span class="rail-lbl">Zoom</span></button>
+                <button id="btn-sync-zoom-out" class="rail-btn" title="Zoom the timeline out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
+                <button id="btn-sync-zoom-in" class="rail-btn" title="Zoom the timeline in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
             </div>
 
             <div class="stage-main">
-              <p id="sync-progress-text" style="font-weight: bold; margin: 0 0 8px; text-align:center;">Symbol 0 / 0</p>
+              <div class="sync-col-main">
+              <p id="sync-progress-text" class="page-caption">Symbol 0 / 0</p>
 
         <!-- 5a. Recording Phase Visuals -->
         <div id="sync-visual-cue">
@@ -2262,7 +3266,7 @@
         <div id="sync-fine-tuning">
             <!-- Timeline Navigation Toolbar -->
             <div class="timeline-toolbar">
-                <button id="btn-tl-prev" class="button secondary small" title="Previous Tile">⬅</button>
+                <button id="btn-tl-prev" class="button secondary small" title="Previous Tile" aria-label="Previous tile"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg></button>
                 
                 <div style="display:flex; gap:5px; margin: 0 10px;">
                     <button id="btn-tl-nudge-l-back" class="button secondary small" title="-0.5s"> -0.5s </button>
@@ -2276,7 +3280,7 @@
                     <button id="btn-tl-nudge-l-fwd" class="button secondary small" title="+0.5s"> +0.5s </button>
                 </div>
                 
-                <button id="btn-tl-next" class="button secondary small" title="Next Tile">➡</button>
+                <button id="btn-tl-next" class="button secondary small" title="Next Tile" aria-label="Next tile"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg></button>
             </div>
             
             <!-- Musical Direction Input -->
@@ -2287,28 +3291,31 @@
             </div>
 
             <!-- Virtual Scrolling Timeline -->
-            <div id="sync-timeline-container" class="timeline-scroll-container" style="margin-top: 15px;">
+            <div id="sync-timeline-container" class="timeline-scroll-container">
                 <canvas id="sync-timeline-canvas"></canvas>
             </div>
         </div>
 
+        </div><!-- /sync-col-main -->
+
+        <div class="sync-col-side">
         <div class="sync-area">
-             <button id="record-tap-button" class="button">Start Recording / Tap</button>
+             <button id="record-tap-button" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-record"/></svg><span class="tile-label">Start Recording / Tap</span></button>
         </div>
 
         <!-- Playback speed: slow the song down to place taps / the round loop accurately -->
-        <div id="sync-speed-panel" style="text-align: center; margin: 0 0 10px 0;">
-            <span style="font-weight: 600; font-size: 0.85rem; margin-right: 8px;">🐢 Playback speed:</span>
+        <div id="sync-speed-panel">
+            <span class="speed-label">Speed<span class="vh"> of playback</span>:</span>
             <span class="speed-group" data-speed-group>
-                <button type="button" data-speed="0.5">0.5×</button>
-                <button type="button" data-speed="0.75">0.75×</button>
-                <button type="button" data-speed="1" class="active">1×</button>
+                <button type="button" data-speed="0.5"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-turtle"/></svg><span class="tile-label">0.5×</span></button>
+                <button type="button" data-speed="0.75"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-walker"/></svg><span class="tile-label">0.75×</span></button>
+                <button type="button" data-speed="1" class="active"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-runner"/></svg><span class="tile-label">1×</span></button>
             </span>
         </div>
 
         <!-- Musical Round: mark the looping section live while you tap (or later while fine-tuning) -->
-        <div style="margin: 0 auto 8px auto; max-width: 680px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center;">
-            <span style="font-weight: 600; font-size: 0.85rem;">🎶 Musical round:</span>
+        <div class="round-panel">
+            <span class="with-pi" style="font-weight: 600; font-size: 0.85rem;"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-notes"/></svg>Musical round:</span>
             <button id="btn-round-set-start" class="button secondary small" title="Mark the tile you're on now as where the round's loop starts (press [ )">Set loop start</button>
             <button id="btn-round-set-end" class="button secondary small" title="Mark the tile you're on now as where the round's loop ends (press ] )">Set loop end</button>
             <span id="round-range-label" style="font-family: monospace; font-size: 0.82rem; color: var(--text-muted);">No loop set</span>
@@ -2320,7 +3327,7 @@
         <div class="scaffold-panel">
             <label class="round-toggle" style="align-items:center;">
                 <input type="checkbox" id="scaffold-enabled">
-                <span><strong>🫥 Staged scaffold removal</strong>
+                <span><strong class="with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-scaffold"/></svg>Staged scaffold removal</strong>
                     <span class="section-note" style="display:block; font-weight:400;">Strip the tiles back a stage at a time — words off, then pictures, then nothing but the tile — to support recall and independent singing.</span>
                 </span>
             </label>
@@ -2355,30 +3362,33 @@
             </div>
         </div>
 
-        <audio id="sync-audio-player" style="width: 100%; margin: 12px 0 20px 0;" controls></audio>
+        </div><!-- /sync-col-side -->
             </div><!-- /stage-main -->
           </div><!-- /stage-body -->
 
           <div class="stage-bottom">
-            <div class="bottom-group"><button id="back-to-order-from-sync" class="button secondary">⬅ Back</button></div>
-            <div class="bottom-group"><button id="reset-sync-button" class="button secondary">↺ Reset Recording</button></div>
-            <div class="bottom-group"><button id="btn-finish-sync" class="button">Next: Preview ➡</button></div>
+            <div class="bottom-group"><button id="back-to-order-from-sync" class="button secondary quiet"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button></div>
+            <div class="bottom-group"><button id="reset-sync-button" class="button secondary"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg><span class="tile-label">Reset Recording</span></button></div>
+            <div class="bottom-group bottom-audio"><audio id="sync-audio-player" class="sync-audio" controls></audio></div>
+            <div class="bottom-group"><button id="btn-finish-sync" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Next: Preview</span></button></div>
           </div>
         </div><!-- /stage-frame -->
     </div>
 
     <!-- 6. Result/Preview View -->
     <div id="result-view" class="view-section">
-        <h2 style="text-align: center;">Preview & Export</h2>
+        <div class="stage-head">
+            <h2>Preview &amp; Export</h2>
+        </div>
 
         <div class="stage-frame">
 
           <!-- Transport sits above the video: play / pause / rewind, plus a
                scrubber you can drag to any point in the song. -->
           <div class="stage-transport">
-            <button id="btn-play-preview" class="button small" style="margin:0; width:auto;" title="Play">▶ Play</button>
-            <button id="btn-pause-preview" class="button secondary small" style="margin:0; width:auto;" title="Pause">⏸ Pause</button>
-            <button id="btn-rewind-preview" class="button secondary small" style="margin:0; width:auto;" title="Rewind to the start">⏮ Rewind</button>
+            <button id="btn-play-preview" class="button small" title="Play"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg><span class="tile-label">Play</span></button>
+            <button id="btn-pause-preview" class="button secondary small" title="Pause"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-pause"/></svg><span class="tile-label">Pause</span></button>
+            <button id="btn-rewind-preview" class="button secondary small" title="Rewind to the start"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-rewind"/></svg><span class="tile-label">Rewind</span></button>
             <div class="transport-scrub">
               <input type="range" id="preview-scrubber" min="0" max="1000" value="0" step="1" aria-label="Seek through the preview" title="Drag to seek">
               <span class="transport-time" id="preview-time">0:00 / 0:00</span>
@@ -2389,23 +3399,23 @@
             <!-- Left tool-rail: non-transport tools -->
             <div class="stage-rail">
               <button id="btn-toggle-settings" class="rail-btn is-active" title="Show / hide the visual settings" aria-label="Toggle visual settings">
-                <span class="rail-ico">🎨</span><span class="rail-lbl">Style</span>
+                <span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg></span><span class="rail-lbl">Style</span>
               </button>
             </div>
 
             <div class="stage-main">
               <div id="preview-container" style="text-align: center;">
-                <canvas id="preview-canvas" width="640" height="360" style="border: 1px solid #ddd; max-width: 100%; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"></canvas>
+                <canvas id="preview-canvas" width="640" height="360"></canvas>
               </div>
 
-              <div style="margin: 14px auto 0; padding: 15px; background: var(--surface-2); border-radius: 8px; max-width: 640px;">
+              <div class="latency-card">
                 <div class="setting-item">
-                    <label for="latency-slider" style="font-weight: bold; color: var(--primary-text);">Global Timing Correction (Sync Offset): <span id="latency-val">0.00</span>s</label>
-                    <div style="display:flex; justify-content:space-between; font-size: 0.75rem; color:#666;">
+                    <label for="latency-slider">Global Timing Correction (Sync Offset): <span id="latency-val">0.00</span>s</label>
+                    <div class="latency-ends">
                         <span>Earlier</span><span>Later</span>
                     </div>
-                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10" style="width: 100%;">
-                    <p style="font-size: 0.8rem; margin: 5px 0 0 0; color: var(--text-muted);">Use this to nudge the entire video if audio is out of sync.</p>
+                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10">
+                    <p class="latency-help">Use this to nudge the entire video if audio is out of sync.</p>
                 </div>
               </div>
             </div>
@@ -2413,26 +3423,26 @@
 
         <!-- Customization Panel (toggled by the 🎨 rail button) -->
         <details id="visual-settings-details" open>
-            <summary>🎨 Visual Settings & Customization</summary>
+            <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>Visual Settings &amp; Customization</summary>
 
             <div class="settings-section">
                 <h4 class="settings-section-title">Presentation style</h4>
                 <div class="setting-item">
                     <label>How the symbols are shown</label>
-                    <div class="seg-group seg-wide" data-style="displayMode" aria-label="Presentation style">
-                        <button type="button" data-value="0">Conveyor — tiles slide across</button>
-                        <button type="button" data-value="1">Follow the sheet — highlight &amp; scroll</button>
-                        <button type="button" data-value="2">Spotlight — one symbol, full size</button>
-                        <button type="button" data-value="3">Phrase line — the current row, left to right</button>
-                        <button type="button" data-value="4">Now / Next — two panels</button>
-                        <button type="button" data-value="5">Vertical — rising past a mark</button>
+                    <div class="seg-group seg-wide seg-pics" data-style="displayMode" aria-label="Presentation style">
+                        <button type="button" data-value="0"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-conveyor"/></svg><span class="tile-label">Conveyor</span><span class="vh"> — tiles slide across</span></button>
+                        <button type="button" data-value="1"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-sheet"/></svg><span class="tile-label">Follow the sheet</span><span class="vh"> — highlight &amp; scroll</span></button>
+                        <button type="button" data-value="2"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-spotlight"/></svg><span class="tile-label">Spotlight</span><span class="vh"> — one symbol, full size</span></button>
+                        <button type="button" data-value="3"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-phrase"/></svg><span class="tile-label">Phrase line</span><span class="vh"> — the current row, left to right</span></button>
+                        <button type="button" data-value="4"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-nownext"/></svg><span class="tile-label">Now / Next</span><span class="vh"> — two panels</span></button>
+                        <button type="button" data-value="5"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-vertical"/></svg><span class="tile-label">Vertical</span><span class="vh"> — rising past a mark</span></button>
                     </div>
-                    <p class="section-note" style="margin-left:0; margin-top:6px;">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time.</p>
+                    <p class="section-note vh">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time.</p>
                 </div>
             </div>
 
             <div class="settings-section">
-                <h4 class="settings-section-title">🫥 Staged scaffold removal</h4>
+                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-scaffold"/></svg>Staged scaffold removal</h4>
                 <label class="round-toggle" style="align-items:center;">
                     <input type="checkbox" id="scaffold-result-enabled">
                     <span>Enable staged scaffold removal
@@ -2460,7 +3470,7 @@
                     <div class="setting-item">
                         <label>Practice videos <span class="section-note">one file per stage, ready to play</span></label>
                         <div id="stage-export-picker" class="stage-picker" role="group" aria-label="Stages to export"></div>
-                        <button id="btn-export-stages" type="button" class="button" style="margin:10px 0 0; background: var(--primary); color:#fff;">🎬 Export practice videos</button>
+                        <button id="btn-export-stages" type="button" class="button" style="margin:10px 0 0;"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="tile-label">Export practice videos</span></button>
                         <p id="stage-export-note" class="section-note" style="margin-left:0; margin-top:6px;"></p>
                     </div>
                     <div class="setting-item">
@@ -2571,7 +3581,7 @@
             </div>
 
             <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">🔁 Round</h4>
+                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-loop"/></svg>Round</h4>
                 <p class="settings-note">The same melody at <strong>equal spacing</strong> that <strong>loops</strong> a marked phrase so the voices finish together — like “Row, Row, Row Your Boat”. A cycle that resolves in unison.</p>
                 <div class="round-toggle-row">
                     <label class="round-toggle">
@@ -2585,7 +3595,7 @@
                     <div id="round-pick-strip" class="trigger-strip" role="group" aria-label="Pick the loop phrase: tap the first tile, then the last"></div>
                 </div>
                 <div id="round-actions" class="scaffold-row" style="display:none;">
-                    <button id="btn-round-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before the second voice comes in">▶ Preview the 2nd voice coming in</button>
+                    <button id="btn-round-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before the second voice comes in"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg>Preview the 2nd voice coming in</button>
                     <button id="btn-round-pick-clear" type="button" class="button secondary small" style="margin:0; color:#c5221f;" title="Clear the marked loop phrase">Clear loop</button>
                 </div>
                 <div class="settings-grid" id="round-settings" style="opacity: 0.5;">
@@ -2621,7 +3631,7 @@
             </div>
 
             <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">🎯 Canon</h4>
+                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-canon"/></svg>Canon</h4>
                 <p class="settings-note">A <strong>different</strong> form: the same melody simply <strong>fired later</strong>. Each following voice comes in at a point <strong>you choose</strong>, sings the line <strong>once</strong>, and it ends. It does <strong>not</strong> loop.</p>
                 <div class="round-toggle-row">
                     <label class="round-toggle">
@@ -2674,7 +3684,7 @@
                     <p id="canon-loop-status" class="settings-note" role="status" style="margin:.35em 0 0;"></p>
                 </div>
                 <div id="canon-actions" class="scaffold-row" style="display:none;">
-                    <button id="btn-canon-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before voice 2 comes in">▶ Preview voice 2 coming in</button>
+                    <button id="btn-canon-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before voice 2 comes in"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg>Preview voice 2 coming in</button>
                 </div>
                 <div class="settings-grid" id="canon-settings" style="opacity: 0.5;">
                     <div class="setting-item">
@@ -2709,22 +3719,22 @@
                reset on the right. -->
           <div class="stage-bottom">
             <div class="bottom-group">
-                <button id="back-to-sync-from-result" class="button secondary" title="Go back to the synchronization step">⬅ Back</button>
+                <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back to the synchronization step"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button>
             </div>
             <div class="bottom-group">
-                <span style="font-weight:600; font-size:0.8rem; color: var(--text-muted);">Quality</span>
+                <span class="bottom-label">Quality</span>
                 <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
                     <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
                     <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
                 </span>
             </div>
             <div class="bottom-group">
-                <button id="download-full-mix" class="button" style="background-color: #34a853;" title="Download full mix video with audio and synchronized symbols">⬇ Full Video</button>
-                <button id="download-backing" class="button" style="background-color: #fbbc04; color: var(--text);" title="Download instrumental backing video with synchronized symbols">⬇ Backing Video</button>
-                <button id="btn-export-manifest" class="button" style="background-color: var(--primary-text); color: white;" title="Export song project manifest data">Export Manifest</button>
+                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
+                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
+                <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg><span class="tile-label">Export Manifest</span></button>
             </div>
             <div class="bottom-group">
-                <button id="reset-button" class="button secondary" style="color: #c5221f;" title="Start a completely new project">↺ Start Over</button>
+                <button id="reset-button" class="button secondary danger" title="Start a completely new project"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-restart"/></svg><span class="tile-label">Start Over</span></button>
             </div>
           </div>
 
@@ -2760,7 +3770,7 @@
          reading order + timing are worked out from the highlight instead. -->
     <div id="fullpage-picker-overlay" class="warning-modal-overlay" style="display: none;">
         <div class="warning-modal-content" style="max-width: 520px; border-top-color: var(--primary);">
-            <h3 class="warning-modal-title" style="color: var(--primary-text);">📋 This looks like a full songboard</h3>
+            <h3 class="warning-modal-title" style="color: var(--primary-text);"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg> This looks like a full songboard</h3>
             <div class="warning-modal-body">
                 <p style="margin-top:0;">The whole board stays on screen and a highlight moves between tiles, rather than each frame showing one symbol on its own. We can find every tile once and work out the reading order and timing from where the highlight goes, instead of asking you to crop one tile and repeat it.</p>
                 <p id="fullpage-analysis" style="font-weight:600; margin:14px 0 0;"></p>
@@ -2776,7 +3786,7 @@
     <!-- Video Import: frame picker modal -->
     <div id="video-picker-overlay" class="warning-modal-overlay" style="display: none;">
         <div class="warning-modal-content" style="max-width: 860px; border-top-color: var(--primary);">
-            <h3 class="warning-modal-title" style="color: var(--primary-text);">🎬 Choose tiles from the video</h3>
+            <h3 class="warning-modal-title" style="color: var(--primary-text);"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg> Choose tiles from the video</h3>
             <div class="warning-modal-body">
                 <p style="margin-top:0;">We captured a frame each time the picture changed. The audio has been extracted as the song.</p>
 
@@ -2796,16 +3806,16 @@
                         </div>
                     </div>
                     <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                        <button id="btn-crop-prev" class="button secondary small" style="margin:0;" title="Previous captured frame">◀</button>
+                        <button id="btn-crop-prev" class="button secondary small" style="margin:0;" title="Previous captured frame" aria-label="Previous captured frame"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg></button>
                         <span id="crop-frame-label" style="font-size:.8rem; color:var(--text-muted); min-width:11rem;"></span>
-                        <button id="btn-crop-next" class="button secondary small" style="margin:0;" title="Next captured frame">▶</button>
+                        <button id="btn-crop-next" class="button secondary small" style="margin:0;" title="Next captured frame" aria-label="Next captured frame"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg></button>
                     </div>
                     <div style="margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                         <label for="crop-sensitivity" style="font-size:.8rem; font-weight:600; color:var(--text-muted);">Detection sensitivity</label>
                         <input type="range" id="crop-sensitivity" min="150" max="254" step="2" style="flex:1 1 140px; min-width:0;">
                     </div>
                     <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                        <button id="btn-crop-apply" class="button small" style="margin:0;">✂ Apply to all frames</button>
+                        <button id="btn-crop-apply" class="button small" style="margin:0;"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-scissors"/></svg>Apply to all frames</button>
                         <button id="btn-crop-reset" class="button secondary small" style="margin:0;">Use whole frames</button>
                         <span id="crop-status" style="font-size:.82rem; color:var(--text-muted);"></span>
                     </div>
@@ -2822,10 +3832,10 @@
     </div>
 
     <!-- Footer with Version Number & Branding -->
-    <footer style="text-align: center; margin-top: 50px; padding: 25px 0 10px 0; border-top: 1px solid #dadce0; font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
-        <p style="margin: 0; font-weight: 600; color: var(--text);">See Song v0.1.0</p>
-        <p style="margin: 2px 0 0 0;">Designed and built by George Bunn</p>
-        <p style="margin: 2px 0 0 0; font-style: italic; color: #80868b;">Runs entirely in your browser — your files never leave your device.</p>
+    <footer class="app-footer">
+        <p class="foot-title">See Song v0.1.0</p>
+        <p>Designed and built by George Bunn</p>
+        <p class="foot-privacy">Runs entirely in your browser — your files never leave your device.</p>
     </footer>
 
 </main>

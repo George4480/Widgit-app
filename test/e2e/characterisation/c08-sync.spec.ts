@@ -29,7 +29,7 @@ test.describe('@C08 Sync: tap recording', () => {
         await expect(page.locator('#sync-visual-cue')).toBeVisible();
         await expect(page.locator('#sync-fine-tuning')).toBeHidden();
         await expect(page.locator('#symbol-nav-strip')).toBeHidden();
-        await expect(button).toHaveText('START RECORDING (TAP) ▶');
+        await expect(button).toHaveText('START RECORDING (TAP)');
         await expect(progress).toHaveText('INTRO (Wait...)');
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false, currentSyncIndex: -1, selectedSyncIndex: -1 });
         expect(await timings(page)).toEqual(UNTIMED);
@@ -37,7 +37,7 @@ test.describe('@C08 Sync: tap recording', () => {
         // Press 1 plays the song from the start.
         await startRecording(page);
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: true, currentSyncIndex: -1 });
-        await expect(button).toHaveText('TAP TO START FIRST SYMBOL ➡');
+        await expect(button).toHaveText('TAP TO START FIRST SYMBOL');
         await expect(button).toHaveClass(/\brecording\b/);
         await expect(progress).toHaveText('INTRO (Wait...)');
 
@@ -45,7 +45,7 @@ test.describe('@C08 Sync: tap recording', () => {
         await tapAt(page, 1.15, 'Space');
         expect(await timings(page)).toEqual([[1, 0], [0, 0], [0, 0], [0, 0]]);
         expect((await hook(page, 'getUi')).currentSyncIndex).toBe(0);
-        await expect(button).toHaveText('TAP TO PLACE NEXT ➡');
+        await expect(button).toHaveText('TAP TO PLACE NEXT');
         await expect(progress).toHaveText('Symbol 1 / 4');
         // Press 3 (Enter here) ends tile 1 and starts tile 2 at the same time.
         await tapAt(page, 2.65, 'Enter');
@@ -62,7 +62,7 @@ test.describe('@C08 Sync: tap recording', () => {
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false, currentSyncIndex: 4, selectedSyncIndex: 0 });
         expect((await syncAudio(page)).paused).toBe(true);
         await expect(progress).toHaveText('Finished');
-        await expect(button).toHaveText('RE-RECORD SYNC ↺');
+        await expect(button).toHaveText('RE-RECORD SYNC');
         await expect(button).not.toHaveClass(/\brecording\b/);
         // Fine-tune mode, with tile 1 selected.
         await expect(page.locator('#sync-visual-cue')).toBeHidden();
@@ -144,7 +144,7 @@ test.describe('@C08 Sync: fine-tuning', () => {
     test('nudges move the selected tile\'s start and the previous tile\'s end: the ±0.01 s and ±0.5 s buttons and the arrow keys', async ({ page }) => {
         await timedProject(page);
         const info = page.locator('#tl-selected-info');
-        await expect(page.locator('#sync-fine-tuning .timeline-toolbar button')).toHaveText(['⬅', '-0.5s', '-0.01s', '+0.01s', '+0.5s', '➡']);
+        await expect(page.locator('#sync-fine-tuning .timeline-toolbar button')).toHaveText(['', '-0.5s', '-0.01s', '+0.01s', '+0.5s', '']);
         await page.keyboard.press('ArrowDown');
         await expect(info).toHaveText('Tile 2 @ 2.50s');
 
@@ -340,7 +340,7 @@ test.describe('@C08 Sync: warnings and clearing', () => {
 
         const modal = confirmModal(page);
         const reset = page.locator('#reset-sync-button');
-        await expect(reset).toHaveText('↺ Reset Recording');
+        await expect(reset).toHaveText('Reset Recording');
         await reset.click();
         await expect(modal.title).toHaveText('⏱️ Reset all recorded timings?');
         await expect(modal.body).toHaveText('This erases every timing you\'ve recorded and fine-tuned for this song and returns you to the start of recording. Your tiles and their order are kept.');
@@ -367,7 +367,7 @@ test.describe('@C08 Sync: warnings and clearing', () => {
         await expect(page.locator('#sync-visual-cue')).toBeVisible();
         await expect(page.locator('#sync-fine-tuning')).toBeHidden();
         await expect(page.locator('#symbol-nav-strip')).toBeHidden();
-        await expect(page.locator('#record-tap-button')).toHaveText('START RECORDING (TAP) ▶');
+        await expect(page.locator('#record-tap-button')).toHaveText('START RECORDING (TAP)');
         await expect(page.locator('#sync-progress-text')).toHaveText('INTRO (Wait...)');
         // The tiles, their order and the loop are kept.
         expect((await hook(page, 'getOrder')).count).toBe(4);

@@ -9,8 +9,8 @@ import { test, expect } from '../support/test';
 import { hook, openApp } from '../support/app';
 import { appReloaded, openSaved } from './c12-16-helpers';
 
-const LIGHT_BG = '#eef0f8';
-const DARK_BG = '#0d0f16';
+const LIGHT_BG = '#f0f8ff';
+const DARK_BG = '#15132f';
 
 const body = (page: Page) => page.locator('body');
 const themeButton = (page: Page) => page.locator('#btn-toggle-theme');
@@ -41,11 +41,11 @@ test.describe('@C15 theme', () => {
         expect(await themeClasses(page)).toEqual([]);
         expect(await themeBg(page)).toBe(LIGHT_BG);
         expect(await savedTheme(page)).toBeNull();
-        await expect(themeButton(page)).toHaveText('🌙 Dark');
+        await expect(themeButton(page)).toHaveText('Dark');
         await expect(themeButton(page).locator('.ctl-label')).toHaveText('Dark');
         await expect(themeButton(page)).toHaveAttribute('title', 'Switch between light and dark theme');
         await expect(themeButton(page)).toHaveAccessibleName('Toggle dark mode');
-        await expect(body(page)).toHaveCSS('color', 'rgb(25, 27, 42)');
+        await expect(body(page)).toHaveCSS('color', 'rgb(27, 23, 64)');
         // Known defect: see known-defects/project-undo-settings.spec.ts (no state for screen readers).
 
         await themeButton(page).click();
@@ -53,25 +53,25 @@ test.describe('@C15 theme', () => {
         expect(await themeBg(page)).toBe(DARK_BG);
         expect(await savedTheme(page)).toBe('dark');
         // The label names the theme a click switches to.
-        await expect(themeButton(page)).toHaveText('☀️ Light');
+        await expect(themeButton(page)).toHaveText('Light');
         await expect(themeButton(page).locator('.ctl-label')).toHaveText('Light');
-        await expect(body(page)).toHaveCSS('color', 'rgb(233, 235, 245)');
+        await expect(body(page)).toHaveCSS('color', 'rgb(239, 238, 255)');
 
         await page.reload();
         await appReloaded(page);
         expect(await themeClasses(page)).toEqual(['dark-mode']);
         expect(await themeBg(page)).toBe(DARK_BG);
-        await expect(themeButton(page)).toHaveText('☀️ Light');
+        await expect(themeButton(page)).toHaveText('Light');
 
         await themeButton(page).click();
         expect(await themeClasses(page)).toEqual(['light-mode']);
         expect(await themeBg(page)).toBe(LIGHT_BG);
         expect(await savedTheme(page)).toBe('light');
-        await expect(themeButton(page)).toHaveText('🌙 Dark');
+        await expect(themeButton(page)).toHaveText('Dark');
         await page.reload();
         await appReloaded(page);
         expect(await themeClasses(page)).toEqual(['light-mode']);
-        await expect(themeButton(page)).toHaveText('🌙 Dark');
+        await expect(themeButton(page)).toHaveText('Dark');
     });
 
     test('with nothing saved, the computer\'s dark preference applies, and the button switches to light', async ({ page }) => {
@@ -79,20 +79,20 @@ test.describe('@C15 theme', () => {
         await openApp(page);
         expect(await themeClasses(page)).toEqual([]);
         expect(await themeBg(page)).toBe(DARK_BG);
-        await expect(themeButton(page)).toHaveText('☀️ Light');
+        await expect(themeButton(page)).toHaveText('Light');
 
         await themeButton(page).click();
         expect(await themeClasses(page)).toEqual(['light-mode']);
         expect(await themeBg(page)).toBe(LIGHT_BG);
         expect(await savedTheme(page)).toBe('light');
-        await expect(themeButton(page)).toHaveText('🌙 Dark');
+        await expect(themeButton(page)).toHaveText('Dark');
     });
 });
 
 test.describe('@C15 high contrast', () => {
     test('the button turns body.high-contrast on and off: black page, white text, yellow and cyan buttons', async ({ page }) => {
         await openApp(page);
-        await expect(contrastButton(page)).toHaveText('👁️ Contrast');
+        await expect(contrastButton(page)).toHaveText('Contrast');
         await expect(contrastButton(page)).toHaveAttribute('title', 'Toggle high contrast colors');
         await expect(contrastButton(page)).toHaveAccessibleName('Toggle High Contrast Mode');
         const plainButton = await computed(page, '#btn-global-load', 'background-color');
@@ -110,15 +110,17 @@ test.describe('@C15 high contrast', () => {
         // The current step's dot turns yellow.
         await expect(page.locator('#progress-stepper .stepper-step.active .step-dot')).toHaveCSS('background-color', 'rgb(255, 255, 0)');
         // The label names what a click switches back to.
-        await expect(contrastButton(page)).toHaveText('☀️ Normal');
+        await expect(contrastButton(page)).toHaveText('Normal');
         // Known defect: see known-defects/project-undo-settings.spec.ts (after a
         // click the words no longer hide at phone width).
 
         await contrastButton(page).click();
         expect(await bodyClasses(page)).toEqual([]);
-        await expect(contrastButton(page)).toHaveText('👁️ Contrast');
-        await expect(body(page)).toHaveCSS('background-color', 'rgb(238, 240, 248)');
-        await expect(body(page)).not.toHaveCSS('background-image', 'none');
+        await expect(contrastButton(page)).toHaveText('Contrast');
+        await expect(body(page)).toHaveCSS('background-color', 'rgb(240, 248, 255)');
+        // The page ground is flat (no gradient) since the UI overhaul, so there is no
+        // image to bring back here; the black page above has none either.
+        await expect(body(page)).toHaveCSS('background-image', 'none');
         await expect(page.locator('#btn-global-load')).toHaveCSS('background-color', plainButton);
         // Known defect: see known-defects/project-undo-settings.spec.ts (not kept
         // after a reload; no state for screen readers).

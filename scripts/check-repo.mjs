@@ -8,6 +8,9 @@
 // 2. Every pdf.js getDocument call passes isEvalSupported: false
 //    (scripts/lib/pdf-eval-check.mjs), in app code, tests and scripts alike,
 //    including files not yet committed.
+// 3. Every pictogram the app names (href="#pi-NAME" in index.html, pi('NAME') in
+//    the code) is drawn in the SVG sprite at the top of index.html. A missing
+//    one would show as an empty button, with no error anywhere.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
@@ -50,6 +53,31 @@ for (const file of sources) {
 }
 if (unsafe.length) {
     failures.push('pdf.js must open every document with isEvalSupported: false (CVE-2024-4367):\n  ' + unsafe.join('\n  '));
+}
+
+// Pictograms: every name used is a <symbol id="pi-NAME"> in the sprite.
+{
+    const html = fs.readFileSync('index.html', 'utf8');
+    const drawn = new Set([...html.matchAll(/<symbol\b[^>]*\bid="pi-([a-z0-9-]+)"/g)].map((m) => m[1]));
+    const used = new Map(); // name -> first place it is used
+    const note = (name, where) => { if (!used.has(name)) used.set(name, where); };
+    for (const m of html.matchAll(/href="#pi-([a-z0-9-]+)"/g)) note(m[1], 'index.html');
+    for (const file of sources) {
+        if (!/\.tsx?$/.test(file) || file.endsWith('.d.ts') || file.startsWith('test/') || !fs.existsSync(file)) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        // pi('name'), pi(cond ? 'a' : 'b') and the Record tile's setRecordTile('name', ...)
+        for (const call of text.matchAll(/\b(?:pi|setRecordTile)\(([^)]*)\)/g)) {
+            // setRecordTile's later arguments are words and states, not names: only its first literal is one
+            const literals = [...call[1].matchAll(/'([a-z0-9-]+)'/g)];
+            for (const lit of call[0].startsWith('setRecordTile') ? literals.slice(0, 1) : literals) note(lit[1], file);
+        }
+    }
+    const missing = [...used].filter(([name]) => !drawn.has(name));
+    if (missing.length) {
+        failures.push('Pictograms used but not drawn in the sprite at the top of index.html:\n  ' +
+            missing.map(([name, where]) => `pi-${name} (used in ${where})`).join('\n  '));
+    }
+    if (!drawn.size) failures.push('index.html has no pictogram sprite (<symbol id="pi-…">).');
 }
 
 if (failures.length) {

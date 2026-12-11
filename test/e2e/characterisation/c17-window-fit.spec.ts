@@ -1,0 +1,420 @@
+// Row 17: the window fit and the picture cards (CHANGELOG.md, UI overhaul).
+//
+// The interface is drawn the way the songboards it makes are drawn: every action is a picture card with
+// its word underneath.
+//
+// 1. Window fit. On a laptop-sized window (1366 x 650: a 1080p screen with its browser bars), a small
+//    laptop, a full-HD screen and a narrow desktop window, the page never scrolls, and every action a
+//    teacher reaches for each time can be pressed where it stands: the centre of the part of the control
+//    that is inside the window is hit by the control itself. Settings panels and boards scroll inside
+//    themselves; they are not on this list.
+// 2. Picture cards. A tile is a card holding a picture. Its word hangs underneath the card, centred, and
+//    is never clipped by an edge or covered by another control, or run into by a neighbour's word. It fits
+//    the room under its card and takes no more lines than the card reserves (one, unless its role says
+//    otherwise). The picture sits inside the card, clear of the word, and is big enough to read. The floors below come
+//    from drawing the pictograms at 28, 40 and 56 px: plain glyphs (arrows, undo, save) read at 28, and
+//    the detailed ones (the steps, the speeds, the video badges) do not read below about 40. The six
+//    presentation diagrams are drawn about 100 px wide, and they still tell apart at 87 px (the narrowest
+//    they get on a laptop, at 1024 x 700), so 80 is their floor.
+// 3. Size follows the picture, not the word. Tiles with the same role are one size, so nothing looks
+//    arbitrary; roles differ, and the ones with detailed pictures are bigger. Nothing else has to match.
+//    Rows are deliberately not required to be one size: a picture that is unclear at a small size needs a
+//    bigger card, so the size is set by the picture.
+// 4. A tablet or a phone flows and scrolls down, as it always has at these widths. What must hold there:
+//    it never scrolls sideways, and the cards, words and role sizes still hold. Each control is scrolled to
+//    before it is looked at, so what is below the fold is checked too.
+// 5. In dark mode and in high contrast, every word is readable against what it sits on (WCAG AA, 4.5:1).
+//
+// Each role names how many tiles it must find, so a renamed class can't make a role match nothing and
+// pass. The project is the synthetic "basic" one, built through the app.
+
+import type { Page } from '@playwright/test';
+import { test, expect } from '../support/test';
+import { buildProject } from '../support/project';
+import { hook, openApp } from '../support/app';
+import { boardFiles, fixtureFile, uploadFiles } from '../support/fixtures';
+import { animationsDone } from './c06-09-helpers';
+
+// A laptop with its browser bars, a small laptop, a full-HD screen with its bars, and a narrow desktop window.
+const VIEWPORTS: [number, number][] = [[1366, 650], [1280, 720], [1920, 950], [1024, 700]];
+// A tablet standing up, and a phone: the page flows here.
+const NARROW: [number, number][] = [[768, 1000], [390, 800]];
+
+/** What must be pressable without a scroll, in each state of the app. */
+const PRIMARY: Record<string, string[]> = {
+    'upload (empty)': ['.browse-btn', '#btn-create-board', '#btn-import-video', '#input-song-title'],
+    // Each loaded file can be removed on its own, so its × is something a teacher presses (not only "Clear all").
+    'upload (files loaded)': ['#generate-button', '.browse-btn', '#btn-create-board', '#btn-clear-uploads', '#btn-import-video',
+        '#card-songboard .remove-btn', '#card-vocal .remove-btn'],
+    'refine grid': ['#btn-goto-order', '#btn-prev-page', '#btn-next-page', '#btn-zoom-in', '#btn-zoom-out', '#btn-pan-up', '#btn-pan-down',
+        '#btn-delete-symbol', '#btn-autocomplete-grid', '#btn-select-matching-color', '#btn-clear-page', '#grid-sensitivity'],
+    'set order': ['#btn-finish-order', '#btn-back-to-define', '#btn-order-prev-page', '#btn-order-next-page', '#btn-order-pan-up',
+        '#btn-order-pan-down', '#btn-auto-order', '#btn-reset-order', '#btn-order-loop-toggle'],
+    sync: ['#record-tap-button', '#btn-finish-sync', '#back-to-order-from-sync', '#reset-sync-button', '#btn-tl-prev', '#btn-tl-next',
+        '#btn-round-set-start', '#btn-round-set-end', '[data-speed="1"]'],
+    result: ['#btn-play-preview', '#btn-pause-preview', '#btn-rewind-preview', '#preview-scrubber', '#download-full-mix', '#download-backing',
+        '#btn-export-manifest', '#reset-button', '#back-to-sync-from-result', '[data-style="exportRes"] button[data-value="720"]',
+        '[data-style="displayMode"] button[data-value="0"]'],
+    'result (style panel closed)': [],
+};
+
+/**
+ * A role is a group of tiles that are drawn at one size.
+ * `picture` is the least the longer side of a tile's picture may measure, in CSS pixels.
+ * `min` is the fewest tiles that must be found.
+ */
+interface Role { name: string; sel: string; min: number; picture: number }
+
+const STEPS: Role = { name: 'steps', sel: '.stepper-step', min: 5, picture: 40 };
+const TOOLS: Role = { name: 'header tools', sel: '.app-bar .ctl-btn', min: 8, picture: 30 };
+const rail = (view: string, min: number): Role => ({ name: 'tool rail', sel: `#${view} .rail-btn`, min, picture: 36 });
+const bottom = (min: number): Role => ({ name: 'bottom bar', sel: '.stage-bottom .button', min, picture: 44 });
+const BROWSE: Role = { name: 'browse', sel: '#upload-view .browse-btn', min: 1, picture: 40 };
+const UPLOAD_ACTIONS: Role = { name: 'upload actions', sel: '#upload-view .button-group .button', min: 4, picture: 48 };
+
+const ROLES: Record<string, Role[]> = {
+    'upload (empty)': [STEPS, TOOLS, BROWSE, UPLOAD_ACTIONS],
+    'upload (files loaded)': [STEPS, TOOLS, BROWSE, UPLOAD_ACTIONS],
+    'refine grid': [STEPS, TOOLS, rail('define-symbols-view', 10), bottom(1)],
+    'set order': [STEPS, TOOLS, rail('order-view', 6), bottom(2)],
+    sync: [STEPS, TOOLS, rail('sync-view', 2), { name: 'record', sel: '#record-tap-button', min: 1, picture: 50 },
+        { name: 'speeds', sel: '#sync-speed-panel .speed-group button', min: 3, picture: 36 }, bottom(3)],
+    result: [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1),
+        { name: 'presentation styles', sel: '.seg-group.seg-pics button', min: 6, picture: 80 }, bottom(5)],
+    // A phone starts with the style panel closed (the six presentation styles are inside it).
+    'result (style panel closed)': [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1), bottom(5)],
+};
+
+interface Probe {
+    pageHeight: number; pageWidth: number; vw: number; vh: number;
+    controls: { sel: string; state: string }[];
+    /** Per role: every tile's card size and picture size, and what is wrong with its word or picture. */
+    roles: { role: string; min: number; picture: number; tiles: { name: string; w: number; h: number; pic: number; issues: string[] }[] }[];
+    /** Words that run into each other or under another control. */
+    collisions: string[];
+}
+
+/**
+ * Page-level scroll, the hit-test of each control in `selectors`, and the card / word / picture geometry of every tile in `roles`.
+ * `flows`: a page that scrolls down (tablet, phone), so a word below the window is not a fault.
+ */
+async function probe(page: Page, selectors: string[], roles: Role[], flows: boolean): Promise<Probe> {
+    return page.evaluate(({ selectors, roles, flows }) => {
+        // A panel that was scrolled by an earlier step (Chromium restores a scroller's position when its view is shown again)
+        // is not how a teacher finds a view, so every panel starts at the top.
+        for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0) el.scrollTop = 0;
+        const vw = innerWidth, vh = innerHeight;
+        const r1 = (n: number) => Math.round(n * 10) / 10;
+        const shown = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            if (!(r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none')) return false;
+            // A closed <details> shows only its summary; the browser still gives what is inside a size.
+            for (let a = el.parentElement; a; a = a.parentElement) {
+                if (a instanceof HTMLDetailsElement && !a.open && !a.querySelector(':scope > summary')?.contains(el)) return false;
+            }
+            return true;
+        };
+        const nameOf = (el: Element | null) => {
+            if (!el) return 'nothing';
+            const h = el as HTMLElement;
+            return h.id ? `#${h.id}` : `${el.tagName.toLowerCase()}${h.className && typeof h.className === 'string' ? '.' + h.className.trim().split(/\s+/)[0] : ''} "${(el.textContent || '').trim().slice(0, 24)}"`;
+        };
+        const state = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const x0 = Math.max(r.left, 0), x1 = Math.min(r.right, vw), y0 = Math.max(r.top, 0), y1 = Math.min(r.bottom, vh);
+            if (x1 - x0 < 2 || y1 - y0 < 2) return 'outside the window';
+            const hit = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);
+            if (!hit) return 'nothing there';
+            if (hit === el || el.contains(hit)) return 'ok';
+            const label = (el as HTMLElement).closest('label');
+            if (label && (label === hit || label.contains(hit))) return 'ok';
+            return `covered or clipped by ${nameOf(hit)}`;
+        };
+        const controls = selectors.map((sel) => {
+            const el = document.querySelector(sel);
+            return { sel, state: !el ? 'missing' : !shown(el) ? 'not shown' : state(el) };
+        });
+
+        const CAPTION = ':scope > .tile-label, :scope > .step-label, :scope > .ctl-label, :scope > .rail-lbl';
+        // Boxes are kept in page coordinates (the window's plus the scroll), so they can still be compared after the page has been scrolled.
+        type Box = { left: number; right: number; top: number; bottom: number };
+        const inPage = (r: DOMRect): Box => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY });
+        // A page that flows (tablet, phone) is read by scrolling down it, so each element is scrolled to before it is looked at.
+        // What a page that does not flow shows without a scroll is all it has.
+        // (scrollIntoView does nothing on this page, so the page is scrolled by hand.)
+        const reveal = (el: Element) => {
+            if (!flows) return;
+            const r = el.getBoundingClientRect();
+            scrollTo(scrollX, Math.max(0, scrollY + (r.top + r.bottom) / 2 - vh / 2));
+        };
+        const isAtItsCentre = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(Math.min(Math.max((r.left + r.right) / 2, 0), vw - 1), Math.min(Math.max((r.top + r.bottom) / 2, 0), vh - 1));
+            return !!hit && (hit === el || el.contains(hit));
+        };
+        // Only what can be seen can collide: a control or word cut off by the edge of a panel that scrolls is not on screen.
+        const onTop = (el: Element) => { reveal(el); return isAtItsCentre(el); };
+        const interactive: { el: Element; box: Box }[] = [];
+        for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary')) {
+            if (shown(el) && onTop(el)) interactive.push({ el, box: inPage(el.getBoundingClientRect()) });
+        }
+        const words: { name: string; owner: Element; cap: Element; r: Box; visible: boolean }[] = [];
+        // A tile that sits partly outside a panel that scrolls (the settings panels, the strips) is cut by design; scrolling brings the rest.
+        const scrolledOut = (card: DOMRect, word: DOMRect, el: Element) => {
+            const l = Math.min(card.left, word.left), rt = Math.max(card.right, word.right), t = Math.min(card.top, word.top), bt = Math.max(card.bottom, word.bottom);
+            for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+                const cs = getComputedStyle(a);
+                if (!/auto|scroll/.test(cs.overflowX + cs.overflowY)) continue;
+                const ar = a.getBoundingClientRect();
+                if (l < ar.left - 0.5 || rt > ar.right + 0.5 || t < ar.top - 0.5 || bt > ar.bottom + 0.5) return true;
+            }
+            return false;
+        };
+
+        const out = roles.map((role: { name: string; sel: string; min: number; picture: number }) => ({
+            role: role.name, min: role.min, picture: role.picture,
+            tiles: [...document.querySelectorAll(role.sel)].filter(shown).map((el) => {
+                const issues: string[] = [];
+                reveal(el);
+                const b = el.getBoundingClientRect();
+                const cap = el.querySelector(CAPTION);
+                const pic = el.querySelector('svg.pi');
+                let pictureSize = 0;
+                if (!pic) issues.push('has no picture');
+                else {
+                    const p = pic.getBoundingClientRect();
+                    pictureSize = Math.max(p.width, p.height);
+                    if (p.left < b.left - 0.5 || p.right > b.right + 0.5 || p.top < b.top - 0.5 || p.bottom > b.bottom + 0.5) {
+                        issues.push(`its picture (${r1(p.width)} x ${r1(p.height)}) is not inside its card (${r1(b.width)} x ${r1(b.height)})`);
+                    }
+                }
+                if (!cap) issues.push('has no word');
+                else if (shown(cap)) {
+                    const c = cap.getBoundingClientRect();
+                    if (scrolledOut(b, c, el)) return { name: nameOf(el), w: r1(b.width), h: r1(b.height), pic: r1(pictureSize), issues };
+                    words.push({ name: nameOf(el), owner: el, cap, r: inPage(c), visible: isAtItsCentre(cap) });
+                    if (cap.scrollWidth > cap.clientWidth + 1) issues.push(`its word does not fit under its card (${cap.scrollWidth} px of text in ${cap.clientWidth} px)`);
+                    // The card leaves room for as many lines as its role says (one, unless it sets --cap-lines). A word that wraps onto
+                    // more than that hangs over whatever is below it, and a wrapped word always fits its box, so the check above
+                    // cannot see it: this is what high contrast needed, where a 2 px border takes 4 px from "Refine Grid".
+                    const capStyle = getComputedStyle(cap);
+                    const lines = Math.round(c.height / (parseFloat(capStyle.lineHeight) || parseFloat(capStyle.fontSize) * 1.15));
+                    const room = parseFloat(getComputedStyle(el).getPropertyValue('--cap-lines')) || 1;
+                    if (lines > room) issues.push(`its word takes ${lines} lines but the card leaves room for ${room}`);
+                    if (c.top < b.bottom - 0.5) issues.push(`its word is not underneath the card (the word starts ${r1(c.top)}, the card ends ${r1(b.bottom)})`);
+                    if (Math.abs((c.left + c.right) / 2 - (b.left + b.right) / 2) > 1.5) issues.push('its word is not centred under the card');
+                    if (pic && pic.getBoundingClientRect().bottom > c.top + 0.5) issues.push('its picture runs into its word');
+                    const cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+                    if (cx < 0 || cx > vw || cy < 0 || cy > vh) {
+                        issues.push('its word is outside the window');
+                    } else {
+                        const hit = document.elementFromPoint(cx, cy);
+                        if (!(hit && (hit === cap || cap.contains(hit)))) issues.push(`its word is clipped or covered by ${nameOf(hit)}`);
+                    }
+                    // The card itself must be where a pointer lands. The word hangs below the card, so a card that is clipped or
+                    // covered while its word is not would pass the check above.
+                    const kx = (b.left + b.right) / 2, ky = (b.top + b.bottom) / 2;
+                    if (kx < 0 || kx > vw || ky < 0 || ky > vh) {
+                        issues.push('its card is outside the window');
+                    } else {
+                        const hitCard = document.elementFromPoint(kx, ky);
+                        const lab = el.closest('label');
+                        const onCard = !!hitCard && (hitCard === el || el.contains(hitCard) || (!!lab && (lab === hitCard || lab.contains(hitCard))));
+                        if (!onCard) issues.push(`its card is clipped or covered by ${nameOf(hitCard)}`);
+                    }
+                }
+                return { name: nameOf(el), w: r1(b.width), h: r1(b.height), pic: r1(pictureSize), issues };
+            }),
+        }));
+
+        const overlap = (a: Box, b: Box) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const collisions: string[] = [];
+        const visibleWords = words.filter((w) => w.visible);
+        visibleWords.forEach((a, i) => {
+            for (const o of visibleWords.slice(i + 1)) if (overlap(a.r, o.r)) collisions.push(`the words of ${a.name} and ${o.name} overlap`);
+            for (const ctl of interactive) {
+                if (ctl.el === a.owner || a.owner.contains(ctl.el) || ctl.el.contains(a.owner)) continue;
+                if (overlap(a.r, ctl.box)) collisions.push(`the word of ${a.name} runs under ${nameOf(ctl.el)}`);
+            }
+        });
+        return { pageHeight: document.documentElement.scrollHeight, pageWidth: document.documentElement.scrollWidth, vw, vh, controls, roles: out, collisions };
+    }, { selectors, roles, flows });
+}
+
+const range = (xs: number[]) => Math.max(...xs) - Math.min(...xs);
+const describeSizes = (tiles: { w: number; h: number }[]) => [...new Set(tiles.map((t) => `${t.w} x ${t.h}`))].join(', ');
+
+/**
+ * Everything wrong with the current state, as readable lines.
+ * `flows`: a page that scrolls down, so it may be taller than the window and the primary controls are not hit-tested.
+ */
+async function problems(page: Page, name: string, flows = false, contrast = false): Promise<string[]> {
+    await page.waitForTimeout(150);
+    const p = await probe(page, flows ? [] : PRIMARY[name], ROLES[name], flows);
+    if (process.env.C17_LOG) {
+        for (const r of p.roles) console.log(`[C17] ${name} @${p.vw}x${p.vh} ${r.role}: ${r.tiles.length} tiles, card ${describeSizes(r.tiles)}, picture ${Math.min(...r.tiles.map((t) => t.pic))}`);
+    }
+    const out: string[] = [];
+    if (!flows && p.pageHeight > p.vh + 1) out.push(`${name}: the page scrolls (${p.pageHeight} px tall in a ${p.vh} px window)`);
+    if (p.pageWidth > p.vw + 1) out.push(`${name}: the page scrolls sideways (${p.pageWidth} px wide in a ${p.vw} px window)`);
+    for (const c of p.controls) if (c.state !== 'ok') out.push(`${name}: ${c.sel} is ${c.state}`);
+    for (const role of p.roles) {
+        if (role.tiles.length < role.min) {
+            out.push(`${name}: found ${role.tiles.length} ${role.role} tiles, expected at least ${role.min}`);
+            continue;
+        }
+        for (const t of role.tiles) {
+            for (const issue of t.issues) out.push(`${name}: ${t.name} ${issue}`);
+            if (t.pic < role.picture) out.push(`${name}: the picture of ${t.name} is ${t.pic} px, too small to read (${role.role} need at least ${role.picture})`);
+        }
+        if (range(role.tiles.map((t) => t.w)) > 1 || range(role.tiles.map((t) => t.h)) > 1) {
+            out.push(`${name}: the ${role.role} are not one size: ${describeSizes(role.tiles)}`);
+        }
+    }
+    out.push(...[...new Set(p.collisions)].map((c) => `${name}: ${c}`));
+    if (contrast) out.push(...await lowContrast(page, name));
+    return out;
+}
+
+/**
+ * Every visible word, against what is physically behind it. Words that hang under their card are not on the card, so the
+ * backdrop is read from the elements at the word's own position rather than from its ancestors. Disabled controls are
+ * exempt, as WCAG 1.4.3 exempts inactive components. WCAG AA: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
+ */
+async function lowContrast(page: Page, name: string): Promise<string[]> {
+    return page.evaluate((name) => {
+        type RGBA = [number, number, number, number];
+        const parse = (c: string): RGBA | null => {
+            const m = c.match(/^rgba?\((.+)\)$/);
+            if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; }
+            const s = c.match(/^color\(srgb (.+)\)$/);
+            if (s) { const p = s[1].split(/[\s/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1]; }
+            return null;
+        };
+        const lum = (c: RGBA) => {
+            const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+        };
+        const over = (top: RGBA, below: RGBA): RGBA => [
+            top[0] * top[3] + below[0] * (1 - top[3]), top[1] * top[3] + below[1] * (1 - top[3]), top[2] * top[3] + below[2] * (1 - top[3]), 1];
+        const label = (el: Element) => {
+            const h = el as HTMLElement;
+            return h.id ? `#${h.id}` : `${el.tagName.toLowerCase()}${typeof h.className === 'string' && h.className.trim() ? '.' + h.className.trim().split(/\s+/)[0] : ''}`;
+        };
+        // The current step is disabled (it can't be pressed) but it is the sign of where you are, so it is not exempt.
+        const skipped = (el: Element) => !!el.closest('svg, canvas, script, style, option, [disabled]:not(.active), [aria-disabled="true"]:not(.active), [inert], .vh, [hidden]');
+        const out: string[] = [];
+        const seen = new Set<Element>();
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = (node.textContent || '').trim();
+            const el = node.parentElement;
+            if (!text || !el || seen.has(el) || skipped(el)) continue;
+            const cs = getComputedStyle(el);
+            if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const r = range.getBoundingClientRect();
+            if (r.width < 2 || r.height < 2 || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
+            seen.add(el);
+            const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+            const top = document.elementFromPoint(cx, cy);
+            if (!top || !(top === el || el.contains(top))) continue; // clipped by a panel, or covered: not on screen
+            const stack = document.elementsFromPoint(cx, cy);
+            // Composite the backgrounds in the stack from the first opaque one up to the top; an image or gradient means it can't be read here.
+            let backdrop: RGBA | null = null, unknown = false;
+            const layers: RGBA[] = [];
+            for (const s of stack) {
+                const scs = getComputedStyle(s);
+                if (scs.backgroundImage !== 'none') { unknown = true; break; }
+                const c = parse(scs.backgroundColor);
+                if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; }
+            }
+            if (unknown || !layers.length) continue;
+            backdrop = layers[layers.length - 1][3] >= 0.99 ? layers[layers.length - 1] : over(layers[layers.length - 1], [255, 255, 255, 1]);
+            for (let i = layers.length - 2; i >= 0; i--) backdrop = over(layers[i], backdrop);
+            const fg0 = parse(cs.color);
+            if (!fg0) continue;
+            const fg = fg0[3] < 1 ? over(fg0, backdrop) : fg0;
+            const [a, b] = [lum(fg), lum(backdrop)];
+            const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
+            const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+            if (ratio < need) out.push(`${name}: "${text.slice(0, 32)}" (${label(el)}) is ${ratio.toFixed(1)}:1, needs ${need}:1`);
+        }
+        return out;
+    }, name);
+}
+
+/** The first step the app can be in after the Upload view, and the way back to each earlier one. */
+const VIEWS = [['result', 'result-view'], ['sync', 'sync-view'], ['set order', 'order-view'], ['refine grid', 'define-symbols-view']] as const;
+
+/**
+ * Every view, from Upload to Result, at one window size. `theme` switches the look (it runs again once the project exists,
+ * because building one opens the app afresh); with it, every word's contrast is checked too.
+ */
+async function walk(page: Page, width: number, height: number, flows: boolean, theme?: (page: Page) => Promise<void>): Promise<string[]> {
+    await page.setViewportSize({ width, height });
+    await openApp(page);
+    if (theme) await theme(page);
+    const found: string[] = [];
+    found.push(...await problems(page, 'upload (empty)', flows, !!theme));
+    await uploadFiles(page, [...boardFiles('a4p-4x4'), fixtureFile('audio/song8-full-44k.wav')]);
+    await expect(page.locator('#generate-button')).toBeEnabled();
+    found.push(...await problems(page, 'upload (files loaded)', flows, !!theme));
+
+    await buildProject(page, 'basic'); // ends in the Result view
+    await page.setViewportSize({ width, height });
+    if (theme) await theme(page);
+    // The stepper only leads back (a step is enabled once it is behind the current one), and Finish on an unchanged
+    // order rebuilds the tiles and drops the timings (KD13), so the views are visited from the end to the start.
+    for (const [name, view] of VIEWS) {
+        if (view !== 'result-view') {
+            await page.locator(`#progress-stepper [data-step-view="${view}"]`).click();
+            await expect.poll(async () => (await hook(page, 'getView')).view, { timeout: 30_000 }).toBe(view);
+        }
+        await animationsDone(page, '#' + view);
+        if (name === 'result' && !(await page.evaluate(() => (document.getElementById('visual-settings-details') as HTMLDetailsElement).open))) {
+            found.push(...await problems(page, 'result (style panel closed)', flows, !!theme));
+            await page.locator('#btn-toggle-settings').click();
+            await page.waitForTimeout(250);
+        }
+        found.push(...await problems(page, name, flows, !!theme));
+    }
+    return found;
+}
+
+for (const [width, height] of VIEWPORTS) {
+    test(`@C17 window fit: nothing needs a scroll, every tile is a picture card with its word underneath, at ${width} x ${height}`, async ({ page }) => {
+        test.setTimeout(180_000);
+        expect(await walk(page, width, height, false)).toEqual([]);
+    });
+}
+
+for (const [width, height] of NARROW) {
+    test(`@C17 narrow window: no sideways scroll, and the picture cards keep their words and sizes at ${width} x ${height}`, async ({ page }) => {
+        test.setTimeout(180_000);
+        expect(await walk(page, width, height, true)).toEqual([]);
+    });
+}
+
+// The state of each look is read, not toggled blindly: the theme is remembered across a reload, the contrast setting is not (KD47).
+const dark = async (page: Page) => {
+    if (!(await page.evaluate(() => document.documentElement.classList.contains('dark-mode')))) await page.locator('#btn-toggle-theme').click();
+    await page.waitForTimeout(250);
+};
+const highContrast = async (page: Page) => {
+    if (!(await page.evaluate(() => document.body.classList.contains('high-contrast')))) await page.locator('#btn-toggle-high-contrast').click();
+    await page.waitForTimeout(250);
+};
+
+test('@C17 dark mode: the picture cards hold and every word is readable at 1366 x 650', async ({ page }) => {
+    test.setTimeout(180_000);
+    expect(await walk(page, 1366, 650, false, dark)).toEqual([]);
+});
+
+test('@C17 high contrast: the picture cards hold and every word is readable at 1366 x 650', async ({ page }) => {
+    test.setTimeout(180_000);
+    expect(await walk(page, 1366, 650, false, highContrast)).toEqual([]);
+});

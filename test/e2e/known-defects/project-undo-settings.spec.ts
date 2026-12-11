@@ -423,12 +423,8 @@ test.fail('the Contrast and theme buttons report their state to screen readers',
     expect({ off, on }).toEqual({ off: { contrast: 'false', theme: 'false' }, on: { contrast: 'true', theme: 'true' } });
 });
 
-test.fail('at phone width, the Contrast and Motion buttons still show only their icons after a click', {
-    tag: ['@known-defect', '@KD49', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'At 600 px wide or less the global bar hides the buttons\' words and shows their icons only (index.html 1945-1950). The Contrast and Motion handlers set textContent (index.tsx 627-637), which drops the .ctl-label span, so after one click these two buttons show their words for good; the theme button keeps the span (610-616). Found in Release 0.',
-    },
+test('at phone width, the Contrast and Motion buttons still show only their icons after a click', {
+    tag: ['@KD49', '@C15'],
 }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);

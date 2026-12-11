@@ -189,7 +189,7 @@ test.fail('a press after a finished recording asks before wiping the timings', {
     },
 }, async ({ page }) => {
     await timedProject(page);
-    await expect(page.locator('#record-tap-button')).toHaveText('RE-RECORD SYNC ↺');
+    await expect(page.locator('#record-tap-button')).toHaveText('RE-RECORD SYNC');
     await page.locator('#record-tap-button').click();
     await settleSync(page);
     expect({ asked: await confirmModal(page).overlay.count(), ...(await syncState(page)) })

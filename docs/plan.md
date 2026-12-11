@@ -372,7 +372,8 @@ One extra test loads a full project and then an older one in the same page. Toda
   | KD23 | Pressed stage, preview and mode buttons lose their highlight, although `aria-pressed` is right | 2 3g |
   | KD27 | The warning that a mode can't show the round or canon goes into a section that mode hides, so it is never seen | 2 3f |
   | KD39 | Undo restores the detected tiles but leaves the sensitivity slider at the undone value | 1a 7h |
-  | KD47–KD49 | Contrast isn't remembered; Contrast and the theme don't report their state; at phone width a click on Contrast or Motion shows the words its label hides | 1a 6f |
+  | KD47, KD48 | Contrast isn't remembered; Contrast and the theme don't report their state | 1a 6f |
+  | KD49 | At phone width a click on Contrast or Motion shows the words its label hides | Fixed in the UI overhaul (the toggles now keep their label in its own span); no longer in 1a 6f |
   | KD50 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus | 1a 8f |
   | KD51 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second one | 1a 8f |
   | KD52 | A custom picture is stretched to fill its tile's box in the presentation modes. The board PDF and image downloads, the Define and Order canvases and the step thumbnails stretch it too (index.tsx 1522, 1561, 3052, 3388, 3488); 5f doesn't change those, so they stay as they are | 1a 5f |
@@ -821,7 +822,7 @@ Each refactor comes first and changes nothing; its fix follows as its own commit
    - It is remembered in this browser.
    - It reports its state to screen readers (`aria-pressed`), with one fixed label instead of switching between "Normal" and "Motion" (608–612).
    - It also stops the app's scripted smooth scrolling.
-   - Contrast is remembered in this browser too (KD47); Contrast and the theme report their state with `aria-pressed` (KD48); and at phone width a click keeps the span that hides each label's words (KD49).
+   - Contrast is remembered in this browser too (KD47); Contrast and the theme report their state with `aria-pressed` (KD48). (KD49, the label span at phone width, was fixed earlier, in the UI overhaul.)
 7. **[fix] Undo covers every edit.**
    - A starting snapshot is taken when a project is created.
    - A snapshot is taken after:

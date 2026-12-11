@@ -7,6 +7,7 @@ import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
+import { pi } from "./src/ui/pictograms";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
     levelMaskMode, resolveMaskMode, clampWordBand,
@@ -611,8 +612,8 @@ function setupEventListeners() {
             // Keep the label in a .ctl-label span so it collapses to icon-only
             // on mobile like the other control-bar buttons.
             dom.global.btnToggleTheme.innerHTML = isDarkActive()
-                ? '☀️ <span class="ctl-label">Light</span>'
-                : '🌙 <span class="ctl-label">Dark</span>';
+                ? pi('sun') + '<span class="ctl-label">Light</span>'
+                : pi('moon') + '<span class="ctl-label">Dark</span>';
         };
         syncThemeButton();
         dom.global.btnToggleTheme.addEventListener('click', () => {
@@ -627,13 +628,18 @@ function setupEventListeners() {
         dom.global.btnToggleContrast.addEventListener('click', () => {
             document.body.classList.toggle('high-contrast');
             const active = document.body.classList.contains('high-contrast');
-            dom.global.btnToggleContrast.textContent = active ? "☀️ Normal" : "👁️ Contrast";
+            // The words stay in a .ctl-label span so they keep collapsing to icon-only.
+            dom.global.btnToggleContrast.innerHTML = active
+                ? pi('contrast') + '<span class="ctl-label">Normal</span>'
+                : pi('contrast') + '<span class="ctl-label">Contrast</span>';
         });
         
         dom.global.btnToggleMotion.addEventListener('click', () => {
             document.body.classList.toggle('reduced-motion');
             const active = document.body.classList.contains('reduced-motion');
-            dom.global.btnToggleMotion.textContent = active ? "🏃‍♂️ Normal" : "🏃‍♂️ Motion";
+            dom.global.btnToggleMotion.innerHTML = active
+                ? pi('motion') + '<span class="ctl-label">Normal</span>'
+                : pi('motion') + '<span class="ctl-label">Motion</span>';
         });
         
         dom.global.btnHelp.addEventListener('click', () => {
@@ -3952,7 +3958,7 @@ function updateOrderLoopUI() {
     const r = appState.round;
     const hasFull = r.start >= 0 && r.end > r.start;
     btn.classList.toggle('active', orderLoopMode);
-    btn.textContent = orderLoopMode ? '🔁 Done marking' : (hasFull ? '🔁 Edit round loop' : '🔁 Mark round loop');
+    btn.innerHTML = pi('loop') + (orderLoopMode ? 'Done marking' : (hasFull ? 'Edit round loop' : 'Mark round loop'));
     if (clr) clr.style.display = (r.start >= 0) ? 'inline-flex' : 'none';
     if (strip) strip.classList.toggle('loop-picking', orderLoopMode);
     if (hint) {
@@ -4832,20 +4838,27 @@ function updateSyncButtonUI() {
         dom.sync.imgNext.style.opacity = "0.2"; 
     }
 
+    // The Record tile: a picture over the words, like every other control.
+    // data-state lets the stylesheet colour it: yellow to start, pink while
+    // recording, lavender (an everyday tool, not "go on") once timings exist.
+    const setRecordTile = (icon: string, words: string, state: 'start' | 'recording' | 'again') => {
+        btn.innerHTML = pi(icon) + '<span class="tile-label">' + words + '</span>';
+        btn.dataset.state = state;
+    };
     if (appState.isRecordingSync) {
         if (currentIdx === -1) {
-            btn.textContent = "TAP TO START FIRST SYMBOL ➡";
+            setRecordTile('tap', "TAP TO START FIRST SYMBOL", 'recording');
         } else {
-            btn.textContent = "TAP TO PLACE NEXT ➡";
+            setRecordTile('tap', "TAP TO PLACE NEXT", 'recording');
         }
         btn.classList.add('recording');
     } else {
         // Not recording
         // If we have data (post-sync), show "Re-record"
         if (appState.symbols.length > 0 && appState.symbols[0].startTime > 0) {
-             btn.textContent = "RE-RECORD SYNC ↺";
+             setRecordTile('restart', "RE-RECORD SYNC", 'again');
         } else {
-             btn.textContent = "START RECORDING (TAP) ▶";
+             setRecordTile('record', "START RECORDING (TAP)", 'start');
         }
         btn.classList.remove('recording');
     }

@@ -434,7 +434,7 @@ test.describe('@C10 Result view: round settings', () => {
         expect(await rowColours(page, 9.5)).toEqual(VOICE_COLOURS.slice(0, 2));
 
         // "Preview the 2nd voice coming in": from the entry less the run-up and 0.75 s.
-        await expect(page.locator('#btn-round-preview-entry')).toHaveText('▶ Preview the 2nd voice coming in');
+        await expect(page.locator('#btn-round-preview-entry')).toHaveText('Preview the 2nd voice coming in');
         await page.locator('#btn-round-preview-entry').click();
         await playsFrom(page, 2 + 6 - 1.2 - 0.75);
         await countdown.check();
@@ -540,7 +540,7 @@ test.describe('@C10 Result view: canon settings', () => {
         expect((await canon()).countdown).toBe(false);
         await expect(countin).toBeDisabled();
         await expect(page.locator('#canon-countin-item')).toHaveCSS('opacity', '0.45');
-        await expect(page.locator('#btn-canon-preview-entry')).toHaveText('▶ Preview voice 2 coming in');
+        await expect(page.locator('#btn-canon-preview-entry')).toHaveText('Preview voice 2 coming in');
         await page.locator('#btn-canon-preview-entry').click();
         await playsFrom(page, 3 - 1.2 - 0.75);
         // Every voice has come in by 9.5 s: four rows in the voice colours.
