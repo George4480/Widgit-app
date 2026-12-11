@@ -59,6 +59,16 @@ uses stale files.
   `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
   `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
   pictures) and `image-3page` (three PNG pages, the image route).
+- **Page areas:** `pagearea/*.pdf`, nine one-page PDFs of the same 3 x 3 A4 board
+  described to the PDF in different ways: `crop-hides-art` (the page area, the
+  CropBox, is inset 60 x 120 pt, so the outer tiles are cut), `rot90`, `rot180`,
+  `rot270`, `origin-offset` (a MediaBox that starts at (100, 200)), `crop-offset`
+  (a page area that starts at (160, 320), not where the MediaBox does) and that
+  last one turned by 90, 180 and 270. The manifest's `pageAreas` records each
+  file's boxes and rotation, the page area pdf.js reads (the CropBox clipped to the
+  MediaBox) and, for every tile, whether that area shows all of it, some or none.
+  They are kept apart from `boards`, so the tests that go through every board
+  don't meet them.
 - **Pictures:** `pictures/custom-1.png` and `custom-2.png`, for custom pictures.
 - **Songs:** mono 16-bit WAV. *full* = chords, a click on every beat and a short
   sung note at each word onset, its pitch stepping through an 8-note pentatonic
@@ -118,22 +128,23 @@ browser.
 | ID | Area | Tests |
 |---|---|---|
 | C01 | Karaoke and board modes | `characterisation/c01-modes.spec.ts` |
-| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
-| C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
+| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names, a file dropped away from a drop zone | `characterisation/c02-upload.spec.ts`, `file-drop.spec.ts` |
+| C03 | Video import: the full-board and the manual flow, from a video the app exported; and the page behind its overlays ("Analysing video…" and both pickers) standing still, by wheel, finger and key, on a phone-sized window | `characterisation/c03-video-import.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
-| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts` |
+| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the drawers they sit in, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts` |
-| C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
-| C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
+| C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
 | C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, the settings drawers are rows that can be pressed, and every word is readable in dark mode and high contrast (the whole style panel, its Round and Canon half included, in light mode too, and a phone's shut drawers in all three looks) | `characterisation/c17-window-fit.spec.ts` |
+| C18 | The logo: the whole logo in the middle at the top of the app bar, by itself and named "See Song" (one row from 1000 px wide, the logo above the steps and the tools from 900, a column under 900); the light or the dark picture for each bar (light, dark, high contrast, the computer's dark setting), with its wordmark readable (4.5 : 1) and its mark standing out from the bar; the browser's tab and touch icons; and the logo files (the master in `docs/brand`, and the two app-size pictures made from it) | `characterisation/c18-brand.spec.ts` |
 
 Characterisation tests never assert a defective outcome: a defect is left out of
 them and recorded as an expected failure instead (see "Known defects").
@@ -167,7 +178,6 @@ and listed in the changelog.
 - C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
 - C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or a canon's following voices + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer.
 - C11: a canon's leader doesn't count: when its ending loop runs on past the last following voice, the video stops 1.5 s after that voice and cuts the leader's loop short.
-- C12: saving again a project that was loaded without its files writes empty source-file names: Save writes the names of the files uploaded now, and nothing reads them back.
 - C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
 - C13: every Undo and Redo disarms the armed stage.
 - C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
@@ -201,7 +211,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
 | KD11 | open | C05 | At desktop widths (1280 px), zoom doesn't enlarge the board on screen: a CSS rule holds the canvas at the container's width. | `known-defects/upload-define.spec.ts` |
 | KD12 | fixed (pending release) | C05 | A press on stacked tiles selects the oldest tile, not the topmost one drawn. | `known-defects/upload-define.spec.ts` |
-| KD13 | open | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed. | `known-defects/order-sync-stages.spec.ts` |
+| KD13 | fixed (pending release) | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed (also after an Undo, which put each picture back as two different ones). | `characterisation/c06-order.spec.ts`, `undo-pictures.spec.ts` |
 | KD14 | open | C06 | Pictures are cached by tile position: a replaced picture doesn't reach the video (except in sheet mode), the Order thumbnail or the mask colours, and a moved or resized tile keeps its old thumbnail. | `known-defects/order-sync-stages.spec.ts`, `known-defects/result-exports.spec.ts` |
 | KD15 | open | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
 | KD16 | open | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
@@ -220,12 +230,12 @@ expected-fail test, and a fixed one only normal tests.
 | KD29 | open | C11 | Keys still reach the app during an export: Ctrl+Z undoes into the video being drawn, and Enter starts another render. | `known-defects/result-exports.spec.ts` |
 | KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
 | KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
-| KD32 | open | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
-| KD33 | open | C12 | An undecodable custom picture hangs the load. | `migration.spec.ts` |
-| KD34 | open | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
-| KD35 | open | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
-| KD36 | open | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `known-defects/project-undo-settings.spec.ts` |
-| KD37 | open | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `known-defects/project-undo-settings.spec.ts` |
+| KD32 | fixed (pending release) | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
+| KD33 | fixed (pending release) | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
+| KD34 | fixed (pending release) | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
+| KD35 | fixed (pending release) | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
+| KD36 | fixed (pending release) | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `reopen.spec.ts` |
+| KD37 | fixed (pending release) | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `characterisation/c12-save-load.spec.ts` |
 | KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
 | KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
 | KD40 | open | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. | `known-defects/project-undo-settings.spec.ts` |
@@ -241,8 +251,15 @@ expected-fail test, and a fixed one only normal tests.
 | KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
-| KD53 | open | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
+| KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD54 | open | C17 | The canon picker's pressed voice button and its voice badges have text under WCAG AA's 4.5:1 on the voice colours: dark text on voice 2's red is 4.3:1, and the white V2 to V4 badges are 3.9:1, 3.3:1 and 3.2:1. | `known-defects/result-exports.spec.ts` |
+| KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
+| KD56 | fixed (pending release) | C05 | In the Define view, deleting a tile, clearing a page or detecting it again left the song's tile list as it was, so the steps that remained were paired with other steps' recorded times. The same slide happened after a tile was nudged by a pixel or two, and in a song with no order drawn (saved times were paired with tiles by position). | `project-ids.spec.ts` |
+| KD57 | fixed (pending release) | C12 | Opening a project left the tiles (and the Sync step) the last project had selected, so a press on the Define board could throw in the new project (a selected tile it does not have). | `open-project.spec.ts` |
+| KD58 | fixed (pending release) | C12 | A project file with a page the browser cannot draw (narrower than a pixel, or larger than its canvas limit) hung the load for good: no message, nothing opened. | `open-project.spec.ts` |
+| KD59 | fixed (pending release) | C12 | Two project files chosen one after the other opened in the order they finished reading: a file chosen first that was slower opened over the one chosen later, or over a project made with Create meanwhile. | `open-project.spec.ts` |
+| KD60 | fixed (pending release) | C02 | A file dropped on the page anywhere but the places that take one (the app bar, the Upload view away from its drop zone, the page itself) was opened by the browser in this tab, leaving the app and the open project for the file. | `file-drop.spec.ts` |
+| KD61 | fixed (pending release) | C13 | Two presses of Undo or Redo before the first had finished decoding the tiles' pictures emptied and refilled the same lists, so the project ended with both joined: the song twice as long, with twice the recorded times. | `undo-pictures.spec.ts` |
 
 ## Golden frames
 
@@ -307,6 +324,12 @@ unless told not to, so opening a crafted PDF could run script in the app's page
 (CVE-2024-4367, fixed in pdf.js 4.2.67). The app opens boards with
 `isEvalSupported: false`, the published workaround for 3.x.
 
+The app reads PDF pages through the page reader (`src/runtime/pdf.ts`), which is
+handed the call that opens a document rather than calling `getDocument` itself.
+Each call is therefore written where pdf.js is loaded (the app, the module
+harness, and any test that reads a real PDF), with the flag where the check
+below can see it, and the reader assumes nothing about the pdf.js module.
+
 `scripts/lib/pdf-eval-check.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, checks every use of the name `getDocument` in app
 code, tests and scripts, including files not yet committed:
@@ -326,6 +349,29 @@ check of this kind.
 
 Every golden frame is identical before and after the fix
 (`GOLDEN_EXACT=1`), which shows that boards render as before.
+
+## Layers
+
+The project model and loader (`src/project/`), the asset store (`src/assets/`)
+and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm and
+Notation areas call the same interfaces as See Song, without loading See Song's
+page. `scripts/lib/layers.mjs`, run by `npm run lint` through
+`scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
+
+- `src/project/` and `src/assets/` name no browser global (`document`,
+  `window`, `navigator`, `location`, `Image`, `Audio`, `OffscreenCanvas`,
+  `createImageBitmap`, `alert`, `AudioContext` and the like), whether bare or
+  reached through the global object (`globalThis.document`, `self?.window`), and
+  `src/runtime/` names neither `document` nor `window`: it is handed its canvas
+  and its opener.
+- None of them imports (or `require`s) `index.tsx`, `src/ui/` or `src/testing/`.
+- Every script file in them is read, whatever its module kind (`.ts`, `.tsx`,
+  `.mts`, `.js`, `.mjs` and the like).
+
+Like the `getDocument` check it reads code only, so a word in a comment or a
+message is not a use, and a key, a type member or a parameter named `window` is
+not either (`ok ? window : x` is). The one thing it cannot see is a name built at
+run time, as with the `getDocument` check.
 
 ## Exports
 
@@ -427,20 +473,155 @@ loads, and that saving loses nothing.
   | `m1-no-pages` … `m4-wrong-app` | – | malformed files (below) |
 
 - **Malformed files.** `m4-wrong-app` is rejected with the existing message.
-  `m1`–`m3`, loading `f01-base` after `f13-current` in one page, and `f01-base`
-  losing its unordered page 2 are known defects, recorded as expected failures
-  (see "Known defects").
+  `m1-no-pages` leaves the open project untouched, `m3-bad-steps` keeps each
+  timing with its tile, loading `f01-base` after `f13-current` in one page gives
+  the keys it lacks their defaults, `f01-base` keeps its unordered page 2, and
+  `m2-bad-image` (a custom picture no browser can decode) opens with a
+  placeholder where the picture was and one message that names the tile and
+  says how to put its picture back: these were known defects (KD32 to KD35,
+  KD53) and are normal tests now. The placeholder is a custom picture like any
+  other, so a re-save writes it as a PNG the size of its tile and opening that
+  save says nothing.
 - **Round trips.** Each reference project is built, saved, loaded in a fresh page
-  (with its board and audio uploaded first, as the app expects) and saved again.
+  (with its board and audio uploaded first, as the app expects; the board is the one
+  the file names, so every page's picture comes back) and saved again.
   The loaded state must equal the built one (the loader shows page 1), and the two
   files must be equal apart from `date` and `scaffold.selectedAssignmentLevel`,
   which the loader resets. The reference projects keep the default style,
   latency and grid settings, so `f13-current`, which sets them away from their
   defaults, is also saved again and checked against its own values.
+- **The canonical round trip.** Every historical fixture that loads, and every
+  committed file of every format, is opened in a fresh page and saved. The save
+  must be the project the file says it is, compared as `canonical` does
+  (`src/project/canonical.ts`: sorted keys, normalised numbers, and only the
+  volatile fields `date`, `sourceFiles` and the asset names left out), and opening
+  that save and saving again must change nothing. What the file says is the file
+  itself when it is already in the current format (so the app's own writer cannot
+  hide a difference), and otherwise `upgrade` in `src/project`, the loader's own
+  reading run on its own; the committed 0.1.0 files are also held to what the old
+  build wrote by `test/unit/project-model.test.ts`. A few values the app settles
+  itself on opening differ, and each is listed with its reason under `roundTrip` in
+  that fixture's expected state: the view the app lands on when the file names none
+  (or the Upload view, which it does not resume), and the canon entries on the
+  Result view (kept within the song). Nothing else is allowed to differ.
+- **Ids** (`test/e2e/project-ids.spec.ts`). From format 0.2.0 every source tile
+  and every step of the reading order has an id (`t<n>`, `o<n>`) that lasts as
+  long as it does, so a stage mark or a recorded time never moves onto another
+  one. On the reference project with two pages, repeated tiles, stages and a
+  recording, the test repeats, removes, inserts and moves steps, undoes, redoes,
+  finishes, saves and loads, and in the Define view deletes a tile, clears a page
+  and detects it again, and after each edit checks every step's id, tile, mark
+  and time (`getIds`, which the committed expected states do not list). Recorded
+  as it is: moving a step carries its id, tile and mark with it, but each
+  recorded time stays in its slot of the song.
+- **What a project was made from** (`test/e2e/reopen.spec.ts`). From format 0.2.0
+  each page names the board it was cut from (the SHA-256 of the board's bytes and
+  the page number in it), the file lists every board and song with its size and
+  the name it came with (`assets`), and names the two songs (`audio`). The ids are
+  checked against SHA-256 worked out in the test with Node's own hash
+  (`assetIdOfFile`). The tests build a PDF board, a board of images, check that
+  the same bytes under another name are the same board and other bytes are not,
+  that opening a project and saving it again keeps all of it (and the file names
+  the older format lists, which used to be lost), that a different song held at
+  the time does not change the song a project was timed against, and that undo
+  and redo keep it. The app's own record is read with `getSources`, which the
+  committed expected states do not list. The committed 0.2.0 files carry the
+  hashes of the generated fixtures, which are byte-for-byte reproducible
+  (`test/unit/fixtures.test.ts`); a change to the generator rewrites them.
+- **Putting the pictures back** (`test/e2e/reopen.spec.ts`; the rules themselves
+  are in `test/unit/board-match.test.ts`). A saved project keeps where its tiles
+  are, not the artwork, so one reopened without its board shows grey pages. A
+  board the project names by content (its SHA-256) is used at once, whatever it is
+  called, whether it was chosen before the file was opened or is dropped on any
+  stage afterwards. The tests check, with the frames of the video as pixel digests,
+  that a project built from a two-page PDF, or from an image board's three
+  pictures, and reopened with copies of its board under other names is the video it
+  was built as; that a board dropped on the
+  Define, Order, Sync and Result stages brings back what that stage shows (its
+  canvas, its strip of cards, the video's frames) and is not an edit (no undo step),
+  and that Undo afterwards does not bring the grey crops back (snapshots carry a
+  board revision); that two of an image board's three pictures bring back two pages
+  and say which page still needs which file, and the third completes it; that a
+  board that is not the one named, one with its name but other contents, and a file
+  that is no board are each refused with the reason and nothing changes; that a
+  page the app had grown downward takes its picture at the top of a white page; and
+  that a song that is not the recording a project was timed against is said, not
+  refused, while the same recording under another name raises nothing. Together
+  they cover every cell of the delivery plan's A.2: a two-page PDF board and a board
+  of three pictures, each saved by 0.1.0 and by 0.2.0, with the board held when the
+  project is opened or put on it afterwards (and, for 0.1.0, accepted when it is
+  offered), give the video the project was built as. The video is read until it
+  settles on the built one, because the pictures are drawn after the board is taken
+  (a PDF page is rendered, an image decoded).
+  A project saved before 0.2.0 names no board by content, so a file that only fits
+  it (the same page count and page sizes, and the name as a hint) is offered with
+  "Use this board for the pictures?" and used only on "Use it"; declining leaves
+  the project exactly as opened, and accepting records the board by content. Before
+  the answer a two-page project's video has grey cards and so differs from the one it
+  was built as; once the board is used, it is that video again, frame for frame
+  (the test waits for the pictures, which are drawn after the answer). KD36 (both
+  original tests, and the one that compares the video) is covered here.
+  `openSaved` answers that question for the older files the other suites open
+  (default: "Not now"). `dropFiles` (`support/app.ts`) delivers a file drop as the
+  browser does: dragenter, dragover, drop.
+  A page the app had made taller than its board (tiles placed below its end) is
+  still the board's page, in the old format too: the file is offered when its pages
+  are the same width and no taller than the project's and at least half as tall, and
+  the question names the pages that are taller. Putting pictures back is checked
+  against what else can happen while it is under way (`support/hold.ts` holds a
+  dropped file at one of its three reads, identifying it, measuring its pages and
+  drawing them, so a test acts at a known moment): another project opened while
+  the board is being matched must not take its pictures, a recording started
+  while the pages are drawn must not be ended by the swap, an export started then
+  must keep its pictures, a drop during an export is refused at once, and a board
+  whose pages cannot be encoded (the browser's "data:," answer) is refused with a
+  message, changes nothing, and is taken when dropped again.
+- **Opening a project** (`test/e2e/open-project.spec.ts`, plus the page-size and
+  big-picture cases in `test/unit/project-model.test.ts`). What a load replaces,
+  what it refuses and which of two loads wins. Opening a project clears the tiles
+  and the Sync step the last one had selected (KD57: a tile 9 that the new project
+  does not have made the next press on the board throw). A page less than a pixel
+  across takes the usual size for that side, with the repair noted in the load's
+  issues, and a page the browser cannot draw (32767 by 32767; the limit is the
+  browser's and is far lower on a phone) is refused with its reason at the build
+  stage; both once hung the load with no message (KD58). A refusal leaves the open
+  project as it was, checked as one: every state accessor, the ids, what is held,
+  the undo history, the title and the song in both players. Two files chosen one
+  after the other open in the order they were chosen, whichever is read first
+  (`holdFileRead(…, 'text')` holds the first file's read): the late file is dropped
+  with a line in the console, a later file that is refused does not stop the earlier
+  one opening, and a project made with Create while a file is still being read is
+  not replaced by it (KD59). A picture has no size limit of its own: a project whose
+  picture is a 53-million-character PNG (stored, so its size follows from its
+  dimensions) opens with that picture on its tile.
+- **A file dropped on the page** (`test/e2e/file-drop.spec.ts`). A browser opens a
+  file dropped where the page does not cancel both the drag-over and the drop,
+  leaving the app for the file. The app bar, the Upload view away from its drop zone
+  and the page itself now cancel both for any drag that carries files (KD60); a drag
+  that carries none (a step dragged in the Order strip, selected text) is left alone.
+  What a drop does where the page takes it is in `reopen.spec.ts`.
+- **Undo and Redo with pictures** (`test/e2e/undo-pictures.spec.ts`). Putting a
+  snapshot back waits for the browser to decode the tiles' pictures. Two Undos
+  pressed together (both clicks in one task) leave the project they would leave
+  pressed one after the other, which is the project from before the first edit, with
+  one entry per tile and the same times (KD61); `settledRead` waits for two reads a
+  moment apart to agree, so the check is of the finished project. With no order drawn,
+  a picture of its own on a tile and every time recorded, an Undo that puts the
+  project back from a snapshot keeps the picture on its tile, the order unordered and
+  the times as recorded, and going back to Order and pressing Finish asks nothing and
+  loses nothing (KD13: the song's list is current only if its entries hold the very
+  pictures the tiles hold, and Undo had put each back as two).
+- **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The
+  four-note warm-up (`examples/four-note-warmup/`) embeds its four cue cards, so
+  it needs no board. It opens with a message that asks for no board and repairs
+  nothing, all four tiles hold their own picture, the video draws four different
+  cards that are not what the same project shows with its pictures taken out, and a
+  save of it carries the pictures and shows the same cards when it is opened.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today
-  that is format 0.1.0, for every reference project except `board-mode`, whose
+  that is format 0.1.0 (what the Release 0 build saved) and 0.2.0 (which adds
+  ids, assets and sources), for every reference project except `board-mode`, whose
   Save stays disabled (a known defect). A new build's tap times may differ from
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.
@@ -458,12 +639,17 @@ loads, and that saving loses nothing.
 
 Recorded as they are, not treated as defects:
 
-- A fresh page's `canonEntries` default is `[1, 1, 1]`.
+- A fresh page's `canonEntries` are `[1, 1, 1]`: init() clamps the default
+  `[2, 4, 6]` against an empty tile list. (A loaded file that lacks them now gets
+  the documented default `[2, 4, 6]`; before the project loader it kept the open
+  page's `[1, 1, 1]`.)
 - 02798e7's 4-voice canon loads as a 3-voice round: 86fc836, which split the
   round and the canon 25 minutes later, gives older files the new fields'
   defaults, so the canon's own entry points are ignored.
 - Obsolete `gridConfig` keys are kept and saved again.
-- `sourceFiles` is written but never read.
+- `sourceFiles` (the names the files had) is only a hint: the files are identified
+  by content (`assets`), a project opened from a file keeps the names it lists, and
+  the canonical comparison leaves them out.
 
 ## Module harness
 
@@ -482,7 +668,14 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   so a different picture asked for under the same key gets the first picture's
   colour. That is the cause of KD14, so the commit that fixes KD14 updates this
   check too;
-- the fast export path's codec choice (`test/expected/codecs.json`).
+- the fast export path's codec choice (`test/expected/codecs.json`);
+- the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
+  drew a PDF page before the reader existed. The harness keeps a copy of those
+  steps (`legacyPage`) as the oracle; the reader's canvas must equal the oracle's,
+  pixel for pixel, on every board PDF and every page-area fixture, and the reader
+  must leave the bytes it was given whole (`test/e2e/pdf-reader.spec.ts`). Its
+  page geometry, call order and source ids are checked in Node, against the real
+  pdf.js and against a stand-in (`test/unit/pdf-reader.test.ts`).
 
 Record these again only in a commit that intends to change them:
 
@@ -537,6 +730,7 @@ What is measured (`bench/bench.spec.ts`):
 | `heap-peak-1080p-export` | `long` | the highest used JS heap during the 1080p export, sampled every 200 ms |
 | `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
 | `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
+| `hash-songs`, `hash-songs-plain` | `long` | naming both songs by their contents (SHA-256, as the loader does): the median of 5 runs over bytes read once, summed over the two songs (about 31.7 MB), with the browser's own implementation and with the plain one a page that isn't secure has to use. Builds that don't name files by content have no such measure, so a comparison shows it as new. The board's time is recorded in the details, not compared (a synthetic board is a few kilobytes) |
 
 Deviations from the plan's list: the real-time path is measured on `basic` (a
 30 s song), not a 20 s clip, because a real-time export always records the
@@ -635,6 +829,50 @@ It lists the first differences and exits 1 if anything differs; its other exit
 codes, and `--keep-worktree`, are as for `npm run bench`. Later releases use it
 to show that exports are unchanged.
 
+## Compatibility with older builds
+
+```
+npm run compat-check                        # every build in test/compat-refs.json
+npm run compat-check -- --only "Release 0"  # one of them, by its name there
+```
+
+A saved project has to open in the builds teachers already have: a page left open,
+a copy kept offline, a colleague who has not refreshed. `test/compat-refs.json`
+lists the older builds that must open what this build saves. Each is a git commit
+and the format that build writes itself; today they are the merge of Release 0 and
+the build just before format 0.2.0, both writing 0.1.0. The script builds each in a
+temporary worktree outside the repository, as `npm run bench -- --compare` does
+(a build whose lockfile differs gets its own `npm ci`), serves its test build and
+runs `bench/compat-check.spec.ts` against it. For every committed file of every
+format (`test/fixtures/formats/`) and the four-note warm-up, the older build must
+
+1. open it with no uncaught error in the page, and say it loaded;
+2. show what the file says (its title, tiles, reading order and timings), read from
+   the file's own fields, which every format keeps, not by either build's loader;
+3. save it again as a file of its own format, changing only what `resaveChanges`
+   in `test/compat-refs.json` lists.
+
+What an older build loses is a documented list, not a surprise. Every one of them
+writes empty names under `sourceFiles`, because a project opened from a file holds
+no files to name (the names are only hints; this build keeps them). For a 0.2.0
+file a build older than 0.2.0 also drops the ids, the asset list and each page's
+source, and writes its own version number. Nothing else may change, and over a full
+run a listed change that no file shows is an error too, so the list cannot go
+stale. The four-note warm-up is written by hand with fewer fields than a build
+writes, so the fields a build fills in for it are not losses and are not checked;
+what a build drops or alters still is.
+
+It builds every older build, so it takes minutes and is not part of `npm test`.
+Exit codes: 0 every build opened every file as listed; 1 a file or the list
+differs (the Playwright report above names the build and the file); 2 the
+arguments are wrong; 3 the run failed (a build, a server or Playwright).
+`--keep-worktree` keeps each build's worktree for inspection. CI runs it on a pull
+request that changes a file that defines the save format (`src/project/`,
+`test/fixtures/formats/`, `test/e2e/migration/`, `test/compat-refs.json` and the
+check's own files) and when started by hand; after any other change that could
+alter what is saved, run it yourself. When a release is merged, append its merge
+commit and the format it writes to `test/compat-refs.json`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`,
@@ -653,6 +891,10 @@ on Node 22:
   exports), in a job of their own alongside the shards.
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
   that doesn't block.
+- **Older builds open the saved files:** `npm run compat-check`, on a pull request
+  that changes a file that defines the save format, and when started by hand (it
+  fetches the whole history to build the older builds). Its results are uploaded,
+  also when it fails.
 - **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
   ticked); the results are uploaded, also when the run fails. CI runners are not
   the bench machine: these numbers describe one build on one runner. Compare

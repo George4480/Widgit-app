@@ -9,8 +9,8 @@
 // the first file under test/fixtures/formats/<version>/, so each later release's
 // format joins the set that must keep loading.
 //
-// Save is saveProjectJson (index.tsx:7859); load is handleProjectLoadFile
-// (index.tsx:7931), which ends with an alert, so a test waits for that alert.
+// Save is saveProjectJson; load is handleProjectLoadFile (both in index.tsx),
+// which ends with an alert, so a test waits for that alert.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +20,8 @@ import { hook, openApp, saveProject } from './support/app';
 import { PRIVATE, PRIVATE_DIR, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject, loadSpec, specNames, type ProjectSpec } from './support/project';
 import {
-    FORMATS_DIR, WRITE_FORMATS, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
-    loadAndWait, loadedMessage, pickLike, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
+    FORMATS_DIR, WRITE_FORMATS, expectRoundTrip, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
+    loadAndWait, loadedMessage, pickLike, quotedNames, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
     type Accessor,
 } from './migration/helpers';
 
@@ -56,12 +56,8 @@ test.describe('@migration historical fixtures', () => {
         expect(await hook(page, 'getFlatSources')).toEqual(inPageOrder);
     });
 
-    test.fail('f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it', {
-        tag: ['@known-defect', '@KD53', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'ensureGlobalSequence (index.tsx 3276-3288) migrates only non-empty legacy page sequences, so a page the old app played in page order is dropped from the song, and the load still reports success. Found in Release 0.',
-        },
+    test('f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it', {
+        tag: ['@KD53', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('f01-base');
         await openApp(page);
@@ -77,12 +73,8 @@ test.describe('@migration historical fixtures', () => {
 });
 
 test.describe('@migration malformed files', () => {
-    test.fail('m1-no-pages leaves the open project untouched', {
-        tag: ['@known-defect', '@KD32', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A file without `pages` is half-applied: the title, mode, style, grid settings, stages and latency are replaced, then `appState.pages = []` (index.tsx 7980) empties the open project and `for (const pageData of data.pages)` throws (index.tsx 7981). The open project is left with no pages, while its tile list and order still refer to them.',
-        },
+    test('m1-no-pages leaves the open project untouched', {
+        tag: ['@KD32', '@C12'],
     }, async ({ page }) => {
         const expected = expectedFor('m1-no-pages');
         const unchanged = expected.unchanged as Accessor[];
@@ -95,27 +87,54 @@ test.describe('@migration malformed files', () => {
         for (const group of unchanged) expect.soft(after[group], `m1-no-pages: ${group}`).toEqual(before[group]);
     });
 
-    test.fail('m2-bad-image loads with a placeholder', {
-        tag: ['@known-defect', '@KD33', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'An undecodable custom picture hangs the load: the loader awaits its onload with no onerror (index.tsx 8007), and an undecodable picture never fires onload.',
-        },
+    // The one tile whose picture no browser can decode: it keeps its place and its timing, a placeholder
+    // shows where its picture was, and the load says so, once, with what to do about it.
+    const UNREADABLE = 'The picture on tile 2 of page 1 could not be read, so a placeholder was put there. '
+        + 'To put the picture back, select the tile in the Define view and use "Add your own image as a tile".';
+
+    test('m2-bad-image loads with a placeholder where the picture was, and says so', {
+        tag: ['@KD33', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('m2-bad-image');
         await openApp(page);
-        // A bounded wait: a load that has not finished in 3 s counts as the failure.
-        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 })).toContain(loadedMessage(titleOf(text)));
+        // A bounded wait: a load that has not finished in 3 s counts as a failure (it once hung).
+        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 }))
+            .toEqual([`${loadedMessage(titleOf(text))}\n\n${UNREADABLE}`]);
         await settle(page);
         await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image');
     });
 
-    test.fail('m3-bad-steps keeps each timing with its tile', {
-        tag: ['@known-defect', '@KD34', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Steps that point at missing tiles shift the timings: they are dropped from the tile list, but the saved timings are still applied by position (index.tsx 8033-8044), so later tiles take earlier tiles\' timings.',
-        },
+    test('m2-bad-image: the placeholder is saved as a picture, so the next load has nothing to say', {
+        tag: ['@KD33', '@C12'],
+    }, async ({ page }) => {
+        const text = fixtureText('m2-bad-image');
+        await openApp(page);
+        await loadAndWait(page, text, { name: 'm2-bad-image.json' });
+        await settle(page);
+        const saved = await saveAnyway(page);
+        const [unreadable, readable] = [saved.pages[0].symbols[1], saved.pages[0].symbols[2]];
+        // What was written is a picture a browser decodes, the size of its tile, not the bytes that failed.
+        expect(unreadable.customImageBase64).toMatch(/^data:image\/png;base64,/);
+        expect(unreadable.customImageBase64).not.toBe(JSON.parse(text).pages[0].symbols[1].customImageBase64);
+        const size = await page.evaluate((src) => new Promise<{ width: number; height: number } | null>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+            img.onerror = () => resolve(null);
+            img.src = src;
+        }), unreadable.customImageBase64 as string);
+        expect(size, 'the saved placeholder decodes').toEqual({ width: 160, height: 160 });
+        // The tile that could be read is still its own picture.
+        expect(readable.customImageBase64).toMatch(/^data:image\/png;base64,/);
+
+        // Opened again, nothing is unreadable, so the load is the plain one and the tile is still a custom picture.
+        await openApp(page);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'again.json' })).toEqual([loadedMessage(titleOf(text))]);
+        await settle(page);
+        await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image reopened');
+    });
+
+    test('m3-bad-steps keeps each timing with its tile', {
+        tag: ['@KD34', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('m3-bad-steps');
         await openApp(page);
@@ -133,12 +152,8 @@ test.describe('@migration malformed files', () => {
 });
 
 test.describe('@migration two projects in one page', () => {
-    test.fail('f01-base loaded after f13-current gives the keys it lacks their defaults', {
-        tag: ['@known-defect', '@KD35', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Keys a loaded file lacks keep the previously open project\'s values: the loader spreads the file\'s styleConfig over the open project\'s (index.tsx 7957), round and canon options included, and keeps the open gridConfig and latency when the file has none (7963, 7969; f01-base has both, so this test does not exercise them). The scaffold (normalizeScaffold, index.tsx 61-63) and the round loop (8034) already fall back to the defaults.',
-        },
+    test('f01-base loaded after f13-current gives the keys it lacks their defaults', {
+        tag: ['@KD35', '@C12'],
     }, async ({ page }) => {
         await openApp(page);
         await loadAndWait(page, fixtureText('f13-current'));
@@ -168,7 +183,7 @@ const NOT_COMPARED = ['date', 'scaffold.selectedAssignmentLevel'];
 
 /**
  * Board mode only. The loader builds the flat tile list from the pages
- * (index.tsx:8035-8038); a board built in the app has none, because only the
+ * (seeSongHost.prepare in index.tsx); a board built in the app has none, because only the
  * Order and Sync views build it. So after a load every tile has an untimed entry,
  * and the second save lists their zero timings.
  */
@@ -180,12 +195,17 @@ function specFile(rel: string): string {
     return fixtureFile(rel);
 }
 
+/** The board a spec was built from (none for a project made on a blank page). */
+function boardOf(spec: ProjectSpec): string[] {
+    if (spec.mode === 'board') return [];
+    return spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
+}
+
 /** The board and songs a spec was built from, in buildProject's upload order. */
 function sourceFiles(spec: ProjectSpec): string[] {
     if (spec.mode === 'board') return [];
     const audio = [spec.audio?.full, spec.audio?.backing].filter((f): f is string => !!f).map(specFile);
-    const board = spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
-    return [...board, ...audio];
+    return [...boardOf(spec), ...audio];
 }
 
 /** JSON with short arrays and objects on one line. */
@@ -207,14 +227,16 @@ async function roundTrip(page: Page, name: string, spec: ProjectSpec): Promise<v
     await expect(page.locator('#btn-global-save'), 'Save is enabled once the project is built').toBeEnabled({ timeout: 2_000 });
     const first = await saveProject(page);
 
-    // A fresh page. handleProjectLoadFile never reads the board (pages become
-    // placeholders) but wires up the uploaded audio, and Save lists the
-    // uploaded names in sourceFiles, so both go in first, as the app expects.
+    // A fresh page, with the board and songs uploaded first: the loader wires up
+    // the song, Save lists the uploaded names in sourceFiles, and a board that is
+    // the one the file names (by content) puts every page's picture back.
     await openApp(page);
     const upload = sourceFiles(spec);
     if (upload.length) await uploadFiles(page, upload);
     await expect.poll(() => hook(page, 'getFiles')).toEqual(files);
-    expect(await loadAndWait(page, first.buffer.toString('utf8'), { name: first.name })).toEqual([loadedMessage(spec.title)]);
+    const boardNames = boardOf(spec).map((f) => path.basename(f));
+    expect(await loadAndWait(page, first.buffer.toString('utf8'), { name: first.name }))
+        .toEqual([loadedMessage(spec.title, boardNames.length > 0 ? quotedNames(boardNames) : undefined)]);
     await settle(page);
     const loaded = await readState(page);
     // The loader shows page 1 (currentPageIndex = 0); everything else comes back as built.
@@ -263,6 +285,24 @@ test.describe('@migration round trips', () => {
                 description: 'Save stays disabled in board mode until the first undo snapshot: only updateUndoRedoUI (index.tsx 8203) enables it, and no board-mode action takes a snapshot, so a new board can\'t be saved.',
             },
         }, async ({ page }) => roundTrip(page, name, spec));
+    }
+});
+
+test.describe('@migration canonical round trip', () => {
+    // Open a file, save, and the saved project is the one the file said (src/project's `upgrade` is the pure
+    // reading of the same file); open that save and save again and nothing changes. Every file there is.
+    // The few values the app settles itself on opening (the view it lands on, canon entries kept within the
+    // song) are listed, with the reason, under `roundTrip` in the file's expected state.
+    for (const name of historicalNames()) {
+        test(`${name}: what the app saves is the project the file says`, async ({ page }) => {
+            const expected = expectedFor(name);
+            await expectRoundTrip(page, fixtureText(name), { label: name, ignore: expected.roundTrip?.ignore });
+        });
+    }
+    for (const { version, name, file } of formatFiles()) {
+        test(`${version}/${name}: what the app saves is the project the file says`, async ({ page }) => {
+            await expectRoundTrip(page, fs.readFileSync(file, 'utf8'), { label: `${version}/${name}` });
+        });
     }
 });
 

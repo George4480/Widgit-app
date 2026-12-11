@@ -4,7 +4,7 @@
 // (`playwright test --list` loads every spec without running one, so tags set on
 // a describe block or in a title count exactly as they do in a run):
 //
-//  - every checklist row (C01–C17) has at least one test tagged with its ID;
+//  - every checklist row (C01–C18) has at least one test tagged with its ID;
 //  - every open known defect (KDnn) has at least one expected-fail test
 //    (test.fail) tagged with its ID, and a fixed one has only normal tests;
 //  - every expected-fail test is tagged with a listed known defect and carries a

@@ -1,0 +1,67 @@
+// The saved file, as this build writes it (format 0.2.0).
+//
+// Every field the previous build reads is still written, in the shape it reads
+// it, so a build from before this one opens the file. The new fields (ids, the
+// asset records and the page sources) are additions an older build ignores.
+
+import type { GridConfig, ScaffoldConfig, StyleConfig } from '../types';
+import type { AssetRecord, IdCounters, ModelAudio, PageSource, SourceNames } from './model';
+
+export interface SaveFileTile {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** Always empty and 0: nothing ever wrote a tile-level direction or time. Kept so an older build reads the file. */
+    direction: string;
+    startTime: number;
+    endTime: number;
+    customImageBase64: string;
+}
+
+export interface SaveFilePage {
+    pageIndex: number;
+    width: number;
+    height: number;
+    symbols: SaveFileTile[];
+    /** The per-page order older versions wrote. */
+    sequence: number[];
+    source?: PageSource;
+}
+
+export interface SaveFileStep {
+    id?: string;
+    page: number;
+    sym: number;
+    removalLevel?: number;
+}
+
+export interface SaveFileTiming {
+    id?: string;
+    st: number;
+    et: number;
+    dir: string;
+}
+
+export interface SaveFile {
+    app: string;
+    version: string;
+    date: string;
+    songTitle: string;
+    mode: string;
+    sourceFiles: SourceNames;
+    styleConfig: StyleConfig;
+    gridConfig: GridConfig;
+    scaffold: ScaffoldConfig;
+    latencyOffset: number;
+    currentView?: string;
+    globalSequence: SaveFileStep[];
+    /** One per step of the reading order (one per tile when the order is unset), in the same order. */
+    timings: SaveFileTiming[];
+    round: { start: number; end: number };
+    pages: SaveFilePage[];
+    ids: IdCounters;
+    assets?: AssetRecord[];
+    audio?: ModelAudio;
+}

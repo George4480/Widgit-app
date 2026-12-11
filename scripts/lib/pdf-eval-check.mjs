@@ -22,6 +22,8 @@
 
 /** Code characters after which a `/` starts a regex literal, not a division. */
 const BEFORE_REGEX = new Set([...'(,=:[!&|?{};+-*%<>~^']);
+/** `n++ /` and `n-- /`: a slash after an increment or decrement divides, whatever character it follows. */
+const AFTER_UPDATE = /(?:\+\+|--)\s*$/;
 const KEYWORD_BEFORE_REGEX = /(?:^|[^\w$])(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
 
 /**
@@ -97,8 +99,8 @@ export function codeOnly(src) {
         } else if (c === '`') {
             i++;
             skipTemplate();
-        } else if (c === '/' && (last === '' || BEFORE_REGEX.has(last)
-            || KEYWORD_BEFORE_REGEX.test(src.slice(Math.max(0, i - 16), i).trimEnd()))) {
+        } else if (c === '/' && !AFTER_UPDATE.test(src.slice(Math.max(0, i - 8), i))
+            && (last === '' || BEFORE_REGEX.has(last) || KEYWORD_BEFORE_REGEX.test(src.slice(Math.max(0, i - 16), i).trimEnd()))) {
             skipRegex();
         } else if (c === '}' && templates.length && depth - 1 === templates[templates.length - 1]) {
             // The end of a template literal's ${ }: back into its text.

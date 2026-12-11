@@ -7,7 +7,7 @@
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
 import {
-    alertFrom, colourDistance, confirmModal, CUSTOM1_PINK, finishOrder, freshProject, openOrder, orderOutline,
+    alertFrom, backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineDrag, finishOrder, freshProject, navItems, openOrder, orderOutline,
     orderReady, orderRefs, recordTaps, replacePicture, stripButton, stripItems, stripNumbers, stripThumbs, syncReady,
     tapTile, tapTiles, thumbCentre, timedProject, timings, waitForView,
 } from './c06-09-helpers';
@@ -391,7 +391,7 @@ test.describe('@C06 Order view: Finish', () => {
         await page.locator('#back-to-order-from-sync').click();
         await orderReady(page);
         await expect(page.locator('#order-sequence-strip > .seq-empty')).toBeVisible();
-        // Known defect, see known-defects/order-sync-stages.spec.ts: "Finish with an unchanged order neither asks nor discards the timings".
+        // Finish with the order left as it was is the next test (KD13).
 
         // Two taps change the order; rebuilding would discard the timings, so Finish asks.
         await tapTiles(page, [0, 1]);
@@ -422,6 +422,75 @@ test.describe('@C06 Order view: Finish', () => {
         expect(await timings(page)).toEqual([[0, 0], [0, 0]]);
         await expect(page.locator('#sync-visual-cue')).toBeVisible();
         await expect(page.locator('#sync-fine-tuning')).toBeHidden();
+    });
+
+    test('Finish with the order left as it was neither asks nor discards the timings', {
+        tag: ['@KD13', '@C06'],
+    }, async ({ page }) => {
+        await freshProject(page);
+        await openOrder(page);
+        await finishOrder(page);                     // nothing ordered: every tile, in page order
+        expect(await hook(page, 'getOrder')).toEqual({ steps: [], count: 16 });
+        await recordTaps(page, range(0, 16).map((k) => 0.4 + 0.4 * k));
+        const recorded = await timings(page);
+        expect(recorded.every(([s, e]) => e > s)).toBe(true);
+
+        // Back to Order and straight on again: nothing changed, so nothing is asked and nothing is lost.
+        await page.locator('#back-to-order-from-sync').click();
+        await orderReady(page);
+        await page.locator('#btn-finish-order').click();
+        await syncReady(page);
+        await expect(confirmModal(page).overlay).toHaveCount(0);
+        expect(await timings(page)).toEqual(recorded);
+        expect(await hook(page, 'getOrder')).toEqual({ steps: [], count: 16 });
+        // Still timed: Sync opens in fine-tune mode, not at the start of a new recording.
+        await expect(page.locator('#sync-fine-tuning')).toBeVisible();
+        await expect(page.locator('#sync-visual-cue')).toBeHidden();
+    });
+
+    test('Finish still asks when a tile was moved since the timings were recorded', {
+        tag: ['@KD13', '@C06'],
+    }, async ({ page }) => {
+        await freshProject(page);
+        await openOrder(page);
+        await finishOrder(page);
+        await recordTaps(page, range(0, 16).map((k) => 0.4 + 0.4 * k));
+        const recorded = await timings(page);
+
+        // The list was built from tiles where they were. Moving one makes it a different song.
+        await page.locator('#back-to-order-from-sync').click();
+        await orderReady(page);
+        await backToDefine(page);
+        const [t1] = (await hook(page, 'getPages'))[0].tiles;
+        await defineDrag(page, { x: t1.x + t1.width / 2, y: t1.y + t1.height / 2 }, { x: t1.x + t1.width, y: t1.y + t1.height / 2 });
+        await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles[0].x).not.toBe(t1.x);
+        await openOrder(page);
+
+        const modal = confirmModal(page);
+        await page.locator('#btn-finish-order').click();
+        await expect(modal.title).toHaveText('⏱️ Rebuild tiles and discard recorded timings?');
+        await modal.button('Cancel').click();
+        await expect(modal.overlay).toHaveCount(0);
+        expect((await hook(page, 'getView')).view).toBe('order-view');
+        expect(await timings(page)).toEqual(recorded);
+    });
+
+    test('Finish with nothing ordered still rebuilds the list when a tile has another picture', {
+        tag: ['@KD13', '@C06'],
+    }, async ({ page }) => {
+        await freshProject(page);
+        await openOrder(page);
+        await finishOrder(page);
+        // A new picture on tile 1, then straight on again with the order untouched: the list is rebuilt, so the
+        // new picture is what Sync shows (keeping the old list would keep the old picture).
+        await page.locator('#back-to-order-from-sync').click();
+        await orderReady(page);
+        await backToDefine(page);
+        await replacePicture(page, 0, 'pictures/custom-1.png');
+        await openOrder(page);
+        await finishOrder(page);
+        expect(colourDistance(await thumbCentre(navItems(page).nth(0)), CUSTOM1_PINK)).toBeLessThanOrEqual(3);
+        expect(colourDistance(await thumbCentre(navItems(page).nth(1)), CUSTOM1_PINK), 'tile 2 is still the board\'s own picture').toBeGreaterThan(40);
     });
 
     test('with no tiles on any page, Finish alerts and stays in the Order view', async ({ page }) => {

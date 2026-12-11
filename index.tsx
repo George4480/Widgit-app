@@ -1,13 +1,23 @@
 import { saveAs } from "file-saver";
 // @ts-ignore
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.js?url";
-import { SymbolTile, ProjectPage, AppState, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
+import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
 import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
+import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
+import { AssetStore, type StoredAsset } from "./src/assets";
+import {
+    boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
+    nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
+    type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
+    type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
+    type ProjectModel, type SourceNames,
+} from "./src/project";
 import { pi } from "./src/ui/pictograms";
+import { installOverlayLock } from "./src/ui/overlay-lock";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
     levelMaskMode, resolveMaskMode, clampWordBand,
@@ -37,6 +47,10 @@ async function loadPdfjs() {
 // Undo/Redo Stacks
 const undoStack: string[] = [];
 const redoStack: string[] = [];
+
+// Every original a project may refer to (its board, its songs), held exactly as
+// imported and found again by what it contains (src/assets).
+const assetStore = new AssetStore();
 
 // Staged scaffold removal: fresh defaults (feature off). Used for a new app
 // session and as the backward-compatible fallback when loading a project or
@@ -109,6 +123,11 @@ function createLocalUrl(file: File | Blob): string {
     return url;
 }
 
+/** A project made here has no record of an earlier file. */
+function emptyOrigin(): ProjectOrigin {
+    return { assets: [], audio: {}, names: emptyNames() };
+}
+
 // Application State
 const appState: AppState = {
     currentView: 'upload-view', // upload-view, loading-view, define-symbols-view, order-view, sync-view, result-view
@@ -123,6 +142,8 @@ const appState: AppState = {
     pages: [] as ProjectPage[],
     currentPageIndex: 0,
     globalSequence: [] as SequenceStep[], // Canonical cross-page reading order
+    ids: { tile: 1, occurrence: 1 }, // Next ids to hand out (see ensureIds)
+    origin: emptyOrigin(),           // What an opened project's file says it was made from
     round: { start: -1, end: -1 }, // Round loop section, by tile index (set at Sync stage)
     symbols: [] as SymbolTile[], // Flat list for Sync/Result
     isRecordingSync: false,
@@ -317,7 +338,7 @@ let markTestReady = () => {};
 if (import.meta.env.MODE === 'test') {
     const ready = new Promise<void>((resolve) => { markTestReady = resolve; });
     import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
-        ready, appState, undoStack, redoStack,
+        ready, appState, assets: assetStore, undoStack, redoStack,
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
@@ -354,6 +375,7 @@ function markPointerCapability() {
 
 function init() {
     markPointerCapability();
+    installOverlayLock();
     // Map DOM elements
     dom = {
         global: {
@@ -687,6 +709,39 @@ function setupEventListeners() {
         dom.upload.dropZone.classList.remove('drag-over');
         handleFiles(e.dataTransfer?.files);
     });
+    // A board dropped on any project stage offers it as the board of the open
+    // project. (Dropped anywhere else, a file would make the browser open it and
+    // leave the app.) Only a drag that carries files is taken: reordering steps
+    // in the Order strip drags the page's own elements.
+    const carriesFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+    for (const stage of [dom.views.define, dom.views.order, dom.views.sync, dom.views.result]) {
+        const allow = (e: DragEvent) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        };
+        stage.addEventListener('dragenter', allow);
+        stage.addEventListener('dragover', allow);
+        stage.addEventListener('drop', (e: DragEvent) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            void handleBoardDrop(Array.from(e.dataTransfer!.files));
+        });
+    }
+    // Anywhere else (the app bar, the Upload view away from its drop zone, the overlays) the
+    // browser would open a dropped file in this tab, leaving the app and the open project for
+    // the file. A part of the page that takes a drag says so by cancelling it, and it has
+    // already done that by the time the event reaches the window; every other drag that
+    // carries files is cancelled here, with the "not allowed" cursor. A file input is left
+    // to take a file dropped on it.
+    const refuseFiles = (e: DragEvent) => {
+        if (!carriesFiles(e) || e.defaultPrevented) return;
+        if ((e.target as Element | null)?.closest?.('input[type="file"]')) return;
+        e.preventDefault();
+        if (e.type === 'dragover' && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', refuseFiles);
+    window.addEventListener('drop', refuseFiles);
     dom.upload.titleInput.addEventListener('input', (e: Event) => {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
@@ -859,7 +914,7 @@ function setupEventListeners() {
         // drifted apart (e.g. tiles were redefined) does finishing rebuild the
         // list and wipe timings, which deserves a warning.
         const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
-        if (!hasTimings || flatMatchesSequence()) { finishOrderingSymbols(); return; }
+        if (!hasTimings || flatIsCurrent()) { finishOrderingSymbols(); return; }
         showConfirm({
             title: '⏱️ Rebuild tiles and discard recorded timings?',
             message: 'You\'ve already recorded timings for this song. Continuing rebuilds the tile list from the current order and clears all recorded timings. Choose Cancel to keep your recording and return with the "Sync" step instead.',
@@ -1267,6 +1322,25 @@ function handlePinchZoom(e: TouchEvent) {
 
 
 // --- File Handling ---
+
+// What a chosen file contains, found as soon as it is chosen and remembered, so
+// that the project made from it can say what it was made from (a board or a song
+// is named by the SHA-256 of its bytes, never by its file name). A file that
+// cannot be read gives null and the project is made all the same, without a
+// record of it.
+const _fileAssets = new WeakMap<File, Promise<StoredAsset | null>>();
+function assetOfFile(file: File, kind: AssetKind): Promise<StoredAsset | null> {
+    let held = _fileAssets.get(file);
+    if (!held) {
+        held = assetStore.add(file, { kind, name: file.name }).catch((e) => {
+            console.warn(`Could not read ${file.name} to identify it:`, e);
+            return null;
+        });
+        _fileAssets.set(file, held);
+    }
+    return held;
+}
+
 async function handleFiles(fileList: FileList | null | undefined) {
     if (!fileList) return;
     const files = Array.from(fileList);
@@ -1276,6 +1350,7 @@ async function handleFiles(fileList: FileList | null | undefined) {
         const type = file.type;
         const name = file.name.toLowerCase();
         if (type.startsWith('audio/') || name.endsWith('.mp3') || name.endsWith('.wav')) {
+            void assetOfFile(file, 'audio');
             // Check for keywords
             const isBacking = name.includes('backing') || name.includes('inst') || name.includes('karaoke');
             const isVocal = name.includes('vocal') || name.includes('full') || name.includes('mix') || name.includes('demo');
@@ -1296,10 +1371,12 @@ async function handleFiles(fileList: FileList | null | undefined) {
                 }
             }
         } else if (type === 'application/pdf' || name.endsWith('.pdf')) {
+            void assetOfFile(file, 'pdf');
             // Loading a PDF replaces other images since they are different formats
             appState.files.pdf = file;
             appState.files.images = [];
         } else if (type.startsWith('image/')) {
+            void assetOfFile(file, 'image');
             // Loading images clears a previous PDF to prevent formats mismatch
             appState.files.pdf = null;
             appState.files.images.push(file);
@@ -1463,8 +1540,11 @@ function resetUploads() {
 
 // --- Board Mode Logic ---
 function startBoardMode() {
+    projectGeneration++;
+    latestOpened = ++projectsBegun;
     appState.mode = 'board';
     appState.pages = [];
+    resetIds();
     
     // Create a blank A4 canvas (794x1123 px approx @ 96 DPI)
     // We'll scale it down slightly for screen viewing
@@ -1580,16 +1660,41 @@ async function downloadBoardImages() {
 }
 
 
+/**
+ * Say, by content, which board each page of the project just made came from and
+ * which songs it is made with, so a file saved from it can name them. The songs
+ * are identified now (not at the first save) because a save should not wait on
+ * reading a long recording.
+ */
+async function recordSources() {
+    const f = appState.files;
+    if (f.pdf) {
+        const board = await assetOfFile(f.pdf, 'pdf');
+        if (board) appState.pages.forEach((page, i) => { page.source = { asset: board.id, page: i + 1 }; });
+    } else {
+        for (let i = 0; i < appState.pages.length; i++) {
+            const board = f.images[i] ? await assetOfFile(f.images[i], 'image') : null;
+            if (board) appState.pages[i].source = { asset: board.id, page: 1 };
+        }
+    }
+    await Promise.all([f.audioVocal, f.audioBacking].map(song => song && assetOfFile(song, 'audio')));
+}
+
 async function startProject() {
+    projectGeneration++;
+    latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
     switchView('loading-view');
     try {
         appState.pages = [];
+        appState.origin = emptyOrigin();
+        resetIds();
         if (appState.files.pdf) await processPdf(appState.files.pdf);
         else if (appState.files.images.length > 0) {
             appState.files.images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             for (const file of appState.files.images) await processImageFile(file);
         }
+        await recordSources();
 
         const syncFile = appState.files.audioVocal || appState.files.audioBacking;
         if (syncFile) {
@@ -1619,16 +1724,23 @@ async function startProject() {
     }
 }
 
-async function processImageFile(file: File) {
-    return new Promise<void>((resolve, reject) => {
+/**
+ * A board picture, decoded. One way to read one, used to make a project from its
+ * pictures and to put a reopened project's pictures back, so both give the same
+ * pixels. `url` is for a caller that only measures it and releases the URL itself.
+ */
+function loadBoardImage(file: File, url: string = createLocalUrl(file)): Promise<HTMLImageElement> {
+    return new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
-        img.onload = () => {
-            appState.pages.push({ image: img, width: img.naturalWidth, height: img.naturalHeight, symbols: [], sequence: [] });
-            resolve();
-        };
+        img.onload = () => resolve(img);
         img.onerror = reject;
-        img.src = createLocalUrl(file);
+        img.src = url;
     });
+}
+
+async function processImageFile(file: File) {
+    const img = await loadBoardImage(file);
+    appState.pages.push({ image: img, width: img.naturalWidth, height: img.naturalHeight, symbols: [], sequence: [] });
 }
 
 // ============================================================
@@ -2533,6 +2645,7 @@ async function reconstructFullPageProject(
     });
 
     appState.mode = 'karaoke';
+    resetIds();
     appState.pages = [{ image: bgImg, width, height, symbols: pageSymbols as SymbolTile[], sequence: [] }];
     appState.currentPageIndex = 0;
     appState.globalSequence = steps.map(s => ({ page: 0, sym: s.region }));
@@ -2649,6 +2762,7 @@ async function createProjectFromVideoFrames() {
     });
 
     appState.mode = 'karaoke';
+    resetIds();
     appState.globalSequence = [];
     appState.pages = [{ image: bgImg, width, height, symbols, sequence: [] }];
     appState.currentPageIndex = 0;
@@ -2699,27 +2813,50 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
     return ab;
 }
 
-async function processPdf(file: File) {
+/** A canvas for one PDF page: the page reader (src/runtime/pdf.ts) draws on it. */
+function pageCanvas(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.height = height;
+    canvas.width = width;
+    return canvas;
+}
+
+/** Open a PDF file for reading its pages. The one place the app opens a PDF. */
+async function openPdfFile(file: File): Promise<PdfReader> {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
     // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
     // which a crafted PDF could use to run script here (CVE-2024-4367).
     // scripts/check-repo.mjs fails any getDocument call without it.
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
-    
-    for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 2.0 });
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-        await page.render({ canvasContext: context, viewport: viewport }).promise;
-        const img = new Image();
-        img.src = canvas.toDataURL('image/png');
-        await new Promise(r => img.onload = r);
-        appState.pages.push({ image: img, width: canvas.width, height: canvas.height, symbols: [], sequence: [] });
-        dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.numPages}`;
+    return openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), arrayBuffer);
+}
+
+/**
+ * One page of a board PDF, as the picture a project holds for it. Used to make a
+ * project from a PDF and to put a reopened project's pictures back, so both give
+ * the same pixels.
+ */
+async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ image: HTMLImageElement; width: number; height: number }> {
+    const { canvas } = await pdf.renderPage(pageNumber, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+    // A canvas the browser cannot encode (empty, or too big) comes out as "data:,", which never loads:
+    // waiting only for a load would wait for ever.
+    const image = await decodeImage(canvas.toDataURL('image/png')).catch(() => {
+        throw new Error('a page of the board could not be drawn; it may be too large for this browser');
+    });
+    return { image, width: canvas.width, height: canvas.height };
+}
+
+async function processPdf(file: File) {
+    const pdf = await openPdfFile(file);
+    try {
+        for (let i = 1; i <= pdf.pageCount; i++) {
+            const { image, width, height } = await renderBoardPage(pdf, i);
+            appState.pages.push({ image, width, height, symbols: [], sequence: [] });
+            dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.pageCount}`;
+        }
+    } finally {
+        // The pages are pictures now; the document is no longer needed.
+        await pdf.destroy();
     }
 }
 
@@ -2925,9 +3062,11 @@ function changePage(delta: number) {
 function clearCurrentPageSymbols() {
     const page = appState.pages[appState.currentPageIndex];
     if (page) {
+        // The steps and their recorded times go first: pruneGlobalSequence has to
+        // see the tiles the steps still point at to keep the others' timings.
+        pruneGlobalSequence(appState.currentPageIndex, { clearPage: true });
         page.symbols = [];
         page.sequence = [];
-        pruneGlobalSequence(appState.currentPageIndex, { clearPage: true });
         invalidatePageThumbs(appState.currentPageIndex);
         appState.interaction.selectedIndices.clear();
         appState.interaction.isDragging = false;
@@ -2940,10 +3079,12 @@ function deleteSelectedSymbols() {
     if (!page || appState.interaction.selectedIndices.size === 0) return;
     const indicesToDelete = Array.from(appState.interaction.selectedIndices).sort((a: number, b: number) => b - a);
     indicesToDelete.forEach(index => {
-        page.symbols.splice(index, 1);
         // Keep both the legacy per-page order and the cross-page sequence valid.
-        page.sequence = page.sequence.filter(i => i !== index).map(i => i > index ? i - 1 : i);
+        // The cross-page sequence goes first, while the tiles its steps point at
+        // are still there: that is how the other steps keep their recorded times.
         pruneGlobalSequence(appState.currentPageIndex, { removedSym: index });
+        page.symbols.splice(index, 1);
+        page.sequence = page.sequence.filter(i => i !== index).map(i => i > index ? i - 1 : i);
     });
     invalidatePageThumbs(appState.currentPageIndex);
     appState.interaction.selectedIndices.clear();
@@ -3130,12 +3271,30 @@ function imagePixels(img: HTMLImageElement | HTMLCanvasElement, w: number, h: nu
     return g.getImageData(0, 0, w, h).data;
 }
 
+/**
+ * A tile found again in the place an earlier tile was is that tile: it keeps its
+ * id. So detecting a page that nobody has edited changes nothing, not even the
+ * ids an undo snapshot holds, and so takes no new undo step.
+ */
+function keepIdsOfTilesFoundAgain(found: SymbolTile[], earlier: SymbolTile[]) {
+    const unclaimed = earlier.filter(t => t.id);
+    for (const tile of found) {
+        const i = unclaimed.findIndex(e => e.x === tile.x && e.y === tile.y && e.width === tile.width && e.height === tile.height);
+        if (i === -1) continue;
+        tile.id = unclaimed[i].id;
+        unclaimed.splice(i, 1);
+    }
+}
+
 function runGridDetection(pageIndex: number = appState.currentPageIndex, draw: boolean = true) {
     const page = appState.pages[pageIndex];
     if (!page) return;
+    const earlier = page.symbols;
+    // The steps made from the old tiles go first, with their recorded times (see
+    // clearCurrentPageSymbols); then the tiles are cleared for detection.
+    pruneGlobalSequence(pageIndex, { clearPage: true });
     page.symbols = []; // Clear previous
     page.sequence = [];
-    pruneGlobalSequence(pageIndex, { clearPage: true });
     invalidatePageThumbs(pageIndex);
 
     // Object detection first (handles coloured backgrounds, staggered rows,
@@ -3157,6 +3316,7 @@ function runGridDetection(pageIndex: number = appState.currentPageIndex, draw: b
         const legacy = detectBoxes(data, page.width, page.height, appState.gridConfig.contentThreshold);
         page.symbols = legacy.length >= 3 ? legacy : [];
     }
+    keepIdsOfTilesFoundAgain(page.symbols, earlier);
     if (draw && pageIndex === appState.currentPageIndex) drawCanvas();
 }
 function handleDefineCanvasDown(e: MouseEvent | TouchEvent) {
@@ -3281,6 +3441,37 @@ function handleDefineCanvasUp() {
     drawCanvas();
 }
 
+// --- Ids ---
+// Every source tile and every step of the reading order has an id that outlives
+// edits, saves and loads, so anything recorded about a step stays with that step.
+// Ids are handed out here, on first need, in page-then-tile order and in reading
+// order, so the same project built the same way always gets the same ids. An id
+// that is malformed or already taken is replaced. Counters only ever increase.
+
+/** A new project starts counting again. */
+function resetIds() {
+    appState.ids = { tile: 1, occurrence: 1 };
+}
+
+function ensureIds() {
+    const taken = new Set<string>();
+    for (const page of appState.pages) {
+        for (const tile of page.symbols) {
+            if (!tile.id || idNumber('tile', tile.id) === null || taken.has(tile.id)) {
+                tile.id = makeId('tile', appState.ids.tile++);
+            }
+            taken.add(tile.id);
+        }
+    }
+    taken.clear();
+    for (const step of appState.globalSequence) {
+        if (!step.id || idNumber('occurrence', step.id) === null || taken.has(step.id)) {
+            step.id = makeId('occurrence', appState.ids.occurrence++);
+        }
+        taken.add(step.id);
+    }
+}
+
 // --- Order View Logic ---
 // --- Cross-page sequence helpers ---
 // The reading order is one continuous list of {page, sym} steps. This lets a
@@ -3298,6 +3489,7 @@ function ensureGlobalSequence() {
         });
     });
     appState.globalSequence = seq;
+    ensureIds();
 }
 
 // Global positions (1-based) at which a given tile on a page appears.
@@ -3312,7 +3504,7 @@ function globalPositionsFor(pageIdx: number, symIdx: number): number[] {
 // Remove every step that references a page, and (optionally) shift symbol
 // indices after a deleted symbol on that page. Used by delete/clear/redetect.
 function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clearPage?: boolean } = {}) {
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     const keptIdx: number[] = [];
     appState.globalSequence = appState.globalSequence.filter((step, i) => {
         const keep = step.page !== pageIdx
@@ -3321,8 +3513,8 @@ function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clear
         return keep;
     }).map(step => {
         if (step.page === pageIdx && opts.removedSym !== undefined && step.sym > opts.removedSym) {
-            // Preserve the occurrence's scaffold assignment across the reindex.
-            return { page: step.page, sym: step.sym - 1, removalLevel: step.removalLevel };
+            // The occurrence keeps its id and its scaffold assignment across the reindex.
+            return { ...step, sym: step.sym - 1 };
         }
         return step;
     });
@@ -3518,7 +3710,7 @@ function moveSequenceStep(from: number, to: number) {
     const seq = appState.globalSequence;
     if (to < 0 || to >= seq.length || from === to) return;
     scaffoldLastTile = -1;   // flat indices shift; the remembered tap is void
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     const [step] = seq.splice(from, 1);
     seq.splice(to, 0, step);
     if (mirror) {
@@ -3559,8 +3751,7 @@ function moveSequenceStep(from: number, to: number) {
 // recorded: aligned edits mirror themselves into the flat list and the
 // timings survive, instead of the list being rebuilt from scratch (which
 // wipes every recorded time).
-function flatMatchesSequence(): boolean {
-    const seq = appState.globalSequence;
+function flatMatchesSequence(seq: SequenceStep[] = appState.globalSequence): boolean {
     if (seq.length === 0 || appState.symbols.length !== seq.length) return false;
     return seq.every((step, i) => {
         const src = appState.pages[step.page]?.symbols[step.sym];
@@ -3569,6 +3760,37 @@ function flatMatchesSequence(): boolean {
             flat.x === src.x && flat.y === src.y &&
             flat.width === src.width && flat.height === src.height;
     });
+}
+
+// True when the flat list still corresponds to the drawn order step for step: entry i was
+// made from step i (it carries the step's id), whatever has happened to the tiles since.
+// A tile moved a few pixels, resized or given another picture makes flatMatchesSequence
+// false, and Finish rebuilds the list for that (its pictures are out of date); it does not
+// make the entries any less the steps' own.
+function flatFollowsSequence(seq: SequenceStep[] = appState.globalSequence): boolean {
+    return seq.length > 0 && appState.symbols.length === seq.length
+        && seq.every((step, i) => !!step.id && appState.symbols[i].occurrenceId === step.id);
+}
+
+// Whether an edit of the order or of the tiles is mirrored into the flat list, so every
+// recorded time stays with its own step (and, when a step is moved, with its slot of the
+// song): while the list matches the page, or at least still has an entry for each step.
+function flatMirrorsSequence(): boolean {
+    return flatMatchesSequence() || flatFollowsSequence();
+}
+
+// Whether Finish has anything to rebuild: the flat list already is the song Finish would
+// build from the reading order, tile for tile. With no order drawn that song is every tile
+// on every page in page order (effectiveSequence), so a list built from it is as current
+// as one built from a drawn order (KD13), provided no tile has been given another picture
+// since: a rebuild is how a replaced picture reaches the video, and a drawn order keeps
+// its list only because it always did (KD14). Edits use flatMatchesSequence, which is about
+// the drawn order alone: adding a first step to an empty order does change the song.
+function flatIsCurrent(): boolean {
+    if (appState.globalSequence.length > 0) return flatMatchesSequence();
+    const implicit = effectiveSequence();
+    return flatMatchesSequence(implicit)
+        && implicit.every((step, i) => appState.pages[step.page]?.symbols[step.sym]?.customImage === appState.symbols[i].customImage);
 }
 
 // Insert steps into the reading order at slot `at` (0-based), downshifting
@@ -3582,10 +3804,11 @@ function insertSequenceSteps(at: number, steps: SequenceStep[], opts: { stamp?: 
     scaffoldLastTile = -1;   // flat indices shift; the remembered tap is void
     const seq = appState.globalSequence;
     const slot = Math.max(0, Math.min(at, seq.length));
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     seq.splice(slot, 0, ...steps);
+    ensureIds();   // the new steps are occurrences from here on; their flat entries carry the id
     if (mirror) {
-        const entries = steps.map(buildFlatSymbolFor).filter((e): e is SymbolTile => !!e);
+        const entries = steps.map((st) => buildFlatSymbolFor(st)).filter((e): e is SymbolTile => !!e);
         // A brand-new occurrence starts untimed even if its source tile
         // carries a time from another occurrence (e.g. a loaded project).
         entries.forEach(e => { e.startTime = 0; e.endTime = 0; });
@@ -3768,7 +3991,7 @@ function renderOrderSequenceStrip() {
         controls.appendChild(btnInsert);
         controls.appendChild(mkBtn('‹', 'Move earlier', () => moveSequenceStep(seqIdx, seqIdx - 1)));
         controls.appendChild(mkBtn('×', 'Remove from order', () => {
-            const mirror = flatMatchesSequence();
+            const mirror = flatMirrorsSequence();
             appState.globalSequence.splice(seqIdx, 1);
             if (mirror) {
                 // Timings already recorded: drop the same row from the flat
@@ -4031,8 +4254,8 @@ function effectiveSequence(): SequenceStep[] {
 }
 
 // Build one flat Sync/Result entry (tile crop + metadata) for a sequence step.
-function buildFlatSymbolFor(step: SequenceStep): SymbolTile | null {
-    const page = appState.pages[step.page];
+function buildFlatSymbolFor(step: SequenceStep, pages: ProjectPage[] = appState.pages): SymbolTile | null {
+    const page = pages[step.page];
     const sym = page?.symbols[step.sym];
     if (!sym) return null;
     const canvas = document.createElement('canvas');
@@ -4053,14 +4276,18 @@ function buildFlatSymbolFor(step: SequenceStep): SymbolTile | null {
         // Mirror the occurrence's scaffold assignment onto the flat entry
         // (after the spread — the source tile carries no removalLevel).
         removalLevel: step.removalLevel,
+        // And say which occurrence this entry is (an order nobody set has none).
+        occurrenceId: step.id,
     };
 }
 
 // Build the flat appState.symbols list (one entry per sequence step, so a
 // repeated tile becomes independent entries with their own timing).
 function buildFlatSymbols() {
+    const order = effectiveSequence();   // may bring an older per-page order up to date first
+    ensureIds();
     appState.symbols = [];
-    effectiveSequence().forEach(step => {
+    order.forEach(step => {
         const entry = buildFlatSymbolFor(step);
         if (!entry) return;
         entry.globalIndex = appState.symbols.length;
@@ -4129,7 +4356,7 @@ function finishOrderingSymbols() {
     // reading order — inserts, moves and removals mirror themselves into it —
     // keep it as-is so recorded timings survive the round trip. Rebuild from
     // scratch only when the two have drifted apart (e.g. tiles redefined).
-    if (flatMatchesSequence()) {
+    if (flatIsCurrent()) {
         appState.symbols.forEach((s, i) => s.globalIndex = i);
         syncFlatRemovalLevels();
     } else {
@@ -4302,6 +4529,17 @@ let scaffoldLastTile = -1;
 function materializeSequenceForScaffold() {
     if (appState.globalSequence.length === 0 && appState.symbols.length > 0) {
         appState.globalSequence = effectiveSequence().map(s => ({ page: s.page, sym: s.sym, removalLevel: s.removalLevel }));
+        ensureIds();
+        // The flat list was built from this very order: each entry is the tile it was cut
+        // from, so it takes the id of the step that now plays that tile. Where the list has
+        // stopped matching the pages (a tile deleted or replaced since), an entry whose
+        // tile has gone takes none, and a tile with no entry has no recorded time.
+        const taken = new Set<number>();
+        appState.globalSequence.forEach(step => {
+            const tileId = appState.pages[step.page]?.symbols[step.sym]?.id;
+            const at = tileId ? appState.symbols.findIndex((sym, i) => !taken.has(i) && sym.id === tileId) : -1;
+            if (at >= 0) { taken.add(at); appState.symbols[at].occurrenceId = step.id; }
+        });
     }
 }
 
@@ -6002,6 +6240,7 @@ async function setupResultView() {
     dom.sync.audio.playbackRate = 1; // preview always plays at normal speed
     _bboxCache.clear(); // sheet-mode crop boxes recomputed for current tiles
     syncStyleControls();
+    updatePlayButton();
     appState.preview.loadedImages.clear();
     const promises = appState.symbols.map((sym, idx) => new Promise<void>((resolve) => {
         const img = new Image();
@@ -6029,10 +6268,36 @@ async function setupResultView() {
         if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', wide);
     }
 }
+/**
+ * Whether the player has a song. The one chosen in the Upload view reaches it when
+ * a project is made or opened; a project opened with none held has nothing to play
+ * (and no clock for the preview to follow).
+ */
+function previewHasSong(): boolean {
+    return !!dom.sync.audio.getAttribute('src');
+}
+
+/** Play is offered only when there is a song to play. */
+function updatePlayButton() {
+    const button = dom.result.btnPlay as HTMLButtonElement | null;
+    if (!button) return;
+    const song = previewHasSong();
+    button.disabled = !song;
+    button.title = song ? 'Play' : 'No song was chosen before this project was opened, so there is nothing to play.';
+}
+
 function playPreview() {
-    if (appState.preview.isPlaying) return;
+    if (appState.preview.isPlaying || !previewHasSong()) return;
     appState.preview.isPlaying = true;
-    dom.sync.audio.play();
+    // play() reports a failure by rejecting. Being paused (or given another song)
+    // before it starts is not a failure; anything else, such as a song the browser
+    // cannot decode, means nothing is playing, so the preview must not say it is.
+    dom.sync.audio.play().catch((err: unknown) => {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        console.warn('The song could not be played:', err);
+        appState.preview.isPlaying = false;
+        cancelAnimationFrame(appState.preview.animationId);
+    });
     appState.preview.animationId = requestAnimationFrame(animatePreviewFrame);
 }
 function pausePreview() {
@@ -7881,68 +8146,119 @@ function showConfirm(opts: {
     btnCancel.focus();
 }
 
+/** What the open project is made from, as a file lists it. */
+interface ProjectSources {
+    assets: AssetRecord[];
+    audio: ModelAudio;
+    names: SourceNames;
+}
+
+/**
+ * What the open project is made from, ready for a save.
+ *
+ * - The songs: one the project already names stays as named. It is what the
+ *   timings were recorded against, and a different song held since does not
+ *   change that. A slot with none takes the song held for it.
+ * - The records: one for each board and song the pages and tracks name, with the
+ *   name the file had when it was imported where it is held now, else as the file
+ *   this project came from listed it.
+ * - The names the older format lists: the files held now, else those the file
+ *   this project came from listed (so opening a project and saving it again does
+ *   not lose them).
+ */
+async function collectSources(): Promise<ProjectSources> {
+    const f = appState.files;
+    const o = appState.origin;
+
+    const audio: ModelAudio = { ...o.audio };
+    if (!audio.full && f.audioVocal) audio.full = (await assetOfFile(f.audioVocal, 'audio'))?.id;
+    if (!audio.backing && f.audioBacking) audio.backing = (await assetOfFile(f.audioBacking, 'audio'))?.id;
+    if (!audio.full) delete audio.full;
+    if (!audio.backing) delete audio.backing;
+
+    const named = new Set<string>();
+    appState.pages.forEach(page => { if (page.source) named.add(page.source.asset); });
+    if (audio.full) named.add(audio.full);
+    if (audio.backing) named.add(audio.backing);
+    const assets: AssetRecord[] = [];
+    for (const id of named) {
+        const record = assetStore.record(id) ?? o.assets.find(r => r.id === id);
+        if (record) assets.push({ ...record });
+    }
+
+    const names: SourceNames = {
+        pdfName: f.pdf ? f.pdf.name : f.images.length > 0 ? '' : o.names.pdfName,
+        imageNames: f.images.length > 0 ? f.images.map(file => file.name) : f.pdf ? [] : [...o.names.imageNames],
+        audioVocalName: f.audioVocal ? f.audioVocal.name : o.names.audioVocalName,
+        audioBackingName: f.audioBacking ? f.audioBacking.name : o.names.audioBackingName,
+    };
+    return { assets, audio, names };
+}
+
+/**
+ * The open project as plain data: what a save is written from. Reading it gives
+ * every tile and step its id first, so an id seen by one save is the id the next
+ * save and every undo snapshot carry.
+ */
+function snapshotOfApp(sources: ProjectSources): AppSnapshot {
+    ensureIds();
+    return {
+        title: appState.songTitle,
+        mode: appState.mode,
+        pages: appState.pages.map(page => ({
+            width: page.width,
+            height: page.height,
+            ...(page.source ? { source: { ...page.source } } : {}),
+            legacySequence: [...page.sequence],
+            tiles: page.symbols.map(s => ({
+                id: s.id,
+                x: s.x,
+                y: s.y,
+                width: s.width,
+                height: s.height,
+                ...(s.customImage ? { picture: getBase64Image(s.customImage) } : {}),
+            })),
+        })),
+        steps: appState.globalSequence.map(s => ({ id: s.id, page: s.page, sym: s.sym, removalLevel: s.removalLevel })),
+        // The actual recording lives on the flat list, the only place timings are
+        // ever written. Each entry says which step and tile it was made from, so a
+        // timing is saved with the step it was recorded for even when the list has
+        // stopped matching the page (see src/project/state.ts).
+        flat: appState.symbols.map(s => ({
+            startTime: s.startTime,
+            endTime: s.endTime,
+            direction: s.direction,
+            ...(s.occurrenceId ? { occurrence: s.occurrenceId } : {}),
+            ...(s.id ? { tile: s.id } : {}),
+        })),
+        round: { start: appState.round.start, end: appState.round.end },
+        settings: {
+            style: appState.styleConfig,
+            grid: appState.gridConfig,
+            scaffold: appState.scaffold,
+            latencyOffset: appState.interaction.latencyOffset,
+            view: appState.currentView,
+        },
+        names: sources.names,
+        ids: { ...appState.ids },
+        assets: sources.assets,
+        audio: sources.audio,
+    };
+}
+
+/** The open project in the canonical model: the one definition of what it is, whatever way it is stored. */
+function modelOfApp(sources: ProjectSources): ProjectModel {
+    return buildModel(draftFromSnapshot(snapshotOfApp(sources))).model;
+}
+
 async function saveProjectJson() {
     if (appState.pages.length === 0) {
         alert("No active project to save.");
         return;
     }
 
-    const savedPages = [];
-    for (let pIndex = 0; pIndex < appState.pages.length; pIndex++) {
-        const page = appState.pages[pIndex];
-        const savedSymbols = [];
-        for (const s of page.symbols) {
-            savedSymbols.push({
-                x: s.x,
-                y: s.y,
-                width: s.width,
-                height: s.height,
-                direction: s.direction || "",
-                startTime: s.startTime || 0,
-                endTime: s.endTime || 0,
-                customImageBase64: s.customImage ? getBase64Image(s.customImage) : ""
-            });
-        }
-        savedPages.push({
-            pageIndex: pIndex,
-            width: page.width,
-            height: page.height,
-            symbols: savedSymbols,
-            sequence: [...page.sequence]
-        });
-    }
-
-    const projectData: ProjectSaveData = {
-        app: "See Song",
-        version: "0.1.0",
-        date: new Date().toISOString(),
-        songTitle: appState.songTitle,
-        mode: appState.mode,
-        sourceFiles: {
-            pdfName: appState.files.pdf ? appState.files.pdf.name : "",
-            imageNames: appState.files.images.map(f => f.name),
-            audioVocalName: appState.files.audioVocal ? appState.files.audioVocal.name : "",
-            audioBackingName: appState.files.audioBacking ? appState.files.audioBacking.name : ""
-        },
-        styleConfig: appState.styleConfig,
-        gridConfig: appState.gridConfig,
-        scaffold: appState.scaffold,
-        latencyOffset: appState.interaction.latencyOffset,
-        currentView: appState.currentView,
-        globalSequence: appState.globalSequence.map(s => ({ page: s.page, sym: s.sym, removalLevel: s.removalLevel })),
-        // The actual recording. Read from the flat list, which is the only place
-        // timings are ever written; the per-page tiles below keep their
-        // startTime/endTime fields for backward compatibility but are always 0.
-        timings: appState.symbols.map(s => ({
-            st: s.startTime || 0,
-            et: s.endTime || 0,
-            dir: s.direction || '',
-        })),
-        round: { start: appState.round.start, end: appState.round.end },
-        pages: savedPages
-    };
-
-    const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' });
+    const file = serialize(modelOfApp(await collectSources()), { date: new Date().toISOString() });
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
     const fileName = `${projectFileBase()}_project.json`;
     saveAs(blob, fileName);
 }
@@ -7953,178 +8269,719 @@ function triggerProjectLoad() {
     }
 }
 
-function handleProjectLoadFile(e: Event) {
+// --- Loading a project ---
+//
+// A load has two steps (src/project/load.ts). PREPARE builds the whole project in
+// memory (backdrops, decoded pictures, the flat list, the audio) and touches
+// nothing that is open. COMMIT swaps it in, in one synchronous step. A file that
+// cannot be loaded therefore changes nothing: not the open project, not its undo
+// history, not its audio.
+
+interface PreparedProject {
+    songTitle: string;
+    mode: string;
+    styleConfig: typeof appState.styleConfig;
+    gridConfig: typeof appState.gridConfig;
+    scaffold: ScaffoldConfig;
+    latencyOffset: number;
+    pages: ProjectPage[];
+    globalSequence: SequenceStep[];
+    round: { start: number; end: number };
+    symbols: SymbolTile[];
+    ids: { tile: number; occurrence: number };
+    view: string;
+    /** What the file says the project was made from. */
+    origin: ProjectOrigin;
+    /** The song the Upload view already holds, decoded; null when there is none. */
+    audio: { file: File; buffer: AudioBuffer | null } | null;
+}
+
+function decodeImage(src: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('the picture could not be read'));
+        img.src = src;
+    });
+}
+
+/**
+ * What stands in for a picture the browser could not read: a plain card the size of
+ * its tile, crossed like an empty picture frame, saying so.
+ */
+function missingPicture(width: number, height: number): Promise<HTMLImageElement> {
+    const w = Math.max(16, Math.round(width)), h = Math.max(16, Math.round(height));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const side = Math.min(w, h);
+        const line = Math.max(2, Math.round(side * 0.025));
+        ctx.fillStyle = '#eef1f6';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#8b97a8';
+        ctx.lineWidth = line;
+        ctx.setLineDash([line * 3, line * 2]);
+        ctx.strokeRect(line / 2, line / 2, w - line, h - line);
+        ctx.setLineDash([]);
+        // The frame, crossed out.
+        const fw = side * 0.42, fh = side * 0.32, fx = (w - fw) / 2, fy = h * 0.16;
+        ctx.strokeRect(fx, fy, fw, fh);
+        ctx.beginPath();
+        ctx.moveTo(fx, fy); ctx.lineTo(fx + fw, fy + fh);
+        ctx.moveTo(fx + fw, fy); ctx.lineTo(fx, fy + fh);
+        ctx.stroke();
+        ctx.fillStyle = '#4a5568';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${Math.max(8, Math.round(side * 0.13))}px sans-serif`;
+        ctx.fillText('Picture', w / 2, h * 0.64, w * 0.9);
+        ctx.fillText('missing', w / 2, h * 0.64 + side * 0.16, w * 0.9);
+    }
+    return decodeImage(canvas.toDataURL());
+}
+
+const seeSongHost: ProjectHost<PreparedProject> = {
+    async prepare(model, loading) {
+        const draft = toDraft(model);
+
+        // Pages: a plain backdrop, so work can continue without the original
+        // board, and each tile's own picture, decoded.
+        const pages: ProjectPage[] = [];
+        for (let pi = 0; pi < draft.pages.length; pi++) {
+            const pageData = draft.pages[pi];
+            const canvas = document.createElement('canvas');
+            canvas.width = pageData.width;
+            canvas.height = pageData.height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.fillStyle = "#f5f5f5";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#ccc";
+                ctx.font = "16px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(`Drop original background PDF or images`, canvas.width / 2, canvas.height / 2 - 20);
+                ctx.fillText(`to recover the background visualization.`, canvas.width / 2, canvas.height / 2);
+            }
+            // A canvas the browser cannot hold (it differs: a phone's is far smaller than a
+            // desktop's) gives nothing to draw, so a project saved elsewhere with a page that
+            // size is refused here with the reason, and nothing is changed.
+            const img = await decodeImage(canvas.toDataURL()).catch(() => {
+                throw new Error(`page ${pi + 1} is ${pageData.width} × ${pageData.height} pixels, which this browser cannot draw`);
+            });
+
+            const symbols: SymbolTile[] = [];
+            for (let si = 0; si < pageData.tiles.length; si++) {
+                const t = pageData.tiles[si];
+                let customImage: HTMLImageElement | null = null;
+                if (t.picture) {
+                    try {
+                        customImage = await decodeImage(t.picture);
+                    } catch {
+                        // The tile keeps its place, its timing and its marks; a placeholder shows where its
+                        // picture was, and the load says so (KD33).
+                        customImage = await missingPicture(t.width, t.height);
+                        loading.report(issueWarning(UNREADABLE_PICTURE, `pages[${pi}].symbols[${si}]`,
+                            `The picture on tile ${si + 1} of page ${pi + 1} could not be read, so a placeholder was put there.`));
+                    }
+                }
+                symbols.push({
+                    ...(t.id ? { id: t.id } : {}),
+                    x: t.x, y: t.y, width: t.width, height: t.height,
+                    direction: "", startTime: 0, endTime: 0,
+                    customImage,
+                });
+            }
+            pages.push({
+                image: img,
+                width: canvas.width,
+                height: canvas.height,
+                ...(pageData.source ? { source: { ...pageData.source } } : {}),
+                symbols,
+                sequence: [...(pageData.legacySequence ?? [])],
+            });
+        }
+
+        // The reading order, and the flat list built from it: one entry per step,
+        // each carrying its own recorded timing. An order nobody set plays every
+        // tile, page by page.
+        const globalSequence: SequenceStep[] = draft.steps.map(st => ({
+            ...(st.id ? { id: st.id } : {}),
+            page: st.page,
+            sym: st.sym,
+            ...(st.removalLevel !== undefined ? { removalLevel: st.removalLevel } : {}),
+        }));
+        const order: SequenceStep[] = globalSequence.length > 0
+            ? globalSequence
+            : pages.flatMap((p, page) => p.symbols.map((_, sym) => ({ page, sym })));
+        const symbols: SymbolTile[] = [];
+        order.forEach((step, i) => {
+            const entry = buildFlatSymbolFor(step, pages);
+            if (!entry) return;
+            entry.globalIndex = symbols.length;
+            const timing = globalSequence.length > 0 ? draft.steps[i].timing : undefined;
+            entry.startTime = timing?.start ?? 0;
+            entry.endTime = timing?.end ?? 0;
+            entry.direction = timing?.direction ?? '';
+            symbols.push(entry);
+        });
+
+        // The song the Upload view already holds goes into the players, as the
+        // normal Create flow does; without it a resumed Sync or Result view
+        // opens with a dead player and no waveform. A song that will not decode
+        // is not fatal: the project still opens.
+        let audio: PreparedProject['audio'] = null;
+        const syncFile = appState.files.audioVocal || appState.files.audioBacking;
+        if (syncFile) {
+            let buffer: AudioBuffer | null = null;
+            try {
+                const ctx = new AudioContext();
+                buffer = await ctx.decodeAudioData(await syncFile.arrayBuffer());
+                ctx.close();
+            } catch (audioErr) {
+                console.warn('Could not wire audio on project load:', audioErr);
+            }
+            audio = { file: syncFile, buffer };
+        }
+
+        return {
+            songTitle: draft.title,
+            mode: draft.mode,
+            styleConfig: draft.settings.style,
+            gridConfig: draft.settings.grid,
+            scaffold: draft.settings.scaffold,
+            latencyOffset: draft.settings.latencyOffset,
+            pages,
+            globalSequence,
+            round: { start: draft.round.start, end: draft.round.end },
+            symbols,
+            ids: { tile: draft.ids!.tile, occurrence: draft.ids!.occurrence },
+            view: draft.settings.view ?? '',
+            origin: {
+                assets: (draft.assets ?? []).map(a => ({ ...a })),
+                audio: { ...(draft.audio ?? {}) },
+                names: { ...draft.names, imageNames: [...draft.names.imageNames] },
+            },
+            audio,
+        };
+    },
+
+    commit(c) {
+        projectGeneration++;
+        appState.songTitle = c.songTitle;
+        if (dom.upload.titleInput) {
+            (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
+        }
+        appState.mode = c.mode;
+        // The file's settings replace the open ones; a setting the file lacks has
+        // already taken its default in the model, not the open project's value.
+        appState.styleConfig = c.styleConfig;
+        appState.gridConfig = c.gridConfig;
+        appState.scaffold = c.scaffold;
+        clearMaskColorCache();       // fresh board: drop stale detected colours
+        scaffoldLastTile = -1;       // the remembered tap belongs to the old project
+        appState.interaction.latencyOffset = c.latencyOffset;
+        if (dom.result.latencySlider) {
+            (dom.result.latencySlider as HTMLInputElement).value = String(c.latencyOffset * 1000);
+        }
+        if (dom.result.latencyVal) {
+            dom.result.latencyVal.textContent = c.latencyOffset.toFixed(2);
+        }
+
+        _thumbCache.clear();
+        appState.pages = c.pages;
+        appState.globalSequence = c.globalSequence;
+        appState.round = c.round;
+        appState.symbols = c.symbols;
+        appState.ids = c.ids;
+        appState.origin = c.origin;
+        // What the last project had selected points at tiles and steps this one may not
+        // have: a tile 9 that is not there makes the next press on the board throw.
+        appState.interaction.selectedIndices.clear();
+        appState.interaction.selectedSyncIndex = -1;
+        updateToolbarUI();
+
+        // Backup backgrounds
+        (window as any)._originalPageBackgrounds = [...appState.pages];
+
+        // Re-save history starting state
+        undoStack.length = 0;
+        redoStack.length = 0;
+        saveHistoryState();
+
+        if (c.audio) {
+            const url = createLocalUrl(c.audio.file);
+            dom.sync.audio.src = url;
+            if (dom.order.audio) dom.order.audio.src = url;
+            if (c.audio.buffer) appState.audioBuffer = c.audio.buffer;
+        }
+
+        // Resume on the stage the project was saved at, so a fully-synced
+        // project reopens at Sync/Result instead of always the first step.
+        // Board mode only has the define stage; older files (no saved stage)
+        // fall back to it too.
+        appState.currentPageIndex = 0;
+        const RESUMABLE = ['define-symbols-view', 'order-view', 'sync-view', 'result-view'];
+        const targetView = (appState.mode !== 'board' && RESUMABLE.includes(c.view))
+            ? c.view
+            : 'define-symbols-view';
+        switchView(targetView);
+    },
+};
+
+/** What a person is told when a file could not be opened: the long-standing sentence, then why. */
+function loadFailureMessage(outcome: Extract<LoadOutcome, { ok: false }>): string {
+    const errors = outcome.issues.filter(i => i.level === 'error');
+    if (errors.some(i => i.code === 'file.wrong-app')) return "Invalid project file. Must be a See Song project.";
+    const why = errors.map(i => i.message).filter(Boolean);
+    return "Failed to parse project file. Make sure it's a valid See Song project JSON."
+        + (why.length > 0 ? `\n\n${why.join('\n')}` : '');
+}
+
+// --- Putting a project's pictures back ---
+//
+// A saved project keeps where its tiles are, not the artwork behind them, so one
+// reopened without its board shows grey pages. The board comes back from files the
+// person offers: held in the Upload view when the project is opened, or dropped on
+// a project view afterwards. src/project/board.ts decides what a file may restore.
+// A file whose contents are the board a project names (by SHA-256) is used at once.
+// A file that only fits a project saved before boards were named by content is
+// offered, and used only if the person says so. Every page is drawn before any is
+// swapped in, so a board that cannot be drawn changes nothing.
+
+const isPdfFile = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+const isImageFile = (f: File) => f.type.startsWith('image/');
+
+/** The board the Upload view holds: its PDF, or its pictures in reading order. */
+function heldBoardFiles(): File[] {
+    const f = appState.files;
+    return f.pdf ? [f.pdf] : [...f.images];
+}
+
+/** Moves on whenever a different project becomes the open one, so work that outlives a project can tell. */
+let projectGeneration = 0;
+/**
+ * Projects begin in the order a person asks for them: a file chosen, Create, a blank
+ * board. A project file is read, checked and built before it opens, which takes longer
+ * for a big one, so a file chosen earlier can be ready after one chosen later has opened,
+ * and it must not then open over it. `projectsBegun` numbers each request and
+ * `latestOpened` is the number of the newest that has taken over: a file numbered below
+ * it is dropped. Create and a blank board take over as they begin.
+ */
+let projectsBegun = 0;
+let latestOpened = 0;
+/**
+ * Moves on whenever page pictures are swapped in. A history snapshot records it:
+ * one taken before holds the grey crops it saw, which Undo must not bring back.
+ */
+let boardRevision = 0;
+
+interface OfferedBoard extends BoardFile {
+    file: File;
+}
+
+/** How big each page of a board file comes out, in pixels, as the app draws it. */
+async function measureBoard(file: File, kind: 'pdf' | 'image'): Promise<BoardSize[]> {
+    if (kind === 'image') {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = await loadBoardImage(file, url);
+            return [{ width: img.naturalWidth, height: img.naturalHeight }];
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    const pdf = await openPdfFile(file);
+    try {
+        const sizes: BoardSize[] = [];
+        for (let n = 1; n <= pdf.pageCount; n++) {
+            const g = await pdf.geometry(n);
+            // The canvas keeps the whole number of pixels pdf.js reports.
+            sizes.push({ width: Math.trunc(g.width * PDF_PAGE_SCALE), height: Math.trunc(g.height * PDF_PAGE_SCALE) });
+        }
+        return sizes;
+    } finally {
+        await pdf.destroy();
+    }
+}
+
+/** A file offered as the board, described for the matcher; null if its contents cannot be read. */
+async function offeredBoard(file: File): Promise<OfferedBoard | null> {
+    const kind = isPdfFile(file) ? 'pdf' : 'image';
+    const asset = await assetOfFile(file, kind);
+    if (!asset) return null;
+    let sizes: Promise<BoardSize[]> | null = null;
+    return {
+        file, kind, asset: asset.id, name: file.name,
+        pages: () => {
+            if (!sizes) sizes = measureBoard(file, kind);
+            return sizes;
+        },
+    };
+}
+
+/** What the matcher needs to know about the open project. */
+function boardNeedsOfApp(): BoardNeeds {
+    const o = appState.origin;
+    const assets: AssetRecord[] = [];
+    for (const page of appState.pages) {
+        const id = page.source?.asset;
+        if (!id || assets.some(r => r.id === id)) continue;
+        // The name the board had when the project was made, else the name it is held under now.
+        const record = o.assets.find(r => r.id === id) ?? assetStore.record(id);
+        if (record) assets.push({ ...record });
+    }
+    return {
+        mode: appState.mode,
+        pages: appState.pages.map(p => ({ width: p.width, height: p.height, ...(p.source ? { source: p.source } : {}) })),
+        assets,
+        names: o.names,
+    };
+}
+
+interface DrawnPage {
+    image: HTMLImageElement;
+    width: number;
+    height: number;
+}
+
+/** Draw the pages a plan names, from the files. Nothing is touched: this only makes pictures. */
+async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[]): Promise<Map<number, DrawnPage>> {
+    const byAsset = new Map(boards.map(b => [b.asset, b] as const));
+    const drawn = new Map<number, DrawnPage>();
+    const readers = new Map<string, PdfReader>();
+    try {
+        for (const step of plan) {
+            const board = byAsset.get(step.asset);
+            if (!board) throw new Error('A board file that was offered is no longer there.');
+            if (board.kind === 'pdf') {
+                let reader = readers.get(board.asset);
+                if (!reader) {
+                    reader = await openPdfFile(board.file);
+                    readers.set(board.asset, reader);
+                }
+                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage));
+            } else {
+                const image = await loadBoardImage(board.file);
+                drawn.set(step.page, { image, width: image.naturalWidth, height: image.naturalHeight });
+            }
+        }
+    } finally {
+        await Promise.all([...readers.values()].map(r => r.destroy().catch(() => undefined)));
+    }
+    return drawn;
+}
+
+/**
+ * The picture a page takes from what was drawn for it: the drawing itself when it
+ * is the page's size; or, when the app has grown the page downward for tiles added
+ * past its end (ensurePageCanvasFits), the drawing at the top of a white page of
+ * the page's size, as it was. Null if it does not fit.
+ */
+async function fitDrawnPage(drawn: DrawnPage, page: ProjectPage): Promise<HTMLImageElement | null> {
+    if (drawn.width === page.width && drawn.height === page.height) return drawn.image;
+    if (!boardFitsPage(drawn, page)) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = page.width;
+    canvas.height = page.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(drawn.image, 0, 0);
+    return decodeImage(canvas.toDataURL());
+}
+
+/**
+ * Redraw the crop each flat tile of a page holds (the picture Order, Sync, the
+ * preview and the exports show) from the page's picture as it is now. A tile with
+ * a picture of its own keeps it.
+ */
+function redrawTileCrops(pageIdx: number) {
+    const page = appState.pages[pageIdx];
+    if (!page) return;
+    for (const s of appState.symbols) {
+        if (s.pageIndex !== pageIdx || s.customImage) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = s.width;
+        canvas.height = s.height;
+        canvas.getContext('2d')?.drawImage(page.image, s.x, s.y, s.width, s.height, 0, 0, s.width, s.height);
+        s.imageSrc = canvas.toDataURL();
+    }
+}
+
+/** Redraw whatever the open stage shows from the app's state. */
+function refreshActiveView() {
+    if (appState.currentView === 'define-symbols-view') {
+        resizeCanvas();
+        drawCanvas();
+        updateToolbarUI();
+    } else if (appState.currentView === 'order-view') {
+        setupOrderView();
+    } else if (appState.currentView === 'sync-view') {
+        setupSyncView();
+    } else if (appState.currentView === 'result-view') {
+        setupResultView();
+    }
+}
+
+/** What putting pictures back did: the pages that took theirs, and those whose page the drawing did not fit. */
+interface BoardRestore {
+    restored: number[];
+    unfit: number[];
+}
+
+/** Why pictures put back for a project that is no longer the open one are not swapped in. */
+const OPENED_MEANWHILE = 'another project was opened while the pictures were being put back';
+
+/** What to tell the person when putting the pictures back failed. Nothing was changed. */
+const couldNotPutBack = (err: unknown) =>
+    `The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`;
+
+/**
+ * What stops pictures being swapped in just now, or null. Swapping them in redraws the stage on show,
+ * which would end a recording that has begun, and change the pictures an export is partway through.
+ */
+function swapBlockedBy(): string | null {
+    if (appState.isRecordingSync) return 'recording started while the pictures were being drawn; finish it and drop the board again';
+    if (renderAbort !== null) return 'an export started while the pictures were being drawn; wait for it to finish and drop the board again';
+    return null;
+}
+
+/**
+ * Draw the planned pages and, once every one is ready, swap them in as one step.
+ * Throws, having changed nothing, if a page cannot be drawn, if the open project is
+ * no longer the one `generation` was read from (the plan was made for that one), or
+ * if a recording or an export has begun meanwhile. Not an edit of the project, so it
+ * takes no undo step.
+ */
+async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[], generation: number): Promise<BoardRestore> {
+    const drawn = await drawBoardPages(plan, boards);
+    const fitted = new Map<number, HTMLImageElement>();
+    const unfit: number[] = [];
+    for (const step of plan) {
+        const page = appState.pages[step.page];
+        const d = drawn.get(step.page);
+        const image = page && d ? await fitDrawnPage(d, page) : null;
+        if (image) fitted.set(step.page, image);
+        else unfit.push(step.page);
+    }
+    if (generation !== projectGeneration) throw new Error(OPENED_MEANWHILE);
+    const blocked = swapBlockedBy();
+    if (blocked) throw new Error(blocked);
+
+    // From here there is nothing to wait for: the swap is one step.
+    const used = new Map(boards.map(b => [b.asset, b] as const));
+    const backgrounds = (window as any)._originalPageBackgrounds;
+    const restored: number[] = [];
+    const names = appState.origin.names;
+    const imageNames = Array.from({ length: appState.pages.length }, (_, i) => names.imageNames[i] ?? '');
+    let pdfName: string | null = null;
+    let usedImages = false;
+    for (const step of plan) {
+        const image = fitted.get(step.page);
+        const page = appState.pages[step.page];
+        if (!image || !page) continue;
+        page.image = image;
+        page.source = { asset: step.asset, page: step.sourcePage };
+        if (backgrounds && backgrounds[step.page]) backgrounds[step.page].image = image;
+        redrawTileCrops(step.page);
+        restored.push(step.page);
+        const board = used.get(step.asset);
+        if (board?.kind === 'pdf') pdfName = board.name;
+        else if (board) { imageNames[step.page] = board.name; usedImages = true; }
+    }
+    if (restored.length > 0) {
+        // The file names the project lists follow what it was last made from.
+        if (pdfName !== null) appState.origin.names = { ...names, pdfName, imageNames: [] };
+        else if (usedImages) appState.origin.names = { ...names, pdfName: '', imageNames };
+        boardRevision++;
+        _thumbCache.clear();
+        _bboxCache.clear();
+        clearMaskColorCache();
+        refreshActiveView();
+    }
+    return { restored, unfit };
+}
+
+/** What offering board files came to. */
+interface BoardOutcome {
+    /** The pages that took their pictures. */
+    restored: number[];
+    /** The files those pictures came from. */
+    names: string[];
+    /** To tell the person: why nothing was restored, or what is still missing. */
+    notes: string[];
+    /** A fit that needs the person's yes: call it to ask. Nothing is applied until they give it. */
+    ask?: () => void;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Offer files as the board of the open project. Never throws; says what happened. */
+async function tryBoard(files: File[]): Promise<BoardOutcome> {
+    // Which project the files were offered for. Everything below takes a moment (the files are read, then
+    // measured, then drawn), and the plan is made for the project open now, so none of it may be applied to another.
+    const generation = projectGeneration;
+    const none = (...notes: string[]): BoardOutcome => ({ restored: [], names: [], notes });
+    const boards = (await Promise.all(files.map(offeredBoard))).filter((b): b is OfferedBoard => b !== null);
+    if (boards.length === 0) {
+        return none(`${nameList(files.map(f => f.name))} could not be read, so no pictures were put back.`);
+    }
+    if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
+    let match: BoardMatch;
+    try {
+        match = await matchBoard(boardNeedsOfApp(), boards);
+    } catch (err) {
+        console.warn('Could not read the board that was offered:', err);
+        return none(`${nameList(boards.map(b => b.name))} could not be read as a board, so no pictures were put back.`);
+    }
+    if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
+    if (match.kind === 'refused') return none(match.reason);
+    if (match.kind === 'provisional') {
+        return { restored: [], names: [], notes: [], ask: () => askAboutBoard(match as Extract<BoardMatch, { kind: 'provisional' }>, boards, generation) };
+    }
+
+    try {
+        const r = await restoreBoardPages(match.pages, boards, generation);
+        const notes: string[] = [];
+        if (match.left.length > 0 || r.unfit.length > 0) {
+            const parts: string[] = [];
+            if (r.restored.length > 0) parts.push(`The pictures came back for ${pageList(r.restored)}.`);
+            if (match.left.length > 0) {
+                parts.push(`${capital(pageList(match.left))} still ${match.left.length === 1 ? 'needs' : 'need'} ${match.missing.length > 0 ? nameList(match.missing) : 'their board'}.`);
+            }
+            if (r.unfit.length > 0) {
+                parts.push(`${capital(pageList(r.unfit))} could not be drawn from the file offered, because ${r.unfit.length === 1 ? 'its' : 'their'} size differs from the project's.`);
+            }
+            notes.push(parts.join(' '));
+        }
+        const used = new Set(r.restored.map(i => appState.pages[i]?.source?.asset));
+        return { restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name), notes };
+    } catch (err) {
+        console.warn('Could not put the pictures back:', err);
+        return none(couldNotPutBack(err));
+    }
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
+/**
+ * A file fits a project saved before boards were named by content: say so, and
+ * use it only if the person agrees. Declining changes nothing.
+ */
+function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boards: readonly OfferedBoard[], generation: number) {
+    const used = escapeHtml(nameList(match.names));
+    const saved = match.saved && !match.sameName ? ` (${escapeHtml(nameList(match.saved.split(', ')))})` : '';
+    // A page the app made taller than its board is the board's page with white below it, so only the widths are the same.
+    const sizes = match.grown.length > 0 ? 'page widths' : 'page sizes';
+    const several = match.names.length > 1;
+    const fit = match.sameName
+        ? `${used} ${several ? 'have' : 'has'} the same name, page count and ${sizes} as the board this project was saved with.`
+        : `${used} ${several ? 'have' : 'has'} the same page count and ${sizes} as the board this project was saved with${saved}, but not the same name${several ? 's' : ''}.`;
+    // Pictures are taken one per page in the order of their names, which is the one thing the person can still check here.
+    const order = several ? ' They would go on the pages in that order, one for each.' : '';
+    const one = match.grown.length === 1;
+    const taller = match.grown.length === 0 ? ''
+        : ` ${capital(pageList(match.grown))} of the project ${one ? 'is' : 'are'} taller than the file's ${one ? 'page' : 'pages'} `
+            + `(the app makes a page taller when tiles are placed below its end), so ${one ? 'its picture' : 'their pictures'} will sit at the top of ${one ? 'a white page' : 'white pages'}.`;
+    showConfirm({
+        title: 'Use this board for the pictures?',
+        message: `${fit}${order}${taller} This project was saved before boards were recognised by what they contain, so I can't be certain it is the same one. `
+            + `If it isn't, the pictures won't match the tiles. Using it also makes the project remember ${several ? 'these files' : 'this file'} as its board when it is saved. `
+            + `Nothing changes unless you choose Use it.`,
+        confirmText: 'Use it',
+        cancelText: 'Not now',
+        danger: false,
+        onConfirm: () => {
+            restoreBoardPages(match.pages, boards, generation).then((r) => {
+                if (r.unfit.length > 0) alert(`${capital(pageList(r.unfit))} could not be drawn from ${nameList(match.names)}, because its size differs from the project's.`);
+            }, (err) => {
+                console.warn('Could not put the pictures back:', err);
+                alert(couldNotPutBack(err));
+            });
+        },
+    });
+}
+
+/** Files dropped on a project view: the board of the open project, offered again. */
+async function handleBoardDrop(dropped: File[]) {
+    if (appState.pages.length === 0) return;
+    if (appState.isRecordingSync) {
+        alert('Finish recording before putting the pictures back.');
+        return;
+    }
+    if (renderAbort !== null) {
+        alert('Wait for the export to finish before putting the pictures back.');
+        return;
+    }
+    const files = dropped.filter(f => isPdfFile(f) || isImageFile(f));
+    if (files.length === 0) {
+        alert("To bring this project's pictures back, drop its original board: the PDF, or the pictures.");
+        return;
+    }
+    // Pictures go in reading order, as the Upload view takes them.
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const outcome = await tryBoard(files);
+    if (outcome.notes.length > 0) alert(outcome.notes.join('\n\n'));
+    outcome.ask?.();
+}
+
+async function handleProjectLoadFile(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-        try {
-            const data = JSON.parse(event.target?.result as string);
-            if (data.app !== "See Song" && data.app !== "Widget Machine") {
-                alert("Invalid project file. Must be a See Song project.");
-                return;
-            }
-
-            // Restore basic metadata
-            appState.songTitle = data.songTitle || "";
-            if (dom.upload.titleInput) {
-                (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
-            }
-            appState.mode = data.mode || "karaoke";
-            // A file saved before presentationMode existed has only sheetMode;
-            // spreading it over the current defaults leaves presentationMode
-            // at its default 'conveyor', which is itself a valid mode and so
-            // would look "already set" to normalizePresentationMode() below.
-            // Detect that case from the raw save data, before the merge hides it.
-            const hadPresentationMode = !!data.styleConfig &&
-                Object.prototype.hasOwnProperty.call(data.styleConfig, 'presentationMode');
-            if (data.styleConfig) appState.styleConfig = { ...appState.styleConfig, ...data.styleConfig };
-            if (data.styleConfig && !hadPresentationMode) {
-                appState.styleConfig.presentationMode = appState.styleConfig.sheetMode ? 'sheet' : 'conveyor';
-            }
-            normalizeRoundConfig(data.styleConfig);
-            normalizePresentationMode();
-            if (data.gridConfig) appState.gridConfig = { ...appState.gridConfig, ...data.gridConfig };
-            // Staged scaffold removal: merge over defaults so pre-feature files
-            // load with it disabled. Fresh board → drop stale detected colours.
-            appState.scaffold = normalizeScaffold(data.scaffold);
-            clearMaskColorCache();
-            scaffoldLastTile = -1;   // the remembered tap belongs to the old project
-            if (data.latencyOffset !== undefined) {
-                appState.interaction.latencyOffset = data.latencyOffset;
-                if (dom.result.latencySlider) {
-                    (dom.result.latencySlider as HTMLInputElement).value = String(data.latencyOffset * 1000);
-                }
-                if (dom.result.latencyVal) {
-                    dom.result.latencyVal.textContent = data.latencyOffset.toFixed(2);
-                }
-            }
-
-            // Reconstruct pages & custom images
-            appState.pages = [];
-            for (const pageData of data.pages) {
-                // Generate simple blank slate canvas so they can continue even without original assets
-                const canvas = document.createElement('canvas');
-                canvas.width = pageData.width || 800;
-                canvas.height = pageData.height || 1100;
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.fillStyle = "#f5f5f5";
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.fillStyle = "#ccc";
-                    ctx.font = "16px sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.fillText(`Drop original background PDF or images`, canvas.width / 2, canvas.height / 2 - 20);
-                    ctx.fillText(`to recover the background visualization.`, canvas.width / 2, canvas.height / 2);
-                }
-
-                const img = new Image();
-                img.src = canvas.toDataURL();
-                await new Promise((resolve) => { img.onload = resolve; });
-
-                const symbols = [];
-                for (const s of pageData.symbols) {
-                    let customImageObj = null;
-                    if (s.customImageBase64) {
-                        customImageObj = new Image();
-                        customImageObj.src = s.customImageBase64;
-                        await new Promise((resolve) => { customImageObj!.onload = resolve; });
-                    }
-                    symbols.push({
-                        x: s.x,
-                        y: s.y,
-                        width: s.width,
-                        height: s.height,
-                        direction: s.direction || "",
-                        startTime: s.startTime || 0,
-                        endTime: s.endTime || 0,
-                        customImage: customImageObj
-                    });
-                }
-
-                appState.pages.push({
-                    image: img,
-                    width: canvas.width,
-                    height: canvas.height,
-                    symbols: symbols,
-                    sequence: pageData.sequence || []
-                });
-            }
-
-            // Cross-page order: use the saved global sequence if present,
-            // otherwise ensureGlobalSequence() migrates the legacy per-page one.
-            _thumbCache.clear();
-            appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];
-            appState.round = (data.round && typeof data.round.start === 'number') ? { start: data.round.start, end: data.round.end } : { start: -1, end: -1 };
-            ensureGlobalSequence();
-
-            // Rebuild Flat List
-            rebuildGlobalSymbolsList();
-
-            // Put the recording back on it. Saved per occurrence and in reading
-            // order, so it lines up 1:1 with the list just rebuilt.
-            if (Array.isArray(data.timings)) {
-                appState.symbols.forEach((sym, i) => {
-                    const t = data.timings[i];
-                    if (!t) return;
-                    sym.startTime = t.st || 0;
-                    sym.endTime = t.et || 0;
-                    if (t.dir) sym.direction = t.dir;
-                });
-            }
-            
-            // Backup backgrounds
-            (window as any)._originalPageBackgrounds = [...appState.pages];
-
-            // Re-save history starting state
-            undoStack.length = 0;
-            redoStack.length = 0;
-            saveHistoryState();
-
-            // Wire the uploaded audio into the players. The normal Create flow
-            // does this, but a project load skips it — so without this, resuming
-            // at Sync/Result would open with a dead player and no waveform. The
-            // user loads the PDF + audio before the project file, so the files
-            // are already in appState.files.
-            const syncFile = appState.files.audioVocal || appState.files.audioBacking;
-            if (syncFile) {
-                try {
-                    const url = createLocalUrl(syncFile);
-                    dom.sync.audio.src = url;
-                    if (dom.order.audio) dom.order.audio.src = url;
-                    const ctx = new AudioContext();
-                    appState.audioBuffer = await ctx.decodeAudioData(await syncFile.arrayBuffer());
-                    ctx.close();
-                } catch (audioErr) {
-                    console.warn('Could not wire audio on project load:', audioErr);
-                }
-            }
-
-            // Resume on the stage the project was saved at, so a fully-synced
-            // project reopens at Sync/Result instead of always the first step.
-            // Board mode only has the define stage; older files (no saved stage)
-            // fall back to it too.
-            appState.currentPageIndex = 0;
-            const RESUMABLE = ['define-symbols-view', 'order-view', 'sync-view', 'result-view'];
-            const targetView = (appState.mode !== 'board' && RESUMABLE.includes(data.currentView))
-                ? data.currentView
-                : 'define-symbols-view';
-            switchView(targetView);
-            
-            alert(`Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`);
-        } catch (err) {
-            console.error("Load project failed:", err);
-            alert("Failed to parse project file. Make sure it's a valid See Song project JSON.");
-        }
+    // Numbered as it is chosen. It takes over at its commit, and not if a project asked for
+    // after it has taken over already (a file that failed to open has taken over nothing).
+    const mine = ++projectsBegun;
+    let dropped = false;
+    const host: ProjectHost<PreparedProject> = {
+        prepare: (model, loading) => seeSongHost.prepare(model, loading),
+        commit(candidate, loading) {
+            if (mine < latestOpened) { dropped = true; return; }
+            latestOpened = mine;
+            seeSongHost.commit(candidate, loading);
+        },
     };
-    reader.readAsText(file);
-}
 
-function rebuildGlobalSymbolsList() {
-    // Delegates to the shared builder, which walks the cross-page sequence
-    // (migrating legacy per-page order in if needed) and preserves timings.
-    buildFlatSymbols();
+    let outcome: LoadOutcome;
+    try {
+        outcome = await loadProject(await file.text(), assetStore, host);
+    } catch (err) {
+        console.error("Load project failed:", err);
+        alert("Failed to parse project file. Make sure it's a valid See Song project JSON.");
+        return;
+    }
+    if (dropped) {
+        console.warn(`${file.name} was not opened: a project chosen after it is already open.`);
+        return;
+    }
+    if (outcome.ok === false) {
+        console.warn("Load project refused:", outcome.stage, outcome.issues.map(i => i.message));
+        alert(loadFailureMessage(outcome));
+        return;
+    }
+
+    // What is held in the Upload view goes to work at once: the board puts the
+    // pictures back, and the song is checked against the one the timings were
+    // recorded against.
+    const held = appState.mode === 'board' ? [] : heldBoardFiles();   // a blank-page project has no board behind it
+    const board = held.length > 0 ? await tryBoard(held) : null;
+    const song = appState.files.audioVocal || appState.files.audioBacking;
+    const songId = song ? (await assetOfFile(song, 'audio'))?.id : null;
+    const songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
+
+    const picturesNote = lostPicturesNote(outcome.issues);
+
+    const everyPage = !!board && appState.pages.length > 0 && board.restored.length === appState.pages.length;
+    const lead = everyPage
+        ? `Project "${appState.songTitle}" loaded successfully! The pictures were restored from ${nameList(board!.names)}.`
+        : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
+    alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
+    board?.ask?.();
 }
 
 function exportProjectManifest() {
@@ -8166,12 +9023,14 @@ function exportProjectManifest() {
 // --- Snapshot Undo/Redo Engine ---
 
 function saveHistoryState() {
+    ensureIds();   // a snapshot is how an id comes back after undo, so it must hold every id
     const pagesData = appState.pages.map(p => {
         return {
             width: p.width,
             height: p.height,
             symbols: p.symbols.map(s => {
                 return {
+                    id: s.id,
                     x: s.x,
                     y: s.y,
                     width: s.width,
@@ -8188,6 +9047,8 @@ function saveHistoryState() {
 
     const symbolsData = appState.symbols.map(s => {
         return {
+            id: s.id,
+            occurrenceId: s.occurrenceId,
             globalIndex: s.globalIndex,
             pageIndex: s.pageIndex,
             imageSrc: s.imageSrc,
@@ -8212,7 +9073,8 @@ function saveHistoryState() {
         styleConfig: appState.styleConfig,
         gridConfig: appState.gridConfig,
         scaffold: appState.scaffold,
-        latencyOffset: appState.interaction.latencyOffset
+        latencyOffset: appState.interaction.latencyOffset,
+        boards: boardRevision
     });
 
     if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== snapshot) {
@@ -8251,7 +9113,18 @@ async function historyRedo() {
     updateUndoRedoUI();
 }
 
-async function applyHistorySnapshot(snapshotStr: string) {
+// Putting a snapshot back waits for the browser to decode each picture, so two presses of Undo
+// or Redo made before the first had finished used to interleave: both emptied and refilled the
+// same pages and song, and the project ended up with both joined (KD61). Each press has already
+// moved the stacks, so the snapshots are put back one after the other, in the order pressed.
+let historyApplying: Promise<void> = Promise.resolve();
+function applyHistorySnapshot(snapshotStr: string): Promise<void> {
+    const run = historyApplying.then(() => applyHistorySnapshotNow(snapshotStr));
+    historyApplying = run.catch(() => undefined);   // one that fails does not stop the ones after it
+    return run;
+}
+
+async function applyHistorySnapshotNow(snapshotStr: string) {
     try {
         const data = JSON.parse(snapshotStr);
         appState.songTitle = data.songTitle || "";
@@ -8276,6 +9149,27 @@ async function applyHistorySnapshot(snapshotStr: string) {
         // Without this, an undo after a normal PDF/image upload wiped the
         // background to a blank "Placeholder" page (a white screen).
         const liveImages = appState.pages.map(p => p.image);
+        // Likewise which board each page came from: not part of what undo edits.
+        const liveSources = appState.pages.map(p => p.source);
+
+        // A snapshot holds a picture twice: on the tile, and on the song's entry made from it.
+        // Each is decoded once and shared, as when the entry was made (buildFlatSymbolFor), so
+        // the two are the same picture again: Finish tells whether the song is current by
+        // comparing them, and a project must not ask about discarding a recording after Undo
+        // for pictures that have not changed.
+        const pictures = new Map<string, Promise<HTMLImageElement | null>>();
+        const pictureFor = (src: string): Promise<HTMLImageElement | null> => {
+            if (!src) return Promise.resolve(null);
+            let picture = pictures.get(src);
+            if (!picture) {
+                picture = decodeImage(src).catch((e) => {
+                    console.warn('Undo/Redo: a picture could not be read and is left out.', e);
+                    return null;
+                });
+                pictures.set(src, picture);
+            }
+            return picture;
+        };
 
         // Apply pages
         appState.pages = [];
@@ -8308,13 +9202,9 @@ async function applyHistorySnapshot(snapshotStr: string) {
 
             const symbols = [];
             for (const s of p.symbols) {
-                let customImageObj = null;
-                if (s.customImageBase64) {
-                    customImageObj = new Image();
-                    customImageObj.src = s.customImageBase64;
-                    await new Promise(r => customImageObj!.onload = r);
-                }
+                const customImageObj = await pictureFor(s.customImageBase64);
                 symbols.push({
+                    ...(s.id ? { id: s.id } : {}),
                     x: s.x,
                     y: s.y,
                     width: s.width,
@@ -8330,6 +9220,7 @@ async function applyHistorySnapshot(snapshotStr: string) {
                 image: img,
                 width: p.width || img.naturalWidth,
                 height: p.height || img.naturalHeight,
+                ...(liveSources[pIdx] ? { source: liveSources[pIdx] } : {}),
                 symbols: symbols,
                 sequence: p.sequence || []
             });
@@ -8338,13 +9229,10 @@ async function applyHistorySnapshot(snapshotStr: string) {
         // Apply flat symbols
         appState.symbols = [];
         for (const s of data.symbols) {
-            let customImageObj = null;
-            if (s.customImageBase64) {
-                customImageObj = new Image();
-                customImageObj.src = s.customImageBase64;
-                await new Promise(r => customImageObj!.onload = r);
-            }
+            const customImageObj = await pictureFor(s.customImageBase64);
             appState.symbols.push({
+                ...(s.id ? { id: s.id } : {}),
+                ...(s.occurrenceId ? { occurrenceId: s.occurrenceId } : {}),
                 globalIndex: s.globalIndex,
                 pageIndex: s.pageIndex,
                 imageSrc: s.imageSrc,
@@ -8361,18 +9249,11 @@ async function applyHistorySnapshot(snapshotStr: string) {
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
 
-        // Refresh currently active view
-        if (appState.currentView === 'define-symbols-view') {
-            resizeCanvas();
-            drawCanvas();
-            updateToolbarUI();
-        } else if (appState.currentView === 'order-view') {
-            setupOrderView();
-        } else if (appState.currentView === 'sync-view') {
-            setupSyncView();
-        } else if (appState.currentView === 'result-view') {
-            setupResultView();
-        }
+        // A snapshot taken before pictures were put back holds the grey crops it
+        // saw; the pages hold the real pictures now, so the crops follow them.
+        if ((data.boards ?? 0) !== boardRevision) appState.pages.forEach((_, i) => redrawTileCrops(i));
+
+        refreshActiveView();
     } catch (e) {
         console.error("Undo/Redo apply state failed:", e);
     }

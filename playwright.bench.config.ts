@@ -4,15 +4,17 @@ import { fileURLToPath } from 'node:url';
 import base, { BASE_URL } from './playwright.config';
 
 /**
- * Benchmarks and frame comparisons (npm run bench, npm run compare-frames). These
- * are not tests of behaviour and are not part of npm test: they reuse the test
- * suite's project builder, browser build and fonts, and write measurements.
+ * Benchmarks, frame comparisons and the compatibility check (npm run bench,
+ * npm run compare-frames, npm run compat-check). These are not tests of behaviour
+ * and are not part of npm test: they reuse the test suite's project builder,
+ * browser build and fonts, and write measurements.
  *
  *   SEESONG_BENCH_URL    the build to measure, already served (scripts/bench.mjs
  *                        serves one build per port). Without it, the test-mode
  *                        build of this tree is built and served, as for npm test.
  *   SEESONG_BENCH_OUT    the JSON file the results go to.
  *   SEESONG_BENCH_LABEL  a label for the build, written into the results.
+ *   SEESONG_COMPAT_REF   (compat-check only) the build's name in test/compat-refs.json.
  *
  * Private runs (SEESONG_PRIVATE=1) write only under test/private/bench/.
  */

@@ -21,7 +21,9 @@
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="See Song — symbol karaoke maker">
     <meta name="twitter:description" content="Turn symbol songboards into audio-synced karaoke videos, right in your browser.">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+    <!-- Tab and home-screen icons: the logo's eyes-and-quavers mark. Vite hashes and serves both. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="./src/assets/brand/favicon-32.png">
+    <link rel="apple-touch-icon" href="./src/assets/brand/apple-touch-icon.png">
     <script>
         /* Apply saved theme before first paint to avoid a flash of the wrong theme. */
         (function () {
@@ -37,6 +39,13 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+
+        /* No pull-to-refresh and no end-of-page bounce, on <html> as well as <body>.
+           The page's scroller takes its value from whichever of the two defines its
+           overflow, and that changes to <html> while an overlay is open (see
+           .overlay-open below), so <body> on its own would stop working exactly when a
+           reload would hurt most. */
+        html { overscroll-behavior-y: none; }
 
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -929,6 +938,19 @@
             from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
+        /* The page behind a full-screen overlay stays still. The overlays are the two
+           video-import pickers, the confirmations, "Analysing video…" and a render's
+           progress screen; src/ui/overlay-lock.ts puts overlay-open on <html> while
+           any of them shows. Without this a swipe on the backdrop, or one that ran past
+           the end of a dialog, scrolled the page underneath, and on a phone a pull-down
+           at the top could reload it and lose the import. */
+        html.overlay-open, html.overlay-open body { overflow: hidden; }
+        .warning-modal-overlay, #video-processing-overlay, #rendering-overlay {
+            overscroll-behavior: contain;
+            touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
+        }
+        /* A dialog still scrolls its own contents, but a drag past either end stops there. */
+        .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
             color: #c5221f;
             margin-top: 0;
@@ -1978,11 +2000,19 @@
            bottom bar (and the Record button) stay pinned.
            ================================================================ */
 
-        /* ---- App bar ---- */
+        /* ---- App bar ----
+           The logo is on its own in the middle at the top. A grid places the bar's three parts by
+           name, so each width only says where the names go:
+             under 900 px     one column: the logo, then the tools, then the five steps;
+             900 to 999 px    the logo above, then the steps and the tools side by side;
+             1000 px and up   one row: the steps, the logo in the middle, the tools. The logo is as
+                              tall as that row, so the bar is no taller than it was. */
         .app-bar {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "logo" "tools" "steps";
+            justify-items: center;
             align-items: center;
-            flex-wrap: wrap;
             gap: 8px 14px;
             background: var(--surface);
             border: 2px solid var(--border);
@@ -1992,48 +2022,51 @@
             margin-bottom: 14px;
         }
         .app-bar .header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            --logo-h: 120px;
+            grid-area: logo;
             margin: 0;
-            text-align: left;
+            text-align: center;
             color: var(--text);
-            flex: 0 0 auto;
         }
+        /* The <h1> is the logo's picture, and the picture's alt text is the app's name for a
+           screen reader at every width. The words are not written out beside it. */
         .app-bar .header h1 {
             margin: 0;
-            font-size: 1.5rem;
-            font-weight: 700;
-            line-height: 1;
-            letter-spacing: 0;
-            color: var(--primary-text);
+            font-size: 1rem;
+            line-height: 0;
             background: none;
             -webkit-text-fill-color: currentColor;
         }
         .app-bar .header p { display: none; }
-        .brand-mark {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            border-radius: 12px;
-            background: var(--tile);
-            color: var(--primary-text);
-            border: 2px solid var(--tile-edge);
-            box-shadow: 2px 3px 0 var(--tile-edge);
+        /* The logo: the eyes-and-quavers mark over "SeeSong", one transparent picture for the light bar
+           and one for the dark and high-contrast bars (the wordmark in the app's own text colours,
+           because the light picture's navy "See" cannot be seen on them). Both carry the name; only
+           the one that is showing is read. */
+        .brand-logo {
+            display: block;
+            width: auto;
+            height: var(--logo-h);
         }
-        .app-bar .progress-stepper { flex: 1 1 auto; }
+        .brand-logo-dark { display: none; }
+        :root.dark-mode .brand-logo-light, body.high-contrast .brand-logo-light { display: none; }
+        :root.dark-mode .brand-logo-dark, body.high-contrast .brand-logo-dark { display: block; }
+        @media (prefers-color-scheme: dark) {
+            :root:not(.light-mode) .brand-logo-light { display: none; }
+            :root:not(.light-mode) .brand-logo-dark { display: block; }
+        }
+        .app-bar .progress-stepper { grid-area: steps; justify-self: stretch; }
         .global-control-bar {
+            grid-area: tools;
+            justify-self: stretch;
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 10px;
             margin: 0;
             padding: 0;
             background: none;
             border: 0;
             box-shadow: none;
-            flex: 0 0 auto;
         }
         .ctl-group { display: flex; align-items: center; gap: 8px; }
         .app-bar .ctl-btn { margin: 0; width: auto; padding: 6px 12px; min-height: 44px; }
@@ -2466,10 +2499,8 @@
            Phones: denser and calmer, with the bottom bar still pinned.
            ================================================================ */
         @media (max-width: 600px) {
-            .app-bar { padding: 8px; gap: 8px; justify-content: space-between; }
-            .app-bar .header h1 { font-size: 1.3rem; }
-            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; }
-            .global-control-bar { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+            .app-bar { padding: 8px; gap: 8px; }
+            .global-control-bar { gap: 6px; flex-wrap: wrap; }
             .ctl-group { gap: 6px; }
             .ctl-divider { display: none; }
 
@@ -2604,7 +2635,6 @@
         .rail-btn.is-active { background: var(--pt-lav); color: var(--pt-ink); border-color: transparent; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
         .rail-btn .rail-ico { display: flex; line-height: 0; font-size: 0; }
 
-        .brand-mark { background: var(--pt-lav); border: 0; box-shadow: var(--pt-shadow); color: var(--pt-ink); }
         .ctl-help { background: var(--pt-quiet); color: var(--pt-ink); }
         body.high-contrast #btn-toggle-high-contrast, body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
 
@@ -2936,15 +2966,33 @@
             .stepper-step > .step-label, .app-bar .ctl-btn > .ctl-label { display: none; }
             .ctl-divider { margin-bottom: 0; }
         }
-        /* Tablet width: the brand shrinks to its mark; below a wide tablet the steps take a row of their own. */
+        /* Below a wide desktop the tools and the steps sit closer, so the one-row bar still fits at 1000 px. */
         @media (max-width: 1099px) {
-            .app-bar .header h1 { display: none; }
-            .app-bar { justify-content: space-between; }
             .ctl-group { gap: 8px; }
             .progress-stepper { gap: 12px; }
         }
-        @media (max-width: 919px) {
-            .app-bar .progress-stepper { order: 3; flex: 1 1 100%; justify-content: center; }
+        /* The bar's three layouts (the grid areas are named where the bar is defined). Under 900 px the
+           logo, tools and steps are a column, the steps' pictures centred across it. */
+        @media (max-width: 899px) {
+            .app-bar .progress-stepper { justify-content: center; }
+        }
+        /* A narrow desktop window: the logo above, then the steps and the tools side by side. */
+        @media (min-width: 900px) and (max-width: 999px) {
+            .app-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "logo logo" "steps tools"; }
+            .app-bar .header { --logo-h: 84px; }
+            .app-bar .progress-stepper { justify-self: start; }
+            .global-control-bar { justify-self: end; }
+        }
+        /* From 1000 px: one row, the logo in the middle. It is the height of the row, so the bar is no
+           taller than it was with the mark, and the window-fit page keeps all its room. The logo is
+           exactly in the middle once the window is about 1134 px wide, which is as much room as twice
+           the tools needs. Under that the middle gives way, by 39 px at the most (at 1000 px), rather
+           than overlapping the steps or the tools. */
+        @media (min-width: 1000px) {
+            .app-bar { grid-template-columns: 1fr auto 1fr; grid-template-areas: "steps logo tools"; }
+            .app-bar .header { --logo-h: 76px; }
+            .app-bar .progress-stepper { justify-self: start; }
+            .global-control-bar { justify-self: end; }
         }
 
         /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
@@ -2952,7 +3000,7 @@
            the screen. */
         @media (max-width: 600px) {
             .progress-stepper { gap: 8px; justify-content: center; }
-            .global-control-bar { flex: 1 1 100%; justify-content: center; gap: 6px 12px; }
+            .global-control-bar { justify-content: center; gap: 6px 12px; }
             .ctl-group { gap: 6px; }
             .stage-bottom { position: static; }
             .stage-bottom .button { --card-w: calc((100vw - 56px) / 3); }
@@ -3029,12 +3077,14 @@
 </svg>
 
 <main class="container">
-    <!-- App bar: the brand, the five steps and the project tools in one slim row,
+    <!-- App bar: the logo in the middle at the top, the five steps and the project tools,
          so the work below gets the window. -->
     <header class="app-bar">
         <div class="header">
-            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M9 18V6.5l10-2V16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.9" fill="currentColor"/><circle cx="16.5" cy="16" r="2.9" fill="currentColor"/></svg></span>
-            <h1>See Song</h1>
+            <h1>
+                <img class="brand-logo brand-logo-light" src="./src/assets/brand/seesong-logo-light.png" alt="See Song" width="320" height="420" decoding="async">
+                <img class="brand-logo brand-logo-dark" src="./src/assets/brand/seesong-logo-dark.png" alt="See Song" width="320" height="420" decoding="async">
+            </h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
 

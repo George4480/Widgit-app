@@ -1,5 +1,7 @@
 # See Song: revised coding plan
 
+> **Delivery sequence.** What is built when, and which items below ship earlier, is decided in [delivery-plan.md](delivery-plan.md). This document stays the specification.
+
 ## Context
 This plan revises the approved coding plan before any feature code is written. The teaching aims stay the same:
 - link sound, picture and word in time, inside the song;
@@ -275,12 +277,12 @@ Thirteen fixtures, one for each loader branch, hand-built from that commit's sav
 | f11-presentation | b9b42ed | `presentationMode`, plus an unknown value that falls back |
 | f12-phrases-inferred | before 57a4e1e | no `canonPhrasesEnabled`; phrases switched on because `canonStarts` is set |
 | f13-current | 5ee6c68 | today's format, with every field set and all settings but two away from their defaults; saved again and checked against its own values |
-| m1-no-pages | – | the load is half-applied (expected-fail: it should leave the open project untouched) |
-| m2-bad-image | – | an undecodable custom picture (expected-fail: it should load with a placeholder, not hang) |
-| m3-bad-steps | – | steps that point at missing tiles (expected-fail: timings should stay with their tiles) |
+| m1-no-pages | – | a file with no pages: refused with its reason, and the open project is left untouched (KD32) |
+| m2-bad-image | – | an undecodable custom picture (loads with a placeholder and says so, rather than hanging; KD33) |
+| m3-bad-steps | – | steps that point at missing tiles: dropped with their own timings, so the timings that remain stay with their tiles (KD34) |
 | m4-wrong-app | – | rejected with the existing message |
 
-One extra test loads a full project and then an older one in the same page. Today the older one inherits the first project's values (expected-fail).
+One extra test loads a full project and then an older one in the same page. The older one takes the documented defaults for what its file leaves out, not the first project's values (KD35).
 
 ### Suites
 - **Characterisation:** the checklist is in `test/README.md`. Each row has an ID (`@C01`–`@C16`), and a script checks that every ID has at least one tagged test.
@@ -753,6 +755,8 @@ Until key words can be marked (Release 2), the key-word headers and rows are lef
 
 ## Release 1a: pictures, motion, safe editing, sheets
 
+> **Delivery note.** Commits 0, 0f, 4 and 4f ship in slice A of [delivery-plan.md](delivery-plan.md) (with KD13 from 7h); commit 1 is split across slices A, B1 and B2; commits 2 to 3f ship in B1; 5 and 5f in B2; 7 to 8f in B3 (KD39 from 7h). Commits 6, 6f and 9 to 12 stay in this release (slice G). Nothing is built twice.
+
 ### Commits
 Each refactor comes first and changes nothing; its fix follows as its own commit (the "f" commits).
 0. **`src/project.ts`.** `serialize(state)` and `migrate(raw)` take over from `saveProjectJson` and `handleProjectLoadFile`, with explicit version steps.
@@ -765,7 +769,7 @@ Each refactor comes first and changes nothing; its fix follows as its own commit
 
    0f. **[fix] Loading.**
    - Missing keys come from the defaults, not the previous project.
-   - A bad file leaves the open project untouched. Validation rejects only what makes today's loader throw or hang: no `pages` array, pages that aren't objects, or the wrong app. Everything that loads today still loads.
+   - A bad file leaves the open project untouched. Validation refuses only what today's loader throws on, hangs on or cannot show: no `pages` array (or an empty one), pages or tiles that aren't objects, the wrong app, and sizes past the documented limits. Every other file that opens today still opens; a value that cannot be used is repaired and reported.
    - Steps that point at missing tiles are dropped together with their timings.
    - A file from before the reading order (252ddca) keeps its unordered pages in the song, in page order, as that version played them (KD53).
 1. **Source registry and bitmap cache,** with unit tests, including the side-effect-free `renderPage` and `renderTile`. Nothing is connected yet.
@@ -979,6 +983,8 @@ None for existing projects. Everything new appears only once marks, new pictures
 | 2.10 | Nothing else changes | as defined in the ground rules; new UI passes the accessibility check | CI |
 
 ## Release 3a: snapshot, timeline and exports (nothing visible changes)
+
+> **Delivery note.** Slice B3 adds an export lock that excludes edits during an export, and recovery from failed exports. The snapshot and the draw-path move stay in this release and isolate exports by construction.
 
 ### Commits
 1. **`createSnapshot`:** the projection and freeze, with unit tests.
