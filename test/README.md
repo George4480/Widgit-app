@@ -540,6 +540,12 @@ loads, and that saving loses nothing.
   (both tests) is covered here. `openSaved` answers that question for the older
   files the other suites open (default: "Not now"). `dropFiles` (`support/app.ts`)
   delivers a file drop as the browser does: dragenter, dragover, drop.
+- **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The
+  four-note warm-up (`examples/four-note-warmup/`) embeds its four cue cards, so
+  it needs no board. It opens with a message that asks for no board and repairs
+  nothing, all four tiles hold their own picture, the video draws four different
+  cards that are not what the same project shows with its pictures taken out, and a
+  save of it carries the pictures and shows the same cards when it is opened.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today

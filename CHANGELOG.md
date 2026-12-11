@@ -170,6 +170,9 @@ app looks or exports changes, and the golden frames are untouched.
   repeats and marks, every step keeps its id, its tile, its mark and its own
   timing; Define-view edits keep ids and timings; a second Fill adds no undo
   step.
+- `reopen.spec.ts` (embedded pictures): the four-note warm-up opens with all four
+  cue cards and no message about a board, draws four different cards (not what the
+  same project shows without its pictures), and a save of it shows the same cards.
 - `test/unit/project-load.test.ts` (63 tests): the loader's stages, failures and
   the refusal of a file at each stage, with the open project left unchanged.
 - `test/unit/layers.test.ts` (8 tests): the layering check finds what it must

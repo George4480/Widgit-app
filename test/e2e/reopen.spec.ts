@@ -17,7 +17,7 @@ import { test, expect } from './support/test';
 import { confirmDialog, dropFiles, hook, openApp, saveProject, undoInfo } from './support/app';
 import { ROOT, assetIdOfFile, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject } from './support/project';
-import { jsonDiff, loadAndWait, loadedMessage, quotedNames, settle } from './migration/helpers';
+import { jsonDiff, loadAndWait, loadedMessage, quotedNames, saveAnyway, settle } from './migration/helpers';
 import { stagesSwitch } from './characterisation/c06-09-helpers';
 import { acceptDialog } from './characterisation/upload-define-helpers';
 import {
@@ -174,6 +174,11 @@ async function frames(page: Page): Promise<string[]> {
         const p = await hook(page, 'getPreview');
         return p.tiles > 0 && p.loadedImages === p.tiles;
     }, { timeout: 30_000 }).toBe(true);
+    return framesDrawn(page);
+}
+
+/** The same digests, for a project with no pictures to wait for. */
+async function framesDrawn(page: Page): Promise<string[]> {
     await page.evaluate(() => (window as any).__seesongTest.imagesReady());
     const timings = await hook(page, 'getTimings');
     const n = timings.length;
@@ -451,5 +456,39 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         expect(said).toEqual({ type: 'alert', message: '"two-page.pdf" has 2 pages; this project has 1. Nothing was changed.' });
         await expect(confirmDialog(page).overlay).toHaveCount(0);
         expect((await hook(page, 'getSources')).pages).toEqual([null]);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// A project that carries its own pictures
+// ---------------------------------------------------------------------------
+
+test.describe('@C12 a project that carries its own pictures needs no board', () => {
+    const warmUp = (): string => fs.readFileSync(path.join(ROOT, 'examples/four-note-warmup/warm-up.json'), 'utf8');
+
+    test('the four-note warm-up reopens with its four cue cards, and saving it again keeps them', async ({ page }) => {
+        const text = warmUp();
+        const messages = await reopen(page, text, 'warm-up.json');
+        expect(messages.join('\n'), 'it says it loaded').toMatch(/loaded successfully!/);
+        expect(messages.join('\n'), 'it asks for no board and repairs nothing').not.toMatch(/picture|board|placeholder|restored/i);
+        expect((await hook(page, 'getPages')).map((p) => p.tiles.map((t) => t.custom))).toEqual([[true, true, true, true]]);
+        expect(await hook(page, 'getTimings')).toHaveLength(8);
+
+        // The video draws the four cards: four different pictures, and none is what a tile with no picture shows.
+        const cards = await framesOnResult(page);
+        expect(new Set(cards).size, 'four steps, four different cards').toBe(4);
+        const bare = JSON.parse(text);
+        for (const p of bare.pages) for (const s of p.symbols) delete s.customImageBase64;
+        await reopen(page, JSON.stringify(bare), 'warm-up-without-pictures.json');
+        await showView(page, 'result-view');
+        const empty = await framesDrawn(page);
+        cards.forEach((card, i) => expect(card, `step ${i + 1} shows its own card, not an empty tile`).not.toBe(empty[i]));
+
+        // Saved again, it still carries them, and the save shows the same cards when it is reopened.
+        await reopen(page, text, 'warm-up.json');
+        const saved = await saveAnyway(page);
+        expect(saved.pages[0].symbols.map((s: { customImageBase64?: string }) => !!s.customImageBase64)).toEqual([true, true, true, true]);
+        await reopen(page, JSON.stringify(saved), 'warm-up-saved.json');
+        expect(await framesOnResult(page)).toEqual(cards);
     });
 });
