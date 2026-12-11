@@ -126,14 +126,14 @@ browser.
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
-| C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
+| C10 | Result view: the six presentation modes, style controls and the drawers they sit in, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
-| C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, and every word is readable in dark mode and high contrast (the whole style panel, its Round and Canon half included, in light mode too) | `characterisation/c17-window-fit.spec.ts` |
+| C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, the settings drawers are rows that can be pressed, and every word is readable in dark mode and high contrast (the whole style panel, its Round and Canon half included, in light mode too, and a phone's shut drawers in all three looks) | `characterisation/c17-window-fit.spec.ts` |
 
 Characterisation tests never assert a defective outcome: a defect is left out of
 them and recorded as an expected failure instead (see "Known defects").

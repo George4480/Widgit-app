@@ -24,6 +24,11 @@
 //    it never scrolls sideways, and the cards, words and role sizes still hold. Each control is scrolled to
 //    before it is looked at, so what is below the fold is checked too.
 // 5. In dark mode and in high contrast, every word is readable against what it sits on (WCAG AA, 4.5:1).
+// 6. Settings drawers. Each group of the Result view's settings is a drawer of its own: a row with the group's picture and
+//    title. A phone opens the panel as a list of shut drawers, so there the nine rows are what the panel has to show: each
+//    is pressed where it stands, at least 44 px tall, with its picture and its title inside it and nothing clipped. The
+//    drawers are then all opened, so the controls inside them are held to the checks above as before. (Rows are not
+//    picture cards: the title beside the picture is the row's own word, so the picture only has to be big enough to see.)
 //
 // Each role names how many tiles it must find, so a renamed class can't make a role match nothing and
 // pass. The project is the synthetic "basic" one, built through the app.
@@ -56,6 +61,7 @@ const PRIMARY: Record<string, string[]> = {
         '#btn-export-manifest', '#reset-button', '#back-to-sync-from-result', '[data-style="exportRes"] button[data-value="720"]',
         '[data-style="displayMode"] button[data-value="0"]'],
     'result (style panel closed)': [],
+    'result (drawers closed)': [],
 };
 
 /**
@@ -81,9 +87,14 @@ const ROLES: Record<string, Role[]> = {
         { name: 'speeds', sel: '#sync-speed-panel .speed-group button', min: 3, picture: 36 }, bottom(3)],
     result: [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1),
         { name: 'presentation styles', sel: '.seg-group.seg-pics button', min: 6, picture: 80 }, bottom(5)],
-    // A phone starts with the style panel closed (the six presentation styles are inside it).
+    // A phone starts with the style panel closed (the six presentation styles are inside it), then opens it as a list of shut
+    // drawers (the six presentation styles are inside the first of them).
     'result (style panel closed)': [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1), bottom(5)],
+    'result (drawers closed)': [STEPS, TOOLS, { name: 'transport', sel: '.stage-transport .button', min: 3, picture: 36 }, rail('result-view', 1), bottom(5)],
 };
+
+/** The states in which the Result settings panel is open, so its nine drawer rows are on show. */
+const DRAWER_ROWS = new Set(['result (drawers closed)', 'result']);
 
 interface Probe {
     pageHeight: number; pageWidth: number; vw: number; vh: number;
@@ -274,7 +285,61 @@ async function problems(page: Page, name: string, flows = false, contrast = fals
     }
     out.push(...[...new Set(p.collisions)].map((c) => `${name}: ${c}`));
     if (contrast) out.push(...await lowContrast(page, name));
+    // Last, because it scrolls the panel and the page to each row, and the checks above read the window as the probe left it.
+    if (DRAWER_ROWS.has(name)) out.push(...await drawerProblems(page, name, flows));
     return out;
+}
+
+/**
+ * The drawer rows of the Result settings, one for each group of settings. Each is pressed where it stands (the panel, and a page
+ * that flows, are scrolled to it first, as a person would), is at least 44 px tall, and keeps its picture and its title inside it,
+ * unclipped. The count is named, so a drawer that goes missing cannot pass.
+ */
+async function drawerProblems(page: Page, name: string, flows: boolean): Promise<string[]> {
+    return page.evaluate(({ name, flows }) => {
+        const out: string[] = [];
+        const rows = [...document.querySelectorAll<HTMLElement>('#visual-settings-details > details.drawer > summary')];
+        if (rows.length !== 9) out.push(`${name}: found ${rows.length} settings drawers, expected 9`);
+        const vw = innerWidth, vh = innerHeight;
+        const r1 = (n: number) => Math.round(n * 10) / 10;
+        // The panel scrolls inside itself on a wide window, and the page scrolls on one that flows: bring the row to the middle of both.
+        const reveal = (el: Element) => {
+            for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+                if (!/auto|scroll/.test(getComputedStyle(a).overflowY) || a.scrollHeight <= a.clientHeight) continue;
+                const ar = a.getBoundingClientRect(), er = el.getBoundingClientRect();
+                a.scrollTop += (er.top + er.bottom) / 2 - (ar.top + ar.bottom) / 2;
+            }
+            if (flows) {
+                const r = el.getBoundingClientRect();
+                scrollTo(scrollX, Math.max(0, scrollY + (r.top + r.bottom) / 2 - vh / 2));
+            }
+        };
+        for (const row of rows) {
+            const id = row.parentElement?.id || 'a drawer';
+            reveal(row);
+            const b = row.getBoundingClientRect();
+            if (!(b.width > 0 && b.height > 0)) { out.push(`${name}: the row of ${id} is not shown`); continue; }
+            if (b.height < 44) out.push(`${name}: the row of ${id} is ${r1(b.height)} px tall, too short to press (at least 44)`);
+            const hit = document.elementFromPoint(Math.min(Math.max((b.left + b.right) / 2, 0), vw - 1), Math.min(Math.max((b.top + b.bottom) / 2, 0), vh - 1));
+            if (!(hit && (hit === row || row.contains(hit)))) out.push(`${name}: the row of ${id} is clipped or covered`);
+            const inside = (r: DOMRect) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+            const pic = row.querySelector('svg.pi');
+            if (!pic) out.push(`${name}: the row of ${id} has no picture`);
+            else {
+                const p = pic.getBoundingClientRect();
+                if (Math.max(p.width, p.height) < 28) out.push(`${name}: the picture of ${id} is ${r1(Math.max(p.width, p.height))} px, too small to see (at least 28)`);
+                if (!inside(p)) out.push(`${name}: the picture of ${id} is not inside its row`);
+            }
+            const title = row.querySelector<HTMLElement>(':scope > h4');
+            if (!title) out.push(`${name}: the row of ${id} has no title`);
+            else {
+                if (title.scrollWidth > title.clientWidth + 1) out.push(`${name}: the title of ${id} is clipped (${title.scrollWidth} px of text in ${title.clientWidth} px)`);
+                if (!inside(title.getBoundingClientRect())) out.push(`${name}: the title of ${id} is not inside its row`);
+            }
+            if (row.scrollWidth > row.clientWidth + 1) out.push(`${name}: the row of ${id} overflows sideways`);
+        }
+        return out;
+    }, { name, flows });
 }
 
 /**
@@ -379,6 +444,11 @@ async function walk(page: Page, width: number, height: number, flows: boolean, t
             found.push(...await problems(page, 'result (style panel closed)', flows, !!theme));
             await page.locator('#btn-toggle-settings').click();
             await page.waitForTimeout(250);
+            // A phone opens the panel as a list of shut drawers: the nine rows are all it has to show, and each must be a row to press.
+            found.push(...await problems(page, 'result (drawers closed)', flows, !!theme));
+            // Then every drawer is opened, so the controls inside them are held to the same checks as on a wide window, where they start open.
+            await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('#visual-settings-details > details.drawer').forEach((d) => { d.open = true; }));
+            await page.waitForTimeout(250);
         }
         found.push(...await problems(page, name, flows, !!theme));
     }
@@ -440,6 +510,36 @@ test('@C17 style panel: with the whole panel in view, every word in it is readab
         await page.locator('#style-round-enabled').check();
         found.push(...await lowContrast(page, `style panel (${want}, round on)`));
         await page.locator('#style-round-enabled').uncheck();
+    }
+    expect(found).toEqual([]);
+});
+
+// A phone opens the panel as a list of shut rows. The 390 x 800 walk reads them in light mode only (and only the part of the
+// list on screen), but dark mode and high contrast give the rows, their notes and their "On" marks colours of their own, so
+// each look is read here, in a window tall enough for the whole list, with two switches on so that two marks are showing.
+test('@C17 settings drawers on a phone: every word on the shut rows, "On" marks included, is readable in light, dark and high contrast', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 1800 });
+    await buildProject(page, 'basic'); // ends in the Result view, where a phone starts with the style panel shut
+    await page.locator('#btn-toggle-settings').click();
+    const rows = page.locator('#visual-settings-details > details.drawer > summary');
+    await expect(rows).toHaveCount(9);
+    for (const [drawer, control] of [['drawer-scaffold', '#scaffold-result-enabled'], ['drawer-round', '#style-round-enabled']]) {
+        await page.locator(`#${drawer} > summary`).click();
+        await page.locator(control).check();
+        await page.locator(`#${drawer} > summary`).click(); // shut again: the mark is all that is left of the switch
+    }
+    // Read what is there to read: all nine rows shut, wholly on screen, and two marks showing.
+    expect(await page.locator('#visual-settings-details > details.drawer').evaluateAll((els) => els.map((e) => (e as HTMLDetailsElement).open))).toEqual(Array(9).fill(false));
+    expect(await rows.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.height >= 44; }))).toEqual(Array(9).fill(true));
+    await expect(page.locator('#visual-settings-details .drawer-state:visible')).toHaveText(['On', 'On']);
+    const found: string[] = [];
+    for (const want of ['light', 'dark', 'high contrast'] as const) {
+        const now = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark-mode'), contrast: document.body.classList.contains('high-contrast') }));
+        if (now.contrast !== (want === 'high contrast')) await page.locator('#btn-toggle-high-contrast').click();
+        if (now.dark !== (want === 'dark')) await page.locator('#btn-toggle-theme').click();
+        await page.waitForTimeout(250);
+        found.push(...await lowContrast(page, `drawer rows on a phone (${want})`));
     }
     expect(found).toEqual([]);
 });
