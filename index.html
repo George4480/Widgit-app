@@ -40,6 +40,13 @@
             100% { transform: rotate(360deg); }
         }
 
+        /* No pull-to-refresh and no end-of-page bounce, on <html> as well as <body>.
+           The page's scroller takes its value from whichever of the two defines its
+           overflow, and that changes to <html> while an overlay is open (see
+           .overlay-open below), so <body> on its own would stop working exactly when a
+           reload would hurt most. */
+        html { overscroll-behavior-y: none; }
+
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: #f9f9f9;
@@ -931,6 +938,19 @@
             from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
+        /* The page behind a full-screen overlay stays still. The overlays are the two
+           video-import pickers, the confirmations, "Analysing video…" and a render's
+           progress screen; src/ui/overlay-lock.ts puts overlay-open on <html> while
+           any of them shows. Without this a swipe on the backdrop, or one that ran past
+           the end of a dialog, scrolled the page underneath, and on a phone a pull-down
+           at the top could reload it and lose the import. */
+        html.overlay-open, html.overlay-open body { overflow: hidden; }
+        .warning-modal-overlay, #video-processing-overlay, #rendering-overlay {
+            overscroll-behavior: contain;
+            touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
+        }
+        /* A dialog still scrolls its own contents, but a drag past either end stops there. */
+        .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
             color: #c5221f;
             margin-top: 0;

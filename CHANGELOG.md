@@ -4,6 +4,70 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Overlays hold the page still
+
+On a phone the app is one long page, and the full-screen layers that cover it (the
+video import's "Analysing video…" screen and its two pickers, a render's progress
+screen, and the app's own confirmations) let a swipe through to the page
+underneath. The page scrolled behind them, and a pull-down at the top of the page
+could reload it, which loses an import in progress. They now hold the page still.
+Nothing about how they look, what they say or how a project is saved changes.
+
+### Intentional changes
+
+- **While any full-screen layer is showing, the page behind it does not scroll.**
+  A wheel, a finger or the keys (Page Down, End) leave it where it is, and it is
+  where it was when the layer closes. A dialog still scrolls its own contents, and
+  a drag that runs on past either end of a dialog stops there instead of carrying
+  on into the page.
+- **A drag that starts on a backdrop, "Analysing video…" or the render screen is
+  cancelled,** so the browser has nothing to turn into a scroll or a pull-to-refresh
+  there. A drag inside a dialog is left alone.
+- **Pull-to-refresh is switched off on `<html>` as well as `<body>`.** The page's
+  scroller takes its value from whichever of the two defines its overflow, and that
+  is `<html>` while a layer is up, so `<body>` on its own stopped counting at the
+  moment it mattered.
+- **On a desktop window short enough for the page to have a scrollbar** (under
+  900 × 540, where the page is not fitted to the window), the scrollbar goes while
+  a layer is up, so the page under the dim backdrop is as wide as the window.
+
+### Not changed
+
+- The layers' size, look, wording and focus handling, and the layout of every view.
+- Pinch zoom in a dialog, and the page's behaviour when no layer is showing.
+- **Not exercised here:** a real phone's pull-to-refresh (headless Chromium has
+  none to watch) and Safari (WebKit is not installed here). What is checked is the
+  cause of both: that a wheel, a finger sent as touch events and the keys cannot
+  move the page, that the page's switch is on `<html>`, and that the layers carry
+  the containment the browsers act on.
+
+### New tests
+
+- `@C03`, `@C11` and `@C14` (`characterisation/overlay-lock.spec.ts`), six cases on
+  a 390 × 800 window with a finger. The page is first put 300 px down, so a move in
+  either direction would show; each case ends by letting the layer go and showing
+  that the same moves scroll the page again.
+  - A real import of the app's own video: held while "Analysing video…" is up, held
+    through the hand-over to the picker, a finger inside the picker scrolls the
+    picker and not the page, a drag past its end or down from its top leaves the
+    page alone, and the page is free once the picker is cancelled.
+  - The full-board picker and "Analysing video…": held, and the page keeps its
+    place when each closes.
+  - The page's switch is on `<html>` and `<body>`, and each layer and dialog
+    carries its containment, also while one is open.
+  - A drag that starts on a backdrop is cancelled; one inside a dialog, or with
+    nothing open, is not.
+  - A render in progress holds the page, and Cancel lets it go.
+  - A confirmation (Start over) holds the page, and Cancel lets it go.
+  - Each was checked by breaking what it guards: the original app code fails all
+    six; with the class kept but the overflow rule removed the four moving cases
+    fail with the page 400 px down the page; and removing the `<html>` switch, the
+    touch cancel or the layers' containment each fail only their own case.
+
+### Tests whose expectations changed
+
+None.
+
 ## Unreleased — Reopening projects: one model, one loader
 
 Saving and opening go through a versioned project model (`src/project/`) instead
