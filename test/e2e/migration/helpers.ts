@@ -11,8 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Page } from '@playwright/test';
 import { expect } from '../support/test';
-import { captureDownload, hook, loadProject } from '../support/app';
+import { captureDownload, hook, loadProject, openApp } from '../support/app';
 import { ROOT, defineCanvasReady } from '../support/fixtures';
+import { differences, FORMAT_VERSION, upgrade, VOLATILE } from '../../../src/project';
 
 export const HISTORICAL_DIR = path.join(ROOT, 'test/fixtures/historical');
 export const EXPECTED_DIR = path.join(HISTORICAL_DIR, 'expected');
@@ -64,8 +65,21 @@ export async function readState(page: Page, names: readonly Accessor[] = ACCESSO
  * the load has finished (or failed).
  */
 const LOAD_ENDED = /loaded successfully!|^Failed to parse project file|^Invalid project file/;
-export const loadedMessage = (title: string) =>
-    `Project "${title}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
+/**
+ * The message a successful load ends with. With `restoredFrom` (the names of the
+ * board files, as quotedNames writes them) the board was held and every page took
+ * its picture from it, so the message says so instead of asking for the files.
+ */
+export const loadedMessage = (title: string, restoredFrom?: string) => restoredFrom === undefined
+    ? `Project "${title}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`
+    : `Project "${title}" loaded successfully! The pictures were restored from ${restoredFrom}.`;
+
+/** File names as the app's messages list them: "a", "a and b", "a, b and c"; more than three, three and a count. */
+export function quotedNames(names: string[]): string {
+    const q = names.map((n) => `"${n}"`);
+    if (q.length > 3) return `${q.slice(0, 3).join(', ')} and ${q.length - 3} more`;
+    return q.length <= 1 ? q.join('') : `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}`;
+}
 
 /**
  * Load a project file with the Load button's file input and wait, at most
@@ -202,3 +216,40 @@ export function jsonDiff(
  * compares exactly.
  */
 export const timingTolerance = (p: string) => (/^timings\[\d+\]\.(st|et)$|^getTimings\[\d+\]\.(start|end)$/.test(p) ? 2e-6 : 0);
+
+/**
+ * The canonical round trip, in the app. What the app saves after opening `text` is
+ * the project the file says it is, and opening that save and saving again changes
+ * nothing. "The same" is `canonical` (src/project/canonical.ts): only the volatile
+ * fields (the date, the names files had) are left out.
+ *
+ * What the file says is the file itself when it is already in the current format
+ * (so nothing the app's own writer does can hide a difference), and otherwise
+ * src/project's `upgrade`, the loader's own reading of it run on its own. The
+ * committed 0.1.0 files are also held to what they were written as by the unit
+ * tests (test/unit/project-model.test.ts).
+ *
+ * `ignore` names paths (dotted, `*` for any key, an array position written as its
+ * number) where the app settles a value itself when it opens the file, so the save
+ * says something else than the file did. Each is explained in the expected file's
+ * `roundTrip`. Keep it to those: anything else the app changes is a difference.
+ */
+export async function expectRoundTrip(page: Page, text: string, opts: { label: string; ignore?: string[] }): Promise<void> {
+    const { label } = opts;
+    const volatile = [...VOLATILE, ...(opts.ignore ?? [])];
+    const file = JSON.parse(text);
+    const expected = file.version === FORMAT_VERSION ? file : upgrade(file, { date: '2026-01-01T00:00:00.000Z' });
+    expect(expected, `${label} is a project`).not.toBeNull();
+
+    await openApp(page);
+    await loadAndWait(page, text, { name: `${label.replace(/\W+/g, '-')}.json` });
+    await settle(page);
+    const once = await saveAnyway(page);
+    expect(differences(once, expected, volatile), `${label}: what the app saves after opening it, against what the file says`).toEqual([]);
+
+    await openApp(page);
+    await loadAndWait(page, JSON.stringify(once), { name: `${label.replace(/\W+/g, '-')}-saved.json` });
+    await settle(page);
+    const twice = await saveAnyway(page);
+    expect(differences(twice, once, volatile), `${label}: opening that save and saving again`).toEqual([]);
+}

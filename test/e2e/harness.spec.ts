@@ -6,9 +6,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
 import { boardFiles, cellCounts, fixtureFile, manifest, ROOT } from './support/fixtures';
 import { compareGolden } from './support/golden';
+import { b64, openHarness } from './support/harness';
 import { expect, test } from './support/test';
 
 const RECORD = process.env.SEESONG_RECORD === '1';
@@ -25,13 +25,6 @@ function matchRecorded(file: string, actual: unknown): void {
     expect(fs.existsSync(p), `${file} is recorded (run with SEESONG_RECORD=1 once)`).toBe(true);
     expect(actual).toEqual(JSON.parse(fs.readFileSync(p, 'utf8')));
 }
-
-async function openHarness(page: Page): Promise<void> {
-    await page.goto('/test/harness/index.html');
-    await page.waitForFunction(() => document.body.dataset.ready === '1');
-}
-
-const b64 = (file: string) => fs.readFileSync(file).toString('base64');
 
 /** The sensitivity slider's two ends (150, 254), the app's default (245), and 200. */
 const THRESHOLDS = [150, 200, 245, 254];

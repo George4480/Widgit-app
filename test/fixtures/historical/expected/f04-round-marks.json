@@ -1,5 +1,6 @@
 {
   "_fixture": "88050ce (\"See Song\", after e65b008 and 92b8d9e): round {start, end}, round count-in fields.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f04"},
   "getOrder": {
     "steps": [
@@ -52,10 +53,10 @@
   },
   "getRound": {"start":1,"end":4,"enabled":true,"voices":2,"gap":3,"countdown":false,"countInBeats":3},
   "getCanon": {
-    "_note": "Recorded as it is: the file has no canonEntries, so the merge keeps the open page's value. The documented default is [2, 4, 6], but init() normalises it against an empty tile list to [1, 1, 1] (normalizeCanonEntries via syncStyleControls), and that is what loads.",
+    "_note": "The file has no canonEntries, so the documented default [2, 4, 6] applies. Before the project loader, the open page's value was kept instead, and on a new page that was [1, 1, 1] (init() clamps the defaults against an empty tile list). The Result view clamps the entries to the tiles again when it opens.",
     "enabled": false,
     "voices": 2,
-    "entries": [1,1,1],
+    "entries": [2,4,6],
     "phrasesEnabled": false,
     "starts": [0,0,0],
     "ends": [-1,-1,-1],

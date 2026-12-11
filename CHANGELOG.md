@@ -4,6 +4,365 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Reopening projects: one model, one loader
+
+Saving and opening go through a versioned project model (`src/project/`) instead
+of code that reads and writes the page's own variables. This is the first part of
+making reopened work trustworthy: the file is checked and rebuilt in memory first,
+and only a complete, valid project replaces the open one. Nothing about how the
+app looks or exports changes, and the golden frames are untouched.
+
+### Intentional changes
+
+- **Format 0.2.0.** Every tile, every step of the song and every recorded timing
+  carries a stable id, and the file records the next id to hand out, so a timing
+  or a teaching mark stays with its own step through editing, repeating,
+  reordering, saving and opening. Every field the 0.1.0 format has is still
+  written, with the new ones added, so that an older build can still open a 0.2.0
+  file; a 0.2.0 build opens every 0.1.0 file. The committed formats are in
+  `test/fixtures/formats/`. Ids are assigned when a project is built and again, in
+  reading order, when an old file lacks them.
+- **A project says what it was made from, by content.** Each page names the board
+  it was cut from (`source`: the SHA-256 of the board's bytes and the page number
+  in it), the file lists every board and song with its size and the name it came
+  with (`assets`), and names the two songs (`audio`). A file name is only a hint
+  for people: the same bytes under another name are the same board, and one
+  changed byte is a different one. A project opened from a file keeps all of this
+  when it is saved again, even if the board and songs are not held; a song the
+  project already names stays named when a different one is held at the time (it
+  is what the timings were recorded against), and a project saved before 0.2.0
+  names its songs at its first save.
+- **Saving again no longer loses the file names.** A project opened without its
+  board and songs used to write empty `sourceFiles` when it was saved again; it
+  now writes the names the file it came from listed.
+- **Loading is all or nothing (KD32).** The file is read, checked, migrated and its
+  pictures decoded before anything in the open project is touched; if any step
+  fails the title, style, stages, latency, pages, song, undo history and audio are
+  exactly as they were. A file with no pages used to change the title, style and
+  stages first and then fail.
+- **A refused file says why.** The two messages are unchanged in their first line
+  (`Failed to parse project file. Make sure it's a valid See Song project JSON.`,
+  and `Invalid project file. Must be a See Song project.` for a file made by
+  another app); the first now continues with a line naming the first problem, for
+  example `The file is not valid JSON, so it is not a project file (it may be cut
+  short or damaged).`
+- **Missing keys take the documented default (KD35).** A file that lacks a key
+  used to keep the open project's value for it. It now gets the documented
+  default. The one difference the historical fixtures show is the canon entries:
+  `[2, 4, 6]` is the default, but a new page holds `[1, 1, 1]` until its tiles are
+  counted, and the old loader kept that. The Result view clamps the entries to the
+  tiles again when it opens.
+- **Steps that point at missing tiles are dropped with their own timings
+  (KD34)**, so the timings of the steps that remain stay with them (they used to
+  shift onto other tiles). **A file that orders some pages and not others keeps
+  the unordered pages (KD53)**; their tiles were left out of the song while the
+  load reported success.
+- **A custom picture that cannot be decoded (KD33)** no longer hangs the load, and
+  no longer refuses the whole file. The project opens with that tile in its place,
+  with its timing and marks, and a placeholder where its picture was (a plain card
+  with a crossed picture frame that reads "Picture missing"). The message after the
+  load says which tile and what to do: `The picture on tile 2 of page 1 could not
+  be read, so a placeholder was put there. To put the picture back, select the
+  tile in the Define view and use "Add your own image as a tile".` Several tiles
+  are named (three, then a count). The placeholder is a custom picture like any
+  other: it is saved, so opening that save says nothing, and a board dropped in
+  later leaves it alone. A picture the file does not hold as an embedded image (a
+  web address, say) is still left out as before, the tile showing its crop of the
+  board, and the repair is in the load's issues (no message names it yet); only an
+  image that is present but will not decode gets a placeholder and a message. A
+  load reports repairs like this through
+  `LoadContext.report`, and they come back with the file's own warnings in the
+  outcome (`lostPicturesNote` writes the sentence); a load that fails reports none.
+- **A reopened project gets its pictures back (KD36).** A saved project keeps
+  where its tiles are, not the artwork behind them, so a project reopened without
+  its board showed grey pages, even with the board chosen first, and the message
+  that asked for the board to be dropped in did nothing. Now:
+  - a board that is the one the project names (its SHA-256, so any file name) is
+    used at once, whether it was chosen in the Upload view before the file was
+    opened or is dropped on any stage afterwards; when every page took its picture
+    the load message says `The pictures were restored from "<file>".` instead of
+    asking for the files;
+  - a project saved before 0.2.0 names no board by content, so a file that only
+    fits it (same page count and page sizes; the name is a hint) is offered with
+    `Use this board for the pictures?` and used only if you choose `Use it`;
+    `Not now` leaves the project exactly as it opened. The question says that
+    using it also makes the project remember the file as its board when it is
+    saved, and, for several pictures, that they go on the pages in the order
+    shown. A page the app had made taller (tiles placed below its end) is still
+    its board's page: the file is offered when its pages are the same width and
+    no taller than the project's, and at least half as tall (a size is all that
+    can be checked, so a file much shorter than the page is not taken for its
+    board), and the question names the pages that are taller;
+  - a board that is not the one named (another file, or one with the same name and
+    other contents) is refused with the reason, and nothing changes; some pages
+    of an image board come back when only some pictures are offered, and the
+    message says which page still needs which file;
+  - every page is drawn before any is swapped in, so a board that cannot be drawn
+    changes nothing; a page the app had grown downward (tiles added past its end)
+    takes its picture at the top of a white page of its size. A page the browser
+    cannot draw (a canvas too big to encode used to leave the app waiting for ever)
+    now stops the putting-back with `The pictures could not be put back (a page of
+    the board could not be drawn; it may be too large for this browser). Nothing
+    was changed.`; making a project from such a PDF says so too;
+  - pictures are put on the project they were matched for and no other: if another
+    project is opened while a board is being read, measured or drawn, nothing is
+    changed and the message says so (before this the pictures could be put on the
+    project opened meanwhile, and the project then named a board it was not made
+    from);
+  - pictures are not swapped in while a recording or an export is under way, since
+    the swap redraws the stage (it ended a recording that had begun and changed
+    the pictures partway through a video): a board dropped during an export is
+    refused at once, and one whose drawing finished after a recording or an export
+    began is refused with the reason, nothing changed;
+  - putting pictures back is not an edit: it takes no undo step, and an Undo to a
+    state from before no longer brings the grey tile pictures back.
+- **Play is not offered when there is no song (KD37).** A project opened without
+  its song had a Play button that said the preview was playing while nothing
+  moved, and Pause then threw an uncaught `AbortError`. With no song the Play
+  button is disabled (its tooltip says why), and if the browser cannot play the
+  song the preview is stopped rather than left saying it is playing. Pause never
+  throws.
+- **A song that is not the one the project was timed against is said, not
+  refused.** Opening a project with another recording held now adds a line
+  saying so (`The song loaded now is not the recording this project was timed
+  against ("…"), so its cues may not line up with it.`); the same recording under
+  another name raises nothing. This is deliberately a note rather than a refusal:
+  a re-encoded copy of the same song is a normal thing to hold.
+- **The Define view keeps timings with the steps that remain (KD56).** Deleting a
+  tile, clearing a page or detecting it again edited the page's tiles before the
+  song's steps were updated, so the update was skipped and the song's tile list
+  was left as it was; the steps that remained were then paired with other steps'
+  recorded times. This was found by the new id tests, not by Release 0's list. The
+  steps are now updated first. Detecting a page again also keeps the id of a tile
+  found again in the same place and size, so a second Fill adds no undo step.
+  The independent review found two ways the same slide could still happen, and
+  both are closed: a tile nudged by a pixel or two (a click that moved a little)
+  made the list stop matching the page, so the next delete skipped the update the
+  same way; and a song with no order drawn paired its saved times with its tiles
+  by position, so deleting a tile or clearing a page moved every later time onto
+  the wrong tile. Each recorded time is now saved with the id of the step (or,
+  with no order, the tile) it was recorded for, and a file is read by those ids;
+  a file with no such ids (any file saved before this) is read by position, as
+  before. The Order edits (remove, repeat, reorder) keep updating the list after a
+  tile was nudged as they do without it.
+- **Opening a project replaces what the last one had selected (KD57).** The tiles
+  selected in the Define view (and the step selected in Sync) stayed selected when
+  another project opened, so a selected tile the new project does not have made the
+  next press on the board throw. They are cleared as the project opens, and the
+  Delete button's count with them.
+- **A page that cannot be drawn no longer hangs the load (KD58).** A page less than
+  one pixel across has no canvas, and a page larger than the browser's canvas limit
+  (about 16384 pixels a side on a desktop, much less on a phone) gives an image that
+  never loads; the load waited for it for ever, with no message. A side under one
+  pixel now takes the usual size for that side, like a missing one, and the repair
+  is in the load's issues. A page the browser cannot draw is refused at the build
+  stage with its reason (`The project could not be built from the file: page 1 is
+  32767 × 32767 pixels, which this browser cannot draw`), and the open project,
+  its undo history and its song are exactly as they were.
+- **Files open in the order they were chosen (KD59).** A project file is read,
+  checked and built before it opens. A big file chosen first could finish after a
+  smaller one chosen second, and open over it; the same happened to a project made
+  with Create while the file was still being read. A file now opens only if no
+  project asked for after it has opened (a file that failed to open has taken
+  nothing over, so an earlier file still opens). A file dropped this way says so in
+  the browser's console and does not alert.
+- **A picture in a project has no size limit of its own.** The loader's first
+  version left out any embedded picture over 48 million characters, which Save can
+  write (a photo from a phone is a PNG of tens of megabytes when it is saved) and
+  which the Release 0 build read. The limit is gone: the file's own size bounds
+  what pictures can add, as it did.
+- **What a file may hold, and what is refused.** A file is refused, with its
+  reason, if it is not an object, has no pages (a missing or an empty list), has a
+  page with no list of tiles or a tile that is not an object, or is past a limit:
+  1,000 pages, 5,000 tiles on a page, 20,000 tiles, 50,000 steps or recorded times
+  (`src/project/limits.ts`; the largest reference project has three pages and sixty
+  steps). The Release 0 build had no limits, and opened a file with an empty list
+  of pages, which left nothing to show. A page side it cannot use is not refused:
+  the page takes the usual size and the repair is in the load's issues. Every
+  other file that opened before opens now.
+- **A file dropped away from a drop zone no longer leaves the app (KD60).** The
+  browser opens a file dropped on a page that does not cancel the drag, in place of
+  the page: dropped on the app bar, on the Upload view away from its drop zone or on
+  the page itself, a file took the teacher out of See Song and the open project with
+  it. A drag that carries files is now refused everywhere that does not take it (the
+  cursor shows "not allowed" and the drop does nothing), except over a file input,
+  which still takes a file dropped on it. A drag with no file in it (a step dragged
+  in the Order strip, selected text) is left alone, and the places that take a drop
+  are unchanged.
+- **Two presses of Undo or Redo no longer join two projects (KD61).** Putting a
+  snapshot back waits for the browser to decode the tiles' pictures, and a second
+  press made before the first had finished emptied and refilled the same lists as it
+  did: with pictures on tiles the song ended up twice as long, with twice the recorded
+  times. The snapshots are put back one after the other, in the order pressed. A
+  picture in a snapshot that the browser cannot read is now left out, with a line in
+  the console, where it used to stop Undo for good.
+- **Finish after Undo asks nothing when nothing was changed (KD13).** Undo put each
+  picture back twice, as two separate pictures: one on the tile and one on the song's
+  entry made from it. Finish takes the song to be out of date when the two differ, so
+  after an Undo it asked whether to "rebuild the tiles and discard recorded timings"
+  with nothing changed. A picture in a snapshot is decoded once and shared, as when the
+  song was built.
+- **Finish keeps the timings when nothing was changed (KD13).** With no order
+  drawn, Finish builds the song from every tile in page order. Going back to Order
+  after recording and pressing Finish again, without touching anything, asked
+  whether to "rebuild the tiles and discard recorded timings" and, once
+  confirmed, discarded them, because an empty order was never counted as matching
+  the song built from it. It is now: if the list is still those tiles, where they
+  were, with the pictures they had, Finish goes on without asking and keeps every
+  timing (and what was typed or marked in Sync). Moving, resizing, removing or
+  re-picturing a tile, or ordering any tile, still rebuilds the list, and asks first
+  when that would discard timings; a new picture reaches the video by that rebuild.
+- **One deliberate difference from "timing follows the step".** Reordering a step
+  in Order moves the step, its tile and its mark, and keeps the recorded times in
+  their places in the song, as it has always done (a recording is a timeline of
+  moments, and reordering the cards does not move the moments). Every other edit
+  (delete, insert, repeat, Define edits, undo, redo, save, open) keeps a timing
+  with its own step, and Finish keeps every timing unless it asks first.
+- **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
+  names a browser global, if `src/runtime/` names `document` or `window`, or if
+  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
+  Notation will use the same project and asset code without running See Song's
+  page.
+- **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and
+  the next-id counters. It is a test hook only; production builds do not contain
+  it.
+
+### Known gaps (recorded, not fixed here)
+
+- **Repairs that drop something are not all said.** A step that points at a tile the
+  file does not have, recorded times beyond the last step, and the parts of a file
+  made by a newer version of the app that this one does not know are dropped when a
+  file is opened, and are gone from the next save. They are in the load's issues (and
+  the tests check them), but the message after the load does not name them; it tells
+  the person about a picture that could not be read, a song that is not the one the
+  project was timed against, and the board's pictures.
+- **Matching a board to an older project reads every file it is offered.** For a
+  project saved before 0.2.0 each PDF offered is opened and every page measured, and
+  every picture is decoded, even when their number alone says they cannot be the
+  board (more or fewer pictures than pages); there is no progress display and no way
+  to cancel. A project saved by 0.2.0 or later reads only the file that is its board.
+- **One file that cannot be read stops that match.** If one of the files offered to an
+  older project is damaged (a PDF that will not open, a picture that will not
+  decode), the match stops with a message naming every file offered, and nothing is
+  changed, instead of trying the others; offering the good files alone works.
+
+### [fix]
+
+- **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
+  `migration.spec.ts` (they were expected failures). **KD56** is new, found and
+  fixed here (`project-ids.spec.ts`; the review's two further cases are tests there
+  and in `project-load.test.ts`). **KD36** (both tests) is fixed and now
+  ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. **KD33**
+  is fixed and now two ordinary tests in `migration.spec.ts`. **KD13** is fixed and
+  now an ordinary test in `characterisation/c06-order.spec.ts` (it was an expected
+  failure in `known-defects/order-sync-stages.spec.ts`).
+
+### New tests
+
+- `reopen.spec.ts`: a project made from a PDF or from images names its boards and
+  songs by content (checked against Node's own SHA-256); the same bytes under
+  another name are one board; opening and saving again keeps what a project said
+  it was made from; a different song held does not change the song it was timed
+  against; undo and redo keep each page's source.
+- `reopen.spec.ts` (pictures): a project built from a two-page PDF, or from an image
+  board's three pictures, and reopened with copies of its board under other names is
+  the video it was built as (frame digests); a board dropped on the Define, Order, Sync and Result stages brings back
+  what that stage shows and is not an edit; Undo afterwards keeps the pictures; some
+  pictures of an image board come back and the rest follow; a wrong board, a board
+  with the right name and other contents and a file that is no board are refused with
+  the reason; a grown page is composed at the top of a white page; an old project is
+  offered a fitting board and uses it only when told to (KD36, twice), and once it
+  is used its video is the built one again, where before it had grey cards; a
+  different recording is said, the same one under another name is not.
+- `reopen.spec.ts` (every way a board comes back): the five cells of the matrix the
+  tests above leave out (a two-page PDF board saved by 0.1.0 and by 0.2.0, an image
+  board saved by 0.1.0 and by 0.2.0, each with the board put on the project after it
+  is opened, and the image board saved by 0.1.0 with the board held when it is
+  opened) each give the video the project was built as.
+- `reopen.spec.ts` (putting pictures back safely): a board matched for one project is
+  not put on another opened while it was being matched; a recording started while
+  the pictures were being drawn is not ended by them; an export started then keeps
+  the pictures it started with, and a drop during an export is refused; a board
+  whose pages cannot be drawn says so and changes nothing (and is taken when dropped
+  again); an old project whose page the app had made taller is offered its board,
+  which sits at the top of a white page; several pictures are offered in page order.
+  Each of the first five fails without its fix (`test/e2e/support/hold.ts` holds a
+  dropped file at the step the test needs).
+- `test/unit/board-match.test.ts` (41 tests): which files may restore which pages,
+  in every case above, with the messages; the one fit rule shared with the drawing.
+- `project-ids.spec.ts`: after each kind of edit on a two-page project with
+  repeats and marks, every step keeps its id, its tile, its mark and its own
+  timing; Define-view edits keep ids and timings; a second Fill finds the same
+  tiles with the same ids (that it adds no undo step is `c04-detection.spec.ts`'s
+  check); a tile moved a little and then deleted takes only its own step and time
+  with it, saved and opened again; Order edits after such a move keep every time
+  with its step or its slot; with no order drawn, deleting a tile and clearing a
+  page keep every tile left with its own time.
+- `reopen.spec.ts` (embedded pictures): the four-note warm-up opens with all four
+  cue cards and no message about a board, draws four different cards (not what the
+  same project shows without its pictures), and a save of it shows the same cards.
+- `test/unit/project-load.test.ts` (95 tests): the loader's stages, failures and
+  the refusal of a file at each stage, with the open project left unchanged; and
+  which saved time belongs to which step when a file says what each entry was made
+  from, when it does not, and when steps or entries have since gone.
+- `test/unit/layers.test.ts` (12 tests): the layering check finds what it must
+  (a page global as a value in a conditional, through `globalThis` or `self`, the
+  decoding and storage globals only a page has, a `require` of the page, a script
+  of any module kind) and ignores words in comments, strings, keys and parameters.
+- `npm run bench` times naming a project's songs by their contents (`hash-songs`
+  with the browser's own SHA-256, `hash-songs-plain` with the plain one a page that
+  is not secure uses; about 40 ms and 200 to 250 ms for the two 15 MB songs of `long` on
+  the bench machine). Builds from before files were named by content have no such
+  measure, so a comparison with them shows it as new; later builds are held to it
+  like any other. A test hook, `timeHashing`, exists for it (test builds only).
+- `npm run compat-check` (`scripts/compat-check.mjs`, `bench/compat-check.spec.ts`,
+  `test/compat-refs.json`; not part of `npm test`): builds the two older builds
+  listed (Release 0 and the build before 0.2.0) and checks that each opens all
+  fourteen committed save files and the four-note warm-up, shows what each file
+  says, and saves it again as its own format, changing only what the list
+  documents (the source names, and for a 0.2.0 file the ids, assets and sources
+  that build does not know). CI runs it on a pull request that changes a file that
+  defines the save format.
+- `test/fixtures/formats/0.2.0/`: the seven committed 0.2.0 files and what each
+  must load as; `migration.spec.ts` round-trips them.
+
+### Tests whose expectations changed
+
+- `@C12` save and load: the format version is `0.2.0`; the saved song and every
+  tile carry an `id`; the top-level keys end with `ids`, `assets` and `audio`
+  (the last two are left out when the project names no board or song); the
+  message for a file that is not JSON has the reason line; a project opened with
+  nothing uploaded and saved again keeps the source names the file listed (it
+  wrote them empty before).
+- `f01-base` to `f05-canon-legacy` expected states: `getCanon.entries` is
+  `[2, 4, 6]` for a file that has no canon entries (it was `[1, 1, 1]`, the
+  value the open page had at the time, which the old loader kept); `f01-base`'s
+  re-saved version is `0.2.0`. Each file records the reason in its `_note`.
+- `@KD32`, `@KD33`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`
+  is two tests: the load says so once and keeps the tile, its timing and its
+  place, and the saved placeholder decodes and reopens without a message.
+  `m2-bad-image`'s expected state now says the placeholder is a custom picture.
+- `@migration canonical round trip` (new, `migration.spec.ts`): every historical
+  fixture that loads and every committed format file is opened and saved, the save
+  must be the project the file says it is (`canonical`: only the date and the names
+  files had are left out), and opening that save and saving again must change
+  nothing. Eight fixtures list one value the app settles itself on opening (the
+  view it lands on; canon entries kept within the song) under `roundTrip` in their
+  expected state, with the reason. Nothing else is allowed to differ.
+- `@KD13`: a normal test now, moved to `c06-order.spec.ts` beside the test that
+  Finish asks after the order changes; two more there check that Finish still asks
+  when a tile was moved after the timings were recorded, and still rebuilds the
+  list (so the new picture shows in Sync) when a tile was given another picture.
+- `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`. `@KD37`: a normal
+  test now, in `c12-save-load.spec.ts`; the c12 test of a project opened with nothing
+  uploaded also expects Play to be disabled.
+- Opening a project with its board uploaded first: the round trips in
+  `migration.spec.ts` expect `Project "<title>" loaded successfully! The pictures
+  were restored from "<board>".` (the board is the one the file names); a file
+  from before 0.2.0 opened with its board held now shows the `Use this board for
+  the pictures?` question after the message, which the `@C12`–`@C16` helpers
+  answer (`openSaved`: `Not now` unless a test asks for `Use it`).
+
 ## Unreleased — UI overhaul: the app is built like a songboard
 
 The interface is redesigned so that every action can be pressed without

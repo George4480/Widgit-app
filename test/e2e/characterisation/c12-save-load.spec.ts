@@ -2,13 +2,14 @@
 // (every old format, malformed files, round trips of the reference projects)
 // is covered by ../migration.spec.ts; this file covers the buttons, the file
 // chooser, the messages, what a loaded project shows and plays, and the view it
-// opens on. Save is saveProjectJson (index.tsx 7859), behind confirmExport
-// (7699); Load is handleProjectLoadFile (7931).
+// opens on. Save is saveProjectJson, behind confirmExport; Load is
+// handleProjectLoadFile (both in index.tsx).
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, openApp, saveProject, undoInfo } from '../support/app';
-import { uploadFiles } from '../support/fixtures';
+import fs from 'node:fs';
+import { assetIdOfFile, fixtureFile, uploadFiles } from '../support/fixtures';
 import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
 import { confirmModal, freshProject, openOrder, tapTiles, untimedSync } from './c06-09-helpers';
 import { acceptDialog } from './upload-define-helpers';
@@ -19,12 +20,11 @@ import {
 
 const KEYS = [
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio',
 ];
 const MICRO_SOURCES = {
     pdfName: 'a4p-4x4.pdf', imageNames: [], audioVocalName: 'song8-full-44k.wav', audioBackingName: 'song8-backing-44k.wav',
 };
-const NO_SOURCES = { pdfName: '', imageNames: [], audioVocalName: '', audioBackingName: '' };
 const json = (v: unknown) => ({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v)) });
 
 /** Press Load and return the file chooser it opens. */
@@ -61,16 +61,28 @@ test.describe('@C12 the Save button', () => {
         expect(saved.name).toBe('Micro_project.json');
         expect(Object.keys(saved.json)).toEqual(KEYS);
         expect(saved.json).toMatchObject({
-            app: 'See Song', version: '0.1.0', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
+            app: 'See Song', version: '0.2.0', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
             latencyOffset: 0, currentView: 'result-view', round: { start: -1, end: -1 },
         });
         expect(Date.now() - Date.parse(saved.json.date)).toBeLessThan(120_000);
-        expect(saved.json.globalSequence).toEqual(savedJson('micro').globalSequence);
+        // 0.2.0 gives every step an id (its occurrence); the rest is as 0.1.0 wrote it.
+        expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
+        expect(saved.json.globalSequence.map((s: { id: string }) => s.id)).toEqual(['o1', 'o2', 'o3', 'o4']);
+        expect(saved.json.ids).toEqual({ tile: 17, occurrence: 5 });
+        // ...and names the songs it is made with by their content. A file saved before
+        // 0.2.0 said nothing about the board, so the pages name none (see reopen.spec.ts).
+        const full = fixtureFile('audio/song8-full-44k.wav');
+        const backing = fixtureFile('audio/song8-backing-44k.wav');
+        expect(saved.json.audio).toEqual({ full: assetIdOfFile(full), backing: assetIdOfFile(backing) });
+        expect(saved.json.assets).toEqual([
+            { id: assetIdOfFile(full), kind: 'audio', bytes: fs.statSync(full).size, name: 'song8-full-44k.wav' },
+            { id: assetIdOfFile(backing), kind: 'audio', bytes: fs.statSync(backing).size, name: 'song8-backing-44k.wav' },
+        ].sort((a, b) => (a.id < b.id ? -1 : 1)));
         expect(saved.json.timings.map((t: any) => [t.st, t.et])).toEqual([[1, 2.5], [2.5, 4], [4, 5.5], [5.5, 7]].map(([s, e]) => [
             expect.closeTo(s, 6), expect.closeTo(e, 6)]));
         expect(Object.keys(saved.json.pages[0])).toEqual(['pageIndex', 'width', 'height', 'symbols', 'sequence']);
         expect(Object.keys(saved.json.pages[0].symbols[0]))
-            .toEqual(['x', 'y', 'width', 'height', 'direction', 'startTime', 'endTime', 'customImageBase64']);
+            .toEqual(['id', 'x', 'y', 'width', 'height', 'direction', 'startTime', 'endTime', 'customImageBase64']);
 
         // The same project saved from the Sync view says so.
         await page.locator('#progress-stepper .stepper-step[data-step-view="sync-view"]').click();
@@ -125,6 +137,8 @@ test.describe('@C12 the Load button', () => {
         // The app's earlier name is accepted.
         expect(await acceptDialog(page, () => chooser.setFiles(json({ ...savedJson('micro'), app: 'Widget Machine' }))))
             .toEqual({ type: 'alert', message: loadedMessage('Micro') });
+        // The file is from before boards were named by content, so the board uploaded first is offered.
+        await confirmModal(page).button('Not now').click();
         await settle(page);
         const loaded = await editableState(page);
         expect(loaded).toMatchObject({ title: 'Micro', count: 4 });
@@ -136,10 +150,15 @@ test.describe('@C12 the Load button', () => {
             .toEqual({ type: 'alert', message: 'Invalid project file. Must be a See Song project.' });
         expect(await editableState(page)).toEqual(loaded);
 
-        // So is a file that is not JSON.
+        // So is a file that is not JSON. The long-standing sentence comes first;
+        // since the project loader (0.2.0) it is followed by the reason.
         chooser = await loadChooser(page);
         expect(await acceptDialog(page, () => chooser.setFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('not a project') })))
-            .toEqual({ type: 'alert', message: 'Failed to parse project file. Make sure it\'s a valid See Song project JSON.' });
+            .toEqual({
+                type: 'alert',
+                message: 'Failed to parse project file. Make sure it\'s a valid See Song project JSON.\n\n'
+                    + 'The file is not valid JSON, so it is not a project file (it may be cut short or damaged).',
+            });
         expect(await editableState(page)).toEqual(loaded);
         expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Micro' });
         expect((await undoInfo(page)).depth).toBe(1);
@@ -175,8 +194,7 @@ test.describe('@C12 the Load button', () => {
         await page.locator('#btn-pause-preview').click();
         expect((await hook(page, 'getPreview')).playing).toBe(false);
         expect((await syncPlayer(page)).paused).toBe(true);
-        // Known defect: see known-defects/project-undo-settings.spec.ts (the tiles
-        // show grey placeholder pages, not the uploaded board's pictures).
+        // The board's pictures come back with the project (KD36): see reopen.spec.ts.
     });
 
     test('with nothing uploaded, the project opens the same way but the players have no song', async ({ page }) => {
@@ -189,13 +207,43 @@ test.describe('@C12 the Load button', () => {
         expect(player.src).toBe('');
         expect(player.duration).toBeNaN();
         await expect(page.locator('#preview-time')).toHaveText('0:00 / 0:00');
-        // Known defect: see known-defects/project-undo-settings.spec.ts (Play, then Pause, throws).
+        // There is nothing to play, so Play is not offered (KD37, below).
+        await expect(page.locator('#btn-play-preview')).toBeDisabled();
+        await expect(page.locator('#btn-play-preview')).toHaveAttribute('title', 'No song was chosen before this project was opened, so there is nothing to play.');
 
-        // Recorded as it is: saving it again writes empty source names; the
-        // names in the file that was loaded are not kept.
+        // Saving it again keeps what the file said it was made from (until 0.2.0
+        // the names in the file that was loaded were lost, and written empty).
         const saved = await saveProject(page);
-        expect(saved.json.sourceFiles).toEqual(NO_SOURCES);
-        expect(saved.json.globalSequence).toEqual(savedJson('micro').globalSequence);
+        expect(saved.json.sourceFiles).toEqual(MICRO_SOURCES);
+        expect(Object.keys(saved.json)).toEqual(KEYS.filter((k) => k !== 'assets' && k !== 'audio'));
+        expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
+    });
+
+    test('Play is not offered without a song, and Pause raises no error', { tag: ['@KD37', '@C12'] }, async ({ page }) => {
+        // Play used to start the preview on a player with no song (it said it was playing and nothing
+        // moved), and Pause then rejected that play() with an uncaught AbortError. A page error fails
+        // a test, so this also checks that nothing is thrown.
+        await openSaved(page, 'micro', { uploads: false });
+        await expect(page.locator('#btn-play-preview')).toBeDisabled();
+        await page.locator('#btn-pause-preview').click();
+        await page.locator('#btn-rewind-preview').click();
+        // The rejection would be reported from a later task; let one go by.
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+        expect((await hook(page, 'getPreview')).playing).toBe(false);
+    });
+
+    test('a song the browser cannot play leaves the preview stopped, not "playing"', async ({ page }) => {
+        await openSaved(page, 'micro');
+        await expect(page.locator('#btn-play-preview')).toBeEnabled();
+        // play() rejects for a song the browser cannot decode (and for a start it blocks).
+        await page.evaluate(() => {
+            HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('No decoder for this song.', 'NotSupportedError'));
+        });
+        await page.locator('#btn-play-preview').click();
+        await expect.poll(async () => (await hook(page, 'getPreview')).playing).toBe(false);
+        // And it can be tried again.
+        await page.locator('#btn-play-preview').click();
+        await expect.poll(async () => (await hook(page, 'getPreview')).playing).toBe(false);
     });
 
     test('a loaded project opens on the view it was saved on; Upload and board mode open the Define view', async ({ page }) => {

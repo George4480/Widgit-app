@@ -14,6 +14,10 @@
 // On `basic` (30 s): a real-time (MediaRecorder) export of the Full video, wall
 //   time ÷ video length, and the share of its frames the recorder captured.
 // On `micro`: the progressive video, wall time ÷ video length.
+// On `long`, for a build that names a project's files by their contents: the time
+//   to hash its board and its songs (SHA-256), with the browser's own
+//   implementation and with the plain one a page that is not secure uses. An
+//   older build has nothing to time, so these measures are new in a comparison.
 //
 // SEESONG_BENCH_PROJECT replaces all three projects, for private runs.
 
@@ -274,4 +278,24 @@ test(`${PROJECT.progressive}: progressive video`, async ({ page }) => {
     record('progressive', {
         'progressive-export-wall-per-video-sec': ratio(wall / total),
     }, { project: PROJECT.progressive, videoSec: round(total), wallSec: round(wall) });
+});
+
+test(`${PROJECT.long}: naming the board and the songs by their contents (SHA-256)`, async ({ page }) => {
+    await buildProject(page, PROJECT.long);
+    const has = await page.evaluate(() => typeof (window as any).__seesongTest?.timeHashing === 'function');
+    test.skip(!has, 'This build does not name files by their contents, so there is nothing to time.');
+    const reps = 5;
+    const files: { what: string; bytes: number; subtleMs: number; plainMs: number }[] = await hook(page, 'timeHashing', reps);
+    // The measures are the two songs together. The board of a synthetic project is a few
+    // kilobytes, below what the clock can tell apart, so it is recorded, not compared.
+    const songs = files.filter((f) => f.what.endsWith('song'));
+    expect(songs.length, 'the project holds a song').toBeGreaterThanOrEqual(1);
+    const metrics: Record<string, Metric> = {
+        'hash-songs': ms(songs.reduce((sum, f) => sum + f.subtleMs, 0)),
+        'hash-songs-plain': ms(songs.reduce((sum, f) => sum + f.plainMs, 0)),
+    };
+    record('hashing', metrics, {
+        project: PROJECT.long, reps,
+        files: files.map((f) => ({ ...f, subtleMs: round(f.subtleMs), plainMs: round(f.plainMs), megabytes: round(f.bytes / MB, 2) })),
+    });
 });
