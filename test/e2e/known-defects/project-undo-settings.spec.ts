@@ -32,31 +32,6 @@ test.fail('Save is enabled as soon as a karaoke project has been created', {
     await expect(saveButton(page)).toBeEnabled({ timeout: 2_000 });
 });
 
-test.describe('a project loaded without its song', () => {
-    // Pause rejects the play() that Play started on the empty player: an
-    // uncaught AbortError ("The play() request was interrupted by a call to pause()").
-    test.use({ allowPageErrors: true });
-
-    test.fail('Play and Pause on the Result view raise no error', {
-        tag: ['@known-defect', '@KD37', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'With no song uploaded before the load, Play (playPreview, index.tsx 6007) calls play() on a player with no source: the preview says it is playing but nothing moves, and Pause (pausePreview, 6013) then rejects that play() with an uncaught AbortError. Found in Release 0.',
-        },
-    }, async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (e) => errors.push(e.message));
-        await openSaved(page, 'micro', { uploads: false });
-        for (const id of ['#btn-play-preview', '#btn-pause-preview']) {
-            const button = page.locator(id);
-            if (await button.isEnabled()) await button.click();
-        }
-        // The rejection is reported from a later task; let one go by.
-        await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
-        expect(errors).toEqual([]);
-    });
-});
-
 // ---- Row 13: undo and redo ---------------------------------------------------
 
 test.fail('one Undo after recording puts back the timings from before the recording, and Redo brings the recording back', {

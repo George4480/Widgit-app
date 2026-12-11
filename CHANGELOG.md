@@ -84,6 +84,12 @@ app looks or exports changes, and the golden frames are untouched.
     takes its picture at the top of a white page of its size;
   - putting pictures back is not an edit: it takes no undo step, and an Undo to a
     state from before no longer brings the grey tile pictures back.
+- **Play is not offered when there is no song (KD37).** A project opened without
+  its song had a Play button that said the preview was playing while nothing
+  moved, and Pause then threw an uncaught `AbortError`. With no song the Play
+  button is disabled (its tooltip says why), and if the browser cannot play the
+  song the preview is stopped rather than left saying it is playing. Pause never
+  throws.
 - **A song that is not the one the project was timed against is said, not
   refused.** Opening a project with another recording held now adds a line
   saying so (`The song loaded now is not the recording this project was timed
@@ -117,8 +123,8 @@ app looks or exports changes, and the golden frames are untouched.
 - **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
   `migration.spec.ts` (they were expected failures). **KD56** is new, found and
   fixed here (`project-ids.spec.ts`). **KD36** (both tests) is fixed and now
-  ordinary tests in `reopen.spec.ts`. KD33 stays open until the placeholder lands;
-  KD13 and KD37 are later in the same series.
+  ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. KD33
+  stays open until the placeholder lands; KD13 is later in the same series.
 
 ### New tests
 
@@ -163,7 +169,9 @@ app looks or exports changes, and the golden frames are untouched.
   re-saved version is `0.2.0`. Each file records the reason in its `_note`.
 - `@KD32`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`: still
   an expected failure; its annotation says what it now does.
-- `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`.
+- `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`. `@KD37`: a normal
+  test now, in `c12-save-load.spec.ts`; the c12 test of a project opened with nothing
+  uploaded also expects Play to be disabled.
 - Opening a project with its board uploaded first: the round trips in
   `migration.spec.ts` expect `Project "<title>" loaded successfully! The pictures
   were restored from "<board>".` (the board is the one the file names); a file

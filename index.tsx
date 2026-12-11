@@ -6182,6 +6182,7 @@ async function setupResultView() {
     dom.sync.audio.playbackRate = 1; // preview always plays at normal speed
     _bboxCache.clear(); // sheet-mode crop boxes recomputed for current tiles
     syncStyleControls();
+    updatePlayButton();
     appState.preview.loadedImages.clear();
     const promises = appState.symbols.map((sym, idx) => new Promise<void>((resolve) => {
         const img = new Image();
@@ -6205,10 +6206,36 @@ async function setupResultView() {
         if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', wide);
     }
 }
+/**
+ * Whether the player has a song. The one chosen in the Upload view reaches it when
+ * a project is made or opened; a project opened with none held has nothing to play
+ * (and no clock for the preview to follow).
+ */
+function previewHasSong(): boolean {
+    return !!dom.sync.audio.getAttribute('src');
+}
+
+/** Play is offered only when there is a song to play. */
+function updatePlayButton() {
+    const button = dom.result.btnPlay as HTMLButtonElement | null;
+    if (!button) return;
+    const song = previewHasSong();
+    button.disabled = !song;
+    button.title = song ? 'Play' : 'No song was chosen before this project was opened, so there is nothing to play.';
+}
+
 function playPreview() {
-    if (appState.preview.isPlaying) return;
+    if (appState.preview.isPlaying || !previewHasSong()) return;
     appState.preview.isPlaying = true;
-    dom.sync.audio.play();
+    // play() reports a failure by rejecting. Being paused (or given another song)
+    // before it starts is not a failure; anything else, such as a song the browser
+    // cannot decode, means nothing is playing, so the preview must not say it is.
+    dom.sync.audio.play().catch((err: unknown) => {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        console.warn('The song could not be played:', err);
+        appState.preview.isPlaying = false;
+        cancelAnimationFrame(appState.preview.animationId);
+    });
     appState.preview.animationId = requestAnimationFrame(animatePreviewFrame);
 }
 function pausePreview() {

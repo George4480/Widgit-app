@@ -208,7 +208,9 @@ test.describe('@C12 the Load button', () => {
         expect(player.src).toBe('');
         expect(player.duration).toBeNaN();
         await expect(page.locator('#preview-time')).toHaveText('0:00 / 0:00');
-        // Known defect: see known-defects/project-undo-settings.spec.ts (Play, then Pause, throws).
+        // There is nothing to play, so Play is not offered (KD37, below).
+        await expect(page.locator('#btn-play-preview')).toBeDisabled();
+        await expect(page.locator('#btn-play-preview')).toHaveAttribute('title', 'No song was chosen before this project was opened, so there is nothing to play.');
 
         // Saving it again keeps what the file said it was made from (until 0.2.0
         // the names in the file that was loaded were lost, and written empty).
@@ -216,6 +218,33 @@ test.describe('@C12 the Load button', () => {
         expect(saved.json.sourceFiles).toEqual(MICRO_SOURCES);
         expect(Object.keys(saved.json)).toEqual(KEYS.filter((k) => k !== 'assets' && k !== 'audio'));
         expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
+    });
+
+    test('Play is not offered without a song, and Pause raises no error', { tag: ['@KD37', '@C12'] }, async ({ page }) => {
+        // Play used to start the preview on a player with no song (it said it was playing and nothing
+        // moved), and Pause then rejected that play() with an uncaught AbortError. A page error fails
+        // a test, so this also checks that nothing is thrown.
+        await openSaved(page, 'micro', { uploads: false });
+        await expect(page.locator('#btn-play-preview')).toBeDisabled();
+        await page.locator('#btn-pause-preview').click();
+        await page.locator('#btn-rewind-preview').click();
+        // The rejection would be reported from a later task; let one go by.
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+        expect((await hook(page, 'getPreview')).playing).toBe(false);
+    });
+
+    test('a song the browser cannot play leaves the preview stopped, not "playing"', async ({ page }) => {
+        await openSaved(page, 'micro');
+        await expect(page.locator('#btn-play-preview')).toBeEnabled();
+        // play() rejects for a song the browser cannot decode (and for a start it blocks).
+        await page.evaluate(() => {
+            HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('No decoder for this song.', 'NotSupportedError'));
+        });
+        await page.locator('#btn-play-preview').click();
+        await expect.poll(async () => (await hook(page, 'getPreview')).playing).toBe(false);
+        // And it can be tried again.
+        await page.locator('#btn-play-preview').click();
+        await expect.poll(async () => (await hook(page, 'getPreview')).playing).toBe(false);
     });
 
     test('a loaded project opens on the view it was saved on; Upload and board mode open the Define view', async ({ page }) => {
