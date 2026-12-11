@@ -111,6 +111,32 @@ export async function dropFiles(
     }, { selector, payload });
 }
 
+/**
+ * Drag something over an element and drop it there, and report whether the page cancelled
+ * the dragover and the drop. A browser opens a file dropped where the page does not cancel
+ * both, leaving the app (and the open project) for the file. `files` are dragged as files;
+ * `text` is dragged as the page's own elements are (text, no files).
+ */
+export async function dragOutcome(
+    page: Page, selector: string, what: { files: { name: string; mimeType: string }[] } | { text: string },
+): Promise<{ over: boolean; drop: boolean }> {
+    return page.evaluate(({ selector, what }) => {
+        const target = document.querySelector(selector);
+        if (!target) throw new Error(`nothing matches ${selector}`);
+        const data = new DataTransfer();
+        if ('files' in what) for (const f of what.files) data.items.add(new File(['x'], f.name, { type: f.mimeType }));
+        else data.setData('text/plain', what.text);
+        const out = { over: false, drop: false };
+        for (const type of ['dragenter', 'dragover', 'drop']) {
+            const event = new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            if (type === 'dragover') out.over = event.defaultPrevented;
+            if (type === 'drop') out.drop = event.defaultPrevented;
+        }
+        return out;
+    }, { selector, what });
+}
+
 /** Load a project file through the Load button's file input, as a teacher would. */
 export async function loadProject(page: Page, json: unknown, name = 'project.json'): Promise<void> {
     const buffer = Buffer.from(typeof json === 'string' ? json : JSON.stringify(json));

@@ -726,6 +726,20 @@ function setupEventListeners() {
             void handleBoardDrop(Array.from(e.dataTransfer!.files));
         });
     }
+    // Anywhere else (the app bar, the Upload view away from its drop zone, the overlays) the
+    // browser would open a dropped file in this tab, leaving the app and the open project for
+    // the file. A part of the page that takes a drag says so by cancelling it, and it has
+    // already done that by the time the event reaches the window; every other drag that
+    // carries files is cancelled here, with the "not allowed" cursor. A file input is left
+    // to take a file dropped on it.
+    const refuseFiles = (e: DragEvent) => {
+        if (!carriesFiles(e) || e.defaultPrevented) return;
+        if ((e.target as Element | null)?.closest?.('input[type="file"]')) return;
+        e.preventDefault();
+        if (e.type === 'dragover' && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', refuseFiles);
+    window.addEventListener('drop', refuseFiles);
     dom.upload.titleInput.addEventListener('input', (e: Event) => {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
@@ -9093,7 +9107,18 @@ async function historyRedo() {
     updateUndoRedoUI();
 }
 
-async function applyHistorySnapshot(snapshotStr: string) {
+// Putting a snapshot back waits for the browser to decode each picture, so two presses of Undo
+// or Redo made before the first had finished used to interleave: both emptied and refilled the
+// same pages and song, and the project ended up with both joined (KD61). Each press has already
+// moved the stacks, so the snapshots are put back one after the other, in the order pressed.
+let historyApplying: Promise<void> = Promise.resolve();
+function applyHistorySnapshot(snapshotStr: string): Promise<void> {
+    const run = historyApplying.then(() => applyHistorySnapshotNow(snapshotStr));
+    historyApplying = run.catch(() => undefined);   // one that fails does not stop the ones after it
+    return run;
+}
+
+async function applyHistorySnapshotNow(snapshotStr: string) {
     try {
         const data = JSON.parse(snapshotStr);
         appState.songTitle = data.songTitle || "";
@@ -9120,6 +9145,25 @@ async function applyHistorySnapshot(snapshotStr: string) {
         const liveImages = appState.pages.map(p => p.image);
         // Likewise which board each page came from: not part of what undo edits.
         const liveSources = appState.pages.map(p => p.source);
+
+        // A snapshot holds a picture twice: on the tile, and on the song's entry made from it.
+        // Each is decoded once and shared, as when the entry was made (buildFlatSymbolFor), so
+        // the two are the same picture again: Finish tells whether the song is current by
+        // comparing them, and a project must not ask about discarding a recording after Undo
+        // for pictures that have not changed.
+        const pictures = new Map<string, Promise<HTMLImageElement | null>>();
+        const pictureFor = (src: string): Promise<HTMLImageElement | null> => {
+            if (!src) return Promise.resolve(null);
+            let picture = pictures.get(src);
+            if (!picture) {
+                picture = decodeImage(src).catch((e) => {
+                    console.warn('Undo/Redo: a picture could not be read and is left out.', e);
+                    return null;
+                });
+                pictures.set(src, picture);
+            }
+            return picture;
+        };
 
         // Apply pages
         appState.pages = [];
@@ -9152,12 +9196,7 @@ async function applyHistorySnapshot(snapshotStr: string) {
 
             const symbols = [];
             for (const s of p.symbols) {
-                let customImageObj = null;
-                if (s.customImageBase64) {
-                    customImageObj = new Image();
-                    customImageObj.src = s.customImageBase64;
-                    await new Promise(r => customImageObj!.onload = r);
-                }
+                const customImageObj = await pictureFor(s.customImageBase64);
                 symbols.push({
                     ...(s.id ? { id: s.id } : {}),
                     x: s.x,
@@ -9184,12 +9223,7 @@ async function applyHistorySnapshot(snapshotStr: string) {
         // Apply flat symbols
         appState.symbols = [];
         for (const s of data.symbols) {
-            let customImageObj = null;
-            if (s.customImageBase64) {
-                customImageObj = new Image();
-                customImageObj.src = s.customImageBase64;
-                await new Promise(r => customImageObj!.onload = r);
-            }
+            const customImageObj = await pictureFor(s.customImageBase64);
             appState.symbols.push({
                 ...(s.id ? { id: s.id } : {}),
                 ...(s.occurrenceId ? { occurrenceId: s.occurrenceId } : {}),

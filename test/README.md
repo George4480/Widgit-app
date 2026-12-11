@@ -128,7 +128,7 @@ browser.
 | ID | Area | Tests |
 |---|---|---|
 | C01 | Karaoke and board modes | `characterisation/c01-modes.spec.ts` |
-| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names | `characterisation/c02-upload.spec.ts` |
+| C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names, a file dropped away from a drop zone | `characterisation/c02-upload.spec.ts`, `file-drop.spec.ts` |
 | C03 | Video import: the full-board and the manual flow, from a video the app exported | `characterisation/c03-video-import.spec.ts` |
 | C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
 | C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
@@ -139,7 +139,7 @@ browser.
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
-| C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
+| C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
@@ -211,7 +211,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
 | KD11 | open | C05 | At desktop widths (1280 px), zoom doesn't enlarge the board on screen: a CSS rule holds the canvas at the container's width. | `known-defects/upload-define.spec.ts` |
 | KD12 | fixed (pending release) | C05 | A press on stacked tiles selects the oldest tile, not the topmost one drawn. | `known-defects/upload-define.spec.ts` |
-| KD13 | fixed (pending release) | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed. | `characterisation/c06-order.spec.ts` |
+| KD13 | fixed (pending release) | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed (also after an Undo, which put each picture back as two different ones). | `characterisation/c06-order.spec.ts`, `undo-pictures.spec.ts` |
 | KD14 | open | C06 | Pictures are cached by tile position: a replaced picture doesn't reach the video (except in sheet mode), the Order thumbnail or the mask colours, and a moved or resized tile keeps its old thumbnail. | `known-defects/order-sync-stages.spec.ts`, `known-defects/result-exports.spec.ts` |
 | KD15 | open | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
 | KD16 | open | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
@@ -257,6 +257,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD57 | fixed (pending release) | C12 | Opening a project left the tiles (and the Sync step) the last project had selected, so a press on the Define board could throw in the new project (a selected tile it does not have). | `open-project.spec.ts` |
 | KD58 | fixed (pending release) | C12 | A project file with a page the browser cannot draw (narrower than a pixel, or larger than its canvas limit) hung the load for good: no message, nothing opened. | `open-project.spec.ts` |
 | KD59 | fixed (pending release) | C12 | Two project files chosen one after the other opened in the order they finished reading: a file chosen first that was slower opened over the one chosen later, or over a project made with Create meanwhile. | `open-project.spec.ts` |
+| KD60 | fixed (pending release) | C02 | A file dropped on the page anywhere but the places that take one (the app bar, the Upload view away from its drop zone, the page itself) was opened by the browser in this tab, leaving the app and the open project for the file. | `file-drop.spec.ts` |
+| KD61 | fixed (pending release) | C13 | Two presses of Undo or Redo before the first had finished decoding the tiles' pictures emptied and refilled the same lists, so the project ended with both joined: the song twice as long, with twice the recorded times. | `undo-pictures.spec.ts` |
 
 ## Golden frames
 
@@ -577,6 +579,23 @@ loads, and that saving loses nothing.
   not replaced by it (KD59). A picture has no size limit of its own: a project whose
   picture is a 53-million-character PNG (stored, so its size follows from its
   dimensions) opens with that picture on its tile.
+- **A file dropped on the page** (`test/e2e/file-drop.spec.ts`). A browser opens a
+  file dropped where the page does not cancel both the drag-over and the drop,
+  leaving the app for the file. The app bar, the Upload view away from its drop zone
+  and the page itself now cancel both for any drag that carries files (KD60); a drag
+  that carries none (a step dragged in the Order strip, selected text) is left alone.
+  What a drop does where the page takes it is in `reopen.spec.ts`.
+- **Undo and Redo with pictures** (`test/e2e/undo-pictures.spec.ts`). Putting a
+  snapshot back waits for the browser to decode the tiles' pictures. Two Undos
+  pressed together (both clicks in one task) leave the project they would leave
+  pressed one after the other, which is the project from before the first edit, with
+  one entry per tile and the same times (KD61); `settledRead` waits for two reads a
+  moment apart to agree, so the check is of the finished project. With no order drawn,
+  a picture of its own on a tile and every time recorded, an Undo that puts the
+  project back from a snapshot keeps the picture on its tile, the order unordered and
+  the times as recorded, and going back to Order and pressing Finish asks nothing and
+  loses nothing (KD13: the song's list is current only if its entries hold the very
+  pictures the tiles hold, and Undo had put each back as two).
 - **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The
   four-note warm-up (`examples/four-note-warmup/`) embeds its four cue cards, so
   it needs no board. It opens with a message that asks for no board and repairs

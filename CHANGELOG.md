@@ -171,6 +171,28 @@ app looks or exports changes, and the golden frames are untouched.
   write (a photo from a phone is a PNG of tens of megabytes when it is saved) and
   which the Release 0 build read. The limit is gone: the file's own size bounds
   what pictures can add, as it did.
+- **A file dropped away from a drop zone no longer leaves the app (KD60).** The
+  browser opens a file dropped on a page that does not cancel the drag, in place of
+  the page: dropped on the app bar, on the Upload view away from its drop zone or on
+  the page itself, a file took the teacher out of See Song and the open project with
+  it. A drag that carries files is now refused everywhere that does not take it (the
+  cursor shows "not allowed" and the drop does nothing), except over a file input,
+  which still takes a file dropped on it. A drag with no file in it (a step dragged
+  in the Order strip, selected text) is left alone, and the places that take a drop
+  are unchanged.
+- **Two presses of Undo or Redo no longer join two projects (KD61).** Putting a
+  snapshot back waits for the browser to decode the tiles' pictures, and a second
+  press made before the first had finished emptied and refilled the same lists as it
+  did: with pictures on tiles the song ended up twice as long, with twice the recorded
+  times. The snapshots are put back one after the other, in the order pressed. A
+  picture in a snapshot that the browser cannot read is now left out, with a line in
+  the console, where it used to stop Undo for good.
+- **Finish after Undo asks nothing when nothing was changed (KD13).** Undo put each
+  picture back twice, as two separate pictures: one on the tile and one on the song's
+  entry made from it. Finish takes the song to be out of date when the two differ, so
+  after an Undo it asked whether to "rebuild the tiles and discard recorded timings"
+  with nothing changed. A picture in a snapshot is decoded once and shared, as when the
+  song was built.
 - **Finish keeps the timings when nothing was changed (KD13).** With no order
   drawn, Finish builds the song from every tile in page order. Going back to Order
   after recording and pressing Finish again, without touching anything, asked
