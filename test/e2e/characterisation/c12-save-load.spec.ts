@@ -194,8 +194,7 @@ test.describe('@C12 the Load button', () => {
         await page.locator('#btn-pause-preview').click();
         expect((await hook(page, 'getPreview')).playing).toBe(false);
         expect((await syncPlayer(page)).paused).toBe(true);
-        // Known defect: see known-defects/project-undo-settings.spec.ts (the tiles
-        // show grey placeholder pages, not the uploaded board's pictures).
+        // The board's pictures come back with the project (KD36): see reopen.spec.ts.
     });
 
     test('with nothing uploaded, the project opens the same way but the players have no song', async ({ page }) => {

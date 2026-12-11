@@ -177,7 +177,6 @@ and listed in the changelog.
 - C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
 - C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or a canon's following voices + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer.
 - C11: a canon's leader doesn't count: when its ending loop runs on past the last following voice, the video stops 1.5 s after that voice and cuts the leader's loop short.
-- C12: saving again a project that was loaded without its files writes empty source-file names: Save writes the names of the files uploaded now, and nothing reads them back.
 - C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
 - C13: every Undo and Redo disarms the armed stage.
 - C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
@@ -559,9 +558,10 @@ loads, and that saving loses nothing.
   the answer a two-page project's video has grey cards and so differs from the one it
   was built as; once the board is used, it is that video again, frame for frame
   (the test waits for the pictures, which are drawn after the answer). KD36 (both
-  original tests, and the one that compares the video) is covered here. `openSaved` answers that question for the older
-  files the other suites open (default: "Not now"). `dropFiles` (`support/app.ts`)
-  delivers a file drop as the browser does: dragenter, dragover, drop.
+  original tests, and the one that compares the video) is covered here.
+  `openSaved` answers that question for the older files the other suites open
+  (default: "Not now"). `dropFiles` (`support/app.ts`) delivers a file drop as the
+  browser does: dragenter, dragover, drop.
   A page the app had made taller than its board (tiles placed below its end) is
   still the board's page, in the old format too: the file is offered when its pages
   are the same width and no taller than the project's and at least half as tall, and
@@ -619,7 +619,7 @@ loads, and that saving loses nothing.
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today
   that is format 0.1.0 (what the Release 0 build saved) and 0.2.0 (which adds
-  the ids below), for every reference project except `board-mode`, whose
+  ids, assets and sources), for every reference project except `board-mode`, whose
   Save stays disabled (a known defect). A new build's tap times may differ from
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.

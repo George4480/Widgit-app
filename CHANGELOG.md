@@ -171,6 +171,15 @@ app looks or exports changes, and the golden frames are untouched.
   write (a photo from a phone is a PNG of tens of megabytes when it is saved) and
   which the Release 0 build read. The limit is gone: the file's own size bounds
   what pictures can add, as it did.
+- **What a file may hold, and what is refused.** A file is refused, with its
+  reason, if it is not an object, has no pages (a missing or an empty list), has a
+  page with no list of tiles or a tile that is not an object, or is past a limit:
+  1,000 pages, 5,000 tiles on a page, 20,000 tiles, 50,000 steps or recorded times
+  (`src/project/limits.ts`; the largest reference project has three pages and sixty
+  steps). The Release 0 build had no limits, and opened a file with an empty list
+  of pages, which left nothing to show. A page side it cannot use is not refused:
+  the page takes the usual size and the repair is in the load's issues. Every
+  other file that opened before opens now.
 - **A file dropped away from a drop zone no longer leaves the app (KD60).** The
   browser opens a file dropped on a page that does not cancel the drag, in place of
   the page: dropped on the app bar, on the Upload view away from its drop zone or on
@@ -207,8 +216,8 @@ app looks or exports changes, and the golden frames are untouched.
   in Order moves the step, its tile and its mark, and keeps the recorded times in
   their places in the song, as it has always done (a recording is a timeline of
   moments, and reordering the cards does not move the moments). Every other edit
-  (delete, insert, repeat, Finish, Define edits, undo, redo, save, open) keeps a
-  timing with its own step.
+  (delete, insert, repeat, Define edits, undo, redo, save, open) keeps a timing
+  with its own step, and Finish keeps every timing unless it asks first.
 - **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
   names a browser global, if `src/runtime/` names `document` or `window`, or if
   any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
@@ -217,6 +226,25 @@ app looks or exports changes, and the golden frames are untouched.
 - **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and
   the next-id counters. It is a test hook only; production builds do not contain
   it.
+
+### Known gaps (recorded, not fixed here)
+
+- **Repairs that drop something are not all said.** A step that points at a tile the
+  file does not have, recorded times beyond the last step, and the parts of a file
+  made by a newer version of the app that this one does not know are dropped when a
+  file is opened, and are gone from the next save. They are in the load's issues (and
+  the tests check them), but the message after the load does not name them; it tells
+  the person about a picture that could not be read, a song that is not the one the
+  project was timed against, and the board's pictures.
+- **Matching a board to an older project reads every file it is offered.** For a
+  project saved before 0.2.0 each PDF offered is opened and every page measured, and
+  every picture is decoded, even when their number alone says they cannot be the
+  board (more or fewer pictures than pages); there is no progress display and no way
+  to cancel. A project saved by 0.2.0 or later reads only the file that is its board.
+- **One file that cannot be read stops that match.** If one of the files offered to an
+  older project is damaged (a PDF that will not open, a picture that will not
+  decode), the match stops with a message naming every file offered, and nothing is
+  changed, instead of trying the others; offering the good files alone works.
 
 ### [fix]
 
@@ -264,8 +292,9 @@ app looks or exports changes, and the golden frames are untouched.
   in every case above, with the messages; the one fit rule shared with the drawing.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
   repeats and marks, every step keeps its id, its tile, its mark and its own
-  timing; Define-view edits keep ids and timings; a second Fill adds no undo
-  step; a tile moved a little and then deleted takes only its own step and time
+  timing; Define-view edits keep ids and timings; a second Fill finds the same
+  tiles with the same ids (that it adds no undo step is `c04-detection.spec.ts`'s
+  check); a tile moved a little and then deleted takes only its own step and time
   with it, saved and opened again; Order edits after such a move keep every time
   with its step or its slot; with no order drawn, deleting a tile and clearing a
   page keep every tile left with its own time.
@@ -289,7 +318,7 @@ app looks or exports changes, and the golden frames are untouched.
 - `npm run compat-check` (`scripts/compat-check.mjs`, `bench/compat-check.spec.ts`,
   `test/compat-refs.json`; not part of `npm test`): builds the two older builds
   listed (Release 0 and the build before 0.2.0) and checks that each opens all
-  fifteen committed save files and the four-note warm-up, shows what each file
+  fourteen committed save files and the four-note warm-up, shows what each file
   says, and saves it again as its own format, changing only what the list
   documents (the source names, and for a 0.2.0 file the ids, assets and sources
   that build does not know). CI runs it on a pull request that changes a file that
