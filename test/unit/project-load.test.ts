@@ -274,8 +274,11 @@ describe('a file that can be repaired is loaded, and says what was repaired', ()
 // The app's state as a draft.
 // ---------------------------------------------------------------------------
 
-/** What the app would hold for a model: the positional form, with the flat list's timings. */
-function snapshotOf(model: ProjectModel): AppSnapshot {
+/**
+ * What the app would hold for a model: the positional form, with the flat list's timings.
+ * With `named`, each flat entry also says which step and tile it was made from, as the app's do.
+ */
+function snapshotOf(model: ProjectModel, named = false): AppSnapshot {
     const d = toDraft(model);
     return {
         title: d.title,
@@ -286,7 +289,10 @@ function snapshotOf(model: ProjectModel): AppSnapshot {
             tiles: p.tiles.map((t) => ({ ...t })),
         })),
         steps: d.steps.map((s) => ({ id: s.id, page: s.page, sym: s.sym, removalLevel: s.removalLevel })),
-        flat: d.steps.map((s) => ({ startTime: s.timing?.start ?? 0, endTime: s.timing?.end ?? 0, direction: s.timing?.direction ?? '' })),
+        flat: d.steps.map((s) => ({
+            startTime: s.timing?.start ?? 0, endTime: s.timing?.end ?? 0, direction: s.timing?.direction ?? '',
+            ...(named ? { occurrence: s.id, tile: d.pages[s.page]?.tiles[s.sym]?.id } : {}),
+        })),
         round: d.round,
         settings: d.settings,
         names: d.names,
@@ -334,6 +340,82 @@ describe('the app\'s state becomes a draft by the rules the loader reads it with
         const long = base();
         long.flat.push({ startTime: 9, endTime: 10, direction: '' });
         expect(draftFromSnapshot(long).steps).toHaveLength(3);
+    });
+
+    // A recorded timing belongs to the step it was recorded for. The app edits its flat list alongside
+    // the steps only while the list still matches the page, so after a Define edit it can be longer than
+    // the steps, or in another order, and pairing by position would move times onto the wrong steps.
+    describe('where each flat entry says what it was made from', () => {
+        const timed = (n: number, made: { occurrence?: string; tile?: string } = {}) => ({
+            startTime: n, endTime: n + 1, direction: '', ...made,
+        });
+        const drawn = (): AppSnapshot => {
+            const s = base();
+            s.pages[0].tiles = [0, 1, 2, 3].map((i) => ({ id: `t${i + 1}`, x: i * 100, y: 0, width: 100, height: 100 }));
+            s.pages[1].tiles = [];
+            s.steps = [0, 1, 2, 3].map((i) => ({ id: `o${i + 1}`, page: 0, sym: i }));
+            s.flat = [1, 2, 3, 4].map((n) => timed(n, { occurrence: `o${n}`, tile: `t${n}` }));
+            return s;
+        };
+
+        it('puts a timing on its own step after a step has gone that the list was not told about', () => {
+            const s = drawn();
+            s.steps.splice(1, 1);                       // the second step is removed; the list still has its entry
+            s.steps.forEach((st, i) => { st.sym = [0, 2, 3][i]; });
+            const d = draftFromSnapshot(s);
+            expect(d.steps.map((x) => [x.id, x.timing?.start])).toEqual([['o1', 1], ['o3', 3], ['o4', 4]]);
+        });
+
+        it('follows the steps when the list is in another order', () => {
+            const s = drawn();
+            s.flat.reverse();
+            expect(draftFromSnapshot(s).steps.map((x) => [x.id, x.timing?.start])).toEqual([['o1', 1], ['o2', 2], ['o3', 3], ['o4', 4]]);
+        });
+
+        it('leaves a step with no entry untimed, and drops an entry whose step has gone', () => {
+            const s = drawn();
+            s.flat = [timed(1, { occurrence: 'o1' }), timed(7, { occurrence: 'o9' }), timed(3, { occurrence: 'o3' })];
+            expect(draftFromSnapshot(s).steps.map((x) => x.timing?.start)).toEqual([1, undefined, 3, undefined]);
+        });
+
+        it('gives an entry to one step only', () => {
+            const s = drawn();
+            s.flat = [timed(1, { occurrence: 'o2' }), timed(2, { occurrence: 'o2' })];
+            expect(draftFromSnapshot(s).steps.map((x) => x.timing?.start)).toEqual([undefined, 1, undefined, undefined]);
+        });
+
+        it('pairs by position the entries that say nothing, the steps that have no id, and a list with neither', () => {
+            const plain = drawn();
+            plain.flat = plain.flat.map(({ startTime, endTime, direction }) => ({ startTime, endTime, direction }));
+            expect(draftFromSnapshot(plain).steps.map((x) => x.timing?.start)).toEqual([1, 2, 3, 4]);
+            const unnamedSteps = drawn();
+            unnamedSteps.steps.forEach((st) => { delete st.id; });
+            expect(draftFromSnapshot(unnamedSteps).steps.map((x) => x.timing?.start)).toEqual([1, 2, 3, 4]);
+        });
+
+        it('with no order drawn, pairs each timing with the tile it was recorded for', () => {
+            const s = drawn();
+            s.steps = [];
+            s.pages[0].tiles.splice(1, 1);             // the second tile is deleted; the list still has its entry
+            const d = draftFromSnapshot(s);
+            expect(d.steps.map((x) => [x.page, x.sym, x.timing?.start])).toEqual([[0, 0, 1], [0, 1, 3], [0, 2, 4]]);
+        });
+
+        it('with no order drawn, leaves a tile with no entry untimed', () => {
+            const s = drawn();
+            s.steps = [];
+            s.pages[0].tiles.push({ id: 't9', x: 400, y: 0, width: 100, height: 100 });
+            expect(draftFromSnapshot(s).steps.map((x) => x.timing?.start)).toEqual([1, 2, 3, 4, undefined]);
+        });
+
+        it('with no order drawn, gives each tile of a page its own time across pages', () => {
+            const s = drawn();
+            s.steps = [];
+            s.pages[1].tiles = [{ id: 't5', x: 0, y: 0, width: 100, height: 100 }];
+            s.flat.push(timed(5, { tile: 't5' }));
+            s.pages[0].tiles = [];                      // the first page is cleared
+            expect(draftFromSnapshot(s).steps.map((x) => [x.page, x.timing?.start])).toEqual([[1, 5]]);
+        });
     });
 
     it('leaves an order nobody set unset when nothing was recorded against it', () => {
@@ -407,5 +489,14 @@ describe('the app\'s state becomes a draft by the rules the loader reads it with
         expect(sameProject(model, again)).toBe(true);
         // And the file written from it is the file written from the original.
         expect(serialize(again, { date: 'x' })).toEqual(serialize(model, { date: 'x' }));
+    });
+
+    // The same, with every entry of the list saying what it was made from, as the app's do: a list that
+    // matches the steps is read the same by id as by position.
+    it.each(files)('holds $label the same when each entry of the list says which step and tile it was made from', ({ raw }) => {
+        const model = modelOf(raw());
+        const named = buildModel(draftFromSnapshot(snapshotOf(model, true))).model;
+        expect(sameProject(model, named)).toBe(true);
+        expect(serialize(named, { date: 'x' })).toEqual(serialize(model, { date: 'x' }));
     });
 });

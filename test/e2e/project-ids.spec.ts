@@ -15,11 +15,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
 import { hook, openApp } from './support/app';
-import { buildProject } from './support/project';
+import { buildProject, loadSpec } from './support/project';
 import { loadAndWait, loadedMessage, saveAnyway, settle } from './migration/helpers';
 import { confirmModal, finishOrder, orderReady, round4, stripButton, stripItems, tapTiles } from './characterisation/c06-09-helpers';
 import { redoButton, undoButton } from './characterisation/c12-16-helpers';
-import { clickTile, defineReady, deleteButton } from './characterisation/upload-define-helpers';
+import { clickTile, defineReady, deleteButton, dragCanvas, tileCentre } from './characterisation/upload-define-helpers';
 
 interface Occurrence { id: string; page: number; sym: number; level: number; start: number; end: number }
 type Identity = Pick<Occurrence, 'id' | 'page' | 'sym' | 'level'>;
@@ -40,6 +40,15 @@ async function occurrences(page: Page): Promise<Occurrence[]> {
         end: round4(times[i]?.end ?? NaN),
     }));
 }
+
+/** What a saved file gives each step: the times written against its id. */
+function savedTimes(saved: { timings: { id: string; st: number; et: number }[] }): Record<string, [number, number]> {
+    return Object.fromEntries(saved.timings.map((t) => [t.id, [round4(t.st), round4(t.et)]]));
+}
+
+/** The times a saved file gives its steps, in the order of the song. */
+const savedInOrder = (saved: { timings: { st: number; et: number }[] }): [number, number][] =>
+    saved.timings.map((t) => [round4(t.st), round4(t.et)]);
 
 /** Which tile and mark each occurrence has, without its time. */
 const identity = (list: Occurrence[]): Identity[] => list.map(({ id, page, sym, level }) => ({ id, page, sym, level }));
@@ -198,5 +207,97 @@ test.describe('@C12 ids stay with their tile or occurrence', () => {
         // Fill finds the same tiles in the same places, and a tile found again is the same tile.
         await page.locator('#btn-autocomplete-grid').click();
         expect((await hook(page, 'getIds')).tiles).toEqual(tilesDetected);
+    });
+
+    // KD56 again. The song's tile list is edited alongside the steps only while it still matches the
+    // page. Once it has stopped matching (one tile moved a few pixels is enough, or no order was ever
+    // drawn), a delete left the list as it was and a save paired the steps that remained with other
+    // steps' recorded times. A recorded time belongs to the step it was recorded for.
+    test('a tile moved a little and then deleted takes only its own step and time with it, saved and opened again', {
+        tag: ['@KD56', '@C05', '@C12'],
+    }, async ({ page }) => {
+        await buildProject(page, 'basic');
+        const built = await occurrences(page);
+        expect(built).toHaveLength(16);
+        await toView(page, 'define-symbols-view');
+        await clickTile(page, 1);
+        const centre = await tileCentre(page, 1);
+        await dragCanvas(page, centre, { x: centre.x + 30, y: centre.y + 20 });
+        expect(await hook(page, 'getUi')).toMatchObject({ selected: [1] });
+        await deleteButton(page).click();
+
+        const kept = built.filter((o) => o.sym !== 1);
+        const saved = await saveAnyway(page);
+        expect(saved.globalSequence.map((s: { id: string }) => s.id)).toEqual(kept.map((o) => o.id));
+        expect(savedTimes(saved)).toEqual(Object.fromEntries(kept.map((o) => [o.id, [o.start, o.end]])));
+
+        // Opened again, every step shows the time it was recorded with, on the tile it was recorded for.
+        await openApp(page);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'basic.json' })).toEqual([loadedMessage('Basic')]);
+        await settle(page);
+        expect(await occurrences(page)).toEqual(kept.map((o) => (o.sym > 1 ? { ...o, sym: o.sym - 1 } : o)));
+        await expectSound(page, 'opened again');
+    });
+
+    // The same edits made in Order, after a tile was moved a few pixels in Define. The song's list then
+    // no longer matches the page, but it still has an entry for each step, and the edits go through it
+    // as they would have without the move: a removed step takes its time with it, a moved step leaves
+    // its time in its slot (the one deliberate difference, above), and a save writes the same.
+    test('after a tile has been moved a little, Order edits keep every time with its step or its slot, as they do without the move', {
+        tag: ['@KD56', '@C05', '@C12'],
+    }, async ({ page }) => {
+        await buildProject(page, 'basic');
+        const built = await occurrences(page);
+        await toView(page, 'define-symbols-view');
+        await clickTile(page, 3);
+        const centre = await tileCentre(page, 3);
+        await dragCanvas(page, centre, { x: centre.x + 30, y: centre.y + 20 });
+        expect(await hook(page, 'getUi')).toMatchObject({ selected: [3] });
+
+        await page.locator('#btn-goto-order').click();
+        await orderReady(page);
+        const items = stripItems(page);
+        await expect(items).toHaveCount(16);
+        await stripButton(items.nth(2), '×').click();
+        const removed = await occurrences(page);
+        expect(removed).toEqual(built.filter((_, i) => i !== 2));
+
+        await stripButton(items.nth(0), '›').click();
+        const moved = await occurrences(page);
+        expect(identity(moved)).toEqual(identity([removed[1], removed[0], ...removed.slice(2)]));
+        expect(times(moved), 'the times stay in their slots').toEqual(times(removed));
+
+        const saved = await saveAnyway(page);
+        expect(saved.globalSequence.map((s: { id: string }) => s.id)).toEqual(moved.map((o) => o.id));
+        expect(savedInOrder(saved)).toEqual(times(moved));
+    });
+
+    test('with no order drawn, deleting a tile and clearing a page keep every tile left with its own recorded time', {
+        tag: ['@KD56', '@C05', '@C12'],
+    }, async ({ page }) => {
+        // Two pages of nine tiles, played page by page (no order is drawn), each tile timed.
+        await buildProject(page, { ...loadSpec('multipage-repeats'), order: [], stages: undefined, customPictures: [] });
+        const built = (await hook(page, 'getTimings')).map((t): [number, number] => [round4(t.start), round4(t.end)]);
+        expect(built).toHaveLength(18);
+        expect((await hook(page, 'getOrder')).steps, 'no order is drawn').toEqual([]);
+        const tiles = (await hook(page, 'getIds')).tiles;
+        await toView(page, 'define-symbols-view');
+
+        // Fill finds the same tiles again, and takes the first undo snapshot, which is what lets a
+        // project be saved at all (KD01). It changes nothing the song is made of.
+        await page.locator('#btn-autocomplete-grid').click();
+        expect((await hook(page, 'getIds')).tiles).toEqual(tiles);
+        expect((await hook(page, 'getTimings')).map((t) => [round4(t.start), round4(t.end)])).toEqual(built);
+
+        // Delete the second tile of the first page: the song is now every other tile, page by page.
+        await clickTile(page, 1);
+        await deleteButton(page).click();
+        expect(savedInOrder(await saveAnyway(page))).toEqual(built.filter((_, i) => i !== 1));
+
+        // Clear the first page: what is left is the second page, with the times it was recorded with.
+        await page.locator('#btn-clear-page').click();
+        await confirmModal(page).button('Clear tiles').click();
+        await expect(confirmModal(page).overlay).toHaveCount(0);
+        expect(savedInOrder(await saveAnyway(page))).toEqual(built.slice(9));
     });
 });

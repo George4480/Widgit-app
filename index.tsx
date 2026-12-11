@@ -3484,7 +3484,7 @@ function globalPositionsFor(pageIdx: number, symIdx: number): number[] {
 // Remove every step that references a page, and (optionally) shift symbol
 // indices after a deleted symbol on that page. Used by delete/clear/redetect.
 function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clearPage?: boolean } = {}) {
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     const keptIdx: number[] = [];
     appState.globalSequence = appState.globalSequence.filter((step, i) => {
         const keep = step.page !== pageIdx
@@ -3690,7 +3690,7 @@ function moveSequenceStep(from: number, to: number) {
     const seq = appState.globalSequence;
     if (to < 0 || to >= seq.length || from === to) return;
     scaffoldLastTile = -1;   // flat indices shift; the remembered tap is void
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     const [step] = seq.splice(from, 1);
     seq.splice(to, 0, step);
     if (mirror) {
@@ -3742,6 +3742,23 @@ function flatMatchesSequence(seq: SequenceStep[] = appState.globalSequence): boo
     });
 }
 
+// True when the flat list still corresponds to the drawn order step for step: entry i was
+// made from step i (it carries the step's id), whatever has happened to the tiles since.
+// A tile moved a few pixels, resized or given another picture makes flatMatchesSequence
+// false, and Finish rebuilds the list for that (its pictures are out of date); it does not
+// make the entries any less the steps' own.
+function flatFollowsSequence(seq: SequenceStep[] = appState.globalSequence): boolean {
+    return seq.length > 0 && appState.symbols.length === seq.length
+        && seq.every((step, i) => !!step.id && appState.symbols[i].occurrenceId === step.id);
+}
+
+// Whether an edit of the order or of the tiles is mirrored into the flat list, so every
+// recorded time stays with its own step (and, when a step is moved, with its slot of the
+// song): while the list matches the page, or at least still has an entry for each step.
+function flatMirrorsSequence(): boolean {
+    return flatMatchesSequence() || flatFollowsSequence();
+}
+
 // Whether Finish has anything to rebuild: the flat list already is the song Finish would
 // build from the reading order, tile for tile. With no order drawn that song is every tile
 // on every page in page order (effectiveSequence), so a list built from it is as current
@@ -3767,7 +3784,7 @@ function insertSequenceSteps(at: number, steps: SequenceStep[], opts: { stamp?: 
     scaffoldLastTile = -1;   // flat indices shift; the remembered tap is void
     const seq = appState.globalSequence;
     const slot = Math.max(0, Math.min(at, seq.length));
-    const mirror = flatMatchesSequence();
+    const mirror = flatMirrorsSequence();
     seq.splice(slot, 0, ...steps);
     ensureIds();   // the new steps are occurrences from here on; their flat entries carry the id
     if (mirror) {
@@ -3954,7 +3971,7 @@ function renderOrderSequenceStrip() {
         controls.appendChild(btnInsert);
         controls.appendChild(mkBtn('‹', 'Move earlier', () => moveSequenceStep(seqIdx, seqIdx - 1)));
         controls.appendChild(mkBtn('×', 'Remove from order', () => {
-            const mirror = flatMatchesSequence();
+            const mirror = flatMirrorsSequence();
             appState.globalSequence.splice(seqIdx, 1);
             if (mirror) {
                 // Timings already recorded: drop the same row from the flat
@@ -4493,8 +4510,16 @@ function materializeSequenceForScaffold() {
     if (appState.globalSequence.length === 0 && appState.symbols.length > 0) {
         appState.globalSequence = effectiveSequence().map(s => ({ page: s.page, sym: s.sym, removalLevel: s.removalLevel }));
         ensureIds();
-        // The flat list was built from this very order, entry for entry.
-        appState.symbols.forEach((sym, i) => { sym.occurrenceId = appState.globalSequence[i]?.id; });
+        // The flat list was built from this very order: each entry is the tile it was cut
+        // from, so it takes the id of the step that now plays that tile. Where the list has
+        // stopped matching the pages (a tile deleted or replaced since), an entry whose
+        // tile has gone takes none, and a tile with no entry has no recorded time.
+        const taken = new Set<number>();
+        appState.globalSequence.forEach(step => {
+            const tileId = appState.pages[step.page]?.symbols[step.sym]?.id;
+            const at = tileId ? appState.symbols.findIndex((sym, i) => !taken.has(i) && sym.id === tileId) : -1;
+            if (at >= 0) { taken.add(at); appState.symbols[at].occurrenceId = step.id; }
+        });
     }
 }
 
@@ -8172,8 +8197,16 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         })),
         steps: appState.globalSequence.map(s => ({ id: s.id, page: s.page, sym: s.sym, removalLevel: s.removalLevel })),
         // The actual recording lives on the flat list, the only place timings are
-        // ever written; the model pairs each entry with the step at its position.
-        flat: appState.symbols.map(s => ({ startTime: s.startTime, endTime: s.endTime, direction: s.direction })),
+        // ever written. Each entry says which step and tile it was made from, so a
+        // timing is saved with the step it was recorded for even when the list has
+        // stopped matching the page (see src/project/state.ts).
+        flat: appState.symbols.map(s => ({
+            startTime: s.startTime,
+            endTime: s.endTime,
+            direction: s.direction,
+            ...(s.occurrenceId ? { occurrence: s.occurrenceId } : {}),
+            ...(s.id ? { tile: s.id } : {}),
+        })),
         round: { start: appState.round.start, end: appState.round.end },
         settings: {
             style: appState.styleConfig,

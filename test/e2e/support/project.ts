@@ -32,6 +32,7 @@ export interface ProjectSpec {
     song?: string;
     /** Explicit tap times instead of `song` (N + 1 values for N steps): private runs. */
     taps?: number[];
+    /** The reading order. Empty: none is drawn and the song plays every tile, page by page. */
     order?: string[];
     customPictures?: { tile: string; file: string }[];
     /** Board mode: tiles added to the blank page, in order. */
@@ -97,10 +98,12 @@ function tileRef(ref: string): { page: number; tile: number } {
 
 /**
  * Tap targets for N steps (N + 1 values): step k starts at the song's k-th word
- * onset; the last step ends one onset interval after it starts.
+ * onset; the last step ends one onset interval after it starts. N is the length of
+ * the drawn order, or, for a project with no order drawn, the number of tiles
+ * (the song then plays every tile, page by page).
  */
-export function tapTargets(spec: ProjectSpec): number[] {
-    const n = expandOrder(spec.order!).length;
+export function tapTargets(spec: ProjectSpec, steps = expandOrder(spec.order!).length): number[] {
+    const n = steps;
     if (spec.taps) {
         if (spec.taps.length !== n + 1) throw new Error(`${spec.name}: ${n} steps need ${n + 1} tap times`);
         return spec.taps;
@@ -199,7 +202,10 @@ async function setOrder(page: Page, spec: ProjectSpec): Promise<void> {
  * so that the stored time (clock - 0.15 s at speed 1) is the target.
  */
 async function recordTaps(page: Page, spec: ProjectSpec): Promise<void> {
-    const targets = tapTargets(spec);
+    const steps = spec.order!.length > 0
+        ? expandOrder(spec.order!).length
+        : (await hook(page, 'getPages')).reduce((n, p) => n + p.tiles.length, 0);
+    const targets = tapTargets(spec, steps);
     const rate = await page.evaluate(() => (document.getElementById('sync-audio-player') as HTMLAudioElement).playbackRate);
     expect(rate, 'taps are recorded at speed 1').toBe(1);
     const button = page.locator('#record-tap-button');

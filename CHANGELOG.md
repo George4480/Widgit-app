@@ -113,6 +113,16 @@ app looks or exports changes, and the golden frames are untouched.
   recorded times. This was found by the new id tests, not by Release 0's list. The
   steps are now updated first. Detecting a page again also keeps the id of a tile
   found again in the same place and size, so a second Fill adds no undo step.
+  The independent review found two ways the same slide could still happen, and
+  both are closed: a tile nudged by a pixel or two (a click that moved a little)
+  made the list stop matching the page, so the next delete skipped the update the
+  same way; and a song with no order drawn paired its saved times with its tiles
+  by position, so deleting a tile or clearing a page moved every later time onto
+  the wrong tile. Each recorded time is now saved with the id of the step (or,
+  with no order, the tile) it was recorded for, and a file is read by those ids;
+  a file with no such ids (any file saved before this) is read by position, as
+  before. The Order edits (remove, repeat, reorder) keep updating the list after a
+  tile was nudged as they do without it.
 - **Finish keeps the timings when nothing was changed (KD13).** With no order
   drawn, Finish builds the song from every tile in page order. Going back to Order
   after recording and pressing Finish again, without touching anything, asked
@@ -142,7 +152,8 @@ app looks or exports changes, and the golden frames are untouched.
 
 - **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
   `migration.spec.ts` (they were expected failures). **KD56** is new, found and
-  fixed here (`project-ids.spec.ts`). **KD36** (both tests) is fixed and now
+  fixed here (`project-ids.spec.ts`; the review's two further cases are tests there
+  and in `project-load.test.ts`). **KD36** (both tests) is fixed and now
   ordinary tests in `reopen.spec.ts`, and **KD37** in `c12-save-load.spec.ts`. **KD33**
   is fixed and now two ordinary tests in `migration.spec.ts`. **KD13** is fixed and
   now an ordinary test in `characterisation/c06-order.spec.ts` (it was an expected
@@ -170,12 +181,17 @@ app looks or exports changes, and the golden frames are untouched.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
   repeats and marks, every step keeps its id, its tile, its mark and its own
   timing; Define-view edits keep ids and timings; a second Fill adds no undo
-  step.
+  step; a tile moved a little and then deleted takes only its own step and time
+  with it, saved and opened again; Order edits after such a move keep every time
+  with its step or its slot; with no order drawn, deleting a tile and clearing a
+  page keep every tile left with its own time.
 - `reopen.spec.ts` (embedded pictures): the four-note warm-up opens with all four
   cue cards and no message about a board, draws four different cards (not what the
   same project shows without its pictures), and a save of it shows the same cards.
-- `test/unit/project-load.test.ts` (63 tests): the loader's stages, failures and
-  the refusal of a file at each stage, with the open project left unchanged.
+- `test/unit/project-load.test.ts` (95 tests): the loader's stages, failures and
+  the refusal of a file at each stage, with the open project left unchanged; and
+  which saved time belongs to which step when a file says what each entry was made
+  from, when it does not, and when steps or entries have since gone.
 - `test/unit/layers.test.ts` (8 tests): the layering check finds what it must
   and ignores words in comments and strings.
 - `npm run bench` times naming a project's songs by their contents (`hash-songs`

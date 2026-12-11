@@ -6,10 +6,18 @@
 // model is built from, and so into a saved file. It is the one place the rules
 // for that translation are written down:
 //
-// - A recorded timing belongs to the step at the same position in the flat list.
-//   The two lists correspond for as long as the app keeps them in step; where one
-//   is shorter, the timings it has are paired with the first steps, as every
-//   version of the loader has always read them.
+// - A recorded timing belongs to the step it was recorded for. Each entry of the
+//   flat list says which step it was made from (a drawn order: the step's id) or
+//   which tile (an order nobody set, where each tile plays once), and is paired
+//   with that step. The app edits the list alongside the steps only while it
+//   still matches the page; once it has stopped matching (a tile moved a few
+//   pixels, or no order was ever drawn) a Define-view edit leaves it as it was, so
+//   pairing by position would put a timing on the wrong step. A step with no
+//   entry is untimed; an entry whose step has gone is dropped.
+// - An entry that says nothing about what it was made from (a list built before
+//   the order was drawn, or by an older version) is paired by position, as every
+//   version of the loader has always read them. Where one list is shorter, the
+//   timings it has are paired with the first steps.
 // - A reading order nobody set stays unset. If a timing or a round loop was
 //   recorded against it, the order is written out in full (every tile, page by
 //   page), because a mark needs an occurrence to belong to.
@@ -50,6 +58,10 @@ export interface StateTiming {
     startTime?: number;
     endTime?: number;
     direction?: string;
+    /** The id of the step of a drawn order this entry was made from. */
+    occurrence?: string;
+    /** The id of the source tile this entry was cut from. */
+    tile?: string;
 }
 
 export interface AppSnapshot {
@@ -69,12 +81,36 @@ export interface AppSnapshot {
     audio?: ModelAudio;
 }
 
+/**
+ * The entry of the flat list each step was timed with, step by step (undefined for
+ * a step with none). By id where the entries carry one, otherwise by position.
+ */
+function entriesOfSteps(s: AppSnapshot, steps: readonly DraftStep[], drawn: boolean): (StateTiming | undefined)[] {
+    const stepKey = (step: DraftStep): string | undefined => (drawn ? step.id : s.pages[step.page]?.tiles[step.sym]?.id);
+    const entryKey = (f: StateTiming): string | undefined => (drawn ? f.occurrence : f.tile);
+    if (!s.flat.some((f) => entryKey(f)) || !steps.some((step) => stepKey(step))) {
+        return steps.map((_, i) => s.flat[i]);
+    }
+    const byKey = new Map<string, StateTiming>();
+    for (const f of s.flat) {
+        const key = entryKey(f);
+        if (key && !byKey.has(key)) byKey.set(key, f);
+    }
+    return steps.map((step) => {
+        const key = stepKey(step);
+        const f = key ? byKey.get(key) : undefined;
+        if (key) byKey.delete(key);   // an entry is the timing of one step
+        return f;
+    });
+}
+
 export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
     const hasTiming = s.flat.some((f) => !isUntimed({ start: f.startTime ?? 0, end: f.endTime ?? 0, direction: f.direction ?? '' }));
     const roundSet = s.round.start !== -1 || s.round.end !== -1;
+    const drawn = s.steps.length > 0;
 
     let steps: DraftStep[];
-    if (s.steps.length > 0) {
+    if (drawn) {
         steps = s.steps.map((st) => {
             const step: DraftStep = { page: st.page, sym: st.sym };
             if (st.id !== undefined) step.id = st.id;
@@ -87,8 +123,9 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
         steps = [];
     }
 
+    const entries = entriesOfSteps(s, steps, drawn);
     steps.forEach((step, i) => {
-        const f = s.flat[i];
+        const f = entries[i];
         if (!f) return;
         const timing = tidyTiming({ start: f.startTime ?? 0, end: f.endTime ?? 0, direction: f.direction ?? '' });
         if (timing) step.timing = timing;
