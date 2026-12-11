@@ -4,6 +4,92 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Result settings: each group is a drawer
+
+The style panel in the Result view was one drawer holding nine groups of
+settings, so it was all or nothing: open, it was one long column to scroll
+through, on a phone as on a wide window. Each group is now a drawer of its own,
+so a teacher opens only the group they want. This is an intentional change to the
+look and behaviour of that panel. It changes no project format, no stored
+setting, no export and no drawing code: the controls inside the drawers are the
+same elements with the same ids, and the golden frames are untouched.
+
+### Intentional changes
+
+- **Nine drawers: Presentation style, Staged scaffold removal, General, Main
+  tile, Next tiles, Previous tiles, Extra cues, Round and Canon.** Each is a row
+  with the group's picture, its title (and its note, where it had one) and a
+  chevron, and each opens and shuts on its own: opening one shuts none of the
+  others. A drawer is the group's old section made a native `<details>`, so Space
+  and Enter work on a focused row with no script, and the focus ring is drawn
+  inside the row. No new artwork: the pictures are ones the app already has.
+- **A phone opens the panel as a short list.** The Style button still opens and
+  shuts the panel, and the panel still starts shut on a window 760 px wide or
+  narrower. Opened, it is now nine shut drawers in place of nine groups open at
+  once. A wider window opens every drawer, so the panel starts exactly as it
+  was, and a teacher can shut what they do not need. The width is read each time
+  the Result view is entered, as the panel's always was. On a window 600 px wide
+  or narrower a drawer has 8 px of room at its sides instead of 14, so that the six
+  presentation styles in the first drawer keep their size: with the wider margin
+  they came to 79.3 px at 390 px wide, under their 80 px floor; with this one they
+  are 83.3 px.
+- **A shut drawer still says what is on.** Staged scaffold removal, Extra cues
+  (any of its three), Round and Canon show an "On" mark while their switch is on.
+  The mark is text that is hidden until the switch inside it is checked, so it
+  follows a click, undo, redo and loading with no script of its own.
+- **The conveyor-only drawers still go whole** in the other presentation modes:
+  Main tile, Next tiles, Previous tiles, Extra cues, Round and Canon are hidden
+  there as their sections were; Presentation style, Staged scaffold removal and
+  General stay.
+- **Not changed, and worth knowing:** whether a drawer is open is not
+  remembered. It starts afresh each time the Result view is entered, as the
+  panel's does, so a phone user who opens Round has to open it again next time.
+  On a wide window every drawer still starts open, so the column is as long as
+  before until the teacher shuts some, and even with all nine shut the rows
+  (about 700 px) are taller than the panel at 1280 × 900 (462 px), so it still
+  scrolls inside itself a little. On a phone the panel is about 720 px tall
+  with its drawers shut and about 3,150 px with all nine open.
+- **Not changed, and below the floor.** Under 390 px wide the six presentation
+  styles are smaller than their 80 px floor (73 px at 360 px, 78 px at 375 px).
+  They were smaller still before the drawers (about 70 and 75 px by the same
+  arithmetic), and `@C17` checks that floor only at 390 and 768 px. A two-column
+  layout under about 380 px would fix it; that is a separate change.
+- The code that marks the panel as "following the sheet" finds the panel by its
+  id. It used to take the first `<details>` in the Result view, which would have
+  been ambiguous once drawers sat inside the panel.
+
+### New tests
+
+- `@C10` "Result view: settings drawers" (`characterisation/c10-result.spec.ts`),
+  five cases:
+  - There are nine drawers, in order, all open on a wide window, and shutting one
+    hides only what is inside it; shutting two more and opening the first again
+    leaves the rest as they were.
+  - A drawer's row takes the focus, and Space and Enter shut and open it.
+  - A phone (390 × 800) starts with the panel shut; the Style button opens it as
+    nine shut drawers with none of their controls in reach; opening one shows its
+    controls and no one else's, and a second opens beside it.
+  - Follow the sheet hides the six conveyor-only drawers whole and keeps the
+    other three; the conveyor brings all nine back.
+  - The "On" mark shows on a shut drawer for each switch (Extra cues: each of its
+    three), is hidden when the switch goes off, and follows undo and redo.
+- `@C17` is extended, and gains one case. On a phone the style panel is now
+  checked as a list of shut drawers, then with every drawer open; on every window
+  the nine rows must be there, at least 44 px tall, pressed where they stand (the
+  panel, and a page that flows, are scrolled to each row first), with their
+  picture (28 px or more) and their title inside them and nothing clipped.
+  - The new case reads the words on the shut rows of a phone's list (390 × 1800,
+    so the whole list is on screen), with two "On" marks showing, in light, dark
+    and high contrast: every word has at least WCAG AA contrast. The case in the
+    [fix] above reads the same words on a wide window, with every drawer open.
+    The 390 × 800 walk reads only the part of the list on screen, in light mode.
+
+### Tests whose expectations changed
+
+None. The existing `@C10` tests that open the style panel and read the controls
+inside it (the mode buttons, the sliders, the Style button) pass unchanged,
+because a wide window starts with every drawer open.
+
 ## Unreleased — Overlays hold the page still
 
 On a phone the app is one long page, and the full-screen layers that cover it (the
@@ -585,10 +671,19 @@ faults that were there before this change, and two that it introduced.
 - High contrast and dark mode text contrast, and the Upload file `×`, as above.
   None of these was in Release 0's list of known defects; `@C17` now covers them
   and passes.
+- **Result style panel: the Round and Canon notes are readable.** The explanatory
+  text and status lines under Round and Canon took their colour from `--text-soft`,
+  a token that was never defined, so they fell back to a fixed grey (`#6b7280`):
+  3.3:1 on the dark panel and 3.9:1 in high contrast, under the 4.5:1 floor. They
+  now use `--text-muted`, the colour the panel's other secondary text already
+  has, which is 7:1 or better in all three looks. The words are a little darker
+  (a deeper indigo-grey in light mode); nothing else about them changes. The
+  1366 × 650 checks never read this text, because the panel scrolls inside itself
+  and Round and Canon sit below its fold; the new `@C17` case below does.
 
 ### New test
 
-- `@C17` (`characterisation/c17-window-fit.spec.ts`), eight cases:
+- `@C17` (`characterisation/c17-window-fit.spec.ts`), nine cases:
   - At 1366 × 650, 1280 × 720, 1920 × 950 and 1024 × 700 the page never scrolls,
     and every action a teacher uses each time can be pressed where it stands (the
     point at the centre of its on-screen part is hit by the control itself).
@@ -614,6 +709,16 @@ faults that were there before this change, and two that it introduced.
     least WCAG AA contrast (4.5:1, or 3:1 for large text) against what is
     physically behind it. Disabled controls are exempt; the current step, which
     is disabled but marks where you are, is not.
+  - In a window tall enough to show the whole style panel (1280 × 3400), every
+    word in it, Round and Canon included, has at least that contrast in light
+    mode, dark mode and high contrast, with Round switched on so that its status
+    line is read as well. The Canon picker is under the floor too, and is not
+    changed here: its active "Voice 2" button is dark text on the voice's red
+    (4.3:1), and the V2 to V4 badges on its entry strip are white on the voice
+    colours (3.2:1 to 3.9:1). The voice colours are shared with the video lanes,
+    so a fix has to choose between darker colours and a text colour for each.
+    It is recorded as KD54, an expected-fail test; this case leaves Canon
+    switched off.
   - Each job names how many tiles it must find, so a renamed class cannot make a
     check pass by matching nothing.
 

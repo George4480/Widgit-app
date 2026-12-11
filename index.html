@@ -1836,7 +1836,7 @@
         }
         .round-toggle input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 18px; accent-color: var(--primary); }
         #round-settings, #canon-settings { transition: opacity 0.2s ease; }
-        .settings-note { margin: 2px 0 8px; font-size: 0.82rem; line-height: 1.45; color: var(--text-soft, #6b7280); }
+        .settings-note { margin: 2px 0 8px; font-size: 0.82rem; line-height: 1.45; color: var(--text-muted); }
 
         /* ---- Staged scaffold removal ---- */
         .scaffold-panel {
@@ -2185,6 +2185,69 @@
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
         #visual-settings-details { background: var(--surface); }
+
+        /* ---- Result: each group of settings is its own drawer ----
+           A drawer is a <details> that carries the old settings-section, so the
+           conveyor-only ones are still hidden whole in the other modes. The summary
+           is the whole row: picture, heading, a small "On" for the groups that switch
+           something on, and a chevron. The summary reaches the card's edges through a
+           negative margin, so the tap target is the whole row. No transitions, so the
+           calm-motion setting has nothing to calm here. Colours are tokens only, which
+           is what makes dark and high contrast follow. */
+        .settings-section.drawer {
+            --drawer-pad: 14px;
+            padding: 0 var(--drawer-pad);
+            margin: 0 0 8px;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            background: var(--surface-2);
+        }
+        .settings-section.drawer:last-child { margin-bottom: 0; }
+        .settings-section.drawer[open] { padding-bottom: 6px; }
+        /* A phone has no width to spare: the six presentation styles in the first drawer are held to a floor of
+           80 px, and a card's border and padding take 1 px a side more than the old section's did. */
+        @media (max-width: 600px) { .settings-section.drawer { --drawer-pad: 8px; } }
+        .drawer > summary {
+            margin: 0 calc(-1 * var(--drawer-pad));
+            padding: 6px var(--drawer-pad);
+            min-height: 48px;
+            gap: 10px;
+            list-style: none;
+            cursor: pointer;
+            border-radius: 12px;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        .drawer > summary::-webkit-details-marker { display: none; }
+        .drawer > summary:hover { background: var(--tile-soft); }
+        .drawer[open] > summary { border-radius: 12px 12px 0 0; border-bottom: 2px solid var(--border); }
+        /* The ring sits inside the row, so the card's own edge never hides it. */
+        .drawer > summary:focus-visible { outline-offset: -5px !important; }
+        .drawer > summary .pi { --pi: 28px; }
+        .drawer > summary .settings-section-title { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 0.95rem; line-height: 1.25; }
+        .drawer > summary .section-note { display: block; margin: 1px 0 0; font-weight: 500; color: var(--text-muted); }
+        .drawer > summary::after {
+            content: '';
+            flex: none;
+            width: 9px;
+            height: 9px;
+            margin: 0 4px 3px 2px;
+            border-right: 3px solid var(--primary-text);
+            border-bottom: 3px solid var(--primary-text);
+            transform: rotate(45deg);
+        }
+        .drawer[open] > summary::after { margin-bottom: 0; margin-top: 5px; transform: rotate(225deg); }
+        /* The first thing under the heading gets room; a settings grid brings its own. */
+        .drawer > summary + :not(.settings-grid) { margin-top: 10px; }
+        /* "On" shows on a shut drawer for the groups that switch something on, so a shut
+           drawer still says what is happening. It is real text, hidden until the control
+           inside is switched on, so it follows undo, redo and loading with no script. */
+        .drawer-state { display: none; flex: none; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; line-height: 1; background: var(--pt-ring); color: var(--pt-on-ring); }
+        .drawer:has(#scaffold-result-enabled:checked) .drawer-state,
+        .drawer:has(#style-round-enabled:checked) .drawer-state,
+        .drawer:has(#style-canon-enabled:checked) .drawer-state,
+        .drawer:has(#style-duration-fill:checked, #style-active-card:checked, #style-beat-pulse:checked) .drawer-state { display: block; }
+        body.high-contrast .drawer-state { background: #ffff00; color: #000; }
 
         /* ---- Order view pieces ---- */
         .audio-box { margin-top: 12px; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
@@ -3475,8 +3538,8 @@
         <details id="visual-settings-details" open>
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>Visual Settings &amp; Customization</summary>
 
-            <div class="settings-section">
-                <h4 class="settings-section-title">Presentation style</h4>
+            <details class="settings-section drawer" id="drawer-presentation">
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg><h4 class="settings-section-title">Presentation style</h4></summary>
                 <div class="setting-item">
                     <label>How the symbols are shown</label>
                     <div class="seg-group seg-wide seg-pics" data-style="displayMode" aria-label="Presentation style">
@@ -3489,10 +3552,10 @@
                     </div>
                     <p class="section-note vh">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time.</p>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section">
-                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-scaffold"/></svg>Staged scaffold removal</h4>
+            <details class="settings-section drawer" id="drawer-scaffold">
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-scaffold"/></svg><h4 class="settings-section-title">Staged scaffold removal</h4><span class="drawer-state">On</span></summary>
                 <label class="round-toggle" style="align-items:center;">
                     <input type="checkbox" id="scaffold-result-enabled">
                     <span>Enable staged scaffold removal
@@ -3528,10 +3591,10 @@
                         <p class="section-note" style="margin-left:0; margin-top:6px;">The older format: a single video that plays the song at full support, then repeats it at each stage in turn, with a title card between. Useful for a run-through; harder to jump into a particular stage.</p>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section">
-                <h4 class="settings-section-title">General</h4>
+            <details class="settings-section drawer" id="drawer-general">
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg><h4 class="settings-section-title">General</h4></summary>
                 <div class="settings-grid">
                     <div class="setting-item">
                         <label>Background colour</label>
@@ -3543,10 +3606,10 @@
                         <div class="slider-ends"><span>Close together</span><span>Spread out</span></div>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">Main tile <span class="section-note">the word being sung now</span></h4>
+            <details class="settings-section drawer" id="drawer-main" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-match"/></svg><h4 class="settings-section-title">Main tile <span class="section-note">the word being sung now</span></h4></summary>
                 <div class="settings-grid">
                     <div class="setting-item">
                         <label>Size <span class="setting-val" data-for="style-active-scale" data-format="percent"></span></label>
@@ -3554,10 +3617,10 @@
                         <div class="slider-ends"><span>Smaller</span><span>Bigger</span></div>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">Next tiles <span class="section-note">the words coming up</span></h4>
+            <details class="settings-section drawer" id="drawer-next" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><h4 class="settings-section-title">Next tiles <span class="section-note">the words coming up</span></h4></summary>
                 <div class="settings-grid">
                     <div class="setting-item">
                         <label>How many to show ahead</label>
@@ -3580,10 +3643,10 @@
                         <div class="slider-ends"><span>Faint</span><span>Solid</span></div>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">Previous tiles <span class="section-note">the words already sung</span></h4>
+            <details class="settings-section drawer" id="drawer-previous" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><h4 class="settings-section-title">Previous tiles <span class="section-note">the words already sung</span></h4></summary>
                 <div class="settings-grid">
                     <div class="setting-item">
                         <label>How many to keep behind</label>
@@ -3606,10 +3669,10 @@
                         <div class="slider-ends"><span>Faint</span><span>Solid</span></div>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title">Extra cues <span class="section-note">small, independent — any or all at once</span></h4>
+            <details class="settings-section drawer" id="drawer-cues" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bolt"/></svg><h4 class="settings-section-title">Extra cues <span class="section-note">small, independent — any or all at once</span></h4><span class="drawer-state">On</span></summary>
                 <label class="round-toggle" style="align-items:center;">
                     <input type="checkbox" id="style-duration-fill">
                     <span><strong>Duration fill</strong>
@@ -3628,10 +3691,10 @@
                         <span class="section-note" style="display:block; font-weight:400;">The active tile pops on each change with a small beat marker above it.</span>
                     </span>
                 </label>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-loop"/></svg>Round</h4>
+            <details class="settings-section drawer" id="drawer-round" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-loop"/></svg><h4 class="settings-section-title">Round</h4><span class="drawer-state">On</span></summary>
                 <p class="settings-note">The same melody at <strong>equal spacing</strong> that <strong>loops</strong> a marked phrase so the voices finish together — like “Row, Row, Row Your Boat”. A cycle that resolves in unison.</p>
                 <div class="round-toggle-row">
                     <label class="round-toggle">
@@ -3678,10 +3741,10 @@
                         </select>
                     </div>
                 </div>
-            </div>
+            </details>
 
-            <div class="settings-section" data-hide-in-sheet>
-                <h4 class="settings-section-title with-pi"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-canon"/></svg>Canon</h4>
+            <details class="settings-section drawer" id="drawer-canon" data-hide-in-sheet>
+                <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-canon"/></svg><h4 class="settings-section-title">Canon</h4><span class="drawer-state">On</span></summary>
                 <p class="settings-note">A <strong>different</strong> form: the same melody simply <strong>fired later</strong>. Each following voice comes in at a point <strong>you choose</strong>, sings the line <strong>once</strong>, and it ends. It does <strong>not</strong> loop.</p>
                 <div class="round-toggle-row">
                     <label class="round-toggle">
@@ -3762,7 +3825,7 @@
                         </select>
                     </div>
                 </div>
-            </div>
+            </details>
         </details>
 
           <!-- Bottom action bar: navigation on the left, exports in the middle,

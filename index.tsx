@@ -1115,7 +1115,7 @@ function setupEventListeners() {
         updateCanonEntryUI();
         updateRoundCanonStatus();
         // Hide conveyor-only settings when following the sheet.
-        document.querySelector('#result-view details')?.classList.toggle('sheet-active', appState.styleConfig.presentationMode !== 'conveyor');
+        dom.result.settingsPanel?.classList.toggle('sheet-active', appState.styleConfig.presentationMode !== 'conveyor');
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     };
 
@@ -5734,7 +5734,7 @@ function syncStyleControls() {
     // make sense for the conveyor itself — every other presentation mode owns
     // its whole frame the way Follow-the-sheet always did, so the same class
     // that used to mean "sheet mode" now means "any full-frame mode".
-    document.querySelector('#result-view details')?.classList.toggle('sheet-active', c.presentationMode !== 'conveyor');
+    dom.result.settingsPanel?.classList.toggle('sheet-active', c.presentationMode !== 'conveyor');
     (dom.result.styleRoundGap as HTMLInputElement).disabled = !c.roundEnabled || hasRoundLoop();
     if (dom.result.roundSettings) {
         dom.result.roundSettings.style.opacity = c.roundEnabled ? '1' : '0.5';
@@ -6257,10 +6257,14 @@ async function setupResultView() {
     dom.sync.audio.addEventListener('loadedmetadata', updatePreviewTransport, { once: true });
     // On phones the long settings panel would bury the video and the action
     // bar, so start it collapsed there (tap the 🎨 rail button to open); keep
-    // it open on wider screens where it sits comfortably.
+    // it open on wider screens where it sits comfortably. Each group of
+    // settings is its own drawer inside the panel: open on a wide screen, as
+    // the whole panel always was, and shut on a phone, so the panel opens as
+    // a short list to choose from. The drawers are independent of each other.
     if (dom.result.settingsPanel) {
         const wide = window.innerWidth > 760;
         dom.result.settingsPanel.open = wide;
+        (dom.result.settingsPanel as HTMLDetailsElement).querySelectorAll<HTMLDetailsElement>(':scope > details.drawer').forEach((drawer) => { drawer.open = wide; });
         if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', wide);
     }
 }

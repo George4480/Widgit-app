@@ -362,7 +362,7 @@ One extra test loads a full project and then an older one in the same page. The 
       - In rounds and canons, every card in a lane, the highlighted one included, is the same size. Each card and ring lies inside its own lane, with 4% of the lane height clear at each edge.
       - On a project in which one tile's box has a different shape from the rest (resized to half its height in the Define view), the highlighted card has the same width and height (±1 px) for every tile. This is checked in every mode that draws one. A custom picture can't serve as the odd shape: it is stretched to its tile's box (the next defect).
   - **A custom picture is stretched to fill its tile's box** (found while writing the test above). `buildFlatSymbolFor` (index.tsx 4028) draws a replaced picture at the tile's width and height, and sheet mode does the same on the page (6679). So a picture of a different shape from its tile is squashed or stretched in every mode. One expected-fail test: the custom picture's drawn width-to-height ratio is within 1% of its own.
-- **Defects found while writing the tests.** `test/README.md` numbers every known defect, KD01–KD53, one ID per defect (several tests may share one). These were not in the list above. Under the rule you chose, each is fixed only where a release already changes its code:
+- **Defects found while writing the tests.** `test/README.md` numbers every known defect, KD01–KD54, one ID per defect (several tests may share one). These were not in the list above. Under the rule you chose, each is fixed only where a release already changes its code:
 
   | KD | Defect | Fixed in |
   |---|---|---|
@@ -380,6 +380,7 @@ One extra test loads a full project and then an older one in the same page. The 
   | KD51 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second one | 1a 8f |
   | KD52 | A custom picture is stretched to fill its tile's box in the presentation modes. The board PDF and image downloads, the Define and Order canvases and the step thumbnails stretch it too (index.tsx 1522, 1561, 3052, 3388, 3488); 5f doesn't change those, so they stay as they are | 1a 5f |
   | KD53 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages from the song, and the load still reports success | 1a 0f |
+  | KD54 | The canon picker's pressed voice button and its voice badges have text under 4.5:1 on the voice colours (4.3:1 on voice 2's red; the badges 3.2:1 to 3.9:1) | **Not scheduled** |
   | KD03–KD06, KD08, KD09 | Video import: the capture misses tile changes (micro's video keeps no frame for its first and last steps); Apply crops later frames to a neighbouring tile and re-ticks unticked frames; after Create, the sensitivity slider shows its old value; the crop editor's slider has no effect; Reconstruct recovers 2 of the 8 steps of a sheet video | **Not scheduled**: no release changes this code |
   | KD10 | After re-detecting with tiles selected, the next press on the Define canvas throws | **Not scheduled** |
   | KD11, KD12 | Zoom doesn't enlarge the board at desktop widths; a press on stacked tiles picks the oldest | **Not scheduled** |
