@@ -19,12 +19,38 @@ const RUNTIME = ['src/runtime/'];
 
 /** What a pure layer may not name: the page, its elements, dialogs, storage, decoding and playback. */
 const PAGE_GLOBALS = [
-    'document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'alert', 'confirm', 'prompt',
-    'HTMLElement', 'HTMLCanvasElement', 'HTMLImageElement', 'HTMLInputElement', 'HTMLAudioElement',
-    'Image', 'FileReader', 'AudioContext', 'requestAnimationFrame',
+    'document', 'window', 'navigator', 'location', 'localStorage', 'sessionStorage', 'indexedDB', 'matchMedia',
+    'alert', 'confirm', 'prompt', 'DOMParser',
+    'HTMLElement', 'HTMLCanvasElement', 'HTMLImageElement', 'HTMLInputElement', 'HTMLAudioElement', 'HTMLVideoElement',
+    'Image', 'Audio', 'OffscreenCanvas', 'createImageBitmap', 'FileReader', 'AudioContext',
+    'requestAnimationFrame', 'cancelAnimationFrame',
 ];
 /** What the runtime layer may not name: it is handed its canvas and its opener. */
 const RUNTIME_GLOBALS = ['document', 'window'];
+
+/** The global object under its other names: `globalThis.document` is the page as much as `document` is. */
+const GLOBAL_OBJECTS = ['globalThis', 'self', 'global'];
+
+/** Script files, of any module kind: what a layer's rules are checked on. */
+export const isScript = (file) => /\.[cm]?[jt]sx?$/.test(file);
+
+/**
+ * True where the name at `at` is an object key, a type member or a parameter name (`{ window: 1 }`,
+ * `type T = { document: X }`, `(window: Window)`), not a value: a colon follows it, and what comes
+ * before it opens or continues a list. After a `?` the colon belongs to a conditional (`ok ? window : x`).
+ */
+function isDeclaredName(code, at, length) {
+    if (!/^\s*:/.test(code.slice(at + length))) return false;
+    const before = code.slice(0, at).trimEnd();
+    const previous = before[before.length - 1] ?? '';
+    return previous === '' || '{,(;'.includes(previous);
+}
+
+/** True where the name at `at` is a property of something (`x.document`, `x?.document`, `x . document`), not a free identifier. A spread (`...document`) is not. */
+function isProperty(code, at) {
+    const before = code.slice(0, at).trimEnd();
+    return before.endsWith('.') && !before.endsWith('...');
+}
 
 /** Where a layer may not import from: the page and everything built on it. */
 function forbiddenImport(resolved) {
@@ -53,28 +79,36 @@ export function layerViolations(file, src) {
     const found = [];
 
     const names = layer === 'pure' ? PAGE_GLOBALS : RUNTIME_GLOBALS;
+    const breach = (name) => (layer === 'pure'
+        ? `uses \`${name}\`; this layer has to run without a page`
+        : `uses \`${name}\` directly; the runtime layer is given what it draws on and reads`);
     for (const name of names) {
-        // The name as a free identifier: not a property (`x.document`) or a key (`{ document: 1 }`).
-        for (const m of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\b(?!\\s*:)`, 'g'))) {
-            found.push({
-                line: lineAt(m.index),
-                message: layer === 'pure'
-                    ? `uses \`${name}\`; this layer has to run without a page`
-                    : `uses \`${name}\` directly; the runtime layer is given what it draws on and reads`,
-            });
+        // The name as a free identifier: not a property (`x.document`), a key (`{ document: 1 }`) or a parameter name.
+        for (const m of code.matchAll(new RegExp(`(?<![\\w$])${name}\\b`, 'g'))) {
+            if (isProperty(code, m.index) || isDeclaredName(code, m.index, name.length)) continue;
+            found.push({ line: lineAt(m.index), message: breach(name) });
+        }
+        // The same through the global object, however it is named: `globalThis.document`, `self?.window`.
+        for (const m of code.matchAll(new RegExp(`(?<![\\w$.])(?:${GLOBAL_OBJECTS.join('|')})\\s*\\??\\.\\s*${name}\\b`, 'g'))) {
+            found.push({ line: lineAt(m.index), message: breach(m[0].replace(/\s+/g, '')) });
         }
     }
 
-    // import ... from '<spec>', export ... from '<spec>', import '<spec>', import('<spec>'): found in the
-    // source and kept only where the keyword is code (not inside a comment or a string).
-    const specifier = /(?:\b(?:import|export)\b[^;'"`]*?\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g;
-    for (const m of src.matchAll(specifier)) {
-        if (code[m.index] === ' ') continue;
-        const spec = m[2];
-        if (!spec.startsWith('.')) continue;
-        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec));
-        const bad = forbiddenImport(resolved);
-        if (bad) found.push({ line: lineAt(m.index), message: `imports \`${spec}\` (${bad}); layers import only downward` });
+    // import ... from '<spec>', export ... from '<spec>', import '<spec>', import('<spec>'), require('<spec>'):
+    // found in the source and kept only where the keyword is code (not inside a comment or a string).
+    const specifiers = [
+        /(?:\b(?:import|export)\b[^;'"`]*?\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g,
+        /\brequire\s*\(\s*(['"])([^'"\n]+)\1/g,
+    ];
+    for (const specifier of specifiers) {
+        for (const m of src.matchAll(specifier)) {
+            if (code[m.index] === ' ') continue;
+            const spec = m[2];
+            if (!spec.startsWith('.')) continue;
+            const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec));
+            const bad = forbiddenImport(resolved);
+            if (bad) found.push({ line: lineAt(m.index), message: `imports \`${spec}\` (${bad}); layers import only downward` });
+        }
     }
     return found.sort((a, b) => a.line - b.line);
 }

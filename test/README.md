@@ -358,12 +358,19 @@ page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
 
 - `src/project/` and `src/assets/` name no browser global (`document`,
-  `window`, `Image`, `alert`, `AudioContext` and the like), and `src/runtime/`
-  names neither `document` nor `window`: it is handed its canvas and its opener.
-- None of them imports `index.tsx`, `src/ui/` or `src/testing/`.
+  `window`, `navigator`, `location`, `Image`, `Audio`, `OffscreenCanvas`,
+  `createImageBitmap`, `alert`, `AudioContext` and the like), whether bare or
+  reached through the global object (`globalThis.document`, `self?.window`), and
+  `src/runtime/` names neither `document` nor `window`: it is handed its canvas
+  and its opener.
+- None of them imports (or `require`s) `index.tsx`, `src/ui/` or `src/testing/`.
+- Every script file in them is read, whatever its module kind (`.ts`, `.tsx`,
+  `.mts`, `.js`, `.mjs` and the like).
 
 Like the `getDocument` check it reads code only, so a word in a comment or a
-message is not a use.
+message is not a use, and a key, a type member or a parameter named `window` is
+not either (`ok ? window : x` is). The one thing it cannot see is a name built at
+run time, as with the `getDocument` check.
 
 ## Exports
 

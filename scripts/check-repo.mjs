@@ -17,7 +17,7 @@
 //    Notation use the same layers without See Song's page.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { layerViolations } from './lib/layers.mjs';
+import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
 
 const failures = [];
@@ -64,7 +64,7 @@ if (unsafe.length) {
 {
     const breaches = [];
     for (const file of sources) {
-        if (!/\.tsx?$/.test(file) || !fs.existsSync(file)) continue;
+        if (!isScript(file) || !fs.existsSync(file)) continue;
         for (const { line, message } of layerViolations(file, fs.readFileSync(file, 'utf8'))) {
             breaches.push(`${file}:${line}: ${message}`);
         }

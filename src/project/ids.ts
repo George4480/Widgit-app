@@ -9,6 +9,9 @@ export type IdKind = 'tile' | 'occurrence';
 const PREFIX: Record<IdKind, string> = { tile: 't', occurrence: 'o' };
 const PATTERN: Record<IdKind, RegExp> = { tile: /^t([1-9]\d{0,8})$/, occurrence: /^o([1-9]\d{0,8})$/ };
 
+/** The largest number an id can carry: the patterns above allow nine digits, and no more can be read back. */
+export const MAX_ID_NUMBER = 999_999_999;
+
 export const makeId = (kind: IdKind, n: number): string => `${PREFIX[kind]}${n}`;
 
 /** The number inside an id of this kind, or null if the text is not one. */
@@ -23,13 +26,21 @@ export const isOccurrenceId = (id: unknown): id is OccurrenceId => idNumber('occ
 
 export const newCounters = (): IdCounters => ({ tile: 1, occurrence: 1 });
 
-/** Counters from a file, or fresh ones if the file has none or they are unusable. */
+/** True for a counter an id can be made from: a whole number from 1 to MAX_ID_NUMBER. */
+export const isCounter = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_ID_NUMBER;
+
+/**
+ * Counters from a file, or fresh ones if the file has none or they are unusable. A counter
+ * past MAX_ID_NUMBER is unusable: the ids made from it could not be read back, and the app
+ * would give the tile another on every snapshot. A fresh counter is safe, because ids are
+ * always given from past the highest one in use (see resolveIds).
+ */
 export function readCounters(raw: unknown): IdCounters {
     const c = newCounters();
     if (raw && typeof raw === 'object') {
         const r = raw as Record<string, unknown>;
-        if (Number.isInteger(r.tile) && (r.tile as number) >= 1) c.tile = r.tile as number;
-        if (Number.isInteger(r.occurrence) && (r.occurrence as number) >= 1) c.occurrence = r.occurrence as number;
+        if (isCounter(r.tile)) c.tile = r.tile;
+        if (isCounter(r.occurrence)) c.occurrence = r.occurrence;
     }
     return c;
 }
@@ -62,6 +73,9 @@ export function resolveIds(kind: IdKind, given: readonly (string | undefined)[],
         seen.add(id);
         if (n > max) max = n;
     }
+    // The numbers can also run out: ids made past MAX_ID_NUMBER could not be read back.
+    const missing = given.reduce((n, id) => n + (id === undefined ? 1 : 0), 0);
+    if (!bad && Math.max(start, max + 1) + missing - 1 > MAX_ID_NUMBER) bad = true;
     if (bad) {
         return { ids: given.map((_, i) => makeId(kind, i + 1)), reset: true, next: given.length + 1 };
     }

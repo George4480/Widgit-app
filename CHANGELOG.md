@@ -271,8 +271,10 @@ app looks or exports changes, and the golden frames are untouched.
   the refusal of a file at each stage, with the open project left unchanged; and
   which saved time belongs to which step when a file says what each entry was made
   from, when it does not, and when steps or entries have since gone.
-- `test/unit/layers.test.ts` (8 tests): the layering check finds what it must
-  and ignores words in comments and strings.
+- `test/unit/layers.test.ts` (12 tests): the layering check finds what it must
+  (a page global as a value in a conditional, through `globalThis` or `self`, the
+  decoding and storage globals only a page has, a `require` of the page, a script
+  of any module kind) and ignores words in comments, strings, keys and parameters.
 - `npm run bench` times naming a project's songs by their contents (`hash-songs`
   with the browser's own SHA-256, `hash-songs-plain` with the plain one a page that
   is not secure uses; about 40 ms and 200 to 250 ms for the two 15 MB songs of `long` on

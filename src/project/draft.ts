@@ -9,7 +9,7 @@
 // host builds a draft from its own state to save, so a saved file is the same
 // whichever way it was reached.
 
-import { isAssetId, newCounters, resolveIds } from './ids';
+import { isAssetId, isCounter, newCounters, resolveIds } from './ids';
 import { issueWarning, type Issue } from './issues';
 import type {
     AssetKind, AssetRecord, IdCounters, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings,
@@ -100,8 +100,8 @@ export function buildModel(draft: ProjectDraft): BuildResult {
     const issues: Issue[] = [];
     const counters: IdCounters = newCounters();
     if (draft.ids) {
-        if (isInteger(draft.ids.tile) && draft.ids.tile >= 1) counters.tile = draft.ids.tile;
-        if (isInteger(draft.ids.occurrence) && draft.ids.occurrence >= 1) counters.occurrence = draft.ids.occurrence;
+        if (isCounter(draft.ids.tile)) counters.tile = draft.ids.tile;
+        if (isCounter(draft.ids.occurrence)) counters.occurrence = draft.ids.occurrence;
     }
 
     // Tiles, with ids. Page by page, tile by tile, so the same project always gets the same ids.

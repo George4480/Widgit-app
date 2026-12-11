@@ -8,9 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    buildModel, canonical, canonicalString, compareVersions, differences, effectiveOrder, FORMAT_VERSION,
-    LEGACY_STYLE_DEFAULTS, migrate, normalizeScaffold, normalizeStyle, parseSave, resolveIds, sameProject, serialize,
-    toDraft, upgrade, VOLATILE, type MigrateResult, type ProjectModel, type SaveFile,
+    buildModel, canonical, canonicalString, compareVersions, differences, effectiveOrder, FORMAT_VERSION, idNumber,
+    isOccurrenceId, isTileId, LEGACY_STYLE_DEFAULTS, makeId, MAX_ID_NUMBER, migrate, normalizeScaffold, normalizeStyle, parseSave,
+    readCounters, resolveIds, sameProject, serialize, toDraft, upgrade, VOLATILE, type MigrateResult, type ProjectModel, type SaveFile,
 } from '../../src/project';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -405,6 +405,25 @@ describe('ids', () => {
         expect(resolveIds('tile', ['t01'], 1).reset).toBe(true);
     });
 
+    it('never hands out an id it could not read back, whatever counter a file claims', () => {
+        // An id is at most nine digits (a later read of "t1000000000000" finds no id, and the app
+        // would give the tile another on every snapshot), so a counter past that is not one.
+        expect(idNumber('tile', makeId('tile', MAX_ID_NUMBER))).toBe(MAX_ID_NUMBER);
+        expect(idNumber('tile', makeId('tile', MAX_ID_NUMBER + 1))).toBeNull();
+        expect(readCounters({ tile: 1e12, occurrence: MAX_ID_NUMBER + 1 })).toEqual({ tile: 1, occurrence: 1 });
+        expect(readCounters({ tile: MAX_ID_NUMBER, occurrence: 7 })).toEqual({ tile: MAX_ID_NUMBER, occurrence: 7 });
+        // Numbers that run out partway through a list start the list again from 1.
+        expect(resolveIds('tile', [undefined, undefined], MAX_ID_NUMBER)).toEqual({ ids: ['t1', 't2'], reset: true, next: 3 });
+        expect(resolveIds('tile', [undefined], MAX_ID_NUMBER)).toEqual({ ids: ['t999999999'], reset: false, next: MAX_ID_NUMBER + 1 });
+
+        const f = format('micro');                                  // 0.1.0: no ids of its own, so every one is given
+        f.ids = { tile: 1e12, occurrence: 4e9 };
+        const m = modelOf(f);
+        expect(m.pages.flatMap((p) => p.tiles.map((t) => t.id)).every((id) => isTileId(id))).toBe(true);
+        expect(m.sequence.every((o) => isOccurrenceId(o.id))).toBe(true);
+        expect(m.ids).toEqual({ tile: 17, occurrence: 5 });
+    });
+
     it('carries the counters through a save, so an id is not reused after a deletion', () => {
         const f = fileOf(format('micro'));
         const dropped = clone(f);
@@ -530,6 +549,29 @@ describe('the same project, defined once (canonical)', () => {
         b.timings[2].dir = 'clap';
         expect(differences(a, b)).toEqual(['pages[0].symbols[1].x: 338 vs 343', 'timings[2].dir: "" vs "clap"']);
         expect(differences(a, clone(a))).toEqual([]);
+    });
+
+    it('says so for a field that is null in one and missing in the other, which sameProject counts as different', () => {
+        // A test that expects no differences must not pass for two projects sameProject tells apart.
+        const pairs: [unknown, unknown][] = [
+            [{ a: null }, {}],
+            [{ x: { a: null, b: 1 } }, { x: { b: 1 } }],
+            [{ list: [{ a: null }] }, { list: [{}] }],
+            [{ a: 1 }, { a: 1, b: null }],
+        ];
+        for (const [x, y] of pairs) {
+            expect(sameProject(x, y), JSON.stringify([x, y])).toBe(false);
+            expect(differences(x, y).length, JSON.stringify([x, y])).toBeGreaterThan(0);
+            expect(differences(y, x).length, JSON.stringify([y, x])).toBeGreaterThan(0);
+        }
+        expect(differences({ a: null }, {})).toEqual(['a: null vs (missing)']);
+        expect(differences({}, { x: { a: null } })).toEqual(['x: (missing) vs {"a":null}']);
+        // Whatever sameProject says, differences agrees: nothing to report exactly when they are the same.
+        const same: [unknown, unknown][] = [[{ a: undefined }, {}], [{ b: 1, a: 2 }, { a: 2, b: 1 }], [{ date: 'x' }, { date: 'y' }], [[null], [null]]];
+        for (const [x, y] of same) {
+            expect(sameProject(x, y), JSON.stringify([x, y])).toBe(true);
+            expect(differences(x, y), JSON.stringify([x, y])).toEqual([]);
+        }
     });
 });
 

@@ -7,7 +7,7 @@
 // and the built-in sets all call this, and nothing else decides what "the same"
 // means.
 
-import { isRecord, type Json } from './guards';
+import { hasOwn, isRecord, type Json } from './guards';
 
 /**
  * Paths removed before comparing. A path is written with dots, and `*` stands for
@@ -74,12 +74,18 @@ export function sameProject(a: unknown, b: unknown, volatile: readonly string[] 
     return canonicalString(a, volatile) === canonicalString(b, volatile);
 }
 
-/** Where two projects differ, as paths, for a failing test to print. Empty when they are the same. */
+/**
+ * Where two projects differ, as paths, for a failing test to print. Empty when they are the
+ * same, and only then: a field that is null in one and missing in the other is a difference
+ * (sameProject counts it as one), shown as `(missing)`.
+ */
 export function differences(a: unknown, b: unknown, volatile: readonly string[] = VOLATILE, limit = 20): string[] {
     const out: string[] = [];
-    const visit = (x: Json, y: Json, path: string) => {
+    const show = (v: Json | undefined): string => (v === undefined ? '(missing)' : (JSON.stringify(v) ?? '').slice(0, 80));
+    const visit = (x: Json | undefined, y: Json | undefined, path: string) => {
         if (out.length >= limit) return;
-        if (JSON.stringify(x) === JSON.stringify(y)) return;
+        if (x === undefined && y === undefined) return;
+        if (x !== undefined && y !== undefined && JSON.stringify(x) === JSON.stringify(y)) return;
         if (Array.isArray(x) && Array.isArray(y)) {
             const n = Math.max(x.length, y.length);
             for (let i = 0; i < n; i++) visit(x[i] ?? null, y[i] ?? null, `${path}[${i}]`);
@@ -88,11 +94,11 @@ export function differences(a: unknown, b: unknown, volatile: readonly string[] 
         }
         if (isRecord(x) && isRecord(y)) {
             for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
-                visit((x[key] as Json) ?? null, (y[key] as Json) ?? null, path ? `${path}.${key}` : key);
+                visit(hasOwn(x, key) ? (x[key] as Json) : undefined, hasOwn(y, key) ? (y[key] as Json) : undefined, path ? `${path}.${key}` : key);
             }
             return;
         }
-        out.push(`${path || '(root)'}: ${JSON.stringify(x)?.slice(0, 80)} vs ${JSON.stringify(y)?.slice(0, 80)}`);
+        out.push(`${path || '(root)'}: ${show(x)} vs ${show(y)}`);
     };
     visit(canonical(a, volatile), canonical(b, volatile), '');
     return out.slice(0, limit);
