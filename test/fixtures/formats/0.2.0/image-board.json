@@ -1,7 +1,7 @@
 {
   "app": "See Song",
   "version": "0.2.0",
-  "date": "2026-12-11T15:12:16.150Z",
+  "date": "2026-12-11T15:58:22.748Z",
   "songTitle": "Image board",
   "mode": "karaoke",
   "sourceFiles": {
@@ -481,7 +481,11 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:46685252c032ad6da0ac57051b4126a9775a1892c86d62e037d40019c5280e32",
+        "page": 1
+      }
     },
     {
       "pageIndex": 1,
@@ -588,7 +592,11 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:388237a8073749252776efb6a78dc2195d0458a2b7e7fc8cb0ce96c40445061f",
+        "page": 1
+      }
     },
     {
       "pageIndex": 2,
@@ -695,11 +703,44 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:e0eaa549ae95c18ad2d011ccc40072b6aa54a8bc20aa5308130b84effa7d9a81",
+        "page": 1
+      }
     }
   ],
   "ids": {
     "tile": 28,
     "occurrence": 27
+  },
+  "assets": [
+    {
+      "id": "sha256:388237a8073749252776efb6a78dc2195d0458a2b7e7fc8cb0ce96c40445061f",
+      "kind": "image",
+      "bytes": 1415632,
+      "name": "image-3page-p2.png"
+    },
+    {
+      "id": "sha256:46685252c032ad6da0ac57051b4126a9775a1892c86d62e037d40019c5280e32",
+      "kind": "image",
+      "bytes": 1415632,
+      "name": "image-3page-p1.png"
+    },
+    {
+      "id": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda",
+      "kind": "audio",
+      "bytes": 2646044,
+      "name": "song30-full-44k.wav"
+    },
+    {
+      "id": "sha256:e0eaa549ae95c18ad2d011ccc40072b6aa54a8bc20aa5308130b84effa7d9a81",
+      "kind": "image",
+      "bytes": 1415632,
+      "name": "image-3page-p3.png"
+    }
+  ],
+  "audio": {
+    "full": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda"
   }
 }

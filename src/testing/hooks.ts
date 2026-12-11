@@ -9,6 +9,7 @@
 // only through the accessors below, never through window.__seesong directly, so
 // a later change to how state is held updates an accessor rather than the tests.
 
+import type { AssetStore } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickVideoCodec, renderFast } from '../render';
 
@@ -16,6 +17,8 @@ import { pickVideoCodec, renderFast } from '../render';
 export interface TestInternals {
     ready: Promise<void>;
     appState: AppState;
+    /** The originals the project may refer to, held as imported. */
+    assets: AssetStore;
     undoStack: string[];
     redoStack: string[];
     resultCanvas(): HTMLCanvasElement;
@@ -297,6 +300,17 @@ export function installTestHooks(I: TestInternals) {
             steps: S.globalSequence.map((s) => s.id ?? ''),
             flat: S.symbols.map((s) => s.occurrenceId ?? ''),
             counters: { tile: S.ids.tile, occurrence: S.ids.occurrence },
+        }),
+        /**
+         * What the open project says it was made from, and what is held to check
+         * it against: the board each page names (by content), what an opened file
+         * said, and every original held (by id, kind, size and the name it came
+         * with). Not a state accessor, so the committed expected states don't list it.
+         */
+        getSources: () => ({
+            pages: S.pages.map((p) => (p.source ? { ...p.source } : null)),
+            origin: clone(S.origin),
+            held: I.assets.list().map((a) => ({ id: a.id, kind: a.kind, size: a.size, name: a.name ?? '' })),
         }),
         getTimings: () => S.symbols.map((s) => ({
             start: s.startTime ?? 0, end: s.endTime ?? 0, direction: s.direction ?? '',

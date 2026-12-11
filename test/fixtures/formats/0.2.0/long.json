@@ -1,7 +1,7 @@
 {
   "app": "See Song",
   "version": "0.2.0",
-  "date": "2026-12-11T15:12:28.870Z",
+  "date": "2026-12-11T15:58:33.900Z",
   "songTitle": "Long",
   "mode": "karaoke",
   "sourceFiles": {
@@ -937,7 +937,11 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:edd4716294a7a09cc5d2714fb6a1375fbd86bcff3b97ad8ea83879a4bbf2e64e",
+        "page": 1
+      }
     },
     {
       "pageIndex": 1,
@@ -1121,7 +1125,11 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:edd4716294a7a09cc5d2714fb6a1375fbd86bcff3b97ad8ea83879a4bbf2e64e",
+        "page": 2
+      }
     },
     {
       "pageIndex": 2,
@@ -1217,11 +1225,39 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:edd4716294a7a09cc5d2714fb6a1375fbd86bcff3b97ad8ea83879a4bbf2e64e",
+        "page": 3
+      }
     }
   ],
   "ids": {
     "tile": 41,
     "occurrence": 61
+  },
+  "assets": [
+    {
+      "id": "sha256:0b8b4ef589a0e8b9796332598c2ffd4702e6dac7a039cf3dfc9c2bbe6a7f7883",
+      "kind": "audio",
+      "bytes": 15876044,
+      "name": "song180-full-44k.wav"
+    },
+    {
+      "id": "sha256:6a19d347abd8e1c9fb5c7a902c7f4d016ddd4ab75304e27f23c44265ba044969",
+      "kind": "audio",
+      "bytes": 15876044,
+      "name": "song180-backing-44k.wav"
+    },
+    {
+      "id": "sha256:edd4716294a7a09cc5d2714fb6a1375fbd86bcff3b97ad8ea83879a4bbf2e64e",
+      "kind": "pdf",
+      "bytes": 21822,
+      "name": "three-page-40.pdf"
+    }
+  ],
+  "audio": {
+    "full": "sha256:0b8b4ef589a0e8b9796332598c2ffd4702e6dac7a039cf3dfc9c2bbe6a7f7883",
+    "backing": "sha256:6a19d347abd8e1c9fb5c7a902c7f4d016ddd4ab75304e27f23c44265ba044969"
   }
 }

@@ -1,7 +1,7 @@
 {
   "app": "See Song",
   "version": "0.2.0",
-  "date": "2026-12-11T15:12:26.822Z",
+  "date": "2026-12-11T15:58:32.758Z",
   "songTitle": "Multipage repeats",
   "mode": "karaoke",
   "sourceFiles": {
@@ -452,7 +452,11 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:3c5003bd953064c7057248e829166ec8324813f8ccea07728bfcaca8108c583e",
+        "page": 1
+      }
     },
     {
       "pageIndex": 1,
@@ -559,11 +563,39 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:3c5003bd953064c7057248e829166ec8324813f8ccea07728bfcaca8108c583e",
+        "page": 2
+      }
     }
   ],
   "ids": {
     "tile": 19,
     "occurrence": 24
+  },
+  "assets": [
+    {
+      "id": "sha256:3c5003bd953064c7057248e829166ec8324813f8ccea07728bfcaca8108c583e",
+      "kind": "pdf",
+      "bytes": 10380,
+      "name": "two-page.pdf"
+    },
+    {
+      "id": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda",
+      "kind": "audio",
+      "bytes": 2646044,
+      "name": "song30-full-44k.wav"
+    },
+    {
+      "id": "sha256:d2235064b12cb3195d0423f21af0c172b94349cabe9d54b9b0fc06d62df2f6d3",
+      "kind": "audio",
+      "bytes": 2646044,
+      "name": "song30-backing-44k.wav"
+    }
+  ],
+  "audio": {
+    "full": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda",
+    "backing": "sha256:d2235064b12cb3195d0423f21af0c172b94349cabe9d54b9b0fc06d62df2f6d3"
   }
 }

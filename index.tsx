@@ -1,17 +1,18 @@
 import { saveAs } from "file-saver";
 // @ts-ignore
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.js?url";
-import { SymbolTile, ProjectPage, AppState, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
+import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
 import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE } from "./src/runtime/pdf";
-import { AssetStore } from "./src/assets";
+import { AssetStore, type StoredAsset } from "./src/assets";
 import {
-    buildModel, draftFromSnapshot, idNumber, loadProject, makeId, serialize, toDraft,
-    type AppSnapshot, type LoadOutcome, type ProjectHost, type ProjectModel,
+    buildModel, draftFromSnapshot, emptyNames, idNumber, loadProject, makeId, serialize, toDraft,
+    type AppSnapshot, type AssetKind, type AssetRecord, type LoadOutcome, type ModelAudio, type ProjectHost,
+    type ProjectModel, type SourceNames,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import {
@@ -43,6 +44,10 @@ async function loadPdfjs() {
 // Undo/Redo Stacks
 const undoStack: string[] = [];
 const redoStack: string[] = [];
+
+// Every original a project may refer to (its board, its songs), held exactly as
+// imported and found again by what it contains (src/assets).
+const assetStore = new AssetStore();
 
 // Staged scaffold removal: fresh defaults (feature off). Used for a new app
 // session and as the backward-compatible fallback when loading a project or
@@ -115,6 +120,11 @@ function createLocalUrl(file: File | Blob): string {
     return url;
 }
 
+/** A project made here has no record of an earlier file. */
+function emptyOrigin(): ProjectOrigin {
+    return { assets: [], audio: {}, names: emptyNames() };
+}
+
 // Application State
 const appState: AppState = {
     currentView: 'upload-view', // upload-view, loading-view, define-symbols-view, order-view, sync-view, result-view
@@ -130,6 +140,7 @@ const appState: AppState = {
     currentPageIndex: 0,
     globalSequence: [] as SequenceStep[], // Canonical cross-page reading order
     ids: { tile: 1, occurrence: 1 }, // Next ids to hand out (see ensureIds)
+    origin: emptyOrigin(),           // What an opened project's file says it was made from
     round: { start: -1, end: -1 }, // Round loop section, by tile index (set at Sync stage)
     symbols: [] as SymbolTile[], // Flat list for Sync/Result
     isRecordingSync: false,
@@ -324,7 +335,7 @@ let markTestReady = () => {};
 if (import.meta.env.MODE === 'test') {
     const ready = new Promise<void>((resolve) => { markTestReady = resolve; });
     import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
-        ready, appState, undoStack, redoStack,
+        ready, appState, assets: assetStore, undoStack, redoStack,
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
@@ -1274,6 +1285,25 @@ function handlePinchZoom(e: TouchEvent) {
 
 
 // --- File Handling ---
+
+// What a chosen file contains, found as soon as it is chosen and remembered, so
+// that the project made from it can say what it was made from (a board or a song
+// is named by the SHA-256 of its bytes, never by its file name). A file that
+// cannot be read gives null and the project is made all the same, without a
+// record of it.
+const _fileAssets = new WeakMap<File, Promise<StoredAsset | null>>();
+function assetOfFile(file: File, kind: AssetKind): Promise<StoredAsset | null> {
+    let held = _fileAssets.get(file);
+    if (!held) {
+        held = assetStore.add(file, { kind, name: file.name }).catch((e) => {
+            console.warn(`Could not read ${file.name} to identify it:`, e);
+            return null;
+        });
+        _fileAssets.set(file, held);
+    }
+    return held;
+}
+
 async function handleFiles(fileList: FileList | null | undefined) {
     if (!fileList) return;
     const files = Array.from(fileList);
@@ -1283,6 +1313,7 @@ async function handleFiles(fileList: FileList | null | undefined) {
         const type = file.type;
         const name = file.name.toLowerCase();
         if (type.startsWith('audio/') || name.endsWith('.mp3') || name.endsWith('.wav')) {
+            void assetOfFile(file, 'audio');
             // Check for keywords
             const isBacking = name.includes('backing') || name.includes('inst') || name.includes('karaoke');
             const isVocal = name.includes('vocal') || name.includes('full') || name.includes('mix') || name.includes('demo');
@@ -1303,10 +1334,12 @@ async function handleFiles(fileList: FileList | null | undefined) {
                 }
             }
         } else if (type === 'application/pdf' || name.endsWith('.pdf')) {
+            void assetOfFile(file, 'pdf');
             // Loading a PDF replaces other images since they are different formats
             appState.files.pdf = file;
             appState.files.images = [];
         } else if (type.startsWith('image/')) {
+            void assetOfFile(file, 'image');
             // Loading images clears a previous PDF to prevent formats mismatch
             appState.files.pdf = null;
             appState.files.images.push(file);
@@ -1588,17 +1621,39 @@ async function downloadBoardImages() {
 }
 
 
+/**
+ * Say, by content, which board each page of the project just made came from and
+ * which songs it is made with, so a file saved from it can name them. The songs
+ * are identified now (not at the first save) because a save should not wait on
+ * reading a long recording.
+ */
+async function recordSources() {
+    const f = appState.files;
+    if (f.pdf) {
+        const board = await assetOfFile(f.pdf, 'pdf');
+        if (board) appState.pages.forEach((page, i) => { page.source = { asset: board.id, page: i + 1 }; });
+    } else {
+        for (let i = 0; i < appState.pages.length; i++) {
+            const board = f.images[i] ? await assetOfFile(f.images[i], 'image') : null;
+            if (board) appState.pages[i].source = { asset: board.id, page: 1 };
+        }
+    }
+    await Promise.all([f.audioVocal, f.audioBacking].map(song => song && assetOfFile(song, 'audio')));
+}
+
 async function startProject() {
     appState.mode = 'karaoke';
     switchView('loading-view');
     try {
         appState.pages = [];
+        appState.origin = emptyOrigin();
         resetIds();
         if (appState.files.pdf) await processPdf(appState.files.pdf);
         else if (appState.files.images.length > 0) {
             appState.files.images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             for (const file of appState.files.images) await processImageFile(file);
         }
+        await recordSources();
 
         const syncFile = appState.files.audioVocal || appState.files.audioBacking;
         if (syncFile) {
@@ -7957,12 +8012,61 @@ function showConfirm(opts: {
     btnCancel.focus();
 }
 
+/** What the open project is made from, as a file lists it. */
+interface ProjectSources {
+    assets: AssetRecord[];
+    audio: ModelAudio;
+    names: SourceNames;
+}
+
+/**
+ * What the open project is made from, ready for a save.
+ *
+ * - The songs: one the project already names stays as named. It is what the
+ *   timings were recorded against, and a different song held since does not
+ *   change that. A slot with none takes the song held for it.
+ * - The records: one for each board and song the pages and tracks name, with the
+ *   name the file had when it was imported where it is held now, else as the file
+ *   this project came from listed it.
+ * - The names the older format lists: the files held now, else those the file
+ *   this project came from listed (so opening a project and saving it again does
+ *   not lose them).
+ */
+async function collectSources(): Promise<ProjectSources> {
+    const f = appState.files;
+    const o = appState.origin;
+
+    const audio: ModelAudio = { ...o.audio };
+    if (!audio.full && f.audioVocal) audio.full = (await assetOfFile(f.audioVocal, 'audio'))?.id;
+    if (!audio.backing && f.audioBacking) audio.backing = (await assetOfFile(f.audioBacking, 'audio'))?.id;
+    if (!audio.full) delete audio.full;
+    if (!audio.backing) delete audio.backing;
+
+    const named = new Set<string>();
+    appState.pages.forEach(page => { if (page.source) named.add(page.source.asset); });
+    if (audio.full) named.add(audio.full);
+    if (audio.backing) named.add(audio.backing);
+    const assets: AssetRecord[] = [];
+    for (const id of named) {
+        const record = assetStore.record(id) ?? o.assets.find(r => r.id === id);
+        if (record) assets.push({ ...record });
+    }
+
+    const names: SourceNames = {
+        pdfName: f.pdf ? f.pdf.name : f.images.length > 0 ? '' : o.names.pdfName,
+        imageNames: f.images.length > 0 ? f.images.map(file => file.name) : f.pdf ? [] : [...o.names.imageNames],
+        audioVocalName: f.audioVocal ? f.audioVocal.name : o.names.audioVocalName,
+        audioBackingName: f.audioBacking ? f.audioBacking.name : o.names.audioBackingName,
+    };
+    return { assets, audio, names };
+}
+
 /**
  * The open project as plain data: what a save is written from. Reading it gives
  * every tile and step its id first, so an id seen by one save is the id the next
  * save and every undo snapshot carry.
  */
-function snapshotOfApp(): AppSnapshot {
+function snapshotOfApp(sources: ProjectSources): AppSnapshot {
     ensureIds();
     return {
         title: appState.songTitle,
@@ -7970,6 +8074,7 @@ function snapshotOfApp(): AppSnapshot {
         pages: appState.pages.map(page => ({
             width: page.width,
             height: page.height,
+            ...(page.source ? { source: { ...page.source } } : {}),
             legacySequence: [...page.sequence],
             tiles: page.symbols.map(s => ({
                 id: s.id,
@@ -7992,19 +8097,16 @@ function snapshotOfApp(): AppSnapshot {
             latencyOffset: appState.interaction.latencyOffset,
             view: appState.currentView,
         },
-        names: {
-            pdfName: appState.files.pdf ? appState.files.pdf.name : "",
-            imageNames: appState.files.images.map(f => f.name),
-            audioVocalName: appState.files.audioVocal ? appState.files.audioVocal.name : "",
-            audioBackingName: appState.files.audioBacking ? appState.files.audioBacking.name : "",
-        },
+        names: sources.names,
         ids: { ...appState.ids },
+        assets: sources.assets,
+        audio: sources.audio,
     };
 }
 
 /** The open project in the canonical model: the one definition of what it is, whatever way it is stored. */
-function modelOfApp(): ProjectModel {
-    return buildModel(draftFromSnapshot(snapshotOfApp())).model;
+function modelOfApp(sources: ProjectSources): ProjectModel {
+    return buildModel(draftFromSnapshot(snapshotOfApp(sources))).model;
 }
 
 async function saveProjectJson() {
@@ -8013,7 +8115,7 @@ async function saveProjectJson() {
         return;
     }
 
-    const file = serialize(modelOfApp(), { date: new Date().toISOString() });
+    const file = serialize(modelOfApp(await collectSources()), { date: new Date().toISOString() });
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
     const fileName = `${projectFileBase()}_project.json`;
     saveAs(blob, fileName);
@@ -8033,9 +8135,6 @@ function triggerProjectLoad() {
 // cannot be loaded therefore changes nothing: not the open project, not its undo
 // history, not its audio.
 
-/** Every original a project may refer to, held as imported. Nothing is put in it yet. */
-const assetStore = new AssetStore();
-
 interface PreparedProject {
     songTitle: string;
     mode: string;
@@ -8049,6 +8148,8 @@ interface PreparedProject {
     symbols: SymbolTile[];
     ids: { tile: number; occurrence: number };
     view: string;
+    /** What the file says the project was made from. */
+    origin: ProjectOrigin;
     /** The song the Upload view already holds, decoded; null when there is none. */
     audio: { file: File; buffer: AudioBuffer | null } | null;
 }
@@ -8110,6 +8211,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
                 image: img,
                 width: canvas.width,
                 height: canvas.height,
+                ...(pageData.source ? { source: { ...pageData.source } } : {}),
                 symbols,
                 sequence: [...(pageData.legacySequence ?? [])],
             });
@@ -8170,6 +8272,11 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             symbols,
             ids: { tile: draft.ids!.tile, occurrence: draft.ids!.occurrence },
             view: draft.settings.view ?? '',
+            origin: {
+                assets: (draft.assets ?? []).map(a => ({ ...a })),
+                audio: { ...(draft.audio ?? {}) },
+                names: { ...draft.names, imageNames: [...draft.names.imageNames] },
+            },
             audio,
         };
     },
@@ -8201,6 +8308,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         appState.round = c.round;
         appState.symbols = c.symbols;
         appState.ids = c.ids;
+        appState.origin = c.origin;
 
         // Backup backgrounds
         (window as any)._originalPageBackgrounds = [...appState.pages];
@@ -8412,6 +8520,8 @@ async function applyHistorySnapshot(snapshotStr: string) {
         // Without this, an undo after a normal PDF/image upload wiped the
         // background to a blank "Placeholder" page (a white screen).
         const liveImages = appState.pages.map(p => p.image);
+        // Likewise which board each page came from: not part of what undo edits.
+        const liveSources = appState.pages.map(p => p.source);
 
         // Apply pages
         appState.pages = [];
@@ -8467,6 +8577,7 @@ async function applyHistorySnapshot(snapshotStr: string) {
                 image: img,
                 width: p.width || img.naturalWidth,
                 height: p.height || img.naturalHeight,
+                ...(liveSources[pIdx] ? { source: liveSources[pIdx] } : {}),
                 symbols: symbols,
                 sequence: p.sequence || []
             });

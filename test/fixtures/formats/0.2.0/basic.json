@@ -1,7 +1,7 @@
 {
   "app": "See Song",
   "version": "0.2.0",
-  "date": "2026-12-11T15:12:10.074Z",
+  "date": "2026-12-11T15:58:17.117Z",
   "songTitle": "Basic",
   "mode": "karaoke",
   "sourceFiles": {
@@ -444,11 +444,39 @@
           "customImageBase64": ""
         }
       ],
-      "sequence": []
+      "sequence": [],
+      "source": {
+        "asset": "sha256:4a699798e711b4951c4a3926efd8ce9a478f565c132e667160f97977574516b3",
+        "page": 1
+      }
     }
   ],
   "ids": {
     "tile": 17,
     "occurrence": 17
+  },
+  "assets": [
+    {
+      "id": "sha256:4a699798e711b4951c4a3926efd8ce9a478f565c132e667160f97977574516b3",
+      "kind": "pdf",
+      "bytes": 7883,
+      "name": "a4p-4x4.pdf"
+    },
+    {
+      "id": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda",
+      "kind": "audio",
+      "bytes": 2646044,
+      "name": "song30-full-44k.wav"
+    },
+    {
+      "id": "sha256:d2235064b12cb3195d0423f21af0c172b94349cabe9d54b9b0fc06d62df2f6d3",
+      "kind": "audio",
+      "bytes": 2646044,
+      "name": "song30-backing-44k.wav"
+    }
+  ],
+  "audio": {
+    "full": "sha256:b8e5f1ed1a87febf025a77e0a0cd7529b7eb60ae0c0a2b9a1f934c419e11ccda",
+    "backing": "sha256:d2235064b12cb3195d0423f21af0c172b94349cabe9d54b9b0fc06d62df2f6d3"
   }
 }

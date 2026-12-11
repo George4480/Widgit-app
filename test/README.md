@@ -138,7 +138,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, and the ids a project keeps through every edit | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, and what it says it was made from | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
@@ -483,6 +483,20 @@ loads, and that saving loses nothing.
   and time (`getIds`, which the committed expected states do not list). Recorded
   as it is: moving a step carries its id, tile and mark with it, but each
   recorded time stays in its slot of the song.
+- **What a project was made from** (`test/e2e/reopen.spec.ts`). From format 0.2.0
+  each page names the board it was cut from (the SHA-256 of the board's bytes and
+  the page number in it), the file lists every board and song with its size and
+  the name it came with (`assets`), and names the two songs (`audio`). The ids are
+  checked against SHA-256 worked out in the test with Node's own hash
+  (`assetIdOfFile`). The tests build a PDF board, a board of images, check that
+  the same bytes under another name are the same board and other bytes are not,
+  that opening a project and saving it again keeps all of it (and the file names
+  the older format lists, which used to be lost), that a different song held at
+  the time does not change the song a project was timed against, and that undo
+  and redo keep it. The app's own record is read with `getSources`, which the
+  committed expected states do not list. The committed 0.2.0 files carry the
+  hashes of the generated fixtures, which are byte-for-byte reproducible
+  (`test/unit/fixtures.test.ts`); a change to the generator rewrites them.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today

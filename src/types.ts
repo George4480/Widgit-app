@@ -1,3 +1,5 @@
+import type { AssetRecord, ModelAudio, PageSource, SourceNames } from './project/model';
+
 export interface SymbolTile {
     /**
      * Stable id of this source tile (t1, t2, ...), handed out by the app and
@@ -38,6 +40,14 @@ export interface ProjectPage {
     image: HTMLImageElement;
     width: number;
     height: number;
+    /**
+     * Where this page's picture came from, by content: page `page` (from 1) of
+     * the board whose bytes hash to `asset`. Absent for a page that came from no
+     * file (a blank board page, a page built from a video). It names the board
+     * even while the board itself is not open, so a project reopened without it
+     * still knows which one it needs. See src/project/model.ts.
+     */
+    source?: PageSource;
     /**
      * Source-of-truth tiles for this page (spatially attached to the page).
      * The flat AppState.symbols list is derived from these plus the reading
@@ -259,6 +269,18 @@ export interface GridConfig {
     contentThreshold: number;
 }
 
+/**
+ * What an opened project's file says it was made from, kept so that saving it
+ * again does not forget: the records of its boards and tracks (their sizes and
+ * the names they had), the tracks it was timed against, and the file names the
+ * older format listed.
+ */
+export interface ProjectOrigin {
+    assets: AssetRecord[];
+    audio: ModelAudio;
+    names: SourceNames;
+}
+
 export interface AppState {
     currentView: string;
     mode: string;
@@ -275,6 +297,8 @@ export interface AppState {
     globalSequence: SequenceStep[];
     /** The next number each kind of id will be given. Only ever increases, so an id is never reused. */
     ids: { tile: number; occurrence: number };
+    /** What a project that was opened from a file says it was made from. Empty for one made here. */
+    origin: ProjectOrigin;
     /** Round loop section defined at the Sync stage, by flat tile index (-1 = unset). */
     round: { start: number; end: number };
     /**

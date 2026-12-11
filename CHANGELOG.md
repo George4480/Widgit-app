@@ -22,6 +22,19 @@ app looks or exports changes, and the golden frames are untouched.
   file; a 0.2.0 build opens every 0.1.0 file. The committed formats are in
   `test/fixtures/formats/`. Ids are assigned when a project is built and again, in
   reading order, when an old file lacks them.
+- **A project says what it was made from, by content.** Each page names the board
+  it was cut from (`source`: the SHA-256 of the board's bytes and the page number
+  in it), the file lists every board and song with its size and the name it came
+  with (`assets`), and names the two songs (`audio`). A file name is only a hint
+  for people: the same bytes under another name are the same board, and one
+  changed byte is a different one. A project opened from a file keeps all of this
+  when it is saved again, even if the board and songs are not held; a song the
+  project already names stays named when a different one is held at the time (it
+  is what the timings were recorded against), and a project saved before 0.2.0
+  names its songs at its first save.
+- **Saving again no longer loses the file names.** A project opened without its
+  board and songs used to write empty `sourceFiles` when it was saved again; it
+  now writes the names the file it came from listed.
 - **Loading is all or nothing (KD32).** The file is read, checked, migrated and its
   pictures decoded before anything in the open project is touched; if any step
   fails the title, style, stages, latency, pages, song, undo history and audio are
@@ -80,6 +93,11 @@ app looks or exports changes, and the golden frames are untouched.
 
 ### New tests
 
+- `reopen.spec.ts`: a project made from a PDF or from images names its boards and
+  songs by content (checked against Node's own SHA-256); the same bytes under
+  another name are one board; opening and saving again keeps what a project said
+  it was made from; a different song held does not change the song it was timed
+  against; undo and redo keep each page's source.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
   repeats and marks, every step keeps its id, its tile, its mark and its own
   timing; Define-view edits keep ids and timings; a second Fill adds no undo
@@ -94,8 +112,11 @@ app looks or exports changes, and the golden frames are untouched.
 ### Tests whose expectations changed
 
 - `@C12` save and load: the format version is `0.2.0`; the saved song and every
-  tile carry an `id`; the top-level keys end with `ids`; the message for a file
-  that is not JSON has the reason line.
+  tile carry an `id`; the top-level keys end with `ids`, `assets` and `audio`
+  (the last two are left out when the project names no board or song); the
+  message for a file that is not JSON has the reason line; a project opened with
+  nothing uploaded and saved again keeps the source names the file listed (it
+  wrote them empty before).
 - `f01-base` to `f05-canon-legacy` expected states: `getCanon.entries` is
   `[2, 4, 6]` for a file that has no canon entries (it was `[1, 1, 1]`, the
   value the open page had at the time, which the old loader kept); `f01-base`'s

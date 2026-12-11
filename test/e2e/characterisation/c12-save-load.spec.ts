@@ -8,7 +8,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, openApp, saveProject, undoInfo } from '../support/app';
-import { uploadFiles } from '../support/fixtures';
+import fs from 'node:fs';
+import { assetIdOfFile, fixtureFile, uploadFiles } from '../support/fixtures';
 import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
 import { confirmModal, freshProject, openOrder, tapTiles, untimedSync } from './c06-09-helpers';
 import { acceptDialog } from './upload-define-helpers';
@@ -19,12 +20,11 @@ import {
 
 const KEYS = [
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio',
 ];
 const MICRO_SOURCES = {
     pdfName: 'a4p-4x4.pdf', imageNames: [], audioVocalName: 'song8-full-44k.wav', audioBackingName: 'song8-backing-44k.wav',
 };
-const NO_SOURCES = { pdfName: '', imageNames: [], audioVocalName: '', audioBackingName: '' };
 const json = (v: unknown) => ({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v)) });
 
 /** Press Load and return the file chooser it opens. */
@@ -69,6 +69,15 @@ test.describe('@C12 the Save button', () => {
         expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
         expect(saved.json.globalSequence.map((s: { id: string }) => s.id)).toEqual(['o1', 'o2', 'o3', 'o4']);
         expect(saved.json.ids).toEqual({ tile: 17, occurrence: 5 });
+        // ...and names the songs it is made with by their content. A file saved before
+        // 0.2.0 said nothing about the board, so the pages name none (see reopen.spec.ts).
+        const full = fixtureFile('audio/song8-full-44k.wav');
+        const backing = fixtureFile('audio/song8-backing-44k.wav');
+        expect(saved.json.audio).toEqual({ full: assetIdOfFile(full), backing: assetIdOfFile(backing) });
+        expect(saved.json.assets).toEqual([
+            { id: assetIdOfFile(full), kind: 'audio', bytes: fs.statSync(full).size, name: 'song8-full-44k.wav' },
+            { id: assetIdOfFile(backing), kind: 'audio', bytes: fs.statSync(backing).size, name: 'song8-backing-44k.wav' },
+        ].sort((a, b) => (a.id < b.id ? -1 : 1)));
         expect(saved.json.timings.map((t: any) => [t.st, t.et])).toEqual([[1, 2.5], [2.5, 4], [4, 5.5], [5.5, 7]].map(([s, e]) => [
             expect.closeTo(s, 6), expect.closeTo(e, 6)]));
         expect(Object.keys(saved.json.pages[0])).toEqual(['pageIndex', 'width', 'height', 'symbols', 'sequence']);
@@ -199,10 +208,11 @@ test.describe('@C12 the Load button', () => {
         await expect(page.locator('#preview-time')).toHaveText('0:00 / 0:00');
         // Known defect: see known-defects/project-undo-settings.spec.ts (Play, then Pause, throws).
 
-        // Recorded as it is: saving it again writes empty source names; the
-        // names in the file that was loaded are not kept.
+        // Saving it again keeps what the file said it was made from (until 0.2.0
+        // the names in the file that was loaded were lost, and written empty).
         const saved = await saveProject(page);
-        expect(saved.json.sourceFiles).toEqual(NO_SOURCES);
+        expect(saved.json.sourceFiles).toEqual(MICRO_SOURCES);
+        expect(Object.keys(saved.json)).toEqual(KEYS.filter((k) => k !== 'assets' && k !== 'audio'));
         expect(saved.json.globalSequence.map(({ id, ...step }: { id: string }) => step)).toEqual(savedJson('micro').globalSequence);
     });
 

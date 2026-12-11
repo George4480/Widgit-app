@@ -1,6 +1,7 @@
 // Reference fixtures: where the generated boards and songs are, and how a test
 // hands them to the app the way a teacher does (the Browse button's file picker).
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +68,15 @@ export function fixtureFile(rel: string): string {
     const p = path.join(FIXTURES_OUT, rel);
     if (!fs.existsSync(p)) throw new Error(`fixture ${rel} is missing; run node test/fixtures/generate.mjs`);
     return p;
+}
+
+/**
+ * The id the app gives a file's contents: "sha256:" and the SHA-256 of its bytes
+ * in lower-case hex. Worked out here with Node's own hash, so a test checks the
+ * app's against an independent one.
+ */
+export function assetIdOfFile(file: string): string {
+    return `sha256:${crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
 }
 
 /** The files that make up a board, in upload order. */
