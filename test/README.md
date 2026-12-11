@@ -59,6 +59,16 @@ uses stale files.
   `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
   `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
   pictures) and `image-3page` (three PNG pages, the image route).
+- **Page areas:** `pagearea/*.pdf`, nine one-page PDFs of the same 3 x 3 A4 board
+  described to the PDF in different ways: `crop-hides-art` (the page area, the
+  CropBox, is inset 60 x 120 pt, so the outer tiles are cut), `rot90`, `rot180`,
+  `rot270`, `origin-offset` (a MediaBox that starts at (100, 200)), `crop-offset`
+  (a page area that starts at (160, 320), not where the MediaBox does) and that
+  last one turned by 90, 180 and 270. The manifest's `pageAreas` records each
+  file's boxes and rotation, the page area pdf.js reads (the CropBox clipped to the
+  MediaBox) and, for every tile, whether that area shows all of it, some or none.
+  They are kept apart from `boards`, so the tests that go through every board
+  don't meet them.
 - **Pictures:** `pictures/custom-1.png` and `custom-2.png`, for custom pictures.
 - **Songs:** mono 16-bit WAV. *full* = chords, a click on every beat and a short
   sung note at each word onset, its pitch stepping through an 8-note pentatonic
@@ -242,6 +252,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 | KD53 | open | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
+| KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
 
 ## Golden frames
 
@@ -305,6 +316,12 @@ pdf.js 3.11.174, the locked version, compiles some font outlines with `eval`
 unless told not to, so opening a crafted PDF could run script in the app's page
 (CVE-2024-4367, fixed in pdf.js 4.2.67). The app opens boards with
 `isEvalSupported: false`, the published workaround for 3.x.
+
+The app reads PDF pages through the page reader (`src/runtime/pdf.ts`), which is
+handed the call that opens a document rather than calling `getDocument` itself.
+Each call is therefore written where pdf.js is loaded (the app, the module
+harness, and any test that reads a real PDF), with the flag where the check
+below can see it, and the reader assumes nothing about the pdf.js module.
 
 `scripts/lib/pdf-eval-check.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, checks every use of the name `getDocument` in app
@@ -481,7 +498,14 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   so a different picture asked for under the same key gets the first picture's
   colour. That is the cause of KD14, so the commit that fixes KD14 updates this
   check too;
-- the fast export path's codec choice (`test/expected/codecs.json`).
+- the fast export path's codec choice (`test/expected/codecs.json`);
+- the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
+  drew a PDF page before the reader existed. The harness keeps a copy of those
+  steps (`legacyPage`) as the oracle; the reader's canvas must equal the oracle's,
+  pixel for pixel, on every board PDF and every page-area fixture, and the reader
+  must leave the bytes it was given whole (`test/e2e/pdf-reader.spec.ts`). Its
+  page geometry, call order and source ids are checked in Node, against the real
+  pdf.js and against a stand-in (`test/unit/pdf-reader.test.ts`).
 
 Record these again only in a commit that intends to change them:
 

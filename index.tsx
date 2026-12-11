@@ -7,6 +7,7 @@ import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
+import { openPdf, PDF_PAGE_SCALE } from "./src/runtime/pdf";
 import { pi } from "./src/ui/pictograms";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
@@ -2699,27 +2700,33 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
     return ab;
 }
 
+/** A canvas for one PDF page: the page reader (src/runtime/pdf.ts) draws on it. */
+function pageCanvas(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.height = height;
+    canvas.width = width;
+    return canvas;
+}
+
 async function processPdf(file: File) {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
     // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
     // which a crafted PDF could use to run script here (CVE-2024-4367).
     // scripts/check-repo.mjs fails any getDocument call without it.
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
-    
-    for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 2.0 });
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-        await page.render({ canvasContext: context, viewport: viewport }).promise;
-        const img = new Image();
-        img.src = canvas.toDataURL('image/png');
-        await new Promise(r => img.onload = r);
-        appState.pages.push({ image: img, width: canvas.width, height: canvas.height, symbols: [], sequence: [] });
-        dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.numPages}`;
+    const pdf = await openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), arrayBuffer);
+    try {
+        for (let i = 1; i <= pdf.pageCount; i++) {
+            const { canvas } = await pdf.renderPage(i, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+            const img = new Image();
+            img.src = canvas.toDataURL('image/png');
+            await new Promise(r => img.onload = r);
+            appState.pages.push({ image: img, width: canvas.width, height: canvas.height, symbols: [], sequence: [] });
+            dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.pageCount}`;
+        }
+    } finally {
+        // The pages are pictures now; the document is no longer needed.
+        await pdf.destroy();
     }
 }
 

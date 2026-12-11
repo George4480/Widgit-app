@@ -5,7 +5,7 @@
 
 import { test, expect } from '../support/test';
 import { hook, openApp, saveProject } from '../support/app';
-import { createProject } from '../support/fixtures';
+import { createProject, manifest, pageAreaFile, shownSize } from '../support/fixtures';
 import { chooseFiles, fixtureFile, renamed, startKaraoke, type Payload } from './upload-define-helpers';
 
 const WAV = 'audio/song8-full-44k.wav';
@@ -108,6 +108,25 @@ test.describe('@C02 upload: sorting files into slots', () => {
         await createProject(page);
         const pages = await hook(page, 'getPages');
         expect(pages.map((p) => [p.width, p.height])).toEqual([[240, 240], [1000, 1414]]);
+    });
+
+    test('a PDF page is the file\'s own page area at two pixels a point: a CropBox cuts it, a turn swaps its sides, an origin changes nothing', async ({ page }) => {
+        // Recorded as it is. pdf.js draws the page area (the CropBox clipped to the
+        // MediaBox) and nothing outside it, so artwork the file keeps outside it is
+        // not read (KD55).
+        for (const name of ['crop-hides-art', 'rot90', 'origin-offset', 'crop-offset-rot270']) {
+            await openApp(page);
+            await chooseFiles(page, [pageAreaFile(name), fixtureFile(WAV)]);
+            await createProject(page);
+            const [pg] = await hook(page, 'getPages');
+            const want = shownSize(manifest().pageAreas[name].pages[0]);
+            expect({ name, width: pg.width, height: pg.height }, name).toEqual({ name, ...want });
+        }
+        // The cropped page is smaller than the sheet it was cut from.
+        const sheet = manifest().pageAreas['crop-hides-art'].pages[0];
+        const cut = shownSize(sheet);
+        expect(cut.width).toBeLessThan(Math.trunc(sheet.width * 2));
+        expect(cut.height).toBeLessThan(Math.trunc(sheet.height * 2));
     });
 });
 

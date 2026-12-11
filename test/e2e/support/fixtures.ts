@@ -27,12 +27,29 @@ export interface ManifestBoard {
     description: string;
     pages: { width: number; height: number; tiles: ManifestTile[] }[];
 }
+/** A PDF whose page is not "a MediaBox at the origin, shown whole" (see generate.mjs, pageAreaSpecs). */
+export interface ManifestPageArea {
+    kind: 'pdf';
+    file: string;
+    description: string;
+    pages: {
+        /** The board's sheet, in PDF points. */
+        width: number; height: number;
+        /** The file's MediaBox, its CropBox (null if none) and /Rotate, and the page area pdf.js reads (CropBox clipped to MediaBox). */
+        media: number[]; crop: number[] | null; rotate: number; view: number[];
+        /** The page area in the board's own frame: [x0, y0, x1, y1] from the sheet's top left, y down. */
+        area: number[];
+        /** Each tile in that frame, and how much of it the page area shows. */
+        tiles: (ManifestTile & { shown: 'all' | 'some' | 'none' })[];
+    }[];
+}
 export interface ManifestSong {
     seconds: number; bpm: number; intro: number; every: number; words: number; onsets: number[];
 }
 export interface Manifest {
     generator: string;
     boards: Record<string, ManifestBoard>;
+    pageAreas: Record<string, ManifestPageArea>;
     songs: Record<string, ManifestSong>;
     audio: Record<string, { seconds: number; rate: number; about: string }>;
     files: Record<string, string>;
@@ -103,4 +120,21 @@ export async function defineCanvasReady(page: Page): Promise<void> {
 /** Detected tile counts per page, read through the hook. */
 export async function detectedCounts(page: Page): Promise<number[]> {
     return (await hook(page, 'getPages')).map((p) => p.tiles.length);
+}
+
+/** Absolute path of a page-area fixture, e.g. 'crop-hides-art'. */
+export function pageAreaFile(name: string): string {
+    const a = manifest().pageAreas[name];
+    if (!a) throw new Error(`no page-area fixture ${name} in the manifest`);
+    return fixtureFile(a.file);
+}
+
+/**
+ * A page-area page as pdf.js shows it at this scale, in the whole pixels a canvas
+ * keeps: the page area's size, with width and height swapped at 90 and 270 degrees.
+ */
+export function shownSize(page: ManifestPageArea['pages'][number], scale = 2): { width: number; height: number } {
+    const w = page.view[2] - page.view[0], h = page.view[3] - page.view[1];
+    const turned = page.rotate === 90 || page.rotate === 270;
+    return { width: Math.trunc((turned ? h : w) * scale), height: Math.trunc((turned ? w : h) * scale) };
 }

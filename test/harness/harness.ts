@@ -1,13 +1,15 @@
 // The module harness: src/detect, src/scaffold and src/render on a page of their
 // own. Browser tests call window.__harness through page.evaluate. Inputs arrive
 // as base64 bytes from the test, and are prepared exactly as the app prepares
-// them: PDF pages rendered by pdf.js at 2x and round-tripped through PNG
-// (processPdf), image pages decoded as they are (processImageFile).
+// them: PDF pages read by the page reader (src/runtime/pdf.ts) at 2x and
+// round-tripped through PNG (processPdf), image pages decoded as they are
+// (processImageFile).
 import * as pdfjsLib from 'pdfjs-dist';
 // @ts-ignore: Vite's ?url import (the app imports the same worker)
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.js?url';
 import { detectTiles, type DetectedBox } from '../../src/detect';
 import { hasWebCodecs, pickVideoCodec } from '../../src/render';
+import { openPdf, PDF_PAGE_SCALE } from '../../src/runtime/pdf';
 import { clearMaskColorCache, drawContentMask, tileMaskColor, type ResolvedMaskMode } from '../../src/scaffold';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -26,22 +28,28 @@ function decode(src: string): Promise<HTMLImageElement> {
     return img.decode().then(() => img);
 }
 
+/** A canvas for one PDF page, made as the app makes it. */
+function pageCanvas(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.height = height;
+    canvas.width = width;
+    return canvas;
+}
+
 /** Board pages as the app makes them. */
 async function boardPages(files: { name: string; b64: string }[]): Promise<BoardPage[]> {
     const pages: BoardPage[] = [];
     for (const f of files) {
         if (f.name.endsWith('.pdf')) {
-            const pdf = await pdfjsLib.getDocument({ data: bytes(f.b64), isEvalSupported: false }).promise;
-            for (let i = 1; i <= pdf.numPages; i++) {
-                const page = await pdf.getPage(i);
-                const viewport = page.getViewport({ scale: 2.0 });
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
-                pages.push({ image: await decode(canvas.toDataURL('image/png')), width: canvas.width, height: canvas.height });
+            const pdf = await openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), bytes(f.b64));
+            try {
+                for (let i = 1; i <= pdf.pageCount; i++) {
+                    const { canvas } = await pdf.renderPage(i, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+                    pages.push({ image: await decode(canvas.toDataURL('image/png')), width: canvas.width, height: canvas.height });
+                }
+            } finally {
+                await pdf.destroy();
             }
-            await pdf.destroy();
         } else {
             const url = URL.createObjectURL(new Blob([bytes(f.b64)], { type: 'image/png' }));
             const image = await decode(url);
@@ -52,7 +60,71 @@ async function boardPages(files: { name: string; b64: string }[]): Promise<Board
     return pages;
 }
 
+/**
+ * How the app drew one PDF page before there was a page reader: processPdf's own
+ * steps, kept here word for word as the oracle the reader is compared with. Nothing
+ * else uses it. If the reader ever has to differ, this is where the difference is
+ * decided and recorded, not by editing the reader until a test passes.
+ */
+async function legacyPage(pdf: pdfjsLib.PDFDocumentProxy, i: number): Promise<HTMLCanvasElement> {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 2.0 });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    canvas.height = viewport.height;
+    canvas.width = viewport.width;
+    await page.render({ canvasContext: context!, viewport: viewport }).promise;
+    return canvas;
+}
+
+/** Two canvases of the same size compared pixel by pixel; non-white pixels counted in the first. */
+function comparePixels(a: HTMLCanvasElement, b: HTMLCanvasElement) {
+    const read = (c: HTMLCanvasElement) =>
+        new Uint32Array(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.buffer);
+    const pa = read(a), pb = read(b);
+    let differing = 0, nonWhite = 0;
+    for (let i = 0; i < pa.length; i++) {
+        if (pa[i] !== pb[i]) differing++;
+        if (pa[i] !== 0xffffffff) nonWhite++;
+    }
+    return { differing, nonWhite };
+}
+
 const harness = {
+    /**
+     * Every page of each PDF, read by the page reader and by the oracle above,
+     * and the two compared. `differing` is the number of pixels that are not
+     * identical; `nonWhite` guards against two blank canvases agreeing.
+     */
+    async readerVsLegacy(files: { name: string; b64: string }[]) {
+        const out = [];
+        for (const f of files) {
+            const data = bytes(f.b64);
+            const size = data.byteLength;
+            const reader = await openPdf((copy) => pdfjsLib.getDocument({ data: copy, isEvalSupported: false }), data);
+            const legacy = await pdfjsLib.getDocument({ data: bytes(f.b64), isEvalSupported: false }).promise;
+            try {
+                const pages = [];
+                for (let i = 1; i <= reader.pageCount; i++) {
+                    const read = (await reader.renderPage(i, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas })).canvas;
+                    const old = await legacyPage(legacy, i);
+                    const same = read.width === old.width && read.height === old.height;
+                    pages.push({
+                        page: i, width: read.width, height: read.height,
+                        legacyWidth: old.width, legacyHeight: old.height,
+                        ...(same ? comparePixels(read, old) : { differing: -1, nonWhite: 0 }),
+                    });
+                }
+                // pdf.js takes a typed array it is given away from the caller; the reader opens a copy.
+                out.push({ name: f.name, pageCount: reader.pageCount, legacyPageCount: legacy.numPages, bytesKept: data.byteLength === size, pages });
+            } finally {
+                await reader.destroy();
+                await legacy.destroy();
+            }
+        }
+        return out;
+    },
+
     /** detectTiles on every page, at each sensitivity, with the app's minimum size (20 px). */
     async detect(files: { name: string; b64: string }[], thresholds: number[]) {
         const pages = await boardPages(files);
