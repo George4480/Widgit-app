@@ -107,7 +107,8 @@ export function parseSave(raw: unknown): ParseResult {
 
         const side = (v: unknown, fallback: number, name: string): number => {
             if (v === undefined || v === null || v === 0) return fallback;
-            if (isFiniteNumber(v) && v > 0 && v <= LIMITS.pageSide) return v;
+            // A canvas is whole pixels: one under a pixel across has nothing to draw on or read back.
+            if (isFiniteNumber(v) && v >= 1 && v <= LIMITS.pageSide) return v;
             issues.push(issueWarning('page.size', `${where}.${name}`, `Page ${pi + 1} has a ${name} that is not usable, so ${fallback} was used.`));
             return fallback;
         };
@@ -129,9 +130,9 @@ export function parseSave(raw: unknown): ParseResult {
             if (typeof pic === 'string' && pic !== '') {
                 if (!pic.startsWith('data:image/')) {
                     issues.push(issueWarning('tile.picture', tw, `The picture on tile ${si + 1} of page ${pi + 1} is not an embedded image, and was left out.`));
-                } else if (pic.length > LIMITS.pictureChars) {
-                    issues.push(issueWarning('tile.picture', tw, `The picture on tile ${si + 1} of page ${pi + 1} is too large, and was left out.`));
                 } else {
+                    // Whatever size it is: Save writes a picture at the size it came in, and the Release 0
+                    // build read any it was given. The file's own size already bounds the pictures in it.
                     tile.picture = pic;
                 }
             } else if (pic !== undefined && pic !== null && pic !== '' && pic !== false && pic !== 0) {

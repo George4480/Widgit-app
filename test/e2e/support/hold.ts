@@ -23,24 +23,25 @@ export interface FileHold {
  *
  * For a board PDF dropped on a project: read 0 identifies it, read 1 is the matcher
  * measuring its pages (only for a file that could be the board), and read 2 draws the
- * pages to swap in.
+ * pages to swap in. A project file is read as text, once: hold it with `method` 'text'.
  */
-export async function holdFileRead(page: Page, name: string, skip: number): Promise<FileHold> {
-    await page.evaluate(({ name, skip }) => {
+export async function holdFileRead(page: Page, name: string, skip: number, method: 'arrayBuffer' | 'text' = 'arrayBuffer'): Promise<FileHold> {
+    await page.evaluate(({ name, skip, method }) => {
         const w = window as unknown as { __hold?: { reached: boolean; release: () => void } };
-        const original = Blob.prototype.arrayBuffer;
+        const proto = Blob.prototype as unknown as Record<string, (this: Blob) => Promise<unknown>>;
+        const original = proto[method];
         let seen = 0;
         let released = false;
         let resume: (() => void) | null = null;
         w.__hold = { reached: false, release: () => { released = true; resume?.(); } };
-        Blob.prototype.arrayBuffer = function (this: Blob) {
+        proto[method] = function (this: Blob) {
             if (!released && (this as File).name === name && seen++ === skip) {
                 w.__hold!.reached = true;
-                return new Promise<ArrayBuffer>((resolve) => { resume = () => resolve(original.call(this)); });
+                return new Promise<unknown>((resolve) => { resume = () => resolve(original.call(this)); });
             }
             return original.call(this);
         };
-    }, { name, skip });
+    }, { name, skip, method });
     return {
         reached: async () => { await page.waitForFunction(() => (window as any).__hold?.reached === true, null, { timeout: 15_000 }); },
         release: async () => { await page.evaluate(() => (window as any).__hold.release()); },

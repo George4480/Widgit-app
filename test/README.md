@@ -138,7 +138,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
@@ -254,6 +254,9 @@ expected-fail test, and a fixed one only normal tests.
 | KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
 | KD56 | fixed (pending release) | C05 | In the Define view, deleting a tile, clearing a page or detecting it again left the song's tile list as it was, so the steps that remained were paired with other steps' recorded times. The same slide happened after a tile was nudged by a pixel or two, and in a song with no order drawn (saved times were paired with tiles by position). | `project-ids.spec.ts` |
+| KD57 | fixed (pending release) | C12 | Opening a project left the tiles (and the Sync step) the last project had selected, so a press on the Define board could throw in the new project (a selected tile it does not have). | `open-project.spec.ts` |
+| KD58 | fixed (pending release) | C12 | A project file with a page the browser cannot draw (narrower than a pixel, or larger than its canvas limit) hung the load for good: no message, nothing opened. | `open-project.spec.ts` |
+| KD59 | fixed (pending release) | C12 | Two project files chosen one after the other opened in the order they finished reading: a file chosen first that was slower opened over the one chosen later, or over a project made with Create meanwhile. | `open-project.spec.ts` |
 
 ## Golden frames
 
@@ -556,6 +559,24 @@ loads, and that saving loses nothing.
   must keep its pictures, a drop during an export is refused at once, and a board
   whose pages cannot be encoded (the browser's "data:," answer) is refused with a
   message, changes nothing, and is taken when dropped again.
+- **Opening a project** (`test/e2e/open-project.spec.ts`, plus the page-size and
+  big-picture cases in `test/unit/project-model.test.ts`). What a load replaces,
+  what it refuses and which of two loads wins. Opening a project clears the tiles
+  and the Sync step the last one had selected (KD57: a tile 9 that the new project
+  does not have made the next press on the board throw). A page less than a pixel
+  across takes the usual size for that side, with the repair noted in the load's
+  issues, and a page the browser cannot draw (32767 by 32767; the limit is the
+  browser's and is far lower on a phone) is refused with its reason at the build
+  stage; both once hung the load with no message (KD58). A refusal leaves the open
+  project as it was, checked as one: every state accessor, the ids, what is held,
+  the undo history, the title and the song in both players. Two files chosen one
+  after the other open in the order they were chosen, whichever is read first
+  (`holdFileRead(…, 'text')` holds the first file's read): the late file is dropped
+  with a line in the console, a later file that is refused does not stop the earlier
+  one opening, and a project made with Create while a file is still being read is
+  not replaced by it (KD59). A picture has no size limit of its own: a project whose
+  picture is a 53-million-character PNG (stored, so its size follows from its
+  dimensions) opens with that picture on its tile.
 - **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The
   four-note warm-up (`examples/four-note-warmup/`) embeds its four cue cards, so
   it needs no board. It opens with a message that asks for no board and repairs

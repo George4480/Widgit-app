@@ -1525,6 +1525,7 @@ function resetUploads() {
 // --- Board Mode Logic ---
 function startBoardMode() {
     projectGeneration++;
+    latestOpened = ++projectsBegun;
     appState.mode = 'board';
     appState.pages = [];
     resetIds();
@@ -1665,6 +1666,7 @@ async function recordSources() {
 
 async function startProject() {
     projectGeneration++;
+    latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
     switchView('loading-view');
     try {
@@ -8342,9 +8344,12 @@ const seeSongHost: ProjectHost<PreparedProject> = {
                 ctx.fillText(`Drop original background PDF or images`, canvas.width / 2, canvas.height / 2 - 20);
                 ctx.fillText(`to recover the background visualization.`, canvas.width / 2, canvas.height / 2);
             }
-            const img = new Image();
-            img.src = canvas.toDataURL();
-            await new Promise((resolve) => { img.onload = resolve; });
+            // A canvas the browser cannot hold (it differs: a phone's is far smaller than a
+            // desktop's) gives nothing to draw, so a project saved elsewhere with a page that
+            // size is refused here with the reason, and nothing is changed.
+            const img = await decodeImage(canvas.toDataURL()).catch(() => {
+                throw new Error(`page ${pi + 1} is ${pageData.width} × ${pageData.height} pixels, which this browser cannot draw`);
+            });
 
             const symbols: SymbolTile[] = [];
             for (let si = 0; si < pageData.tiles.length; si++) {
@@ -8471,6 +8476,11 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         appState.symbols = c.symbols;
         appState.ids = c.ids;
         appState.origin = c.origin;
+        // What the last project had selected points at tiles and steps this one may not
+        // have: a tile 9 that is not there makes the next press on the board throw.
+        appState.interaction.selectedIndices.clear();
+        appState.interaction.selectedSyncIndex = -1;
+        updateToolbarUI();
 
         // Backup backgrounds
         (window as any)._originalPageBackgrounds = [...appState.pages];
@@ -8531,6 +8541,16 @@ function heldBoardFiles(): File[] {
 
 /** Moves on whenever a different project becomes the open one, so work that outlives a project can tell. */
 let projectGeneration = 0;
+/**
+ * Projects begin in the order a person asks for them: a file chosen, Create, a blank
+ * board. A project file is read, checked and built before it opens, which takes longer
+ * for a big one, so a file chosen earlier can be ready after one chosen later has opened,
+ * and it must not then open over it. `projectsBegun` numbers each request and
+ * `latestOpened` is the number of the newest that has taken over: a file numbered below
+ * it is dropped. Create and a blank board take over as they begin.
+ */
+let projectsBegun = 0;
+let latestOpened = 0;
 /**
  * Moves on whenever page pictures are swapped in. A history snapshot records it:
  * one taken before holds the grey crops it saw, which Undo must not bring back.
@@ -8894,12 +8914,29 @@ async function handleProjectLoadFile(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
 
+    // Numbered as it is chosen. It takes over at its commit, and not if a project asked for
+    // after it has taken over already (a file that failed to open has taken over nothing).
+    const mine = ++projectsBegun;
+    let dropped = false;
+    const host: ProjectHost<PreparedProject> = {
+        prepare: (model, loading) => seeSongHost.prepare(model, loading),
+        commit(candidate, loading) {
+            if (mine < latestOpened) { dropped = true; return; }
+            latestOpened = mine;
+            seeSongHost.commit(candidate, loading);
+        },
+    };
+
     let outcome: LoadOutcome;
     try {
-        outcome = await loadProject(await file.text(), assetStore, seeSongHost);
+        outcome = await loadProject(await file.text(), assetStore, host);
     } catch (err) {
         console.error("Load project failed:", err);
         alert("Failed to parse project file. Make sure it's a valid See Song project JSON.");
+        return;
+    }
+    if (dropped) {
+        console.warn(`${file.name} was not opened: a project chosen after it is already open.`);
         return;
     }
     if (outcome.ok === false) {

@@ -330,6 +330,10 @@ describe('a file that is not sound is repaired where it can be, and refused wher
         { name: 'has a picture that is an embedded image', edit: (f) => { f.pages[0].symbols[0].customImageBase64 = 'data:image/png;base64,AAAA'; return f; }, check: (m) => expect(m.pages[0].tiles[0].picture).toBe('data:image/png;base64,AAAA') },
         { name: 'has a tile with no usable position', edit: (f) => { f.pages[0].symbols[0].x = null; delete f.pages[0].symbols[0].height; return f; }, warning: 'tile.geometry', check: (m) => expect(m.pages[0].tiles[0]).toMatchObject({ x: 0, height: 0 }) },
         { name: 'has a page of an impossible size', edit: (f) => { f.pages[0].width = -5; f.pages[0].height = 1e9; return f; }, warning: 'page.size', check: (m) => expect([m.pages[0].width, m.pages[0].height]).toEqual([800, 1100]) },
+        // A canvas is whole pixels: one narrower than a pixel has nothing in it, and cannot be drawn on or read back.
+        { name: 'has a page narrower than one pixel', edit: (f) => { f.pages[0].width = 0.4; return f; }, warning: 'page.size', check: (m) => expect([m.pages[0].width, m.pages[0].height]).toEqual([800, 1683]) },
+        { name: 'has a page shorter than one pixel', edit: (f) => { f.pages[0].height = 0.9; return f; }, warning: 'page.size', check: (m) => expect([m.pages[0].width, m.pages[0].height]).toEqual([1190, 1100]) },
+        { name: 'has a page one pixel wide (the least a canvas can be)', edit: (f) => { f.pages[0].width = 1; return f; }, check: (m) => expect(m.pages[0].width).toBe(1) },
         { name: 'has style settings that are not an object', edit: (f) => { f.styleConfig = 'x'; return f; }, warning: 'settings.style', check: (m) => expect(m.settings.style).toEqual(LEGACY_STYLE_DEFAULTS) },
         { name: 'has grid settings that are not an object', edit: (f) => { f.gridConfig = 7; return f; }, warning: 'settings.grid', check: (m) => expect(m.settings.grid).toEqual({ contentThreshold: 245 }) },
         { name: 'has a latency that is not a number', edit: (f) => { f.latencyOffset = null; return f; }, warning: 'settings.latency', check: (m) => expect(m.settings.latencyOffset).toBe(0) },
@@ -358,6 +362,17 @@ describe('a file that is not sound is repaired where it can be, and refused wher
         expect(differences(fileOf(once), once)).toEqual([]);
         const tileIds = new Set(r.model.pages.flatMap((p) => p.tiles.map((t) => t.id)));
         for (const o of r.model.sequence) expect(tileIds.has(o.tile)).toBe(true);
+    });
+
+    it('keeps a picture of any size: Save writes one as it came in, and the file\'s own size bounds it', () => {
+        const picture = `data:image/png;base64,${'A'.repeat(50 * 1024 * 1024)}`;
+        const f = base();
+        f.pages[0].symbols[0].customImageBase64 = picture;
+        const r = migrate(f);
+        expect(r.ok).toBe(true);
+        if (!r.ok) return;
+        expect(r.issues.filter((i) => i.code === 'tile.picture')).toEqual([]);
+        expect(r.model.pages[0].tiles[0].picture === picture).toBe(true);
     });
 
     it('names where a problem is', () => {

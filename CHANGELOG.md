@@ -66,10 +66,11 @@ app looks or exports changes, and the golden frames are untouched.
   tile in the Define view and use "Add your own image as a tile".` Several tiles
   are named (three, then a count). The placeholder is a custom picture like any
   other: it is saved, so opening that save says nothing, and a board dropped in
-  later leaves it alone. A picture the file does not hold as an embedded image (or
-  holds over the size limit) is still left out as before, the tile showing its crop
-  of the board; only an image that is present but will not decode gets a
-  placeholder and a message. A load reports repairs like this through
+  later leaves it alone. A picture the file does not hold as an embedded image (a
+  web address, say) is still left out as before, the tile showing its crop of the
+  board, and the repair is in the load's issues (no message names it yet); only an
+  image that is present but will not decode gets a placeholder and a message. A
+  load reports repairs like this through
   `LoadContext.report`, and they come back with the file's own warnings in the
   outcome (`lostPicturesNote` writes the sentence); a load that fails reports none.
 - **A reopened project gets its pictures back (KD36).** A saved project keeps
@@ -144,6 +145,32 @@ app looks or exports changes, and the golden frames are untouched.
   a file with no such ids (any file saved before this) is read by position, as
   before. The Order edits (remove, repeat, reorder) keep updating the list after a
   tile was nudged as they do without it.
+- **Opening a project replaces what the last one had selected (KD57).** The tiles
+  selected in the Define view (and the step selected in Sync) stayed selected when
+  another project opened, so a selected tile the new project does not have made the
+  next press on the board throw. They are cleared as the project opens, and the
+  Delete button's count with them.
+- **A page that cannot be drawn no longer hangs the load (KD58).** A page less than
+  one pixel across has no canvas, and a page larger than the browser's canvas limit
+  (about 16384 pixels a side on a desktop, much less on a phone) gives an image that
+  never loads; the load waited for it for ever, with no message. A side under one
+  pixel now takes the usual size for that side, like a missing one, and the repair
+  is in the load's issues. A page the browser cannot draw is refused at the build
+  stage with its reason (`The project could not be built from the file: page 1 is
+  32767 × 32767 pixels, which this browser cannot draw`), and the open project,
+  its undo history and its song are exactly as they were.
+- **Files open in the order they were chosen (KD59).** A project file is read,
+  checked and built before it opens. A big file chosen first could finish after a
+  smaller one chosen second, and open over it; the same happened to a project made
+  with Create while the file was still being read. A file now opens only if no
+  project asked for after it has opened (a file that failed to open has taken
+  nothing over, so an earlier file still opens). A file dropped this way says so in
+  the browser's console and does not alert.
+- **A picture in a project has no size limit of its own.** The loader's first
+  version left out any embedded picture over 48 million characters, which Save can
+  write (a photo from a phone is a PNG of tens of megabytes when it is saved) and
+  which the Release 0 build read. The limit is gone: the file's own size bounds
+  what pictures can add, as it did.
 - **Finish keeps the timings when nothing was changed (KD13).** With no order
   drawn, Finish builds the song from every tile in page order. Going back to Order
   after recording and pressing Finish again, without touching anything, asked
