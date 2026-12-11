@@ -252,6 +252,19 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
         expect(again.assets.map((a: { id: string }) => a.id)).toEqual(saved.json.assets.map((a: { id: string }) => a.id));
     });
 
+    test('an image board held when a project is opened puts every picture back, and the video is as it was built', async ({ page }) => {
+        await buildProject(page, 'image-board');
+        const built = await frames(page);
+        const saved = await saveProject(page);
+
+        const images = boardFiles('image-3page').map((file) => ({ from: file, name: `Copy of ${path.basename(file)}`, mimeType: 'image/png' }));
+        const messages = await reopen(page, saved.buffer.toString('utf8'), saved.name, images);
+        expect(messages.join('\n')).toMatch(/loaded successfully!/);
+        expect(messages.join('\n'), 'the pictures were put back').toMatch(/restored/);
+        await expect(confirmDialog(page).overlay, 'pictures that are the ones named are used without a question').toHaveCount(0);
+        expect(await framesOnResult(page), 'the video is as it was built').toEqual(built);
+    });
+
     test('a board dropped on an open project is not an edit, and Undo does not bring the grey pages back', async ({ page }) => {
         const text = committed('micro');
         await reopen(page, text, 'micro.json', [MICRO_BOARD]);
@@ -391,6 +404,31 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         await stepButton(page, 'define-symbols-view').click();
         await settle(page);
         await expect.poll(async () => meanDifference(await defineTileColours(page, 0), board), { timeout: 2_000 }).toBeLessThan(3);
+    });
+
+    test('a two-page project saved before 0.2.0 gets its board back when it is accepted, and the video is as it was built', { tag: ['@KD36', '@C12'] }, async ({ page }) => {
+        await buildProject(page, 'multipage-repeats');
+        const built = await frames(page);
+        const legacy = fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.1.0/multipage-repeats.json'), 'utf8');
+
+        await openApp(page);
+        await uploadCopies(page, [copyOf('boards/two-page.pdf', 'Our two-page board.pdf', PDF)]);
+        await heldAfter(page, 1);
+        await loadAndWait(page, legacy, { name: 'multipage-repeats.json' });
+        const ask = confirmDialog(page);
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+
+        // Until the board is accepted the cards are grey placeholders, so the video differs (this is what the
+        // comparison below has to overcome, not a picture that was never missing).
+        await settle(page);
+        expect(await framesOnResult(page), 'before the board is used, the video is not the built one').not.toEqual(built);
+
+        await ask.confirm.click();
+        await expect(ask.overlay).toHaveCount(0);
+        // The pictures are drawn after the answer, and each page says where its picture came from once it has one.
+        await expect.poll(async () => (await hook(page, 'getSources')).pages.every((p: unknown) => p !== null), { timeout: 15_000 }).toBe(true);
+        await settle(page);
+        expect(await framesOnResult(page), 'the video is as it was built').toEqual(built);
     });
 
     test('dropping the board on a reopened project\'s Define view brings its pictures back', { tag: ['@KD36', '@C12'] }, async ({ page }) => {

@@ -521,8 +521,9 @@ loads, and that saving loses nothing.
   board the project names by content (its SHA-256) is used at once, whatever it is
   called, whether it was chosen before the file was opened or is dropped on any
   stage afterwards. The tests check, with the frames of the video as pixel digests,
-  that a project built from a two-page PDF and reopened with a copy of the PDF
-  under another name is the video it was built as; that a board dropped on the
+  that a project built from a two-page PDF, or from an image board's three
+  pictures, and reopened with copies of its board under other names is the video it
+  was built as; that a board dropped on the
   Define, Order, Sync and Result stages brings back what that stage shows (its
   canvas, its strip of cards, the video's frames) and is not an edit (no undo step),
   and that Undo afterwards does not bring the grey crops back (snapshots carry a
@@ -536,8 +537,11 @@ loads, and that saving loses nothing.
   A project saved before 0.2.0 names no board by content, so a file that only fits
   it (the same page count and page sizes, and the name as a hint) is offered with
   "Use this board for the pictures?" and used only on "Use it"; declining leaves
-  the project exactly as opened, and accepting records the board by content. KD36
-  (both tests) is covered here. `openSaved` answers that question for the older
+  the project exactly as opened, and accepting records the board by content. Before
+  the answer a two-page project's video has grey cards and so differs from the one it
+  was built as; once the board is used, it is that video again, frame for frame
+  (the test waits for the pictures, which are drawn after the answer). KD36 (both
+  original tests, and the one that compares the video) is covered here. `openSaved` answers that question for the older
   files the other suites open (default: "Not now"). `dropFiles` (`support/app.ts`)
   delivers a file drop as the browser does: dragenter, dragover, drop.
 - **A project that carries its own pictures** (`test/e2e/reopen.spec.ts`). The

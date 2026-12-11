@@ -155,15 +155,16 @@ app looks or exports changes, and the golden frames are untouched.
   another name are one board; opening and saving again keeps what a project said
   it was made from; a different song held does not change the song it was timed
   against; undo and redo keep each page's source.
-- `reopen.spec.ts` (pictures): a project built from a two-page PDF and reopened
-  with a copy of the PDF under another name is the video it was built as (frame
-  digests); a board dropped on the Define, Order, Sync and Result stages brings back
+- `reopen.spec.ts` (pictures): a project built from a two-page PDF, or from an image
+  board's three pictures, and reopened with copies of its board under other names is
+  the video it was built as (frame digests); a board dropped on the Define, Order, Sync and Result stages brings back
   what that stage shows and is not an edit; Undo afterwards keeps the pictures; some
   pictures of an image board come back and the rest follow; a wrong board, a board
   with the right name and other contents and a file that is no board are refused with
   the reason; a grown page is composed at the top of a white page; an old project is
-  offered a fitting board and uses it only when told to (KD36, twice); a different
-  recording is said, the same one under another name is not.
+  offered a fitting board and uses it only when told to (KD36, twice), and once it
+  is used its video is the built one again, where before it had grey cards; a
+  different recording is said, the same one under another name is not.
 - `test/unit/board-match.test.ts` (33 tests): which files may restore which pages,
   in every case above, with the messages.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
