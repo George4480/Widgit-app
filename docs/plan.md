@@ -1,5 +1,7 @@
 # See Song: revised coding plan
 
+> **Delivery sequence.** What is built when, and which items below ship earlier, is decided in [delivery-plan.md](delivery-plan.md). This document stays the specification.
+
 ## Context
 This plan revises the approved coding plan before any feature code is written. The teaching aims stay the same:
 - link sound, picture and word in time, inside the song;
@@ -752,6 +754,8 @@ Until key words can be marked (Release 2), the key-word headers and rows are lef
 
 ## Release 1a: pictures, motion, safe editing, sheets
 
+> **Delivery note.** Commits 0, 0f, 4 and 4f ship in slice A of [delivery-plan.md](delivery-plan.md) (with KD13 from 7h); commit 1 is split across slices A, B1 and B2; commits 2 to 3f ship in B1; 5 and 5f in B2; 7 to 8f in B3 (KD39 from 7h). Commits 6, 6f and 9 to 12 stay in this release (slice G). Nothing is built twice.
+
 ### Commits
 Each refactor comes first and changes nothing; its fix follows as its own commit (the "f" commits).
 0. **`src/project.ts`.** `serialize(state)` and `migrate(raw)` take over from `saveProjectJson` and `handleProjectLoadFile`, with explicit version steps.
@@ -978,6 +982,8 @@ None for existing projects. Everything new appears only once marks, new pictures
 | 2.10 | Nothing else changes | as defined in the ground rules; new UI passes the accessibility check | CI |
 
 ## Release 3a: snapshot, timeline and exports (nothing visible changes)
+
+> **Delivery note.** Slice B3 adds an export lock that excludes edits during an export, and recovery from failed exports. The snapshot and the draw-path move stay in this release and isolate exports by construction.
 
 ### Commits
 1. **`createSnapshot`:** the projection and freeze, with unit tests.
