@@ -751,6 +751,50 @@ It lists the first differences and exits 1 if anything differs; its other exit
 codes, and `--keep-worktree`, are as for `npm run bench`. Later releases use it
 to show that exports are unchanged.
 
+## Compatibility with older builds
+
+```
+npm run compat-check                        # every build in test/compat-refs.json
+npm run compat-check -- --only "Release 0"  # one of them, by its name there
+```
+
+A saved project has to open in the builds teachers already have: a page left open,
+a copy kept offline, a colleague who has not refreshed. `test/compat-refs.json`
+lists the older builds that must open what this build saves. Each is a git commit
+and the format that build writes itself; today they are the merge of Release 0 and
+the build just before format 0.2.0, both writing 0.1.0. The script builds each in a
+temporary worktree outside the repository, as `npm run bench -- --compare` does
+(a build whose lockfile differs gets its own `npm ci`), serves its test build and
+runs `bench/compat-check.spec.ts` against it. For every committed file of every
+format (`test/fixtures/formats/`) and the four-note warm-up, the older build must
+
+1. open it with no uncaught error in the page, and say it loaded;
+2. show what the file says (its title, tiles, reading order and timings), read from
+   the file's own fields, which every format keeps, not by either build's loader;
+3. save it again as a file of its own format, changing only what `resaveChanges`
+   in `test/compat-refs.json` lists.
+
+What an older build loses is a documented list, not a surprise. Every one of them
+writes empty names under `sourceFiles`, because a project opened from a file holds
+no files to name (the names are only hints; this build keeps them). For a 0.2.0
+file a build older than 0.2.0 also drops the ids, the asset list and each page's
+source, and writes its own version number. Nothing else may change, and over a full
+run a listed change that no file shows is an error too, so the list cannot go
+stale. The four-note warm-up is written by hand with fewer fields than a build
+writes, so the fields a build fills in for it are not losses and are not checked;
+what a build drops or alters still is.
+
+It builds every older build, so it takes minutes and is not part of `npm test`.
+Exit codes: 0 every build opened every file as listed; 1 a file or the list
+differs (the Playwright report above names the build and the file); 2 the
+arguments are wrong; 3 the run failed (a build, a server or Playwright).
+`--keep-worktree` keeps each build's worktree for inspection. CI runs it on a pull
+request that changes a file that defines the save format (`src/project/`,
+`test/fixtures/formats/`, `test/e2e/migration/`, `test/compat-refs.json` and the
+check's own files) and when started by hand; after any other change that could
+alter what is saved, run it yourself. When a release is merged, append its merge
+commit and the format it writes to `test/compat-refs.json`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`,
@@ -769,6 +813,10 @@ on Node 22:
   exports), in a job of their own alongside the shards.
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
   that doesn't block.
+- **Older builds open the saved files:** `npm run compat-check`, on a pull request
+  that changes a file that defines the save format, and when started by hand (it
+  fetches the whole history to build the older builds). Its results are uploaded,
+  also when it fails.
 - **Benchmarks:** only when started by hand (`workflow_dispatch` with *bench*
   ticked); the results are uploaded, also when the run fails. CI runners are not
   the bench machine: these numbers describe one build on one runner. Compare

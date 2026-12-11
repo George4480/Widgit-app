@@ -1,0 +1,36 @@
+{
+  "_about": "The builds that must open what this build saves (npm run compat-check). Each is a git commit, built in a temporary worktree and served on its own; `writes` is the save format that build writes itself. Append each release's merge commit once it is merged, with the format it writes. A build must carry the test hook (Release 0 on).",
+  "refs": [
+    {
+      "name": "Release 0",
+      "ref": "af01bc8cc19b2f0f09e0f1c76090a6dfb5625490",
+      "writes": "0.1.0",
+      "note": "The first build with the test hook: the merge of the Release 0 pull request."
+    },
+    {
+      "name": "before 0.2.0",
+      "ref": "f148897a412030620bdc62dc2c8331295d4c44a1",
+      "writes": "0.1.0",
+      "note": "The build in use when format 0.2.0 was introduced: the merge of the picture-card redesign."
+    }
+  ],
+  "resaveChanges": {
+    "_about": "What an older build changes when it opens a file and saves it again, as `-` a field it drops, `+` a field it adds and `~` a value it changes (array positions written as []; the date is never counted). `everyBuild` is what these builds do to any file they open and save, their own format included: they write the names of the files they hold, and a project opened from a file holds none, so the names under `sourceFiles` (hints only, never read back) come out empty. `newerFile` is the rest, for a file of a format newer than the build's: the additions it does not know are dropped and the version is its own. A hand-written file (the four-note warm-up) carries fewer fields than a build writes; the fields a build fills in for it are not losses and are not checked. A change not listed fails the check, and so does a listed change that no file shows (the list would be out of date).",
+    "everyBuild": [
+      "~ sourceFiles.audioBackingName",
+      "~ sourceFiles.audioVocalName",
+      "~ sourceFiles.imageNames.length",
+      "~ sourceFiles.pdfName"
+    ],
+    "newerFile": [
+      "- assets",
+      "- audio",
+      "- globalSequence[].id",
+      "- ids",
+      "- pages[].source",
+      "- pages[].symbols[].id",
+      "- timings[].id",
+      "~ version"
+    ]
+  }
+}

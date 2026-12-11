@@ -174,6 +174,14 @@ app looks or exports changes, and the golden frames are untouched.
   the refusal of a file at each stage, with the open project left unchanged.
 - `test/unit/layers.test.ts` (8 tests): the layering check finds what it must
   and ignores words in comments and strings.
+- `npm run compat-check` (`scripts/compat-check.mjs`, `bench/compat-check.spec.ts`,
+  `test/compat-refs.json`; not part of `npm test`): builds the two older builds
+  listed (Release 0 and the build before 0.2.0) and checks that each opens all
+  fifteen committed save files and the four-note warm-up, shows what each file
+  says, and saves it again as its own format, changing only what the list
+  documents (the source names, and for a 0.2.0 file the ids, assets and sources
+  that build does not know). CI runs it on a pull request that changes a file that
+  defines the save format.
 - `test/fixtures/formats/0.2.0/`: the seven committed 0.2.0 files and what each
   must load as; `migration.spec.ts` round-trips them.
 
