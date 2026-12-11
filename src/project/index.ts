@@ -8,6 +8,7 @@ export * from './limits';
 export * from './ids';
 export * from './defaults';
 export * from './draft';
+export * from './board';
 export * from './state';
 export * from './load';
 export { parseSave, compareVersions, type ParseResult } from './parse';

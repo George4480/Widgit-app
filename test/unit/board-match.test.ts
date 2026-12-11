@@ -1,0 +1,300 @@
+// Which pages an offered board file may restore (src/project/board.ts).
+//
+// Pure: the matcher is given a description of each file (its content id, its
+// pages' sizes) and answers with a plan or a reason. The models are real: the
+// committed saved projects, read through migrate().
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+    matchBoard, migrate, pageList, sameBoardSize, songNotice, timedAgainst,
+    type AssetId, type BoardFile, type BoardMatch, type BoardSize, type ProjectModel,
+} from '../../src/project';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const saved = (version: string, name: string): ProjectModel => {
+    const r = migrate(JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/formats', version, `${name}.json`), 'utf8')));
+    if (!r.ok) throw new Error(`${version}/${name} did not load`);
+    return r.model;
+};
+
+const id = (n: number): AssetId => `sha256:${n.toString(16).padStart(64, '0')}`;
+
+/** A PDF as the app would draw it: these page sizes. Counts how often it is looked inside. */
+function pdf(name: string, asset: AssetId, sizes: BoardSize[]): BoardFile & { looked: number } {
+    const file = { asset, kind: 'pdf' as const, name, looked: 0, pages: async () => { file.looked++; return sizes; } };
+    return file;
+}
+function picture(name: string, asset: AssetId, size: BoardSize): BoardFile & { looked: number } {
+    const file = { asset, kind: 'image' as const, name, looked: 0, pages: async () => { file.looked++; return [size]; } };
+    return file;
+}
+const A4: BoardSize = { width: 1190, height: 1683 };
+const pagesOf = (m: BoardMatch) => (m.kind === 'refused' ? [] : m.pages);
+
+describe('the sizes of two pages', () => {
+    it('agree within a pixel, which is how far a PDF page differs between two builds of pdf.js', () => {
+        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1190, height: 1683 })).toBe(true);
+        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1191, height: 1682 })).toBe(true);
+        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1192, height: 1683 })).toBe(false);
+        expect(sameBoardSize({ width: 1190, height: 1683 }, { width: 1683, height: 1190 })).toBe(false);
+    });
+});
+
+describe('a project that names its board by content', () => {
+    const model = saved('0.2.0', 'multipage-repeats');
+    const board = model.pages[0].source!.asset;
+
+    it('takes its pages from the file whose contents are the board, whatever the file is called', () => {
+        const file = pdf('copy of boards (1).pdf', board, [A4, A4]);
+        return expect(matchBoard(model, [file])).resolves.toEqual({
+            kind: 'identified',
+            pages: [{ page: 0, asset: board, sourcePage: 1 }, { page: 1, asset: board, sourcePage: 2 }],
+            left: [],
+            missing: [],
+        });
+    });
+
+    it('refuses a file with other contents, names what the project used, and changes nothing', async () => {
+        const result = await matchBoard(model, [pdf('other.pdf', id(7), [A4, A4])]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"other.pdf" is not the board this project was made from. It used "two-page.pdf". Nothing was changed.',
+        });
+    });
+
+    it('does not trust a name: a file called what the board was called, with other contents, is refused and says why', async () => {
+        const result = await matchBoard(model, [pdf('two-page.pdf', id(7), [A4, A4])]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"two-page.pdf" has the name of the board this project was made from, but not the same contents: '
+                + 'it may have been edited or saved again since. Nothing was changed.',
+        });
+    });
+
+    it('does not trust page sizes either: one changed byte is a different board even if every page is the same size', async () => {
+        const result = await matchBoard(model, [pdf('two-page.pdf', id(8), [A4, A4])]);
+        expect(result.kind).toBe('refused');
+    });
+
+    it('is not fooled by a file that has the right contents among wrong ones: the right one is used', async () => {
+        const result = await matchBoard(model, [pdf('other.pdf', id(7), [A4, A4]), pdf('mine.pdf', board, [A4, A4])]);
+        expect(result.kind).toBe('identified');
+    });
+
+    it('never looks inside a file that is not the board', async () => {
+        const stranger = pdf('other.pdf', id(7), [A4, A4]);
+        await matchBoard(model, [stranger, pdf('mine.pdf', board, [A4, A4])]);
+        expect(stranger.looked).toBe(0);
+    });
+
+    it('looks inside the board once, however many pages use it', async () => {
+        const mine = pdf('mine.pdf', board, [A4, A4]);
+        await matchBoard(model, [mine]);
+        expect(mine.looked).toBe(1);
+    });
+
+    it('leaves a page whose number the board does not have, and still restores the others', async () => {
+        const result = await matchBoard(model, [pdf('mine.pdf', board, [A4])]);
+        expect(result).toEqual({
+            kind: 'identified',
+            pages: [{ page: 0, asset: board, sourcePage: 1 }],
+            left: [1],
+            missing: ['two-page.pdf'],
+        });
+    });
+
+    it('asks for nothing when nothing was offered', async () => {
+        expect(await matchBoard(model, [])).toEqual({ kind: 'refused', reason: 'No board was offered.' });
+    });
+});
+
+describe('a project whose board is a set of pictures', () => {
+    const model = saved('0.2.0', 'image-board');
+    const [p1, , p3] = model.pages.map((p) => p.source!.asset);
+    const size: BoardSize = { width: 1000, height: 1414 };
+
+    it('restores the pages whose pictures were offered and says which board the others need', async () => {
+        const result = await matchBoard(model, [picture('image-3page-p3.png', p3, size), picture('renamed.png', p1, size)]);
+        expect(result).toEqual({
+            kind: 'identified',
+            pages: [{ page: 0, asset: p1, sourcePage: 1 }, { page: 2, asset: p3, sourcePage: 1 }],
+            left: [1],
+            missing: ['image-3page-p2.png'],
+        });
+        expect(pagesOf(result).map((p) => p.page)).toEqual([0, 2]);
+    });
+
+    it('lists the names of the boards still needed once each, and only those it knows', async () => {
+        const result = await matchBoard(model, [picture('image-3page-p1.png', p1, size)]);
+        expect(result).toMatchObject({ kind: 'identified', left: [1, 2], missing: ['image-3page-p2.png', 'image-3page-p3.png'] });
+    });
+
+    it('refuses pictures that are none of them the project\'s, naming up to three and counting the rest', async () => {
+        const stray = [1, 2, 3, 4, 5].map((n) => picture(`x${n}.png`, id(n), size));
+        const result = await matchBoard(model, stray);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: 'None of "x1.png", "x2.png", "x3.png" and 2 more is a board this project was made from. '
+                + 'It used "image-3page-p1.png", "image-3page-p2.png" and "image-3page-p3.png". Nothing was changed.',
+        });
+    });
+});
+
+describe('a project saved before boards were named by content', () => {
+    const model = saved('0.1.0', 'multipage-repeats');
+
+    it('offers a file that fits, with the name it was saved under, and applies nothing', async () => {
+        const result = await matchBoard(model, [pdf('two-page.pdf', id(1), [A4, A4])]);
+        expect(result).toEqual({
+            kind: 'provisional',
+            pages: [{ page: 0, asset: id(1), sourcePage: 1 }, { page: 1, asset: id(1), sourcePage: 2 }],
+            names: ['two-page.pdf'],
+            sameName: true,
+            saved: 'two-page.pdf',
+        });
+    });
+
+    it('still offers a file with another name that fits, and says it is another name', async () => {
+        const result = await matchBoard(model, [pdf('boards v2.pdf', id(1), [A4, A4])]);
+        expect(result).toMatchObject({ kind: 'provisional', names: ['boards v2.pdf'], sameName: false, saved: 'two-page.pdf' });
+    });
+
+    it('accepts a size a pixel out, as a different pdf.js would draw it', async () => {
+        const result = await matchBoard(model, [pdf('two-page.pdf', id(1), [{ width: 1191, height: 1683 }, A4])]);
+        expect(result.kind).toBe('provisional');
+    });
+
+    it('refuses a file with the wrong number of pages, giving both numbers', async () => {
+        expect(await matchBoard(model, [pdf('x.pdf', id(1), [A4])])).toEqual({
+            kind: 'refused',
+            reason: '"x.pdf" has 1 page; this project has 2. Nothing was changed.',
+        });
+        expect(await matchBoard(model, [pdf('x.pdf', id(1), [A4, A4, A4])])).toMatchObject({
+            reason: '"x.pdf" has 3 pages; this project has 2. Nothing was changed.',
+        });
+    });
+
+    it('refuses a file whose pages are another size, naming the first page that differs', async () => {
+        const wide: BoardSize = { width: 1683, height: 1190 };
+        expect(await matchBoard(model, [pdf('x.pdf', id(1), [A4, wide])])).toEqual({
+            kind: 'refused',
+            reason: 'Page 2 of "x.pdf" would be 1683 × 1190 pixels, but this project\'s page 2 is 1190 × 1683. Nothing was changed.',
+        });
+    });
+
+    it('prefers the file with the saved name when two would fit', async () => {
+        const result = await matchBoard(model, [pdf('aaa.pdf', id(1), [A4, A4]), pdf('two-page.pdf', id(2), [A4, A4])]);
+        expect(result).toMatchObject({ kind: 'provisional', names: ['two-page.pdf'], sameName: true });
+        expect(pagesOf(result)[0].asset).toBe(id(2));
+    });
+
+    it('refuses a printable board, which was made on a blank page and has nothing behind it to restore', async () => {
+        const blank: ProjectModel = { ...model, mode: 'board' };
+        expect(await matchBoard(blank, [pdf('two-page.pdf', id(1), [A4, A4])])).toEqual({
+            kind: 'refused',
+            reason: 'This project was made on a blank page, so it has no board to put back.',
+        });
+    });
+
+    describe('with a set of pictures', () => {
+        const images = saved('0.1.0', 'image-board');
+        const size: BoardSize = { width: 1000, height: 1414 };
+        const three = ['image-3page-p1.png', 'image-3page-p2.png', 'image-3page-p3.png'].map((n, i) => picture(n, id(10 + i), size));
+
+        it('takes the pictures in the order given, one per page', async () => {
+            const result = await matchBoard(images, three);
+            expect(result).toEqual({
+                kind: 'provisional',
+                pages: [0, 1, 2].map((page) => ({ page, asset: id(10 + page), sourcePage: 1 })),
+                names: three.map((f) => f.name),
+                sameName: true,
+                saved: three.map((f) => f.name).join(', '),
+            });
+        });
+
+        it('refuses too few pictures, saying how many there should be', async () => {
+            expect(await matchBoard(images, three.slice(0, 2))).toEqual({
+                kind: 'refused',
+                reason: '2 pictures were offered, but this project has 3 pages. Nothing was changed.',
+            });
+            expect(await matchBoard(images, three.slice(0, 1))).toMatchObject({
+                reason: '1 picture was offered, but this project has 3 pages. Nothing was changed.',
+            });
+        });
+
+        it('refuses a picture of another size, naming it', async () => {
+            const odd = [three[0], picture('b.png', id(20), { width: 800, height: 600 }), three[2]];
+            expect(await matchBoard(images, odd)).toEqual({
+                kind: 'refused',
+                reason: 'Picture 2 ("b.png") is 800 × 600 pixels, but this project\'s page 2 is 1000 × 1414. Nothing was changed.',
+            });
+        });
+
+        it('says when the pictures have other names than the project was saved with', async () => {
+            const renamed = three.map((f, i) => picture(`scan-${i}.png`, id(30 + i), size));
+            expect(await matchBoard(images, renamed)).toMatchObject({ kind: 'provisional', sameName: false });
+        });
+    });
+
+    it('gives every reason when several files are offered and none fits', async () => {
+        const result = await matchBoard(model, [pdf('a.pdf', id(1), [A4]), pdf('b.pdf', id(2), [A4, A4, A4])]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"a.pdf" has 1 page; this project has 2. "b.pdf" has 3 pages; this project has 2. Nothing was changed.',
+        });
+    });
+});
+
+describe('a project with no pages', () => {
+    it('has nothing to put pictures on', async () => {
+        const empty: ProjectModel = { ...saved('0.2.0', 'micro'), pages: [] };
+        expect(await matchBoard(empty, [pdf('x.pdf', id(1), [A4])])).toEqual({
+            kind: 'refused', reason: 'This project has no pages to put pictures on.',
+        });
+    });
+});
+
+describe('the song a project was timed against', () => {
+    const model = saved('0.2.0', 'micro');
+    const { full, backing } = model.audio;
+
+    it('is its Full track, by content, with the name it had', () => {
+        expect(timedAgainst(model)).toEqual({ asset: full, name: 'song8-full-44k.wav' });
+    });
+
+    it('is its Backing track when that is the only one it names', () => {
+        const only: ProjectModel = { ...model, audio: { backing } };
+        expect(timedAgainst(only)).toEqual({ asset: backing, name: 'song8-backing-44k.wav' });
+    });
+
+    it('is nothing for a project saved before songs were named by content', () => {
+        expect(timedAgainst(saved('0.1.0', 'micro'))).toBeNull();
+    });
+
+    it('is not mentioned when the song held is the same recording, under any name', () => {
+        expect(songNotice(model, full)).toBeNull();
+    });
+
+    it('is mentioned, with its name, when the song held is another recording', () => {
+        expect(songNotice(model, id(5))).toBe(
+            'The song loaded now is not the recording this project was timed against ("song8-full-44k.wav"), so its cues may not line up with it.');
+    });
+
+    it('is not mentioned when there is nothing to compare', () => {
+        expect(songNotice(model, null)).toBeNull();
+        expect(songNotice(model, undefined)).toBeNull();
+        expect(songNotice(saved('0.1.0', 'micro'), id(5))).toBeNull();
+    });
+});
+
+describe('listing pages for a message', () => {
+    it('counts from 1 and reads as a sentence', () => {
+        expect(pageList([0])).toBe('page 1');
+        expect(pageList([0, 2])).toBe('pages 1 and 3');
+        expect(pageList([0, 1, 3])).toBe('pages 1, 2 and 4');
+        expect(pageList([0, 1, 2, 3, 4, 5, 6])).toBe('7 pages');
+    });
+});

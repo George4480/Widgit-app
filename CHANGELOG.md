@@ -62,6 +62,34 @@ app looks or exports changes, and the golden frames are untouched.
   picture on tile 2 of page 1 could not be read.`). Opening the project with a
   placeholder where that picture was is still to come, so KD33 stays an expected
   failure.
+- **A reopened project gets its pictures back (KD36).** A saved project keeps
+  where its tiles are, not the artwork behind them, so a project reopened without
+  its board showed grey pages, even with the board chosen first, and the message
+  that asked for the board to be dropped in did nothing. Now:
+  - a board that is the one the project names (its SHA-256, so any file name) is
+    used at once, whether it was chosen in the Upload view before the file was
+    opened or is dropped on any stage afterwards; when every page took its picture
+    the load message says `The pictures were restored from "<file>".` instead of
+    asking for the files;
+  - a project saved before 0.2.0 names no board by content, so a file that only
+    fits it (same page count and page sizes; the name is a hint) is offered with
+    `Use this board for the pictures?` and used only if you choose `Use it`;
+    `Not now` leaves the project exactly as it opened;
+  - a board that is not the one named (another file, or one with the same name and
+    other contents) is refused with the reason, and nothing changes; some pages
+    of an image board come back when only some pictures are offered, and the
+    message says which page still needs which file;
+  - every page is drawn before any is swapped in, so a board that cannot be drawn
+    changes nothing; a page the app had grown downward (tiles added past its end)
+    takes its picture at the top of a white page of its size;
+  - putting pictures back is not an edit: it takes no undo step, and an Undo to a
+    state from before no longer brings the grey tile pictures back.
+- **A song that is not the one the project was timed against is said, not
+  refused.** Opening a project with another recording held now adds a line
+  saying so (`The song loaded now is not the recording this project was timed
+  against ("…"), so its cues may not line up with it.`); the same recording under
+  another name raises nothing. This is deliberately a note rather than a refusal:
+  a re-encoded copy of the same song is a normal thing to hold.
 - **The Define view keeps timings with the steps that remain (KD56).** Deleting a
   tile, clearing a page or detecting it again edited the page's tiles before the
   song's steps were updated, so the update was skipped and the song's tile list
@@ -88,8 +116,9 @@ app looks or exports changes, and the golden frames are untouched.
 
 - **KD32, KD34, KD35 and KD53** are fixed and now ordinary tests in
   `migration.spec.ts` (they were expected failures). **KD56** is new, found and
-  fixed here (`project-ids.spec.ts`). KD33 stays open until the placeholder lands;
-  KD13, KD36 (twice) and KD37 are later in the same series.
+  fixed here (`project-ids.spec.ts`). **KD36** (both tests) is fixed and now
+  ordinary tests in `reopen.spec.ts`. KD33 stays open until the placeholder lands;
+  KD13 and KD37 are later in the same series.
 
 ### New tests
 
@@ -98,6 +127,17 @@ app looks or exports changes, and the golden frames are untouched.
   another name are one board; opening and saving again keeps what a project said
   it was made from; a different song held does not change the song it was timed
   against; undo and redo keep each page's source.
+- `reopen.spec.ts` (pictures): a project built from a two-page PDF and reopened
+  with a copy of the PDF under another name is the video it was built as (frame
+  digests); a board dropped on the Define, Order, Sync and Result stages brings back
+  what that stage shows and is not an edit; Undo afterwards keeps the pictures; some
+  pictures of an image board come back and the rest follow; a wrong board, a board
+  with the right name and other contents and a file that is no board are refused with
+  the reason; a grown page is composed at the top of a white page; an old project is
+  offered a fitting board and uses it only when told to (KD36, twice); a different
+  recording is said, the same one under another name is not.
+- `test/unit/board-match.test.ts` (33 tests): which files may restore which pages,
+  in every case above, with the messages.
 - `project-ids.spec.ts`: after each kind of edit on a two-page project with
   repeats and marks, every step keeps its id, its tile, its mark and its own
   timing; Define-view edits keep ids and timings; a second Fill adds no undo
@@ -123,6 +163,13 @@ app looks or exports changes, and the golden frames are untouched.
   re-saved version is `0.2.0`. Each file records the reason in its `_note`.
 - `@KD32`, `@KD34`, `@KD35`, `@KD53`: normal tests now (see above). `@KD33`: still
   an expected failure; its annotation says what it now does.
+- `@KD36` (twice): normal tests now, moved to `reopen.spec.ts`.
+- Opening a project with its board uploaded first: the round trips in
+  `migration.spec.ts` expect `Project "<title>" loaded successfully! The pictures
+  were restored from "<board>".` (the board is the one the file names); a file
+  from before 0.2.0 opened with its board held now shows the `Use this board for
+  the pictures?` question after the message, which the `@C12`–`@C16` helpers
+  answer (`openSaved`: `Not now` unless a test asks for `Use it`).
 
 ## Unreleased — UI overhaul: the app is built like a songboard
 

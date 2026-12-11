@@ -138,7 +138,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls, the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, and what it says it was made from | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap | `characterisation/c13-undo.spec.ts` |
 | C14 | Start over, and the stepper | `characterisation/c14-start-over-stepper.spec.ts` |
 | C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
@@ -234,7 +234,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD33 | open | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
 | KD34 | fixed (pending release) | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
 | KD35 | fixed (pending release) | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
-| KD36 | open | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `known-defects/project-undo-settings.spec.ts` |
+| KD36 | fixed (pending release) | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `reopen.spec.ts` |
 | KD37 | open | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `known-defects/project-undo-settings.spec.ts` |
 | KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
 | KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
@@ -467,7 +467,8 @@ loads, and that saving loses nothing.
   `m2-bad-image` is still an expected failure (KD33): its file is refused with
   a message, where the intended outcome is a placeholder for the picture.
 - **Round trips.** Each reference project is built, saved, loaded in a fresh page
-  (with its board and audio uploaded first, as the app expects) and saved again.
+  (with its board and audio uploaded first, as the app expects; the board is the one
+  the file names, so every page's picture comes back) and saved again.
   The loaded state must equal the built one (the loader shows page 1), and the two
   files must be equal apart from `date` and `scaffold.selectedAssignmentLevel`,
   which the loader resets. The reference projects keep the default style,
@@ -497,6 +498,31 @@ loads, and that saving loses nothing.
   committed expected states do not list. The committed 0.2.0 files carry the
   hashes of the generated fixtures, which are byte-for-byte reproducible
   (`test/unit/fixtures.test.ts`); a change to the generator rewrites them.
+- **Putting the pictures back** (`test/e2e/reopen.spec.ts`; the rules themselves
+  are in `test/unit/board-match.test.ts`). A saved project keeps where its tiles
+  are, not the artwork, so one reopened without its board shows grey pages. A
+  board the project names by content (its SHA-256) is used at once, whatever it is
+  called, whether it was chosen before the file was opened or is dropped on any
+  stage afterwards. The tests check, with the frames of the video as pixel digests,
+  that a project built from a two-page PDF and reopened with a copy of the PDF
+  under another name is the video it was built as; that a board dropped on the
+  Define, Order, Sync and Result stages brings back what that stage shows (its
+  canvas, its strip of cards, the video's frames) and is not an edit (no undo step),
+  and that Undo afterwards does not bring the grey crops back (snapshots carry a
+  board revision); that two of an image board's three pictures bring back two pages
+  and say which page still needs which file, and the third completes it; that a
+  board that is not the one named, one with its name but other contents, and a file
+  that is no board are each refused with the reason and nothing changes; that a
+  page the app had grown downward takes its picture at the top of a white page; and
+  that a song that is not the recording a project was timed against is said, not
+  refused, while the same recording under another name raises nothing.
+  A project saved before 0.2.0 names no board by content, so a file that only fits
+  it (the same page count and page sizes, and the name as a hint) is offered with
+  "Use this board for the pictures?" and used only on "Use it"; declining leaves
+  the project exactly as opened, and accepting records the board by content. KD36
+  (both tests) is covered here. `openSaved` answers that question for the older
+  files the other suites open (default: "Not now"). `dropFiles` (`support/app.ts`)
+  delivers a file drop as the browser does: dragenter, dragover, drop.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today

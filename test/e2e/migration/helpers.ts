@@ -64,8 +64,21 @@ export async function readState(page: Page, names: readonly Accessor[] = ACCESSO
  * the load has finished (or failed).
  */
 const LOAD_ENDED = /loaded successfully!|^Failed to parse project file|^Invalid project file/;
-export const loadedMessage = (title: string) =>
-    `Project "${title}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
+/**
+ * The message a successful load ends with. With `restoredFrom` (the names of the
+ * board files, as quotedNames writes them) the board was held and every page took
+ * its picture from it, so the message says so instead of asking for the files.
+ */
+export const loadedMessage = (title: string, restoredFrom?: string) => restoredFrom === undefined
+    ? `Project "${title}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`
+    : `Project "${title}" loaded successfully! The pictures were restored from ${restoredFrom}.`;
+
+/** File names as the app's messages list them: "a", "a and b", "a, b and c"; more than three, three and a count. */
+export function quotedNames(names: string[]): string {
+    const q = names.map((n) => `"${n}"`);
+    if (q.length > 3) return `${q.slice(0, 3).join(', ')} and ${q.length - 3} more`;
+    return q.length <= 1 ? q.join('') : `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}`;
+}
 
 /**
  * Load a project file with the Load button's file input and wait, at most

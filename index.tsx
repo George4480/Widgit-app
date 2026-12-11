@@ -7,11 +7,13 @@ import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
-import { openPdf, PDF_PAGE_SCALE } from "./src/runtime/pdf";
+import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import {
-    buildModel, draftFromSnapshot, emptyNames, idNumber, loadProject, makeId, serialize, toDraft,
-    type AppSnapshot, type AssetKind, type AssetRecord, type LoadOutcome, type ModelAudio, type ProjectHost,
+    buildModel, draftFromSnapshot, emptyNames, idNumber, loadProject, makeId, matchBoard, nameList, pageList,
+    SIZE_TOLERANCE, serialize, songNotice, toDraft,
+    type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
+    type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
@@ -705,6 +707,25 @@ function setupEventListeners() {
         dom.upload.dropZone.classList.remove('drag-over');
         handleFiles(e.dataTransfer?.files);
     });
+    // A board dropped on any project stage offers it as the board of the open
+    // project. (Dropped anywhere else, a file would make the browser open it and
+    // leave the app.) Only a drag that carries files is taken: reordering steps
+    // in the Order strip drags the page's own elements.
+    const carriesFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+    for (const stage of [dom.views.define, dom.views.order, dom.views.sync, dom.views.result]) {
+        const allow = (e: DragEvent) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        };
+        stage.addEventListener('dragenter', allow);
+        stage.addEventListener('dragover', allow);
+        stage.addEventListener('drop', (e: DragEvent) => {
+            if (!carriesFiles(e)) return;
+            e.preventDefault();
+            void handleBoardDrop(Array.from(e.dataTransfer!.files));
+        });
+    }
     dom.upload.titleInput.addEventListener('input', (e: Event) => {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
@@ -1503,6 +1524,7 @@ function resetUploads() {
 
 // --- Board Mode Logic ---
 function startBoardMode() {
+    projectGeneration++;
     appState.mode = 'board';
     appState.pages = [];
     resetIds();
@@ -1642,6 +1664,7 @@ async function recordSources() {
 }
 
 async function startProject() {
+    projectGeneration++;
     appState.mode = 'karaoke';
     switchView('loading-view');
     try {
@@ -1683,16 +1706,23 @@ async function startProject() {
     }
 }
 
-async function processImageFile(file: File) {
-    return new Promise<void>((resolve, reject) => {
+/**
+ * A board picture, decoded. One way to read one, used to make a project from its
+ * pictures and to put a reopened project's pictures back, so both give the same
+ * pixels. `url` is for a caller that only measures it and releases the URL itself.
+ */
+function loadBoardImage(file: File, url: string = createLocalUrl(file)): Promise<HTMLImageElement> {
+    return new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
-        img.onload = () => {
-            appState.pages.push({ image: img, width: img.naturalWidth, height: img.naturalHeight, symbols: [], sequence: [] });
-            resolve();
-        };
+        img.onload = () => resolve(img);
         img.onerror = reject;
-        img.src = createLocalUrl(file);
+        img.src = url;
     });
+}
+
+async function processImageFile(file: File) {
+    const img = await loadBoardImage(file);
+    appState.pages.push({ image: img, width: img.naturalWidth, height: img.naturalHeight, symbols: [], sequence: [] });
 }
 
 // ============================================================
@@ -2773,20 +2803,35 @@ function pageCanvas(width: number, height: number): HTMLCanvasElement {
     return canvas;
 }
 
-async function processPdf(file: File) {
+/** Open a PDF file for reading its pages. The one place the app opens a PDF. */
+async function openPdfFile(file: File): Promise<PdfReader> {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
     // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
     // which a crafted PDF could use to run script here (CVE-2024-4367).
     // scripts/check-repo.mjs fails any getDocument call without it.
-    const pdf = await openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), arrayBuffer);
+    return openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), arrayBuffer);
+}
+
+/**
+ * One page of a board PDF, as the picture a project holds for it. Used to make a
+ * project from a PDF and to put a reopened project's pictures back, so both give
+ * the same pixels.
+ */
+async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ image: HTMLImageElement; width: number; height: number }> {
+    const { canvas } = await pdf.renderPage(pageNumber, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+    const img = new Image();
+    img.src = canvas.toDataURL('image/png');
+    await new Promise(r => img.onload = r);
+    return { image: img, width: canvas.width, height: canvas.height };
+}
+
+async function processPdf(file: File) {
+    const pdf = await openPdfFile(file);
     try {
         for (let i = 1; i <= pdf.pageCount; i++) {
-            const { canvas } = await pdf.renderPage(i, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
-            const img = new Image();
-            img.src = canvas.toDataURL('image/png');
-            await new Promise(r => img.onload = r);
-            appState.pages.push({ image: img, width: canvas.width, height: canvas.height, symbols: [], sequence: [] });
+            const { image, width, height } = await renderBoardPage(pdf, i);
+            appState.pages.push({ image, width, height, symbols: [], sequence: [] });
             dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.pageCount}`;
         }
     } finally {
@@ -8282,6 +8327,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
     },
 
     commit(c) {
+        projectGeneration++;
         appState.songTitle = c.songTitle;
         if (dom.upload.titleInput) {
             (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
@@ -8347,6 +8393,348 @@ function loadFailureMessage(outcome: Extract<LoadOutcome, { ok: false }>): strin
         + (why.length > 0 ? `\n\n${why.join('\n')}` : '');
 }
 
+// --- Putting a project's pictures back ---
+//
+// A saved project keeps where its tiles are, not the artwork behind them, so one
+// reopened without its board shows grey pages. The board comes back from files the
+// person offers: held in the Upload view when the project is opened, or dropped on
+// a project view afterwards. src/project/board.ts decides what a file may restore.
+// A file whose contents are the board a project names (by SHA-256) is used at once.
+// A file that only fits a project saved before boards were named by content is
+// offered, and used only if the person says so. Every page is drawn before any is
+// swapped in, so a board that cannot be drawn changes nothing.
+
+const isPdfFile = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+const isImageFile = (f: File) => f.type.startsWith('image/');
+
+/** The board the Upload view holds: its PDF, or its pictures in reading order. */
+function heldBoardFiles(): File[] {
+    const f = appState.files;
+    return f.pdf ? [f.pdf] : [...f.images];
+}
+
+/** Moves on whenever a different project becomes the open one, so work that outlives a project can tell. */
+let projectGeneration = 0;
+/**
+ * Moves on whenever page pictures are swapped in. A history snapshot records it:
+ * one taken before holds the grey crops it saw, which Undo must not bring back.
+ */
+let boardRevision = 0;
+
+interface OfferedBoard extends BoardFile {
+    file: File;
+}
+
+/** How big each page of a board file comes out, in pixels, as the app draws it. */
+async function measureBoard(file: File, kind: 'pdf' | 'image'): Promise<BoardSize[]> {
+    if (kind === 'image') {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = await loadBoardImage(file, url);
+            return [{ width: img.naturalWidth, height: img.naturalHeight }];
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    const pdf = await openPdfFile(file);
+    try {
+        const sizes: BoardSize[] = [];
+        for (let n = 1; n <= pdf.pageCount; n++) {
+            const g = await pdf.geometry(n);
+            // The canvas keeps the whole number of pixels pdf.js reports.
+            sizes.push({ width: Math.trunc(g.width * PDF_PAGE_SCALE), height: Math.trunc(g.height * PDF_PAGE_SCALE) });
+        }
+        return sizes;
+    } finally {
+        await pdf.destroy();
+    }
+}
+
+/** A file offered as the board, described for the matcher; null if its contents cannot be read. */
+async function offeredBoard(file: File): Promise<OfferedBoard | null> {
+    const kind = isPdfFile(file) ? 'pdf' : 'image';
+    const asset = await assetOfFile(file, kind);
+    if (!asset) return null;
+    let sizes: Promise<BoardSize[]> | null = null;
+    return {
+        file, kind, asset: asset.id, name: file.name,
+        pages: () => {
+            if (!sizes) sizes = measureBoard(file, kind);
+            return sizes;
+        },
+    };
+}
+
+/** What the matcher needs to know about the open project. */
+function boardNeedsOfApp(): BoardNeeds {
+    const o = appState.origin;
+    const assets: AssetRecord[] = [];
+    for (const page of appState.pages) {
+        const id = page.source?.asset;
+        if (!id || assets.some(r => r.id === id)) continue;
+        // The name the board had when the project was made, else the name it is held under now.
+        const record = o.assets.find(r => r.id === id) ?? assetStore.record(id);
+        if (record) assets.push({ ...record });
+    }
+    return {
+        mode: appState.mode,
+        pages: appState.pages.map(p => ({ width: p.width, height: p.height, ...(p.source ? { source: p.source } : {}) })),
+        assets,
+        names: o.names,
+    };
+}
+
+interface DrawnPage {
+    image: HTMLImageElement;
+    width: number;
+    height: number;
+}
+
+/** Draw the pages a plan names, from the files. Nothing is touched: this only makes pictures. */
+async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[]): Promise<Map<number, DrawnPage>> {
+    const byAsset = new Map(boards.map(b => [b.asset, b] as const));
+    const drawn = new Map<number, DrawnPage>();
+    const readers = new Map<string, PdfReader>();
+    try {
+        for (const step of plan) {
+            const board = byAsset.get(step.asset);
+            if (!board) throw new Error('A board file that was offered is no longer there.');
+            if (board.kind === 'pdf') {
+                let reader = readers.get(board.asset);
+                if (!reader) {
+                    reader = await openPdfFile(board.file);
+                    readers.set(board.asset, reader);
+                }
+                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage));
+            } else {
+                const image = await loadBoardImage(board.file);
+                drawn.set(step.page, { image, width: image.naturalWidth, height: image.naturalHeight });
+            }
+        }
+    } finally {
+        await Promise.all([...readers.values()].map(r => r.destroy().catch(() => undefined)));
+    }
+    return drawn;
+}
+
+/**
+ * The picture a page takes from what was drawn for it: the drawing itself when it
+ * is the page's size; or, when the app has grown the page downward for tiles added
+ * past its end (ensurePageCanvasFits), the drawing at the top of a white page of
+ * the page's size, as it was. Null if it does not fit.
+ */
+async function fitDrawnPage(drawn: DrawnPage, page: ProjectPage): Promise<HTMLImageElement | null> {
+    if (drawn.width === page.width && drawn.height === page.height) return drawn.image;
+    if (Math.abs(drawn.width - page.width) > SIZE_TOLERANCE || drawn.height > page.height + SIZE_TOLERANCE) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = page.width;
+    canvas.height = page.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(drawn.image, 0, 0);
+    return decodeImage(canvas.toDataURL());
+}
+
+/**
+ * Redraw the crop each flat tile of a page holds (the picture Order, Sync, the
+ * preview and the exports show) from the page's picture as it is now. A tile with
+ * a picture of its own keeps it.
+ */
+function redrawTileCrops(pageIdx: number) {
+    const page = appState.pages[pageIdx];
+    if (!page) return;
+    for (const s of appState.symbols) {
+        if (s.pageIndex !== pageIdx || s.customImage) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = s.width;
+        canvas.height = s.height;
+        canvas.getContext('2d')?.drawImage(page.image, s.x, s.y, s.width, s.height, 0, 0, s.width, s.height);
+        s.imageSrc = canvas.toDataURL();
+    }
+}
+
+/** Redraw whatever the open stage shows from the app's state. */
+function refreshActiveView() {
+    if (appState.currentView === 'define-symbols-view') {
+        resizeCanvas();
+        drawCanvas();
+        updateToolbarUI();
+    } else if (appState.currentView === 'order-view') {
+        setupOrderView();
+    } else if (appState.currentView === 'sync-view') {
+        setupSyncView();
+    } else if (appState.currentView === 'result-view') {
+        setupResultView();
+    }
+}
+
+/** What putting pictures back did: the pages that took theirs, and those whose page the drawing did not fit. */
+interface BoardRestore {
+    restored: number[];
+    unfit: number[];
+}
+
+/**
+ * Draw the planned pages and, once every one is ready, swap them in as one step.
+ * Throws, having changed nothing, if a page cannot be drawn or another project was
+ * opened meanwhile. Not an edit of the project, so it takes no undo step.
+ */
+async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[]): Promise<BoardRestore> {
+    const generation = projectGeneration;
+    const drawn = await drawBoardPages(plan, boards);
+    const fitted = new Map<number, HTMLImageElement>();
+    const unfit: number[] = [];
+    for (const step of plan) {
+        const page = appState.pages[step.page];
+        const d = drawn.get(step.page);
+        const image = page && d ? await fitDrawnPage(d, page) : null;
+        if (image) fitted.set(step.page, image);
+        else unfit.push(step.page);
+    }
+    if (generation !== projectGeneration) throw new Error('Another project was opened while the pictures were being drawn.');
+
+    // From here there is nothing to wait for: the swap is one step.
+    const used = new Map(boards.map(b => [b.asset, b] as const));
+    const backgrounds = (window as any)._originalPageBackgrounds;
+    const restored: number[] = [];
+    const names = appState.origin.names;
+    const imageNames = Array.from({ length: appState.pages.length }, (_, i) => names.imageNames[i] ?? '');
+    let pdfName: string | null = null;
+    let usedImages = false;
+    for (const step of plan) {
+        const image = fitted.get(step.page);
+        const page = appState.pages[step.page];
+        if (!image || !page) continue;
+        page.image = image;
+        page.source = { asset: step.asset, page: step.sourcePage };
+        if (backgrounds && backgrounds[step.page]) backgrounds[step.page].image = image;
+        redrawTileCrops(step.page);
+        restored.push(step.page);
+        const board = used.get(step.asset);
+        if (board?.kind === 'pdf') pdfName = board.name;
+        else if (board) { imageNames[step.page] = board.name; usedImages = true; }
+    }
+    if (restored.length > 0) {
+        // The file names the project lists follow what it was last made from.
+        if (pdfName !== null) appState.origin.names = { ...names, pdfName, imageNames: [] };
+        else if (usedImages) appState.origin.names = { ...names, pdfName: '', imageNames };
+        boardRevision++;
+        _thumbCache.clear();
+        _bboxCache.clear();
+        clearMaskColorCache();
+        refreshActiveView();
+    }
+    return { restored, unfit };
+}
+
+/** What offering board files came to. */
+interface BoardOutcome {
+    /** The pages that took their pictures. */
+    restored: number[];
+    /** The files those pictures came from. */
+    names: string[];
+    /** To tell the person: why nothing was restored, or what is still missing. */
+    notes: string[];
+    /** A fit that needs the person's yes: call it to ask. Nothing is applied until they give it. */
+    ask?: () => void;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Offer files as the board of the open project. Never throws; says what happened. */
+async function tryBoard(files: File[]): Promise<BoardOutcome> {
+    const none = (...notes: string[]): BoardOutcome => ({ restored: [], names: [], notes });
+    const boards = (await Promise.all(files.map(offeredBoard))).filter((b): b is OfferedBoard => b !== null);
+    if (boards.length === 0) {
+        return none(`${nameList(files.map(f => f.name))} could not be read, so no pictures were put back.`);
+    }
+    let match: BoardMatch;
+    try {
+        match = await matchBoard(boardNeedsOfApp(), boards);
+    } catch (err) {
+        console.warn('Could not read the board that was offered:', err);
+        return none(`${nameList(boards.map(b => b.name))} could not be read as a board, so no pictures were put back.`);
+    }
+    if (match.kind === 'refused') return none(match.reason);
+    if (match.kind === 'provisional') {
+        return { restored: [], names: [], notes: [], ask: () => askAboutBoard(match as Extract<BoardMatch, { kind: 'provisional' }>, boards) };
+    }
+
+    try {
+        const r = await restoreBoardPages(match.pages, boards);
+        const notes: string[] = [];
+        if (match.left.length > 0 || r.unfit.length > 0) {
+            const parts: string[] = [];
+            if (r.restored.length > 0) parts.push(`The pictures came back for ${pageList(r.restored)}.`);
+            if (match.left.length > 0) {
+                parts.push(`${capital(pageList(match.left))} still ${match.left.length === 1 ? 'needs' : 'need'} ${match.missing.length > 0 ? nameList(match.missing) : 'their board'}.`);
+            }
+            if (r.unfit.length > 0) {
+                parts.push(`${capital(pageList(r.unfit))} could not be drawn from the file offered, because ${r.unfit.length === 1 ? 'its' : 'their'} size differs from the project's.`);
+            }
+            notes.push(parts.join(' '));
+        }
+        const used = new Set(r.restored.map(i => appState.pages[i]?.source?.asset));
+        return { restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name), notes };
+    } catch (err) {
+        console.warn('Could not put the pictures back:', err);
+        return none(`The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`);
+    }
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
+/**
+ * A file fits a project saved before boards were named by content: say so, and
+ * use it only if the person agrees. Declining changes nothing.
+ */
+function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boards: readonly OfferedBoard[]) {
+    const used = escapeHtml(nameList(match.names));
+    const saved = match.saved && !match.sameName ? ` (${escapeHtml(nameList(match.saved.split(', ')))})` : '';
+    const fit = match.sameName
+        ? `${used} has the same name, page count and page sizes as the board this project was saved with.`
+        : `${used} has the same page count and page sizes as the board this project was saved with${saved}, but not the same name.`;
+    showConfirm({
+        title: 'Use this board for the pictures?',
+        message: `${fit} This project was saved before boards were recognised by what they contain, so I can't be certain it is the same one. `
+            + `If it isn't, the pictures won't match the tiles. Nothing changes unless you choose Use it.`,
+        confirmText: 'Use it',
+        cancelText: 'Not now',
+        danger: false,
+        onConfirm: () => {
+            restoreBoardPages(match.pages, boards).then((r) => {
+                if (r.unfit.length > 0) alert(`${capital(pageList(r.unfit))} could not be drawn from ${nameList(match.names)}, because its size differs from the project's.`);
+            }, (err) => {
+                console.warn('Could not put the pictures back:', err);
+                alert(`The pictures could not be put back (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`);
+            });
+        },
+    });
+}
+
+/** Files dropped on a project view: the board of the open project, offered again. */
+async function handleBoardDrop(dropped: File[]) {
+    if (appState.pages.length === 0) return;
+    if (appState.isRecordingSync) {
+        alert('Finish recording before putting the pictures back.');
+        return;
+    }
+    const files = dropped.filter(f => isPdfFile(f) || isImageFile(f));
+    if (files.length === 0) {
+        alert("To bring this project's pictures back, drop its original board: the PDF, or the pictures.");
+        return;
+    }
+    // Pictures go in reading order, as the Upload view takes them.
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const outcome = await tryBoard(files);
+    if (outcome.notes.length > 0) alert(outcome.notes.join('\n\n'));
+    outcome.ask?.();
+}
+
 async function handleProjectLoadFile(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -8364,7 +8752,22 @@ async function handleProjectLoadFile(e: Event) {
         alert(loadFailureMessage(outcome));
         return;
     }
-    alert(`Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`);
+
+    // What is held in the Upload view goes to work at once: the board puts the
+    // pictures back, and the song is checked against the one the timings were
+    // recorded against.
+    const held = appState.mode === 'board' ? [] : heldBoardFiles();   // a blank-page project has no board behind it
+    const board = held.length > 0 ? await tryBoard(held) : null;
+    const song = appState.files.audioVocal || appState.files.audioBacking;
+    const songId = song ? (await assetOfFile(song, 'audio'))?.id : null;
+    const songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
+
+    const everyPage = !!board && appState.pages.length > 0 && board.restored.length === appState.pages.length;
+    const lead = everyPage
+        ? `Project "${appState.songTitle}" loaded successfully! The pictures were restored from ${nameList(board!.names)}.`
+        : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
+    alert([lead, ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
+    board?.ask?.();
 }
 
 function exportProjectManifest() {
@@ -8456,7 +8859,8 @@ function saveHistoryState() {
         styleConfig: appState.styleConfig,
         gridConfig: appState.gridConfig,
         scaffold: appState.scaffold,
-        latencyOffset: appState.interaction.latencyOffset
+        latencyOffset: appState.interaction.latencyOffset,
+        boards: boardRevision
     });
 
     if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== snapshot) {
@@ -8611,18 +9015,11 @@ async function applyHistorySnapshot(snapshotStr: string) {
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
 
-        // Refresh currently active view
-        if (appState.currentView === 'define-symbols-view') {
-            resizeCanvas();
-            drawCanvas();
-            updateToolbarUI();
-        } else if (appState.currentView === 'order-view') {
-            setupOrderView();
-        } else if (appState.currentView === 'sync-view') {
-            setupSyncView();
-        } else if (appState.currentView === 'result-view') {
-            setupResultView();
-        }
+        // A snapshot taken before pictures were put back holds the grey crops it
+        // saw; the pages hold the real pictures now, so the crops follow them.
+        if ((data.boards ?? 0) !== boardRevision) appState.pages.forEach((_, i) => redrawTileCrops(i));
+
+        refreshActiveView();
     } catch (e) {
         console.error("Undo/Redo apply state failed:", e);
     }

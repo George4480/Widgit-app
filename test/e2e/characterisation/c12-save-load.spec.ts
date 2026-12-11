@@ -137,6 +137,8 @@ test.describe('@C12 the Load button', () => {
         // The app's earlier name is accepted.
         expect(await acceptDialog(page, () => chooser.setFiles(json({ ...savedJson('micro'), app: 'Widget Machine' }))))
             .toEqual({ type: 'alert', message: loadedMessage('Micro') });
+        // The file is from before boards were named by content, so the board uploaded first is offered.
+        await confirmModal(page).button('Not now').click();
         await settle(page);
         const loaded = await editableState(page);
         expect(loaded).toMatchObject({ title: 'Micro', count: 4 });

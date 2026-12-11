@@ -21,7 +21,7 @@ import { PRIVATE, PRIVATE_DIR, boardFiles, fixtureFile, uploadFiles } from './su
 import { buildProject, loadSpec, specNames, type ProjectSpec } from './support/project';
 import {
     FORMATS_DIR, WRITE_FORMATS, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
-    loadAndWait, loadedMessage, pickLike, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
+    loadAndWait, loadedMessage, pickLike, quotedNames, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
     type Accessor,
 } from './migration/helpers';
 
@@ -164,12 +164,17 @@ function specFile(rel: string): string {
     return fixtureFile(rel);
 }
 
+/** The board a spec was built from (none for a project made on a blank page). */
+function boardOf(spec: ProjectSpec): string[] {
+    if (spec.mode === 'board') return [];
+    return spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
+}
+
 /** The board and songs a spec was built from, in buildProject's upload order. */
 function sourceFiles(spec: ProjectSpec): string[] {
     if (spec.mode === 'board') return [];
     const audio = [spec.audio?.full, spec.audio?.backing].filter((f): f is string => !!f).map(specFile);
-    const board = spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
-    return [...board, ...audio];
+    return [...boardOf(spec), ...audio];
 }
 
 /** JSON with short arrays and objects on one line. */
@@ -191,14 +196,16 @@ async function roundTrip(page: Page, name: string, spec: ProjectSpec): Promise<v
     await expect(page.locator('#btn-global-save'), 'Save is enabled once the project is built').toBeEnabled({ timeout: 2_000 });
     const first = await saveProject(page);
 
-    // A fresh page. handleProjectLoadFile never reads the board (pages become
-    // placeholders) but wires up the uploaded audio, and Save lists the
-    // uploaded names in sourceFiles, so both go in first, as the app expects.
+    // A fresh page, with the board and songs uploaded first: the loader wires up
+    // the song, Save lists the uploaded names in sourceFiles, and a board that is
+    // the one the file names (by content) puts every page's picture back.
     await openApp(page);
     const upload = sourceFiles(spec);
     if (upload.length) await uploadFiles(page, upload);
     await expect.poll(() => hook(page, 'getFiles')).toEqual(files);
-    expect(await loadAndWait(page, first.buffer.toString('utf8'), { name: first.name })).toEqual([loadedMessage(spec.title)]);
+    const boardNames = boardOf(spec).map((f) => path.basename(f));
+    expect(await loadAndWait(page, first.buffer.toString('utf8'), { name: first.name }))
+        .toEqual([loadedMessage(spec.title, boardNames.length > 0 ? quotedNames(boardNames) : undefined)]);
     await settle(page);
     const loaded = await readState(page);
     // The loader shows page 1 (currentPageIndex = 0); everything else comes back as built.
