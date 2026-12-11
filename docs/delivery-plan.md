@@ -358,7 +358,7 @@ You see (at `/?menu`): the Rhythm area, a library of sets, each opening in the S
 
 Commits:
 1. `src/audio/synth` and `wav`: click, clap, bell; WAV encoder. Plain `.mjs` modules with `.d.mts` typings (the pattern `scripts/lib/` uses), shared by Node scripts and the browser bundle. The fixture generator's `writeWav` moves here; no second copy.
-2. `src/music/rhythm.ts`: the **semantic rhythm definition** with stable event ids: tempo, metre, subdivisions (1, 2, 3 or 4 sounds a beat), durations, rests, accents, phrase structure; validation and a version number. Unit tests.
+2. `src/music/rhythm.ts`: the **semantic rhythm definition** with stable event ids: tempo, metre, subdivisions (1, 2, 3 or 4 even sounds a beat; three is the triplet), durations from a sixteenth to a whole note, rests, ties, dotted values, accents, phrase structure; validation and a version number. A rest or a tied-on note keeps the syllable it would have had, shown in brackets, because the rhythm syllables teachers use name what is silent as well as what sounds. Unit tests.
 3. `src/teach/compile.ts`: `compile(definition)` returns the presentation project (canonical model, occurrences carrying `music: {definition, event}`) and its assets (Full and Backing WAV, tile pictures), registered through `AssetStore`. Regenerating with another tempo keeps occurrence ids, so marks and timings stay attached. Unit tests.
 4. The five rhythm characters (Beet, Cherry, Pineapple, Avocado, Shh) and the rest card: independently created SVG or raster artwork, each with a provenance record (process rule 4).
 5. `openSet(id)`: `loadProject(compile(definition), store, seeSongHost)`. It never touches a file input or `handleFiles`. `/seesong/?set=<id>` opens it, then removes `?set` from the address (otherwise Start over would reopen the set). The header's Back goes to `/#rhythm`. The teach code loads only when `?set` is present.
@@ -367,7 +367,7 @@ Commits:
 
 | # | Criterion | Threshold | Checked by |
 |---|---|---|---|
-| D.1 | Timing is exact | onsets at k·beat/n within 1 sample for n = 1 to 4 at 60 to 100 bpm; steps contiguous | unit test |
+| D.1 | Timing is exact | onsets at k·beat/n within 1 sample for n = 1 to 4 (n = 3 is the triplet) at 60 to 100 bpm; dotted values, ties and rests last their exact lengths (a rest makes no sound but keeps its step); steps contiguous | unit test |
 | D.2 | Sets open fast and clean | each opens to the Result view in ≤ 2 s on the bench machine; no console error; same-origin requests only; `?set` gone from the address | browser test |
 | D.3 | Sets are ordinary projects | save → load → save canonical-equal; package round trip includes the definition; `migrate` accepts the generated JSON; Full and Backing exports pass the export checks (length ±1 frame, audio within 1 frame, first and last frames not blank) | browser test |
 | D.4 | The two tracks agree | Backing holds only the beat; Full is Backing plus claps; lag 0 ± 1 sample | unit test |
