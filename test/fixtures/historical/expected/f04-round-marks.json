@@ -1,5 +1,6 @@
 {
   "_fixture": "88050ce (\"See Song\", after e65b008 and 92b8d9e): round {start, end}, round count-in fields.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f04"},
   "getOrder": {
     "steps": [

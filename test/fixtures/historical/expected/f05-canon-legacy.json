@@ -1,5 +1,6 @@
 {
   "_fixture": "02798e7: the canon was a mode of the round (roundCanon, roundEntries) with 4 voices.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f05"},
   "getOrder": {
     "steps": [

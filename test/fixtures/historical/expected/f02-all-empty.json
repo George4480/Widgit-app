@@ -1,5 +1,6 @@
 {
   "_fixture": "252ddca (\"Widget Machine\"): every page sequence empty, so every tile plays in page order.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f02"},
   "getOrder": {
     "_note": "No reading order is migrated (globalSequence stays empty); the flat list falls back to every tile on every page in page order (effectiveSequence). The state accessors show only its length; its order is checked by its own test in migration.spec.ts (getFlatSources).",

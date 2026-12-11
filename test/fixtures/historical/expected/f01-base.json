@@ -1,5 +1,6 @@
 {
   "_fixture": "252ddca (\"Widget Machine\"): per-page sequences (page 1 repeats tile 2, page 2 is empty), no globalSequence, no timings, a custom picture on page 1 tile 3. Keys added later load as today's defaults.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f01"},
   "getOrder": {
     "_note": "Known defect: see migration.spec.ts, 'f01-base keeps its unordered page 2 in the song, in page order, as 252ddca played it'. Not compared here: the order, the timings, getStages.steps and .tiles, and the saved globalSequence and timings."

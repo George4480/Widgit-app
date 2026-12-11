@@ -1,5 +1,6 @@
 {
   "_fixture": "b9b42ed layout with presentationMode \"hologram\", a value this build does not know: it falls back to the conveyor (sheetMode is false).",
+  "roundTrip": {"ignore": ["styleConfig.canonEntries.2"], "_why": "The file opens on the Result view, which keeps the canon entries within the song's five steps ([2, 4, 6] becomes [2, 4, 4]), and the saved file says so."},
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f11 unknown mode"},
   "getOrder": {
     "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":0}],

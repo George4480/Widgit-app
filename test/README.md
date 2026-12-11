@@ -477,6 +477,20 @@ loads, and that saving loses nothing.
   which the loader resets. The reference projects keep the default style,
   latency and grid settings, so `f13-current`, which sets them away from their
   defaults, is also saved again and checked against its own values.
+- **The canonical round trip.** Every historical fixture that loads, and every
+  committed file of every format, is opened in a fresh page and saved. The save
+  must be the project the file says it is, compared as `canonical` does
+  (`src/project/canonical.ts`: sorted keys, normalised numbers, and only the
+  volatile fields `date`, `sourceFiles` and the asset names left out), and opening
+  that save and saving again must change nothing. What the file says is the file
+  itself when it is already in the current format (so the app's own writer cannot
+  hide a difference), and otherwise `upgrade` in `src/project`, the loader's own
+  reading run on its own; the committed 0.1.0 files are also held to what the old
+  build wrote by `test/unit/project-model.test.ts`. A few values the app settles
+  itself on opening differ, and each is listed with its reason under `roundTrip` in
+  that fixture's expected state: the view the app lands on when the file names none
+  (or the Upload view, which it does not resume), and the canon entries on the
+  Result view (kept within the song). Nothing else is allowed to differ.
 - **Ids** (`test/e2e/project-ids.spec.ts`). From format 0.2.0 every source tile
   and every step of the reading order has an id (`t<n>`, `o<n>`) that lasts as
   long as it does, so a stage mark or a recorded time never moves onto another
@@ -556,7 +570,9 @@ Recorded as they are, not treated as defects:
   round and the canon 25 minutes later, gives older files the new fields'
   defaults, so the canon's own entry points are ignored.
 - Obsolete `gridConfig` keys are kept and saved again.
-- `sourceFiles` is written but never read.
+- `sourceFiles` (the names the files had) is only a hint: the files are identified
+  by content (`assets`), a project opened from a file keeps the names it lists, and
+  the canonical comparison leaves them out.
 
 ## Module harness
 

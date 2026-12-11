@@ -11,8 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Page } from '@playwright/test';
 import { expect } from '../support/test';
-import { captureDownload, hook, loadProject } from '../support/app';
+import { captureDownload, hook, loadProject, openApp } from '../support/app';
 import { ROOT, defineCanvasReady } from '../support/fixtures';
+import { differences, FORMAT_VERSION, upgrade, VOLATILE } from '../../../src/project';
 
 export const HISTORICAL_DIR = path.join(ROOT, 'test/fixtures/historical');
 export const EXPECTED_DIR = path.join(HISTORICAL_DIR, 'expected');
@@ -215,3 +216,40 @@ export function jsonDiff(
  * compares exactly.
  */
 export const timingTolerance = (p: string) => (/^timings\[\d+\]\.(st|et)$|^getTimings\[\d+\]\.(start|end)$/.test(p) ? 2e-6 : 0);
+
+/**
+ * The canonical round trip, in the app. What the app saves after opening `text` is
+ * the project the file says it is, and opening that save and saving again changes
+ * nothing. "The same" is `canonical` (src/project/canonical.ts): only the volatile
+ * fields (the date, the names files had) are left out.
+ *
+ * What the file says is the file itself when it is already in the current format
+ * (so nothing the app's own writer does can hide a difference), and otherwise
+ * src/project's `upgrade`, the loader's own reading of it run on its own. The
+ * committed 0.1.0 files are also held to what they were written as by the unit
+ * tests (test/unit/project-model.test.ts).
+ *
+ * `ignore` names paths (dotted, `*` for any key, an array position written as its
+ * number) where the app settles a value itself when it opens the file, so the save
+ * says something else than the file did. Each is explained in the expected file's
+ * `roundTrip`. Keep it to those: anything else the app changes is a difference.
+ */
+export async function expectRoundTrip(page: Page, text: string, opts: { label: string; ignore?: string[] }): Promise<void> {
+    const { label } = opts;
+    const volatile = [...VOLATILE, ...(opts.ignore ?? [])];
+    const file = JSON.parse(text);
+    const expected = file.version === FORMAT_VERSION ? file : upgrade(file, { date: '2026-01-01T00:00:00.000Z' });
+    expect(expected, `${label} is a project`).not.toBeNull();
+
+    await openApp(page);
+    await loadAndWait(page, text, { name: `${label.replace(/\W+/g, '-')}.json` });
+    await settle(page);
+    const once = await saveAnyway(page);
+    expect(differences(once, expected, volatile), `${label}: what the app saves after opening it, against what the file says`).toEqual([]);
+
+    await openApp(page);
+    await loadAndWait(page, JSON.stringify(once), { name: `${label.replace(/\W+/g, '-')}-saved.json` });
+    await settle(page);
+    const twice = await saveAnyway(page);
+    expect(differences(twice, once, volatile), `${label}: opening that save and saving again`).toEqual([]);
+}

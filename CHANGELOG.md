@@ -193,6 +193,13 @@ app looks or exports changes, and the golden frames are untouched.
   is two tests: the load says so once and keeps the tile, its timing and its
   place, and the saved placeholder decodes and reopens without a message.
   `m2-bad-image`'s expected state now says the placeholder is a custom picture.
+- `@migration canonical round trip` (new, `migration.spec.ts`): every historical
+  fixture that loads and every committed format file is opened and saved, the save
+  must be the project the file says it is (`canonical`: only the date and the names
+  files had are left out), and opening that save and saving again must change
+  nothing. Eight fixtures list one value the app settles itself on opening (the
+  view it lands on; canon entries kept within the song) under `roundTrip` in their
+  expected state, with the reason. Nothing else is allowed to differ.
 - `@KD13`: a normal test now, moved to `c06-order.spec.ts` beside the test that
   Finish asks after the order changes; two more there check that Finish still asks
   when a tile was moved after the timings were recorded, and still rebuilds the

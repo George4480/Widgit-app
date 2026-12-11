@@ -20,7 +20,7 @@ import { hook, openApp, saveProject } from './support/app';
 import { PRIVATE, PRIVATE_DIR, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject, loadSpec, specNames, type ProjectSpec } from './support/project';
 import {
-    FORMATS_DIR, WRITE_FORMATS, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
+    FORMATS_DIR, WRITE_FORMATS, expectRoundTrip, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
     loadAndWait, loadedMessage, pickLike, quotedNames, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
     type Accessor,
 } from './migration/helpers';
@@ -285,6 +285,24 @@ test.describe('@migration round trips', () => {
                 description: 'Save stays disabled in board mode until the first undo snapshot: only updateUndoRedoUI (index.tsx 8203) enables it, and no board-mode action takes a snapshot, so a new board can\'t be saved.',
             },
         }, async ({ page }) => roundTrip(page, name, spec));
+    }
+});
+
+test.describe('@migration canonical round trip', () => {
+    // Open a file, save, and the saved project is the one the file said (src/project's `upgrade` is the pure
+    // reading of the same file); open that save and save again and nothing changes. Every file there is.
+    // The few values the app settles itself on opening (the view it lands on, canon entries kept within the
+    // song) are listed, with the reason, under `roundTrip` in the file's expected state.
+    for (const name of historicalNames()) {
+        test(`${name}: what the app saves is the project the file says`, async ({ page }) => {
+            const expected = expectedFor(name);
+            await expectRoundTrip(page, fixtureText(name), { label: name, ignore: expected.roundTrip?.ignore });
+        });
+    }
+    for (const { version, name, file } of formatFiles()) {
+        test(`${version}/${name}: what the app saves is the project the file says`, async ({ page }) => {
+            await expectRoundTrip(page, fs.readFileSync(file, 'utf8'), { label: `${version}/${name}` });
+        });
     }
 });
 

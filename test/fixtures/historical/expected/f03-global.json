@@ -1,5 +1,6 @@
 {
   "_fixture": "1d47268 (\"Widget Machine\", after 3d001ab and fd75962): globalSequence across pages with a repeat, round fields, sheetMode true.",
+  "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f03"},
   "getOrder": {
     "steps": [
