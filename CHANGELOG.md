@@ -4,6 +4,69 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Result settings start shut, and open one group at a time
+
+The drawers (below) left the Result settings all or nothing on a wide window: the
+panel started open with all nine groups open, so a teacher saw every setting at
+once, or none by shutting the whole panel. They asked for it the other way round:
+press Style, then press the one group wanted. This is an intentional change to how
+the panel starts and how its groups open. It changes no project format, no stored
+setting, no export and no drawing code: the controls inside the drawers are the
+same elements with the same ids, and the golden frames are untouched.
+
+### Intentional changes
+
+- **The panel and every drawer start shut, at every width.** Before, only a window
+  760 px wide or narrower started shut; a wider one opened the panel and all nine
+  drawers. Now the Result screen opens with the Style button and the panel's title
+  row, and Style opens the panel as a short list of the nine groups. At 1280 × 720
+  four of the nine rows are on show at once and the panel scrolls inside itself for
+  the rest, as it did with them shut before.
+- **Opening a group shuts the one before.** One group is open at a time, so what is
+  on screen is only the group being worked on. The rule follows a person's click on
+  a group's row (a tap, or Space or Enter on the focused row, which the browser
+  turns into a click). Pressing the open group's row shuts it and leaves none open,
+  and the focus stays on the row. Setting a drawer's `open` flag from script is not
+  a click, so a test can still open several.
+- **The Style button shuts and opens the panel without changing which group is
+  open.** Whether a group is open is still not remembered once the Result view is
+  left and entered again.
+- **Undo, redo and putting the pictures back no longer reset the panel.** The
+  Result view reset its panel every time it was set up, and undo and redo set it up
+  again, so on a phone pressing Undo while adjusting a setting shut the panel (and
+  on a wide window it opened every group). The panel is now reset only when the
+  view is entered.
+
+### Tests
+
+- `@C10` "Result view: settings drawers" (`characterisation/c10-result.spec.ts`) is
+  now seven cases, where it was five:
+  - nine drawers, in order; the panel and every drawer start shut at 1280 × 900 and
+    at 390 × 800; Style opens the panel as a list of nine shut rows with none of
+    their controls in reach, and shuts it again; on a phone, opening a group shows
+    only its own controls;
+  - opening a group shuts the one before (three groups in turn), and the open one
+    shuts when its own row is pressed again;
+  - Space and Enter on a focused row open and shut it, one group at a time, and the
+    focus stays on the row;
+  - the Style button shuts and opens the panel without changing which group is
+    open (new);
+  - undo and redo leave the panel and the open group open (new);
+  - Follow the sheet hides the six conveyor-only drawers whole, as before;
+  - the "On" mark shows on a shut drawer for each switch and follows undo and redo,
+    as before, with each group now opened by its row.
+- `@C17` starts its walk from the panel as a person finds it, so the shut panel and
+  the list of shut rows are checked at every window size and in dark mode and high
+  contrast (before, only a phone passed through them). The phone rows test starts
+  from the same state.
+- `test/e2e/support/settings.ts` is new: `revealSettings` opens the panel and every
+  drawer, and `shutSettings` puts them back. A test about something other than the
+  panel calls `revealSettings` once the Result view is up, so the controls it uses are
+  in reach as they were when the page started with everything open. `buildProject`,
+  `openSaved`, `toResult` and the video-import project builder do it, and the tests
+  in `c07-round-marks`, `c09-stages`, `open-project` and `undo-pictures` that reach
+  the Result view another way call it themselves.
+
 ## Unreleased — Result settings: each group is a drawer
 
 The style panel in the Result view was one drawer holding nine groups of
