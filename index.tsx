@@ -348,7 +348,7 @@ if (import.meta.env.MODE === 'test') {
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
         setFastPathChoice: (choice) => { _fastPathChoice = choice; },
-        setDoor,
+        setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
             canonPickVoice, canonPhrasePicking, canonLoopPicking,
@@ -8472,6 +8472,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
 
     commit(c) {
         projectGeneration++;
+        dom.errorBox.style.display = 'none';      // a message about something that did not open is not about this project
         appState.songTitle = c.songTitle;
         if (dom.upload.titleInput) {
             (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
@@ -8994,12 +8995,17 @@ async function handleProjectLoadFile(e: Event) {
 // code that makes a set, and decides what to do when it cannot be opened, is a separate file, fetched only
 // when the address asks for one, so See Song itself is no bigger for a teacher who never opens a set. What
 // is here is only what that file cannot reach: the app's own slots, loader and Upload view.
-const setDoor = (): SetDoor => ({
+const setDoor = (mine: number): SetDoor => ({
     files: appState.files,
     hold: (file) => { void assetOfFile(file, 'audio'); },
     refresh: () => { renderUploadedFilesList(); checkReadyToStart(); },
+    // The loading view while a set is fetched and made, so nothing else can be started in the meantime; if it
+    // cannot be opened the Upload view comes back (unless the person has gone somewhere else since).
+    busy(message) {
+        if (message !== null) { dom.loadingMessage.textContent = message; switchView('loading-view'); }
+        else if (appState.currentView === 'loading-view') switchView('upload-view');
+    },
     async load(json) {
-        const mine = ++projectsBegun;
         let dropped = false;
         const outcome = await loadProject({ json }, assetStore, {
             prepare: (model, loading) => seeSongHost.prepare(model, loading),
@@ -9014,16 +9020,25 @@ const setDoor = (): SetDoor => ({
 });
 
 function openRequestedSet() {
-    const url = new URL(location.href);
-    const id = url.searchParams.get('set');
+    const id = new URL(location.href).searchParams.get('set');
     if (id === null) return;
-    // Out of the address at once: Start over must not bring the set back, and a copied address is the app's own.
-    url.searchParams.delete('set');
-    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    // The set was asked for first, so it takes its place in the order now: a project the person starts while it is
+    // fetched and made comes later and is the one that opens.
+    const mine = ++projectsBegun;
     import('./src/workspace/open-set')
-        .then(({ openSet }) => openSet(id, setDoor()))
-        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The set could not be opened.') }))
-        .then((result) => { if (result.ok === false) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; } });
+        .then(({ openSet }) => openSet(id, setDoor(mine)))
+        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The set could not be opened. Reload the page to try again.') }))
+        .then((result) => {
+            if (result.ok === false) {
+                if (result.message) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; }
+                return;
+            }
+            // Out of the address once it has opened: Start over must not bring the set back, and a copied address is the
+            // app's own. (If it could not be opened the address keeps it, so a reload tries again.)
+            const url = new URL(location.href);
+            url.searchParams.delete('set');
+            history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        });
 }
 
 function exportProjectManifest() {

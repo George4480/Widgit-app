@@ -31,10 +31,18 @@ function made(info: RhythmSetInfo) {
     return compile({ definition: info.definition, cards: info.cards, art });
 }
 
+/** The test hooks are installed after the page's own start-up, so wait for them before asking anything of them. */
+async function hooksReady(page: Page): Promise<void> {
+    await page.waitForFunction(() => !!(window as any).__seesongTest);
+}
+
 async function openSetPage(page: Page, id: string): Promise<void> {
     await page.goto(`${APP_PATH}?set=${id}`);
+    await hooksReady(page);
     await resultReady(page);
 }
+
+const NO_FILES = { pdf: null, images: [], vocal: null, backing: null };
 
 /** The set's own address when it is opened from the menu: the app, with the set named in the address. */
 const setHref = (info: RhythmSetInfo) => `/seesong/?set=${info.id}`;
@@ -46,9 +54,13 @@ test.describe('Rhythm sets open in the player @rhythm', () => {
         test(`${info.title}: opens on the Result view, ready to play, with the address cleaned${n === 0 ? ' @smoke' : ''}`, async ({ page }) => {
             const started = Date.now();
             await page.goto(`${APP_PATH}?set=${info.id}`);
+            await hooksReady(page);
             await resultReady(page);
-            // The aim is 2 seconds on a bench machine (the pull request records the measured time); a shared CI machine is slower.
-            expect(Date.now() - started, 'milliseconds to the Result view').toBeLessThan(6000);
+            // The aim is 2 seconds on a bench machine (about 0.6 s measured there); a shared CI machine is slower, so this only
+            // guards against a hang, and the time is recorded with the result.
+            const took = Date.now() - started;
+            test.info().annotations.push({ type: 'time to the Result view', description: `${took} ms` });
+            expect(took, 'milliseconds to the Result view').toBeLessThan(10_000);
             await expect(page).toHaveURL(/\/seesong\/$/);
 
             const want = schedule(info.definition).events;
@@ -67,43 +79,94 @@ test.describe('Rhythm sets open in the player @rhythm', () => {
             expect((await hook(page, 'getStyle')).presentationMode).toBe('conveyor');
             // The tracks are recorded by their content, so a saved project can say what it was timed against.
             const sources = await hook(page, 'getSources');
-            const project = made(info).project;
-            expect(sources.origin.audio).toEqual(project.audio);
+            const audio = sources.origin.audio;
+            expect(audio.full && audio.backing).toBeTruthy();
+            // What the page itself worked out from the two files it holds is what the project names ...
+            expect(sources.held.map((h) => h.id).sort()).toEqual([audio.full, audio.backing].sort());
+            // ... and, since Node and the test browser both run V8's maths, the same as compile makes in Node (a difference
+            // in the last bit of a sample would show here as another id).
+            expect(audio).toEqual(made(info).project.audio);
         });
     }
 
-    test('takes only ?set out of the address, and a reload then gives the app as it starts, not the set again', async ({ page }) => {
+    test('takes only ?set out of the address once the set has opened, and a reload then gives the app as it starts, not the set again', async ({ page }) => {
         await page.goto(`${APP_PATH}?x=1&set=meet-the-fruits#top`);
+        await hooksReady(page);
         await resultReady(page);
-        const url = new URL(page.url());
-        expect(url.pathname + url.search + url.hash).toBe('/seesong/?x=1#top');
+        await page.waitForURL(/\/seesong\/\?x=1#top$/);
         await page.reload();
-        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await hooksReady(page);
         await page.evaluate(() => (window as any).__seesongTest.ready);
         await expect(page.locator('#upload-view')).toBeVisible();
-        expect(await hook(page, 'getFiles')).toEqual({ pdf: null, images: [], vocal: null, backing: null });
+        expect(await hook(page, 'getFiles')).toEqual(NO_FILES);
         expect((await hook(page, 'getView')).view).toBe('upload-view');
     });
 
-    test('a name it does not know says so on the Upload view and changes nothing', async ({ page }) => {
+    test('a name it does not know is said on the Upload view, announced, and changes nothing; the address keeps it', async ({ page }) => {
         await page.goto(`${APP_PATH}?set=no-such-set`);
-        await page.waitForFunction(() => !!(window as any).__seesongTest);
-        await expect(page.locator('#error-box')).toHaveText('There is no Rhythm set called "no-such-set".');
+        await hooksReady(page);
+        await expect(page.getByRole('alert')).toHaveText('There is no Rhythm set called "no-such-set".');
         await expect(page.locator('#upload-view')).toBeVisible();
-        expect(await hook(page, 'getFiles')).toEqual({ pdf: null, images: [], vocal: null, backing: null });
+        expect(await hook(page, 'getFiles')).toEqual(NO_FILES);
+        await expect(page).toHaveURL(/\/seesong\/\?set=no-such-set$/);
+    });
+
+    test('a message about a set that did not open goes when a project does', async ({ page }) => {
+        await page.goto(`${APP_PATH}?set=no-such-set`);
+        await hooksReady(page);
+        await expect(page.getByRole('alert')).toBeVisible();
+        const info = findSet('meet-the-fruits')!;
+        await loadAndWait(page, JSON.stringify(made(info).project), { name: 'a-project.json' });
+        await expect(page.locator('#error-box')).toBeHidden();
+        expect((await hook(page, 'getView')).title).toBe(info.title);
+    });
+
+    test('while a set is fetched the loading view shows; if its pictures cannot be fetched the Upload view comes back, with the address still naming the set so a reload tries again', async ({ page }) => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route('**/*.jpg', async (route) => { await gate; await route.abort(); });
+        await page.goto(`${APP_PATH}?set=meet-the-fruits`);
+        await hooksReady(page);
+        await expect(page.locator('#loading-view')).toBeVisible();
+        await expect(page.locator('#loading-message')).toHaveText('Opening "Meet the fruits"...');
+        await expect(page.locator('#upload-view')).toBeHidden();
+        release();
+        await expect(page.getByRole('alert')).toContainText('"Meet the fruits"');
+        await expect(page.getByRole('alert')).toContainText('could not be loaded');
+        await expect(page.getByRole('alert')).toContainText('reload the page');
+        await expect(page.locator('#upload-view')).toBeVisible();
+        await expect(page.locator('#loading-view')).toBeHidden();
+        expect(await hook(page, 'getFiles')).toEqual(NO_FILES);
+        await expect(page.locator('#status-vocal')).toHaveText('No audio loaded');
+        await expect(page).toHaveURL(/\/seesong\/\?set=meet-the-fruits$/);
+
+        // The pictures are reachable now: a reload tries again, and the set opens.
+        await page.unroute('**/*.jpg');
+        await page.reload();
+        await hooksReady(page);
+        await resultReady(page);
+        expect((await hook(page, 'getView')).title).toBe('Meet the fruits');
         await expect(page).toHaveURL(/\/seesong\/$/);
     });
 
-    test('a set whose pictures cannot be fetched is not opened, says so, and leaves the Upload view as it was', async ({ page }) => {
-        await page.route('**/*.jpg', (route) => route.abort());
+    test('a project the person starts while a set is being made is the one that opens, and the set says nothing', async ({ page }) => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route('**/*.jpg', async (route) => { await gate; await route.continue(); });
         await page.goto(`${APP_PATH}?set=meet-the-fruits`);
-        await page.waitForFunction(() => !!(window as any).__seesongTest);
-        await expect(page.locator('#error-box')).toContainText('"Meet the fruits"');
-        await expect(page.locator('#error-box')).toContainText('could not be loaded');
-        await expect(page.locator('#upload-view')).toBeVisible();
-        expect(await hook(page, 'getFiles')).toEqual({ pdf: null, images: [], vocal: null, backing: null });
-        await expect(page.locator('#status-vocal')).toHaveText('No audio loaded');
-        await expect(page).toHaveURL(/\/seesong\/$/);
+        await hooksReady(page);
+        await expect(page.locator('#loading-view')).toBeVisible();
+        // The loading view covers the buttons, so this is what a shortcut or a quick hand would do.
+        await page.evaluate(() => (document.getElementById('btn-create-board') as HTMLElement).click());
+        await expect.poll(async () => (await hook(page, 'getView')).mode).toBe('board');
+        release();
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(1500);         // the set is made and refused its place, which takes about a tenth of a second
+        const view = await hook(page, 'getView');
+        expect(view.mode, 'the blank board the person asked for later is open').toBe('board');
+        expect(view.title).not.toBe('Meet the fruits');
+        expect(await hook(page, 'getFiles'), 'the set left no track behind').toEqual(NO_FILES);
+        await expect(page.locator('#error-box')).toBeHidden();
     });
 
     test('a set the loader refuses puts the open project, its files and the Upload view back exactly as they were', async ({ page }) => {
@@ -344,6 +407,8 @@ test.describe('the Rhythm page lists the sets @rhythm', () => {
     ] as const) {
         test(`${name}: every word on a set card, at rest and under the pointer, and the lines above them, read at 4.5:1`, async ({ page }) => {
             await setUp(page);
+            // No fade, so the plate under the pointer is its hovered colour when it is read, not part way there.
+            await page.emulateMedia({ reducedMotion: 'reduce' });
             await openMenu(page, '#rhythm');
             const read = (selector: string, property: 'color' | 'backgroundColor') =>
                 page.locator(selector).first().evaluate((el, p) => getComputedStyle(el)[p as 'color'], property);
@@ -360,6 +425,38 @@ test.describe('the Rhythm page lists the sets @rhythm', () => {
             }
         });
     }
+
+    test('forced colours: a set card is edged in the text colour, 3 px at every width, with the highlight colour under the pointer', async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+        await openMenu(page, '#rhythm');
+        const first = page.getByRole('link', { name: RHYTHM_SETS[0].title, exact: true });
+        const edge = () => first.evaluate((el) => { const st = getComputedStyle(el); return { width: parseFloat(st.borderTopWidth), style: st.borderTopStyle, colour: st.borderTopColor }; });
+        const system = (name: string) => page.evaluate((n) => {
+            const probe = document.createElement('i');
+            probe.style.color = n;
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+        }, name);
+        for (const size of [COMPUTER, PHONE]) {
+            await page.setViewportSize(size);
+            await first.scrollIntoViewIfNeeded();
+            const rest = await edge();
+            expect(rest, `${size.width} px: edged`).toEqual({ width: 3, style: 'solid', colour: await system('CanvasText') });
+            await first.hover();
+            expect((await edge()).colour, `${size.width} px: the highlight colour under the pointer`).toBe(await system('Highlight'));
+            await page.mouse.move(0, 0);
+        }
+    });
+
+    test('reduced motion: a set card fades on a hover, and does not when the computer asks for less motion', async ({ page }) => {
+        const duration = () => page.getByRole('link', { name: RHYTHM_SETS[0].title, exact: true }).evaluate((el) => getComputedStyle(el).transitionDuration);
+        await openMenu(page, '#rhythm');
+        expect(await duration(), 'with no preference there is a short fade').toMatch(/^0\.15s(?:, 0\.15s)*$/);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        expect(await duration(), 'asked for less motion').toMatch(/^0s(?:, 0s)*$/);
+    });
 
     test('a set card is a target of at least 44 px, and the list does not scroll sideways at 320 px', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 568 });

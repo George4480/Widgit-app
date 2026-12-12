@@ -1,10 +1,11 @@
 // The Rhythm set compiler (src/teach/): a rhythm and a card set in, a See Song project and
 // its two tracks out.
 
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_RATE, mixHits, peakOf } from '../../src/audio/synth';
+import { SAMPLE_RATE, clap, mixHits, peakOf } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
-import { RHYTHM_VERSION, RhythmError, schedule, type Fraction, type RhythmDefinition, type RhythmEvent } from '../../src/music/rhythm';
+import { RHYTHM_VERSION, RhythmError, schedule, shapeOf, type Fraction, type RhythmDefinition, type RhythmEvent } from '../../src/music/rhythm';
 import { loadProject, migrate, sameProject, serialize, type ProjectModel } from '../../src/project';
 import { AssetStore } from '../../src/assets';
 import { FRUIT_CARDS, NoArtError, NoCardError, cardFor, type CardArt, type CardSet } from '../../src/teach/cards';
@@ -33,6 +34,7 @@ const ALT_CARDS: CardSet = {
 };
 const ALT_ART = artFor(['alt-beet', 'alt-cherry', 'alt-pineapple', 'alt-avocado', 'alt-shh']);
 
+const sha256 = (bytes: Uint8Array) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const int16s = (wav: Uint8Array): Int16Array => new Int16Array(wav.buffer.slice(wav.byteOffset + WAV_HEADER_BYTES, wav.byteOffset + wav.byteLength));
 const asInt = (x: number) => Math.round(Math.max(-1, Math.min(1, x)) * 32767) + 0;   // + 0 turns -0 into 0, as reading an Int16Array does
 
@@ -53,7 +55,7 @@ describe('cards', () => {
         expect(names).toEqual(['beet', 'cherry', 'pineapple', 'avocado', 'shh', 'beet', 'cherry']);
     });
 
-    it('says which event and which shape has no card, and cannot be tricked by a name like "toString"', () => {
+    it('says which event and which shape has no card', () => {
         const dotted = event('dotted', [[0, 1], [3, 4]]);
         expect(() => cardFor(FRUIT_CARDS, dotted)).toThrow(NoCardError);
         try { cardFor(FRUIT_CARDS, dotted); } catch (e) {
@@ -61,8 +63,22 @@ describe('cards', () => {
             expect((e as NoCardError).shape).toBe('1:0/1,3/4');
             expect((e as Error).message).toContain('fruit-eyfs');
         }
-        expect(() => cardFor({ id: 'x', title: 'x', cards: {} }, event('constructor', []))).toThrow(NoCardError);
         expect(() => cardFor(FRUIT_CARDS, event('long', [[0, 1]], 2))).toThrow(NoCardError);   // two beats: the fruit set has no card for it
+    });
+
+    it('does not count a card that is only inherited, as a plain object would hand one out for a name like "constructor"', () => {
+        const beet = { id: 'beet', name: 'Beet', says: 'ta' };
+        const inherited = { id: 'inherited', title: 'Inherited', cards: Object.create({ [shapeOf(event('a', even(1)))]: beet }) } as CardSet;
+        expect(() => cardFor(inherited, event('a', even(1)))).toThrow(NoCardError);
+        const own = { id: 'own', title: 'Own', cards: { [shapeOf(event('a', even(1)))]: beet } } as CardSet;
+        expect(cardFor(own, event('a', even(1)))).toBe(beet);
+    });
+
+    it('says a card has no picture, not a TypeError, even when the card is called "constructor" or "toString"', () => {
+        for (const id of ['constructor', 'toString', '__proto__', 'valueOf']) {
+            const odd = { id: 'odd', title: 'Odd', cards: { [shapeOf(event('a', even(1)))]: { id, name: 'Odd', says: 'ta' } } } as CardSet;
+            expect(() => compile({ definition: { ...FRUITS, events: [event('a', even(1))] }, cards: odd, art: {} }), id).toThrow(NoArtError);
+        }
     });
 });
 
@@ -127,6 +143,9 @@ describe('compile: the project', () => {
         expect(set.project.audio?.full && store.get(set.project.audio.full)).toMatchObject({ kind: 'audio', bytes: set.full.length, name: 'fruit-test-full.wav' });
         expect(set.project.audio?.backing && store.get(set.project.audio.backing)).toMatchObject({ kind: 'audio', bytes: set.backing.length, name: 'fruit-test-backing.wav' });
         expect(set.project.audio?.full).not.toBe(set.project.audio?.backing);
+        // By content: the id is the SHA-256 of the file's own bytes, worked out here with Node's own hash.
+        expect(set.project.audio?.full).toBe(sha256(set.full));
+        expect(set.project.audio?.backing).toBe(sha256(set.backing));
     });
 
     it('is the same bytes and the same JSON every time it is made, and a project saved and read back is the same project', () => {
@@ -160,6 +179,17 @@ describe('compile: the two tracks', () => {
         expect(set.seconds).toBe(seconds);
         expect(seconds).toBeGreaterThan(sched.endsAt);
         expect(new DataView(set.full.buffer, set.full.byteOffset).getUint32(24, true)).toBe(SAMPLE_RATE);
+        // The tail is long enough for the last sound to ring out, and both tracks end in silence.
+        expect(seconds - sched.endsAt).toBeGreaterThanOrEqual(clap(1).length);
+        const lastFifty = Math.round(0.05 * SAMPLE_RATE);
+        expect(int16s(set.full).slice(-lastFifty).every((v) => v === 0)).toBe(true);
+        expect(int16s(set.backing).slice(-lastFifty).every((v) => v === 0)).toBe(true);
+    });
+
+    it('takes four different claps in turn, so a run of claps is not one sound over and over', () => {
+        expect(new Set(claps.slice(0, 4).map((c) => c.voice)).size).toBe(4);
+        expect(claps[4].voice).toBe(claps[0].voice);
+        expect(claps[5].voice).toBe(claps[1].voice);
     });
 
     it('Backing is the clicks alone, and Full is the Backing plus the claps, sample for sample (lag 0)', () => {

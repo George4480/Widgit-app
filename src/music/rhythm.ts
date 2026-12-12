@@ -111,9 +111,12 @@ export function validateRhythm(raw: unknown): Problem[] {
 
     const seen = new Set<string>();
     let totalBeats = isInt(raw.countIn) ? raw.countIn : 0;
-    raw.events.forEach((e: unknown, i: number) => {
+    // Indexed loops, not forEach: a list with a hole in it (built in code; JSON cannot make one) is read as undefined at
+    // the hole and refused, where forEach would skip it and let an incomplete rhythm through.
+    for (let i = 0; i < raw.events.length; i++) {
+        const e: unknown = raw.events[i];
         const at = `events[${i}]`;
-        if (!isRecord(e)) { bad(at, 'must be an object.'); return; }
+        if (!isRecord(e)) { bad(at, 'must be an object.'); continue; }
         for (const key of Object.keys(e)) if (!EVENT_KEYS.includes(key)) bad(`${at}.${key}`, 'is not a part of an event.');
         if (typeof e.id !== 'string' || !NAME.test(e.id) || e.id.length > 64) bad(`${at}.id`, 'must be lower-case words joined by hyphens, up to 64 characters.');
         else if (seen.has(e.id)) bad(`${at}.id`, `is used by an earlier event (${e.id}).`);
@@ -121,21 +124,22 @@ export function validateRhythm(raw: unknown): Problem[] {
         const beats = inRange(e.beats, RHYTHM_LIMITS.eventBeats) ? e.beats : null;
         if (beats === null) bad(`${at}.beats`, `must be a whole number of beats from ${RHYTHM_LIMITS.eventBeats.min} to ${RHYTHM_LIMITS.eventBeats.max}.`);
         else totalBeats += beats;
-        if (!Array.isArray(e.onsets)) { bad(`${at}.onsets`, 'must be a list, empty for a rest.'); return; }
+        if (!Array.isArray(e.onsets)) { bad(`${at}.onsets`, 'must be a list, empty for a rest.'); continue; }
         if (e.onsets.length > RHYTHM_LIMITS.onsets.max) bad(`${at}.onsets`, `can hold at most ${RHYTHM_LIMITS.onsets.max} sounds.`);
         let last: Fraction | null = null;
-        e.onsets.forEach((o: unknown, k: number) => {
+        for (let k = 0; k < e.onsets.length; k++) {
+            const o: unknown = e.onsets[k];
             const where = `${at}.onsets[${k}]`;
-            if (!Array.isArray(o) || o.length !== 2 || !isInt(o[0]) || !isInt(o[1])) { bad(where, 'must be [numerator, denominator], both whole numbers.'); return; }
+            if (!Array.isArray(o) || o.length !== 2 || !isInt(o[0]) || !isInt(o[1])) { bad(where, 'must be [numerator, denominator], both whole numbers.'); continue; }
             const [n, d] = o as [number, number];
-            if (d < 1 || d > RHYTHM_LIMITS.denominator.max) { bad(where, `needs a denominator from 1 to ${RHYTHM_LIMITS.denominator.max}.`); return; }
-            if (n < 0) { bad(where, 'cannot start before the event.'); return; }
-            if (beats !== null && n >= beats * d) { bad(where, `must fall inside the event's ${beats} beat${beats === 1 ? '' : 's'}.`); return; }
+            if (d < 1 || d > RHYTHM_LIMITS.denominator.max) { bad(where, `needs a denominator from 1 to ${RHYTHM_LIMITS.denominator.max}.`); continue; }
+            if (n < 0) { bad(where, 'cannot start before the event.'); continue; }
+            if (beats !== null && n >= beats * d) { bad(where, `must fall inside the event's ${beats} beat${beats === 1 ? '' : 's'}.`); continue; }
             const here = reduce([n, d]);
             if (last !== null && !before(last, here)) bad(where, 'must come after the sound before it (earliest first, no two at one place).');
             last = here;
-        });
-    });
+        }
+    }
 
     if (isInt(raw.tempo) && raw.tempo >= RHYTHM_LIMITS.tempo.min && raw.tempo <= RHYTHM_LIMITS.tempo.max
         && totalBeats * 60 / raw.tempo > RHYTHM_LIMITS.seconds) {

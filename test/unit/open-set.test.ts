@@ -19,16 +19,18 @@ const fromDisk: FetchBytes = async (url) => new Uint8Array(fs.readFileSync(path.
  * A stand-in for the page: two audio slots, a loader that answers what it is told to, and a record of what it was
  * asked and what the slots held while it loaded.
  */
-function page(settled: { outcome?: LoadOutcome; dropped?: boolean; throws?: boolean } = {}, before: { vocal?: File; backing?: File } = {}) {
+function page(settled: { outcome?: LoadOutcome; dropped?: boolean; throws?: boolean; meanwhile?: (files: SetDoor['files']) => void } = {}, before: { vocal?: File; backing?: File } = {}) {
     const files = { audioVocal: before.vocal ?? null, audioBacking: before.backing ?? null } as SetDoor['files'];
-    const calls = { held: [] as string[], loaded: [] as unknown[], refreshed: 0, slotsDuringLoad: [] as (string | null)[] };
+    const calls = { held: [] as string[], loaded: [] as unknown[], refreshed: 0, slotsDuringLoad: [] as (string | null)[], busy: [] as (string | null)[] };
     const door: SetDoor = {
         files,
         hold: (file) => { calls.held.push(file.name); },
         refresh: () => { calls.refreshed++; },
+        busy: (message) => { calls.busy.push(message); },
         async load(project) {
             calls.loaded.push(project);
             calls.slotsDuringLoad.push(files.audioVocal?.name ?? null, files.audioBacking?.name ?? null);
+            settled.meanwhile?.(files);      // what a person does while the project is being built
             if (settled.throws) throw new Error('boom');
             return { outcome: settled.outcome ?? { ok: true, model: {} as never, issues: [], from: '0.2.0' }, dropped: settled.dropped ?? false };
         },
@@ -82,6 +84,7 @@ describe('openSet', () => {
             expect(String.fromCharCode(...head.slice(0, 4)) + String.fromCharCode(...head.slice(8, 12))).toBe('RIFFWAVE');
             expect(calls.held, 'both tracks are named by their content').toEqual([`${info.id}-full.wav`, `${info.id}-backing.wav`]);
             expect(calls.refreshed, 'the Upload view is drawn again').toBe(1);
+            expect(calls.busy, 'the loading message is shown, and the opened project takes its place by itself').toEqual([`Opening "${info.title}"...`]);
         }
     });
 
@@ -100,6 +103,7 @@ describe('openSet', () => {
         expect(fetchBytes).not.toHaveBeenCalled();
         expect(calls.loaded).toEqual([]);
         expect(calls.refreshed).toBe(0);
+        expect(calls.busy, 'no loading view for a name nobody knows').toEqual([]);
         expect([files.audioVocal, files.audioBacking]).toEqual([null, null]);
     });
 
@@ -117,7 +121,9 @@ describe('openSet', () => {
         expect(result.ok).toBe(false);
         expect(result.message).toContain('"Meet the fruits"');
         expect(result.message).toContain('not opened');
+        expect(result.message, 'it tells a person how to try again (the address still names the set)').toContain('reload the page');
         expect(calls.loaded).toEqual([]);
+        expect(calls.busy, 'the Upload view comes back').toEqual(['Opening "Meet the fruits"...', null]);
         expect([files.audioVocal, files.audioBacking]).toEqual([null, null]);
     });
 
@@ -127,6 +133,14 @@ describe('openSet', () => {
         expect(result.ok).toBe(false);
         expect(result.message).toMatch(/could not be made/);
         expect(calls.loaded).toEqual([]);
+        expect(calls.busy.at(-1)).toBeNull();
+    });
+
+    it('brings the Upload view back, and says why, if the page cannot open what it made', async () => {
+        const { door, calls } = page({ outcome: refusal });
+        const result = (await openSet('meet-the-fruits', door, fromDisk)) as { ok: false; message: string };
+        expect(result.message).toBe('The set could not be opened: The file has no pages.');
+        expect(calls.busy).toEqual(['Opening "Meet the fruits"...', null]);
     });
 });
 
@@ -159,13 +173,21 @@ describe('openMade: when the page cannot open the project', () => {
         vi.restoreAllMocks();
     });
 
-    it('puts them back and says so if a project chosen after this one opened first', async () => {
+    it('says nothing, and puts the slots back, if a project the person chose after this one opened first', async () => {
         const vocal = file('mine-vocal.wav');
         const { door, files } = page({ dropped: true }, { vocal });
+        expect(await openMade(door, {}, tracks())).toEqual({ ok: false, message: '' });
+        expect(files.audioVocal).toBe(vocal);
+        expect(files.audioBacking).toBeNull();
+    });
+
+    it('leaves a song the person chose while the project was being built where it is, and puts back only what is still its own', async () => {
+        const chosen = file('chosen-meanwhile.wav');
+        const { door, files } = page({ outcome: refusal, meanwhile: (slots) => { slots.audioVocal = chosen; } }, { backing: file('mine-backing.wav') });
         const result = (await openMade(door, {}, tracks())) as { ok: false; message: string };
         expect(result.ok).toBe(false);
-        expect(result.message).toMatch(/already open/);
-        expect(files.audioVocal).toBe(vocal);
+        expect(files.audioVocal, 'the person\'s own choice is not undone').toBe(chosen);
+        expect(files.audioBacking?.name, 'the slot the set still held goes back').toBe('mine-backing.wav');
     });
 
     it('keeps the tracks where they are when the project opens', async () => {

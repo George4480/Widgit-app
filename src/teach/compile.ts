@@ -135,7 +135,7 @@ export function compile(input: CompileInput): CompiledSet {
         return tile;
     });
     const pictures = used.map((card) => {
-        const art = input.art[card.id];
+        const art = Object.hasOwn(input.art, card.id) ? input.art[card.id] : undefined;
         if (!art || !looksLike(art.mime, art.bytes)) throw new NoArtError(card.id);
         return `data:${art.mime};base64,${toBase64(art.bytes)}`;
     });

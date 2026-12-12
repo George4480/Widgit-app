@@ -94,7 +94,18 @@ describe('an invalid rhythm', () => {
         expect(only([[3, 2]], 2)).toEqual([]);
         expect(only([[0, 1], [0, 2]])).toEqual(['events[0].onsets[1]']); // the same place twice (0/2 reduces to 0/1)
         expect(only([[1, 2], [1, 3]])).toEqual(['events[0].onsets[1]']); // out of order
-        expect(only(Array.from({ length: 17 }, (_, i) => [i, 16]))).not.toEqual([]);
+        // The cap on sounds in one event: 17 in four beats are all inside the event, so only the cap is wrong; 16 are allowed.
+        expect(only(Array.from({ length: 17 }, (_, i) => [i, 16]), 4)).toEqual(['events[0].onsets']);
+        expect(only(Array.from({ length: 16 }, (_, i) => [i, 16]), 4)).toEqual([]);
+    });
+
+    it('refuses a list with a hole in it, where forEach would have skipped the hole and let an incomplete rhythm through', () => {
+        const events: unknown[] = [event('a', even(1))];
+        events.length = 2;
+        expect(paths(good({ events: events as RhythmEvent[] }))).toEqual(['events[1]']);
+        const onsets: unknown[] = [[0, 2]];
+        onsets.length = 2;
+        expect(paths(good({ events: [{ id: 'a', beats: 1, onsets } as unknown as RhythmEvent] }))).toEqual(['events[0].onsets[1]']);
     });
 
     it('refuses a rhythm that would run longer than five minutes', () => {
