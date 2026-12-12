@@ -3,16 +3,18 @@
   Start menu: reference page.
 
   This is the page the approved mock-up (start-menu-mock.png) was made from, and it
-  can be opened at any window size: three equal choices on a computer, three rows on a phone. It is static HTML
-  and CSS with no script, and it is a reference, not the page the website serves.
-  The real page (src/hub/ and the site's index.html) is built from it, takes its
-  colours and fonts from src/ui/tokens.css instead of the copies below, and must
-  match it: test C.8 compares the two at 1280 x 720 and 390 x 800.
+  can be opened at any window size: four equal choices in a row on a computer, two
+  by two on a tablet, four rows on a phone. It is static HTML and CSS with no
+  script, and it is a reference, not the page the website serves. The real page
+  (src/hub/ and the site's index.html) is built from it, takes its colours and
+  fonts from src/ui/tokens.css instead of the copies below, and must match it:
+  test C.8 compares the two at 1280 x 720, 768 x 1024 and 390 x 800.
 
-  The wording and the Rhythm and Notation pictures are placeholders that show the
-  structure; the owner chooses the final ones. The See Song picture is the logo's
-  mark, cut from the logo master (docs/brand/seesong-logo.png) by the .mark box
-  below, so this folder holds no second copy of the artwork.
+  The pictures under Rhythm, Pitch and Notation are the owner's (src/hub/icons/, cut from
+  the files in docs/brand/start-menu-pictures/ by docs/brand/make-hub-icons.py), and so are
+  their lines; the See Song line is still a placeholder. The See Song picture is the logo's
+  mark, cut from the logo master (docs/brand/seesong-logo.png) by the .mark box below, so
+  this folder holds no second copy of that artwork.
 
   Open it from a checkout, or with `npm run dev` at /docs/design/start-menu/.
 -->
@@ -32,18 +34,20 @@
     --font-ui:'Andika','Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
   }
   * { box-sizing:border-box; }
-  html,body { height:100%; }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-ui);
+  html { height:100%; }
+  /* min-height, not height: when the choices are taller than the window the page grows and scrolls, instead of
+     the centring pushing the top of the heading out of reach. */
+  body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font-family:var(--font-ui);
          display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
   /* <main> fills the window and centres its two children, as the body did in the mock-up, so the cards sit under the heading. */
   main { width:100%; display:flex; flex-direction:column; align-items:center; }
-  h1 { font-size:clamp(1.5rem, 3.2vw, 2.25rem); margin:0 0 clamp(20px,4vh,40px); text-align:center; }
-  .menu { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:clamp(20px,4vw,48px);
-          width:min(960px, 100%); list-style:none; margin:0; padding:0; }
+  h1 { font-size:clamp(1.5rem, 3.2vw, 2.25rem); margin:0 0 clamp(20px,4vh,40px); text-align:center; text-wrap:balance; }
+  .menu { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:clamp(20px,3vw,40px);
+          width:min(1120px, 100%); list-style:none; margin:0; padding:0; }
   .door { display:flex; flex-direction:column; align-items:center; text-align:center; color:inherit; text-decoration:none; }
   .tile { width:100%; aspect-ratio:1/1; background:var(--tile); border:3px solid var(--tile-edge);
           border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:7%; display:grid; place-items:center; }
-  .tile svg { width:100%; height:100%; display:block; }
+  .tile img { width:100%; height:100%; display:block; }
   /* The logo master is 1056 x 1360 px and its mark is the 974 px square at (41, 40). This box shows just that square:
      the picture is drawn 1056/974 times as wide as the box and pulled up and left by the mark's own margins. */
   .mark { position:relative; width:100%; aspect-ratio:1/1; overflow:hidden; }
@@ -54,6 +58,11 @@
   .menu > li { min-width:0; }
   .word { font-weight:700; font-size:clamp(1.4rem, 2.6vw, 2rem); margin-top:16px; line-height:1.1; overflow-wrap:anywhere; }
   .desc { color:var(--text-muted); font-size:clamp(.95rem, 1.5vw, 1.1rem); margin-top:6px; line-height:1.35; max-width:18em; text-wrap:balance; overflow-wrap:anywhere; }
+
+  /* A tablet standing up, or a narrow window: two by two. */
+  @media (max-width: 999px) {
+    .menu { grid-template-columns:repeat(2, minmax(0,1fr)); width:min(560px, 100%); }
+  }
 
   @media (max-width: 700px) {
     body { justify-content:center; padding:28px 20px; }
@@ -77,63 +86,28 @@
       <a class="door" href="#see-song" aria-labelledby="w-see-song" aria-describedby="d-see-song">
         <div class="tile"><div class="mark"><img src="../../brand/seesong-logo.png" alt=""></div></div>
         <div class="txt"><div class="word" id="w-see-song">See Song</div>
-        <div class="desc" id="d-see-song">Turn a songboard into a song video</div></div>
+        <div class="desc" id="d-see-song">Turn symbol songboards into karaoke videos</div></div>
       </a>
     </li>
     <li>
       <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
-        <div class="tile">
-          <svg viewBox="0 0 400 400" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-            <rect x="14" y="14" width="372" height="372" rx="58" fill="#fff" stroke="#1c1e33" stroke-width="16"/>
-            <rect x="57" y="57" width="134" height="134" rx="22" fill="#cbc5fb"/>
-            <rect x="209" y="57" width="134" height="134" rx="22" fill="#fdd2a5"/>
-            <rect x="57" y="209" width="134" height="134" rx="22" fill="#f5c531"/>
-            <rect x="209" y="209" width="134" height="134" rx="22" fill="#5eb0f2"/>
-            <!-- drum -->
-            <path d="M104 218 V292 A96 28 0 0 0 296 292 V218 Z" fill="#fff" stroke="#fff" stroke-width="34"/>
-            <path d="M104 218 V292 A96 28 0 0 0 296 292 V218 Z" fill="#5b4fcf" stroke="#1c1e33" stroke-width="13"/>
-            <path d="M124 240 L152 306 L182 246 L212 312 L242 248 L272 306 L284 244" fill="none" stroke="#cbc5fb" stroke-width="7"/>
-            <ellipse cx="200" cy="218" rx="96" ry="28" fill="#fff" stroke="#fff" stroke-width="34"/>
-            <ellipse cx="200" cy="218" rx="96" ry="28" fill="#8f86ee" stroke="#1c1e33" stroke-width="13"/>
-            <!-- crossed sticks -->
-            <path d="M96 70 L226 200 M304 70 L174 200" fill="none" stroke="#fff" stroke-width="44"/>
-            <path d="M96 70 L226 200 M304 70 L174 200" fill="none" stroke="#1c1e33" stroke-width="28"/>
-            <path d="M96 70 L226 200 M304 70 L174 200" fill="none" stroke="#ffe9b8" stroke-width="12"/>
-            <circle cx="230" cy="204" r="16" fill="#ffe9b8" stroke="#1c1e33" stroke-width="10"/>
-            <circle cx="170" cy="204" r="16" fill="#ffe9b8" stroke="#1c1e33" stroke-width="10"/>
-          </svg>
-        </div>
+        <div class="tile"><img src="../../../src/hub/icons/rhythm.png" alt="" width="560" height="560"></div>
         <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
         <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
       </a>
     </li>
     <li>
+      <a class="door" href="#pitch" aria-labelledby="w-pitch" aria-describedby="d-pitch">
+        <div class="tile"><img src="../../../src/hub/icons/pitch.png" alt="" width="560" height="560"></div>
+        <div class="txt"><div class="word" id="w-pitch">Pitch</div>
+        <div class="desc" id="d-pitch">Solfege, letter names and singing</div></div>
+      </a>
+    </li>
+    <li>
       <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
-        <div class="tile">
-          <svg viewBox="0 0 400 400" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-            <rect x="14" y="14" width="372" height="372" rx="58" fill="#fff" stroke="#1c1e33" stroke-width="16"/>
-            <rect x="57" y="57" width="134" height="134" rx="22" fill="#cbc5fb"/>
-            <rect x="209" y="57" width="134" height="134" rx="22" fill="#fdd2a5"/>
-            <rect x="57" y="209" width="134" height="134" rx="22" fill="#f5c531"/>
-            <rect x="209" y="209" width="134" height="134" rx="22" fill="#5eb0f2"/>
-            <!-- stave: five lines, 36 apart -->
-            <g stroke="#1c1e33" stroke-width="10">
-              <line x1="62" y1="130" x2="338" y2="130"/><line x1="62" y1="166" x2="338" y2="166"/>
-              <line x1="62" y1="202" x2="338" y2="202"/><line x1="62" y1="238" x2="338" y2="238"/>
-              <line x1="62" y1="274" x2="338" y2="274"/>
-            </g>
-            <!-- three rising notes -->
-            <g>
-              <g stroke="#fff" stroke-width="32" fill="none"><line x1="130" y1="270" x2="130" y2="168"/><line x1="225" y1="234" x2="225" y2="132"/><line x1="320" y1="198" x2="320" y2="96"/></g>
-              <g stroke="#1c1e33" stroke-width="11" fill="none"><line x1="130" y1="270" x2="130" y2="168"/><line x1="225" y1="234" x2="225" y2="132"/><line x1="320" y1="198" x2="320" y2="96"/></g>
-              <g transform="rotate(-20 104 274)"><ellipse cx="104" cy="274" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="104" cy="274" rx="29" ry="20" fill="#5b4fcf" stroke="#1c1e33" stroke-width="12"/></g>
-              <g transform="rotate(-20 199 238)"><ellipse cx="199" cy="238" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="199" cy="238" rx="29" ry="20" fill="#5eb0f2" stroke="#1c1e33" stroke-width="12"/></g>
-              <g transform="rotate(-20 294 202)"><ellipse cx="294" cy="202" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="294" cy="202" rx="29" ry="20" fill="#f5c531" stroke="#1c1e33" stroke-width="12"/></g>
-            </g>
-          </svg>
-        </div>
+        <div class="tile"><img src="../../../src/hub/icons/notation.png" alt="" width="560" height="560"></div>
         <div class="txt"><div class="word" id="w-notation">Notation</div>
-        <div class="desc" id="d-notation">Solfege, letter names and the staff</div></div>
+        <div class="desc" id="d-notation">Reading music on the staff</div></div>
       </a>
     </li>
   </ul>

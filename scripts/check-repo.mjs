@@ -13,8 +13,8 @@
 //    one would show as an empty button, with no error anywhere.
 // 4. The shared layers stay shared (scripts/lib/layers.mjs): src/project/ and
 //    src/assets/ name no browser global, src/runtime/ no document or window,
-//    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm and
-//    Notation use the same layers without See Song's page.
+//    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm, Pitch
+//    and Notation use the same layers without See Song's page.
 // 5. No test loads the site's root address (/) by hand: the root page redirects
 //    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
 // 6. Every picture, sound and font under src/ and docs/ has a provenance record

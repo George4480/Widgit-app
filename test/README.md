@@ -364,7 +364,7 @@ Every golden frame is identical before and after the fix
 ## Layers
 
 The project model and loader (`src/project/`), the asset store (`src/assets/`)
-and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm and
+and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm, Pitch and
 Notation areas call the same interfaces as See Song, without loading See Song's
 page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):

@@ -106,8 +106,8 @@ budget above instead.
 
 ## Unreleased — The app is at /seesong/ (start menu, step 1)
 
-The website is going to open to a start menu with three equal choices: See Song,
-Rhythm and Notation (`docs/design/start-menu`). This is the groundwork. A
+The website is going to open to a start menu with four equal choices: See Song,
+Rhythm, Pitch and Notation (`docs/design/start-menu`). This is the groundwork. A
 teacher sees nothing new: the site's address still opens the app. It changes no
 project format, no stored setting, no drawing and no export, and the golden
 frames are untouched.
@@ -553,7 +553,7 @@ app looks or exports changes, and the golden frames are untouched.
   with its own step, and Finish keeps every timing unless it asks first.
 - **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
   names a browser global, if `src/runtime/` names `document` or `window`, or if
-  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
+  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm, Pitch and
   Notation will use the same project and asset code without running See Song's
   page.
 - **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and
