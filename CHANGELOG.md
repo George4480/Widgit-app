@@ -60,8 +60,9 @@ changes no project format, no stored setting, no drawing and no export.
   `docs/brand/rhythm-cards/` as supplied, with 1024 px copies for the app made by
   `docs/brand/make-card-art.py`. Their provenance records say what each file's credentials
   say and that the licence is the owner's to state. **The credit for the rhythm syllables is
-  the owner's wording and is not yet written: the Rhythm page is not to be merged or opened
-  to the public without it.**
+  the owner's wording and is not yet written. The owner chose on 2026-12-12 to merge the
+  sets ahead of it: the page stays reachable only at `/?menu#rhythm`, and the menu is not to
+  be opened to the public without the credit.**
 
 ### New tests and checks
 
