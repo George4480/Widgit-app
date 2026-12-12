@@ -1,7 +1,7 @@
-/* The start menu (docs/design/start-menu): three equal choices on a computer, three rows on a phone. It is the
-   root page, index.html, shown when the address says ?menu (the script in its <head> sends everyone else to
-   the app). Colours, shadows, radii and type are the tokens in src/ui/tokens.css; the layout is the reference
-   page's (docs/design/start-menu/index.html), which test C.8 compares this page against. */
+/* The start menu (docs/design/start-menu): four equal choices in a row on a computer, two by two on a tablet, four
+   rows on a phone. It is the root page, index.html, shown when the address says ?menu (the script in its <head>
+   sends everyone else to the app). Colours, shadows, radii and type are the tokens in src/ui/tokens.css; the
+   layout is the reference page's (docs/design/start-menu/index.html), which test C.8 compares this page against. */
 
 * { box-sizing: border-box; }
 
@@ -26,13 +26,14 @@ main { display: none; width: 100%; flex-direction: column; align-items: center; 
 .view[hidden] { display: none; }
 /* A link straight to an area shows that area from the first paint: index.html marks <html> with data-view
    before anything is drawn, and views.ts keeps data-view in step from then on. */
-html[data-view="rhythm"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
-html[data-view="rhythm"] #view-rhythm, html[data-view="notation"] #view-notation { display: flex; }
+html[data-view="rhythm"] #view-menu, html[data-view="pitch"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
+html[data-view="rhythm"] #view-rhythm, html[data-view="pitch"] #view-pitch, html[data-view="notation"] #view-notation { display: flex; }
 
 h1 {
     font-size: clamp(1.5rem, 3.2vw, 2.25rem);
     margin: 0 0 clamp(20px, 4vh, 40px);
     text-align: center;
+    text-wrap: balance;
 }
 /* A view's heading takes the focus when the view changes, so a screen reader starts there. It is not a
    control, so it is not outlined as one: the page changing is what a sighted visitor sees. */
@@ -40,9 +41,9 @@ h1:focus { outline: none; }
 
 .menu {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(20px, 4vw, 48px);
-    width: min(960px, 100%);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 40px);
+    width: min(1120px, 100%);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -103,6 +104,11 @@ h1:focus { outline: none; }
     border-radius: var(--radius-sm);
 }
 .back:focus-visible { outline: 4px solid var(--primary); outline-offset: 2px; }
+
+/* A tablet standing up, or a narrow window: two by two. */
+@media (max-width: 999px) {
+    .menu { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(560px, 100%); }
+}
 
 @media (max-width: 700px) {
     body { padding: 28px 20px; }

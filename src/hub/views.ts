@@ -1,11 +1,11 @@
-// The start menu's pages. The menu and the two areas' pages are three views of one page: the address's
-// hash says which is shown (#rhythm, #notation; anything else is the menu), so a link to an area is an
+// The start menu's pages. The menu and the three areas' pages are four views of one page: the address's
+// hash says which is shown (#rhythm, #pitch, #notation; anything else is the menu), so a link to an area is an
 // ordinary link, Back and Forward work, and an area's page can be opened directly. No framework: the
 // views are sections of index.html, and this only shows one of them, sets the title and moves the focus.
 
-export type View = 'menu' | 'rhythm' | 'notation';
+export type View = 'menu' | 'rhythm' | 'pitch' | 'notation';
 
-const AREAS: readonly View[] = ['rhythm', 'notation'];
+const AREAS: readonly View[] = ['rhythm', 'pitch', 'notation'];
 
 /** The view an address's hash asks for: an area's name (any case), else the menu. */
 export function viewFor(hash: string): View {
@@ -19,6 +19,7 @@ export function viewFor(hash: string): View {
 export const TITLES: Record<View, string> = {
     menu: 'See Song — symbol karaoke maker',
     rhythm: 'Rhythm — See Song',
+    pitch: 'Pitch — See Song',
     notation: 'Notation — See Song',
 };
 

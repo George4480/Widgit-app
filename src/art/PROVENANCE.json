@@ -124,16 +124,6 @@
       "derivedFrom": "docs/brand/start-menu-pictures/notation.jpg"
     },
     {
-      "path": "src/hub/icons/notation.svg",
-      "sha256": "591d649ce65f1444854d8351cbe1e7a9ad409ce2058dee8cdc498372d9287dae",
-      "creator": "Claude (an AI assistant), as the commit that adds the file shows",
-      "date": "2026-12-12",
-      "method": "hand-written SVG: a stave with three rising notes, in the style of the logo: its framed square, its four colour blocks (the colours were sampled from the logo) and its outline-and-halo drawing; nothing traced, and nothing taken from any third-party picture",
-      "licence": "owner to state",
-      "thirdParty": false,
-      "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."
-    },
-    {
       "path": "src/hub/icons/pitch.png",
       "sha256": "390c52268f8bd3cf5942e1788859f6cdec8bedf98838e064110adcec85cf446d",
       "creator": "derived from the owner's supplied picture by docs/brand/make-hub-icons.py",
@@ -152,16 +142,6 @@
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/rhythm.jpg"
-    },
-    {
-      "path": "src/hub/icons/rhythm.svg",
-      "sha256": "2eaee348c50695860f9f3c70571725b4c45c3609cc74748a6f80aebb54198a32",
-      "creator": "Claude (an AI assistant), as the commit that adds the file shows",
-      "date": "2026-12-12",
-      "method": "hand-written SVG: a drum with crossed sticks, in the style of the logo: its framed square, its four colour blocks (the colours were sampled from the logo) and its outline-and-halo drawing; nothing traced, and nothing taken from any third-party picture",
-      "licence": "owner to state",
-      "thirdParty": false,
-      "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."
     },
     {
       "path": "src/hub/seesong-mark.png",

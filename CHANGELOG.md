@@ -6,87 +6,113 @@ unchanged; Release 0's regression suite checks that.
 
 ## Unreleased — The start menu (start menu, step 2)
 
-The page the website will open to: "What would you like to do?" and three equal
-choices, See Song, Rhythm and Notation, from the approved mock-up
+The page the website will open to: "What would you like to do?" and four equal
+choices, See Song, Rhythm, Pitch and Notation, from the reference page and mock-up
 (`docs/design/start-menu`). **It is at `/?menu` only, and `/` still opens the
 app**, so nothing changes for a teacher until the owner decides to open it. It
 changes no project format, no stored setting, no drawing and no export.
 
 ### Intentional changes
 
-- **The start menu.** Three equal square cards: three columns above 700 px, three
-  rows below (the 128 px picture at the left). Each card is one link wrapping its
-  picture, its word and its line, so the whole card is the target: its name is
-  the word and its description the line ("See Song, link, Turn a songboard into a
-  song video"), the pictures are decorative, and nothing inside a card is a
-  second control. One Tab stop per card, in order. It follows the stored theme,
-  else the system's; high contrast (the computer's setting) is black, white and
-  yellow as in the app; forced colours use the system's, with the card's edge and
-  the focus drawn; nothing moves on a hover when the computer asks for less
-  motion. Every box matches the reference page to within half a pixel at
-  1280 × 720 and 390 × 800.
+- **The start menu.** Four equal square cards: four in a row from 1000 px wide, two
+  by two from 701 to 999 px, four rows below that (the 128 px picture at the left).
+  The order is See Song, Rhythm, Pitch, Notation: the app that exists first, then
+  the owner's order for the three new areas (the owner's listing in conversation
+  put See Song third; which order ships is theirs to say, and it is one list
+  item). Each card is one link wrapping its picture, its word and its line, so the
+  whole card is the target: its name is the word and its description the line
+  ("See Song, link, Turn symbol songboards into karaoke videos"), the pictures are
+  decorative, and nothing inside a card is a second control. One Tab stop per card, in order.
+  It follows the stored theme, else the system's; high contrast (the computer's
+  setting) is black, white and yellow as in the app; forced colours use the
+  system's, with the card's edge and the focus drawn; nothing moves on a hover when
+  the computer asks for less motion. Every box matches the reference page to within
+  half a pixel at 1280 × 720, 768 × 1024 and 390 × 800.
 - **The focus is a 4 px outline round the whole card in the page's primary
-  colour**, not the soft ring the mock-up draws on the picture. That ring
+  colour**, not the soft ring the reference page draws on the picture. That ring
   measures 2.05:1 against the page, under the 3:1 a focus indicator needs; the
   outline is 5.9:1 on the light page and 6.9:1 on the dark one.
-- **Rhythm and Notation lead to a page each** (`/?menu#rhythm`,
-  `/?menu#notation`): a heading, a sentence and a link back, saying the first sets
-  are being made. They are views of the one page, chosen by the address's hash, so
-  a link is an ordinary link, Back and Forward work, each opens directly, the tab's
-  title says where you are and the focus moves to the heading. A link straight to
-  an area is marked on the page before anything is drawn, so that area, not the
-  menu, is what the first paint shows. An address that names no area shows the
-  menu.
-- **On a phone the rows give way to enlarged text.** A row is the picture with
-  the words beside it; when the device's text size leaves no room for them they
-  drop beneath the picture, so the page never scrolls sideways (before this, text
-  at 150% scrolled it sideways at 320 px, and at 300% at 390 px: measured). The
+- **Rhythm, Pitch and Notation lead to a page each** (`/?menu#rhythm`,
+  `/?menu#pitch`, `/?menu#notation`): a heading, a sentence and a link back, saying
+  the first sets are being made. They are views of the one page, chosen by the
+  address's hash, so a link is an ordinary link, Back and Forward work, each opens
+  directly, the tab's title says where you are and the focus moves to the heading.
+  A link straight to an area is marked on the page before anything is drawn, so
+  that area, not the menu, is what the first paint shows. An address that names no
+  area shows the menu.
+- **On a phone the rows give way to enlarged text, and to a short screen.** A row is
+  the picture with the words beside it; when the device's text size leaves no room
+  for them they drop beneath the picture, so the page never scrolls sideways
+  (before this, text at 150% scrolled it sideways at 320 px, and at 300% at 390 px:
+  measured). Four rows need 736 px at 320 × 568, so the page grows with its
+  content and scrolls, and the heading is not pushed out of reach above it. The
   page and the reference page have the same rules, so they still match at every
   size.
-- **Pictures.** The See Song card is the logo's mark alone, 560 px square and 23 KB,
-  made from the logo master by `docs/brand/make-hub-mark.py` (byte for byte
-  reproducible). The Rhythm drum and the Notation stave are the mock-up's
-  placeholder pictures, written by hand as SVG; the owner chooses the final ones,
-  and the words under them are placeholders too. The pictures are lazy, so a visitor
-  who is sent on to the app (everyone, until the menu opens) never downloads them.
+- **Pictures and words.** The See Song card is the logo's mark alone, 560 px square
+  and 23 KB, made from the logo master by `docs/brand/make-hub-mark.py` (byte for
+  byte reproducible). **The Rhythm, Pitch and Notation cards use the owner's own
+  pictures and lines** (the lines are from the owner's overview of the three areas:
+  "Say, clap and read rhythm patterns", "Solfege, letter names and singing",
+  "Reading music on the staff"; the See Song line is still a placeholder, written
+  from the site's own description). The pictures were supplied as three 2048 px
+  squares (kept as supplied in `docs/brand/start-menu-pictures/`); each is the
+  logo's frame holding the area's drawing on a lavender plate with the area's name
+  beneath, and `docs/brand/make-hub-icons.py` cuts the frame alone out of it (the
+  card writes its own word, as text; the corners are made clear so the card's
+  colour shows there), 560 px square, 23 to 27 KB, reproducible byte for byte. The
+  See Song picture is lazy, so a visitor who is sent on to the app (everyone, until
+  the menu opens) never downloads it, and the same goes for the three others.
   **Every picture, sound, video and font under `src/`, `docs/`, `public/` and
   `seesong/`, or at the repository's root, now has a provenance record**
   (`src/art/PROVENANCE.json`: who made it, when it was added, how, its licence,
   whether it is someone else's, its SHA-256; test fixtures and the examples are
   outside it, and `.gitattributes` stops a checkout from changing an SVG's line
-  endings, which would change its hash). The
-  logo, everything made from it and the two new pictures are recorded with the
-  licence "owner to state", because a licence is the owner's to state; the two
-  Andika font files are recorded as SIL's work under the SIL Open Font License,
-  with the licence text that was already beside them.
+  endings, which would change its hash). **The three supplied pictures carry
+  signed content credentials (C2PA) which say that each was "Created by Google
+  Generative AI" (digital source type: trained algorithmic media); the records say
+  so, and the licence is recorded as "owner to state", because which licence the
+  owner holds them under is theirs to state.** The logo and everything made from
+  it have the same licence value; the two Andika font files are recorded as SIL's
+  work under the SIL Open Font License, with the licence text that was already
+  beside them.
 - **The reference page was corrected.** Its `<main>` wrapper put the cards 27 px
-  left of the heading on a computer, where the approved mock-up has them centred.
+  left of the heading on a computer, where the mock-up has them centred.
 
 ### New tests and checks
 
-- `@hub` (`hub.spec.ts`), 27 cases: three links named and described as above, and
-  the accessibility tree; nothing inside a card is a control; the cards are equal
-  and laid out as the mock-up has them on a computer and on a phone, centred under
-  the heading; the whole card is the target (picture, padding, edge, word, line, the
-  gap between them) and a click on the picture and on the line goes where the card
-  goes; one Tab stop per card, Enter, and a focus ring of at least 3:1; 44 px;
-  no sideways scroll at 320 px even with the text enlarged to 300%; none of the
-  app's code and under 30 KB of script; no pictures downloaded for a visitor who is
-  being sent on to the app; the right view from the first paint with every script
-  refused;
-  every word at least 4.5:1 and the ring at least 3:1 in light, dark by the
-  button, dark by the system, light chosen against a dark system, and high
-  contrast; forced colours (the edge in the system's text colour and 3 px at
-  every width, the system's highlight colour on a hover and on the focus);
-  reduced motion; the two areas' pages, their titles, the
-  focus on their headings, Back and Forward and direct addresses; and the match
-  with the reference page, box for box and pixel for pixel (mean error 1 or less
-  per channel and at most 2% of pixels more than 16 levels out, about twice what
-  the first run measured, then frozen). Nineteen mutations of the page each fail a
-  named test; the forced-colours test was first found to pass with its rules
-  deleted, and now fails. Four of the cases (the links and their names, the whole
-  card as the target, and each area's page) are tagged `@smoke`, so the
-  non-blocking Firefox and WebKit job runs them too.
+- `@hub` (`hub.spec.ts`), 33 cases: four links named and described as above, and
+  the accessibility tree; nothing inside a card is a control; each card shows its
+  own picture (the bytes it loads are the file it is meant to show) and the picture
+  loads, the three area pictures being the same files the reference page shows; the cards are equal and laid out as the reference has them on a computer,
+  a tablet and a phone (the picture's side, the columns and rows in reading order,
+  centred under the heading); the layout changes at 1000 px and at 700 px and
+  nowhere between, with no sideways scroll at ten widths; the whole card is the
+  target (picture, padding, edge, word, line, the gap between them) at three
+  widths, and a click on the picture and on the line goes where the card goes; one
+  Tab stop per card, Enter, and a focus ring of at least 3:1; 44 px; no sideways
+  scroll at 320 px even with the text enlarged to 300%, every card reachable and
+  the heading not cut off; none of the app's code and under 30 KB of script; no
+  pictures downloaded for a visitor who is being sent on to the app; the right view
+  from the first paint with every script refused; every word at least 4.5:1 and the
+  ring at least 3:1 in light, dark by the button, dark by the system, light chosen
+  against a dark system, and high contrast; forced colours (the edge in the system's
+  text colour and 3 px at every width, the system's highlight colour on a hover and
+  on the focus); reduced motion; the three areas' pages, their titles, the focus on
+  their headings, Back and Forward and direct addresses; and the match with the
+  reference page at three sizes, box for box and pixel for pixel, with a tolerance
+  of about twice what the first run measured, then frozen (mean error per channel
+  and share of pixels more than 16 levels out: 0.28 and 0.55% on a computer, 0.34
+  and 0.69% on a tablet, 0.35 and 0.72% on a phone; with the pictures missing from
+  the reference they were 6.7 to 11.9 and 10 to 18%, so a missing picture fails it,
+  and the comparison also asserts every picture loaded). Nineteen mutations of the three-card page, and twenty of the four-card page (a
+  third column, the tablet rule gone or moved, the rows' breakpoint moved, the order
+  swapped, a picture swapped, wrong or missing, a line reworded, an area left out of
+  the first paint, of the views or of the page, a heading clipped on a short window,
+  a width, a gap or a colour changed), each fail a named test; the forced-colours test
+  was first found to pass with its rules deleted, and now fails.
+  Five of the cases (the links and their names, the whole card as the target, and
+  each area's page) are tagged `@smoke`, so the non-blocking Firefox and WebKit job
+  runs them too.
 - `build.spec.ts`: the start menu is light: none of the app's chunks and under
   30 KB of script in all.
 - `npm run lint` fails a picture, sound or font without a provenance record, a

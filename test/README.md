@@ -679,18 +679,23 @@ Recorded as they are, not treated as defects:
 ## The start menu
 
 `test/e2e/hub.spec.ts` (`@hub`) tests the site's root page at `/?menu`
-(`docs/design/start-menu`). Besides the behaviour (links, keyboard, the whole card
-as the target, themes, forced colours, reduced motion, text enlarged to 300% at 320 px,
-the two areas' pages, the right view from the first paint with every script refused,
-and no pictures downloaded for a visitor who is being sent on to the app), it
-loads the reference page, `docs/design/start-menu/index.html`, served from the
-repository at the same origin, and the start menu at 1280 × 720 and 390 × 800.
-Every key box must match to within 0.5 px, and the pictures must agree to a mean
-error of 1 per colour channel or less and at most 2% of pixels more than 16 levels
-out. The first run measured 0.46 and 1.0% on a computer and 0.35 and 0.72% on a
-phone; the pictures are drawn from their own files, so they are not the same
-pixels exactly. To change the design, change the reference page (and its mock-up)
-first. Four of its cases are `@smoke`, so the Firefox and WebKit job runs them.
+(`docs/design/start-menu`): four cards in a row from 1000 px, two by two from 701 to
+999 px, four rows below that. Besides the behaviour (links, keyboard, the whole card
+as the target, each card's own picture, themes, forced colours, reduced motion, text
+enlarged to 300% at 320 px with the heading still reachable, the three areas' pages,
+the right view from the first paint with every script refused, and no pictures
+downloaded for a visitor who is being sent on to the app), it loads the reference
+page, `docs/design/start-menu/index.html`, served from the repository at the same
+origin together with its pictures, and the start menu at 1280 × 720, 768 × 1024 and
+390 × 800. Every key box must match to within 0.5 px, every picture must have loaded,
+and the pixels must agree to a mean error of 0.7 per colour channel or less and at
+most 1.5% of pixels more than 16 levels out. The first run measured 0.28 and 0.55% on
+a computer, 0.34 and 0.69% on a tablet and 0.35 and 0.72% on a phone; the See Song
+picture is cut from the logo master by CSS in the reference and is its own file in the
+page, and the text is drawn twice, so the pixels are not identical. Which picture is in
+which card is a test of its own: the bytes each card loads must be the file it is meant
+to show. To change the design, change the reference page (and its mock-up) first. Five
+of its cases are `@smoke`, so the Firefox and WebKit job runs them.
 `test/unit/hub-views.test.ts` tests which view an address asks for.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.

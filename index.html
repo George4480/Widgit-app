@@ -5,13 +5,13 @@
     <!-- Visitors go on to the app, keeping the query and the hash; /?menu shows the start menu (docs/design/start-menu).
          First in the page, so nobody sees anything drawn. replace() leaves no history entry for Back to bounce off,
          and the target is absolute, so no host rewrite can send a visitor round again. For the menu, a link straight
-         to an area (#rhythm, #notation) is marked on <html> now, so that area is what is first drawn. -->
+         to an area (#rhythm, #pitch, #notation) is marked on <html> now, so that area is what is first drawn. -->
     <script>
         (function () {
             if (new URLSearchParams(location.search).has('menu')) {
                 var root = document.documentElement, area = location.hash.slice(1).toLowerCase();
                 root.classList.add('show-menu');
-                if (area === 'rhythm' || area === 'notation') root.setAttribute('data-view', area);
+                if (area === 'rhythm' || area === 'pitch' || area === 'notation') root.setAttribute('data-view', area);
             } else location.replace('/seesong/' + location.search + location.hash);
         })();
     </script>
@@ -47,7 +47,7 @@
 </head>
 <body>
     <main>
-        <!-- The start menu: three equal choices. Each is one link wrapping its picture, its word and its line,
+        <!-- The start menu: four equal choices. Each is one link wrapping its picture, its word and its line,
              so the whole card is the target, and nothing inside it is a second control. Its name is the word
              and its description the line. The pictures are decorative, and lazy, so a visitor who is sent on to
              the app never downloads them: the menu is not shown, and a hidden picture is not fetched. -->
@@ -58,36 +58,49 @@
                     <a class="door" href="/seesong/" aria-labelledby="w-see-song" aria-describedby="d-see-song">
                         <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-see-song">See Song</div>
-                        <div class="desc" id="d-see-song">Turn a songboard into a song video</div></div>
+                        <div class="desc" id="d-see-song">Turn symbol songboards into karaoke videos</div></div>
                     </a>
                 </li>
                 <li>
                     <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
-                        <div class="tile"><img src="/src/hub/icons/rhythm.svg" alt="" width="400" height="400" loading="lazy" decoding="async"></div>
+                        <div class="tile"><img src="/src/hub/icons/rhythm.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
                         <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
                     </a>
                 </li>
                 <li>
+                    <a class="door" href="#pitch" aria-labelledby="w-pitch" aria-describedby="d-pitch">
+                        <div class="tile"><img src="/src/hub/icons/pitch.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-pitch">Pitch</div>
+                        <div class="desc" id="d-pitch">Solfege, letter names and singing</div></div>
+                    </a>
+                </li>
+                <li>
                     <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
-                        <div class="tile"><img src="/src/hub/icons/notation.svg" alt="" width="400" height="400" loading="lazy" decoding="async"></div>
+                        <div class="tile"><img src="/src/hub/icons/notation.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-notation">Notation</div>
-                        <div class="desc" id="d-notation">Solfege, letter names and the staff</div></div>
+                        <div class="desc" id="d-notation">Reading music on the staff</div></div>
                     </a>
                 </li>
             </ul>
         </section>
 
-        <!-- The two new areas have no sets yet: a page each, so that their cards lead somewhere. -->
+        <!-- The three new areas have no sets yet: a page each, so that their cards lead somewhere. -->
         <section id="view-rhythm" class="view" hidden>
             <h1 id="title-rhythm" tabindex="-1">Rhythm</h1>
             <p class="lead">Say, clap and read rhythm patterns.</p>
             <p class="note">The first sets are being made.</p>
             <a class="back" href="#">Back to the menu</a>
         </section>
+        <section id="view-pitch" class="view" hidden>
+            <h1 id="title-pitch" tabindex="-1">Pitch</h1>
+            <p class="lead">Solfege, letter names and singing.</p>
+            <p class="note">The first sets are being made.</p>
+            <a class="back" href="#">Back to the menu</a>
+        </section>
         <section id="view-notation" class="view" hidden>
             <h1 id="title-notation" tabindex="-1">Notation</h1>
-            <p class="lead">Solfege, letter names and the staff.</p>
+            <p class="lead">Reading music on the staff.</p>
             <p class="note">The first sets are being made.</p>
             <a class="back" href="#">Back to the menu</a>
         </section>
