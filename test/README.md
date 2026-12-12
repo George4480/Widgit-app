@@ -384,6 +384,19 @@ message is not a use, and a key, a type member or a parameter named `window` is
 not either (`ok ? window : x` is). The one thing it cannot see is a name built at
 run time, as with the `getDocument` check.
 
+## Provenance
+
+Every picture, sound and font under `src/` and `docs/` has a record in
+`src/art/PROVENANCE.json`: its creator, the day it was added, how it was made, its
+licence, whether it is someone else's work, what it was derived from, and its
+SHA-256. `npm run lint` runs `scripts/lib/provenance.mjs` and fails a covered file
+with no record, a record with no file, a file changed since it was recorded
+(change the record in the same commit), a malformed or misspelt record, and
+someone else's work with no source, no attribution or "owner to state" as its
+licence. "owner to state" is the licence of the owner's own artwork, and of
+artwork made for them, until they say which licence it is under; lint prints how
+many records wait for that, as a note. Unit tests: `test/unit/provenance.test.ts`.
+
 ## Exports
 
 `test/e2e/export.spec.ts` makes each video through its own button and reads the
@@ -661,6 +674,22 @@ Recorded as they are, not treated as defects:
 - `sourceFiles` (the names the files had) is only a hint: the files are identified
   by content (`assets`), a project opened from a file keeps the names it lists, and
   the canonical comparison leaves them out.
+
+## The start menu
+
+`test/e2e/hub.spec.ts` (`@hub`) tests the site's root page at `/?menu`
+(`docs/design/start-menu`). Besides the behaviour (links, keyboard, the whole card
+as the target, themes, forced colours, reduced motion, the two areas' pages), it
+loads the reference page, `docs/design/start-menu/index.html`, served from the
+repository at the same origin, and the start menu at 1280 × 720 and 390 × 800.
+Every key box must match to within 0.5 px, and the pictures must agree to a mean
+error of 1 per colour channel or less and at most 2% of pixels more than 16 levels
+out. The first run measured 0.46 and 1.0% on a computer and 0.35 and 0.72% on a
+phone; the pictures are drawn from their own files, so they are not the same
+pixels exactly. To change the design, change the reference page (and its mock-up)
+first. `test/unit/hub-views.test.ts` tests which view an address asks for.
+`build.spec.ts` holds the root page to under 30 KB of script and none of the app's
+chunks.
 
 ## Module harness
 

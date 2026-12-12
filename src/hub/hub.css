@@ -30,6 +30,9 @@ h1 {
     margin: 0 0 clamp(20px, 4vh, 40px);
     text-align: center;
 }
+/* A view's heading takes the focus when the view changes, so a screen reader starts there. It is not a
+   control, so it is not outlined as one: the page changing is what a sighted visitor sees. */
+h1:focus { outline: none; }
 
 .menu {
     display: grid;
@@ -67,7 +70,8 @@ h1 {
 .door:hover .tile { background: var(--tile-hover); box-shadow: var(--shadow-lg); }
 
 /* The focus is a strong outline round the whole card, picture and words. The reference's soft ring
-   (45% indigo) measures about 2:1 against the page; this is the page's own primary colour, 6:1 or more. */
+   (45% indigo) measures 2.05:1 against the page; this is the page's own primary colour: 5.9:1 on the
+   light page and 6.9:1 on the dark one. */
 .door:focus-visible { outline: 4px solid var(--primary); outline-offset: 8px; }
 
 .word { font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 2rem); margin-top: 16px; line-height: 1.1; }

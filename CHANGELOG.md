@@ -4,6 +4,84 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The start menu (start menu, step 2)
+
+The page the website will open to: "What would you like to do?" and three equal
+choices, See Song, Rhythm and Notation, from the approved mock-up
+(`docs/design/start-menu`). **It is at `/?menu` only, and `/` still opens the
+app**, so nothing changes for a teacher until the owner decides to open it. It
+changes no project format, no stored setting, no drawing and no export.
+
+### Intentional changes
+
+- **The start menu.** Three equal square cards: three columns above 700 px, three
+  rows below (the 128 px picture at the left). Each card is one link wrapping its
+  picture, its word and its line, so the whole card is the target: its name is
+  the word and its description the line ("See Song, link, Turn a songboard into a
+  song video"), the pictures are decorative, and nothing inside a card is a
+  second control. One Tab stop per card, in order. It follows the stored theme,
+  else the system's; high contrast (the computer's setting) is black, white and
+  yellow as in the app; forced colours use the system's, with the card's edge and
+  the focus drawn; nothing moves on a hover when the computer asks for less
+  motion. Every box matches the reference page to within half a pixel at
+  1280 × 720 and 390 × 800.
+- **The focus is a 4 px outline round the whole card in the page's primary
+  colour**, not the soft ring the mock-up draws on the picture. That ring
+  measures 2.05:1 against the page, under the 3:1 a focus indicator needs; the
+  outline is 5.9:1 on the light page and 6.9:1 on the dark one.
+- **Rhythm and Notation lead to a page each** (`/?menu#rhythm`,
+  `/?menu#notation`): a heading, a sentence and a link back, saying the first sets
+  are being made. They are views of the one page, chosen by the address's hash, so
+  a link is an ordinary link, Back and Forward work, each opens directly, the tab's
+  title says where you are and the focus moves to the heading. An address that
+  names no area shows the menu.
+- **Pictures.** The See Song card is the logo's mark alone, 560 px square and 23 KB,
+  made from the logo master by `docs/brand/make-hub-mark.py` (byte for byte
+  reproducible). The Rhythm drum and the Notation stave are the mock-up's
+  placeholder pictures, written by hand as SVG; the owner chooses the final ones,
+  and the words under them are placeholders too. **Every picture, sound and font
+  now has a provenance record** (`src/art/PROVENANCE.json`: who made it, when it
+  was added, how, its licence, whether it is someone else's, its SHA-256). The
+  logo, everything made from it and the two new pictures are recorded with the
+  licence "owner to state", because a licence is the owner's to state; the two
+  Andika font files are recorded as SIL's work under the SIL Open Font License,
+  with the licence text that was already beside them.
+- **The reference page was corrected.** Its `<main>` wrapper put the cards 27 px
+  left of the heading on a computer, where the approved mock-up has them centred.
+
+### New tests and checks
+
+- `@hub` (`hub.spec.ts`), 25 cases: three links named and described as above, and
+  the accessibility tree; nothing inside a card is a control; the cards are equal
+  and laid out as the mock-up has them on a computer and on a phone, centred under
+  the heading; the whole card is the target (picture, padding, edge, word, line, the
+  gap between them) and a click on the picture and on the line goes where the card
+  goes; one Tab stop per card, Enter, and a focus ring of at least 3:1; 44 px;
+  no sideways scroll at 320 px; none of the app's code and under 30 KB of script;
+  every word at least 4.5:1 and the ring at least 3:1 in light, dark by the
+  button, dark by the system, light chosen against a dark system, and high
+  contrast; forced colours; reduced motion; the two areas' pages, their titles, the
+  focus on their headings, Back and Forward and direct addresses; and the match
+  with the reference page, box for box and pixel for pixel (mean error 1 or less
+  per channel and at most 2% of pixels more than 16 levels out, about twice what
+  the first run measured, then frozen). Thirteen mutations of the page each fail a
+  named test.
+- `build.spec.ts`: the start menu is light: none of the app's chunks and under
+  30 KB of script in all.
+- `npm run lint` fails a picture, sound or font without a provenance record, a
+  record with no file, a file changed since it was recorded, a malformed record,
+  and someone else's work without a source, an attribution or a real licence
+  (`scripts/lib/provenance.mjs`, twelve unit tests); it prints how many records
+  wait for the owner's licence, which is a note, not a failure.
+- Unit tests for which view an address asks for (`src/hub/views.ts`).
+
+### Tests whose expectations changed
+
+`site-root.spec.ts` and `build.spec.ts` looked for the placeholder's heading at
+`/?menu`; they look for the menu's. `build.spec.ts` no longer says the root page
+loads no module, because it loads the menu's own (1 KB); it holds the page to the
+budget above instead.
+
 ## Unreleased — The app is at /seesong/ (start menu, step 1)
 
 The website is going to open to a start menu with three equal choices: See Song,

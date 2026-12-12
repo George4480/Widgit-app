@@ -9,13 +9,17 @@ The logo is the owner's own artwork: the eyes-and-quavers mark over "SeeSong". T
 | `src/assets/brand/seesong-logo-dark.png` | The same, with the wordmark's navy "See" and purple "Song" changed to the app's dark text colour (`#efeeff`) and a lighter purple (`#a99cff`), so they can be read on a dark bar. The mark is unchanged. | The app bar, on the dark theme and in high contrast (whose bar is always dark). |
 | `src/assets/brand/favicon-32.png` | The mark's 974 × 974 px square, scaled to 32 × 32 px. | The browser tab. |
 | `src/assets/brand/apple-touch-icon.png` | The mark at 140 × 140 px, centred on a 180 × 180 px square of the logo's own off-white (`#f5f3fe`). | A tablet's home screen. |
+| `src/hub/seesong-mark.png` | The mark alone, without the wordmark, cut to its artwork, 560 × 560 px, held to 256 colours (about 23 KB). Made by `make-hub-mark.py`. | The start menu's See Song card. |
 
 On a dark page, use `seesong-logo-dark.png`; the master's navy "See" cannot be seen on one.
 
 ## If the artwork changes
 
-Replace `seesong-logo.png`, then make the two app-size pictures again with `make-app-logos.py` (the command is at
-the top of the file; it needs Pillow and NumPy, and is not part of the build). Test C18 checks the committed
+Replace `seesong-logo.png`, then make the two app-size pictures again with `make-app-logos.py` and the start menu's
+with `make-hub-mark.py` (the command is at the top of each file; they need Pillow and NumPy, and are not part of the
+build). Every picture, sound and font in the repository has a record of where it came from in
+`src/art/PROVENANCE.json`, which `npm run lint` checks, so a changed picture needs its record changed in the same
+commit. Test C18 checks the committed
 pictures against the master (same size, the light one the master made smaller, the dark one the same mark with a
 light wordmark) and reads the wordmark's contrast against each bar, so a picture that has drifted from the master
 or cannot be read on its bar fails the suite. The two small icons are made once with a Lanczos scaler and are not
