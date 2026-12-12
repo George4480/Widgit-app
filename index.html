@@ -5,8 +5,8 @@
     <!-- The redirect is first, so a visitor is on their way before anything is drawn. Until the start menu
          opens to visitors (docs/delivery-plan.md, slice F), the site's address opens the app, keeping the
          query and the hash: /?x=1#y arrives at /seesong/?x=1#y. The address /?menu stays here and shows the
-         start menu page (docs/design/start-menu), which is being built. The relative address makes it work
-         from / and from /index.html alike; replace() leaves no entry in the history for Back to bounce off. -->
+         start menu (below, from docs/design/start-menu). The relative address makes it work from / and from
+         /index.html alike; replace() leaves no entry in the history for Back to bounce off. -->
     <script>
         (function () {
             if (/[?&]menu(?:[=&]|$)/.test(location.search)) document.documentElement.classList.add('show-menu');
@@ -41,26 +41,55 @@
         })();
     </script>
     <link rel="stylesheet" href="/src/ui/tokens.css">
-    <style>
-        body {
-            margin: 0;
-            min-height: 100vh;
-            display: grid;
-            place-items: center;
-            font-family: var(--font-ui);
-            background: var(--bg);
-            color: var(--text);
-        }
-        main { display: none; padding: 24px; text-align: center; }
-        .show-menu main { display: block; }
-        a { color: var(--primary-text); }
-    </style>
+    <link rel="stylesheet" href="/src/hub/hub.css">
+    <script type="module" src="/src/hub/views.ts"></script>
 </head>
 <body>
     <main>
-        <h1>See Song</h1>
-        <p>The start menu is being built. <a href="seesong/">Open See Song</a></p>
+        <!-- The start menu: three equal choices. Each is one link wrapping its picture, its word and its line,
+             so the whole card is the target, and nothing inside it is a second control. Its name is the word
+             and its description the line. The pictures are decorative. -->
+        <section id="view-menu" class="view">
+            <h1 id="title-menu" tabindex="-1">What would you like to do?</h1>
+            <ul class="menu">
+                <li>
+                    <a class="door" href="/seesong/" aria-labelledby="w-see-song" aria-describedby="d-see-song">
+                        <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-see-song">See Song</div>
+                        <div class="desc" id="d-see-song">Turn a songboard into a song video</div></div>
+                    </a>
+                </li>
+                <li>
+                    <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
+                        <div class="tile"><img src="/src/hub/icons/rhythm.svg" alt="" width="400" height="400" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
+                        <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
+                    </a>
+                </li>
+                <li>
+                    <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
+                        <div class="tile"><img src="/src/hub/icons/notation.svg" alt="" width="400" height="400" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-notation">Notation</div>
+                        <div class="desc" id="d-notation">Solfege, letter names and the staff</div></div>
+                    </a>
+                </li>
+            </ul>
+        </section>
+
+        <!-- The two new areas have no sets yet: a page each, so that their cards lead somewhere. -->
+        <section id="view-rhythm" class="view" hidden>
+            <h1 id="title-rhythm" tabindex="-1">Rhythm</h1>
+            <p class="lead">Say, clap and read rhythm patterns.</p>
+            <p class="note">The first sets are being made.</p>
+            <a class="back" href="#">Back to the menu</a>
+        </section>
+        <section id="view-notation" class="view" hidden>
+            <h1 id="title-notation" tabindex="-1">Notation</h1>
+            <p class="lead">Solfege, letter names and the staff.</p>
+            <p class="note">The first sets are being made.</p>
+            <a class="back" href="#">Back to the menu</a>
+        </section>
     </main>
-    <noscript><p><a href="seesong/">Open See Song</a></p></noscript>
+    <noscript><p><a href="/seesong/">Open See Song</a></p></noscript>
 </body>
 </html>
