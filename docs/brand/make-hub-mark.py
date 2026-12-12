@@ -6,7 +6,7 @@ Needs Pillow and NumPy. With Pillow 13.0.0 and NumPy 2.5.3 it reproduces the com
 
 The picture is the logo's mark alone (the eyes and quavers in their framed square, without the "SeeSong"
 wordmark), cut to its artwork, scaled to 560 px square and held to 256 colours, as make-app-logos.py does
-for the app bar. It is shown up to about 245 px wide (inside a 288 px card), so the file is more than twice that.
+for the app bar. It is shown up to about 220 px wide (inside a card up to about 265 px), so the file is more than twice that.
 """
 import sys
 

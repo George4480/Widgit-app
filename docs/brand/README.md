@@ -1,6 +1,6 @@
 # Brand files
 
-The logo is the owner's own artwork: the eyes-and-quavers mark over "SeeSong". These are the pictures made from it.
+The logo is the owner's (supplied by the owner; who made it is for the owner to state): the eyes-and-quavers mark over "SeeSong". These are the pictures made from it, and the pictures the owner supplied for the start menu.
 
 | File | What it is | Used by |
 |---|---|---|
@@ -10,14 +10,18 @@ The logo is the owner's own artwork: the eyes-and-quavers mark over "SeeSong". T
 | `src/assets/brand/favicon-32.png` | The mark's 974 × 974 px square, scaled to 32 × 32 px. | The browser tab. |
 | `src/assets/brand/apple-touch-icon.png` | The mark at 140 × 140 px, centred on a 180 × 180 px square of the logo's own off-white (`#f5f3fe`). | A tablet's home screen. |
 | `src/hub/seesong-mark.png` | The mark alone, without the wordmark, cut to its artwork, 560 × 560 px, held to 256 colours (about 23 KB). Made by `make-hub-mark.py`. | The start menu's See Song card. |
+| `docs/brand/start-menu-pictures/{rhythm,pitch,notation}.jpg` | The three pictures the owner supplied for the start menu, 2048 px square, kept exactly as supplied (about 1 MB in all, so the content credentials in each file can still be verified). Each is the logo's frame holding the area's drawing on a lavender plate, with the area's name beneath. Not made from the logo: their credentials say they were created by Google Generative AI. | Cut into the three pictures below by `make-hub-icons.py`. |
+| `src/hub/icons/{rhythm,pitch,notation}.png` | The frame alone, without the plate and the name, corners clear, 560 × 560 px, held to 256 colours (23 to 27 KB). Made by `make-hub-icons.py`. | The start menu's Rhythm, Pitch and Notation cards. |
 
 On a dark page, use `seesong-logo-dark.png`; the master's navy "See" cannot be seen on one.
 
 ## If the artwork changes
 
 Replace `seesong-logo.png`, then make the two app-size pictures again with `make-app-logos.py` and the start menu's
-with `make-hub-mark.py` (the command is at the top of each file; they need Pillow and NumPy, and are not part of the
-build). Every picture, sound, video and font under `src/`, `docs/`, `public/` and `seesong/` (and at the repository's
+See Song picture with `make-hub-mark.py`. To change a Rhythm, Pitch or Notation picture, put the new supplied file in
+`start-menu-pictures/` (as supplied, not re-saved) and run `make-hub-icons.py`, which checks that the three are laid out
+alike and that each cut comes out as these did. The command is at the top of each script; they need Pillow and NumPy,
+and are not part of the build. Every picture, sound, video and font under `src/`, `docs/`, `public/` and `seesong/` (and at the repository's
 root) has a record of where it came from in `src/art/PROVENANCE.json`, which `npm run lint` checks, so a changed
 picture needs its record changed in the same commit. Test C18 checks the two app-size pictures against the master
 (same size, the light one the master made smaller, the dark one the same mark with a light wordmark) and reads the

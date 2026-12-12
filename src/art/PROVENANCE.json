@@ -14,32 +14,32 @@
     {
       "path": "docs/brand/start-menu-pictures/notation.jpg",
       "sha256": "cca7f94ef818e6bed577508980a59de12087aefd4b4d28dc2ce4d1d6ec6896bd",
-      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner, who prompted it and with what is for the owner to state",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a stave with a treble clef and three notes, on a lavender plate, with the word Notation beneath",
       "licence": "owner to state",
       "thirdParty": false,
-      "note": "Kept exactly as supplied, so the content credentials in the file still verify; docs/brand/make-hub-icons.py cuts the picture the start menu shows from it. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner is asked to confirm that no third-party printable, symbol set or board was one of the inputs; until then \"thirdParty\": false means only that nothing is known to be someone else's work. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
     },
     {
       "path": "docs/brand/start-menu-pictures/pitch.jpg",
       "sha256": "88ed03667f43a9db4fed31039c1d947e130cdcce9a4866aa7596c9735439a97a",
-      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner, who prompted it and with what is for the owner to state",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding three coloured notes, on a lavender plate, with the word Pitch beneath",
       "licence": "owner to state",
       "thirdParty": false,
-      "note": "Kept exactly as supplied, so the content credentials in the file still verify; docs/brand/make-hub-icons.py cuts the picture the start menu shows from it. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner is asked to confirm that no third-party printable, symbol set or board was one of the inputs; until then \"thirdParty\": false means only that nothing is known to be someone else's work. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
     },
     {
       "path": "docs/brand/start-menu-pictures/rhythm.jpg",
       "sha256": "7afea4b3e37b7cbec56be68fc927513a491332ec718aa76ed3758dad51603747",
-      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner, who prompted it and with what is for the owner to state",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a drum with crossed sticks, on a lavender plate, with the word Rhythm beneath",
       "licence": "owner to state",
       "thirdParty": false,
-      "note": "Kept exactly as supplied, so the content credentials in the file still verify; docs/brand/make-hub-icons.py cuts the picture the start menu shows from it. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner is asked to confirm that no third-party printable, symbol set or board was one of the inputs; until then \"thirdParty\": false means only that nothing is known to be someone else's work. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is), and whether the site should say how it was made, are for the owner to state."
     },
     {
       "path": "docs/design/start-menu/start-menu-mock.png",
@@ -116,9 +116,9 @@
     {
       "path": "src/hub/icons/notation.png",
       "sha256": "5041a330475764d5a7d07e9ae1e138b408f98b1eab69b4f788889bc8ab250fb4",
-      "creator": "derived from the owner's supplied picture by docs/brand/make-hub-icons.py",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
       "date": "2026-12-12",
-      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so the origin recorded for its source (generated by Google Generative AI) is written here and in the design README",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/notation.jpg"
@@ -126,9 +126,9 @@
     {
       "path": "src/hub/icons/pitch.png",
       "sha256": "390c52268f8bd3cf5942e1788859f6cdec8bedf98838e064110adcec85cf446d",
-      "creator": "derived from the owner's supplied picture by docs/brand/make-hub-icons.py",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
       "date": "2026-12-12",
-      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so the origin recorded for its source (generated by Google Generative AI) is written here and in the design README",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/pitch.jpg"
@@ -136,9 +136,9 @@
     {
       "path": "src/hub/icons/rhythm.png",
       "sha256": "4e1ece7fcb969b67c52af27ef7777585eb576f1da29f62cdfb32aef75d3294a3",
-      "creator": "derived from the owner's supplied picture by docs/brand/make-hub-icons.py",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
       "date": "2026-12-12",
-      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so the origin recorded for its source (generated by Google Generative AI) is written here and in the design README",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/rhythm.jpg"

@@ -681,10 +681,12 @@ Recorded as they are, not treated as defects:
 `test/e2e/hub.spec.ts` (`@hub`) tests the site's root page at `/?menu`
 (`docs/design/start-menu`): four cards in a row from 1000 px, two by two from 701 to
 999 px, four rows below that. Besides the behaviour (links, keyboard, the whole card
-as the target, each card's own picture, themes, forced colours, reduced motion, text
-enlarged to 300% at 320 px with the heading still reachable, the three areas' pages,
-the right view from the first paint with every script refused, and no pictures
-downloaded for a visitor who is being sent on to the app), it loads the reference
+as the target, each card's own picture, a hover, themes (a card's focus outline and an
+area's page in every look), forced colours, reduced motion, text enlarged to 300% at
+320 px with the page scrolling under a wheel to its last card and back to its heading,
+the three areas' pages, the right view from the first paint with every script refused
+(names in any case and with escapes), and no pictures downloaded for a visitor who is
+being sent on to the app), it loads the reference
 page, `docs/design/start-menu/index.html`, served from the repository at the same
 origin together with its pictures, and the start menu at 1280 × 720, 768 × 1024 and
 390 × 800. Every key box must match to within 0.5 px, every picture must have loaded,

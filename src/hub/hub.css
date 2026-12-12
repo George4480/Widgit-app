@@ -1,7 +1,8 @@
 /* The start menu (docs/design/start-menu): four equal choices in a row on a computer, two by two on a tablet, four
    rows on a phone. It is the root page, index.html, shown when the address says ?menu (the script in its <head>
    sends everyone else to the app). Colours, shadows, radii and type are the tokens in src/ui/tokens.css; the
-   layout is the reference page's (docs/design/start-menu/index.html), which test C.8 compares this page against. */
+   layout is the reference page's (docs/design/start-menu/index.html), which the reference comparison in
+   test/e2e/hub.spec.ts compares this page against. */
 
 * { box-sizing: border-box; }
 
