@@ -25,12 +25,19 @@ changes no project format, no stored setting, no drawing and no export.
   links, each named by its set and described by its line and its length, and a sentence on
   Full and Backing videos. Pitch and Notation keep their note. The page is plain HTML with
   no script, so the menu stays under 30 KB of script.
-- **`/seesong/?set=<id>`** opens a set on the Result view in about 0.6 s. `?set` is taken
-  out of the address at once, so Start over and a copied address do not bring the set back
-  (other parameters and the hash stay). An unknown name, or pictures that cannot be fetched,
-  are said on the Upload view and change nothing; a set the loader refuses puts the open
-  project, its files and the Upload view back as they were. There is **no new control in
-  the app**: the browser's Back returns to the Rhythm page.
+- **`/seesong/?set=<id>`** opens a set on the Result view in about 0.6 s. While the pictures
+  are fetched and the set is made, the loading view shows ("Opening ..."), so nothing else
+  can be started meanwhile. `?set` is taken out of the address once the set has opened, so
+  Start over and a copied address do not bring it back (other parameters and the hash stay);
+  a set that does not open keeps `?set`, so reloading the page tries again, and says so. An
+  unknown name, or pictures that cannot be fetched, are said on the Upload view and change
+  nothing; a set the loader refuses puts the open project, its files and the Upload view
+  back as they were. A project the person starts while the set is being made wins, and the
+  set stays silent. There is **no new control in the app**: the browser's Back returns to
+  the Rhythm page.
+- **A message that a project could not be opened stays on screen only until one opens**:
+  the message box (`#error-box`) is cleared when a project opens, and it is announced as an
+  alert (`role="alert"`), which it was not.
 - **The app's entry script grows by 892 bytes (374 gzipped).** Everything else a set needs
   (the opener, 11.7 KB, and the five card pictures) is a separate file fetched only for
   `?set`. The sets' tracks exist only in memory: a project saved from a set reopens without
@@ -39,10 +46,16 @@ changes no project format, no stored setting, no drawing and no export.
   which the app also uses; all 33 generated files (the 14 WAV songs among them) keep their
   SHA-256 (compared before and after), and the generator's own hash includes the writer.
 - **Pictures that ship carry only their picture.** `npm run lint` now fails a PNG or JPEG
-  with EXIF, XMP, content credentials, a comment or a colour profile, except the owner's
-  supplied originals, which are kept exactly as supplied so their credentials still verify
-  (`docs/brand/start-menu-pictures/`, `docs/brand/rhythm-cards/`). Every picture already in
-  the repository passed.
+  with EXIF, XMP, content credentials, a comment or a colour profile, a thumbnail in its
+  header, a segment hidden between the scans of a progressive picture, or bytes after its
+  end. The owner's supplied originals (`docs/brand/start-menu-pictures/`,
+  `docs/brand/rhythm-cards/`) are kept exactly as supplied so their credentials still
+  verify, but they are not exempt: they may carry only what the supplied files carry (a JFIF
+  header, EXIF limited to the generator's name, the size, an image id and a plain thumbnail
+  of the picture, and the credentials), and a location, a camera or its owner, a date, a
+  comment, XMP, an e-mail address or a picture hidden in the credentials fails. The check
+  covers every picture under `src/`, `docs/`, `public/` and `seesong/` and at the root.
+  Every picture already in the repository passed.
 - **The owner's five rhythm cards** (Beet, Cherry, Pineapple, Avocado, Shh) are in
   `docs/brand/rhythm-cards/` as supplied, with 1024 px copies for the app made by
   `docs/brand/make-card-art.py`. Their provenance records say what each file's credentials
@@ -52,17 +65,19 @@ changes no project format, no stored setting, no drawing and no export.
 
 ### New tests and checks
 
-- `test/unit/audio.test.ts` (35), `rhythm.test.ts` (22), `teach-compile.test.ts` (21),
-  `teach-catalogue.test.ts` (10), `open-set.test.ts` (14), `rhythm-library.test.ts` (4),
-  `media-metadata.test.ts` (9): the writer and sounds, what a rhythm is and where everything
+- `test/unit/audio.test.ts` (35), `rhythm.test.ts` (23), `teach-compile.test.ts` (24),
+  `teach-catalogue.test.ts` (10), `open-set.test.ts` (16), `rhythm-library.test.ts` (4),
+  `media-metadata.test.ts` (39): the writer and sounds, what a rhythm is and where everything
   falls (a sound within a sample of k/n of a beat at 60 to 100 beats a minute; one event ends
   exactly where the next begins), the compiler (the project opens through the loader with
   nothing repaired; Full minus Backing is the claps, at lag 0, no clipping; the same bytes
   every run; another tempo changes timings and audio only, other cards change pictures only),
   the sets, the opener and its door, the Rhythm page against the catalogue, and the picture
   check.
-- `test/e2e/rhythm.spec.ts` (22, `@rhythm`; the first set's opening is `@smoke`): each set
-  opens and is the project it was made as; the failure paths; Full and Backing exports of
+- `test/e2e/rhythm.spec.ts` (25, `@rhythm`; the first set's opening is `@smoke`): each set
+  opens and is the project it was made as (its ids compared with what the page itself works
+  out from the files it holds); the failure paths, the loading view, a project started
+  meanwhile winning, and a failed set keeping `?set`; Full and Backing exports of
   all three sets (audio at +1 ms against its own track, correlation 0.98; the decoded audio
   recorded in `test/expected/pcm.json`); the biggest card is drawn square in all six
   presentation modes, with a control that the same measure does see a stretched card; the

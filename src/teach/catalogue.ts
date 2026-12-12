@@ -58,7 +58,7 @@ export const RHYTHM_SETS: readonly RhythmSetInfo[] = [
     {
         id: 'beet-cherry-shh',
         title: 'Beet, Cherry and Shh',
-        about: 'Four-beat patterns of Beet, Cherry and Shh, a beat of silence, for the class to echo.',
+        about: 'Patterns of Beet, Cherry and Shh, each four beats and ending on a beat of silence, to clap along to.',
         version: EARLY_YEARS,
         cards: FRUIT_CARDS,
         definition: define('beet-cherry-shh', 'Beet, Cherry and Shh', 80, [

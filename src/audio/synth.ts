@@ -9,7 +9,10 @@
 // The same samples on the same browser engine. Math.sin and Math.exp are not
 // promised to agree in the last bit across engines, but a sample could only differ
 // if it sat within about 1e-12 of a 16-bit rounding step, so in practice a set's WAV
-// bytes agree everywhere. Nothing relies on that.
+// bytes agree everywhere. Only the tests lean on that: the browser test expects the
+// page's two tracks to have the same content ids as Node makes (both run V8), and the
+// recorded audio in test/expected/pcm.json comes from one engine. The app does not: it
+// makes a set's tracks afresh on each visit and names them by what they are.
 
 /** The rate every Rhythm set is written at. */
 export const SAMPLE_RATE = 44100;
