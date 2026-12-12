@@ -1,6 +1,6 @@
 # See Song: delivery plan (amended)
 
-> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. Slice A is in progress.
+> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. Slices 0 and A are merged.
 
 ## Context
 
@@ -13,13 +13,13 @@ What is wanted, in order:
 2. **Pictures that stay true.** A custom picture is fitted, never stretched, and drawn sharp. Whole characters from PDFs, not cropped ones. Originals are never degraded.
 3. **Safe editing.** Undo covers every edit, recorded timings survive editing, exports cannot be disturbed and recover from failure.
 4. **A start menu with four equal choices:** See Song (today's app, one selection away), Rhythm, Pitch, Notation. The owner has supplied the three new areas' pictures and their own lines (`docs/design/start-menu`).
-5. **Rhythm:** the owner's cards: four fruit characters that count the sounds in a beat (Beet, ta; Cherry, ta di; Pineapple, ta ki da, the triplet; Avocado, ta ka di mi) and the syllable cards (ta-a, ta, ta di, ta ki da, ta ki, ta ka di mi, the dotted pair ta ka, and Shh, a rest, with its bell). The owner's materials credit the syllables to Michael Driscoll (2012); the Rhythm area carries that credit.
+5. **Rhythm:** the owner's cards: four fruit characters that count the sounds in a beat (Beet, ta; Cherry, ta di; Pineapple, ta ki da, the triplet; Avocado, ta ka di mi) and the syllable cards (ta-a, ta, ta di, ta ki da, ta ki, ta ka di mi, the dotted pair ta ka, and Shh, a rest, with its bell). The owner's materials credit the syllables to a named author and year; the credit's wording is the owner's, and the Rhythm area carries it (decision 11).
 6. **Pitch, then Notation.** Pitch is solfege, letter names and singing: do to do on a staircase of coloured note characters (red, orange, yellow, green, blue, indigo, purple, red), each also named by its letter, C to C. Notation is reading music on the staff: five lines and four spaces, the treble clef, the time signature, the bar line and the stem, and the notes on the lines and in the spaces.
 7. **Everything already approved still lands:** calm motion, timing and alignment, teaching marks, the teaching timeline, practice versions, speed, live mode, observation sheets.
 
 **What removes duplicate work.** A Rhythm, Pitch or Notation set has two parts that are kept apart: a **semantic musical definition** (what the music is) and a **generated See Song project** (pictures, Full and Backing tracks, timings) that presents it. Both go through the same project and asset interfaces See Song itself uses; no workspace drives another's upload screen. The generated project is the presentation and interchange form. It never becomes the only record of the music's meaning, so a set can be regenerated, transposed, re-timed or drawn differently, and the later builders reuse the same generator. Because sets are ordinary projects, exports, word cards, observation sheets, practice versions and alignment work on them with no extra code.
 
-**Teachers' own printables keep working.** A printed character set already loads as a board in See Song today; slice B2 makes its characters whole instead of cropped. The built-in Rhythm, Pitch and Notation sets use the owner's own artwork, supplied by the owner: its provenance is recorded as supplied (including what each file's own credentials say about how it was made) and its licence is the one the owner states (process rule 4). Published sets that belong to others are never shipped. Builders (slice H) let a teacher map tiles from their own board to the same roles.
+**Teachers' own printables keep working.** A printed character set already loads as a board in See Song today; slice B2 makes its characters whole instead of cropped. The built-in Rhythm, Pitch and Notation sets use artwork supplied by the owner: its provenance is recorded as supplied (including what each file's own credentials say about how it was made) and its licence is the one the owner states (process rule 4). Published sets that belong to others are never shipped. Builders (slice H) let a teacher map tiles from their own board to the same roles.
 
 **Settled points.** The menu has four equal choices and no extra layer. Moving the app to its own address costs one helper default and five direct page loads in the tests, because every test enters through `openApp` (not "about 300 tests").
 
@@ -31,14 +31,14 @@ What is wanted, in order:
 | 2 | Genuinely shared engine interfaces, not relocated functions | "Shared engine interfaces" (defined in A, consumed by C to E) |
 | 3 | Picture fidelity: originals preserved, only derivatives capped; recovering artwork outside the PDF page area is proven feasible first; rotated and offset pages in the fixtures; sharpness plus visual checks; original art may be SVG or raster with provenance and licence | B1, B2, process rule 4, D |
 | 4 | Safe editing before expansion | B3 (new) |
-| 5 | The approved desktop and mobile mock-up is the visual specification; whole card clickable and keyboard accessible; flag until both new areas work | C, F |
+| 5 | The desktop and mobile mock-up (first approved at three tiles, since redrawn for four tiles and the owner's pictures) is the visual specification; whole card clickable and keyboard accessible; flag until the new areas have a first set | C, F |
 | 6 | Independent workspaces on one generation engine; semantic musical definitions kept apart from generated projects | Interfaces, D, E, H |
 | 7 | Synthetic regression, golden frames, accessibility checks, benchmarks, migration fixtures and independent review kept; non-blocking Firefox/WebKit kept; real-device export gate before F; defect reassessment | S, F, "Unscheduled defects" |
 | 8 | Sequence 0, A, A+, S, B1, B2, B3, C, D, E, F, G, H; map of what moved forward from `docs/plan.md` | Map, Order, "Brought forward" |
 
 ## Where things stand
 
-*Updated 2026-12-11, after slices 0 and A were merged.*
+*Updated 2026-12-12. Slices 0 and A were merged on 2026-12-11; the start menu is built as draft pull requests.*
 
 - **Done, on `main`:** Release 0; slice 0 (the logo, the scroll lock and the drawers, #41, #42 and #40); and **slice A**, reopening projects with one model, one loader and pictures that come back (#43). Each pull request was merged only after CI passed on the combined code. Checks on the merged `main`: lint, unit tests, a production build with no test hook in it, the full browser suite, `npm run compat-check` (both older builds open every committed saved file) and the exact golden and export frames.
 - The eight expected-fail tests that waited for A (KD13, KD32 to KD35, KD36 twice, KD53) are now normal tests. Still expected-fail: KD52 (stretched pictures) and KD55 (a PDF's page area cuts the artwork), both for B2 after its feasibility check.
@@ -46,7 +46,7 @@ What is wanted, in order:
 - **Not yet verified:** reopening on real boards (every test uses synthetic files), Safari export (a gate before F) and the iPhone scroll lock from #42. The last two need a real device. A five-step reopening check on the live site comes before A+ code builds on the 0.2.0 format.
 - Still open from the reassessment: KD54 (canon picker text under WCAG AA) and KD11 (zoom does not enlarge the board at desktop widths), the accessibility batch.
 - **The start menu** is built as two stacked draft pull requests (step 1, the app at `/seesong/` and the design reference, #46; step 2, the menu itself at `/?menu`, #47). It has four tiles; the owner's pictures and lines for Rhythm, Pitch and Notation are in it (they carry content credentials saying they were created by Google Generative AI, so their licence is recorded as the owner's to state); the line under See Song is still a placeholder. Nothing is merged.
-- **Next:** A+, documents first (`docs/project-format.md`), then S. A small change to the Result settings (they start shut at every width and open one group at a time) is built while the live check is pending.
+- **Next:** the A+ documents are written (`docs/project-format.md`, draft PR #44); the A+ code waits for the owner's reopening check on the live site and a review of that document, then S. The Result settings change (draft PR #45) waits for the owner's verdict.
 
 ## The map
 
@@ -84,7 +84,7 @@ What is wanted, in order:
 **Lanes that can run in parallel** (safe because they share no files or formats, so there is no conflict and nothing is built twice):
 - **S beside A+.** CI configuration, one test and one document.
 - **Accessibility batch (KD11, KD54)** after slice 0: DOM and CSS only; before C moves the tokens.
-- **The art gate for D and E is closed by the owner's own pictures** (the rhythm cards, the rainbow note characters on the owner's overview, the three menu pictures). What remains is for the owner to state how they were made and under which licence, which only the provenance records wait for.
+- **The art gate for D and E is partly closed by the pictures the owner supplied:** the three menu pictures, an overview sheet of the three areas, and seven rhythm cards (Beet, Cherry, Pineapple, Avocado, Shh, ta-a and the dotted pair ta ka). Not yet supplied: the plain cards ta, ta di, ta ki da, ta ki and ta ka di mi, and the rainbow note characters as files of their own (they are on the overview sheet only). The owner is also asked how the pictures were made and under which licence; the provenance records wait for that.
 - **Gate questions to the owner** (the "Style" button; the words under See Song; which tile order ships) at any time.
 - **Not parallel:** anything that changes the save format (A, A+, B2's optional fields, D/E definitions) and anything that edits `index.html` styles (B2 dialog, C, #40 to #42).
 
@@ -170,7 +170,7 @@ A block is built in the first PR that needs it, and no earlier. Later PRs only c
 | **C** Start-menu shell | M | Before D so set tests are written against the final address once. Hidden behind a flag. |
 | **D** Rhythm | L | First new area. Builds the synth, definitions, set compiler, and brings in the owner's cards. |
 | **E** Pitch | M | Same compiler with pitch instead of duration: solfege, letter names, singing. |
-| **F** Public launch | S | Flag flip, only after Rhythm and Pitch have a first set (Notation shows its page until H, or is left out, the owner's call) and the real-device export gate passes. |
+| **F** Public launch | S | Flag flip, only after Rhythm and Pitch have a first set (proposed: Notation shows its page until H, or is left out, the owner's call) and the real-device export gate passes. |
 | **G** Remaining approved plan | L (several PRs) | `docs/plan.md` minus what moved forward. |
 | **H** Notation: the staff, builders | L | Needs the timeline compiler (3a) and teaching marks (Release 2). |
 
@@ -331,10 +331,10 @@ Commits:
 
 ### C. Start-menu shell (branch `…-hub`)
 
-You see: nothing, until F. The approved desktop and mobile mock-up is the visual specification.
+You see: nothing, until F. The desktop and mobile mock-up (first approved at three tiles, since redrawn for four tiles and the owner's pictures) is the visual specification.
 
 Commits:
-0. `docs/design/start-menu/`: the approved mock (desktop 1280×720 and phone 390×800 in one image, no metadata chunks) and the responsive reference page that renders it (four columns from 1000 px, two by two from 701 to 999 px, four rows below that; lavender tile cards, title and short descriptor beneath, the heading "What would you like to do?"). The owner's pictures for the three new areas are cut from the files the owner supplied.
+0. `docs/design/start-menu/`: the mock-up (desktop 1280×720 and phone 390×800 in one image, no metadata chunks; first approved at three tiles, redrawn for four) and the responsive reference page it was made from (four columns from 1000 px, two by two from 701 to 999 px, four rows below that; lavender tile cards, title and short descriptor beneath, the heading "What would you like to do?"). The owner's pictures for the three new areas are cut from the files the owner supplied.
 1. Tokens and fonts move from `index.html` (about lines 1022 to 1167) to `src/ui/tokens.css`. The app looks identical.
 2. The app moves to `seesong/index.html` (Vite multi-page build). Relative asset references become root-absolute. `openApp`'s default path and the five direct page loads change (`build.spec.ts`, `environment.spec.ts` ×3, `smoke.spec.ts`). `scripts/check-repo.mjs` reads the pictogram sprite from the new file. README and the warm-up guide link to `/seesong/`.
 3. The hub at `/` (`index.html`, `src/hub/`): four equally prominent choices, each **one link** wrapping illustration, title and description, so the whole card is clickable and keyboard accessible (Tab lands once per card, Enter activates, visible focus on the card, no nested interactive elements). No Teaching Tools layer, dashboard or intermediate navigation. See Song is one selection away and keeps its existing upload workflow. The Rhythm, Pitch and Notation pictures are the owner's (the logo's frame holding each area's drawing), cut to the frame alone by `docs/brand/make-hub-icons.py`; `src/art/PROVENANCE.json` and its `check-repo` check start here (process rule 4). Light, dark, contrast and reduced motion; `#rhythm`, `#pitch` and `#notation` library shells. **Flag:** `/` redirects to `/seesong/` (keeping `?` and `#`) unless the address has `?menu`.
@@ -350,20 +350,20 @@ Commits:
 | C.5 | The hub is light | no app code loaded; hub JavaScript under 30 KB | build-output check |
 | C.6 | Links and docs | README, the warm-up guide and `og:url` point at the right page | grep check |
 | C.7 | Real hosting behaves | on the PR's Vercel preview `/seesong`, `/seesong/` and `/?menu` all resolve; `trailingSlash` in a `vercel.json` only if `/seesong` does not | manual check on the preview |
-| C.8 | Matches the approved design | hub screenshots at 1280×720 and 390×800 (light) differ from the committed reference render by no more than a threshold calibrated on the first run, then frozen | browser test |
+| C.8 | Matches the reference design | the menu and the reference page laid side by side at 1280×720, 768×1024 and 390×800 (light), every key box within 0.5 px and the pixels within a tolerance calibrated on the first run, then frozen | browser test (the reference comparison in `hub.spec.ts`) |
 | C.9 | Provenance enforced | every image under `src/` and `docs/brand/` has a provenance record whose hash matches; a file without one fails the check | `check-repo` |
 
 ### D. Rhythm (branch `…-rhythm`)
 
 You see (at `/?menu`): the Rhythm area, a library of sets, each opening in the See Song player.
 
-**The art gate is closed:** the owner has supplied the cards in the final style (Beet, Cherry, Pineapple, Avocado, Shh, ta-a and the dotted pair ta ka, 2048 px squares). Still to come from the owner: the plain cards ta, ta di, ta ki da, ta ki and ta ka di mi, and the answer to how the pictures were made and under which licence (their own content credentials say they were created by Google Generative AI, so the records state it and carry "owner to state").
+**The art gate is partly closed:** the owner has supplied seven cards in the final style (Beet, Cherry, Pineapple, Avocado, Shh, ta-a and the dotted pair ta ka, 2048 px squares). Still to come from the owner: the plain cards ta, ta di, ta ki da, ta ki and ta ka di mi, so the syllable set cannot be built until they arrive; and the answer to how the pictures were made and under which licence. The three menu pictures, the overview sheet and two of the cards were checked: their own content credentials say they were created by Google Generative AI, so the records state it and carry "owner to state"; the other cards are checked when they are added.
 
 Commits:
 1. `src/audio/synth` and `wav`: click, clap, bell; WAV encoder. Plain `.mjs` modules with `.d.mts` typings (the pattern `scripts/lib/` uses), shared by Node scripts and the browser bundle. The fixture generator's `writeWav` moves here; no second copy.
 2. `src/music/rhythm.ts`: the **semantic rhythm definition** with stable event ids: tempo, metre, subdivisions (1, 2, 3 or 4 even sounds a beat; three is the triplet), durations from a sixteenth to a whole note, rests, ties, dotted values, accents, phrase structure; validation and a version number. A rest or a tied-on note keeps the syllable it would have had, shown in brackets, because the rhythm syllables teachers use name what is silent as well as what sounds. Unit tests.
 3. `src/teach/compile.ts`: `compile(definition)` returns the presentation project (canonical model, occurrences carrying `music: {definition, event}`) and its assets (Full and Backing WAV, tile pictures), registered through `AssetStore`. Regenerating with another tempo keeps occurrence ids, so marks and timings stay attached. Unit tests.
-4. The owner's cards, added as the owner supplied them (kept unchanged so their credentials still verify) and cut or scaled only as derivatives, each with a provenance record (process rule 4). The area's page carries the credit for the syllables the owner's materials give (Michael Driscoll, 2012).
+4. The owner's cards, added as the owner supplied them (kept unchanged so their credentials still verify) and cut or scaled only as derivatives, each with a provenance record (process rule 4). The area's page carries the credit for the syllables that the owner's materials give (decision 11).
 5. `openSet(id)`: `loadProject(compile(definition), store, seeSongHost)`. It never touches a file input or `handleFiles`. `/seesong/?set=<id>` opens it, then removes `?set` from the address (otherwise Start over would reopen the set). The header's Back goes to `/#rhythm`. The teach code loads only when `?set` is present.
 6. Rhythm library page (cards from `src/teach/catalogue.ts`) and first sets (proposed from the owner's overview: Fruit Rhythms, the four characters that count one to four sounds; Rhythm Syllables, the syllable cards; then echo patterns made from them). Full track = beat plus claps; Backing = beat only, so the class echoes over the Backing export.
 7. Golden frames and recorded PCM hashes per set; docs.
@@ -385,9 +385,9 @@ Commits:
 
 You see (at `/?menu`): the Pitch area: do re mi fa sol la ti do as coloured note characters on a staircase, each also named by its letter (C to C), to hear and sing along with.
 
-**The gate is closed by the owner's overview:** the rainbow scheme (do red, re orange, mi yellow, fa green, sol blue, la indigo, ti purple, the upper do red again) and the note characters with faces. Hand signs are not on the owner's overview, so they are not built; the owner may add them later as a third label layer.
+**The colour question is answered by the owner's overview:** the rainbow scheme (do red, re orange, mi yellow, fa green, sol blue, la indigo, ti purple, the upper do red again) and the note characters with faces. Hand signs are not on the owner's overview, so they are not built; the owner may add them later as a third label layer.
 1. `src/music/pitch.ts`: the **semantic pitch definition**: pitch, scale degree, tonic, key, octave, duration, accidentals, with stable event ids. Movable do in C major is the first implementation, not a restriction: tonic and key are data. Bell-tone synthesis (equal temperament, do = C4 = 261.63 Hz).
-2. The eight note characters from the owner's pictures (colour, face, syllable), each with a provenance record. Letter names are a second label layer on the same picture, not a second art set (the owner's overview shows both, as "C (do)").
+2. The eight note characters (colour, face, syllable), each with a provenance record. The owner's overview sheet shows them, and files of their own are needed from the owner (not yet supplied). Letter names are a second label layer on the same picture, not a second art set (the owner's overview shows both, as "C (do)").
 3. Pitch library page and sets (proposed: the solfege staircase, up and down; letter names and solfege together; echo three notes). Full track = the tones; Backing = a steady beat, so the class sings over it.
 4. The four-note warm-up becomes the first set the compiler builds, keeping its README and video. Tests and docs.
 
@@ -449,7 +449,7 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | # | Decision | Status |
 |---|---|---|
 | 1 | KD13 (Finish keeps timings) in slice A, its own commit | Decided |
-| 2 | Menu behind a flag until Rhythm and Pitch each have a first set (Notation shows its page until H, or is left out) and the real-device gate passes | Decided; Notation's part is the owner's call |
+| 2 | Menu behind a flag until Rhythm and Pitch each have a first set (Notation shows its page until H, or is left out) and the real-device gate passes | Proposed (it was "Rhythm and Notation each" when decided); the owner decides Notation's part |
 | 3 | The app moves to `/seesong/`; old bookmarks land on the menu once F ships; analytics paths change | Accepted in principle; confirmed on C's preview |
 | 4 | Rhythm words: beet, cherry, pineapple, avocado with the owner's characters, so pupils' vocabulary carries over | **Answered by the owner's cards and overview** |
 | 5 | Bell and solfege colours: the rainbow scheme (do red to ti purple) | **Answered by the owner's overview** |
@@ -458,13 +458,14 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | 8 | Package file ending `.seesong` | Decided 2026-12-11 |
 | 9 | How the owner's pictures were made, which licence the owner holds them under, and whether the site says so | Owner to state; recorded as "owner to state" until then |
 | 10 | The order of the tiles: See Song, Rhythm, Pitch, Notation (the owner's order for the three areas, the app first) or the owner's conversational order | Owner's call; one list item |
+| 11 | The credit for the rhythm syllables: the owner's materials credit a named author and year. The wording is the owner's; if the syllables or the cards are anyone's published work, process rule 4's third-party path applies (a licence on the allow-list and an attribution) | Owner to state |
 
 ## Risks
 - **Slice A is the largest and everything after depends on its format.** Mitigations: the model and loader land with no visible change first (cut point after commit 6), the canonical round trip and `compat-check` guard every later step, and the dual-write rule keeps older builds working.
 - **Hashing and package memory.** `crypto.subtle` needs a secure context (a fallback covers plain http); JSZip holds a package in memory. Limits are documented, measured and refused explicitly, never truncated silently.
 - **Provisional matching can still be confirmed wrongly.** The confirmation names the file, page count and sizes; hash identification supersedes it after the first confirmed save.
 - **Whole PDF pages may not be recoverable for every PDF.** B2 commit 0 decides, before any implementation, and the dialog never promises more than the check proved.
-- **Art provenance.** The owner's pictures carry content credentials saying they were created by Google Generative AI. Whether and how they can be published depends on the generator's terms and on the owner's jurisdiction, and that is for the owner to state; the records say what the files say, and the check stops an unrecorded file entering the repository. Not known: whether any picture derives from a third-party printable set (the owner is asked).
+- **Art provenance.** The owner's pictures carry content credentials saying they were created by Google Generative AI. Whether and how they can be published depends on the generator's terms and on the owner's jurisdiction, and that is for the owner to state; the records say what the files say, and the check stops an unrecorded file entering the repository. Not known: whether any picture derives from a third-party printable set; the files' credentials list input images (several with no credentials of their own) and do not say what they were, so the owner is asked.
 - **Hosting.** `/seesong` without a slash depends on Vercel's behaviour; checked on the preview (C.7), with `vercel.json` as the fallback.
 - **Golden churn.** B2 rewrites every golden frame. It is the only slice that does, and its commits are marked [visual].
 - **Safari.** Cannot be verified from CI. S reports in the non-blocking job, and F is gated on real-device results.
