@@ -38,6 +38,17 @@ function page(settled: { outcome?: LoadOutcome; dropped?: boolean; throws?: bool
 const refusal: LoadOutcome = { ok: false, stage: 'validate', issues: [{ level: 'error', code: 'x', path: '', message: 'The file has no pages.' }] };
 const file = (name: string) => new File([new Uint8Array(8)], name, { type: 'audio/wav' });
 
+/** A JPEG's width and height, from its frame header. */
+function jpegSize(bytes: Uint8Array): { w: number; h: number } {
+    let at = 2;
+    while (at + 9 < bytes.length) {
+        const marker = bytes[at + 1];
+        if (bytes[at] === 0xff && (marker === 0xc0 || marker === 0xc1 || marker === 0xc2)) return { h: (bytes[at + 5] << 8) | bytes[at + 6], w: (bytes[at + 7] << 8) | bytes[at + 8] };
+        at += 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+    }
+    throw new Error('no frame header');
+}
+
 describe('the card pictures', () => {
     it('are listed for every card of every card set, each a real JPEG on disk', async () => {
         const ids = CARD_SETS.flatMap((set) => Object.values(set.cards).map((c) => c.id));
@@ -47,6 +58,8 @@ describe('the card pictures', () => {
             const bytes = await fromDisk(CARD_FILES[id].url);
             expect(bytes.length, id).toBeGreaterThan(10_000);
             expect([...bytes.slice(0, 3)], id).toEqual([0xff, 0xd8, 0xff]);
+            // 1024 px: the biggest draw (a 1080p Spotlight, about 990 px) is never stretched by more than a few per cent.
+            expect(jpegSize(bytes), `${id}: a square, 1024 px a side`).toEqual({ w: 1024, h: 1024 });
         }
         expect(Object.keys(CARD_FILES).sort()).toEqual([...new Set(ids)].sort());
     });

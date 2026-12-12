@@ -2,7 +2,7 @@
 // check the map against the card sets without a page, and so that the opener's imports are plain.
 //
 // `?url` makes Vite emit the file and give its address (a picture over 4 KB would be a URL anyway; the
-// suffix says it is always one, never a copy inside the script). The file is the 640 px copy made by
+// suffix says it is always one, never a copy inside the script). The file is the 1024 px copy made by
 // docs/brand/make-card-art.py from the card the owner supplied.
 
 import avocado from '../teach/cards/avocado.jpg?url';

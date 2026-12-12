@@ -44,7 +44,7 @@ changes no project format, no stored setting, no drawing and no export.
   (`docs/brand/start-menu-pictures/`, `docs/brand/rhythm-cards/`). Every picture already in
   the repository passed.
 - **The owner's five rhythm cards** (Beet, Cherry, Pineapple, Avocado, Shh) are in
-  `docs/brand/rhythm-cards/` as supplied, with 640 px copies for the app made by
+  `docs/brand/rhythm-cards/` as supplied, with 1024 px copies for the app made by
   `docs/brand/make-card-art.py`. Their provenance records say what each file's credentials
   say and that the licence is the owner's to state. **The credit for the rhythm syllables is
   the owner's wording and is not yet written: the Rhythm page is not to be merged or opened

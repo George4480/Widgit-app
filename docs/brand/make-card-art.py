@@ -7,9 +7,11 @@ to the second. Needs Pillow. With Pillow 13.0.0 it reproduces the committed file
 
 Each supplied card is a 2048 px square: a white rounded frame holding the character, its note shape and its
 syllables, on a lavender plate. The app draws the whole card, so nothing is cut away (the word is part of what a
-child learns from); the card is only scaled down to 640 px square, which is about four times the width a card is
-drawn at in a 720p video and a little over twice that in a 1080p one. The picture is saved as JPEG at quality 88
-with full-resolution colour (no chroma subsampling, so the purple syllables stay crisp against white).
+child learns from); the card is only scaled down to 1024 px square. That is about what the biggest draws need: at
+720p the Conveyor draws the active card about 480 px wide and the Spotlight about 650, and a 1080p export draws them
+about 730 and 990, so a 1024 px copy is never stretched by more than a few per cent (a 640 px copy was a little soft
+in the 1080p Spotlight). The picture is saved as JPEG at quality 88 with full-resolution colour (no chroma
+subsampling, so the purple syllables stay crisp against white).
 
 The supplied files carry signed content credentials, an EXIF block and an XMP packet. The scaled copies carry none
 of them: Pillow writes only what it is given, and this script checks that nothing but the picture's own segments
@@ -25,7 +27,7 @@ from PIL import Image
 SRC, OUT = sys.argv[1:3]
 NAMES = ('beet', 'cherry', 'pineapple', 'avocado', 'shh')
 SIDE = 2048
-SIZE = 640
+SIZE = 1024
 QUALITY = 88
 # The segments a JPEG with only its picture has: start, JFIF header, tables, frame, scan. Nothing else is metadata.
 PICTURE_ONLY = {0xD8, 0xE0, 0xDB, 0xC0, 0xC4, 0xDA, 0xD9}
