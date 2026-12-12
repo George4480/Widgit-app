@@ -55,19 +55,21 @@
              the app never downloads them: the menu is not shown, and a hidden picture is not fetched. -->
         <section id="view-menu" class="view">
             <h1 tabindex="-1">What would you like to do?</h1>
+            <!-- The order is the owner's ("Rhythm, notation pitch seesong", read literally): Rhythm, Notation, Pitch,
+                 See Song. It is the Tab order and the reading order, and the same as docs/design/start-menu/index.html. -->
             <ul class="menu">
-                <li>
-                    <a class="door" href="/seesong/" aria-labelledby="w-see-song" aria-describedby="d-see-song">
-                        <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
-                        <div class="txt"><div class="word" id="w-see-song">See Song</div>
-                        <div class="desc" id="d-see-song">Turn symbol songboards into karaoke videos</div></div>
-                    </a>
-                </li>
                 <li>
                     <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
                         <div class="tile"><img src="/src/hub/icons/rhythm.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
                         <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
+                    </a>
+                </li>
+                <li>
+                    <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
+                        <div class="tile"><img src="/src/hub/icons/notation.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-notation">Notation</div>
+                        <div class="desc" id="d-notation">Reading music on the staff</div></div>
                     </a>
                 </li>
                 <li>
@@ -78,10 +80,10 @@
                     </a>
                 </li>
                 <li>
-                    <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
-                        <div class="tile"><img src="/src/hub/icons/notation.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
-                        <div class="txt"><div class="word" id="w-notation">Notation</div>
-                        <div class="desc" id="d-notation">Reading music on the staff</div></div>
+                    <a class="door" href="/seesong/" aria-labelledby="w-see-song" aria-describedby="d-see-song">
+                        <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
+                        <div class="txt"><div class="word" id="w-see-song">See Song</div>
+                        <div class="desc" id="d-see-song">Turn symbol songboards into karaoke videos</div></div>
                     </a>
                 </li>
             </ul>

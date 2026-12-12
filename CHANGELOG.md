@@ -7,7 +7,7 @@ unchanged; Release 0's regression suite checks that.
 ## Unreleased — The start menu (start menu, step 2)
 
 The page the website will open to: "What would you like to do?" and four equal
-choices, See Song, Rhythm, Pitch and Notation, from the reference page and mock-up
+choices, Rhythm, Notation, Pitch and See Song, from the reference page and mock-up
 (`docs/design/start-menu`). **It is at `/?menu` only, and `/` still opens the
 app**, so nothing changes for a teacher until the owner decides to open it. It
 changes no project format, no stored setting, no drawing and no export.
@@ -16,10 +16,14 @@ changes no project format, no stored setting, no drawing and no export.
 
 - **The start menu.** Four equal square cards: four in a row from 1000 px wide, two
   by two from 701 to 999 px, four rows below that (the 128 px picture at the left).
-  The order is See Song, Rhythm, Pitch, Notation: the app that exists first, then
-  the owner's order for the three new areas (the owner's listing in conversation
-  put See Song third; which order ships is theirs to say, and it is one list
-  item). Each card is one link wrapping its picture, its word and its line, so the
+  **The order is Rhythm, Notation, Pitch, See Song**: the owner answered "Rhythm,
+  notation pitch seesong", read literally, so the app is last and Notation comes
+  before Pitch. It is the third order the owner has given (the overview sheet has
+  Rhythm, Pitch, Notation; an earlier listing put See Song third), so it is one list
+  item in the page, the reference page and the test's expectation, and there is a
+  contact sheet of it to look at. Two things to look at on a phone before the menu
+  opens: See Song is the bottom row, so the existing audience scrolls to it, and
+  Notation is second but built last. Each card is one link wrapping its picture, its word and its line, so the
   whole card is the target: its name is the word and its description the line
   ("See Song, link, Turn symbol songboards into karaoke videos"), the pictures are
   decorative, and nothing inside a card is a second control. One Tab stop per card, in order.
@@ -72,8 +76,11 @@ changes no project format, no stored setting, no drawing and no export.
   Generative AI" (digital source type: trained algorithmic media), that an
   imperceptible SynthID watermark was added, and that the last step was a transcode
   by Google; they also list input images, several with no credentials of their own,
-  which the files do not identify. The records say all this, the licence is recorded
-  as "owner to state" because which licence the owner holds them under is theirs to
+  which the files do not identify. The records say all this, and that the owner
+  states that no third-party material was an input (confirmed for all nineteen
+  pictures supplied so far; the files do not let anyone check it) and that the site
+  needs no credit for how the pictures were made. The licence is recorded as "owner
+  to state" because which licence the owner holds them under is theirs to
   state, and whether the cut pictures still carry the watermark is not known.** The logo and everything made from
   it have the same licence value; the two Andika font files are recorded as SIL's
   work under the SIL Open Font License, with the licence text that was already

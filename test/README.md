@@ -696,8 +696,12 @@ a computer, 0.34 and 0.69% on a tablet and 0.35 and 0.72% on a phone; the See So
 picture is cut from the logo master by CSS in the reference and is its own file in the
 page, and the text is drawn twice, so the pixels are not identical. Which picture is in
 which card is a test of its own: the bytes each card loads must be the file it is meant
-to show. To change the design, change the reference page (and its mock-up) first. Five
-of its cases are `@smoke`, so the Firefox and WebKit job runs them.
+to show. To change the design, change the reference page (and its mock-up) first. The
+order of the cards (Rhythm, Notation, Pitch, See Song, the owner's) is written out in the
+test (`CARDS`), apart from the page, so a reorder fails until it is meant; the cases that
+go over the three areas pick them by their link, not by a position, so where the app
+stands in the order does not matter to them. Five of its cases are `@smoke`, so the
+Firefox and WebKit job runs them.
 `test/unit/hub-views.test.ts` tests which view an address asks for.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.

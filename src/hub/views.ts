@@ -5,7 +5,8 @@
 
 export type View = 'menu' | 'rhythm' | 'pitch' | 'notation';
 
-const AREAS: readonly View[] = ['rhythm', 'pitch', 'notation'];
+// In the menu's order (Rhythm, Notation, Pitch; See Song is the app, not a view of this page).
+const AREAS: readonly View[] = ['rhythm', 'notation', 'pitch'];
 
 /** The view an address's hash asks for: an area's name (any case), else the menu. */
 export function viewFor(hash: string): View {

@@ -9,12 +9,17 @@ import type { Page } from '@playwright/test';
  * The start menu (docs/design/start-menu): the site's root page, shown at /?menu until it opens to
  * visitors (docs/delivery-plan.md, slice C). Four equal choices, each one link.
  */
+// In the owner's order ("Rhythm, notation pitch seesong", read literally): the app is last. This list is the
+// expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
 const CARDS = [
-    { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/seesong/', picture: '/src/hub/seesong-mark.png' },
     { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '#rhythm', picture: '/src/hub/icons/rhythm.png' },
-    { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
     { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
+    { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
+    { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/seesong/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
+
+/** The three areas' cards: everything but the app, wherever the app stands in the order. */
+const AREA_CARDS = CARDS.filter((card) => card.href !== '/seesong/');
 
 const PHONE = { width: 390, height: 800 };
 const TABLET = { width: 768, height: 1024 };
@@ -49,21 +54,21 @@ test.describe('the start menu @hub', () => {
             - heading "What would you like to do?" [level=1]
             - list:
               - listitem:
-                - link "See Song":
-                  - /url: /seesong/
-                  - text: See Song Turn symbol songboards into karaoke videos
-              - listitem:
                 - link "Rhythm":
                   - /url: "#rhythm"
                   - text: Rhythm Say, clap and read rhythm patterns
+              - listitem:
+                - link "Notation":
+                  - /url: "#notation"
+                  - text: Notation Reading music on the staff
               - listitem:
                 - link "Pitch":
                   - /url: "#pitch"
                   - text: Pitch Solfege, letter names and singing
               - listitem:
-                - link "Notation":
-                  - /url: "#notation"
-                  - text: Notation Reading music on the staff
+                - link "See Song":
+                  - /url: /seesong/
+                  - text: See Song Turn symbol songboards into karaoke videos
         `);
     });
 
@@ -205,10 +210,11 @@ test.describe('the start menu @hub', () => {
         await page.keyboard.press('Tab');
         expect(await page.evaluate(() => document.activeElement?.closest('a.door') ?? null), 'a fifth Tab leaves the cards: four stops, no more').toBeNull();
         await page.keyboard.press('Shift+Tab');
-        expect(await focused(), 'Shift+Tab comes back to the last card').toBe('#notation');
+        expect(await focused(), 'Shift+Tab comes back to the last card, the app').toBe(CARDS[CARDS.length - 1].href);
         await page.keyboard.press('Shift+Tab');
+        expect(await focused(), 'and one more to the card before it').toBe(CARDS[CARDS.length - 2].href);
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('heading', { level: 1 }), 'the card before the last').toHaveText('Pitch');
+        await expect(page.getByRole('heading', { level: 1 }), 'Enter on the card before the last').toHaveText(CARDS[CARDS.length - 2].name);
     });
 
     test('a card never collapses below 44 px each way', async ({ page }) => {
@@ -308,7 +314,8 @@ test.describe('the start menu looks right in each theme @hub', () => {
                 expect(ratio, `${selector} against the page`).toBeGreaterThanOrEqual(4.5);
             }
             await page.keyboard.press('Tab');
-            const focus = await page.getByRole('link', { name: 'See Song', exact: true }).evaluate((el) => {
+            // The first Tab stop is the first card, whichever card the order puts first.
+            const focus = await page.getByRole('link', { name: CARDS[0].name, exact: true }).evaluate((el) => {
                 const st = getComputedStyle(el);
                 return { colour: st.outlineColor, style: st.outlineStyle, width: parseFloat(st.outlineWidth) };
             });
@@ -361,7 +368,7 @@ test.describe('the start menu looks right in each theme @hub', () => {
             expect((await edge('Rhythm')).colour, `a hover at ${size.width}`).toBe(highlight);
             await page.mouse.move(0, 0);
             await page.keyboard.press('Tab');
-            const ring = await card('See Song').evaluate((el) => {
+            const ring = await card(CARDS[0].name).evaluate((el) => {
                 const st = getComputedStyle(el);
                 return { style: st.outlineStyle, width: st.outlineWidth, colour: st.outlineColor };
             });
@@ -396,7 +403,7 @@ test.describe('the start menu looks right in each theme @hub', () => {
 test.describe('the three areas\' pages @hub', () => {
     test.use({ viewport: COMPUTER });
 
-    for (const { name, href, description } of CARDS.slice(1)) {
+    for (const { name, href, description } of AREA_CARDS) {
         const hash = href;
         test(`${name}: a card opens its page, with the focus on its heading; the way back is a link @smoke`, async ({ page }) => {
             await openMenu(page);
