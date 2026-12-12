@@ -1,6 +1,7 @@
-// Where every picture, sound and font in the repository came from
+// Where every picture, sound and font that ships came from
 // (docs/delivery-plan.md, process rule 4). src/art/PROVENANCE.json has one record
-// for each such file under src/ and docs/: who made it, when it was added, how,
+// for each such file under src/, docs/, public/ and seesong/, or at the repository's
+// root: who made it, when it was added, how,
 // under which licence, and whether it is someone else's. scripts/check-repo.mjs
 // fails a file with no record, a record with no file, and a file that has
 // changed since it was recorded, so a picture cannot arrive without its origin
@@ -9,9 +10,16 @@ import crypto from 'node:crypto';
 
 export const RECORDS = 'src/art/PROVENANCE.json';
 
-/** The files that need a record: pictures, sounds and fonts, anywhere under src/ or docs/. */
+/** The pictures, sounds, video and fonts a record is needed for, by file ending. */
+const MEDIA = /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|tiff?|heic|svgz?|ico|wav|mp3|ogg|oga|ogv|opus|m4a|aac|flac|aiff?|midi?|mp4|m4v|webm|mov|woff2?|ttf|otf|eot)$/i;
+
+/**
+ * The files that need a record: those pictures, sounds and fonts anywhere under src/, docs/, public/ (what the
+ * build copies as it is) or seesong/ (the app's page), or at the repository's root. Not tests' fixtures and
+ * goldens (test/), nor the examples (examples/), which document their own origin.
+ */
 export const isCovered = (file) =>
-    /^(?:src|docs)\//.test(file) && /\.(?:png|jpe?g|gif|webp|avif|svg|ico|wav|mp3|ogg|mp4|woff2?|ttf|otf)$/i.test(file);
+    (/^(?:src|docs|public|seesong)\//.test(file) || !file.includes('/')) && MEDIA.test(file);
 
 /**
  * A licence is one this list knows. "owner to state" is the honest value for the
@@ -72,4 +80,4 @@ export function provenanceProblems(records, files, read) {
 
 /** The files whose licence only the owner can state yet. */
 export const awaitingOwner = (records) =>
-    (records?.files ?? []).filter((r) => r.licence === 'owner to state').map((r) => r.path);
+    (Array.isArray(records?.files) ? records.files : []).filter((r) => r?.licence === 'owner to state').map((r) => r.path);

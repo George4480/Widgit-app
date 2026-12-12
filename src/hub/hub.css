@@ -24,6 +24,10 @@ main { display: none; width: 100%; flex-direction: column; align-items: center; 
 .show-menu main { display: flex; }
 .view { width: 100%; display: flex; flex-direction: column; align-items: center; }
 .view[hidden] { display: none; }
+/* A link straight to an area shows that area from the first paint: index.html marks <html> with data-view
+   before anything is drawn, and views.ts keeps data-view in step from then on. */
+html[data-view="rhythm"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
+html[data-view="rhythm"] #view-rhythm, html[data-view="notation"] #view-notation { display: flex; }
 
 h1 {
     font-size: clamp(1.5rem, 3.2vw, 2.25rem);
@@ -74,7 +78,8 @@ h1:focus { outline: none; }
    light page and 6.9:1 on the dark one. */
 .door:focus-visible { outline: 4px solid var(--primary); outline-offset: 8px; }
 
-.word { font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 2rem); margin-top: 16px; line-height: 1.1; }
+.menu > li { min-width: 0; }
+.word { font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 2rem); margin-top: 16px; line-height: 1.1; overflow-wrap: anywhere; }
 .desc {
     color: var(--text-muted);
     font-size: clamp(0.95rem, 1.5vw, 1.1rem);
@@ -82,6 +87,7 @@ h1:focus { outline: none; }
     line-height: 1.35;
     max-width: 18em;
     text-wrap: balance;
+    overflow-wrap: anywhere;
 }
 
 /* An area's page, until its first sets are made. */
@@ -101,12 +107,14 @@ h1:focus { outline: none; }
 @media (max-width: 700px) {
     body { padding: 28px 20px; }
     h1 { margin-bottom: 26px; }
-    .menu { grid-template-columns: 1fr; gap: 22px; }
-    .door { flex-direction: row; text-align: left; align-items: center; gap: 18px; }
+    .menu { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    /* A row: the picture, then the words beside it. With enlarged text there is no room for 7rem of words
+       beside the picture, and they drop beneath it instead of pushing the page sideways. */
+    .door { flex-direction: row; flex-wrap: wrap; text-align: left; align-items: center; gap: 12px 18px; }
     .tile { width: 128px; flex: none; border-width: 2px; padding: 9px; }
     .word { margin-top: 0; font-size: 1.55rem; }
     .desc { font-size: 1rem; margin-top: 4px; }
-    .txt { min-width: 0; }
+    .txt { flex: 1 1 7rem; min-width: 0; }
 }
 
 /* Nothing moves when the computer asks for less motion. */
@@ -124,10 +132,11 @@ h1:focus { outline: none; }
     .back { color: #ffff00; }
 }
 
-/* Forced colours (Windows High Contrast): the system's colours, with the card's edge and the focus drawn. */
+/* Forced colours (Windows High Contrast). The system supplies the colours and drops the fill and the shadow, so the
+   card is only its edge: in the text colour (it would be the link's blue, as the tile is inside a link), 3 px at
+   every width (2 px on a phone otherwise), and the highlight colour on a hover, which is otherwise invisible.
+   The focus outline and the link colour are forced to the system's by the browser without any rule here. */
 @media (forced-colors: active) {
-    .tile { border: 3px solid CanvasText; box-shadow: none; }
+    .tile { border: 3px solid CanvasText; }
     .door:hover .tile { border-color: Highlight; }
-    .door:focus-visible, .back:focus-visible { outline: 4px solid Highlight; }
-    .back { color: LinkText; }
 }

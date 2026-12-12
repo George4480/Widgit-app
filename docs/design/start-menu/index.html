@@ -2,8 +2,8 @@
 <!--
   Start menu: reference page.
 
-  This renders the approved mock-up (start-menu-mock.png) at any window size:
-  three equal choices on a computer, three rows on a phone. It is static HTML
+  This is the page the approved mock-up (start-menu-mock.png) was made from, and it
+  can be opened at any window size: three equal choices on a computer, three rows on a phone. It is static HTML
   and CSS with no script, and it is a reference, not the page the website serves.
   The real page (src/hub/ and the site's index.html) is built from it, takes its
   colours and fonts from src/ui/tokens.css instead of the copies below, and must
@@ -51,18 +51,20 @@
   .door:hover .tile { background:var(--tile-hover); box-shadow:var(--shadow-lg); }
   .door:focus-visible { outline:none; }
   .door:focus-visible .tile { box-shadow:0 0 0 4px var(--ring), var(--shadow); }
-  .word { font-weight:700; font-size:clamp(1.4rem, 2.6vw, 2rem); margin-top:16px; line-height:1.1; }
-  .desc { color:var(--text-muted); font-size:clamp(.95rem, 1.5vw, 1.1rem); margin-top:6px; line-height:1.35; max-width:18em; text-wrap:balance; }
+  .menu > li { min-width:0; }
+  .word { font-weight:700; font-size:clamp(1.4rem, 2.6vw, 2rem); margin-top:16px; line-height:1.1; overflow-wrap:anywhere; }
+  .desc { color:var(--text-muted); font-size:clamp(.95rem, 1.5vw, 1.1rem); margin-top:6px; line-height:1.35; max-width:18em; text-wrap:balance; overflow-wrap:anywhere; }
 
   @media (max-width: 700px) {
     body { justify-content:center; padding:28px 20px; }
     h1 { margin-bottom:26px; }
-    .menu { grid-template-columns:1fr; gap:22px; }
-    .door { flex-direction:row; text-align:left; align-items:center; gap:18px; }
+    .menu { grid-template-columns:minmax(0,1fr); gap:22px; }
+    /* A row; with enlarged text the words drop beneath the picture instead of pushing the page sideways. */
+    .door { flex-direction:row; flex-wrap:wrap; text-align:left; align-items:center; gap:12px 18px; }
     .tile { width:128px; flex:none; border-width:2px; padding:9px; }
     .word { margin-top:0; font-size:1.55rem; }
     .desc { font-size:1rem; margin-top:4px; }
-    .txt { min-width:0; }
+    .txt { flex:1 1 7rem; min-width:0; }
   }
 </style>
 </head>

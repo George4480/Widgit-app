@@ -54,7 +54,12 @@ if (insideRepo) {
 // non-ASCII character, and the quoted name would match no file.
 const sources = insideRepo
     ? git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean)
-    : ['index.tsx', ...fs.readdirSync('src', { recursive: true }).map((f) => `src/${f}`)];
+    : [
+        'index.tsx',
+        ...fs.readdirSync('.').filter((f) => fs.statSync(f).isFile()),
+        ...['src', 'docs', 'seesong', 'public'].filter((d) => fs.existsSync(d))
+            .flatMap((d) => fs.readdirSync(d, { recursive: true }).map((f) => `${d}/${String(f).replace(/\\/g, '/')}`)),
+    ];
 const unsafe = [];
 for (const file of sources) {
     if (!/\.(?:[cm]?[jt]sx?)$/.test(file) || file.endsWith('.d.mts') || !fs.existsSync(file)) continue;
@@ -93,11 +98,18 @@ if (unsafe.length) {
     if (!fs.existsSync(RECORDS)) {
         failures.push(`${RECORDS} is missing: it records where every picture, sound and font came from.`);
     } else {
-        const records = JSON.parse(fs.readFileSync(RECORDS, 'utf8'));
-        const wrong = provenanceProblems(records, sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
-        if (wrong.length) failures.push('Pictures, sounds and fonts need a current provenance record (docs/delivery-plan.md, process rule 4):\n  ' + wrong.join('\n  '));
-        const waiting = awaitingOwner(records);
-        if (waiting.length) console.log(`Provenance: ${waiting.length} of ${records.files.length} records wait for the owner to state a licence (not a failure).`);
+        let records;
+        try {
+            records = JSON.parse(fs.readFileSync(RECORDS, 'utf8'));
+        } catch (e) {
+            failures.push(`${RECORDS} is not valid JSON: ${e.message}`);
+        }
+        if (records) {
+            const wrong = provenanceProblems(records, sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
+            if (wrong.length) failures.push('Pictures, sounds and fonts need a current provenance record (docs/delivery-plan.md, process rule 4):\n  ' + wrong.join('\n  '));
+            const waiting = awaitingOwner(records);
+            if (waiting.length) console.log(`Provenance: ${waiting.length} of ${records.files.length} records wait for the owner to state a licence (not a failure).`);
+        }
     }
 }
 

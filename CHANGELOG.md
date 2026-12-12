@@ -33,15 +33,28 @@ changes no project format, no stored setting, no drawing and no export.
   `/?menu#notation`): a heading, a sentence and a link back, saying the first sets
   are being made. They are views of the one page, chosen by the address's hash, so
   a link is an ordinary link, Back and Forward work, each opens directly, the tab's
-  title says where you are and the focus moves to the heading. An address that
-  names no area shows the menu.
+  title says where you are and the focus moves to the heading. A link straight to
+  an area is marked on the page before anything is drawn, so that area, not the
+  menu, is what the first paint shows. An address that names no area shows the
+  menu.
+- **On a phone the rows give way to enlarged text.** A row is the picture with
+  the words beside it; when the device's text size leaves no room for them they
+  drop beneath the picture, so the page never scrolls sideways (before this, text
+  at 150% scrolled it sideways at 320 px, and at 300% at 390 px: measured). The
+  page and the reference page have the same rules, so they still match at every
+  size.
 - **Pictures.** The See Song card is the logo's mark alone, 560 px square and 23 KB,
   made from the logo master by `docs/brand/make-hub-mark.py` (byte for byte
   reproducible). The Rhythm drum and the Notation stave are the mock-up's
   placeholder pictures, written by hand as SVG; the owner chooses the final ones,
-  and the words under them are placeholders too. **Every picture, sound and font
-  now has a provenance record** (`src/art/PROVENANCE.json`: who made it, when it
-  was added, how, its licence, whether it is someone else's, its SHA-256). The
+  and the words under them are placeholders too. The pictures are lazy, so a visitor
+  who is sent on to the app (everyone, until the menu opens) never downloads them.
+  **Every picture, sound, video and font under `src/`, `docs/`, `public/` and
+  `seesong/`, or at the repository's root, now has a provenance record**
+  (`src/art/PROVENANCE.json`: who made it, when it was added, how, its licence,
+  whether it is someone else's, its SHA-256; test fixtures and the examples are
+  outside it, and `.gitattributes` stops a checkout from changing an SVG's line
+  endings, which would change its hash). The
   logo, everything made from it and the two new pictures are recorded with the
   licence "owner to state", because a licence is the owner's to state; the two
   Andika font files are recorded as SIL's work under the SIL Open Font License,
@@ -51,21 +64,27 @@ changes no project format, no stored setting, no drawing and no export.
 
 ### New tests and checks
 
-- `@hub` (`hub.spec.ts`), 25 cases: three links named and described as above, and
+- `@hub` (`hub.spec.ts`), 27 cases: three links named and described as above, and
   the accessibility tree; nothing inside a card is a control; the cards are equal
   and laid out as the mock-up has them on a computer and on a phone, centred under
   the heading; the whole card is the target (picture, padding, edge, word, line, the
   gap between them) and a click on the picture and on the line goes where the card
   goes; one Tab stop per card, Enter, and a focus ring of at least 3:1; 44 px;
-  no sideways scroll at 320 px; none of the app's code and under 30 KB of script;
+  no sideways scroll at 320 px even with the text enlarged to 300%; none of the
+  app's code and under 30 KB of script; no pictures downloaded for a visitor who is
+  being sent on to the app; the right view from the first paint with every script
+  refused;
   every word at least 4.5:1 and the ring at least 3:1 in light, dark by the
   button, dark by the system, light chosen against a dark system, and high
-  contrast; forced colours; reduced motion; the two areas' pages, their titles, the
+  contrast; forced colours (the edge in the system's text colour and 3 px at
+  every width, the system's highlight colour on a hover and on the focus);
+  reduced motion; the two areas' pages, their titles, the
   focus on their headings, Back and Forward and direct addresses; and the match
   with the reference page, box for box and pixel for pixel (mean error 1 or less
   per channel and at most 2% of pixels more than 16 levels out, about twice what
-  the first run measured, then frozen). Thirteen mutations of the page each fail a
-  named test.
+  the first run measured, then frozen). Nineteen mutations of the page each fail a
+  named test; the forced-colours test was first found to pass with its rules
+  deleted, and now fails.
 - `build.spec.ts`: the start menu is light: none of the app's chunks and under
   30 KB of script in all.
 - `npm run lint` fails a picture, sound or font without a provenance record, a
@@ -79,7 +98,8 @@ changes no project format, no stored setting, no drawing and no export.
 
 `site-root.spec.ts` and `build.spec.ts` looked for the placeholder's heading at
 `/?menu`; they look for the menu's. `build.spec.ts` no longer says the root page
-loads no module, because it loads the menu's own (1 KB); it holds the page to the
+loads no module, because it loads the menu's own (689 bytes; about 2 KB of script on
+the page in all); it holds the page to the
 budget above instead.
 
 ## Unreleased — The app is at /seesong/ (start menu, step 1)

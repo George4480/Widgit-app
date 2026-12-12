@@ -163,7 +163,7 @@ test.describe('the start menu @hub', () => {
             expect(contrastRatio(parseColour(ring.colour), background), `${name}: the ring against the page`).toBeGreaterThanOrEqual(3);
         }
         await page.keyboard.press('Tab');
-        expect(await focused(), 'a fourth Tab leaves the cards').not.toEqual(expect.stringMatching(/^(seesong\/|#rhythm|#notation)$/));
+        expect(await page.evaluate(() => document.activeElement?.closest('a.door') ?? null), 'a fourth Tab leaves the cards: three stops, no more').toBeNull();
         await page.keyboard.press('Shift+Tab');
         expect(await focused(), 'Shift+Tab comes back to the last card').toBe('#notation');
         await page.keyboard.press('Shift+Tab');
@@ -183,15 +183,32 @@ test.describe('the start menu @hub', () => {
         }
     });
 
-    test('it does not scroll sideways at 320 px, and every card is wholly on screen', async ({ page }) => {
-        await page.setViewportSize({ width: 320, height: 568 });
-        await openMenu(page);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-        for (const { name } of CARDS) {
-            const box = (await page.getByRole('link', { name, exact: true }).boundingBox())!;
-            expect(box.x, name).toBeGreaterThanOrEqual(0);
-            expect(box.x + box.width, name).toBeLessThanOrEqual(320);
+    test('it does not scroll sideways at 320 px, and every card is wholly on screen, however large the text is made', async ({ page }) => {
+        // Text enlarged by the device (the root font size, as Android and iOS do) must drop the words beneath the
+        // picture, not push the page wider than the screen.
+        for (const [width, height, percent] of [[320, 568, 100], [320, 568, 150], [320, 568, 200], [320, 568, 300], [390, 800, 300]] as const) {
+            await page.setViewportSize({ width, height });
+            await openMenu(page);
+            await page.addStyleTag({ content: `html { font-size: ${percent}% }` });
+            const where = `${width} px wide, text at ${percent}%`;
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), where).toBe(true);
+            for (const { name } of CARDS) {
+                const box = (await page.getByRole('link', { name, exact: true }).boundingBox())!;
+                expect(box.x, `${name}, ${where}`).toBeGreaterThanOrEqual(0);
+                expect(box.x + box.width, `${name}, ${where}`).toBeLessThanOrEqual(width);
+            }
         }
+    });
+
+    test('a visitor who is sent on to the app does not download the menu\'s pictures', async ({ page }) => {
+        const requested: string[] = [];
+        page.on('request', (r) => requested.push(r.url()));
+        // Keep the visitor on the root page while the move to the app is still under way, and see what it fetched.
+        await page.route('**/seesong/**', () => new Promise(() => {}));
+        await page.goto('/', { waitUntil: 'commit' });
+        await page.waitForTimeout(800);
+        expect(requested.some((u) => /\/seesong\//.test(u)), 'the move to the app began').toBe(true);
+        expect(requested.filter((u) => /seesong-mark|\.(?:png|svg|jpe?g|webp)(?:\?|$)/.test(u)), 'pictures fetched for a page nobody is shown').toEqual([]);
     });
 
     test('nothing of the app is loaded, and the script it does load is small', async ({ page }) => {
@@ -243,22 +260,40 @@ test.describe('the start menu looks right in each theme @hub', () => {
         });
     }
 
-    test('forced colours: the card is edged and the focus is drawn, in the system\'s colours', async ({ page }) => {
+    test('forced colours: the card is edged in the text colour, 3 px at every width, with a highlight on a hover; the focus is drawn', async ({ page }) => {
         await page.emulateMedia({ forcedColors: 'active' });
-        await openMenu(page);
-        for (const { name } of CARDS) {
-            const tile = await page.getByRole('link', { name, exact: true }).locator('.tile').evaluate((el) => {
-                const s = getComputedStyle(el);
-                return { style: s.borderTopStyle, width: parseFloat(s.borderTopWidth), shadow: s.boxShadow };
-            });
-            expect(tile, name).toEqual({ style: 'solid', width: 3, shadow: 'none' });
-        }
-        await page.keyboard.press('Tab');
-        const ring = await page.getByRole('link', { name: 'See Song', exact: true }).evaluate((el) => {
-            const s = getComputedStyle(el);
-            return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+        const system = (name: string) => page.evaluate((n) => {
+            const probe = document.createElement('i');
+            probe.style.color = n;
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+        }, name);
+        const card = (name: string) => page.getByRole('link', { name, exact: true });
+        const edge = (name: string) => card(name).locator('.tile').evaluate((el) => {
+            const st = getComputedStyle(el);
+            return { width: st.borderTopWidth, style: st.borderTopStyle, colour: st.borderTopColor, shadow: st.boxShadow };
         });
-        expect(ring).toEqual({ style: 'solid', width: 4 });
+        for (const size of [COMPUTER, PHONE]) {
+            await page.setViewportSize(size);
+            await openMenu(page);
+            const canvasText = await system('CanvasText');
+            const highlight = await system('Highlight');
+            expect(canvasText).not.toBe(highlight);
+            for (const { name } of CARDS) {
+                expect(await edge(name), `${name} at ${size.width}`).toEqual({ width: '3px', style: 'solid', colour: canvasText, shadow: 'none' });
+            }
+            await card('Rhythm').hover();
+            expect((await edge('Rhythm')).colour, `a hover at ${size.width}`).toBe(highlight);
+            await page.mouse.move(0, 0);
+            await page.keyboard.press('Tab');
+            const ring = await card('See Song').evaluate((el) => {
+                const st = getComputedStyle(el);
+                return { style: st.outlineStyle, width: st.outlineWidth, colour: st.outlineColor };
+            });
+            expect(ring, `the focus at ${size.width}`).toEqual({ style: 'solid', width: '4px', colour: highlight });
+        }
     });
 
     test('nothing moves on a hover when the computer asks for less motion', async ({ page }) => {
@@ -295,25 +330,48 @@ test.describe('the two areas\' pages @hub', () => {
             expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('What would you like to do?');
         });
 
-        test(`${name}: its address opens its page directly, and the browser's Back returns to the menu`, async ({ page }) => {
+        test(`${name}: its address opens its page directly; the way back, then the browser's Back and Forward, step through the views`, async ({ page }) => {
+            const heading = () => page.getByRole('heading', { level: 1 });
             await openMenu(page, hash);
-            await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+            await expect(heading()).toHaveText(name);
+            await page.getByRole('link', { name: 'Back to the menu' }).click();
+            await expect(heading()).toHaveText('What would you like to do?');
             await page.goBack();
-            // Back from the first entry leaves the page; going on from the menu is what a visitor does.
-            await openMenu(page);
-            await page.getByRole('link', { name, exact: true }).click();
-            await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
-            await page.goBack();
-            await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
+            await expect(heading()).toHaveText(name);
             await page.goForward();
-            await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+            await expect(heading()).toHaveText('What would you like to do?');
+            // The card leads on from the menu again, and one Back undoes it.
+            await page.getByRole('link', { name, exact: true }).click();
+            await expect(heading()).toHaveText(name);
+            await page.goBack();
+            await expect(heading()).toHaveText('What would you like to do?');
         });
     }
 
     test('an address that names no area shows the menu', async ({ page }) => {
         for (const hash of ['#bogus', '#', '#rhythms', '#%E0%A4%A']) {
+            await page.goto('about:blank');          // a fresh load each time, not a change of hash inside the page
             await openMenu(page, hash);
             await expect(page.getByRole('heading', { level: 1 }), hash).toHaveText('What would you like to do?');
+        }
+    });
+
+    test('the right view is drawn from the first paint, before any script has run', async ({ page }) => {
+        // With every script request refused, only the page's own inline script and its CSS decide what is shown.
+        await page.route('**/*', (route) => route.request().resourceType() === 'script' ? route.abort() : route.fallback());
+        await openMenu(page, '#rhythm');
+        await expect(page.locator('#view-rhythm')).toBeVisible();
+        await expect(page.locator('#view-menu')).toBeHidden();
+        await page.goto('about:blank');
+        await openMenu(page, '#notation');
+        await expect(page.locator('#view-notation')).toBeVisible();
+        await expect(page.locator('#view-menu')).toBeHidden();
+        // And without a hash, or with one that names no area, the menu itself, with its three links.
+        for (const hash of ['', '#bogus']) {
+            await page.goto('about:blank');
+            await openMenu(page, hash);
+            await expect(page.locator('#view-menu').getByRole('link')).toHaveCount(3);
+            await expect(page.locator('#view-rhythm')).toBeHidden();
         }
     });
 
@@ -341,6 +399,12 @@ test.describe('the start menu matches the approved design @hub', () => {
         });
     }
 
+    /** The fonts loaded and every picture decoded, so a screenshot cannot catch a tile before its picture. */
+    const settled = (page: Page) => page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.images].map((im) => im.decode().catch(() => {})));
+    });
+
     const RECTS = ['h1', '.menu', '.menu li:nth-child(1) .tile', '.menu li:nth-child(2) .tile', '.menu li:nth-child(3) .tile',
         '.menu li:nth-child(1) .word', '.menu li:nth-child(2) .word', '.menu li:nth-child(3) .word',
         '.menu li:nth-child(1) .desc', '.menu li:nth-child(2) .desc', '.menu li:nth-child(3) .desc'];
@@ -354,10 +418,10 @@ test.describe('the start menu matches the approved design @hub', () => {
             await page.setViewportSize(size);
             await serveReference(page);
             await page.goto('/docs/design/start-menu/index.html');
-            await page.evaluate(() => document.fonts.ready);
+            await settled(page);
             const reference = { rects: await rects(page), image: await page.screenshot({ animations: 'disabled' }) };
             await openMenu(page);
-            await page.evaluate(() => document.fonts.ready);
+            await settled(page);
             const hub = { rects: await rects(page), image: await page.screenshot({ animations: 'disabled' }) };
 
             // The layout is the same, box for box.

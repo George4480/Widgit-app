@@ -386,8 +386,9 @@ run time, as with the `getDocument` check.
 
 ## Provenance
 
-Every picture, sound and font under `src/` and `docs/` has a record in
-`src/art/PROVENANCE.json`: its creator, the day it was added, how it was made, its
+Every picture, sound, video and font under `src/`, `docs/`, `public/` and `seesong/`, or
+at the repository's root, has a record in `src/art/PROVENANCE.json` (not test fixtures
+and goldens, nor the examples): its creator, the day it was added, how it was made, its
 licence, whether it is someone else's work, what it was derived from, and its
 SHA-256. `npm run lint` runs `scripts/lib/provenance.mjs` and fails a covered file
 with no record, a record with no file, a file changed since it was recorded
@@ -679,7 +680,9 @@ Recorded as they are, not treated as defects:
 
 `test/e2e/hub.spec.ts` (`@hub`) tests the site's root page at `/?menu`
 (`docs/design/start-menu`). Besides the behaviour (links, keyboard, the whole card
-as the target, themes, forced colours, reduced motion, the two areas' pages), it
+as the target, themes, forced colours, reduced motion, text enlarged to 300% at 320 px,
+the two areas' pages, the right view from the first paint with every script refused,
+and no pictures downloaded for a visitor who is being sent on to the app), it
 loads the reference page, `docs/design/start-menu/index.html`, served from the
 repository at the same origin, and the start menu at 1280 × 720 and 390 × 800.
 Every key box must match to within 0.5 px, and the pictures must agree to a mean

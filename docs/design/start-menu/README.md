@@ -7,7 +7,7 @@ This folder is the visual specification. The page that ships (the site's root pa
 | File | What it is |
 |---|---|
 | `start-menu-mock.png` | The approved mock-up, 2920 × 1760 px: a computer window (1280 × 720) and a phone (390 × 800) side by side. It carries no metadata chunks. |
-| `index.html` | A reference page that renders the mock-up at any window size: static HTML and CSS, no script. Open it from a checkout, or with `npm run dev` at `/docs/design/start-menu/`. |
+| `index.html` | The reference page the mock-up was made from, which opens at any window size: static HTML and CSS, no script. Open it from a checkout, or with `npm run dev` at `/docs/design/start-menu/`. |
 
 **Placeholders.** The words under Rhythm and Notation and their two pictures show the structure; the owner chooses the final ones. The See Song picture is the logo's mark, cut from the logo master (`docs/brand/seesong-logo.png`) by CSS, so there is no second copy of the artwork.
 

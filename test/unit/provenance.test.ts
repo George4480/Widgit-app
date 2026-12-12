@@ -21,13 +21,20 @@ const files = [...bytes.keys(), 'src/hub/views.ts', 'src/art/PROVENANCE.json'];
 const problems = (records: unknown) => provenanceProblems(records as { files: ProvenanceRecord[] }, files, read);
 
 describe('which files need a record', () => {
-    it('is every picture, sound and font under src/ and docs/', () => {
-        for (const f of ['src/hub/a.png', 'src/x/y/z.SVG', 'docs/brand/m.png', 'src/assets/fonts/a.woff2', 'src/audio/click.wav', 'docs/d/e.jpeg']) {
+    it('is every picture, sound, video and font under src/, docs/, public/ and seesong/, and at the root', () => {
+        for (const f of [
+            'src/hub/a.png', 'src/x/y/z.SVG', 'docs/brand/m.png', 'src/assets/fonts/a.woff2', 'src/audio/click.wav', 'docs/d/e.jpeg',
+            'public/a.png', 'public/sounds/click.m4a', 'seesong/x.webp', 'logo.png', 'src/a/b.svgz', 'src/a/clip.webm', 'src/a/take.opus',
+            'src/a/take.flac', 'src/a/take.aac', 'src/a/film.mov', 'src/a/icon.bmp', 'src/a/photo.tif', 'src/a/photo.tiff', 'src/a/f.eot',
+        ]) {
             expect(isCovered(f), f).toBe(true);
         }
     });
     it('is nothing else', () => {
-        for (const f of ['src/hub/views.ts', 'src/art/PROVENANCE.json', 'test/e2e/__goldens__/x.png', 'examples/a/warm-up.wav', 'index.html', 'public/a.png']) {
+        for (const f of [
+            'src/hub/views.ts', 'src/art/PROVENANCE.json', 'test/e2e/__goldens__/x.png', 'test/fonts/DejaVuSans.ttf',
+            'examples/a/warm-up.wav', 'index.html', 'README.md', 'docs/x.md', 'bench/results/a.png', 'scripts/a.png',
+        ]) {
             expect(isCovered(f), f).toBe(false);
         }
     });

@@ -4,11 +4,15 @@
     <meta charset="UTF-8">
     <!-- Visitors go on to the app, keeping the query and the hash; /?menu shows the start menu (docs/design/start-menu).
          First in the page, so nobody sees anything drawn. replace() leaves no history entry for Back to bounce off,
-         and the target is absolute, so no host rewrite can send a visitor round again. -->
+         and the target is absolute, so no host rewrite can send a visitor round again. For the menu, a link straight
+         to an area (#rhythm, #notation) is marked on <html> now, so that area is what is first drawn. -->
     <script>
         (function () {
-            if (new URLSearchParams(location.search).has('menu')) document.documentElement.classList.add('show-menu');
-            else location.replace('/seesong/' + location.search + location.hash);
+            if (new URLSearchParams(location.search).has('menu')) {
+                var root = document.documentElement, area = location.hash.slice(1).toLowerCase();
+                root.classList.add('show-menu');
+                if (area === 'rhythm' || area === 'notation') root.setAttribute('data-view', area);
+            } else location.replace('/seesong/' + location.search + location.hash);
         })();
     </script>
     <meta name="business-profile-verification" content="H0igKztBtbxpUsO3f1LsTsI0WHeQ0bq7xH-sKBMulUU">
@@ -45,27 +49,28 @@
     <main>
         <!-- The start menu: three equal choices. Each is one link wrapping its picture, its word and its line,
              so the whole card is the target, and nothing inside it is a second control. Its name is the word
-             and its description the line. The pictures are decorative. -->
+             and its description the line. The pictures are decorative, and lazy, so a visitor who is sent on to
+             the app never downloads them: the menu is not shown, and a hidden picture is not fetched. -->
         <section id="view-menu" class="view">
             <h1 id="title-menu" tabindex="-1">What would you like to do?</h1>
             <ul class="menu">
                 <li>
                     <a class="door" href="/seesong/" aria-labelledby="w-see-song" aria-describedby="d-see-song">
-                        <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" decoding="async"></div>
+                        <div class="tile"><img src="/src/hub/seesong-mark.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-see-song">See Song</div>
                         <div class="desc" id="d-see-song">Turn a songboard into a song video</div></div>
                     </a>
                 </li>
                 <li>
                     <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
-                        <div class="tile"><img src="/src/hub/icons/rhythm.svg" alt="" width="400" height="400" decoding="async"></div>
+                        <div class="tile"><img src="/src/hub/icons/rhythm.svg" alt="" width="400" height="400" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
                         <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
                     </a>
                 </li>
                 <li>
                     <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
-                        <div class="tile"><img src="/src/hub/icons/notation.svg" alt="" width="400" height="400" decoding="async"></div>
+                        <div class="tile"><img src="/src/hub/icons/notation.svg" alt="" width="400" height="400" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-notation">Notation</div>
                         <div class="desc" id="d-notation">Solfege, letter names and the staff</div></div>
                     </a>

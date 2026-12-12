@@ -1,22 +1,22 @@
 {
-  "_about": "Where every picture, sound and font under src/ and docs/ came from (docs/delivery-plan.md, process rule 4). One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
+  "_about": "Where every picture, sound, video and font that ships came from (docs/delivery-plan.md, process rule 4): under src/, docs/, public/ and seesong/, and at the repository root; not test fixtures and goldens (test/) or the examples (examples/). One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
   "files": [
     {
       "path": "docs/brand/seesong-logo.png",
       "sha256": "69a10a8dde66daeb1bdfc5e88d711736cb271a54611e2e622edc976619a0d6fc",
       "creator": "the repository owner (the logo is their own artwork, as docs/brand/README.md says)",
       "date": "2026-12-11",
-      "method": "the owner's logo, the whole logo on a transparent background; the \".co.uk\" taken out and \"SeeSong\" centred under the mark when it was added (docs/brand/README.md)",
+      "method": "cut from the owner's 2048 px JPEG: the \".co.uk\" taken out, \"SeeSong\" centred under the mark, the off-white background made transparent and the edge pixels rebuilt against it (commit cd66de1, docs/brand/README.md)",
       "licence": "owner to state",
       "thirdParty": false,
-      "note": "The owner has not yet said how the logo was made or which licence it is under; this record says only what docs/brand/README.md already states."
+      "note": "This record says only what docs/brand/README.md and the commit that added the file say. Who made the logo, and which licence it is under, are for the owner to state."
     },
     {
       "path": "docs/design/start-menu/start-menu-mock.png",
       "sha256": "214d0902d423ee0e1affffa644c34b745552e1fcaa3546d161bfd11a017a4d7b",
-      "creator": "Claude (an AI assistant), working for the repository owner",
+      "creator": "Claude (an AI assistant), as the commit that adds the file shows",
       "date": "2026-12-12",
-      "method": "a browser rendering of the start menu reference page at two window sizes, composed into one picture with a title; it shows the logo's mark and the two hand-written SVGs",
+      "method": "a screenshot of a page that placed the start menu reference page, at two window sizes, in a drawn browser window and a drawn phone, under a title with labels (that composing page is not in the repository); it shows the logo's mark and the two hand-written SVGs",
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
@@ -69,7 +69,7 @@
       "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
       "licence": "SIL OFL 1.1",
       "thirdParty": true,
-      "source": "https://software.sil.org/andika/",
+      "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
       "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
     },
     {
@@ -80,15 +80,15 @@
       "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
       "licence": "SIL OFL 1.1",
       "thirdParty": true,
-      "source": "https://software.sil.org/andika/",
+      "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
       "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
     },
     {
       "path": "src/hub/icons/notation.svg",
       "sha256": "591d649ce65f1444854d8351cbe1e7a9ad409ce2058dee8cdc498372d9287dae",
-      "creator": "Claude (an AI assistant), working for the repository owner",
+      "creator": "Claude (an AI assistant), as the commit that adds the file shows",
       "date": "2026-12-12",
-      "method": "hand-written SVG: a stave with three rising notes in the logo's outline-and-halo style; nothing traced from or derived from any other picture",
+      "method": "hand-written SVG: a stave with three rising notes, in the style of the logo: its framed square, its four colour blocks (the colours were sampled from the logo) and its outline-and-halo drawing; nothing traced, and nothing taken from any third-party picture",
       "licence": "owner to state",
       "thirdParty": false,
       "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."
@@ -96,9 +96,9 @@
     {
       "path": "src/hub/icons/rhythm.svg",
       "sha256": "2eaee348c50695860f9f3c70571725b4c45c3609cc74748a6f80aebb54198a32",
-      "creator": "Claude (an AI assistant), working for the repository owner",
+      "creator": "Claude (an AI assistant), as the commit that adds the file shows",
       "date": "2026-12-12",
-      "method": "hand-written SVG: a drum with crossed sticks in the logo's outline-and-halo style; nothing traced from or derived from any other picture",
+      "method": "hand-written SVG: a drum with crossed sticks, in the style of the logo: its framed square, its four colour blocks (the colours were sampled from the logo) and its outline-and-halo drawing; nothing traced, and nothing taken from any third-party picture",
       "licence": "owner to state",
       "thirdParty": false,
       "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."

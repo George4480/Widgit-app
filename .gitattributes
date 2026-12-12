@@ -1,0 +1,3 @@
+# Pictures, sounds and fonts are recorded by SHA-256 (src/art/PROVENANCE.json), so a checkout must never
+# convert their line endings, whatever core.autocrlf says. SVG is the only one of them that is text.
+*.svg -text

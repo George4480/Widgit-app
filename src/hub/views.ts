@@ -27,6 +27,8 @@ function show(view: View, moveFocus: boolean): void {
         const section = document.getElementById(`view-${name}`);
         if (section) section.hidden = name !== view;
     }
+    // index.html marked <html> from the address for the first paint; this keeps the mark true as the view changes.
+    document.documentElement.setAttribute('data-view', view);
     document.title = TITLES[view];
     // A new view starts at its heading, so a screen reader reads where it is. Not on first load.
     if (moveFocus) document.querySelector<HTMLElement>(`#view-${view} h1`)?.focus();
