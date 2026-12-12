@@ -361,7 +361,15 @@ A build without package support, offered a package, reads it as text, fails to p
 
 ### 7.11 "The same package"
 
-Two packages are the same when `project.json` is canonically equal (section 5), the manifests are equal apart from the volatile paths `package.created` and `entries.*.name`, and every entry has the same size and SHA-256. Package, open, package again must be the same in that sense, with every asset entry byte for byte what was imported.
+Two packages are the same when:
+
+- `project.json` is canonically equal (section 5);
+- every other entry (the assets, and anything under `definitions/` or `teaching/`) has the same path, kind, size and SHA-256, so each asset is byte for byte what was imported; and
+- the manifests are equal apart from their volatile fields: `package.created`, `entries.*.name`, and the `size` and `sha256` of the `project.json` entry.
+
+The last pair is left out because it describes `project.json`'s raw bytes, and those differ between two saves of one project: they contain the time the file was written (`date`, section 5). So the project entry is compared canonically, as above, and not by its recorded size and hash. Those two values still do their job when a package is opened: `project.json` is read against them (rule 4 of section 7.5), so a package whose project entry was changed or damaged is refused.
+
+Package, open, package again must be the same in that sense.
 
 ## 8. Where each A+ criterion is specified
 
