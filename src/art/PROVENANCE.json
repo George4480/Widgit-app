@@ -1,0 +1,157 @@
+{
+  "_about": "Where every picture, sound, video and font that ships came from (docs/delivery-plan.md, process rule 4): under src/, docs/, public/ and seesong/, and at the repository root; not test fixtures and goldens (test/) or the examples (examples/). One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
+  "files": [
+    {
+      "path": "docs/brand/seesong-logo.png",
+      "sha256": "69a10a8dde66daeb1bdfc5e88d711736cb271a54611e2e622edc976619a0d6fc",
+      "creator": "the repository owner (the logo is their own artwork, as docs/brand/README.md says)",
+      "date": "2026-12-11",
+      "method": "cut from the owner's 2048 px JPEG: the \".co.uk\" taken out, \"SeeSong\" centred under the mark, the off-white background made transparent and the edge pixels rebuilt against it (commit cd66de1, docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "This record says only what docs/brand/README.md and the commit that added the file say. Who made the logo, and which licence it is under, are for the owner to state."
+    },
+    {
+      "path": "docs/brand/start-menu-pictures/notation.jpg",
+      "sha256": "cca7f94ef818e6bed577508980a59de12087aefd4b4d28dc2ce4d1d6ec6896bd",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a stave with a treble clef and three notes, on a lavender plate, with the word Notation beneath",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
+    },
+    {
+      "path": "docs/brand/start-menu-pictures/pitch.jpg",
+      "sha256": "88ed03667f43a9db4fed31039c1d947e130cdcce9a4866aa7596c9735439a97a",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding three coloured notes, on a lavender plate, with the word Pitch beneath",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
+    },
+    {
+      "path": "docs/brand/start-menu-pictures/rhythm.jpg",
+      "sha256": "7afea4b3e37b7cbec56be68fc927513a491332ec718aa76ed3758dad51603747",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a drum with crossed sticks, on a lavender plate, with the word Rhythm beneath",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
+    },
+    {
+      "path": "docs/design/start-menu/start-menu-mock.png",
+      "sha256": "2861229e914920e7b1a8078eb0bda78e7ea991364e08a4164171ef0dd0ecc9c2",
+      "creator": "Claude (an AI assistant), as the commits that add and change the file show",
+      "date": "2026-12-12",
+      "method": "a screenshot of a page that placed the start menu reference page, at two window sizes, in a drawn browser window and a drawn phone, under a title with labels (that composing page is not in the repository); it shows the logo's mark and the owner's three area pictures (src/hub/icons/)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/apple-touch-icon.png",
+      "sha256": "5934878073e5f7c554c47c727462a170e4785ca233961600d7865f03fb0e1d0f",
+      "creator": "derived from the logo master (scaled once with a Lanczos scaler, not by a script)",
+      "date": "2026-12-11",
+      "method": "the mark at 140 x 140 px centred on a 180 x 180 px square of the logo's own off-white (docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/favicon-32.png",
+      "sha256": "04c0d5195a71d78d4c09eaa422337cf49ab00de06ee13c0575e9fe0de9902a41",
+      "creator": "derived from the logo master (scaled once with a Lanczos scaler, not by a script)",
+      "date": "2026-12-11",
+      "method": "the mark's 974 x 974 px square scaled to 32 x 32 px (docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/seesong-logo-dark.png",
+      "sha256": "3321162dcf911b86ae3a6e94290f52dd55206dd9476d5f1a7cff1d464edcacb9",
+      "creator": "derived from the logo master by docs/brand/make-app-logos.py",
+      "date": "2026-12-11",
+      "method": "as the light picture, with the wordmark recoloured for a dark bar; the mark unchanged",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/seesong-logo-light.png",
+      "sha256": "9ccbdb25f26c4157579a25a5ca81f3c1ad448176879001258393ea3da477f1a7",
+      "creator": "derived from the logo master by docs/brand/make-app-logos.py",
+      "date": "2026-12-11",
+      "method": "the master cut to its artwork, scaled to 320 x 420 px and held to 256 colours",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/fonts/andika-latin-400-normal.woff2",
+      "sha256": "dd6bb7266c94cd2fc5d797886050e4bb17bf2375c26b3f28c8474018d8c81b73",
+      "creator": "SIL International (Andika)",
+      "date": "2026-12-10",
+      "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
+      "licence": "SIL OFL 1.1",
+      "thirdParty": true,
+      "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
+      "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
+    },
+    {
+      "path": "src/assets/fonts/andika-latin-700-normal.woff2",
+      "sha256": "61c90acb5f966627a0970d5742df8d9a212c2528f88caeed3cb7832234c7ee99",
+      "creator": "SIL International (Andika)",
+      "date": "2026-12-10",
+      "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
+      "licence": "SIL OFL 1.1",
+      "thirdParty": true,
+      "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
+      "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
+    },
+    {
+      "path": "src/hub/icons/notation.png",
+      "sha256": "5041a330475764d5a7d07e9ae1e138b408f98b1eab69b4f788889bc8ab250fb4",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
+      "date": "2026-12-12",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/start-menu-pictures/notation.jpg"
+    },
+    {
+      "path": "src/hub/icons/pitch.png",
+      "sha256": "390c52268f8bd3cf5942e1788859f6cdec8bedf98838e064110adcec85cf446d",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
+      "date": "2026-12-12",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/start-menu-pictures/pitch.jpg"
+    },
+    {
+      "path": "src/hub/icons/rhythm.png",
+      "sha256": "4e1ece7fcb969b67c52af27ef7777585eb576f1da29f62cdfb32aef75d3294a3",
+      "creator": "derived from the supplied picture by docs/brand/make-hub-icons.py",
+      "date": "2026-12-12",
+      "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/start-menu-pictures/rhythm.jpg"
+    },
+    {
+      "path": "src/hub/seesong-mark.png",
+      "sha256": "8dc5fa0cb3a45af7fe4e9f63cb55e4dccdb4abe7be004cf62451f26b39ccd76e",
+      "creator": "derived from the logo master by docs/brand/make-hub-mark.py",
+      "date": "2026-12-12",
+      "method": "the mark alone (without the wordmark), cut to its artwork, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ See Song is a browser-based educational resource preparation application that tr
 
 Developed for music educators, specialist teachers and accessibility practitioners, See Song bridges the gap between static symbol-based resources and dynamic musical participation.
 
-Live application: https://www.seesong.co.uk/
+Live application: https://www.seesong.co.uk/seesong/
 
 Try the [four-note warm-up](examples/four-note-warmup/README.md) with a ready-to-play recording and timed visual cues.
 
@@ -82,7 +82,7 @@ See Song is not affiliated with or endorsed by Widgit Software.
 
 Project
 
-- Application: https://www.seesong.co.uk/
+- Application: https://www.seesong.co.uk/seesong/
 - Source: https://github.com/George4480/Widgit-app
 - Issues: https://github.com/George4480/Widgit-app/issues
 - Maintainer: George Bunn

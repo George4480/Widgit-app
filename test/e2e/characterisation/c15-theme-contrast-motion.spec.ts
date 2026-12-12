@@ -1,8 +1,8 @@
 // Row 15: the theme, Contrast and Motion buttons in the global bar
 // (index.tsx 604-637) and what each changes on the page. The theme lives on
 // <html> (dark-mode / light-mode) and in localStorage 'wm-theme', which a script
-// in index.html's head applies before the first paint (index.html 24-33);
-// Contrast and Motion are classes on <body> (index.html 818-895).
+// in seesong/index.html's head applies before the first paint (its lines 24-33 when
+// this was written); Contrast and Motion are classes on <body> (lines 818-895 then).
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';

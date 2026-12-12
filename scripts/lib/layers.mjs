@@ -1,6 +1,6 @@
 // The layers of the shared engine (docs/delivery-plan.md, "Shared engine
 // interfaces"). Imports point downward, so that a later workspace (Rhythm,
-// Notation) can use the same project, asset and decoding code as See Song
+// Pitch, Notation) can use the same project, asset and decoding code as See Song
 // without loading See Song's page:
 //
 //   src/project/  src/assets/   pure: no browser globals at all.
