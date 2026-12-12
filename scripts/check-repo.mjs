@@ -15,10 +15,13 @@
 //    src/assets/ name no browser global, src/runtime/ no document or window,
 //    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm and
 //    Notation use the same layers without See Song's page.
+// 5. No test loads the site's root address (/) by hand: the root page redirects
+//    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
+import { rootLoads } from './lib/root-load-check.mjs';
 
 const failures = [];
 
@@ -71,6 +74,19 @@ if (unsafe.length) {
     }
     if (breaches.length) {
         failures.push('The project, asset and runtime layers must not reach the page (docs/delivery-plan.md):\n  ' + breaches.join('\n  '));
+    }
+}
+
+// Root loads: the one spec that is about the root page loads it on purpose.
+{
+    const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts']);
+    const loads = [];
+    for (const file of sources) {
+        if (!/^(?:test\/e2e|bench)\/.*\.ts$/.test(file) || ABOUT_THE_ROOT_PAGE.has(file) || !fs.existsSync(file)) continue;
+        for (const { line, text } of rootLoads(fs.readFileSync(file, 'utf8'))) loads.push(`${file}:${line}: ${text}`);
+    }
+    if (loads.length) {
+        failures.push('A test loads the site root (/) by hand. The root page redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
     }
 }
 

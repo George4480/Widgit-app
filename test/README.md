@@ -33,7 +33,15 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   response.
 - **Build.** The browser tests run against a test-mode build (`npm run build:test`,
   written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
-  Localhost is a secure context, which WebCodecs needs.
+  Localhost is a secure context, which WebCodecs needs. The app is at `/seesong/`
+  (`APP_PATH` in `test/e2e/support/app.ts`, which `openApp` opens by default), and
+  `/` is the site's root page, which sends visitors on to the app. A test never
+  loads `/` by hand: it would race the redirect, and `npm run lint` fails one that
+  does. The routing is tested in `site-root.spec.ts` (`@routes`) and, for the
+  production build, in `build.spec.ts`. The scripts that run older builds
+  (`npm run compat-check`, `npm run bench`) open each build where it serves its app,
+  `/` for a build from before the move: `SEESONG_APP_PATH`, set from the build's
+  output.
 - **Traces** are off. To debug a failure, run that test again with `--trace on`.
 - **Sharing a server.** Each run builds and serves its own test-mode build. To run
   several suites at once against one build, start

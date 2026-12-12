@@ -4,6 +4,63 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The app is at /seesong/ (start menu, step 1)
+
+The website is going to open to a start menu with three equal choices: See Song,
+Rhythm and Notation (`docs/design/start-menu`). This is the groundwork. A
+teacher sees nothing new: the site's address still opens the app. It changes no
+project format, no stored setting, no drawing and no export, and the golden
+frames are untouched.
+
+### Intentional changes
+
+- **The app has its own address, `/seesong/`.** The page is the old `index.html`,
+  moved to `seesong/index.html` (git shows the rename). Its four relative image
+  links (the tab and touch icons and the two logo pictures) are now root-absolute,
+  and its `og:url` is its own address. The README and the four-note warm-up guide
+  link to `/seesong/`, which keeps working after the start menu opens.
+- **`/` is a small page that sends visitors on to the app**, keeping the query and
+  the hash (`/?x=1#y` arrives at `/seesong/?x=1#y`) and leaving no entry in the
+  history, so Back goes where the visitor came from. The address `/?menu` stays
+  on that page and shows a line saying the start menu is being built; opening the
+  menu to every visitor (taking the `?menu` condition away) is a later, separate
+  decision. The page keeps the site's ownership tag and the title, description and
+  link-preview tags `/` has always had, because a search result or a link preview
+  of the site's address reads them with no script run. A test fails if they go.
+- **Page views are counted at `/seesong/`**, not `/`. The root page runs no
+  analytics script.
+- **The colour, shape and type tokens and the two Andika font faces are in
+  `src/ui/tokens.css`**, linked by both pages, so the start menu will look like the
+  app. The app looks the same: 40 pictures (Upload, Define, Order, Sync and Result;
+  light, dark by the button, dark by the system setting and high contrast; at
+  1280 × 720 and 390 × 800) taken before and after the move differ in no pixel, and
+  all 109 token declarations are the same in the same order. One moved comment is
+  reworded so the shared file names no third-party product.
+- **The dev and preview servers answer an unknown address with 404** (Vite's
+  `appType: 'mpa'`) instead of with the first page. `/seesong` without its slash
+  is one such address on those servers.
+- **The build has two pages**, the site root and the app, and a test-mode build the
+  module harness page as well.
+
+### New tests and checks
+
+- `@routes` (`site-root.spec.ts`), nine cases: `/` and `/index.html` open the app;
+  the query and the hash are kept; `/seesong/` stays; `/?menu`, `/?menu=1` and
+  `/?a=1&menu` stay on the root page while `/?menumania=1` and `/?nomenu` do not;
+  Back leaves for where the visitor came from; with no script the page offers a
+  link; the ownership tag and the link-preview tags are there and match the app's.
+- `build.spec.ts` checks the production build has both pages, that the root page
+  loads no module of the app, and that the root redirects in it.
+- `npm run lint` fails a browser test that loads `/` by hand
+  (`scripts/lib/root-load-check.mjs`, with unit tests): the redirect would race it.
+
+### Tests whose expectations changed
+
+None. `openApp`'s default path and the four tests that load the app directly
+(`smoke`, three in `environment`, and the production-build start) now use
+`APP_PATH`. The scripts that serve older builds side by side (`compat-check`,
+`bench`, `compare-frames`) open a build from before the move at `/`.
+
 ## Unreleased — Result settings: each group is a drawer
 
 The style panel in the Result view was one drawer holding nine groups of
