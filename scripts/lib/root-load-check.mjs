@@ -4,8 +4,8 @@
 // loads APP_PATH (test/e2e/support/app.ts). The specs that are about the root
 // page itself are listed here.
 
-/** The specs that load the root page on purpose: the routing tests, and the production-build test with its own server. */
-export const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts', 'test/e2e/build.spec.ts']);
+/** The specs that load the root page on purpose: the routing tests, the start menu's, and the production-build test with its own server. */
+export const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts']);
 
 /** Where the check looks: browser tests and the scripts' specs. */
 export const CHECKED = /^(?:test\/e2e|bench)\/.*\.ts$/;

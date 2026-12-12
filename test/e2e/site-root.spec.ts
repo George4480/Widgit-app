@@ -39,8 +39,8 @@ test.describe('the site root and the app @routes', () => {
 
     test('/?menu stays on the root page and shows it', async ({ page }) => {
         await page.goto('/?menu');
-        await expect(page.getByRole('heading', { name: 'See Song' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Open See Song' })).toHaveAttribute('href', '/seesong/');
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'See Song', exact: true })).toHaveAttribute('href', '/seesong/');
         expect(new URL(page.url()).pathname).toBe('/');
         await expect(page.locator('#upload-view')).toHaveCount(0);
     });
