@@ -56,6 +56,13 @@ const times = (list: Occurrence[]): [number, number][] => list.map((o) => [o.sta
 
 /** Every tile and step has an id, none repeats, and the counters are ahead of all of them. */
 async function expectSound(page: Page, label: string): Promise<void> {
+    // Undo and Redo put the order back at once and the song's tiles a moment later, when the browser has decoded their
+    // pictures, so wait for the tiles to follow the order before reading them (on a slow machine the first read came
+    // between the two). What is waited for is checked again below, so a song that never agrees still fails.
+    await expect.poll(async () => {
+        const now = await hook(page, 'getIds');
+        return now.flat.length === now.steps.length && now.flat.every((id, i) => id === now.steps[i]) ? 'agree' : JSON.stringify({ steps: now.steps, flat: now.flat });
+    }, { message: `${label}: the song's tiles follow the order` }).toBe('agree');
     const ids = await hook(page, 'getIds');
     const tiles = ids.tiles.flat();
     expect(tiles.every((id) => /^t\d+$/.test(id)), `${label}: every tile has an id`).toBe(true);
