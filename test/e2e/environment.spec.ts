@@ -1,5 +1,6 @@
 import { test, expect } from './support/test';
 import { platformFonts } from './support/cdp';
+import { APP_PATH } from './support/app';
 
 /**
  * The test environment itself. Golden frames and recorded audio hashes are only
@@ -20,7 +21,7 @@ test.describe('test environment @env', () => {
     });
 
     test('draws text only with the bundled fonts', async ({ page }) => {
-        await page.goto('/');
+        await page.goto(APP_PATH);
         await page.evaluate(() => {
             const probe = document.createElement('div');
             probe.id = 'font-probe';
@@ -55,7 +56,7 @@ test.describe('test environment @env', () => {
     });
 
     test('supports both export paths', async ({ page }, testInfo) => {
-        await page.goto('/');
+        await page.goto(APP_PATH);
         const support = await page.evaluate(async () => {
             const video: Record<string, boolean> = {};
             for (const codec of ['vp09.00.10.08', 'vp8']) {
@@ -95,7 +96,7 @@ test.describe('test environment @env', () => {
     });
 
     test('pins the default AudioContext to 44.1 kHz; OfflineAudioContext renders at 48 kHz', async ({ page }) => {
-        await page.goto('/');
+        await page.goto(APP_PATH);
         const audio = await page.evaluate(async () => {
             const ctx = new AudioContext();
             const rate = ctx.sampleRate;

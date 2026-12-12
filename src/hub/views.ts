@@ -1,0 +1,42 @@
+// The start menu's pages. The menu and the three areas' pages are four views of one page: the address's
+// hash says which is shown (#rhythm, #pitch, #notation; anything else is the menu), so a link to an area is an
+// ordinary link, Back and Forward work, and an area's page can be opened directly. No framework: the
+// views are sections of index.html, and this only shows one of them, sets the title and moves the focus.
+
+export type View = 'menu' | 'rhythm' | 'pitch' | 'notation';
+
+// In the menu's order (Rhythm, Notation, Pitch; See Song is the app, not a view of this page).
+const AREAS: readonly View[] = ['rhythm', 'notation', 'pitch'];
+
+/** The view an address's hash asks for: an area's name (any case), else the menu. */
+export function viewFor(hash: string): View {
+    let name = hash.replace(/^#/, '');
+    try { name = decodeURIComponent(name); } catch { /* a malformed escape names no area */ }
+    const area = AREAS.find((a) => a === name.toLowerCase());
+    return area ?? 'menu';
+}
+
+/** What the tab says for each view. The menu keeps the site's own title (see the page's <head>). */
+export const TITLES: Record<View, string> = {
+    menu: 'See Song — symbol karaoke maker',
+    rhythm: 'Rhythm — See Song',
+    pitch: 'Pitch — See Song',
+    notation: 'Notation — See Song',
+};
+
+function show(view: View, moveFocus: boolean): void {
+    for (const name of ['menu', ...AREAS] as View[]) {
+        const section = document.getElementById(`view-${name}`);
+        if (section) section.hidden = name !== view;
+    }
+    // index.html marked <html> from the address for the first paint; this keeps the mark true as the view changes.
+    document.documentElement.setAttribute('data-view', view);
+    document.title = TITLES[view];
+    // A new view starts at its heading, so a screen reader reads where it is. Not on first load.
+    if (moveFocus) document.querySelector<HTMLElement>(`#view-${view} h1`)?.focus();
+}
+
+if (typeof document !== 'undefined' && document.getElementById('view-menu')) {
+    show(viewFor(location.hash), false);
+    window.addEventListener('hashchange', () => show(viewFor(location.hash), true));
+}

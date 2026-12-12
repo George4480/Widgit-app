@@ -12,6 +12,7 @@
 import { assetIdOf, type AssetStore, type HashOptions } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickVideoCodec, renderFast } from '../render';
+import type { SetDoor, SetOpenResult } from '../workspace/open-set';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -34,6 +35,8 @@ export interface TestInternals {
     getRenderLevelOverride(): number | null;
     setRenderLevelOverride(level: number | null): void;
     setFastPathChoice(choice: { key: string; codec: string | null } | null): void;
+    /** The door a built-in Rhythm set goes through, for the test that a refused set puts everything back. */
+    setDoor(): SetDoor;
     /** UI state that index.tsx keeps in module-level variables, not in appState. */
     ui(): {
         syncPlaybackRate: number; orderLoopMode: boolean; orderInsertAt: number; scaffoldLastTile: number;
@@ -309,6 +312,15 @@ export function installTestHooks(I: TestInternals) {
             vocal: S.files.audioVocal?.name ?? null,
             backing: S.files.audioBacking?.name ?? null,
         }),
+        /**
+         * Offer the set door a project and two small stand-in tracks, as the opener does.
+         * Not a state accessor, so the committed expected states don't list it.
+         */
+        openBuiltInSet: async (project: unknown, names: { full: string; backing: string }): Promise<SetOpenResult> =>
+            (await import('../workspace/open-set')).openMade(I.setDoor(), project, {
+                full: new File([new Uint8Array(64)], names.full, { type: 'audio/wav' }),
+                backing: new File([new Uint8Array(64)], names.backing, { type: 'audio/wav' }),
+            }),
         getOrder: () => ({
             steps: S.globalSequence.map((s) => ({ page: s.page, sym: s.sym })),
             count: S.symbols.length,

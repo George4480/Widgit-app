@@ -9,6 +9,7 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
+import type { SetDoor } from "./src/workspace/open-set";
 import {
     boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
     nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
@@ -347,6 +348,7 @@ if (import.meta.env.MODE === 'test') {
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
         setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
             canonPickVoice, canonPhrasePicking, canonLoopPicking,
@@ -602,6 +604,7 @@ function init() {
     };
 
     setupEventListeners();
+    openRequestedSet();
     if (import.meta.env.MODE === 'test') markTestReady();
 }
 
@@ -8617,6 +8620,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
 
     commit(c) {
         projectGeneration++;
+        dom.errorBox.style.display = 'none';      // a message about something that did not open is not about this project
         appState.songTitle = c.songTitle;
         if (dom.upload.titleInput) {
             (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
@@ -9130,6 +9134,59 @@ async function handleProjectLoadFile(e: Event) {
         : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
     alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
     board?.ask?.();
+}
+
+// --- Built-in sets ---
+//
+// A Rhythm set (`?set=<id>` in the address) is made in memory and goes in through the same door as a saved
+// file: its two tracks sit where the Upload view holds a song, and the project is loaded by loadProject. The
+// code that makes a set, and decides what to do when it cannot be opened, is a separate file, fetched only
+// when the address asks for one, so See Song itself is no bigger for a teacher who never opens a set. What
+// is here is only what that file cannot reach: the app's own slots, loader and Upload view.
+const setDoor = (mine: number): SetDoor => ({
+    files: appState.files,
+    hold: (file) => { void assetOfFile(file, 'audio'); },
+    refresh: () => { renderUploadedFilesList(); checkReadyToStart(); },
+    // The loading view while a set is fetched and made, so nothing else can be started in the meantime; if it
+    // cannot be opened the Upload view comes back (unless the person has gone somewhere else since).
+    busy(message) {
+        if (message !== null) { dom.loadingMessage.textContent = message; switchView('loading-view'); }
+        else if (appState.currentView === 'loading-view') switchView('upload-view');
+    },
+    async load(json) {
+        let dropped = false;
+        const outcome = await loadProject({ json }, assetStore, {
+            prepare: (model, loading) => seeSongHost.prepare(model, loading),
+            commit(candidate, loading) {
+                if (mine < latestOpened) { dropped = true; return; }
+                latestOpened = mine;
+                seeSongHost.commit(candidate, loading);
+            },
+        });
+        return { outcome, dropped };
+    },
+});
+
+function openRequestedSet() {
+    const id = new URL(location.href).searchParams.get('set');
+    if (id === null) return;
+    // The set was asked for first, so it takes its place in the order now: a project the person starts while it is
+    // fetched and made comes later and is the one that opens.
+    const mine = ++projectsBegun;
+    import('./src/workspace/open-set')
+        .then(({ openSet }) => openSet(id, setDoor(mine)))
+        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The set could not be opened. Reload the page to try again.') }))
+        .then((result) => {
+            if (result.ok === false) {
+                if (result.message) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; }
+                return;
+            }
+            // Out of the address once it has opened: Start over must not bring the set back, and a copied address is the
+            // app's own. (If it could not be opened the address keeps it, so a reload tries again.)
+            const url = new URL(location.href);
+            url.searchParams.delete('set');
+            history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        });
 }
 
 function exportProjectManifest() {

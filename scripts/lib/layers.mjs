@@ -1,9 +1,12 @@
 // The layers of the shared engine (docs/delivery-plan.md, "Shared engine
 // interfaces"). Imports point downward, so that a later workspace (Rhythm,
-// Notation) can use the same project, asset and decoding code as See Song
+// Pitch, Notation) can use the same project, asset and decoding code as See Song
 // without loading See Song's page:
 //
 //   src/project/  src/assets/   pure: no browser globals at all.
+//   src/audio/  src/music/  src/teach/
+//                               pure too: the sounds, the musical definitions and the
+//                               compiler that makes a Rhythm set from them.
 //   src/runtime/                reaches the page only through what it is given
 //                               (a canvas, an opener), never document or window.
 //
@@ -14,7 +17,7 @@
 import path from 'node:path';
 import { codeOnly } from './pdf-eval-check.mjs';
 
-const PURE = ['src/project/', 'src/assets/'];
+const PURE = ['src/project/', 'src/assets/', 'src/audio/', 'src/music/', 'src/teach/'];
 const RUNTIME = ['src/runtime/'];
 
 /** What a pure layer may not name: the page, its elements, dialogs, storage, decoding and playback. */

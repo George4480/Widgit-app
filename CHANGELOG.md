@@ -104,6 +104,317 @@ ids, and the golden frames are untouched.
   it, and the tests in `c07-round-marks`, `c09-stages`, `open-project` and
   `undo-pictures` that reach the Result view another way call it themselves.
 
+## Unreleased — Rhythm: the first three sets (slice D)
+
+The Rhythm page of the start menu lists three sets, and each opens in the See Song player
+ready to play, restyle and export: a Full video (the beat and the claps) and a Backing
+video (the beat alone, for the class to clap over). **They are reachable at `/?menu#rhythm`
+and `/seesong/?set=<id>` only, so nothing changes for a teacher until the owner opens the
+menu.** A set is made in memory and loaded through the same loader as a saved file. It
+changes no project format, no stored setting, no drawing and no export.
+
+### Intentional changes
+
+- **Three Rhythm sets**, drawn with the owner's fruit characters, the early years (EYFS)
+  version of the rhythm syllables: *Meet the fruits* (Beet, Cherry, Pineapple and Avocado,
+  one to four sounds a beat, twice through, 70 beats a minute), *Beet, Cherry and Shh*
+  (four-beat patterns that end on a beat of silence, 80) and *All four fruits* (patterns
+  that mix them, 70). Each runs 10 to 17 seconds with a four-beat count-in. They are data
+  (`src/teach/catalogue.ts`): the sets, their words and their tempos are easy to change.
+- **The Rhythm page** replaces "The first sets are being made": a labelled list of three
+  links, each named by its set and described by its line and its length, and a sentence on
+  Full and Backing videos. Pitch and Notation keep their note. The page is plain HTML with
+  no script, so the menu stays under 30 KB of script.
+- **`/seesong/?set=<id>`** opens a set on the Result view in about 0.6 s. While the pictures
+  are fetched and the set is made, the loading view shows ("Opening ..."), so nothing else
+  can be started meanwhile. `?set` is taken out of the address once the set has opened, so
+  Start over and a copied address do not bring it back (other parameters and the hash stay);
+  a set that does not open keeps `?set`, so reloading the page tries again, and says so. An
+  unknown name, or pictures that cannot be fetched, are said on the Upload view and change
+  nothing; a set the loader refuses puts the open project, its files and the Upload view
+  back as they were. A project the person starts while the set is being made wins, and the
+  set stays silent. There is **no new control in the app**: the browser's Back returns to
+  the Rhythm page.
+- **A message that a project could not be opened stays on screen only until one opens**:
+  the message box (`#error-box`) is cleared when a project opens, and it is announced as an
+  alert (`role="alert"`), which it was not.
+- **The app's entry script grows by 892 bytes (374 gzipped).** Everything else a set needs
+  (the opener, 11.7 KB, and the five card pictures) is a separate file fetched only for
+  `?set`. The sets' tracks exist only in memory: a project saved from a set reopens without
+  its song, like any project without its audio; the package in A+ is the real answer.
+- **One WAV writer.** The fixture generator's own writer is replaced by `src/audio/wav.mjs`,
+  which the app also uses; all 33 generated files (the 14 WAV songs among them) keep their
+  SHA-256 (compared before and after), and the generator's own hash includes the writer.
+- **Pictures that ship carry only their picture.** `npm run lint` now fails a PNG or JPEG
+  with EXIF, XMP, content credentials, a comment or a colour profile, a thumbnail in its
+  header, a segment hidden between the scans of a progressive picture, or bytes after its
+  end. The owner's supplied originals (`docs/brand/start-menu-pictures/`,
+  `docs/brand/rhythm-cards/`) are kept exactly as supplied so their credentials still
+  verify, but they are not exempt: they may carry only what the supplied files carry (a JFIF
+  header, EXIF limited to the generator's name, the size, an image id and a plain thumbnail
+  of the picture, and the credentials), and a location, a camera or its owner, a date, a
+  comment, XMP, an e-mail address or a picture hidden in the credentials fails. The check
+  covers every picture under `src/`, `docs/`, `public/` and `seesong/` and at the root.
+  Every picture already in the repository passed.
+- **The owner's five rhythm cards** (Beet, Cherry, Pineapple, Avocado, Shh) are in
+  `docs/brand/rhythm-cards/` as supplied, with 1024 px copies for the app made by
+  `docs/brand/make-card-art.py`. Their provenance records say what each file's credentials
+  say and that the licence is the owner's to state. **The credit for the rhythm syllables is
+  the owner's wording and is not yet written. The owner chose on 2026-12-12 to merge the
+  sets ahead of it: the page stays reachable only at `/?menu#rhythm`, and the menu is not to
+  be opened to the public without the credit.**
+
+### New tests and checks
+
+- `test/unit/audio.test.ts` (35), `rhythm.test.ts` (23), `teach-compile.test.ts` (24),
+  `teach-catalogue.test.ts` (10), `open-set.test.ts` (16), `rhythm-library.test.ts` (4),
+  `media-metadata.test.ts` (39): the writer and sounds, what a rhythm is and where everything
+  falls (a sound within a sample of k/n of a beat at 60 to 100 beats a minute; one event ends
+  exactly where the next begins), the compiler (the project opens through the loader with
+  nothing repaired; Full minus Backing is the claps, at lag 0, no clipping; the same bytes
+  every run; another tempo changes timings and audio only, other cards change pictures only),
+  the sets, the opener and its door, the Rhythm page against the catalogue, and the picture
+  check.
+- `test/e2e/rhythm.spec.ts` (25, `@rhythm`; the first set's opening is `@smoke`): each set
+  opens and is the project it was made as (its ids compared with what the page itself works
+  out from the files it holds); the failure paths, the loading view, a project started
+  meanwhile winning, and a failed set keeping `?set`; Full and Backing exports of
+  all three sets (audio at +1 ms against its own track, correlation 0.98; the decoded audio
+  recorded in `test/expected/pcm.json`); the biggest card is drawn square in all six
+  presentation modes, with a control that the same measure does see a stretched card; the
+  Rhythm page by name and description, keyboard, contrast at rest and hovered in light, dark
+  and high contrast, 44 px targets and 320 px.
+- `build.spec.ts` checks that none of the set code is in the app's entry, the app's page or
+  the menu, and that the five cards are files of their own.
+
+### Tests whose expectations changed
+
+- `test/e2e/hub.spec.ts`: Rhythm's page lists three sets and no "being made" note (Pitch and
+  Notation keep theirs); the theme test reads Rhythm's introduction instead of the note; the
+  links on each area's page are 4, 1 and 1.
+- `scripts/lib/root-load-check.mjs` lets the Rhythm spec load the menu page it tests.
+
+## Unreleased — The start menu (start menu, step 2)
+
+The page the website will open to: "What would you like to do?" and four equal
+choices, Rhythm, Notation, Pitch and See Song, from the reference page and mock-up
+(`docs/design/start-menu`). **It is at `/?menu` only, and `/` still opens the
+app**, so nothing changes for a teacher until the owner decides to open it. It
+changes no project format, no stored setting, no drawing and no export.
+
+### Intentional changes
+
+- **The start menu.** Four equal square cards: four in a row from 1000 px wide, two
+  by two from 701 to 999 px, four rows below that (the 128 px picture at the left).
+  **The order is Rhythm, Notation, Pitch, See Song**: the owner answered "Rhythm,
+  notation pitch seesong", read literally, so the app is last and Notation comes
+  before Pitch. It is the third order the owner has given (the overview sheet has
+  Rhythm, Pitch, Notation; an earlier listing put See Song third), so it is one list
+  item in the page, the reference page and the test's expectation, and there is a
+  contact sheet of it to look at. Two things to look at on a phone before the menu
+  opens: See Song is the bottom row, so the existing audience scrolls to it, and
+  Notation is second but built last. Each card is one link wrapping its picture, its word and its line, so the
+  whole card is the target: its name is the word and its description the line
+  ("See Song, link, Turn symbol songboards into karaoke videos"), the pictures are
+  decorative, and nothing inside a card is a second control. One Tab stop per card, in order.
+  It follows the stored theme, else the system's; high contrast (the computer's
+  setting) is black, white and yellow as in the app; forced colours use the
+  system's, with the card's edge and the focus drawn; nothing moves on a hover when
+  the computer asks for less motion. Every box matches the reference page to within
+  half a pixel at 1280 × 720, 768 × 1024 and 390 × 800.
+- **The focus is a 4 px outline round the whole card in the page's primary
+  colour**, not the soft ring the reference page draws on the picture. That ring
+  measures 2.05:1 against the page, under the 3:1 a focus indicator needs; the
+  outline is 5.9:1 on the light page and 6.9:1 on the dark one.
+- **Rhythm, Pitch and Notation lead to a page each** (`/?menu#rhythm`,
+  `/?menu#pitch`, `/?menu#notation`): a heading, a sentence and a link back, saying
+  the first sets are being made. They are views of the one page, chosen by the
+  address's hash, so a link is an ordinary link, Back and Forward work, each opens
+  directly, the tab's title says where you are and the focus moves to the heading.
+  A link straight to an area is marked on the page before anything is drawn, so
+  that area, not the menu, is what the first paint shows. An address that names no
+  area shows the menu.
+- **On a phone the rows give way to enlarged text, and to a short screen.** A row is
+  the picture with the words beside it; when the device's text size leaves no room
+  for them they drop beneath the picture, so the page never scrolls sideways
+  (before this, text at 150% scrolled it sideways at 320 px, and at 300% at 390 px:
+  measured). Four rows need 736 px at 320 × 568, so the page grows with its
+  content and scrolls, and the heading is not pushed out of reach above it. The
+  page and the reference page have the same rules, so they still match at every
+  size.
+- **Pictures and words.** The See Song card is the logo's mark alone, 560 px square
+  and 23 KB, made from the logo master by `docs/brand/make-hub-mark.py` (byte for
+  byte reproducible). **The Rhythm, Pitch and Notation cards use the pictures
+  and lines the owner supplied** (the lines are from the owner's overview of the three areas:
+  "Say, clap and read rhythm patterns", "Solfege, letter names and singing",
+  "Reading music on the staff"; the See Song line is still a placeholder, written
+  from the site's own description). The pictures were supplied as three 2048 px
+  squares (kept as supplied in `docs/brand/start-menu-pictures/`); each is the
+  logo's frame holding the area's drawing on a lavender plate with the area's name
+  beneath, and `docs/brand/make-hub-icons.py` cuts the frame alone out of it (the
+  card writes its own word, as text; the corners are made clear so the card's
+  colour shows there), 560 px square, 23 to 27 KB, reproducible byte for byte. The
+  See Song picture is lazy, so a visitor who is sent on to the app (everyone, until
+  the menu opens) never downloads it, and the same goes for the three others.
+  **Every picture, sound, video and font under `src/`, `docs/`, `public/` and
+  `seesong/`, or at the repository's root, now has a provenance record**
+  (`src/art/PROVENANCE.json`: who made it, when it was added, how, its licence,
+  whether it is someone else's, its SHA-256; test fixtures and the examples are
+  outside it, and `.gitattributes` keeps any SVG's line endings as committed, which
+  would otherwise change its hash; no SVG is left in the tree). **The three supplied pictures carry
+  signed content credentials (C2PA) which say that each was "Created by Google
+  Generative AI" (digital source type: trained algorithmic media), that an
+  imperceptible SynthID watermark was added, and that the last step was a transcode
+  by Google; they also list input images, several with no credentials of their own,
+  which the files do not identify. The records say all this, and that the owner
+  states that no third-party material was an input (confirmed for all nineteen
+  pictures supplied so far; the files do not let anyone check it) and that the site
+  needs no credit for how the pictures were made. The licence is recorded as "owner
+  to state" because which licence the owner holds them under is theirs to
+  state, and whether the cut pictures still carry the watermark is not known.** The logo and everything made from
+  it have the same licence value; the two Andika font files are recorded as SIL's
+  work under the SIL Open Font License, with the licence text that was already
+  beside them.
+- **The reference page was corrected.** Its `<main>` wrapper put the cards 27 px
+  left of the heading on a computer, where the mock-up has them centred.
+
+### New tests and checks
+
+- `@hub` (`hub.spec.ts`), 34 cases: four links named and described as above, and
+  the accessibility tree; nothing inside a card is a control; each card shows its
+  own picture (the bytes it loads are the file it is meant to show) and the picture
+  loads, the three area pictures being the same files the reference page shows; the cards are equal and laid out as the reference has them on a computer,
+  a tablet and a phone (the picture's side, the columns and rows in reading order,
+  centred under the heading); the layout changes at 1000 px and at 700 px and
+  nowhere between, with no sideways scroll at ten widths; the whole card is the
+  target (picture, padding, edge, word, line, the gap between them) at three
+  widths, and a click on the picture and on the line goes where the card goes; one
+  Tab stop per card, Enter, and a focus ring of at least 3:1; 44 px; no sideways
+  scroll at 320 px even with the text enlarged to 300%, the page scrolling under a
+  wheel so that the last card and then the heading come on screen; none of the app's code and under 30 KB of script; no
+  pictures downloaded for a visitor who is being sent on to the app; the right view
+  from the first paint with every script refused; every word at least 4.5:1 and the
+  ring at least 3:1 in light, dark by the button, dark by the system, light chosen
+  against a dark system, and high contrast; forced colours (the edge in the system's
+  text colour and 3 px at every width, the system's highlight colour on a hover and
+  on the focus); a hover on a card; reduced motion; the three areas' pages, their sentences, titles, the focus on
+  their headings, Back and Forward and direct addresses; and the match with the
+  reference page at three sizes, box for box and pixel for pixel, with a tolerance
+  of about twice what the first run measured, then frozen (mean error per channel
+  and share of pixels more than 16 levels out: 0.28 and 0.55% on a computer, 0.34
+  and 0.69% on a tablet, 0.35 and 0.72% on a phone; with the pictures missing from
+  the reference they were 6.7 to 11.9 and 10 to 18%, so a missing picture fails it,
+  and the comparison also asserts every picture loaded). Twenty mutations of the page (a third column, the tablet rule gone or moved, the
+  rows' breakpoint moved, the order swapped, a picture swapped, wrong or missing, a
+  line reworded, an area left out of the first paint, of the views or of the page, a
+  heading clipped on a short window, a width, a gap or a colour changed) and six more
+  for the tests added after review (no hover rule, no decoding of the first-paint
+  address, a typo in an area's sentence, a page that cannot scroll, a focus outline
+  removed in the dark look, a low-contrast note) each fail a named test; the
+  forced-colours test was first found to pass with its rules deleted, and now fails.
+  Five of the cases (the links and their names, the whole card as the target, and
+  each area's page) are tagged `@smoke`, so the non-blocking Firefox and WebKit job
+  runs them too.
+- `build.spec.ts`: the start menu is light: none of the app's chunks and under
+  30 KB of script in all.
+- `npm run lint` fails a picture, sound or font without a provenance record, a
+  record with no file, a file changed since it was recorded, a malformed record,
+  and someone else's work without a source, an attribution or a real licence
+  (`scripts/lib/provenance.mjs`, twelve unit tests); it prints how many records
+  wait for the owner's licence, which is a note, not a failure.
+- Unit tests for which view an address asks for (`src/hub/views.ts`).
+
+### Tests whose expectations changed
+
+`site-root.spec.ts` and `build.spec.ts` looked for the placeholder's heading at
+`/?menu`; they look for the menu's. `build.spec.ts` no longer says the root page
+loads no module, because it loads the menu's own (689 bytes; about 2 KB of script on
+the page in all); it holds the page to the
+budget above instead.
+
+## Unreleased — The app is at /seesong/ (start menu, step 1)
+
+The website is going to open to a start menu with four equal choices: See Song,
+Rhythm, Pitch and Notation (`docs/design/start-menu`). This is the groundwork. A
+teacher sees nothing new: the site's address still opens the app. It changes no
+project format, no stored setting, no drawing and no export, and the golden
+frames are untouched.
+
+### Intentional changes
+
+- **The app has its own address, `/seesong/`.** The page is the old `index.html`,
+  moved to `seesong/index.html` (the commit that moves it shows a rename: 5 lines
+  differ). Its four relative image links (the tab and touch icons and the two logo
+  pictures) are now root-absolute, and its `og:url` is its own address. The README
+  and the four-note warm-up guide link to `/seesong/`, which keeps working after
+  the start menu opens.
+- **`/` is a small page that sends visitors on to the app**, keeping the query and
+  the hash (`/?x=1#y` arrives at `/seesong/?x=1#y`) and leaving no entry in the
+  history, so Back goes where the visitor came from. The target is the absolute
+  `/seesong/`, so a host that answers every address with the root page (the usual
+  single-page-app setting) cannot send a visitor round in circles. The address
+  `/?menu`, with `menu` as a query parameter however it is written, stays on that
+  page and shows a line saying the start menu is being built; opening the menu to
+  every visitor (taking the `?menu` condition away) is a later, separate decision.
+- **The root page keeps what a search result or a link preview of the site's
+  address reads**, because it is what that address returns and a preview runs no
+  script: the ownership tag, the title, and every description, `theme-color`,
+  Open Graph and Twitter tag the app page carries, word for word (a test compares
+  them all). Its viewport stays zoomable; the app's disables zoom. With no script
+  it says what See Song is, in the sentence the description uses, and links to the
+  app. What it no longer returns to something that runs no script is the app's
+  own markup.
+- **Page views are counted at `/seesong/`**, not `/`; the root page runs no
+  analytics script. **Where a visitor came from is lost while `/` redirects by
+  script:** the app sees the site's own root page as the referrer (measured: a visit
+  from another site arrives with `document.referrer` set to the root page's address,
+  query included), so traffic-source figures show this site rather than the search
+  or link that sent the visitor. The count of page views is unaffected. A redirect
+  made by the host (an HTTP redirect) keeps the real referrer; that is a setting of
+  the host, cannot be tested from here, and is left as a choice for the owner. The
+  loss ends when the start menu opens, because the menu is then the entry page.
+- **The colour, shape and type tokens and the two Andika font faces are in
+  `src/ui/tokens.css`**, linked by both pages, so the start menu will look like the
+  app. The app looks the same: 40 pictures (Upload, Define, Order, Sync and Result;
+  light, dark by the button, dark by the system setting and high contrast; at
+  1280 × 720 and 390 × 800) taken before and after the move differ in no pixel, and
+  all 109 token declarations are the same in the same order. One moved comment is
+  reworded so the shared file names no third-party product.
+- **The dev and preview servers answer an unknown address with 404** (Vite's
+  `appType: 'mpa'`) instead of with the first page. `/seesong` without its slash
+  is one such address on those servers.
+- **The build has two pages**, the site root and the app, and a test-mode build the
+  module harness page as well.
+
+### New tests and checks
+
+- `@routes` (`site-root.spec.ts`), ten cases: `/` and `/index.html` open the app;
+  the query and the hash are kept; `/seesong/` stays; `menu` is the one query
+  parameter that keeps a visitor on the root page (`?menu`, `?menu=1`, `?a=1&menu`
+  stay; `?menumania=1`, `?nomenu`, `?x=menu`, `?a=b?menu` and `?MENU` go on); a host
+  that answers every address with the root page cannot make the redirect loop;
+  Back leaves for where the visitor came from; with no script the page says what
+  See Song is and links to the app; the root page carries the ownership tag and
+  every tag the app page carries for a search result or a link preview. The
+  redirect and Back cases are also tagged `@smoke`, so the non-blocking Firefox
+  and WebKit job runs them (WebKit is Safari's engine; an iPhone itself is still
+  a manual check).
+- `build.spec.ts` checks the production build has both pages, that the root page
+  loads no module of the app, and that the root redirects in it.
+- `npm run lint` fails a browser test that loads the root page by hand: a
+  `page.goto`, `request.get` or `openApp` call with the address `/`, `/?…`, `/#…` or
+  `/index.html…` (also after an interpolation such as `${ORIGIN}`, and over several
+  lines; calls named in comments are ignored), because the redirect would race it.
+  The two specs about the root page are exempt. `scripts/lib/root-load-check.mjs`,
+  with unit tests for the scan and for which files it covers.
+
+### Tests whose expectations changed
+
+None. `openApp`'s default path and the five tests that load the app directly
+(`smoke`, three in `environment`, and the production-build start) now use
+`APP_PATH`. The scripts that serve older builds side by side (`compat-check`,
+`bench`, `compare-frames`) open a build from before the move at `/`.
+
 ## Unreleased — Result settings: each group is a drawer
 
 *Superseded in part by the entry above, which is in the same release: the panel and
@@ -475,7 +786,7 @@ app looks or exports changes, and the golden frames are untouched.
   with its own step, and Finish keeps every timing unless it asks first.
 - **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
   names a browser global, if `src/runtime/` names `document` or `window`, or if
-  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
+  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm, Pitch and
   Notation will use the same project and asset code without running See Song's
   page.
 - **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and
