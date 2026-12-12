@@ -10,6 +10,7 @@ import path from 'node:path';
 import { test, expect } from './support/test';
 import { hook, openApp, undoInfo } from './support/app';
 import { ROOT } from './support/fixtures';
+import { revealSettings } from './support/settings';
 import { loadAndWait, settle } from './migration/helpers';
 import { makePng } from './characterisation/upload-define-helpers';
 import {
@@ -55,6 +56,7 @@ test.describe('@C13 Undo and Redo of a project whose tiles carry pictures', () =
         await openApp(page);
         await loadAndWait(page, pictured(), { name: 'pictured.json' });
         await settle(page);
+        await revealSettings(page);   // the Result view starts with its settings shut
         // Two edits that take a snapshot each (the Result switch), so there are two Undos to press.
         const stagesOnResult = page.locator('#scaffold-result-enabled');
         await stagesOnResult.setChecked(!(await stagesOnResult.isChecked()));

@@ -21,7 +21,7 @@ import {
 } from './c06-09-helpers';
 import {
     ACCENT, canvasNow, colourBox, drawnRects, frame, MODE_VALUES, pills, pixelAt, previewAudio, previewPlaying,
-    resultReady, rgb, segButton, setMode, toResult, VOICE_COLOURS, type PresentationMode,
+    resultReady, rgb, segButton, setMode, toResult, toResultAsOpened, VOICE_COLOURS, type PresentationMode,
 } from './c10-11-helpers';
 
 const MODE_TEXTS = [
@@ -242,8 +242,11 @@ test.describe('@C10 Result view: visual settings', () => {
     });
 });
 
-// The style panel is a set of drawers: each group of settings opens and shuts on its own. A drawer is the old
-// settings section made a <details>, so the conveyor-only ones are still hidden whole in the other modes.
+// The style panel is one drop-down and the group chosen from it. The panel and every group start shut at any width; the
+// Style button opens the panel as the drop-down's list of the nine groups, and choosing one shows it directly under the
+// drop-down's face (the page and the tests can still open several groups by setting `open`). A group is the old settings
+// section made a <details> (a drawer), so the conveyor-only ones are still hidden whole in the other modes. The drawers'
+// own rows are not shown: the list is built from them, which is why the two cannot disagree.
 const DRAWERS: [id: string, title: RegExp, inside: string][] = [
     ['drawer-presentation', /^Presentation style$/, '.seg-group[data-style="displayMode"] button[data-value="0"]'],
     ['drawer-scaffold', /^Staged scaffold removal$/, '#scaffold-result-enabled'],
@@ -255,112 +258,307 @@ const DRAWERS: [id: string, title: RegExp, inside: string][] = [
     ['drawer-round', /^Round$/, '#style-round-enabled'],
     ['drawer-canon', /^Canon$/, '#style-canon-enabled'],
 ];
+const NAMES = ['Presentation style', 'Staged scaffold removal', 'General', 'Main tile', 'Next tiles', 'Previous tiles', 'Extra cues', 'Round', 'Canon'];
 const CONVEYOR_ONLY = ['drawer-main', 'drawer-next', 'drawer-previous', 'drawer-cues', 'drawer-round', 'drawer-canon'];
-const drawerRow = (page: Page, id: string) => page.locator(`#visual-settings-details > details#${id} > summary`);
+/** The drop-down's face: names the group on show, and brings the list of groups back. */
+const face = (page: Page) => page.locator('#style-picker-btn');
+const list = (page: Page) => page.locator('#style-picker-list');
+/** One row of the drop-down's list. */
+const option = (page: Page, id: string) => page.locator(`#style-picker-list .style-picker-opt[data-drawer="${id}"]`);
 const drawerStates = (page: Page) =>
     page.locator('#visual-settings-details > details.drawer').evaluateAll((els) => els.map((e) => (e as HTMLDetailsElement).open));
 
-/** Back to Sync and on to Result at this window size: the Result view sets its panel up each time it is entered, by the width it finds. */
+/** Back to Sync and on to Result at this window size, as a person gets it: the Result view sets its panel up each time it is entered. */
 async function reenterResult(page: Page, width: number, height: number): Promise<void> {
     await page.setViewportSize({ width, height });
     await page.locator('#back-to-sync-from-result').click();
     await waitForView(page, 'sync-view');
-    await toResult(page);
+    await toResultAsOpened(page);
 }
 
-test.describe('@C10 Result view: settings drawers', () => {
-    test('each group of settings is a drawer of its own: nine, in order, all open on a wide window, and shutting one hides only what is inside it', async ({ page }) => {
+/** Choose a group the way a person does: bring the list back if it is not showing, then press the group's row. */
+async function chooseGroup(page: Page, id: string): Promise<void> {
+    const showing = await page.locator('#visual-settings-details').evaluate((el) => el.hasAttribute('data-picking'));
+    if (!showing) await face(page).click();
+    await option(page, id).click();
+    await expect(page.locator(`#${id}`)).toHaveAttribute('open', '');
+}
+
+/** What drawerStates reads when exactly these drawers are open. */
+const onlyOpen = (...ids: string[]) => DRAWERS.map(([id]) => ids.includes(id));
+
+test.describe('@C10 Result view: settings drop-down', () => {
+    test('the settings are one drop-down of nine groups, in order; the panel and every group start shut at any width, and Style opens the panel as the list and nothing else', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
+        await toResultAsOpened(page);   // 1280 x 900: a wide window used to start with everything open
+        const panel = page.locator('#visual-settings-details');
+        const styleButton = page.locator('#btn-toggle-settings');
         const drawers = page.locator('#visual-settings-details > details.drawer');
         await expect(drawers).toHaveCount(DRAWERS.length);
         expect(await drawers.evaluateAll((els) => els.map((e) => e.id))).toEqual(DRAWERS.map(([id]) => id));
+        // The list is built from the drawers' own rows, so the two cannot disagree: the same nine, in the same order.
         await expect(page.locator('#visual-settings-details > details.drawer > summary > h4')).toHaveText(DRAWERS.map(([, title]) => title));
+        await expect(page.locator('#style-picker-list .style-picker-opt .sp-name')).toHaveText(NAMES);
+        expect(await page.locator('#style-picker-list .style-picker-opt').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.drawer)))
+            .toEqual(DRAWERS.map(([id]) => id));
 
-        // A wide window opens the panel as it always was: every group open and in reach.
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => true));
-        for (const [id, , inside] of DRAWERS) await expect(page.locator(inside), `${id}: its controls`).toBeVisible();
+        const startsShut = async (size: string) => {
+            await expect(panel, `${size}: the panel starts shut`).not.toHaveAttribute('open', '');
+            await expect(panel, `${size}: a shut panel takes no room`).toBeHidden();
+            await expect(styleButton, `${size}: the Style button is not pressed`).not.toHaveClass(/\bis-active\b/);
+            await expect(styleButton, `${size}: the Style button says it is shut`).toHaveAttribute('aria-expanded', 'false');
+            expect(await drawerStates(page), `${size}: every group starts shut`).toEqual(onlyOpen());
+            await expect(page.locator('#style-active-scale'), `${size}: no control is on show`).toBeHidden();
+        };
+        const isTheList = async (size: string) => {
+            await expect(panel).toHaveAttribute('open', '');
+            await expect(styleButton).toHaveClass(/\bis-active\b/);
+            await expect(styleButton).toHaveAttribute('aria-expanded', 'true');
+            // One drop-down: its face says to choose, and the nine groups are its list. None of what is inside them is on show.
+            await expect(face(page), `${size}: the face`).toHaveText('Choose a setting');
+            await expect(face(page)).toHaveAttribute('aria-expanded', 'true');
+            await expect(face(page)).toHaveAttribute('aria-controls', 'style-picker-list');
+            for (const [id, , inside] of DRAWERS) {
+                await expect(option(page, id), `${size}, ${id}: its row in the list`).toBeVisible();
+                await expect(page.locator(inside), `${size}, ${id}: its controls`).toBeHidden();
+            }
+        };
 
-        // Shut one: what is inside it goes, and nothing else does.
-        await drawerRow(page, 'drawer-general').click();
-        await expect(page.locator('#style-bg-color')).toBeHidden();
-        await expect(page.locator('#style-spacing')).toBeHidden();
-        await expect(page.locator('#style-active-scale')).toBeVisible();
-        await expect(page.locator('#style-round-enabled')).toBeVisible();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id !== 'drawer-general'));
-
-        // The drawers are independent: shut two more, open the first again, and the rest are as they were.
-        await drawerRow(page, 'drawer-main').click();
-        await drawerRow(page, 'drawer-canon').click();
-        await drawerRow(page, 'drawer-general').click();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id !== 'drawer-main' && id !== 'drawer-canon'));
-        await expect(page.locator('#style-bg-color')).toBeVisible();
-        await expect(page.locator('#style-active-scale')).toBeHidden();
-        await expect(page.locator('#style-canon-enabled')).toBeHidden();
-        await expect(page.locator('#style-round-enabled')).toBeVisible();
-    });
-
-    test('a drawer is a native disclosure: its row takes the focus, and Space and Enter shut and open it', async ({ page }) => {
-        await timedProject(page);
-        await toResult(page);
-        const round = page.locator('#drawer-round');
-        const row = drawerRow(page, 'drawer-round');
-        await row.focus();
-        await expect(row).toBeFocused();
-        await page.keyboard.press('Space');
-        await expect(round).not.toHaveAttribute('open', '');
-        await expect(page.locator('#style-round-enabled')).toBeHidden();
-        await page.keyboard.press('Enter');
-        await expect(round).toHaveAttribute('open', '');
-        await expect(page.locator('#style-round-enabled')).toBeVisible();
-        // Nothing else moved.
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => true));
-    });
-
-    test('a phone starts with the panel shut; the Style button opens it as a list of nine shut drawers, and opening one shows only its controls', async ({ page }) => {
-        await timedProject(page);
-        await toResult(page);
-        await reenterResult(page, 390, 800);
-        const panel = page.locator('#visual-settings-details');
+        await startsShut('1280 x 900');
+        await styleButton.click();
+        await isTheList('1280 x 900');
+        // Style shuts the panel again.
+        await styleButton.click();
         await expect(panel).not.toHaveAttribute('open', '');
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(() => false));
+        await expect(styleButton).not.toHaveClass(/\bis-active\b/);
+        await expect(styleButton).toHaveAttribute('aria-expanded', 'false');
 
-        await page.locator('#btn-toggle-settings').click();
-        await expect(panel).toHaveAttribute('open', '');
-        // The list: nine rows to choose from, and none of what is inside them.
-        for (const [id, , inside] of DRAWERS) {
-            await expect(drawerRow(page, id), `${id}: its row`).toBeVisible();
-            await expect(page.locator(inside), `${id}: its controls`).toBeHidden();
-        }
-
-        // Opening one shows only its own controls, and a second opens beside it.
-        await drawerRow(page, 'drawer-round').click();
+        // A phone starts the same way, and choosing a group there shows only its own controls.
+        await reenterResult(page, 390, 800);
+        await startsShut('390 x 800');
+        await styleButton.click();
+        await isTheList('390 x 800');
+        await option(page, 'drawer-round').click();
         await expect(page.locator('#style-round-enabled')).toBeVisible();
         await expect(page.locator('#style-bg-color')).toBeHidden();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id === 'drawer-round'));
-        await drawerRow(page, 'drawer-general').click();
-        await expect(page.locator('#style-bg-color')).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+    });
+
+    test('choosing a group shows it directly under the face and nothing else: the face names it, the list folds away, and choosing another replaces it', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+
+        await option(page, 'drawer-round').click();
         await expect(page.locator('#style-round-enabled')).toBeVisible();
-        expect(await drawerStates(page)).toEqual(DRAWERS.map(([id]) => id === 'drawer-round' || id === 'drawer-general'));
+        await expect(page.locator('#style-bg-color')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+        await expect(face(page)).toHaveText('Round');
+        // The face carries the chosen group's picture, and the row has it too: both are the picture of the group's own row.
+        const pictureOf = (selector: string) => page.locator(selector).first().getAttribute('href');
+        const own = await pictureOf('#drawer-round > summary svg use');
+        expect(own, 'the group has a picture').toMatch(/^#pi-/);
+        expect(await pictureOf('#style-picker-btn svg use'), 'the face shows it').toBe(own);
+        expect(await pictureOf('.style-picker-opt[data-drawer="drawer-round"] svg use'), 'the row shows it').toBe(own);
+        await expect(page.locator('#btn-toggle-settings')).toHaveAttribute('aria-controls', 'visual-settings-details');
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'false');
+        await expect(list(page)).toBeHidden();
+        // The group sits directly under the face.
+        const gap = await page.evaluate(() => {
+            const f = document.getElementById('style-picker-btn')!.getBoundingClientRect();
+            const g = document.getElementById('drawer-round')!.getBoundingClientRect();
+            return g.top - f.bottom;
+        });
+        expect(gap, 'the group starts just under the face').toBeGreaterThanOrEqual(0);
+        expect(gap, 'the group starts just under the face').toBeLessThan(24);
+
+        // The face brings the list back: the group steps aside while one is being chosen, and the chosen row is marked.
+        await face(page).click();
+        await expect(list(page)).toBeVisible();
+        await expect(page.locator('#style-round-enabled')).toBeHidden();
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(option(page, 'drawer-round')).toHaveAttribute('aria-current', 'true');
+        await expect(page.locator('#style-picker-list [aria-current="true"]')).toHaveCount(1);
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));   // still the chosen group; only the list is in front of it
+        // Pressing the face again folds the list, and the group is back.
+        await face(page).click();
+        await expect(list(page)).toBeHidden();
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
+
+        // Another replaces it.
+        await chooseGroup(page, 'drawer-general');
+        await expect(page.locator('#style-bg-color')).toBeVisible();
+        await expect(page.locator('#style-round-enabled')).toBeHidden();
+        await expect(face(page)).toHaveText('General');
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-general'));
+
+        // A third, from the other end of the list.
+        await chooseGroup(page, 'drawer-canon');
+        await expect(page.locator('#style-canon-enabled')).toBeVisible();
+        await expect(page.locator('#style-bg-color')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+
+        // A group with a small note under its name shows it on the face too, apart from the name.
+        await chooseGroup(page, 'drawer-main');
+        await expect(face(page)).toHaveText('Main tile the word being sung now');
+        await expect(page.locator('#style-active-scale')).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-main'));
     });
 
-    test('Follow the sheet keeps the groups that still apply: the six conveyor-only drawers go whole, and come back with the conveyor', async ({ page }) => {
+    test('the face and the rows are buttons: Space and Enter choose a group, Escape folds the list, and the focus stays on the face so the next Tab goes into the group', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+
+        // With nothing chosen the list is all there is to show: the face and Escape leave it showing.
+        await face(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(list(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(list(page)).toBeVisible();
+
+        // Space on a row chooses it. The focus goes back to the face, so the next Tab is the first control of the group.
+        const round = option(page, 'drawer-round');
+        await round.focus();
+        await expect(round).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(page.locator('#drawer-round')).toHaveAttribute('open', '');
+        await expect(face(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#style-round-enabled')).toBeFocused();
+
+        // Enter on the face brings the list back, and Enter on another row chooses that one.
+        await face(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(list(page)).toBeVisible();
+        await option(page, 'drawer-canon').focus();
+        await page.keyboard.press('Enter');
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+        await expect(face(page)).toBeFocused();
+
+        // Escape on the face itself folds the list when a group is chosen, and the face says so: Enter brings the list back
+        // with the focus still on the face, which is the natural way to press Escape next.
+        await page.keyboard.press('Enter');
+        await expect(list(page)).toBeVisible();
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Escape');
+        await expect(list(page)).toBeHidden();
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('#style-canon-enabled')).toBeVisible();
+        await expect(face(page)).toBeFocused();
+
+        // Escape on a row folds it as well: the group is back, nothing else changed, and the focus is on the face.
+        await page.keyboard.press('Enter');
+        await expect(list(page)).toBeVisible();
+        await option(page, 'drawer-general').focus();
+        await page.keyboard.press('Escape');
+        await expect(list(page)).toBeHidden();
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('#style-canon-enabled')).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+        await expect(face(page)).toBeFocused();
+    });
+
+    test('the drop-down and its groups have names a screen reader can use: the face is labelled as the settings group, the rows carry their notes and their "On", and the group on show is named', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await expect(face(page)).toHaveAccessibleName('Settings group: Choose a setting');
+        await expect(option(page, 'drawer-main')).toHaveAccessibleName('Main tile the word being sung now');
+        await expect(option(page, 'drawer-round')).toHaveAccessibleName('Round');
+        await option(page, 'drawer-main').click();
+        await expect(face(page)).toHaveAccessibleName('Settings group: Main tile the word being sung now');
+        await expect(page.locator('#drawer-main')).toHaveAccessibleName('Main tile the word being sung now');
+        // A switch that is on is part of the row's name.
+        await chooseGroup(page, 'drawer-round');
+        await page.locator('#style-round-enabled').check();
+        await face(page).click();
+        await expect(option(page, 'drawer-round')).toHaveAccessibleName('Round On');
+    });
+
+    test('the Style button shuts and opens the panel without changing which group is chosen', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        const panel = page.locator('#visual-settings-details');
+        const styleButton = page.locator('#btn-toggle-settings');
+        await styleButton.click();
+        await option(page, 'drawer-round').click();
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
+
+        await styleButton.click();   // shut: the whole panel goes, and with it what is in it
+        await expect(panel).not.toHaveAttribute('open', '');
+        await expect(page.locator('#style-round-enabled')).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+
+        await styleButton.click();   // open again: the same group is on show, no other, and the list is folded
+        await expect(panel).toHaveAttribute('open', '');
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
+        await expect(face(page)).toHaveText('Round');
+        await expect(list(page)).toBeHidden();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-round'));
+    });
+
+    // Undo and redo set the Result view up again (refreshActiveView). The panel is shut when the view is entered,
+    // not then, so the group someone is working in is still there to carry on with.
+    test('undo and redo leave the settings as they are: the panel and the chosen group stay', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        const panel = page.locator('#visual-settings-details');
+        const scaffold = page.locator('#scaffold-result-enabled');
+        await page.locator('#btn-toggle-settings').click();
+        await chooseGroup(page, 'drawer-scaffold');
+        await scaffold.check();   // takes an undo step
+        await page.locator('#btn-global-undo').click();
+        await expect(scaffold).not.toBeChecked();
+        await expect(panel).toHaveAttribute('open', '');
+        await expect(face(page)).toHaveText('Staged scaffold removal');
+        await expect(scaffold).toBeVisible();   // the group is still on show, and the list has not come back
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-scaffold'));
+        await page.locator('#btn-global-redo').click();
+        await expect(scaffold).toBeChecked();
+        await expect(panel).toHaveAttribute('open', '');
+        await expect(scaffold).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-scaffold'));
+    });
+
+    test('Follow the sheet keeps the groups that still apply: the six conveyor-only groups are not offered, one that was chosen brings the list back, and all nine return with the conveyor', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await chooseGroup(page, 'drawer-presentation');
         await setMode(page, 'sheet');
+        await face(page).click();   // the list
         for (const [id] of DRAWERS) {
-            const whole = page.locator(`#${id}`);
-            if (CONVEYOR_ONLY.includes(id)) await expect(whole, `${id} in Follow the sheet`).toBeHidden();
-            else await expect(whole, `${id} in Follow the sheet`).toBeVisible();
+            if (CONVEYOR_ONLY.includes(id)) await expect(option(page, id), `${id} in Follow the sheet`).toBeHidden();
+            else await expect(option(page, id), `${id} in Follow the sheet`).toBeVisible();
         }
+        await chooseGroup(page, 'drawer-presentation');   // the mode is changed from its own group
         await setMode(page, 'conveyor');
-        for (const [id] of DRAWERS) await expect(page.locator(`#${id}`), `${id} in the conveyor`).toBeVisible();
+        await face(page).click();
+        for (const [id] of DRAWERS) await expect(option(page, id), `${id} in the conveyor`).toBeVisible();
+
+        // A chosen group that goes with a change of mode, as undo or a loaded project can bring about, is not left as an
+        // empty panel: the list comes back. The button is pressed by script because the Presentation group is not on show.
+        const press = (mode: PresentationMode) => page.evaluate((value) => {
+            (document.querySelector(`.seg-group[data-style="displayMode"] button[data-value="${value}"]`) as HTMLElement).click();
+        }, MODE_VALUES[mode]);
+        await chooseGroup(page, 'drawer-round');
+        await expect(page.locator('#style-round-enabled')).toBeVisible();
+        await press('sheet');
+        await expect.poll(async () => (await style(page)).presentationMode).toBe('sheet');
+        await expect(list(page)).toBeVisible();
+        await expect(face(page)).toHaveText('Choose a setting');
+        await expect(page.locator('#style-picker-list .style-picker-opt:visible')).toHaveCount(DRAWERS.length - CONVEYOR_ONLY.length);
+        await press('conveyor');
+        await expect.poll(async () => (await style(page)).presentationMode).toBe('conveyor');
+        await expect(page.locator('#style-picker-list .style-picker-opt:visible')).toHaveCount(DRAWERS.length);
     });
 
-    test('a shut drawer still says what is switched on: "On" shows for Staged scaffold removal, Extra cues, Round and Canon, and follows undo and redo', async ({ page }) => {
+    test('a row still says what is switched on: "On" shows beside Staged scaffold removal, Extra cues, Round and Canon, and follows undo and redo', async ({ page }) => {
         await timedProject(page);
-        await toResult(page);
-        const mark = (id: string) => page.locator(`#${id} > summary .drawer-state`);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        const mark = (id: string) => option(page, id).locator('.drawer-state');
         const switches: [drawer: string, control: string][] = [
             ['drawer-scaffold', '#scaffold-result-enabled'],
             ['drawer-cues', '#style-beat-pulse'],
@@ -373,23 +571,155 @@ test.describe('@C10 Result view: settings drawers', () => {
         for (const id of ['drawer-presentation', 'drawer-general', 'drawer-main', 'drawer-next', 'drawer-previous']) await expect(mark(id)).toHaveCount(0);
         for (const [id, control] of switches) {
             await expect(mark(id), `${id}: off at first`).toBeHidden();
+            await chooseGroup(page, id);
             await page.locator(control).check();
-            await drawerRow(page, id).click();   // shut: the mark is all that is left to see
+            await face(page).click();   // the list again: the mark is on the row
             await expect(mark(id), `${id}: ${control} on`).toBeVisible();
             await expect(mark(id)).toHaveText('On');
-            await drawerRow(page, id).click();
+            await chooseGroup(page, id);
             await page.locator(control).uncheck();
+            await face(page).click();
             await expect(mark(id), `${id}: ${control} off again`).toBeHidden();
         }
 
         // The mark reads the switch itself, so it follows undo and redo, which change the switch without a click.
+        await chooseGroup(page, 'drawer-scaffold');
         await page.locator('#scaffold-result-enabled').check();   // takes an undo step
-        await drawerRow(page, 'drawer-scaffold').click();
+        await face(page).click();
         await expect(mark('drawer-scaffold')).toBeVisible();
-        await page.keyboard.press('Control+z');
+        await page.locator('#btn-global-undo').click();
         await expect(mark('drawer-scaffold')).toBeHidden();
-        await page.keyboard.press('Control+y');
+        await page.locator('#btn-global-redo').click();
         await expect(mark('drawer-scaffold')).toBeVisible();
+    });
+
+    test('entering the Result view again starts shut: the chosen group and the list are forgotten, and Style opens the list', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await chooseGroup(page, 'drawer-round');
+        await face(page).click();   // the list is showing when the view is left
+        await reenterResult(page, 1280, 900);
+        await expect(page.locator('#visual-settings-details')).not.toHaveAttribute('open', '');
+        await expect(page.locator('#btn-toggle-settings')).not.toHaveClass(/\bis-active\b/);
+        await expect(page.locator('#btn-toggle-settings')).toHaveAttribute('aria-expanded', 'false');
+        expect(await drawerStates(page)).toEqual(onlyOpen());
+        await expect(page.locator('#visual-settings-details')).toHaveAttribute('data-picking', '');
+        await page.locator('#btn-toggle-settings').click();
+        await expect(face(page)).toHaveText('Choose a setting');
+        await expect(list(page)).toBeVisible();
+    });
+
+    // Undo and redo put a whole snapshot back, the presentation mode included, and a style change takes no step of its own: the
+    // step taken by switching Staged scaffold removal on carries the mode it was made in.
+    test('undo and redo that change the presentation mode take a chosen conveyor-only group away, and the list comes back', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await chooseGroup(page, 'drawer-presentation');
+        await setMode(page, 'spotlight');
+        await chooseGroup(page, 'drawer-scaffold');
+        await page.locator('#scaffold-result-enabled').check();   // takes a step, with Spotlight in it
+        await page.locator('#btn-global-undo').click();            // back to the conveyor, as it was before
+        await expect.poll(async () => (await style(page)).presentationMode).toBe('conveyor');
+        await chooseGroup(page, 'drawer-main');
+        await expect(page.locator('#style-active-scale')).toBeVisible();
+        await page.locator('#btn-global-redo').click();            // Spotlight again: Main tile is no longer on offer
+        await expect.poll(async () => (await style(page)).presentationMode).toBe('spotlight');
+        await expect(list(page)).toBeVisible();
+        await expect(face(page)).toHaveText('Choose a setting');
+        await expect(page.locator('#style-picker-list .style-picker-opt:visible')).toHaveCount(DRAWERS.length - CONVEYOR_ONLY.length);
+    });
+
+    test('a short window lists the groups in two columns of names and a taller one in one column with their notes; a shut panel leaves the picture the width', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        const frameTracks = () => page.locator('#result-view .stage-frame').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+        const rows = () => page.locator('#style-picker-list .style-picker-opt').evaluateAll((els) => els.map((e) => {
+            const b = e.getBoundingClientRect();
+            return { top: Math.round(b.top), left: Math.round(b.left), height: Math.round(b.height) };
+        }));
+        // A tall window: while the panel is shut the picture has the one track, and Style gives the panel the second.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect.poll(frameTracks, { message: 'shut: the picture has the width' }).toBe(1);
+        await page.locator('#btn-toggle-settings').click();
+        await expect.poll(frameTracks, { message: 'open: the picture and the panel' }).toBe(2);
+        await expect.poll(async () => new Set((await rows()).map((r) => r.left)).size, { message: 'one column' }).toBe(1);
+        expect(new Set((await rows()).map((r) => r.top)).size, 'nine rows, one under another').toBe(9);
+        await expect(option(page, 'drawer-main').locator('.sp-note')).toBeVisible();
+
+        // A short window: two columns of names, and the notes are left for the face. Each row fills its cell: at 1024 x 700 the panel
+        // is at its narrowest, so names wrap to different numbers of lines side by side ("Staged scaffold removal" takes three), and a
+        // shorter row would leave a strip that is neither the row's highlight nor its press.
+        const twoColumns = async (width: number, height: number) => {
+            await page.setViewportSize({ width, height });
+            await expect.poll(async () => new Set((await rows()).map((r) => r.left)).size, { message: `${width} x ${height}: two columns` }).toBe(2);
+            const short = await rows();
+            expect(short[0].top, `${width} x ${height}: the first two rows share a line`).toBe(short[1].top);
+            expect(short[1].left, `${width} x ${height}: the second is beside the first`).toBeGreaterThan(short[0].left);
+            for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7]]) {
+                expect(short[a].height, `${width} x ${height}: rows ${a + 1} and ${b + 1} fill their line, so a shorter name leaves no strip`).toBe(short[b].height);
+            }
+            await expect(option(page, 'drawer-main').locator('.sp-note')).toBeHidden();
+        };
+        await twoColumns(1280, 720);
+        // Nine rows do not fit a single column of this panel; two columns do, with nothing to scroll.
+        const scrolls = await page.locator('#visual-settings-details').evaluate((el) => el.scrollHeight - el.clientHeight);
+        expect(scrolls, 'the whole list is in the panel at 1280 x 720').toBeLessThanOrEqual(1);
+        await twoColumns(1024, 700);
+
+        // Staged scaffold removal, the longest name, is switched on, so its "On" mark is showing, and the panel has a classic 15 px
+        // scrollbar, as it does on Windows when its content is taller than it, which takes room from the names. The mark sits under
+        // the name here: beside it, at 1024 x 700, the name's longest words ran into it.
+        await chooseGroup(page, 'drawer-scaffold');
+        await page.locator('#scaffold-result-enabled').check();
+        await face(page).click();
+        await page.addStyleTag({ content: '#visual-settings-details { scrollbar-gutter: stable; } #visual-settings-details::-webkit-scrollbar { width: 15px; }' });
+        for (const [width, height] of [[1280, 720], [1024, 700], [900, 700]]) {
+            await twoColumns(width, height);
+            const overlap = await option(page, 'drawer-scaffold').evaluate((row) => {
+                const name = row.querySelector('.sp-name')!;
+                const mark = row.querySelector('.drawer-state')!.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(name);
+                return [...range.getClientRects()].some((r) => r.right > mark.left && r.left < mark.right && r.bottom > mark.top && r.top < mark.bottom);
+            });
+            expect(overlap, `${width} x ${height}: the "On" mark does not overlap the name`).toBe(false);
+        }
+    });
+
+    test('in high contrast the keyboard focus ring on the face and the rows is yellow', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-high-contrast').click();
+        await page.locator('#btn-toggle-settings').click();
+        // Reached by keyboard, so the ring is the keyboard's: back one stop and forward again, then on to the first row.
+        await face(page).focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(face(page)).toBeFocused();
+        const ring = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).outlineColor);
+        expect(await ring('#style-picker-btn'), 'the ring on the face').toBe('rgb(255, 255, 0)');
+        await page.keyboard.press('Tab');
+        await expect(option(page, 'drawer-presentation')).toBeFocused();
+        expect(await ring('.style-picker-opt[data-drawer="drawer-presentation"]'), 'the ring on a row').toBe('rgb(255, 255, 0)');
+    });
+
+    test('a group opened by flag, as the tests and scripts do, is on show: the list folds away, the face names it, and shutting every group brings the list back', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await expect(list(page)).toBeVisible();
+        await page.evaluate(() => { (document.getElementById('drawer-general') as HTMLDetailsElement).open = true; });
+        await expect(list(page)).toBeHidden();
+        await expect(page.locator('#style-bg-color')).toBeVisible();
+        await expect(face(page)).toHaveText('General');
+        // Two at once happens only this way, and the face says so rather than naming one.
+        await page.evaluate(() => { (document.getElementById('drawer-round') as HTMLDetailsElement).open = true; });
+        await expect(face(page)).toHaveText('Several settings');
+        await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('#visual-settings-details > details.drawer').forEach((d) => { d.open = false; }));
+        await expect(list(page)).toBeVisible();
+        await expect(face(page)).toHaveText('Choose a setting');
     });
 });
 

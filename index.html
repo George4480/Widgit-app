@@ -2186,14 +2186,17 @@
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
         #visual-settings-details { background: var(--surface); }
 
-        /* ---- Result: each group of settings is its own drawer ----
-           A drawer is a <details> that carries the old settings-section, so the
-           conveyor-only ones are still hidden whole in the other modes. The summary
-           is the whole row: picture, heading, a small "On" for the groups that switch
-           something on, and a chevron. The summary reaches the card's edges through a
-           negative margin, so the tap target is the whole row. No transitions, so the
-           calm-motion setting has nothing to calm here. Colours are tokens only, which
-           is what makes dark and high contrast follow. */
+        /* ---- Result: the settings are one drop-down ----
+           The Style button opens the panel, and the panel is one drop-down and the group chosen from it. The drop-down's face
+           names the group on show (or says "Choose a setting"); pressing it brings back the list of the nine groups, and the
+           group steps aside while one is being chosen (data-picking on the panel, set by index.tsx). A group is a drawer, a
+           <details> that carries the old settings-section, so the conveyor-only ones are still hidden whole in the other modes.
+           The drawers' own rows are not shown: they stay in the markup as the one place each group's picture, name, note and
+           "On" mark are written, and index.tsx builds the list from them. A drawer shows only while it is open, and a shut
+           panel takes no room. No transitions, so the calm-motion setting has nothing to calm here. Colours are tokens only,
+           which is what makes dark and high contrast follow. */
+        #visual-settings-details > summary { display: none; }
+        #visual-settings-details:not([open]) { display: none; }
         .settings-section.drawer {
             --drawer-pad: 14px;
             padding: 0 var(--drawer-pad);
@@ -2204,49 +2207,57 @@
         }
         .settings-section.drawer:last-child { margin-bottom: 0; }
         .settings-section.drawer[open] { padding-bottom: 6px; }
+        .settings-section.drawer:not([open]),
+        #visual-settings-details[data-picking] > .settings-section.drawer { display: none; }
+        .drawer > summary { display: none; }
         /* A phone has no width to spare: the six presentation styles in the first drawer are held to a floor of
            80 px, and a card's border and padding take 1 px a side more than the old section's did. */
         @media (max-width: 600px) { .settings-section.drawer { --drawer-pad: 8px; } }
-        .drawer > summary {
-            margin: 0 calc(-1 * var(--drawer-pad));
-            padding: 6px var(--drawer-pad);
-            min-height: 48px;
-            gap: 10px;
-            list-style: none;
+        /* The first thing in a group gets room; a settings grid brings its own. */
+        .drawer > summary + :not(.settings-grid) { margin-top: 10px; }
+
+        /* The drop-down: a face (a button) and, under it, the list of the nine groups while one is being chosen. */
+        .style-picker { margin: 0 0 10px; }
+        .style-picker-btn, .style-picker-opt {
+            display: flex; align-items: center; gap: 10px; width: 100%;
+            padding: 6px 14px;
+            color: var(--primary-text);
+            font: inherit; font-weight: 700; line-height: 1.25; text-align: left;
             cursor: pointer;
-            border-radius: 12px;
-            -webkit-user-select: none;
-            user-select: none;
+            -webkit-user-select: none; user-select: none;
         }
-        .drawer > summary::-webkit-details-marker { display: none; }
-        .drawer > summary:hover { background: var(--tile-soft); }
-        .drawer[open] > summary { border-radius: 12px 12px 0 0; border-bottom: 2px solid var(--border); }
-        /* The ring sits inside the row, so the card's own edge never hides it. */
-        .drawer > summary:focus-visible { outline-offset: -5px !important; }
-        .drawer > summary .pi { --pi: 28px; }
-        .drawer > summary .settings-section-title { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 0.95rem; line-height: 1.25; }
-        .drawer > summary .section-note { display: block; margin: 1px 0 0; font-weight: 500; color: var(--text-muted); }
-        .drawer > summary::after {
-            content: '';
-            flex: none;
-            width: 9px;
-            height: 9px;
-            margin: 0 4px 3px 2px;
-            border-right: 3px solid var(--primary-text);
-            border-bottom: 3px solid var(--primary-text);
+        .style-picker-btn { min-height: 52px; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: 14px; }
+        .style-picker-btn:hover, .style-picker-opt:hover { background: var(--tile-soft); }
+        .style-picker .pi { --pi: 28px; flex: none; }
+        .style-picker .sp-text { flex: 1 1 auto; min-width: 0; }
+        .style-picker .sp-name { display: block; font-size: 0.95rem; }
+        .style-picker .sp-note { display: block; margin: 1px 0 0; font-size: 0.8rem; font-weight: 500; color: var(--text-muted); }
+        .style-picker .sp-note:empty { display: none; }
+        /* The chevron points down while the list is shut and up while it is showing. */
+        .style-picker-btn::after {
+            content: ''; flex: none; width: 9px; height: 9px; margin: 0 4px 3px 2px;
+            border-right: 3px solid var(--primary-text); border-bottom: 3px solid var(--primary-text);
             transform: rotate(45deg);
         }
-        .drawer[open] > summary::after { margin-bottom: 0; margin-top: 5px; transform: rotate(225deg); }
-        /* The first thing under the heading gets room; a settings grid brings its own. */
-        .drawer > summary + :not(.settings-grid) { margin-top: 10px; }
-        /* "On" shows on a shut drawer for the groups that switch something on, so a shut
-           drawer still says what is happening. It is real text, hidden until the control
-           inside is switched on, so it follows undo, redo and loading with no script. */
+        .style-picker-btn[aria-expanded="true"]::after { margin-bottom: 0; margin-top: 5px; transform: rotate(225deg); }
+        .style-picker-list { display: none; list-style: none; margin: 8px 0 0; padding: 0; background: var(--surface-2); border: 2px solid var(--border); border-radius: 14px; overflow: hidden; }
+        #visual-settings-details[data-picking] .style-picker-list { display: block; }
+        .style-picker-list li { margin: 0; padding: 0; display: flex; }   /* the row fills its cell, so a shorter name leaves no strip */
+        .style-picker-list li + li { border-top: 2px solid var(--border); }
+        .style-picker-opt { min-height: 44px; background: transparent; border: 0; border-radius: 0; }
+        .style-picker-opt[aria-current="true"] { background: var(--tile-soft); box-shadow: inset 5px 0 0 var(--primary-text); }
+        /* The ring sits inside the row, so the list's own edge never hides it. */
+        .style-picker-opt:focus-visible { outline-offset: -5px !important; }
+        /* The app's indigo ring is under 3:1 on high contrast's black panels and on the chosen row's grey; yellow is not. */
+        body.high-contrast .style-picker-btn:focus-visible, body.high-contrast .style-picker-opt:focus-visible { outline-color: #ffff00 !important; }
+        .style-picker-opt .drawer-state { margin-left: auto; }
+        /* "On" shows on a row for the groups that switch something on, so the list still says what is happening. It is real
+           text, hidden until the control inside the group is switched on, so it follows undo, redo and loading with no script. */
         .drawer-state { display: none; flex: none; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; line-height: 1; background: var(--pt-ring); color: var(--pt-on-ring); }
-        .drawer:has(#scaffold-result-enabled:checked) .drawer-state,
-        .drawer:has(#style-round-enabled:checked) .drawer-state,
-        .drawer:has(#style-canon-enabled:checked) .drawer-state,
-        .drawer:has(#style-duration-fill:checked, #style-active-card:checked, #style-beat-pulse:checked) .drawer-state { display: block; }
+        #visual-settings-details:has(#scaffold-result-enabled:checked) .style-picker-opt[data-drawer="drawer-scaffold"] .drawer-state,
+        #visual-settings-details:has(#style-round-enabled:checked) .style-picker-opt[data-drawer="drawer-round"] .drawer-state,
+        #visual-settings-details:has(#style-canon-enabled:checked) .style-picker-opt[data-drawer="drawer-canon"] .drawer-state,
+        #visual-settings-details:has(#style-duration-fill:checked, #style-active-card:checked, #style-beat-pulse:checked) .style-picker-opt[data-drawer="drawer-cues"] .drawer-state { display: block; }
         body.high-contrast .drawer-state { background: #ffff00; color: #000; }
 
         /* ---- Order view pieces ---- */
@@ -2442,8 +2453,8 @@
             #result-view .stage-transport { grid-column: 1 / -1; }
             #result-view .stage-body { grid-column: 1; }
             #result-view #visual-settings-details { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; margin: 0; }
-            #result-view #visual-settings-details:not([open]) { align-self: start; }
-            #result-view .stage-frame:has(#visual-settings-details:not([open])) { grid-template-columns: minmax(0, 1fr) auto; }
+            /* A shut panel is not shown at all, so the picture has the width. */
+            #result-view .stage-frame:has(#visual-settings-details:not([open])) { grid-template-columns: minmax(0, 1fr); }
             #result-view .stage-bottom { grid-column: 1 / -1; }
             #result-view .stage-main { overflow: hidden; }
             #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
@@ -2477,6 +2488,20 @@
             #result-view .stage-head { display: none; }
             .latency-card .setting-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 16px; }
             .latency-card .setting-item label { margin: 0; }
+            /* The list of groups is two columns of names here: nine rows would not fit the panel without scrolling it. The
+               note under a name is in the face once the group is chosen. The dividers hang off the second column and off
+               every row after the first, so a column left empty (some groups are hidden in the full-frame modes) has none. */
+            #visual-settings-details[data-picking] .style-picker-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .style-picker-list li + li { border-top: 0; }
+            .style-picker-list li:nth-child(n+3) { border-top: 2px solid var(--border); }
+            .style-picker-list li:nth-child(even) { border-left: 2px solid var(--border); }
+            .style-picker-list .sp-note { display: none; }
+            /* The "On" mark goes under the name, not beside it: a long name ("scaffold", "removal") needs the room, and beside it
+               the mark was 1 px from the word at the narrowest, with a scrollbar it would be under it. */
+            .style-picker-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pic text" "pic mark"; column-gap: 8px; row-gap: 0; align-items: center; padding: 6px 10px; }
+            .style-picker-opt > .pi { grid-area: pic; }
+            .style-picker-opt > .sp-text { grid-area: text; }
+            .style-picker-opt .drawer-state { grid-area: mark; justify-self: start; margin: 3px 0 0; }
         }
 
         /* A really short window: three columns of smaller tiles keep every one in view. */
@@ -3511,7 +3536,7 @@
           <div class="stage-body">
             <!-- Left tool-rail: non-transport tools -->
             <div class="stage-rail">
-              <button id="btn-toggle-settings" class="rail-btn is-active" title="Show / hide the visual settings" aria-label="Toggle visual settings">
+              <button id="btn-toggle-settings" class="rail-btn" title="Show / hide the visual settings" aria-label="Toggle visual settings" aria-expanded="false" aria-controls="visual-settings-details">
                 <span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg></span><span class="rail-lbl">Style</span>
               </button>
             </div>
@@ -3534,9 +3559,21 @@
             </div>
           </div>
 
-        <!-- Customization Panel (toggled by the 🎨 rail button) -->
-        <details id="visual-settings-details" open>
+        <!-- The visual settings. The 🎨 Style button opens this panel, which is one drop-down and the group chosen from it:
+             the nine groups below are drawers, shown one at a time, and the drop-down's list is built from their rows
+             (setupStylePicker in index.tsx), so a group's picture, name and note are written once. The panel's own row and the
+             drawers' rows are not shown. Everything starts shut, with the list of groups ready (data-picking). -->
+        <details id="visual-settings-details" data-picking>
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>Visual Settings &amp; Customization</summary>
+
+            <div class="style-picker" id="style-picker">
+                <span class="vh" id="style-picker-label">Settings group:</span>
+                <button type="button" id="style-picker-btn" class="style-picker-btn" aria-expanded="true" aria-controls="style-picker-list" aria-labelledby="style-picker-label style-picker-btn">
+                    <svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>
+                    <span class="sp-text"><span class="sp-name">Choose a setting</span> <span class="sp-note"></span></span>
+                </button>
+                <ul id="style-picker-list" class="style-picker-list" role="list"></ul>
+            </div>
 
             <details class="settings-section drawer" id="drawer-presentation">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-board"/></svg><h4 class="settings-section-title">Presentation style</h4></summary>
