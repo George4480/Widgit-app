@@ -1026,30 +1026,20 @@ function setupEventListeners() {
         });
     }
 
-    // 🎨 rail button toggles the visual settings panel open/closed.
+    // 🎨 rail button opens and shuts the visual settings: one drop-down and the group chosen from it (setupStylePicker).
     if (dom.result.btnToggleSettings && dom.result.settingsPanel) {
-        dom.result.btnToggleSettings.addEventListener('click', () => {
-            const open = !dom.result.settingsPanel.open;
-            dom.result.settingsPanel.open = open;
+        const showStyleButton = () => {
+            const open = dom.result.settingsPanel.open;
             dom.result.btnToggleSettings.classList.toggle('is-active', open);
+            dom.result.btnToggleSettings.setAttribute('aria-expanded', String(open));
+        };
+        dom.result.btnToggleSettings.addEventListener('click', () => {
+            dom.result.settingsPanel.open = !dom.result.settingsPanel.open;
+            showStyleButton();
         });
-        // Keep the rail button's state in sync if the panel is toggled via its summary.
-        dom.result.settingsPanel.addEventListener('toggle', () => {
-            dom.result.btnToggleSettings.classList.toggle('is-active', dom.result.settingsPanel.open);
-        });
-        // One group at a time: opening a drawer shuts the others, so the panel shows a short
-        // list and only the group being worked on. This follows a person's click on a row
-        // (a tap, or Space or Enter on the focused row, which the browser turns into a click),
-        // not the drawer's `open` flag, so the page and the tests can still open several.
-        const panel = dom.result.settingsPanel as HTMLDetailsElement;
-        panel.addEventListener('click', (e) => {
-            const row = (e.target as Element).closest('summary');
-            const drawer = row?.parentElement;
-            if (!row || !(drawer instanceof HTMLDetailsElement) || !drawer.matches('.drawer') || drawer.parentElement !== panel) return;
-            // The click comes before the browser toggles the drawer, so a shut one is about to open.
-            if (drawer.open) return;
-            panel.querySelectorAll<HTMLDetailsElement>(':scope > details.drawer[open]').forEach((other) => { if (other !== drawer) other.open = false; });
-        });
+        // Keep the button's state in step if the panel is opened or shut any other way.
+        dom.result.settingsPanel.addEventListener('toggle', showStyleButton);
+        setupStylePicker();
     }
     dom.result.btnDownloadFull.addEventListener('click', () => confirmExport(() => renderVideo('full')));
     dom.result.btnDownloadBacking.addEventListener('click', () => confirmExport(() => renderVideo('backing')));
@@ -1129,6 +1119,7 @@ function setupEventListeners() {
         updateRoundCanonStatus();
         // Hide conveyor-only settings when following the sheet.
         dom.result.settingsPanel?.classList.toggle('sheet-active', appState.styleConfig.presentationMode !== 'conveyor');
+        syncStylePicker();   // the groups on offer changed with the mode
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     };
 
@@ -5748,6 +5739,7 @@ function syncStyleControls() {
     // its whole frame the way Follow-the-sheet always did, so the same class
     // that used to mean "sheet mode" now means "any full-frame mode".
     dom.result.settingsPanel?.classList.toggle('sheet-active', c.presentationMode !== 'conveyor');
+    syncStylePicker();   // the groups on offer changed with the mode
     (dom.result.styleRoundGap as HTMLInputElement).disabled = !c.roundEnabled || hasRoundLoop();
     if (dom.result.roundSettings) {
         dom.result.roundSettings.style.opacity = c.roundEnabled ? '1' : '0.5';
@@ -6271,21 +6263,158 @@ async function setupResultView() {
 }
 
 /**
- * The settings start tucked away at every width: a long panel would bury the video and
- * the action bar on a phone, and open on a wide window it showed every group at once,
- * which is all or nothing. The 🎨 Style rail button opens the panel as a short list of
- * the groups, each its own drawer, and opening one shuts the one before (see the click
- * handler beside the rail button).
+ * The visual settings are one drop-down and the group chosen from it. The Style button opens the panel; the panel's
+ * drop-down (its "face") names the group on show, and pressing the face brings back the list of the nine groups, which
+ * steps the group aside while one is being chosen. See the CSS "Result: the settings are one drop-down".
  *
- * Only when the Result view is entered (showView). Undo, redo and putting the pictures
- * back set the view up again (refreshActiveView), and the group a person is working in
- * must stay as it is when they do.
+ * Each group is a <details> drawer, and the drawers' `open` flags stay the only record of the group on show, so the
+ * loader, undo and redo, and the tests that open groups by flag, see what they always saw. `data-picking` on the panel
+ * says the list is showing. The list is built here from the drawers' own rows, so a group's picture, name, note, "On"
+ * mark and its hide-in-the-full-frame-modes mark are written once, in the markup.
+ */
+function styleDrawers(): HTMLDetailsElement[] {
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    return panel ? [...panel.querySelectorAll<HTMLDetailsElement>(':scope > details.drawer')] : [];
+}
+
+/** The groups on show: open, and not one the presentation mode hides (every mode but the conveyor hides six). */
+function styleGroupsOnShow(): HTMLDetailsElement[] {
+    const hidden = !!dom.result.settingsPanel?.classList.contains('sheet-active');
+    return styleDrawers().filter((drawer) => drawer.open && !(hidden && drawer.hasAttribute('data-hide-in-sheet')));
+}
+
+/**
+ * Bring the drop-down in step with the drawers: the face, the row marked as chosen, and the list. Called when a group
+ * is chosen, when a drawer's `open` flag changes, and when the presentation mode changes what is on offer.
+ */
+function syncStylePicker() {
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    const face = document.getElementById('style-picker-btn');
+    const list = document.getElementById('style-picker-list');
+    if (!panel || !face || !list) return;
+    const onShow = styleGroupsOnShow();
+    // With nothing on show (the shut start, or the group went with a change of mode) the list is all there is to show.
+    if (!onShow.length) panel.setAttribute('data-picking', '');
+    face.setAttribute('aria-expanded', String(panel.hasAttribute('data-picking')));
+    const chosen = onShow.length === 1 ? list.querySelector(`.style-picker-opt[data-drawer="${onShow[0].id}"]`) : null;
+    list.querySelectorAll('.style-picker-opt').forEach((opt) => {
+        if (opt === chosen) opt.setAttribute('aria-current', 'true'); else opt.removeAttribute('aria-current');
+    });
+    // Several on show happens only when something opens groups by flag (the tests do): say so rather than name one.
+    const name = chosen?.querySelector('.sp-name')?.textContent || (onShow.length > 1 ? 'Several settings' : 'Choose a setting');
+    const faceName = face.querySelector('.sp-name');
+    const faceNote = face.querySelector('.sp-note');
+    const faceIcon = face.querySelector('svg use');
+    if (faceName) faceName.textContent = name;
+    if (faceNote) faceNote.textContent = chosen?.querySelector('.sp-note')?.textContent || '';
+    if (faceIcon) faceIcon.setAttribute('href', chosen?.querySelector('svg use')?.getAttribute('href') || '#pi-palette');
+}
+
+/** Show one group, under the face, and nothing else. */
+function chooseStyleGroup(id: string) {
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    if (!panel) return;
+    styleDrawers().forEach((drawer) => { drawer.open = drawer.id === id; });
+    panel.removeAttribute('data-picking');
+    syncStylePicker();
+    // The face keeps the focus, so the next Tab goes into the group's own controls.
+    document.getElementById('style-picker-btn')?.focus();
+}
+
+/** Build the list from the drawers' rows and wire the face, the rows, Escape and the drawers' own changes. */
+function setupStylePicker() {
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    const face = document.getElementById('style-picker-btn');
+    const list = document.getElementById('style-picker-list');
+    if (!panel || !face || !list) return;
+    for (const drawer of styleDrawers()) {
+        const row = drawer.querySelector(':scope > summary');
+        const title = row?.querySelector('h4');
+        if (!row || !title) continue;
+        // The row is not shown, so the heading in it is what names the group for a screen reader.
+        if (!title.id) title.id = `${drawer.id}-title`;
+        drawer.setAttribute('aria-labelledby', title.id);
+        const name = [...title.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim();
+        const note = title.querySelector('.section-note')?.textContent?.trim() || '';
+        const item = document.createElement('li');
+        // The six conveyor-only groups are not offered in the other modes, the same hiding as the drawers' own.
+        if (drawer.hasAttribute('data-hide-in-sheet')) item.setAttribute('data-hide-in-sheet', '');
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'style-picker-opt';
+        opt.dataset.drawer = drawer.id;
+        const icon = row.querySelector('svg.pi');
+        if (icon) opt.append(icon.cloneNode(true));
+        const text = document.createElement('span');
+        text.className = 'sp-text';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'sp-name';
+        nameEl.textContent = name;
+        const noteEl = document.createElement('span');
+        noteEl.className = 'sp-note';
+        noteEl.textContent = note;
+        text.append(nameEl, ' ', noteEl);   // the space keeps the name and the note apart for a screen reader
+        opt.append(text);
+        // A group that has something to switch on carries an "On" mark in its row; the list shows it when it is on.
+        if (row.querySelector('.drawer-state')) {
+            const on = document.createElement('span');
+            on.className = 'drawer-state';
+            on.textContent = 'On';
+            opt.append(on);
+        }
+        item.append(opt);
+        list.append(item);
+    }
+    list.addEventListener('click', (e) => {
+        const opt = (e.target as Element).closest<HTMLElement>('.style-picker-opt');
+        if (opt?.dataset.drawer) chooseStyleGroup(opt.dataset.drawer);
+    });
+    // The face brings the list back, or folds it away again; with nothing chosen the list is all there is, so it stays.
+    face.addEventListener('click', () => {
+        if (!panel.hasAttribute('data-picking')) panel.setAttribute('data-picking', '');
+        else if (styleGroupsOnShow().length) panel.removeAttribute('data-picking');
+        syncStylePicker();
+    });
+    const fold = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape' || !panel.hasAttribute('data-picking') || !styleGroupsOnShow().length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        panel.removeAttribute('data-picking');
+        syncStylePicker();
+        face.focus();
+    };
+    face.addEventListener('keydown', fold);
+    list.addEventListener('keydown', fold);
+    // A group opened or shut any other way (a test, undo, a script) is on show or gone: the list follows. `toggle` does
+    // not bubble, so this listens on the way down.
+    panel.addEventListener('toggle', (e) => {
+        const drawer = e.target;
+        if (!(drawer instanceof HTMLDetailsElement) || !drawer.matches('.drawer')) return;
+        if (drawer.open) panel.removeAttribute('data-picking');
+        syncStylePicker();
+    }, true);
+    syncStylePicker();
+}
+
+/**
+ * The settings start tucked away at every width: a long panel would bury the video and the action bar on a phone, and
+ * open on a wide window it showed every group at once, which is all or nothing. The 🎨 Style button opens the panel as
+ * the drop-down's list of groups; choosing one shows it underneath (setupStylePicker).
+ *
+ * Only when the Result view is entered (showView). Undo, redo and putting the pictures back set the view up again
+ * (refreshActiveView), and the group a person is working in must stay as it is when they do.
  */
 function shutResultSettings() {
-    if (!dom.result.settingsPanel) return;
-    dom.result.settingsPanel.open = false;
-    (dom.result.settingsPanel as HTMLDetailsElement).querySelectorAll<HTMLDetailsElement>(':scope > details.drawer').forEach((drawer) => { drawer.open = false; });
-    if (dom.result.btnToggleSettings) dom.result.btnToggleSettings.classList.toggle('is-active', false);
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    if (!panel) return;
+    panel.open = false;
+    styleDrawers().forEach((drawer) => { drawer.open = false; });
+    panel.setAttribute('data-picking', '');
+    if (dom.result.btnToggleSettings) {
+        dom.result.btnToggleSettings.classList.toggle('is-active', false);
+        dom.result.btnToggleSettings.setAttribute('aria-expanded', 'false');
+    }
+    syncStylePicker();
 }
 /**
  * Whether the player has a song. The one chosen in the Upload view reaches it when

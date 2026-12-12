@@ -4,70 +4,112 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Result settings start shut, and open one group at a time
+## Unreleased — Result settings are one drop-down
 
 The drawers (below) left the Result settings all or nothing on a wide window: the
 panel started open with all nine groups open, so a teacher saw every setting at
-once, or none by shutting the whole panel. They asked for it the other way round:
-press Style, then press the one group wanted. This is an intentional change to how
-the panel starts and how its groups open. It changes no project format, no stored
-setting, no export and no drawing code: the controls inside the drawers are the
-same elements with the same ids, and the golden frames are untouched.
+once, or none by shutting the whole panel. A first answer, a stack of nine rows with
+one group open at a time, was shown on a phone and was not what was wanted: nine
+tall rows still filled the page, and an opened group sat in the middle of the stack.
+What was asked for is all the groups in a single drop-down menu: choose one, and its
+controls show underneath. This is an intentional change to how the settings are
+chosen and shown. It changes no project format, no stored setting, no export and no
+drawing code: the controls inside the groups are the same elements with the same
+ids, and the golden frames are untouched.
 
 ### Intentional changes
 
-- **The panel and every drawer start shut, at every width.** Before, only a window
-  760 px wide or narrower started shut; a wider one opened the panel and all nine
-  drawers. Now the Result screen opens with the Style button and the panel's title
-  row, and Style opens the panel as a short list of the nine groups. At 1280 × 720
-  four of the nine rows are on show at once and the panel scrolls inside itself for
-  the rest, as it did with them shut before.
-- **Opening a group shuts the one before.** One group is open at a time, so what is
-  on screen is only the group being worked on. The rule follows a person's click on
-  a group's row (a tap, or Space or Enter on the focused row, which the browser
-  turns into a click). Pressing the open group's row shuts it and leaves none open,
-  and the focus stays on the row. Setting a drawer's `open` flag from script is not
-  a click, so a test can still open several.
-- **The Style button shuts and opens the panel without changing which group is
-  open.** Whether a group is open is still not remembered once the Result view is
+- **One drop-down in place of nine rows.** The panel is the drop-down's face
+  ("Choose a setting", or the picture, name and small note of the group on show) and,
+  under it, the group chosen. Pressing the face brings back the list of the nine
+  groups: a picture and a name each, the small note for four of them, and an "On" mark
+  for a group with something switched on, as the shut drawers had. Choosing one folds
+  the list and shows only that group, directly under the face. Escape folds the list
+  when a group is chosen. The face and the rows are ordinary buttons, so Space and
+  Enter work; after a choice the focus stays on the face, so the next Tab goes into
+  the group's own controls. The panel's own title row is gone: it was a second switch
+  for what the Style button already does.
+- **Everything starts shut, at every width.** Before, only a window 760 px wide or
+  narrower started shut; a wider one opened the panel and all nine groups. Now the
+  Result screen opens with the Style button, and Style opens the list. A shut panel
+  takes no room, so on a wide window the picture has the width.
+- **Short desktop windows show the list as two columns of names.** On a window 900 px
+  wide or more and between 540 and 760 px high, nine rows (about 430 px) do not fit the panel
+  (about 340 px at 1280 × 720), so there the rows are two columns without their notes,
+  and the note shows on the face once a group is chosen. Taller windows and phones keep
+  one column with the notes.
+- **The Style button says whether the panel is open** (`aria-expanded` and
+  `aria-controls`); before it only changed colour. The chosen group is kept while
+  Style shuts the panel and opens it again, and is forgotten when the Result view is
   left and entered again.
-- **Undo, redo and putting the pictures back no longer reset the panel.** The
-  Result view reset its panel every time it was set up, and undo and redo set it up
-  again, so on a phone pressing Undo while adjusting a setting shut the panel (and
-  on a wide window it opened every group). The panel is now reset only when the
-  view is entered.
+- **Undo, redo and putting the pictures back no longer reset the panel.** The Result
+  view reset its panel every time it was set up, and undo and redo set it up again, so
+  on a phone pressing Undo while adjusting a setting shut the panel (and on a wide
+  window it opened every group). The panel is now reset only when the view is entered.
+- **Follow the sheet and the other full-frame modes** do not offer the six groups that
+  only apply to the conveyor (their drawers were hidden before). If one of them was
+  chosen when the mode changes (an undo or a redo can do it), the list opens instead
+  of showing an empty panel.
+- **Names for a screen reader.** The face is labelled "Settings group:" before the
+  name of the group on show, and each group is named by its own heading, which the
+  hidden rows used to carry. In high contrast the keyboard focus ring on the face and
+  the rows is yellow: the app's indigo ring is 3.0:1 on high contrast's black panels
+  and 2.3:1 on the chosen row. The same indigo ring is under 3:1 on every other
+  control in high contrast; that is older and is left as it is here.
 
 ### Tests
 
-- `@C10` "Result view: settings drawers" (`characterisation/c10-result.spec.ts`) is
-  now seven cases, where it was five:
-  - nine drawers, in order; the panel and every drawer start shut at 1280 × 900 and
-    at 390 × 800; Style opens the panel as a list of nine shut rows with none of
-    their controls in reach, and shuts it again; on a phone, opening a group shows
-    only its own controls;
-  - opening a group shuts the one before (three groups in turn), and the open one
-    shuts when its own row is pressed again;
-  - Space and Enter on a focused row open and shut it, one group at a time, and the
-    focus stays on the row;
-  - the Style button shuts and opens the panel without changing which group is
-    open (new);
-  - undo and redo leave the panel and the open group open (new);
-  - Follow the sheet hides the six conveyor-only drawers whole, as before;
-  - the "On" mark shows on a shut drawer for each switch and follows undo and redo,
-    as before, with each group now opened by its row.
-- `@C17` starts its walk from the panel as a person finds it, so the shut panel and
-  the list of shut rows are checked at every window size and in dark mode and high
-  contrast (before, only a phone passed through them). The phone rows test starts
-  from the same state.
+- `@C10` "Result view: settings drop-down" (`characterisation/c10-result.spec.ts`)
+  replaces "settings drawers" and is thirteen cases:
+  - nine groups, in order, and the list built from them has the same nine; the panel
+    and every group start shut at 1280 × 900 and at 390 × 800 (a shut panel takes no
+    room); Style opens the panel as the list and nothing else, with none of the groups'
+    controls in reach, and shuts it again; on a phone, choosing a group shows only its
+    own controls;
+  - choosing a group shows it directly under the face and nothing else, the face names
+    it (with its note), the list folds away, the face brings the list back with the
+    chosen row marked, and choosing another replaces it;
+  - keyboard: Space and Enter choose, Escape folds the list from the face or from a
+    row (and does nothing while nothing is chosen), the face says whether the list is
+    open, the focus stays on the face, and the next Tab is the group's first control;
+  - names for a screen reader: the face is "Settings group: " and the group on show, a
+    row carries its note and its "On", and the group on show is named by its heading;
+  - the Style button shuts and opens the panel without changing the chosen group;
+  - undo and redo leave the panel and the chosen group as they are, and an undo or
+    redo that changes the presentation mode takes a chosen conveyor-only group away and
+    brings the list back;
+  - entering the Result view again starts shut, with the chosen group and the list
+    forgotten;
+  - Follow the sheet offers only the three groups that apply, a chosen group that goes
+    brings the list back, and all nine return with the conveyor;
+  - the "On" mark shows on a row for each switch and follows undo and redo;
+  - the list is two columns of names with no strip left under a shorter one on a
+    1280 × 720 window (and fits the panel without scrolling), and one column with the
+    notes on a 1280 × 900 one; a shut panel leaves the picture one grid track, and an
+    open one gives the panel the second;
+  - in high contrast the keyboard focus ring on the face and the rows is yellow;
+  - a group opened by flag, as the other tests do, is on show: the list folds away.
+- `@C17` reads the face and the nine rows of the list at every window size and in dark
+  mode and high contrast (each at least 44 px tall, with its picture and its name inside
+  it, unclipped, pressed where it stands), then chooses each group in turn and checks it
+  is on show as the only one, no wider than its card, with the panel not scrolling sideways, then opens every group at once
+  so the controls are held to the same checks as before. The phone test reads the face,
+  the list with two "On" marks and a chosen group in light, dark and high contrast. A
+  mutation check (rows shrunk to 28 px) fails the walk, as it should.
 - `test/e2e/support/settings.ts` is new: `revealSettings` opens the panel and every
-  drawer, and `shutSettings` puts them back. A test about something other than the
-  panel calls `revealSettings` once the Result view is up, so the controls it uses are
-  in reach as they were when the page started with everything open. `buildProject`,
-  `openSaved`, `toResult` and the video-import project builder do it, and the tests
-  in `c07-round-marks`, `c09-stages`, `open-project` and `undo-pictures` that reach
-  the Result view another way call it themselves.
+  group and folds the list away, and `shutSettings` puts them back. A test about
+  something other than the panel calls `revealSettings` once the Result view is up, so
+  the controls it uses are in reach as they were when the page started with everything
+  open. `buildProject`, `openSaved`, `toResult` and the video-import project builder do
+  it, and the tests in `c07-round-marks`, `c09-stages`, `open-project` and
+  `undo-pictures` that reach the Result view another way call it themselves.
 
 ## Unreleased — Result settings: each group is a drawer
+
+*Superseded in part by the entry above, which is in the same release: the panel and
+every group now start shut at every width, and a group is chosen from one drop-down
+(`@C10` "Result view: settings drawers" became "settings drop-down"). What is below
+says what the drawers did when they were first made.*
 
 The style panel in the Result view was one drawer holding nine groups of
 settings, so it was all or nothing: open, it was one long column to scroll
