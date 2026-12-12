@@ -401,12 +401,22 @@ artwork made for them, until they say which licence it is under; lint prints how
 many records wait for that, as a note. Unit tests: `test/unit/provenance.test.ts`.
 
 A PNG or JPEG that ships carries only its picture: no EXIF, XMP, content credentials,
-comment or colour profile (`scripts/lib/media-metadata.mjs`, run by `npm run lint`;
-`test/unit/media-metadata.test.ts`). The exception is the owner's supplied originals, kept
+comment, colour profile or thumbnail, nothing between the scans of a progressive picture and
+nothing after its end (`scripts/lib/media-metadata.mjs`, run by `npm run lint` over every
+picture under `src/`, `docs/`, `public/` and `seesong/` and at the root;
+`test/unit/media-metadata.test.ts`, 39 tests). The owner's supplied originals are kept
 exactly as supplied so their credentials still verify (`docs/brand/start-menu-pictures/`
-and `docs/brand/rhythm-cards/`); the copies made from them carry none, so each copy's record
-says what its source's credentials say. The test also reads every picture in the repository,
-and checks that the eight originals do carry credentials, so the check cannot go blind.
+and `docs/brand/rhythm-cards/`), and are not exempt: they may carry only what the supplied
+files carry (a JFIF header, EXIF limited to a short list of harmless tags and a plain
+thumbnail, and the credentials), and a location, camera or owner, date, comment, XMP,
+e-mail address or picture hidden in the credentials fails; a tag nobody has listed fails
+too, so a new kind is a decision for a person. The copies made from them carry none of it,
+so each copy's record says what its source's credentials say. The tests build pictures of
+each kind (a progressive JPEG with a comment between its scans, an EXIF block with each
+kind of tag, a thumbnail with metadata of its own, bytes after the end), read every picture
+in the repository, check that the eight originals do carry credentials (so the check cannot
+go blind), and check that something added to a real original is noticed. Ten deliberate
+breaks of the check were each caught.
 
 ## Exports
 

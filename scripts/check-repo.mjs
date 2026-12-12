@@ -19,8 +19,10 @@
 //    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
 // 6. Every picture, sound and font under src/ and docs/ has a provenance record
 //    (src/art/PROVENANCE.json), and each record is current (scripts/lib/provenance.mjs).
-// 7. A PNG or JPEG that ships carries only its picture: no EXIF, XMP, credentials, comment
-//    or profile, except the pictures the owner supplied, kept as supplied
+// 7. A PNG or JPEG that ships carries only its picture: no EXIF, XMP, credentials, comment,
+//    profile or thumbnail, and nothing hidden between its scans or after its end. The pictures
+//    the owner supplied are kept as supplied, for their credentials, and carry only what the
+//    supplied files carry: no location, camera, owner, date, comment or hidden picture
 //    (scripts/lib/media-metadata.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -117,7 +119,7 @@ if (unsafe.length) {
     }
 }
 
-// Pictures that ship carry only their picture (the owner's supplied originals, kept as supplied, excepted).
+// Pictures that ship carry only their picture; the owner's supplied originals, kept as supplied, only what the supplied files carry.
 {
     const wrong = mediaMetadataProblems(sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
     if (wrong.length) failures.push('Pictures that ship carry only their picture (process rule 4):\n  ' + wrong.join('\n  '));

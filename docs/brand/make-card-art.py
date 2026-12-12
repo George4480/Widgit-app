@@ -7,15 +7,17 @@ to the second. Needs Pillow. With Pillow 13.0.0 it reproduces the committed file
 
 Each supplied card is a 2048 px square: a white rounded frame holding the character, its note shape and its
 syllables, on a lavender plate. The app draws the whole card, so nothing is cut away (the word is part of what a
-child learns from); the card is only scaled down to 1024 px square. That is about what the biggest draws need: at
-720p the Conveyor draws the active card about 480 px wide and the Spotlight about 650, and a 1080p export draws them
-about 730 and 990, so a 1024 px copy is never stretched by more than a few per cent (a 640 px copy was a little soft
-in the 1080p Spotlight). The picture is saved as JPEG at quality 88 with full-resolution colour (no chroma
-subsampling, so the purple syllables stay crisp against white).
+child learns from); the card is only scaled down to 1024 px square. That is about what the biggest draws need. Measured
+in the browser, the largest card on the screen is the Spotlight's: about 620 px wide in a 720p export and about 930 px
+in a 1080p one, and the Conveyor's active card is about 480 px at 720p, so a 1024 px copy is never drawn larger than it
+is (a 640 px copy was a little soft in the 1080p Spotlight). The picture is saved as JPEG at quality 88 with
+full-resolution colour (no chroma subsampling, so the purple syllables stay crisp against white).
 
-The supplied files carry signed content credentials, an EXIF block and an XMP packet. The scaled copies carry none
-of them: Pillow writes only what it is given, and this script checks that nothing but the picture's own segments
-came out. The credentials stay in the originals, which are kept exactly as supplied.
+The supplied files carry signed content credentials (C2PA, in APP11 segments) and an EXIF block (the generator's name,
+the size, an image id and a small thumbnail); they carry no XMP packet. The scaled copies carry none of it: Pillow
+writes only what it is given, and this script checks that nothing but the picture's own segments came out, and that
+the file ends where its picture does. `npm run lint` checks the committed files again, from the first byte to the last
+(scripts/lib/media-metadata.mjs). The credentials stay in the originals, which are kept exactly as supplied.
 
 The script stops, rather than write a wrong picture, if a card is not a 2048 px square in RGB.
 """
@@ -57,4 +59,5 @@ for name in NAMES:
     small.save(path, 'JPEG', quality=QUALITY, subsampling=0, optimize=False, progressive=False)
     extra = [hex(m) for m in segments(path) if m not in PICTURE_ONLY]
     assert not extra, f'{name}: the copy carries more than its picture: {extra}'
+    assert open(path, 'rb').read().endswith(b'\xff\xd9'), f'{name}: the file does not end where its picture does'
     print(f'{name}: {SIDE} -> {SIZE} px, {len(open(path, "rb").read())} bytes -> {path}')
