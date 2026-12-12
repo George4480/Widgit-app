@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Notation: a stave with three rising notes, in the logo's outline-and-halo style on its four colour blocks.
+       Written by hand for the start menu; nothing is traced from or derived from any other picture. -->
+  <rect x="14" y="14" width="372" height="372" rx="58" fill="#fff" stroke="#1c1e33" stroke-width="16"/>
+  <rect x="57" y="57" width="134" height="134" rx="22" fill="#cbc5fb"/>
+  <rect x="209" y="57" width="134" height="134" rx="22" fill="#fdd2a5"/>
+  <rect x="57" y="209" width="134" height="134" rx="22" fill="#f5c531"/>
+  <rect x="209" y="209" width="134" height="134" rx="22" fill="#5eb0f2"/>
+  <!-- stave: five lines, 36 apart -->
+  <g stroke="#1c1e33" stroke-width="10">
+    <line x1="62" y1="130" x2="338" y2="130"/><line x1="62" y1="166" x2="338" y2="166"/>
+    <line x1="62" y1="202" x2="338" y2="202"/><line x1="62" y1="238" x2="338" y2="238"/>
+    <line x1="62" y1="274" x2="338" y2="274"/>
+  </g>
+  <!-- three rising notes -->
+  <g>
+    <g stroke="#fff" stroke-width="32" fill="none"><line x1="130" y1="270" x2="130" y2="168"/><line x1="225" y1="234" x2="225" y2="132"/><line x1="320" y1="198" x2="320" y2="96"/></g>
+    <g stroke="#1c1e33" stroke-width="11" fill="none"><line x1="130" y1="270" x2="130" y2="168"/><line x1="225" y1="234" x2="225" y2="132"/><line x1="320" y1="198" x2="320" y2="96"/></g>
+    <g transform="rotate(-20 104 274)"><ellipse cx="104" cy="274" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="104" cy="274" rx="29" ry="20" fill="#5b4fcf" stroke="#1c1e33" stroke-width="12"/></g>
+    <g transform="rotate(-20 199 238)"><ellipse cx="199" cy="238" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="199" cy="238" rx="29" ry="20" fill="#5eb0f2" stroke="#1c1e33" stroke-width="12"/></g>
+    <g transform="rotate(-20 294 202)"><ellipse cx="294" cy="202" rx="29" ry="20" fill="#fff" stroke="#fff" stroke-width="30"/><ellipse cx="294" cy="202" rx="29" ry="20" fill="#f5c531" stroke="#1c1e33" stroke-width="12"/></g>
+  </g>
+</svg>

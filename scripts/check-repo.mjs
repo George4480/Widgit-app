@@ -17,10 +17,13 @@
 //    Notation use the same layers without See Song's page.
 // 5. No test loads the site's root address (/) by hand: the root page redirects
 //    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
+// 6. Every picture, sound and font under src/ and docs/ has a provenance record
+//    (src/art/PROVENANCE.json), and each record is current (scripts/lib/provenance.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
+import { awaitingOwner, provenanceProblems, RECORDS } from './lib/provenance.mjs';
 import { rootLoads } from './lib/root-load-check.mjs';
 
 const failures = [];
@@ -87,6 +90,19 @@ if (unsafe.length) {
     }
     if (loads.length) {
         failures.push('A test loads the site root (/) by hand. The root page redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
+    }
+}
+
+// Provenance: where every picture, sound and font came from.
+{
+    if (!fs.existsSync(RECORDS)) {
+        failures.push(`${RECORDS} is missing: it records where every picture, sound and font came from.`);
+    } else {
+        const records = JSON.parse(fs.readFileSync(RECORDS, 'utf8'));
+        const wrong = provenanceProblems(records, sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
+        if (wrong.length) failures.push('Pictures, sounds and fonts need a current provenance record (docs/delivery-plan.md, process rule 4):\n  ' + wrong.join('\n  '));
+        const waiting = awaitingOwner(records);
+        if (waiting.length) console.log(`Provenance: ${waiting.length} of ${records.files.length} records wait for the owner to state a licence (not a failure).`);
     }
 }
 

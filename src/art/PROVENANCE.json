@@ -1,0 +1,117 @@
+{
+  "_about": "Where every picture, sound and font under src/ and docs/ came from (docs/delivery-plan.md, process rule 4). One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
+  "files": [
+    {
+      "path": "docs/brand/seesong-logo.png",
+      "sha256": "69a10a8dde66daeb1bdfc5e88d711736cb271a54611e2e622edc976619a0d6fc",
+      "creator": "the repository owner (the logo is their own artwork, as docs/brand/README.md says)",
+      "date": "2026-12-11",
+      "method": "the owner's logo, the whole logo on a transparent background; the \".co.uk\" taken out and \"SeeSong\" centred under the mark when it was added (docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The owner has not yet said how the logo was made or which licence it is under; this record says only what docs/brand/README.md already states."
+    },
+    {
+      "path": "docs/design/start-menu/start-menu-mock.png",
+      "sha256": "214d0902d423ee0e1affffa644c34b745552e1fcaa3546d161bfd11a017a4d7b",
+      "creator": "Claude (an AI assistant), working for the repository owner",
+      "date": "2026-12-12",
+      "method": "a browser rendering of the start menu reference page at two window sizes, composed into one picture with a title; it shows the logo's mark and the two hand-written SVGs",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/apple-touch-icon.png",
+      "sha256": "5934878073e5f7c554c47c727462a170e4785ca233961600d7865f03fb0e1d0f",
+      "creator": "derived from the logo master (scaled once with a Lanczos scaler, not by a script)",
+      "date": "2026-12-11",
+      "method": "the mark at 140 x 140 px centred on a 180 x 180 px square of the logo's own off-white (docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/favicon-32.png",
+      "sha256": "04c0d5195a71d78d4c09eaa422337cf49ab00de06ee13c0575e9fe0de9902a41",
+      "creator": "derived from the logo master (scaled once with a Lanczos scaler, not by a script)",
+      "date": "2026-12-11",
+      "method": "the mark's 974 x 974 px square scaled to 32 x 32 px (docs/brand/README.md)",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/seesong-logo-dark.png",
+      "sha256": "3321162dcf911b86ae3a6e94290f52dd55206dd9476d5f1a7cff1d464edcacb9",
+      "creator": "derived from the logo master by docs/brand/make-app-logos.py",
+      "date": "2026-12-11",
+      "method": "as the light picture, with the wordmark recoloured for a dark bar; the mark unchanged",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/brand/seesong-logo-light.png",
+      "sha256": "9ccbdb25f26c4157579a25a5ca81f3c1ad448176879001258393ea3da477f1a7",
+      "creator": "derived from the logo master by docs/brand/make-app-logos.py",
+      "date": "2026-12-11",
+      "method": "the master cut to its artwork, scaled to 320 x 420 px and held to 256 colours",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "src/assets/fonts/andika-latin-400-normal.woff2",
+      "sha256": "dd6bb7266c94cd2fc5d797886050e4bb17bf2375c26b3f28c8474018d8c81b73",
+      "creator": "SIL International (Andika)",
+      "date": "2026-12-10",
+      "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
+      "licence": "SIL OFL 1.1",
+      "thirdParty": true,
+      "source": "https://software.sil.org/andika/",
+      "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
+    },
+    {
+      "path": "src/assets/fonts/andika-latin-700-normal.woff2",
+      "sha256": "61c90acb5f966627a0970d5742df8d9a212c2528f88caeed3cb7832234c7ee99",
+      "creator": "SIL International (Andika)",
+      "date": "2026-12-10",
+      "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
+      "licence": "SIL OFL 1.1",
+      "thirdParty": true,
+      "source": "https://software.sil.org/andika/",
+      "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
+    },
+    {
+      "path": "src/hub/icons/notation.svg",
+      "sha256": "591d649ce65f1444854d8351cbe1e7a9ad409ce2058dee8cdc498372d9287dae",
+      "creator": "Claude (an AI assistant), working for the repository owner",
+      "date": "2026-12-12",
+      "method": "hand-written SVG: a stave with three rising notes in the logo's outline-and-halo style; nothing traced from or derived from any other picture",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."
+    },
+    {
+      "path": "src/hub/icons/rhythm.svg",
+      "sha256": "2eaee348c50695860f9f3c70571725b4c45c3609cc74748a6f80aebb54198a32",
+      "creator": "Claude (an AI assistant), working for the repository owner",
+      "date": "2026-12-12",
+      "method": "hand-written SVG: a drum with crossed sticks in the logo's outline-and-halo style; nothing traced from or derived from any other picture",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "A placeholder to show the structure of the start menu; the owner chooses the final picture."
+    },
+    {
+      "path": "src/hub/seesong-mark.png",
+      "sha256": "8dc5fa0cb3a45af7fe4e9f63cb55e4dccdb4abe7be004cf62451f26b39ccd76e",
+      "creator": "derived from the logo master by docs/brand/make-hub-mark.py",
+      "date": "2026-12-12",
+      "method": "the mark alone (without the wordmark), cut to its artwork, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/seesong-logo.png"
+    }
+  ]
+}
