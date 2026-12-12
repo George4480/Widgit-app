@@ -363,13 +363,15 @@ Every golden frame is identical before and after the fix
 
 ## Layers
 
-The project model and loader (`src/project/`), the asset store (`src/assets/`)
-and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm, Pitch and
-Notation areas call the same interfaces as See Song, without loading See Song's
-page. `scripts/lib/layers.mjs`, run by `npm run lint` through
+The project model and loader (`src/project/`), the asset store (`src/assets/`),
+the sounds (`src/audio/`), the musical definitions (`src/music/`), the set compiler
+(`src/teach/`) and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm,
+Pitch and Notation areas call the same interfaces as See Song, without loading See
+Song's page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
 
-- `src/project/` and `src/assets/` name no browser global (`document`,
+- `src/project/`, `src/assets/`, `src/audio/`, `src/music/` and `src/teach/` name no
+  browser global (`document`,
   `window`, `navigator`, `location`, `Image`, `Audio`, `OffscreenCanvas`,
   `createImageBitmap`, `alert`, `AudioContext` and the like), whether bare or
   reached through the global object (`globalThis.document`, `self?.window`), and
@@ -397,6 +399,14 @@ someone else's work with no source, no attribution or "owner to state" as its
 licence. "owner to state" is the licence of the owner's own artwork, and of
 artwork made for them, until they say which licence it is under; lint prints how
 many records wait for that, as a note. Unit tests: `test/unit/provenance.test.ts`.
+
+A PNG or JPEG that ships carries only its picture: no EXIF, XMP, content credentials,
+comment or colour profile (`scripts/lib/media-metadata.mjs`, run by `npm run lint`;
+`test/unit/media-metadata.test.ts`). The exception is the owner's supplied originals, kept
+exactly as supplied so their credentials still verify (`docs/brand/start-menu-pictures/`
+and `docs/brand/rhythm-cards/`); the copies made from them carry none, so each copy's record
+says what its source's credentials say. The test also reads every picture in the repository,
+and checks that the eight originals do carry credentials, so the check cannot go blind.
 
 ## Exports
 
@@ -705,6 +715,40 @@ Firefox and WebKit job runs them.
 `test/unit/hub-views.test.ts` tests which view an address asks for.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
+
+## Rhythm sets
+
+`test/e2e/rhythm.spec.ts` (`@rhythm`) tests what only a page can: the pieces are joined, and a
+person sees and hears the right thing. The music itself is tested without a browser:
+`test/unit/audio.test.ts` (the shared WAV writer gives the bytes the fixture generator's old
+one gave; each sound is silent before its onset, within -1 to 1, dies away, has no jumps;
+every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with
+the path and the reason; a sound lands within a sample of k/n of a beat for one to four
+sounds a beat at 60 to 100 beats a minute; one event ends exactly where the next begins),
+`teach-compile.test.ts` (the project opens through the loader with nothing repaired; Backing is
+the clicks, Full minus Backing is the claps, at lag 0; no clipping; the same bytes every run;
+another tempo changes timings and audio only and other cards change pictures only),
+`teach-catalogue.test.ts`, `open-set.test.ts` (the opener and its door, and that it names no
+file input or page global) and `rhythm-library.test.ts` (the Rhythm page against the
+catalogue).
+
+The browser spec opens each set at `/seesong/?set=<id>`: on the Result view within a few
+seconds (about 0.6 s measured; the bound is looser because CI is slower), the right timings,
+files and title, `?set` gone from the address and a reload giving the app as it starts. An
+unknown name and unreachable pictures are said on the Upload view and change nothing, and a
+set the loader refuses (offered through the test hook's `openBuiltInSet`) puts the open
+project, its files and the Upload view back. A set is an ordinary project: Save gives what it
+was made as, load then save changes nothing, and for each set both videos export on the fast
+path with the audio at +1 ms against its own track (the bound on how clear that peak is is
+lower than in `export.spec.ts`: a click is short, so a lag 2 ms off still matches well) and the
+decoded audio matching `test/expected/pcm.json` (recorded once for the three sets with
+`SEESONG_RECORD=1`). The biggest card is measured square in all six presentation modes, by the
+white inside its frame, within 1% or one pixel; a control loads the same set with 3:2 tiles
+and checks the measure sees the stretch. The Rhythm page is tested by name and description,
+keyboard, contrast of every word on a set card at rest and hovered (light, dark and high
+contrast), 44 px targets, no sideways scroll at 320 px and one column on a phone.
+`build.spec.ts` checks that none of the set code is in the app's entry or its page, and that
+the five cards are files of their own.
 
 ## Module harness
 
