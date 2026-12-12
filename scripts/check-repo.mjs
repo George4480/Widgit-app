@@ -8,8 +8,8 @@
 // 2. Every pdf.js getDocument call passes isEvalSupported: false
 //    (scripts/lib/pdf-eval-check.mjs), in app code, tests and scripts alike,
 //    including files not yet committed.
-// 3. Every pictogram the app names (href="#pi-NAME" in index.html, pi('NAME') in
-//    the code) is drawn in the SVG sprite at the top of index.html. A missing
+// 3. Every pictogram the app names (href="#pi-NAME" in seesong/index.html, pi('NAME') in
+//    the code) is drawn in the SVG sprite at the top of seesong/index.html. A missing
 //    one would show as an empty button, with no error anywhere.
 // 4. The shared layers stay shared (scripts/lib/layers.mjs): src/project/ and
 //    src/assets/ name no browser global, src/runtime/ no document or window,
@@ -76,11 +76,11 @@ if (unsafe.length) {
 
 // Pictograms: every name used is a <symbol id="pi-NAME"> in the sprite.
 {
-    const html = fs.readFileSync('index.html', 'utf8');
+    const html = fs.readFileSync('seesong/index.html', 'utf8');
     const drawn = new Set([...html.matchAll(/<symbol\b[^>]*\bid="pi-([a-z0-9-]+)"/g)].map((m) => m[1]));
     const used = new Map(); // name -> first place it is used
     const note = (name, where) => { if (!used.has(name)) used.set(name, where); };
-    for (const m of html.matchAll(/href="#pi-([a-z0-9-]+)"/g)) note(m[1], 'index.html');
+    for (const m of html.matchAll(/href="#pi-([a-z0-9-]+)"/g)) note(m[1], 'seesong/index.html');
     for (const file of sources) {
         if (!/\.tsx?$/.test(file) || file.endsWith('.d.ts') || file.startsWith('test/') || !fs.existsSync(file)) continue;
         const text = fs.readFileSync(file, 'utf8');
@@ -93,10 +93,10 @@ if (unsafe.length) {
     }
     const missing = [...used].filter(([name]) => !drawn.has(name));
     if (missing.length) {
-        failures.push('Pictograms used but not drawn in the sprite at the top of index.html:\n  ' +
+        failures.push('Pictograms used but not drawn in the sprite at the top of seesong/index.html:\n  ' +
             missing.map(([name, where]) => `pi-${name} (used in ${where})`).join('\n  '));
     }
-    if (!drawn.size) failures.push('index.html has no pictogram sprite (<symbol id="pi-…">).');
+    if (!drawn.size) failures.push('seesong/index.html has no pictogram sprite (<symbol id="pi-…">).');
 }
 
 if (failures.length) {

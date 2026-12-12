@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { APP_PATH } from './support/app';
 
 /**
  * The production build: built here exactly as `npm run build` builds it (into a
@@ -52,7 +53,9 @@ test.describe('production build @build', () => {
             const url = new URL(route.request().url());
             if (url.origin !== ORIGIN) { external.push(url.href); return route.abort('blockedbyclient'); }
             if (url.pathname.startsWith('/_vercel/')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
-            const file = path.join(outDir, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+            // A static host answers a folder's address with its index.html.
+            const requested = decodeURIComponent(url.pathname);
+            const file = path.join(outDir, requested.endsWith('/') ? `${requested}index.html` : requested);
             if (!file.startsWith(outDir) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
             return route.fulfill({
                 status: 200, body: fs.readFileSync(file),
@@ -62,7 +65,7 @@ test.describe('production build @build', () => {
         const page = await context.newPage();
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(String(e)));
-        await page.goto(`${ORIGIN}/`);
+        await page.goto(`${ORIGIN}${APP_PATH}`);
         await page.waitForFunction(() => document.readyState === 'complete');
         await expect(page.locator('#upload-view')).toBeVisible();
         // init() ran: its DOM wiring makes the help button toggle the help panel.
