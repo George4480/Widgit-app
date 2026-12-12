@@ -15,6 +15,7 @@ import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { hook, openApp } from './app';
 import { boardFiles, createProject, defineCanvasReady, fixtureFile, manifest, PRIVATE, PRIVATE_DIR, ROOT, uploadFiles } from './fixtures';
+import { revealSettings } from './settings';
 
 export type MaskMode = 'symbol' | 'word' | 'alternate' | 'blank';
 
@@ -364,6 +365,8 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     await setStages(page, spec);
     await page.locator('#btn-finish-sync').click();
     await waitForView(page, 'result-view');
+    // The Result view starts with its settings shut; open them for the Round and Canon controls.
+    await revealSettings(page);
     await setRound(page, spec);
     await setCanon(page, spec);
     // The Result view loads its tile pictures after it opens (setupResultView),

@@ -20,6 +20,7 @@ import { contrastRatio, parseColour } from './support/colour';
 import { analyseVideo, exportFile, fileBase, frameCount, FPS, matchPcm, setExportSize, songSec } from './support/exports';
 import { ROOT } from './support/fixtures';
 import { buildProject } from './support/project';
+import { revealSettings } from './support/settings';
 import { expect, test } from './support/test';
 
 const COMPUTER = { width: 1280, height: 720 };
@@ -308,6 +309,8 @@ test.describe('the cards are never stretched @rhythm', () => {
     test('in every one of the six presentation modes the biggest card is drawn square', async ({ page }) => {
         const info = findSet('meet-the-fruits')!;
         await openSetPage(page, info.id);
+        // The settings start shut, as a person finds them, and the mode buttons are inside them.
+        await revealSettings(page);
         const fourth = schedule(info.definition).events[3];
         const t = (fourth.start + fourth.end) / 2;
         const seen: Record<string, { w: number; h: number }> = {};

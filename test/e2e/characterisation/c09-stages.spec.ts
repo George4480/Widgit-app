@@ -9,6 +9,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
+import { revealSettings } from '../support/settings';
 import {
     badges, confirmModal, finishOrder, freshProject, levelButton, masks, modeButton, navItems, openOrder, orderReady,
     orderRefs, pressed, previewButton, settleSync, stagesOf, stagesSwitch, stripItems, syncReady, tapTiles,
@@ -375,6 +376,7 @@ test.describe('@C09 Stages: the Result view', () => {
 
         await page.locator('#btn-finish-sync').click();
         await waitForView(page, 'result-view');
+        await revealSettings(page);
         // setupResultView builds the trigger strips only after every tile picture has loaded.
         await expect(page.locator('#round-pick-strip .trigger-tile')).toHaveCount(4);
         const resultOn = page.locator('#scaffold-result-enabled');

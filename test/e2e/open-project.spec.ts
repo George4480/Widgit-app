@@ -12,6 +12,7 @@ import { test, expect } from './support/test';
 import { hook, loadProject, openApp, undoInfo } from './support/app';
 import { ROOT, boardFiles, createProject, defineCanvasReady, fixtureFile } from './support/fixtures';
 import { acceptAllDialogs, holdFileRead } from './support/hold';
+import { revealSettings } from './support/settings';
 import { ACCESSORS, loadAndWait, loadedMessage, readState, settle } from './migration/helpers';
 import { chooseFiles, clickCanvas, clickTile, deleteButton, gradedBoard, startKaraoke } from './characterisation/upload-define-helpers';
 import { stepButton } from './characterisation/c12-16-helpers';
@@ -99,6 +100,7 @@ test.describe('@C12 a page that cannot be drawn does not hang the load', () => {
         await chooseFiles(page, [fixtureFile('audio/song8-full-44k.wav')]);
         await loadAndWait(page, committed('micro'), { name: 'micro.json' });
         await settle(page);
+        await revealSettings(page);   // the Result view starts with its settings shut
         const stagesOnResult = page.locator('#scaffold-result-enabled');
         await stagesOnResult.setChecked(!(await stagesOnResult.isChecked()));
         const before = await openProject(page);

@@ -5,6 +5,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '../support/test';
 import { hook } from '../support/app';
+import { revealSettings } from '../support/settings';
 
 // ---- Result view controls -------------------------------------------------
 
@@ -32,8 +33,18 @@ export async function resultReady(page: Page): Promise<void> {
     }, { timeout: 30_000 }).toBe(true);
 }
 
-/** Sync -> Result with "Next: Preview", once every tile picture has loaded. */
+/**
+ * Sync -> Result with "Next: Preview", once every tile picture has loaded, with the settings panel
+ * and every drawer open so the controls inside them are in reach (see support/settings.ts). For the
+ * panel as a person finds it, shut, use `toResultAsOpened`.
+ */
 export async function toResult(page: Page): Promise<void> {
+    await toResultAsOpened(page);
+    await revealSettings(page);
+}
+
+/** Sync -> Result as a person gets it: the settings panel and its drawers shut. */
+export async function toResultAsOpened(page: Page): Promise<void> {
     await page.locator('#btn-finish-sync').click();
     await resultReady(page);
 }

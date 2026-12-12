@@ -6,6 +6,7 @@
 
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
+import { revealSettings } from '../support/settings';
 import {
     alertFrom, confirmModal, finishOrder, freshProject, loopBounds, loopClasses, navItems, openOrder, orderReady,
     orderRefs, startRecording, stripButton, stripItems, syncReady, tapAt, tapTile, tapTiles, timedProject, waitForView,
@@ -297,6 +298,7 @@ test.describe('@C07 round loop marking in the Result view', () => {
         await timedProject(page);
         await page.locator('#btn-finish-sync').click();
         await waitForView(page, 'result-view');
+        await revealSettings(page);
         const tiles = page.locator('#round-pick-strip .trigger-tile');
         await expect(tiles).toHaveCount(4);
         const roundOn = page.locator('#style-round-enabled');
