@@ -1,0 +1,392 @@
+# See Song project format
+
+How a See Song project is stored: the JSON file the app saves today (format 0.2.0), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
+
+**Status.** Sections 2 to 6 describe what the app does now (slice A, merged). Section 7 describes the package, which is **not built yet**: it is written first so it can be reviewed before any code depends on it. Rules marked *Proposed* are decisions for the reviewer; they are collected in section 9.
+
+## In short
+
+- **Save project** writes a small `.json` file: the arrangement, the recorded timings and the settings, plus a fingerprint of the board and songs the project was made from. It does not contain the board or the songs. Open it again with the board and songs to hand, and the pictures come back and the songs are checked against the ones the timings were recorded with.
+- **Save package** (A+) will write one `.seesong` file that holds everything: the project, the board (a PDF or pictures) and both songs, exactly as they were added. Open it on another computer with nothing else and it plays the same.
+- One Open button takes either, whatever the file is called: the app looks at what is inside, not at the ending.
+
+## 1. Words used
+
+| Word | Meaning |
+|---|---|
+| Project | everything a teacher arranges: pages, tiles, reading order, recorded timings, settings |
+| Asset | a file the project was made from: a board PDF, a board picture, a song (Full or Backing) |
+| Asset id | `sha256:` and the 64 lowercase hex digits of the SHA-256 of the asset's bytes. The same bytes under any file name are one asset |
+| Tile | one box on a page that holds one picture; it has a stable id (`t1`, `t2`, ...) |
+| Occurrence | one step of the reading order. The same tile can occur many times; each occurrence has its own stable id (`o1`, `o2`, ...) and carries its own timing |
+| Reading order | the list of occurrences, in the order they are sung |
+| Original | the bytes of an asset exactly as they were imported. Never altered |
+| Derivative | anything built from an original (a resized picture, a page render). Rebuilt on demand and never the only copy of anything a person supplied |
+| Canonical form | a project with the parts that mean nothing removed and the rest put in a fixed order, so two files can be compared as text (section 5) |
+
+## 2. The JSON file (format 0.2.0)
+
+### 2.1 What it is
+
+- UTF-8 JSON, written with two-space indentation, named `<name>_project.json`.
+- Written by one function, `serialize` (`src/project/serialize.ts`). Save, the tests and (from A+) the package all go through it, so a file is the same whichever way it was reached.
+- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The new fields (ids, `ids`, `assets`, `audio`, `pages[].source`) are additions an older build ignores. So an older build opens a 0.2.0 file. If that build saves it again, it drops the additions (section 6).
+
+### 2.2 Top-level fields
+
+| Field | Type | Meaning |
+|---|---|---|
+| `app` | text | `"See Song"`. The earlier name `"Widget Machine"` is also accepted. Required: any other value is refused |
+| `version` | text | the format, `"0.2.0"`. A file with no version is read as `0.1.0` |
+| `date` | text | when the file was written (ISO 8601). Differs between two saves of one project, so it is *volatile* (section 5) |
+| `songTitle` | text | the title |
+| `mode` | text | `"karaoke"` (the default) or `"board"` (a printable board) |
+| `sourceFiles` | object | the names the board and song files had: `pdfName`, `imageNames`, `audioVocalName`, `audioBackingName`. Hints for people, never used to identify a file; volatile |
+| `styleConfig` | object | the presentation settings (`StyleConfig` in `src/types.ts`) |
+| `gridConfig` | object | the tile detection sensitivity (`contentThreshold`) |
+| `scaffold` | object | the staged scaffold removal settings |
+| `latencyOffset` | number | the global timing correction in seconds (`0` for none) |
+| `currentView` | text | the stage the project was left on: `upload-view`, `loading-view`, `define-symbols-view`, `order-view`, `sync-view` or `result-view` |
+| `pages` | list | the pages (section 2.3). Required, and not empty |
+| `globalSequence` | list | the reading order (section 2.4) |
+| `timings` | list | the recorded timings, one per step (section 2.4) |
+| `round` | object | the round loop (section 2.5) |
+| `ids` | object | the next number each kind of id will be given (section 2.6) |
+| `assets` | list | one record for each board and song the project refers to (section 2.7) |
+| `audio` | object | which assets are the Full and Backing songs (section 2.7) |
+
+Keys that start with an underscore are ignored (a person may keep a note under one) and are not kept on save. Any other key the build does not know is reported and not kept.
+
+### 2.3 Pages and tiles
+
+```
+pages[i] = {
+  pageIndex,            // written for older builds; not read
+  width, height,        // pixels
+  symbols: [ tile ],    // the tiles on this page
+  sequence: [ n ],      // the per-page order older versions wrote (positions in symbols)
+  source: { asset, page }   // optional: where the artwork came from
+}
+tile = {
+  id,                   // "t1", "t2", ... stable
+  x, y, width, height,  // pixels, on the page
+  direction: "", startTime: 0, endTime: 0,   // always empty and 0; kept so an older build reads the file
+  customImageBase64     // "" or a picture embedded as a data URL
+}
+```
+
+- `source.asset` is an asset id. For a PDF board, `source.page` is the page number inside that PDF (from 1). For a board of pictures, each page's `source.asset` is its own picture and `source.page` is 1.
+- A custom picture is an embedded `data:image/` URL. The app writes a PNG (the picture as decoded, at its own size). Anything that is not an embedded image is left out on load. There is no size limit of its own on a picture; the file's size bounds what pictures can add.
+- A page side must be a number from 1 to 32,767. One that is missing takes the fallback quietly; one that is present and not usable takes it with a warning. The fallback is 800 for a width and 1100 for a height.
+
+### 2.4 Reading order and recorded timings
+
+```
+globalSequence[k] = { id, page, sym, removalLevel? }   // page and sym are 0-based positions: pages[page].symbols[sym]
+timings[k]        = { id, st, et, dir }                // seconds; dir is a performance direction typed by the teacher
+```
+
+- The two lists are parallel: one timing for each step, in the same order, and the timing carries the **same id** as its step. A timing is therefore paired with its step by id whenever every id is usable, and by position only when they are not (older files).
+- `removalLevel` is the first scaffold stage at which the step is hidden. Absent or `0` means never.
+- An empty `globalSequence` means "every tile, page by page", an order nobody has set. With no order there are no steps to hang timings on, so the file holds one empty timing per tile.
+- A step that points at a tile that does not exist is dropped on load, together with its own timing, so loading never moves a recorded timing onto another tile.
+
+### 2.5 The round loop
+
+`round` is `{ "start": n, "end": n }`: positions in the reading order, `-1` for not set. In memory the loop is held as two occurrence ids, so no edit can leave it pointing at the wrong step; the file keeps positions because that is what the Release 0 build reads.
+
+### 2.6 Ids
+
+Tile ids are `t` and a number, occurrence ids are `o` and a number, from 1 to 999,999,999. `ids` holds the next number of each kind (`{ "tile": 17, "occurrence": 5 }`) and only ever grows, so an id is never reused. A file is not refused over its ids. An id the file lacks is given the next number. If any id is malformed or repeated, or the numbers have run out, every id of that kind is reassigned from 1 and the load says so.
+
+### 2.7 Assets and audio
+
+```
+assets[n] = { id, kind, bytes, name? }    // kind: "pdf", "image" or "audio"; bytes is the size; name is a hint
+audio     = { full?, backing? }           // asset ids of the Full and Backing songs
+```
+
+- Records are listed in id order. A project lists each board and song it refers to **by content**; the bytes are not in the JSON file.
+- A page's `source.asset` and the two `audio` ids must be in `assets`; one that is not is left out with a warning.
+- `audio.full` and `audio.backing` name the songs the timings were recorded against. A different song held later does not change them; opening a project with a different song says so instead of accepting it silently.
+
+### 2.8 Example
+
+Trimmed from a committed fixture (`test/fixtures/formats/0.2.0/micro.json`): hashes are shortened, numbers are rounded and `...` stands for what is left out, so this is not valid JSON as shown.
+
+```json
+{
+  "app": "See Song",
+  "version": "0.2.0",
+  "date": "2026-12-11T15:58:23.540Z",
+  "songTitle": "Micro",
+  "mode": "karaoke",
+  "sourceFiles": { "pdfName": "a4p-4x4.pdf", "imageNames": [], "audioVocalName": "song8-full-44k.wav", "audioBackingName": "song8-backing-44k.wav" },
+  "styleConfig": { ... },
+  "gridConfig": { "contentThreshold": 245 },
+  "scaffold": { "enabled": true, "levelCount": 3, ... },
+  "latencyOffset": 0,
+  "currentView": "result-view",
+  "globalSequence": [
+    { "id": "o1", "page": 0, "sym": 0 },
+    { "id": "o2", "page": 0, "sym": 1, "removalLevel": 1 }
+  ],
+  "timings": [
+    { "id": "o1", "st": 1, "et": 2.5, "dir": "" },
+    { "id": "o2", "st": 2.5, "et": 4, "dir": "" }
+  ],
+  "round": { "start": -1, "end": -1 },
+  "pages": [{
+    "pageIndex": 0, "width": 1190, "height": 1683,
+    "symbols": [
+      { "id": "t1", "x": 69, "y": 171, "width": 246, "height": 319,
+        "direction": "", "startTime": 0, "endTime": 0, "customImageBase64": "" }
+    ],
+    "sequence": [],
+    "source": { "asset": "sha256:4a699798...16b3", "page": 1 }
+  }],
+  "ids": { "tile": 17, "occurrence": 5 },
+  "assets": [
+    { "id": "sha256:4a699798...16b3", "kind": "pdf",   "bytes": 7883,   "name": "a4p-4x4.pdf" },
+    { "id": "sha256:b7525693...41cb", "kind": "audio", "bytes": 705644, "name": "song8-full-44k.wav" },
+    { "id": "sha256:6428c58a...6312", "kind": "audio", "bytes": 705644, "name": "song8-backing-44k.wav" }
+  ],
+  "audio": { "full": "sha256:b7525693...41cb", "backing": "sha256:6428c58a...6312" }
+}
+```
+
+## 3. Identifying things by content
+
+- An asset is named by the SHA-256 of its bytes (`src/assets/sha256.ts`). The browser's `crypto.subtle` is used where it exists; it exists only on a secure page (https or localhost), so a plain implementation is built in for a classroom that serves the app over plain http. Both give the same answer for every input, and the unit tests check them against published vectors and against Node's own SHA-256.
+- A file name is a hint for a person and never identifies anything: two files with the same bytes and different names are one asset, and one changed byte is a different asset.
+- The asset store (`src/assets/store.ts`) holds originals exactly as imported. It can re-hash what it holds (`verify`) to show an original has not changed.
+- **Putting the pictures back.** A file saved from 0.2.0 on names its board by hash, so a board whose hash matches puts its pictures back without asking, whatever it is called. A file saved before that carries only file names and page sizes: a board that matches by name, page count and page sizes is *offered*, with the question "Use this board for the pictures?", and applied only if the person says yes. A board that does not match is refused with the reason, and nothing changes.
+- **Runtime page ids.** Page `n` (from 1) of a PDF asset is read as the source `pdf:<64 hex>:<n>:<box>`. The only box today is `view` (the page area the PDF declares). The box is not stored in files yet; slice B2 may add an optional field for it.
+
+## 4. Loading
+
+### 4.1 Two steps that cannot leave a project half open
+
+`loadProject(source, store, host)` (`src/project/load.ts`) is the one way a project is opened. The See Song page, the tests and (from A+) the package reader all call it; none of them clicks a file input.
+
+1. **Prepare.** Read the text, parse it, check it, bring it up to the current format (all pure, `src/project/parse.ts` and `migrate.ts`), then the host builds the whole project in memory: decoded pictures, page backdrops, the flat list, the audio. Nothing already open is touched. Any failure stops here.
+2. **Commit.** The host swaps the prepared project in, in one synchronous step with nothing left to fail.
+
+A file that cannot be loaded therefore changes nothing: not the open project, not its undo history, not its audio. The failure names its stage (`read`, `parse`, `validate`, `prepare` or `commit`).
+
+### 4.2 What is refused
+
+A file is refused, with its reason, if:
+
+- it is not valid JSON (it may be cut short or damaged), or not an object;
+- `app` is not `See Song` or `Widget Machine`;
+- it has no pages (missing or an empty list), a page with no list of tiles, or a tile that is not an object;
+- it is past a limit (section 4.4).
+
+Each problem found is an *issue* with a stable code, a path in the file (`pages[1].symbols[3]`) and a sentence a person can read.
+
+### 4.3 What is repaired and reported
+
+Everything else loads, with a warning. This is the rule that keeps every old file opening:
+
+- settings the file lacks take their defaults, never the open project's values; a setting that is not usable is replaced;
+- a step that points at a tile that does not exist is dropped with its own timing; timings beyond the number of steps are left out;
+- pages nobody ordered keep their tiles, page by page (an older file whose order was per page is brought up to date);
+- ids that cannot be used are reassigned; a round loop that points past the end is cleared;
+- a page size, a tile measurement or a picture that is not usable is replaced or left out, naming which;
+- an asset record that is not valid is left out; a duplicate is dropped (the first is kept); a source or song that names an asset the file does not list is left out;
+- a file saved by a newer format loads with a warning that what this build does not know will not be kept if it is saved again.
+
+### 4.4 Limits
+
+| What | Limit |
+|---|---|
+| pages | 1,000 |
+| tiles on one page | 5,000 |
+| tiles in all | 20,000 |
+| steps of the reading order, and recorded timings | 50,000 each |
+| a page side | 1 to 32,767 pixels |
+
+Real projects are far below every one of them (the largest reference project has three pages and sixty steps). They exist so that a damaged or hostile file is refused with a message instead of exhausting memory. A picture has no limit of its own.
+
+## 5. "The same project": canonical form
+
+Two files of one project differ in small ways that mean nothing: the moment each was written, the names its files had that day. `canonical` (`src/project/canonical.ts`) removes exactly those, puts the keys in order and writes numbers as JSON does, so two files can be compared as text. The migration suite, `npm run compat-check`, the package round trip and the built-in sets all use it; nothing else decides what "the same" means.
+
+The **volatile paths**, removed before comparing, are listed once in `VOLATILE`:
+
+| Path | Why it means nothing |
+|---|---|
+| `date` | when the file was written |
+| `sourceFiles` | the names the files had; the files are identified by content |
+| `assets.*.name` | the same, in the asset records |
+
+Everything else is part of the project, including the ids and the version. The suite checks that saving a loaded file gives the canonical form of the migrated original, and that saving again changes nothing.
+
+## 6. Versions and compatibility
+
+| Format | Written by | What it holds | An older build |
+|---|---|---|---|
+| 0.1.0 | Release 0 and before | pages, tiles, the per-page order, `globalSequence`, positional `timings`, `round` | (the reference) |
+| 0.2.0 | slice A | adds ids on tiles, steps and timings, `ids`, `assets`, `audio`, `pages[].source` | opens it; if it saves again it drops those additions and rewrites `version`; the names under `sourceFiles` come out empty because it holds no files |
+| package 1 | slice A+ (proposed) | the `.seesong` container (section 7); the project inside it is the 0.2.0 JSON | shows its ordinary "not a project file" message and changes nothing |
+
+The rules that keep this safe:
+
+1. One format number per slice. Later fields are optional additions with documented defaults.
+2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
+3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
+
+## 7. The package (`.seesong`), proposed for slice A+
+
+### 7.1 What it is for
+
+The JSON file is light and is what most people will keep sending around, but it cannot carry the board or the songs. A package carries them too, so a finished project moves to another computer and opens with nothing else. The project inside is the same JSON, written by the same `serialize`, so there is still one loader and one meaning of "the same project".
+
+### 7.2 Container
+
+A ZIP file, written with the JSZip library the app already uses for stage videos. Every entry is **stored** (compression method 0): the media is already compressed or does not compress, and a reader that refuses any other method cannot be fed a compression bomb, because every size in the file is then a real size. No encryption, no ZIP64, no data descriptors, no multi-part archives. Entries carry a fixed date, sorted by path, so one project saved twice gives the same bytes apart from the volatile fields.
+
+The reader checks the ZIP's central directory itself before reading any entry. JSZip cannot make these checks on its own: given two entries with one name it quietly keeps the later one, and it does not say how an entry was compressed (both tested against the version in `package.json`).
+
+### 7.3 Layout
+
+| Path | Holds | Count |
+|---|---|---|
+| `manifest.json` | what the package contains, with a size and SHA-256 for every other entry | exactly 1 |
+| `project.json` | the project, byte for byte what Save project would write (format 0.2.0 today) | exactly 1 |
+| `assets/<64 hex>` | the original bytes of one asset; the name is the asset id without `sha256:`, and has no ending | one for each asset the project refers to |
+| `definitions/<path>` | musical definitions (slices D and E) | reserved |
+| `teaching/<path>` | teaching marks and notes (release 2) | reserved |
+
+Nothing else is allowed. A package never holds videos, resized pictures, page renders or caches: only originals, and the project that refers to them.
+
+**A custom picture is not a separate entry in A+.** Format 0.2.0 keeps it inside the project as an embedded PNG, so in a package it travels inside `project.json`. Keeping the uploaded bytes as an asset needs a new optional project field, and A+.4 holds the JSON unchanged; slice B2, which keeps originals of pictures, adds it, and the layout above already has room (`assets/`).
+
+### 7.4 `manifest.json`
+
+```json
+{
+  "package": { "format": 1, "created": "2026-12-11T16:00:00.000Z" },
+  "app": "See Song",
+  "projectFormat": "0.2.0",
+  "entries": [
+    { "path": "assets/4a699798...", "kind": "pdf",     "size": 7883,   "sha256": "4a699798...", "name": "a4p-4x4.pdf" },
+    { "path": "assets/6428c58a...", "kind": "audio",   "size": 705644, "sha256": "6428c58a...", "name": "song8-backing-44k.wav" },
+    { "path": "project.json",       "kind": "project", "size": 7342,   "sha256": "..." }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `package.format` | a whole number; this document defines `1`. A larger one is refused: "made by a newer version of See Song" |
+| `package.created` | when the package was written; volatile |
+| `app` | an accepted app name |
+| `projectFormat` | a copy of `project.json`'s `version`; a mismatch means the package is damaged |
+| `entries` | every entry except `manifest.json`, sorted by `path` |
+| `entries[].path` | as section 7.5 |
+| `entries[].kind` | `project`, `pdf`, `image`, `audio`, `definition` or `teaching` |
+| `entries[].size` | the entry's length in bytes |
+| `entries[].sha256` | the 64 lowercase hex digits of the SHA-256 of the entry's bytes |
+| `entries[].name` | optional; the file's name when it was added. A hint for people who unzip a package; volatile |
+
+For `pdf`, `image` and `audio` the path must be `assets/` and the `sha256`, and the `kind` must equal the `kind` of that id's record in `project.json`'s `assets`.
+
+### 7.5 Rules for entries
+
+1. **Paths.** A path is `manifest.json`, `project.json`, `assets/` and 64 lowercase hex digits, or `definitions/` or `teaching/` followed by one or more segments made only of letters, digits, dots, underscores and hyphens. No segment is empty, `.` or `..`; none is over 100 bytes; the whole path is at most 200 bytes. Absolute paths, backslashes, drive letters, control characters and non-ASCII names cannot match, so none is accepted.
+2. **Unique.** No two entries have the same name, ignoring case (so the package unzips safely on any system).
+3. **Same set.** The files in the ZIP are exactly `manifest.json` and the entries the manifest lists. A file the manifest does not list is refused; so is a listed file that is missing. (Directory entries, which hold nothing, are ignored.)
+4. **Intact.** Each entry's length equals its `size` and its SHA-256 equals its `sha256`. A changed byte anywhere refuses the whole package.
+5. **Stored.** Any entry that is not stored (method 0), is encrypted, or needs ZIP64 is refused.
+6. **Kept.** An entry under `definitions/` or `teaching/` that this build does not understand is read as opaque bytes, verified like any other, and written back unchanged when the project is saved as a package again. It is never interpreted.
+
+Every refusal names the entry at fault, for example: "The package was not opened because `assets/6428c58a...` has been changed or damaged: its contents do not match the manifest. Nothing in your open project changed."
+
+### 7.6 Limits (proposed)
+
+| What | Limit |
+|---|---|
+| the package file | 256 MiB (268,435,456 bytes), checked from the file's size before any byte is read |
+| entries | 4,096 |
+| `manifest.json` | 1 MiB |
+| a path | 200 bytes |
+| the project inside | the same limits as the JSON file (section 4.4) |
+
+One byte over a limit is refused with a message that says the limit; at the limit it succeeds. The reader takes the limits as a parameter so the tests can check the boundary with small packages.
+
+These numbers are a starting point, to be recalibrated from measurements before they are frozen. What is known: a three-minute stereo WAV at 44.1 kHz is about 30 MB, so a board and two such songs come to well under 100 MB. Hashing is not the cost: slice A's benchmark hashed the two 15 MB songs of its largest project in 46 ms with `crypto.subtle` and 199 ms with the plain implementation (about 150 MB/s), so even a package at the limit hashes in a couple of seconds. Memory is the constraint. Opening holds the package once and again while each entry is copied into the asset store, so peak memory is expected to be about twice the package, which is about 512 MiB at the limit and more than a phone may have. A+.5 records the time and peak memory of the largest synthetic project and guards them, and the limit is lowered if a real device cannot open a package near it.
+
+### 7.7 Opening
+
+**Recognised by content.** The extension is a hint and nothing more.
+
+| The file begins with | Treated as |
+|---|---|
+| `PK` and the ZIP signature | a package |
+| (optional byte order mark and spaces) then `{` | a JSON project |
+| anything else | refused: "This is not a See Song project or package." |
+
+So a package renamed `.json` opens, and a JSON file renamed `.seesong` opens.
+
+**Steps for a package**, all before anything in the open project changes:
+
+1. Check the file's size against the limit.
+2. Read the central directory and apply rules 1, 2, 3 and 5 of section 7.5, and the entry and size limits.
+3. Read and check `manifest.json`.
+4. Read each entry and apply rule 4, showing progress ("Checking the package: 3 of 5 files") and offering Cancel until the commit.
+5. Load `project.json` through `loadProject` into a **staging** asset store (a separate store, not the app's). The usual validation, limits and repairs apply.
+6. Cross-check (*proposed*): each `pdf`, `image` and `audio` entry must have the same kind and size as the project's record of it, or the package is refused. An asset the project lists that the package does not hold is reported and the package still opens (the pictures stay grey until the board is added, as with a JSON file). A package asset the project does not use is left out, with a note.
+7. Commit through the host in the one synchronous step. Only then do the staged assets move into the app's store.
+
+After the commit the board and both songs are held as if they had been dropped on the Upload view: the pictures are back (the hash matches, so nothing is asked), the Full and Backing songs are the project's songs, and Play works with no further step. If any step fails, the person is told which entry or rule failed and nothing has changed.
+
+### 7.8 Saving
+
+- **Save package** builds `project.json` with `serialize`, then one `assets/<hex>` entry for each asset the project refers to, with the bytes from the asset store, each first re-hashed (`verify`) so a package can never carry bytes that do not match their name. It then writes `manifest.json`, the ZIP, and downloads `<name>.seesong`.
+- *Proposed:* Save package is offered whenever a project is open, but it never writes a package that is not self-contained. If the project refers to an asset the app does not hold (for example it was opened from a JSON file and the board was never added), the app says which, and offers Save project instead.
+- *Proposed:* **Save project** keeps writing exactly the JSON it writes today. After the download starts it says what the file does not contain ("This file holds the project, not the board or the songs (a4p-4x4.pdf, song8-full-44k.wav). Keep those files, or use Save package to put everything in one file."), shown only when the project refers to assets.
+
+### 7.9 What a package never does
+
+- It never changes a byte of an original: no re-encoding, no resizing, no recompression.
+- It holds no code, and nothing in it is fetched from elsewhere; it refers to nothing outside itself.
+- It carries the names the files had when they were added, as hints. A person who shares a package shares those names (as a JSON file already does through `sourceFiles`); rename a file before adding it if its name should not travel.
+- It carries the songs exactly as they were added. Sharing a package shares the songs, so the same permissions apply as for sharing the song files.
+
+### 7.10 Older builds
+
+A build without package support, offered a package, reads it as text, fails to parse it as JSON, shows its ordinary "failed to parse project file" message, and changes nothing. `npm run compat-check` shows this on every build in `test/compat-refs.json` (criterion A+.7). Those builds' Open picker also lists only `.json`, so a `.seesong` may be hidden in a filtered dialog.
+
+### 7.11 "The same package"
+
+Two packages are the same when `project.json` is canonically equal (section 5), the manifests are equal apart from the volatile paths `package.created` and `entries.*.name`, and every entry has the same size and SHA-256. Package, open, package again must be the same in that sense, with every asset entry byte for byte what was imported.
+
+## 8. Where each A+ criterion is specified
+
+| Criterion (`docs/delivery-plan.md`) | Specified in |
+|---|---|
+| A+.1 portable: a package opens in a fresh browser with no original files and exports the same frames and sound | 7.7 (what is held after opening) |
+| A+.2 no degradation: originals are byte-identical; nothing resized or re-encoded | 7.3, 7.8, 7.9, 7.11 |
+| A+.3 integrity: an altered, missing, duplicate, oversize or unsafe-path entry refuses the whole load and names the entry | 7.5, 7.7 |
+| A+.4 the JSON is unchanged | 7.3 (`project.json` is the JSON save), 7.8 |
+| A+.5 limits are explicit, measured and guarded | 7.6 |
+| A+.6 open by content | 7.7 |
+| A+.7 older builds | 7.10 |
+| A+.8 reserved slots round-trip unchanged | 7.3, 7.5 rule 6 |
+
+## 9. Decisions for the reviewer
+
+Everything above that is marked *Proposed*, and the points below, can be changed before any code is written. The first is already decided.
+
+1. **The file ending is `.seesong`.** Decided 2026-12-11. Opening is by content, so renaming never breaks a file.
+2. **Everything stored, read strictly (7.2).** The cost is a larger file when a project has WAV songs (a deflated WAV is smaller); the gain is that a package cannot be a compression bomb and every size can be checked up front. Reviewers who would rather have smaller packages can ask for deflate on the two JSON entries only.
+3. **Limits: 256 MiB and 4,096 entries (7.6)**, to be recalibrated from the A+.5 measurements. Memory, not hashing time, is the constraint, so the limit comes down if a phone cannot open a package near it.
+4. **Save package only when self-contained (7.8).** The alternative is a package with a stated gap, which would no longer be what "self-contained" promises.
+5. **Custom pictures stay inside `project.json` in A+ (7.3).** This differs from the earlier plan's wording, which listed custom pictures among the assets; the reason is that doing so needs a new project field and would change the JSON. Their originals arrive with B2.
+6. **A newer package format is refused, while a newer project JSON opens with a warning (7.4, 4.3).** A package is an integrity-checked container, so guessing at an unknown structure is less safe than asking for an update.
+7. **The Open picker.** It lists `.json` and `.seesong`. Some systems hide files a picker does not recognise (iOS is the one to check), so the real-device check in slice S includes selecting a `.seesong`; if it cannot be selected, the picker takes any file and the content decides.
+8. **File names travel in the package as hints (7.9).** The alternative is to leave `name` out of the manifest and the asset records, at the cost of hash-only names for anyone who unzips a package.
+9. **The note Save project shows about what it does not contain (7.8)** and its wording.
+10. **A package that lacks an asset its project lists still opens, with a report (7.7, step 6).** The alternative is to refuse it, which is stricter; the cost of strictness is that a package from another writer, or one made by a later build, is harder to open.
