@@ -8,14 +8,15 @@ committed files byte for byte.
 
 Each supplied picture is the logo's own frame (a white rounded square with a dark outline over four colour
 blocks) holding the area's drawing, on a lavender plate, with the area's name written beneath. The start menu
-shows the frame alone, as it shows the See Song mark (make-hub-mark.py): the plate and the name are left out
-(the card writes its own word, in text), the corners outside the frame are made clear so that the card's
-colour shows there, and the picture is scaled to 560 px square and held to 256 colours. It is shown up to
-about 250 px wide, so the file is more than twice that.
+shows the frame alone, as it shows the See Song mark: the plate and the name are left out (the card writes its
+own word, in text), the corners outside the frame are made clear so that the card's colour shows there, and the
+picture is scaled to 560 px square and held to 256 colours. It is shown up to about 220 px wide (inside a card
+up to about 265 px), so the file is more than twice that.
 
-The cut follows the frame's outline, found from the picture itself, so a re-supplied picture cut the same way
-needs no change here. The script stops, rather than cut through artwork, if the picture is not laid out as
-these three are: a frame above a clear gap above the name, and the same frame in all three pictures.
+The cut follows the frame's outline, found from the picture itself. The script stops, rather than cut through
+artwork, if the pictures are not laid out as these three are (a frame above a clear gap above the name, the same
+frame in all three), and if a cut does not come out as these did: the four corners clear, the middle of the frame
+untouched, and about 5% of the picture clear.
 """
 import sys
 
@@ -25,7 +26,7 @@ from PIL import Image
 SRC, OUT = sys.argv[1:3]
 NAMES = ('rhythm', 'pitch', 'notation')
 SIZE = 560
-OUTLINE = 90       # luminance below this is the frame's dark outline (it is about 35; the lavender plate is about 208)
+OUTLINE = 90       # luminance below this is the frame's dark outline (it is about 31; the lavender plate is about 208)
 OPEN = 120         # luminance from this up is plate or paper, which the outside of the frame is made of
 MARGIN = 6         # pixels of plate kept round the frame before the plate is cleared
 FRINGE = 3         # pixels of the outline's anti-aliased edge cleared with the plate, so no plate colour is left on it
@@ -34,6 +35,7 @@ FRINGE = 3         # pixels of the outline's anti-aliased edge cleared with the 
 def rows_of_runs(mask, gap):
     """The runs of rows holding any True, merging runs closer than `gap` rows."""
     rows = np.nonzero(mask.any(axis=1))[0]
+    assert len(rows), 'no dark outline found: the frame is not drawn in dark ink as in the pictures supplied'
     runs, start, prev = [], rows[0], rows[0]
     for r in rows[1:]:
         if r - prev > gap:
@@ -103,6 +105,14 @@ for name in NAMES:
     square = np.zeros((side, side, 4), dtype=np.uint8)
     top, left = (side - h) // 2, (side - w) // 2
     square[top:top + h, left:left + w] = rgba
+    # The cut must come out as these three did, or the flood fill has leaked or stopped short (for a picture whose
+    # plate is darker or whose outline is lighter than these): the corners clear, the middle untouched, 3 to 9% clear.
+    alpha = square[..., 3]
+    middle = alpha[side // 2 - 180:side // 2 + 180, side // 2 - 180:side // 2 + 180]
+    clear_share = 1 - np.count_nonzero(alpha) / alpha.size
+    assert not (alpha[0, 0] or alpha[0, -1] or alpha[-1, 0] or alpha[-1, -1]), f'{name}: a corner of the cut is not clear'
+    assert (middle == 255).all(), f'{name}: the middle of the cut is not fully opaque'
+    assert 0.03 < clear_share < 0.09, f'{name}: {clear_share:.1%} of the cut is clear; these pictures give about 5.6%'
     img = Image.fromarray(square).resize((SIZE, SIZE), Image.LANCZOS)
     # 256 colours keep the file small; no dithering, so the edges stay clean
     img.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(f'{OUT}/{name}.png', optimize=True)

@@ -2,19 +2,21 @@
 <!--
   Start menu: reference page.
 
-  This is the page the approved mock-up (start-menu-mock.png) was made from, and it
-  can be opened at any window size: four equal choices in a row on a computer, two
-  by two on a tablet, four rows on a phone. It is static HTML and CSS with no
-  script, and it is a reference, not the page the website serves. The real page
-  (src/hub/ and the site's index.html) is built from it, takes its colours and
-  fonts from src/ui/tokens.css instead of the copies below, and must match it:
-  test C.8 compares the two at 1280 x 720, 768 x 1024 and 390 x 800.
+  This is the page the mock-up (start-menu-mock.png) was made from, and it can be
+  opened at any window size: four equal choices in a row on a computer, two by two on
+  a tablet, four rows on a phone. It is static HTML and CSS with no script, and it is
+  a reference, not the page the website serves. The real page (src/hub/ and the
+  site's index.html) is built from it, takes its colours and fonts from
+  src/ui/tokens.css instead of the copies below, and must match it, except for the
+  focus ring (see README.md): the reference comparison in test/e2e/hub.spec.ts
+  (step 2) compares the two at 1280 x 720, 768 x 1024 and 390 x 800.
 
-  The pictures under Rhythm, Pitch and Notation are the owner's (src/hub/icons/, cut from
-  the files in docs/brand/start-menu-pictures/ by docs/brand/make-hub-icons.py), and so are
-  their lines; the See Song line is still a placeholder. The See Song picture is the logo's
-  mark, cut from the logo master (docs/brand/seesong-logo.png) by the .mark box below, so
-  this folder holds no second copy of that artwork.
+  The pictures under Rhythm, Pitch and Notation were supplied by the owner (src/hub/icons/,
+  cut from the files in docs/brand/start-menu-pictures/ by docs/brand/make-hub-icons.py),
+  and so are their lines; the See Song line is still a placeholder. In this page the See
+  Song picture is the logo's mark, cut from the logo master (docs/brand/seesong-logo.png)
+  by the .mark box below, so this page holds no second copy of that artwork (the real page
+  uses a file cut from the same master).
 
   Open it from a checkout, or with `npm run dev` at /docs/design/start-menu/.
 -->
@@ -39,7 +41,7 @@
      the centring pushing the top of the heading out of reach. */
   body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font-family:var(--font-ui);
          display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
-  /* <main> fills the window and centres its two children, as the body did in the mock-up, so the cards sit under the heading. */
+  /* The body fills the window and centres <main>, which holds the heading and the cards, so the cards sit under the heading. */
   main { width:100%; display:flex; flex-direction:column; align-items:center; }
   h1 { font-size:clamp(1.5rem, 3.2vw, 2.25rem); margin:0 0 clamp(20px,4vh,40px); text-align:center; text-wrap:balance; }
   .menu { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:clamp(20px,3vw,40px);
