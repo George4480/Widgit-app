@@ -9,6 +9,7 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
+import type { SetDoor } from "./src/workspace/open-set";
 import {
     boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
     nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
@@ -347,6 +348,7 @@ if (import.meta.env.MODE === 'test') {
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
         setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        setDoor,
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
             canonPickVoice, canonPhrasePicking, canonLoopPicking,
@@ -602,6 +604,7 @@ function init() {
     };
 
     setupEventListeners();
+    openRequestedSet();
     if (import.meta.env.MODE === 'test') markTestReady();
 }
 
@@ -8982,6 +8985,45 @@ async function handleProjectLoadFile(e: Event) {
         : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
     alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
     board?.ask?.();
+}
+
+// --- Built-in sets ---
+//
+// A Rhythm set (`?set=<id>` in the address) is made in memory and goes in through the same door as a saved
+// file: its two tracks sit where the Upload view holds a song, and the project is loaded by loadProject. The
+// code that makes a set, and decides what to do when it cannot be opened, is a separate file, fetched only
+// when the address asks for one, so See Song itself is no bigger for a teacher who never opens a set. What
+// is here is only what that file cannot reach: the app's own slots, loader and Upload view.
+const setDoor = (): SetDoor => ({
+    files: appState.files,
+    hold: (file) => { void assetOfFile(file, 'audio'); },
+    refresh: () => { renderUploadedFilesList(); checkReadyToStart(); },
+    async load(json) {
+        const mine = ++projectsBegun;
+        let dropped = false;
+        const outcome = await loadProject({ json }, assetStore, {
+            prepare: (model, loading) => seeSongHost.prepare(model, loading),
+            commit(candidate, loading) {
+                if (mine < latestOpened) { dropped = true; return; }
+                latestOpened = mine;
+                seeSongHost.commit(candidate, loading);
+            },
+        });
+        return { outcome, dropped };
+    },
+});
+
+function openRequestedSet() {
+    const url = new URL(location.href);
+    const id = url.searchParams.get('set');
+    if (id === null) return;
+    // Out of the address at once: Start over must not bring the set back, and a copied address is the app's own.
+    url.searchParams.delete('set');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    import('./src/workspace/open-set')
+        .then(({ openSet }) => openSet(id, setDoor()))
+        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The set could not be opened.') }))
+        .then((result) => { if (result.ok === false) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; } });
 }
 
 function exportProjectManifest() {

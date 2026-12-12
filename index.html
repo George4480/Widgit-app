@@ -93,7 +93,33 @@
         <section id="view-rhythm" class="view" hidden>
             <h1 tabindex="-1">Rhythm</h1>
             <p class="lead">Say, clap and read rhythm patterns.</p>
-            <p class="note">The first sets are being made.</p>
+            <p class="how">Each set opens in See Song, ready to play. Save it as a Full video (the beat and the claps) or a Backing video (the beat alone, for the class to clap over).</p>
+            <!-- The Rhythm sets: one link each, to the app with the set named in the address. src/teach/catalogue.ts says
+                 what each set is, and test/unit/rhythm-library.test.ts keeps this list and that one the same. Plain HTML
+                 with no script, so the menu stays light and a visitor who is sent on to the app downloads none of it. -->
+            <ul class="sets" aria-label="Rhythm sets">
+                <li>
+                    <a class="set" href="/seesong/?set=meet-the-fruits" aria-labelledby="s-meet-the-fruits" aria-describedby="d-meet-the-fruits m-meet-the-fruits">
+                        <span class="set-title" id="s-meet-the-fruits">Meet the fruits</span>
+                        <span class="set-about" id="d-meet-the-fruits">Each fruit counts the sounds in a beat: Beet one, Cherry two, Pineapple three, Avocado four. Twice through.</span>
+                        <span class="set-meta" id="m-meet-the-fruits">Early years (EYFS) · 10 seconds</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="set" href="/seesong/?set=beet-cherry-shh" aria-labelledby="s-beet-cherry-shh" aria-describedby="d-beet-cherry-shh m-beet-cherry-shh">
+                        <span class="set-title" id="s-beet-cherry-shh">Beet, Cherry and Shh</span>
+                        <span class="set-about" id="d-beet-cherry-shh">Four-beat patterns of Beet, Cherry and Shh, a beat of silence, for the class to echo.</span>
+                        <span class="set-meta" id="m-beet-cherry-shh">Early years (EYFS) · 15 seconds</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="set" href="/seesong/?set=all-four-fruits" aria-labelledby="s-all-four-fruits" aria-describedby="d-all-four-fruits m-all-four-fruits">
+                        <span class="set-title" id="s-all-four-fruits">All four fruits</span>
+                        <span class="set-about" id="d-all-four-fruits">Four-beat patterns that mix Beet, Cherry, Pineapple and Avocado.</span>
+                        <span class="set-meta" id="m-all-four-fruits">Early years (EYFS) · 17 seconds</span>
+                    </a>
+                </li>
+            </ul>
             <a class="back" href="#">Back to the menu</a>
         </section>
         <section id="view-pitch" class="view" hidden>

@@ -323,12 +323,15 @@ test.describe('the start menu looks right in each theme @hub', () => {
             expect(focus.style, 'the focus is drawn').toBe('solid');
             expect(focus.width, 'the focus outline is at least 3 px').toBeGreaterThanOrEqual(3);
             expect(contrastRatio(parseColour(focus.colour), ground), 'the focus ring against the page').toBeGreaterThanOrEqual(3);
-            // An area's page is read in the same look: its sentence, its note and its way back.
-            await page.evaluate(() => { location.hash = '#rhythm'; });
-            await expect(page.locator('#view-rhythm')).toBeVisible();
-            for (const selector of ['.lead', '.note', '.back']) {
-                const ratio = contrastRatio(parseColour(await read(selector)), ground);
-                expect(ratio, `${selector} on an area's page against the page`).toBeGreaterThanOrEqual(4.5);
+            // An area's page is read in the same look: its sentence, its note (Rhythm has its sets' introduction instead; the
+            // set cards themselves are read in test/e2e/rhythm.spec.ts) and its way back.
+            for (const [area, selectors] of [['rhythm', ['.lead', '.how', '.back']], ['pitch', ['.lead', '.note', '.back']]] as const) {
+                await page.evaluate((a) => { location.hash = `#${a}`; }, area);
+                await expect(page.locator(`#view-${area}`)).toBeVisible();
+                for (const selector of selectors) {
+                    const ratio = contrastRatio(parseColour(await read(selector)), ground);
+                    expect(ratio, `${selector} on ${area}'s page against the page`).toBeGreaterThanOrEqual(4.5);
+                }
             }
             await page.evaluate(() => { location.hash = ''; });
             // The theme really is the one asked for.
@@ -414,7 +417,13 @@ test.describe('the three areas\' pages @hub', () => {
             await expect(page).toHaveTitle(`${name} — See Song`);
             expect(await page.evaluate(() => document.activeElement?.tagName + ':' + document.activeElement?.textContent), 'focus').toBe(`H1:${name}`);
             await expect(page.locator('.view:not([hidden]) .lead')).toHaveText(`${description}.`);
-            await expect(page.locator('.view:not([hidden]) .note')).toHaveText('The first sets are being made.');
+            if (name === 'Rhythm') {
+                // Rhythm has its first sets (test/e2e/rhythm.spec.ts tests the page): no "being made" note, a list instead.
+                await expect(page.locator('.view:not([hidden]) .note')).toHaveCount(0);
+                await expect(page.getByRole('list', { name: 'Rhythm sets' }).getByRole('link')).toHaveCount(3);
+            } else {
+                await expect(page.locator('.view:not([hidden]) .note')).toHaveText('The first sets are being made.');
+            }
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
             await back.click();
@@ -469,11 +478,12 @@ test.describe('the three areas\' pages @hub', () => {
     });
 
     test('only one view is in the accessibility tree at a time', async ({ page }) => {
-        for (const area of ['rhythm', 'pitch', 'notation']) {
+        // The links on each: the way back, and on Rhythm's page the three sets it lists.
+        for (const [area, links] of [['rhythm', 4], ['pitch', 1], ['notation', 1]] as const) {
             await page.goto('about:blank');
             await openMenu(page, `#${area}`);
             await expect(page.getByRole('heading'), area).toHaveCount(1);
-            await expect(page.getByRole('link'), area).toHaveCount(1);
+            await expect(page.getByRole('link'), area).toHaveCount(links);
         }
     });
 });

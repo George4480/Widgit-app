@@ -55,6 +55,26 @@ test.describe('production build @build', () => {
         expect(appBytes, 'the app\'s own script').toBeGreaterThan(100_000);
     });
 
+    test('the Rhythm set code is a file of its own, fetched only for ?set: none of it in the app\'s entry or its page, and the cards are files too', () => {
+        const assets = filesUnder(path.join(outDir, 'assets'));
+        const opener = assets.filter((f) => /open-set-[\w-]+\.js$/.test(f));
+        expect(opener, 'the set opener is a chunk of its own').toHaveLength(1);
+        const openerText = fs.readFileSync(opener[0], 'utf8');
+        for (const marker of ['meet-the-fruits', 'fruit-eyfs']) expect(openerText.includes(marker), `${marker} in the opener`).toBe(true);
+        const entries = assets.filter((f) => /seesong-[\w-]+\.js$/.test(f));
+        expect(entries.length, 'the app\'s entry').toBeGreaterThan(0);
+        for (const file of entries) {
+            const text = fs.readFileSync(file, 'utf8');
+            for (const marker of ['meet-the-fruits', 'fruit-eyfs']) expect(text.includes(marker), `${marker} in ${path.basename(file)}`).toBe(false);
+            expect(text, 'the entry imports the opener only dynamically').not.toMatch(/(?:from|import)\s*["']\.\/open-set/);
+            expect(text, 'and it does import it').toMatch(/import\(\s*["']\.\/open-set-/);
+        }
+        expect(fs.readFileSync(path.join(outDir, 'seesong', 'index.html'), 'utf8'), 'the app\'s page does not preload it').not.toContain('open-set');
+        expect(fs.readFileSync(path.join(outDir, 'index.html'), 'utf8'), 'nor does the start menu').not.toContain('open-set');
+        const cards = assets.filter((f) => /\.jpe?g$/.test(f)).map((f) => path.basename(f).replace(/-[\w-]{8}\.jpe?g$/, ''));
+        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'pineapple', 'shh']);
+    });
+
     test('contains no test hook and no src/testing module', () => {
         const files = filesUnder(outDir);
         expect(files.length).toBeGreaterThan(0);
