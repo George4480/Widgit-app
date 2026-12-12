@@ -7,7 +7,7 @@ unchanged; Release 0's regression suite checks that.
 ## Unreleased — The app is at /seesong/ (start menu, step 1)
 
 The website is going to open to a start menu with four equal choices: See Song,
-Pitch, Rhythm and Notation (`docs/design/start-menu`). This is the groundwork. A
+Rhythm, Pitch and Notation (`docs/design/start-menu`). This is the groundwork. A
 teacher sees nothing new: the site's address still opens the app. It changes no
 project format, no stored setting, no drawing and no export, and the golden
 frames are untouched.
