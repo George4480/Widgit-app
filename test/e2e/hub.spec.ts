@@ -30,7 +30,7 @@ const linkAt = (page: Page, x: number, y: number) =>
 test.describe('the start menu @hub', () => {
     test.use({ viewport: COMPUTER });
 
-    test('has three equal choices, each one link named by its word and described by its line', async ({ page }) => {
+    test('has three equal choices, each one link named by its word and described by its line @smoke', async ({ page }) => {
         await openMenu(page);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
         const menu = page.locator('#view-menu');
@@ -106,7 +106,7 @@ test.describe('the start menu @hub', () => {
         });
     }
 
-    test('the whole card is the target: its picture, its edge, its word, its line and the space between', async ({ page }) => {
+    test('the whole card is the target: its picture, its edge, its word, its line and the space between @smoke', async ({ page }) => {
         for (const size of [COMPUTER, PHONE]) {
             await page.setViewportSize(size);
             await openMenu(page);
@@ -313,7 +313,7 @@ test.describe('the two areas\' pages @hub', () => {
 
     for (const { name, href } of CARDS.slice(1)) {
         const hash = href;
-        test(`${name}: a card opens its page, with the focus on its heading; the way back is a link`, async ({ page }) => {
+        test(`${name}: a card opens its page, with the focus on its heading; the way back is a link @smoke`, async ({ page }) => {
             await openMenu(page);
             await page.getByRole('link', { name, exact: true }).click();
             await expect(page).toHaveURL(new RegExp(`\\?menu${hash}$`));

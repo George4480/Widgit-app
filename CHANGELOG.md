@@ -84,7 +84,9 @@ changes no project format, no stored setting, no drawing and no export.
   per channel and at most 2% of pixels more than 16 levels out, about twice what
   the first run measured, then frozen). Nineteen mutations of the page each fail a
   named test; the forced-colours test was first found to pass with its rules
-  deleted, and now fails.
+  deleted, and now fails. Four of the cases (the links and their names, the whole
+  card as the target, and each area's page) are tagged `@smoke`, so the
+  non-blocking Firefox and WebKit job runs them too.
 - `build.spec.ts`: the start menu is light: none of the app's chunks and under
   30 KB of script in all.
 - `npm run lint` fails a picture, sound or font without a provenance record, a

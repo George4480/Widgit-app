@@ -690,7 +690,8 @@ error of 1 per colour channel or less and at most 2% of pixels more than 16 leve
 out. The first run measured 0.46 and 1.0% on a computer and 0.35 and 0.72% on a
 phone; the pictures are drawn from their own files, so they are not the same
 pixels exactly. To change the design, change the reference page (and its mock-up)
-first. `test/unit/hub-views.test.ts` tests which view an address asks for.
+first. Four of its cases are `@smoke`, so the Firefox and WebKit job runs them.
+`test/unit/hub-views.test.ts` tests which view an address asks for.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
 
