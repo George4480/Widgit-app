@@ -36,9 +36,11 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   Localhost is a secure context, which WebCodecs needs. The app is at `/seesong/`
   (`APP_PATH` in `test/e2e/support/app.ts`, which `openApp` opens by default), and
   `/` is the site's root page, which sends visitors on to the app. A test never
-  loads `/` by hand: it would race the redirect, and `npm run lint` fails one that
-  does. The routing is tested in `site-root.spec.ts` (`@routes`) and, for the
-  production build, in `build.spec.ts`. The scripts that run older builds
+  loads the root page by hand (`/`, `/?…`, `/#…` or `/index.html…`): it would race
+  the redirect, and `npm run lint` fails a `goto`, `request.get` or `openApp` call
+  that does. The routing is tested in `site-root.spec.ts` (`@routes`; its redirect
+  cases are `@smoke`, so the Firefox and WebKit job runs them) and, for the
+  production build, in `build.spec.ts`; those two specs are exempt from the check. The scripts that run older builds
   (`npm run compat-check`, `npm run bench`) open each build where it serves its app,
   `/` for a build from before the move: `SEESONG_APP_PATH`, set from the build's
   output.
