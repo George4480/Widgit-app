@@ -15,20 +15,36 @@ frames are untouched.
 ### Intentional changes
 
 - **The app has its own address, `/seesong/`.** The page is the old `index.html`,
-  moved to `seesong/index.html` (git shows the rename). Its four relative image
-  links (the tab and touch icons and the two logo pictures) are now root-absolute,
-  and its `og:url` is its own address. The README and the four-note warm-up guide
-  link to `/seesong/`, which keeps working after the start menu opens.
+  moved to `seesong/index.html` (the commit that moves it shows a rename: 5 lines
+  differ). Its four relative image links (the tab and touch icons and the two logo
+  pictures) are now root-absolute, and its `og:url` is its own address. The README
+  and the four-note warm-up guide link to `/seesong/`, which keeps working after
+  the start menu opens.
 - **`/` is a small page that sends visitors on to the app**, keeping the query and
   the hash (`/?x=1#y` arrives at `/seesong/?x=1#y`) and leaving no entry in the
-  history, so Back goes where the visitor came from. The address `/?menu` stays
-  on that page and shows a line saying the start menu is being built; opening the
-  menu to every visitor (taking the `?menu` condition away) is a later, separate
-  decision. The page keeps the site's ownership tag and the title, description and
-  link-preview tags `/` has always had, because a search result or a link preview
-  of the site's address reads them with no script run. A test fails if they go.
-- **Page views are counted at `/seesong/`**, not `/`. The root page runs no
-  analytics script.
+  history, so Back goes where the visitor came from. The target is the absolute
+  `/seesong/`, so a host that answers every address with the root page (the usual
+  single-page-app setting) cannot send a visitor round in circles. The address
+  `/?menu`, with `menu` as a query parameter however it is written, stays on that
+  page and shows a line saying the start menu is being built; opening the menu to
+  every visitor (taking the `?menu` condition away) is a later, separate decision.
+- **The root page keeps what a search result or a link preview of the site's
+  address reads**, because it is what that address returns and a preview runs no
+  script: the ownership tag, the title, and every description, `theme-color`,
+  Open Graph and Twitter tag the app page carries, word for word (a test compares
+  them all). Its viewport stays zoomable; the app's disables zoom. With no script
+  it says what See Song is, in the sentence the description uses, and links to the
+  app. What it no longer returns to something that runs no script is the app's
+  own markup.
+- **Page views are counted at `/seesong/`**, not `/`; the root page runs no
+  analytics script. **Where a visitor came from is lost while `/` redirects by
+  script:** the app sees the site's own root page as the referrer (measured: a visit
+  from another site arrives with `document.referrer` set to the root page's address,
+  query included), so traffic-source figures show this site rather than the search
+  or link that sent the visitor. The count of page views is unaffected. A redirect
+  made by the host (an HTTP redirect) keeps the real referrer; that is a setting of
+  the host, cannot be tested from here, and is left as a choice for the owner. The
+  loss ends when the start menu opens, because the menu is then the entry page.
 - **The colour, shape and type tokens and the two Andika font faces are in
   `src/ui/tokens.css`**, linked by both pages, so the start menu will look like the
   app. The app looks the same: 40 pictures (Upload, Define, Order, Sync and Result;
@@ -44,19 +60,29 @@ frames are untouched.
 
 ### New tests and checks
 
-- `@routes` (`site-root.spec.ts`), nine cases: `/` and `/index.html` open the app;
-  the query and the hash are kept; `/seesong/` stays; `/?menu`, `/?menu=1` and
-  `/?a=1&menu` stay on the root page while `/?menumania=1` and `/?nomenu` do not;
-  Back leaves for where the visitor came from; with no script the page offers a
-  link; the ownership tag and the link-preview tags are there and match the app's.
+- `@routes` (`site-root.spec.ts`), ten cases: `/` and `/index.html` open the app;
+  the query and the hash are kept; `/seesong/` stays; `menu` is the one query
+  parameter that keeps a visitor on the root page (`?menu`, `?menu=1`, `?a=1&menu`
+  stay; `?menumania=1`, `?nomenu`, `?x=menu`, `?a=b?menu` and `?MENU` go on); a host
+  that answers every address with the root page cannot make the redirect loop;
+  Back leaves for where the visitor came from; with no script the page says what
+  See Song is and links to the app; the root page carries the ownership tag and
+  every tag the app page carries for a search result or a link preview. The
+  redirect and Back cases are also tagged `@smoke`, so the non-blocking Firefox
+  and WebKit job runs them (WebKit is Safari's engine; an iPhone itself is still
+  a manual check).
 - `build.spec.ts` checks the production build has both pages, that the root page
   loads no module of the app, and that the root redirects in it.
-- `npm run lint` fails a browser test that loads `/` by hand
-  (`scripts/lib/root-load-check.mjs`, with unit tests): the redirect would race it.
+- `npm run lint` fails a browser test that loads the root page by hand: a
+  `page.goto`, `request.get` or `openApp` call with the address `/`, `/?…`, `/#…` or
+  `/index.html…` (also after an interpolation such as `${ORIGIN}`, and over several
+  lines; calls named in comments are ignored), because the redirect would race it.
+  The two specs about the root page are exempt. `scripts/lib/root-load-check.mjs`,
+  with unit tests for the scan and for which files it covers.
 
 ### Tests whose expectations changed
 
-None. `openApp`'s default path and the four tests that load the app directly
+None. `openApp`'s default path and the five tests that load the app directly
 (`smoke`, three in `environment`, and the production-build start) now use
 `APP_PATH`. The scripts that serve older builds side by side (`compat-check`,
 `bench`, `compare-frames`) open a build from before the move at `/`.

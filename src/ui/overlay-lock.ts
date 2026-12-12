@@ -8,7 +8,7 @@
 // progress.
 //
 // While any of those layers is showing, <html> carries `overlay-open`, and
-// index.html turns that into "the page does not scroll". This file only keeps the
+// seesong/index.html turns that into "the page does not scroll". This file only keeps the
 // class right, whichever way a layer is shown (the page's own overlays toggle an
 // inline display; confirmations are added to and removed from <body>), and
 // catches the one thing CSS can't be trusted with: a touch drag that starts on a

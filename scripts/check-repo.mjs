@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
 import { awaitingOwner, provenanceProblems, RECORDS } from './lib/provenance.mjs';
-import { rootLoads } from './lib/root-load-check.mjs';
+import { rootLoadProblems } from './lib/root-load-check.mjs';
 
 const failures = [];
 
@@ -80,16 +80,11 @@ if (unsafe.length) {
     }
 }
 
-// Root loads: the one spec that is about the root page loads it on purpose.
+// Root loads: a test loads the app by openApp or APP_PATH, never the root page by hand.
 {
-    const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts']);
-    const loads = [];
-    for (const file of sources) {
-        if (!/^(?:test\/e2e|bench)\/.*\.ts$/.test(file) || ABOUT_THE_ROOT_PAGE.has(file) || !fs.existsSync(file)) continue;
-        for (const { line, text } of rootLoads(fs.readFileSync(file, 'utf8'))) loads.push(`${file}:${line}: ${text}`);
-    }
+    const loads = rootLoadProblems(sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f, 'utf8'));
     if (loads.length) {
-        failures.push('A test loads the site root (/) by hand. The root page redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
+        failures.push('A test loads the site root page by hand. It redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
     }
 }
 

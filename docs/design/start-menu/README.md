@@ -23,10 +23,10 @@ This folder is the visual specification. The page that ships is built from it an
 
 ## How it ships (`docs/delivery-plan.md`, slice C)
 
-1. **C1, plumbing (no visible change).** The app moves to `/seesong/`, its tokens and fonts move to `src/ui/tokens.css`, and `/` sends visitors to the app unless the address has `?menu`. Nothing a teacher uses changes.
-2. **C2, the hub.** The page itself, from this reference. It shows at `/?menu` and nowhere else, so no bookmark changes until the owner says. Rhythm and Notation lead to small placeholder pages until slices D and E fill them.
-3. **F, launch.** The `?menu` condition is removed, only when the owner says.
+1. **Step 1, plumbing (no visible change).** The app moves to `/seesong/`, its tokens and fonts move to `src/ui/tokens.css`, and `/` sends visitors to the app unless the address has `?menu`. Nothing a teacher uses changes.
+2. **Step 2, the hub.** The page itself, from this reference. It shows at `/?menu` and nowhere else, so no bookmark changes until the owner says. Rhythm and Notation lead to small placeholder pages until slices D and E fill them.
+3. **Launch (slice F).** The `?menu` condition is removed, only when the owner says. Then the menu is the entry page, so it also needs the analytics script the app has, and the app's header needs its way back to the menu (a small link, placed after the owner has seen a screenshot).
 
 ## Where the pictures come from
 
-The Rhythm drum and the Notation stave are hand-written SVG made for this mock-up in the logo's outline-and-halo style. They use nothing from any third-party printable, symbol set or board, and nothing was traced. Before any picture ships under `src/`, it gets a provenance record (creator, date, method, licence, hash) in `src/art/PROVENANCE.json`, and a check fails the build for one without a record (slice C2).
+The Rhythm drum and the Notation stave are hand-written SVG made for this mock-up in the logo's outline-and-halo style. They use nothing from any third-party printable, symbol set or board, and nothing was traced. Before any picture ships under `src/`, it gets a provenance record (creator, date, method, licence, hash) in `src/art/PROVENANCE.json`, and a check fails the build for one without a record (step 2).

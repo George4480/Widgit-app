@@ -2,21 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- The redirect is first, so a visitor is on their way before anything is drawn. Until the start menu
-         opens to visitors (docs/delivery-plan.md, slice F), the site's address opens the app, keeping the
-         query and the hash: /?x=1#y arrives at /seesong/?x=1#y. The address /?menu stays here and shows the
-         start menu (below, from docs/design/start-menu). The relative address makes it work from / and from
-         /index.html alike; replace() leaves no entry in the history for Back to bounce off. -->
+    <!-- Visitors go on to the app, keeping the query and the hash; /?menu shows the start menu (docs/design/start-menu).
+         First in the page, so nobody sees anything drawn. replace() leaves no history entry for Back to bounce off,
+         and the target is absolute, so no host rewrite can send a visitor round again. -->
     <script>
         (function () {
-            if (/[?&]menu(?:[=&]|$)/.test(location.search)) document.documentElement.classList.add('show-menu');
-            else location.replace('seesong/' + location.search + location.hash);
+            if (new URLSearchParams(location.search).has('menu')) document.documentElement.classList.add('show-menu');
+            else location.replace('/seesong/' + location.search + location.hash);
         })();
     </script>
     <meta name="business-profile-verification" content="H0igKztBtbxpUsO3f1LsTsI0WHeQ0bq7xH-sKBMulUU">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- What a search result or a link preview of the site's address shows: it is still the app's, until the
-         start menu opens. A link preview does not run a script, so these must be here, not set by one. -->
+    <!-- What a search result or a link preview of the site's address shows. Still the app's: a link preview runs no script. -->
     <title>See Song — symbol karaoke maker</title>
     <meta name="description" content="See Song turns symbol songboards into audio-synced karaoke videos. Everything runs in your browser — your files never leave your device.">
     <meta name="theme-color" content="#4f46e5">
@@ -90,6 +87,9 @@
             <a class="back" href="#">Back to the menu</a>
         </section>
     </main>
-    <noscript><p><a href="/seesong/">Open See Song</a></p></noscript>
+    <noscript>
+        <p>See Song turns symbol songboards into audio-synced karaoke videos. Everything runs in your browser — your files never leave your device.</p>
+        <p><a href="/seesong/">Open See Song</a></p>
+    </noscript>
 </body>
 </html>
