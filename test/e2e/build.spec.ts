@@ -36,10 +36,23 @@ test.describe('production build @build', () => {
     test('has both pages, the site root and the app', () => {
         expect(fs.existsSync(path.join(outDir, 'index.html')), 'the site root page').toBe(true);
         expect(fs.existsSync(path.join(outDir, 'seesong', 'index.html')), 'the app page').toBe(true);
-        // The root page is light: it loads no module of the app, only the shared tokens.
+        expect(fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
+    });
+
+    test('the start menu is light: none of the app\'s code, and under 30 KB of script in all', () => {
         const root = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-        expect(root).not.toMatch(/<script[^>]*type="module"/);
-        expect(root).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
+        // Every script the root page runs: its inline scripts, the module it loads, and what that module preloads.
+        const inline = [...root.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => Buffer.byteLength(m[1]));
+        const files = [...root.matchAll(/<(?:script[^>]*\bsrc|link[^>]*rel="modulepreload"[^>]*\bhref)="([^"]+)"/g)].map((m) => m[1]);
+        expect(files.length, 'the start menu loads its own script').toBeGreaterThan(0);
+        for (const file of files) {
+            expect(file, 'the app\'s code on the start menu').not.toMatch(/seesong|pdf|jspdf|jszip|html2canvas|purify|index\.es/i);
+        }
+        const bytes = [...inline, ...files.map((f) => fs.statSync(path.join(outDir, f)).size)].reduce((a, b) => a + b, 0);
+        expect(bytes, 'bytes of script on the start menu').toBeLessThan(30_000);
+        // And the app page is the heavy one, so the check above means something.
+        const appBytes = filesUnder(path.join(outDir, 'assets')).filter((f) => /seesong-[\w-]+\.js$/.test(f)).reduce((n, f) => n + fs.statSync(f).size, 0);
+        expect(appBytes, 'the app\'s own script').toBeGreaterThan(100_000);
     });
 
     test('contains no test hook and no src/testing module', () => {
@@ -100,9 +113,10 @@ test.describe('production build @build', () => {
         await page.goto(`${ORIGIN}/?x=1#where`);
         await page.waitForURL(`${ORIGIN}${APP_PATH}?x=1#where`, { timeout: 5_000 });
         await expect(page.locator('#upload-view')).toBeVisible();
-        // /?menu is the one address that stays on the root page.
+        // /?menu is the one address that stays on the root page, and shows the start menu.
         await page.goto(`${ORIGIN}/?menu`);
-        await expect(page.getByRole('heading', { name: 'See Song' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Rhythm', exact: true })).toBeVisible();
         expect(errors).toEqual([]);
         expect(external).toEqual([]);
         await context.close();

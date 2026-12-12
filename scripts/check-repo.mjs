@@ -17,10 +17,13 @@
 //    and Notation use the same layers without See Song's page.
 // 5. No test loads the site's root address (/) by hand: the root page redirects
 //    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
+// 6. Every picture, sound and font under src/ and docs/ has a provenance record
+//    (src/art/PROVENANCE.json), and each record is current (scripts/lib/provenance.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
+import { awaitingOwner, provenanceProblems, RECORDS } from './lib/provenance.mjs';
 import { rootLoadProblems } from './lib/root-load-check.mjs';
 
 const failures = [];
@@ -51,7 +54,12 @@ if (insideRepo) {
 // non-ASCII character, and the quoted name would match no file.
 const sources = insideRepo
     ? git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean)
-    : ['index.tsx', ...fs.readdirSync('src', { recursive: true }).map((f) => `src/${f}`)];
+    : [
+        'index.tsx',
+        ...fs.readdirSync('.').filter((f) => fs.statSync(f).isFile()),
+        ...['src', 'docs', 'seesong', 'public'].filter((d) => fs.existsSync(d))
+            .flatMap((d) => fs.readdirSync(d, { recursive: true }).map((f) => `${d}/${String(f).replace(/\\/g, '/')}`)),
+    ];
 const unsafe = [];
 for (const file of sources) {
     if (!/\.(?:[cm]?[jt]sx?)$/.test(file) || file.endsWith('.d.mts') || !fs.existsSync(file)) continue;
@@ -82,6 +90,26 @@ if (unsafe.length) {
     const loads = rootLoadProblems(sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f, 'utf8'));
     if (loads.length) {
         failures.push('A test loads the site root page by hand. It redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
+    }
+}
+
+// Provenance: where every picture, sound and font came from.
+{
+    if (!fs.existsSync(RECORDS)) {
+        failures.push(`${RECORDS} is missing: it records where every picture, sound and font came from.`);
+    } else {
+        let records;
+        try {
+            records = JSON.parse(fs.readFileSync(RECORDS, 'utf8'));
+        } catch (e) {
+            failures.push(`${RECORDS} is not valid JSON: ${e.message}`);
+        }
+        if (records) {
+            const wrong = provenanceProblems(records, sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
+            if (wrong.length) failures.push('Pictures, sounds and fonts need a current provenance record (docs/delivery-plan.md, process rule 4):\n  ' + wrong.join('\n  '));
+            const waiting = awaitingOwner(records);
+            if (waiting.length) console.log(`Provenance: ${waiting.length} of ${records.files.length} records wait for the owner to state a licence (not a failure).`);
+        }
     }
 }
 

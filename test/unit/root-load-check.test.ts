@@ -86,8 +86,8 @@ describe('rootLoadProblems: which files are looked at', () => {
     });
 
     it('lets the specs that are about the root page load it', () => {
-        expect(ABOUT_THE_ROOT_PAGE).toEqual(new Set(['test/e2e/site-root.spec.ts', 'test/e2e/build.spec.ts']));
-        expect(problems.some((p) => p.startsWith('test/e2e/site-root.spec.ts') || p.startsWith('test/e2e/build.spec.ts'))).toBe(false);
+        expect(ABOUT_THE_ROOT_PAGE).toEqual(new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts']));
+        expect(problems.some((p) => /^test\/e2e\/(?:site-root|hub|build)\.spec\.ts/.test(p))).toBe(false);
     });
 
     it('leaves unit tests and scripts alone', () => {

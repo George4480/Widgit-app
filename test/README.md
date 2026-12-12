@@ -40,7 +40,8 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   the redirect, and `npm run lint` fails a `goto`, `request.get` or `openApp` call
   that does. The routing is tested in `site-root.spec.ts` (`@routes`; its redirect
   cases are `@smoke`, so the Firefox and WebKit job runs them) and, for the
-  production build, in `build.spec.ts`; those two specs are exempt from the check. The scripts that run older builds
+  production build, in `build.spec.ts`; those two specs and `hub.spec.ts` (the start
+  menu is the root page) are exempt from the check. The scripts that run older builds
   (`npm run compat-check`, `npm run bench`) open each build where it serves its app,
   `/` for a build from before the move: `SEESONG_APP_PATH`, set from the build's
   output.
@@ -383,6 +384,20 @@ message is not a use, and a key, a type member or a parameter named `window` is
 not either (`ok ? window : x` is). The one thing it cannot see is a name built at
 run time, as with the `getDocument` check.
 
+## Provenance
+
+Every picture, sound, video and font under `src/`, `docs/`, `public/` and `seesong/`, or
+at the repository's root, has a record in `src/art/PROVENANCE.json` (not test fixtures
+and goldens, nor the examples): its creator, the day it was added, how it was made, its
+licence, whether it is someone else's work, what it was derived from, and its
+SHA-256. `npm run lint` runs `scripts/lib/provenance.mjs` and fails a covered file
+with no record, a record with no file, a file changed since it was recorded
+(change the record in the same commit), a malformed or misspelt record, and
+someone else's work with no source, no attribution or "owner to state" as its
+licence. "owner to state" is the licence of the owner's own artwork, and of
+artwork made for them, until they say which licence it is under; lint prints how
+many records wait for that, as a note. Unit tests: `test/unit/provenance.test.ts`.
+
 ## Exports
 
 `test/e2e/export.spec.ts` makes each video through its own button and reads the
@@ -660,6 +675,36 @@ Recorded as they are, not treated as defects:
 - `sourceFiles` (the names the files had) is only a hint: the files are identified
   by content (`assets`), a project opened from a file keeps the names it lists, and
   the canonical comparison leaves them out.
+
+## The start menu
+
+`test/e2e/hub.spec.ts` (`@hub`) tests the site's root page at `/?menu`
+(`docs/design/start-menu`): four cards in a row from 1000 px, two by two from 701 to
+999 px, four rows below that. Besides the behaviour (links, keyboard, the whole card
+as the target, each card's own picture, a hover, themes (a card's focus outline and an
+area's page in every look), forced colours, reduced motion, text enlarged to 300% at
+320 px with the page scrolling under a wheel to its last card and back to its heading,
+the three areas' pages, the right view from the first paint with every script refused
+(names in any case and with escapes), and no pictures downloaded for a visitor who is
+being sent on to the app), it loads the reference
+page, `docs/design/start-menu/index.html`, served from the repository at the same
+origin together with its pictures, and the start menu at 1280 × 720, 768 × 1024 and
+390 × 800. Every key box must match to within 0.5 px, every picture must have loaded,
+and the pixels must agree to a mean error of 0.7 per colour channel or less and at
+most 1.5% of pixels more than 16 levels out. The first run measured 0.28 and 0.55% on
+a computer, 0.34 and 0.69% on a tablet and 0.35 and 0.72% on a phone; the See Song
+picture is cut from the logo master by CSS in the reference and is its own file in the
+page, and the text is drawn twice, so the pixels are not identical. Which picture is in
+which card is a test of its own: the bytes each card loads must be the file it is meant
+to show. To change the design, change the reference page (and its mock-up) first. The
+order of the cards (Rhythm, Notation, Pitch, See Song, the owner's) is written out in the
+test (`CARDS`), apart from the page, so a reorder fails until it is meant; the cases that
+go over the three areas pick them by their link, not by a position, so where the app
+stands in the order does not matter to them. Five of its cases are `@smoke`, so the
+Firefox and WebKit job runs them.
+`test/unit/hub-views.test.ts` tests which view an address asks for.
+`build.spec.ts` holds the root page to under 30 KB of script and none of the app's
+chunks.
 
 ## Module harness
 
