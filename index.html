@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- The redirect is first, so a visitor is on their way before anything is drawn. Until the start menu
+         opens to visitors (docs/delivery-plan.md, slice F), the site's address opens the app, keeping the
+         query and the hash: /?x=1#y arrives at /seesong/?x=1#y. The address /?menu stays here and shows the
+         start menu page (docs/design/start-menu), which is being built. The relative address makes it work
+         from / and from /index.html alike; replace() leaves no entry in the history for Back to bounce off. -->
+    <script>
+        (function () {
+            if (/[?&]menu(?:[=&]|$)/.test(location.search)) document.documentElement.classList.add('show-menu');
+            else location.replace('seesong/' + location.search + location.hash);
+        })();
+    </script>
+    <meta name="business-profile-verification" content="H0igKztBtbxpUsO3f1LsTsI0WHeQ0bq7xH-sKBMulUU">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- What a search result or a link preview of the site's address shows: it is still the app's, until the
+         start menu opens. A link preview does not run a script, so these must be here, not set by one. -->
+    <title>See Song — symbol karaoke maker</title>
+    <meta name="description" content="See Song turns symbol songboards into audio-synced karaoke videos. Everything runs in your browser — your files never leave your device.">
+    <meta name="theme-color" content="#4f46e5">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="See Song">
+    <meta property="og:title" content="See Song — symbol karaoke maker">
+    <meta property="og:description" content="Turn symbol songboards into audio-synced karaoke videos, right in your browser.">
+    <meta property="og:url" content="https://www.seesong.co.uk/">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="See Song — symbol karaoke maker">
+    <meta name="twitter:description" content="Turn symbol songboards into audio-synced karaoke videos, right in your browser.">
+    <link rel="icon" type="image/png" sizes="32x32" href="/src/assets/brand/favicon-32.png">
+    <link rel="apple-touch-icon" href="/src/assets/brand/apple-touch-icon.png">
+    <script>
+        /* The stored theme, before first paint (the same script as the app's). */
+        (function () {
+            try {
+                var t = localStorage.getItem('wm-theme');
+                if (t === 'dark') document.documentElement.classList.add('dark-mode');
+                else if (t === 'light') document.documentElement.classList.add('light-mode');
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="/src/ui/tokens.css">
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            font-family: var(--font-ui);
+            background: var(--bg);
+            color: var(--text);
+        }
+        main { display: none; padding: 24px; text-align: center; }
+        .show-menu main { display: block; }
+        a { color: var(--primary-text); }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>See Song</h1>
+        <p>The start menu is being built. <a href="seesong/">Open See Song</a></p>
+    </main>
+    <noscript><p><a href="seesong/">Open See Song</a></p></noscript>
+</body>
+</html>

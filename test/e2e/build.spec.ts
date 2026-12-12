@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Browser } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,6 +33,15 @@ test.describe('production build @build', () => {
     });
     test.afterAll(() => fs.rmSync(outDir, { recursive: true, force: true }));
 
+    test('has both pages, the site root and the app', () => {
+        expect(fs.existsSync(path.join(outDir, 'index.html')), 'the site root page').toBe(true);
+        expect(fs.existsSync(path.join(outDir, 'seesong', 'index.html')), 'the app page').toBe(true);
+        // The root page is light: it loads no module of the app, only the shared tokens.
+        const root = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+        expect(root).not.toMatch(/<script[^>]*type="module"/);
+        expect(root).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
+    });
+
     test('contains no test hook and no src/testing module', () => {
         const files = filesUnder(outDir);
         expect(files.length).toBeGreaterThan(0);
@@ -45,8 +54,8 @@ test.describe('production build @build', () => {
         expect(files.some((f) => /hooks-[\w-]+\.js$/.test(f))).toBe(false);
     });
 
-    test('starts, without the test hook', async ({ browser }) => {
-        // A plain context: the app is served from disk under its own origin.
+    /** A plain context that serves the build from disk under its own origin, and refuses every other origin. */
+    async function servedContext(browser: Browser) {
         const context = await browser.newContext();
         const external: string[] = [];
         await context.route('**/*', async (route) => {
@@ -62,6 +71,11 @@ test.describe('production build @build', () => {
                 contentType: TYPES[path.extname(file)] || 'application/octet-stream',
             });
         });
+        return { context, external };
+    }
+
+    test('starts, without the test hook', async ({ browser }) => {
+        const { context, external } = await servedContext(browser);
         const page = await context.newPage();
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(String(e)));
@@ -73,6 +87,22 @@ test.describe('production build @build', () => {
         await expect(page.locator('#global-help-panel')).toBeVisible();
         expect(await page.evaluate(() => typeof (window as any).__seesong)).toBe('object');
         expect(await page.evaluate(() => typeof (window as any).__seesongTest)).toBe('undefined');
+        expect(errors).toEqual([]);
+        expect(external).toEqual([]);
+        await context.close();
+    });
+
+    test('the site root sends visitors on to the app, keeping the query and the hash', async ({ browser }) => {
+        const { context, external } = await servedContext(browser);
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        await page.goto(`${ORIGIN}/?x=1#where`);
+        await page.waitForURL(`${ORIGIN}${APP_PATH}?x=1#where`, { timeout: 5_000 });
+        await expect(page.locator('#upload-view')).toBeVisible();
+        // /?menu is the one address that stays on the root page.
+        await page.goto(`${ORIGIN}/?menu`);
+        await expect(page.getByRole('heading', { name: 'See Song' })).toBeVisible();
         expect(errors).toEqual([]);
         expect(external).toEqual([]);
         await context.close();
