@@ -1,7 +1,7 @@
 // Row 18: the logo. The eyes-and-quavers mark over "SeeSong" is the picture at the top
 // of the app: in the middle of the app bar's one row on a desktop, with the five steps
 // on its left and the tools on its right, and on a row of its own above everything on a
-// tablet or a phone. It is also the browser's tab and touch icon (index.html's head).
+// tablet or a phone. It is also the browser's tab and touch icon (seesong/index.html's head).
 // The master picture is docs/brand/seesong-logo.png; the app shows two copies of it at
 // app size, one for the light bar and one for the dark and high-contrast bars, whose
 // "SeeSong" is in the app's own text colours. The artwork is the owner's own: ".co.uk"

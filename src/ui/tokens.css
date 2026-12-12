@@ -1,0 +1,155 @@
+/* Design tokens shared by every page: the See Song app (seesong/index.html) and the start menu.
+
+   Only custom properties on :root and the Andika font faces live here, so a page that links this file
+   gets the same colours, shadows, radii and type as the app and carries none of its layout. The dark
+   values appear twice on purpose: once for a system that prefers dark when no theme is stored
+   (:root:not(.light-mode)), once for the Dark button's choice (:root.dark-mode). A page applies a stored
+   theme before first paint by putting dark-mode or light-mode on <html> (see the script in <head>).
+
+   The font files are in src/assets/fonts (SIL Open Font Licence, with the licence beside them). */
+
+:root {
+    /* The app looks like what it makes. The ground is the pale blue of the
+       videos (#f0f8ff); the tile is a soft lavender (#c7c3ff) with an offset
+       shadow, like a card on a songboard; the ring that marks the word being
+       sung is the same indigo. Lettering is Andika, a rounded humanist face
+       built for early readers. */
+    --bg: #f0f8ff;
+    --bg-accent: #f0f8ff;
+    --surface: #ffffff;
+    --surface-2: #f6f5ff;
+    --surface-3: #e7e5ff;
+    --tile: #c7c3ff;
+    --tile-hover: #b8b3ff;
+    --tile-soft: #e3e1ff;
+    --tile-edge: #9d97ef;
+    --border: #d9d6ff;
+    --border-strong: #aaa5f0;
+    --text: #1b1740;
+    --text-muted: #4a4784;
+    --text-faint: #6a679e;
+
+    /* Brand & semantic */
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-edge: #2f2a9c;
+    --primary-soft: #e7e5ff;
+    --primary-text: #3730a3;
+    --on-primary: #ffffff;
+    --btn-primary: #4f46e5;
+    --btn-primary-hover: #4338ca;
+
+    --success: #00785a;
+    --on-success: #ffffff;
+    --success-edge: #00533e;
+    --success-soft: #d5f1e8;
+    --warn: #f4dc3c;
+    --warn-hover: #ecd22a;
+    --warn-edge: #a89412;
+    --danger: #a3170f;
+    --danger-soft: #fde3e0;
+
+    /* Elevation & shape: soft offset shadows like the tiles' */
+    --shadow-sm: 2px 3px 8px rgba(40, 36, 110, 0.14);
+    --shadow: 4px 6px 16px rgba(40, 36, 110, 0.16);
+    --shadow-lg: 6px 10px 28px rgba(40, 36, 110, 0.26);
+    --radius-lg: 24px;
+    --radius: 18px;
+    --radius-sm: 12px;
+    --ring: rgba(79, 70, 229, 0.45);
+
+    --font-ui: 'Andika', 'Atkinson Hyperlegible', 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not(.light-mode) {
+        --bg: #15132f;
+        --bg-accent: #15132f;
+        --surface: #1f1c47;
+        --surface-2: #28245a;
+        --surface-3: #332e6b;
+        --tile: #3d3883;
+        --tile-hover: #4a449c;
+        --tile-soft: #2f2b66;
+        --tile-edge: #6a63c8;
+        --border: #38337a;
+        --border-strong: #5a54b3;
+        --text: #efeeff;
+        --text-muted: #bdb9ef;
+        --text-faint: #928ecb;
+        --primary: #9a94ff;
+        --primary-hover: #aca7ff;
+        --primary-edge: #5c55c4;
+        --primary-soft: #2d2970;
+        --primary-text: #d4d1ff;
+        --on-primary: #14122e;
+        --btn-primary: #9a94ff;
+        --btn-primary-hover: #aca7ff;
+        --success: #4fd6a9;
+        --on-success: #06241b;
+        --success-edge: #1c8b6a;
+        --success-soft: #123a30;
+        --warn: #f4dc3c;
+        --warn-hover: #f8e466;
+        --warn-edge: #a89412;
+        --danger: #ff9a92;
+        --danger-soft: #4a1d1b;
+        --shadow-sm: 2px 3px 8px rgba(0, 0, 0, 0.4);
+        --shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+        --shadow-lg: 6px 10px 28px rgba(0, 0, 0, 0.6);
+        --ring: rgba(154, 148, 255, 0.5);
+    }
+}
+
+:root.dark-mode {
+    --bg: #15132f;
+    --bg-accent: #15132f;
+    --surface: #1f1c47;
+    --surface-2: #28245a;
+    --surface-3: #332e6b;
+    --tile: #3d3883;
+    --tile-hover: #4a449c;
+    --tile-soft: #2f2b66;
+    --tile-edge: #6a63c8;
+    --border: #38337a;
+    --border-strong: #5a54b3;
+    --text: #efeeff;
+    --text-muted: #bdb9ef;
+    --text-faint: #928ecb;
+    --primary: #9a94ff;
+    --primary-hover: #aca7ff;
+    --primary-edge: #5c55c4;
+    --primary-soft: #2d2970;
+    --primary-text: #d4d1ff;
+    --on-primary: #14122e;
+    --btn-primary: #9a94ff;
+    --btn-primary-hover: #aca7ff;
+    --success: #4fd6a9;
+    --on-success: #06241b;
+    --success-edge: #1c8b6a;
+    --success-soft: #123a30;
+    --warn: #f4dc3c;
+    --warn-hover: #f8e466;
+    --warn-edge: #a89412;
+    --danger: #ff9a92;
+    --danger-soft: #4a1d1b;
+    --shadow-sm: 2px 3px 8px rgba(0, 0, 0, 0.4);
+    --shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 6px 10px 28px rgba(0, 0, 0, 0.6);
+    --ring: rgba(154, 148, 255, 0.5);
+}
+
+@font-face {
+    font-family: 'Andika';
+    src: url('../assets/fonts/andika-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Andika';
+    src: url('../assets/fonts/andika-latin-700-normal.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}

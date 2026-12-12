@@ -8,17 +8,20 @@
 // 2. Every pdf.js getDocument call passes isEvalSupported: false
 //    (scripts/lib/pdf-eval-check.mjs), in app code, tests and scripts alike,
 //    including files not yet committed.
-// 3. Every pictogram the app names (href="#pi-NAME" in index.html, pi('NAME') in
-//    the code) is drawn in the SVG sprite at the top of index.html. A missing
+// 3. Every pictogram the app names (href="#pi-NAME" in seesong/index.html, pi('NAME') in
+//    the code) is drawn in the SVG sprite at the top of seesong/index.html. A missing
 //    one would show as an empty button, with no error anywhere.
 // 4. The shared layers stay shared (scripts/lib/layers.mjs): src/project/ and
 //    src/assets/ name no browser global, src/runtime/ no document or window,
-//    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm and
-//    Notation use the same layers without See Song's page.
+//    and none of them imports index.tsx, src/ui/ or src/testing/. Rhythm, Pitch
+//    and Notation use the same layers without See Song's page.
+// 5. No test loads the site's root address (/) by hand: the root page redirects
+//    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
+import { rootLoadProblems } from './lib/root-load-check.mjs';
 
 const failures = [];
 
@@ -74,13 +77,21 @@ if (unsafe.length) {
     }
 }
 
+// Root loads: a test loads the app by openApp or APP_PATH, never the root page by hand.
+{
+    const loads = rootLoadProblems(sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f, 'utf8'));
+    if (loads.length) {
+        failures.push('A test loads the site root page by hand. It redirects to the app, so the load races the redirect; call openApp, or load APP_PATH (test/e2e/support/app.ts):\n  ' + loads.join('\n  '));
+    }
+}
+
 // Pictograms: every name used is a <symbol id="pi-NAME"> in the sprite.
 {
-    const html = fs.readFileSync('index.html', 'utf8');
+    const html = fs.readFileSync('seesong/index.html', 'utf8');
     const drawn = new Set([...html.matchAll(/<symbol\b[^>]*\bid="pi-([a-z0-9-]+)"/g)].map((m) => m[1]));
     const used = new Map(); // name -> first place it is used
     const note = (name, where) => { if (!used.has(name)) used.set(name, where); };
-    for (const m of html.matchAll(/href="#pi-([a-z0-9-]+)"/g)) note(m[1], 'index.html');
+    for (const m of html.matchAll(/href="#pi-([a-z0-9-]+)"/g)) note(m[1], 'seesong/index.html');
     for (const file of sources) {
         if (!/\.tsx?$/.test(file) || file.endsWith('.d.ts') || file.startsWith('test/') || !fs.existsSync(file)) continue;
         const text = fs.readFileSync(file, 'utf8');
@@ -93,10 +104,10 @@ if (unsafe.length) {
     }
     const missing = [...used].filter(([name]) => !drawn.has(name));
     if (missing.length) {
-        failures.push('Pictograms used but not drawn in the sprite at the top of index.html:\n  ' +
+        failures.push('Pictograms used but not drawn in the sprite at the top of seesong/index.html:\n  ' +
             missing.map(([name, where]) => `pi-${name} (used in ${where})`).join('\n  '));
     }
-    if (!drawn.size) failures.push('index.html has no pictogram sprite (<symbol id="pi-…">).');
+    if (!drawn.size) failures.push('seesong/index.html has no pictogram sprite (<symbol id="pi-…">).');
 }
 
 if (failures.length) {

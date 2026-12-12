@@ -4,6 +4,89 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The app is at /seesong/ (start menu, step 1)
+
+The website is going to open to a start menu with four equal choices: See Song,
+Rhythm, Pitch and Notation (`docs/design/start-menu`). This is the groundwork. A
+teacher sees nothing new: the site's address still opens the app. It changes no
+project format, no stored setting, no drawing and no export, and the golden
+frames are untouched.
+
+### Intentional changes
+
+- **The app has its own address, `/seesong/`.** The page is the old `index.html`,
+  moved to `seesong/index.html` (the commit that moves it shows a rename: 5 lines
+  differ). Its four relative image links (the tab and touch icons and the two logo
+  pictures) are now root-absolute, and its `og:url` is its own address. The README
+  and the four-note warm-up guide link to `/seesong/`, which keeps working after
+  the start menu opens.
+- **`/` is a small page that sends visitors on to the app**, keeping the query and
+  the hash (`/?x=1#y` arrives at `/seesong/?x=1#y`) and leaving no entry in the
+  history, so Back goes where the visitor came from. The target is the absolute
+  `/seesong/`, so a host that answers every address with the root page (the usual
+  single-page-app setting) cannot send a visitor round in circles. The address
+  `/?menu`, with `menu` as a query parameter however it is written, stays on that
+  page and shows a line saying the start menu is being built; opening the menu to
+  every visitor (taking the `?menu` condition away) is a later, separate decision.
+- **The root page keeps what a search result or a link preview of the site's
+  address reads**, because it is what that address returns and a preview runs no
+  script: the ownership tag, the title, and every description, `theme-color`,
+  Open Graph and Twitter tag the app page carries, word for word (a test compares
+  them all). Its viewport stays zoomable; the app's disables zoom. With no script
+  it says what See Song is, in the sentence the description uses, and links to the
+  app. What it no longer returns to something that runs no script is the app's
+  own markup.
+- **Page views are counted at `/seesong/`**, not `/`; the root page runs no
+  analytics script. **Where a visitor came from is lost while `/` redirects by
+  script:** the app sees the site's own root page as the referrer (measured: a visit
+  from another site arrives with `document.referrer` set to the root page's address,
+  query included), so traffic-source figures show this site rather than the search
+  or link that sent the visitor. The count of page views is unaffected. A redirect
+  made by the host (an HTTP redirect) keeps the real referrer; that is a setting of
+  the host, cannot be tested from here, and is left as a choice for the owner. The
+  loss ends when the start menu opens, because the menu is then the entry page.
+- **The colour, shape and type tokens and the two Andika font faces are in
+  `src/ui/tokens.css`**, linked by both pages, so the start menu will look like the
+  app. The app looks the same: 40 pictures (Upload, Define, Order, Sync and Result;
+  light, dark by the button, dark by the system setting and high contrast; at
+  1280 × 720 and 390 × 800) taken before and after the move differ in no pixel, and
+  all 109 token declarations are the same in the same order. One moved comment is
+  reworded so the shared file names no third-party product.
+- **The dev and preview servers answer an unknown address with 404** (Vite's
+  `appType: 'mpa'`) instead of with the first page. `/seesong` without its slash
+  is one such address on those servers.
+- **The build has two pages**, the site root and the app, and a test-mode build the
+  module harness page as well.
+
+### New tests and checks
+
+- `@routes` (`site-root.spec.ts`), ten cases: `/` and `/index.html` open the app;
+  the query and the hash are kept; `/seesong/` stays; `menu` is the one query
+  parameter that keeps a visitor on the root page (`?menu`, `?menu=1`, `?a=1&menu`
+  stay; `?menumania=1`, `?nomenu`, `?x=menu`, `?a=b?menu` and `?MENU` go on); a host
+  that answers every address with the root page cannot make the redirect loop;
+  Back leaves for where the visitor came from; with no script the page says what
+  See Song is and links to the app; the root page carries the ownership tag and
+  every tag the app page carries for a search result or a link preview. The
+  redirect and Back cases are also tagged `@smoke`, so the non-blocking Firefox
+  and WebKit job runs them (WebKit is Safari's engine; an iPhone itself is still
+  a manual check).
+- `build.spec.ts` checks the production build has both pages, that the root page
+  loads no module of the app, and that the root redirects in it.
+- `npm run lint` fails a browser test that loads the root page by hand: a
+  `page.goto`, `request.get` or `openApp` call with the address `/`, `/?…`, `/#…` or
+  `/index.html…` (also after an interpolation such as `${ORIGIN}`, and over several
+  lines; calls named in comments are ignored), because the redirect would race it.
+  The two specs about the root page are exempt. `scripts/lib/root-load-check.mjs`,
+  with unit tests for the scan and for which files it covers.
+
+### Tests whose expectations changed
+
+None. `openApp`'s default path and the five tests that load the app directly
+(`smoke`, three in `environment`, and the production-build start) now use
+`APP_PATH`. The scripts that serve older builds side by side (`compat-check`,
+`bench`, `compare-frames`) open a build from before the move at `/`.
+
 ## Unreleased — Result settings: each group is a drawer
 
 The style panel in the Result view was one drawer holding nine groups of
@@ -370,7 +453,7 @@ app looks or exports changes, and the golden frames are untouched.
   with its own step, and Finish keeps every timing unless it asks first.
 - **Layering is checked.** `npm run lint` fails if `src/project/` or `src/assets/`
   names a browser global, if `src/runtime/` names `document` or `window`, or if
-  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm and
+  any of them imports `index.tsx`, `src/ui/` or `src/testing/`. Rhythm, Pitch and
   Notation will use the same project and asset code without running See Song's
   page.
 - **Test hook `getIds()`** reports the ids of tiles, steps and flat entries and

@@ -81,7 +81,7 @@ export default defineConfig({
         // A test-mode build (it carries the test hook), served the way a static
         // host would serve it. Localhost is a secure context, which WebCodecs needs.
         command: `npm run build:test && npx vite preview --outDir dist-test --port ${PORT} --strictPort --host localhost`,
-        url: BASE_URL,
+        url: `${BASE_URL}/seesong/`,
         // SEESONG_E2E_REUSE=1 uses a test-mode preview already serving PORT, so
         // several runs can share one build; otherwise each run builds its own.
         reuseExistingServer: process.env.SEESONG_E2E_REUSE === '1',

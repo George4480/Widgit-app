@@ -1,0 +1,119 @@
+<!doctype html>
+<!--
+  Start menu: reference page.
+
+  This is the page the mock-up (start-menu-mock.png) was made from, and it can be
+  opened at any window size: four equal choices in a row on a computer, two by two on
+  a tablet, four rows on a phone. It is static HTML and CSS with no script, and it is
+  a reference, not the page the website serves. The real page (src/hub/ and the
+  site's index.html) is built from it, takes its colours and fonts from
+  src/ui/tokens.css instead of the copies below, and must match it, except for the
+  focus ring (see README.md): the reference comparison in test/e2e/hub.spec.ts
+  (step 2) compares the two at 1280 x 720, 768 x 1024 and 390 x 800.
+
+  The pictures under Rhythm, Pitch and Notation were supplied by the owner (src/hub/icons/,
+  cut from the files in docs/brand/start-menu-pictures/ by docs/brand/make-hub-icons.py),
+  and so are their lines; the See Song line is still a placeholder. In this page the See
+  Song picture is the logo's mark, cut from the logo master (docs/brand/seesong-logo.png)
+  by the .mark box below, so this page holds no second copy of that artwork (the real page
+  uses a file cut from the same master).
+
+  Open it from a checkout, or with `npm run dev` at /docs/design/start-menu/.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start menu (reference)</title>
+<style>
+  @font-face { font-family:'Andika'; src:url('../../../src/assets/fonts/andika-latin-400-normal.woff2') format('woff2'); font-weight:400; font-style:normal; }
+  @font-face { font-family:'Andika'; src:url('../../../src/assets/fonts/andika-latin-700-normal.woff2') format('woff2'); font-weight:700; font-style:normal; }
+  :root {
+    --bg:#f0f8ff; --surface:#fff; --tile:#c7c3ff; --tile-hover:#b8b3ff; --tile-edge:#9d97ef;
+    --border:#d9d6ff; --text:#1b1740; --text-muted:#4a4784; --primary:#4f46e5;
+    --shadow:4px 6px 16px rgba(40,36,110,.16); --shadow-lg:6px 10px 28px rgba(40,36,110,.26);
+    --radius-lg:24px; --ring:rgba(79,70,229,.45);
+    --font-ui:'Andika','Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html { height:100%; }
+  /* min-height, not height: when the choices are taller than the window the page grows and scrolls, instead of
+     the centring pushing the top of the heading out of reach. */
+  body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font-family:var(--font-ui);
+         display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
+  /* The body fills the window and centres <main>, which holds the heading and the cards, so the cards sit under the heading. */
+  main { width:100%; display:flex; flex-direction:column; align-items:center; }
+  h1 { font-size:clamp(1.5rem, 3.2vw, 2.25rem); margin:0 0 clamp(20px,4vh,40px); text-align:center; text-wrap:balance; }
+  .menu { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:clamp(20px,3vw,40px);
+          width:min(1120px, 100%); list-style:none; margin:0; padding:0; }
+  .door { display:flex; flex-direction:column; align-items:center; text-align:center; color:inherit; text-decoration:none; }
+  .tile { width:100%; aspect-ratio:1/1; background:var(--tile); border:3px solid var(--tile-edge);
+          border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:7%; display:grid; place-items:center; }
+  .tile img { width:100%; height:100%; display:block; }
+  /* The logo master is 1056 x 1360 px and its mark is the 974 px square at (41, 40). This box shows just that square:
+     the picture is drawn 1056/974 times as wide as the box and pulled up and left by the mark's own margins. */
+  .mark { position:relative; width:100%; aspect-ratio:1/1; overflow:hidden; }
+  .mark img { position:absolute; left:-4.209%; top:-4.107%; width:108.419%; height:auto; display:block; }
+  .door:hover .tile { background:var(--tile-hover); box-shadow:var(--shadow-lg); }
+  .door:focus-visible { outline:none; }
+  .door:focus-visible .tile { box-shadow:0 0 0 4px var(--ring), var(--shadow); }
+  .menu > li { min-width:0; }
+  .word { font-weight:700; font-size:clamp(1.4rem, 2.6vw, 2rem); margin-top:16px; line-height:1.1; overflow-wrap:anywhere; }
+  .desc { color:var(--text-muted); font-size:clamp(.95rem, 1.5vw, 1.1rem); margin-top:6px; line-height:1.35; max-width:18em; text-wrap:balance; overflow-wrap:anywhere; }
+
+  /* A tablet standing up, or a narrow window: two by two. */
+  @media (max-width: 999px) {
+    .menu { grid-template-columns:repeat(2, minmax(0,1fr)); width:min(560px, 100%); }
+  }
+
+  @media (max-width: 700px) {
+    body { justify-content:center; padding:28px 20px; }
+    h1 { margin-bottom:26px; }
+    .menu { grid-template-columns:minmax(0,1fr); gap:22px; }
+    /* A row; with enlarged text the words drop beneath the picture instead of pushing the page sideways. */
+    .door { flex-direction:row; flex-wrap:wrap; text-align:left; align-items:center; gap:12px 18px; }
+    .tile { width:128px; flex:none; border-width:2px; padding:9px; }
+    .word { margin-top:0; font-size:1.55rem; }
+    .desc { font-size:1rem; margin-top:4px; }
+    .txt { flex:1 1 7rem; min-width:0; }
+  }
+</style>
+</head>
+<body>
+  <main>
+  <h1>What would you like to do?</h1>
+  <!-- The order is the owner's ("Rhythm, notation pitch seesong", read literally): Rhythm, Notation, Pitch, See Song. See README.md. -->
+  <ul class="menu">
+    <li>
+      <!-- One link per choice: the whole card is the target. Its name is the word and its description the line. -->
+      <a class="door" href="#rhythm" aria-labelledby="w-rhythm" aria-describedby="d-rhythm">
+        <div class="tile"><img src="../../../src/hub/icons/rhythm.png" alt="" width="560" height="560"></div>
+        <div class="txt"><div class="word" id="w-rhythm">Rhythm</div>
+        <div class="desc" id="d-rhythm">Say, clap and read rhythm patterns</div></div>
+      </a>
+    </li>
+    <li>
+      <a class="door" href="#notation" aria-labelledby="w-notation" aria-describedby="d-notation">
+        <div class="tile"><img src="../../../src/hub/icons/notation.png" alt="" width="560" height="560"></div>
+        <div class="txt"><div class="word" id="w-notation">Notation</div>
+        <div class="desc" id="d-notation">Reading music on the staff</div></div>
+      </a>
+    </li>
+    <li>
+      <a class="door" href="#pitch" aria-labelledby="w-pitch" aria-describedby="d-pitch">
+        <div class="tile"><img src="../../../src/hub/icons/pitch.png" alt="" width="560" height="560"></div>
+        <div class="txt"><div class="word" id="w-pitch">Pitch</div>
+        <div class="desc" id="d-pitch">Solfege, letter names and singing</div></div>
+      </a>
+    </li>
+    <li>
+      <a class="door" href="#see-song" aria-labelledby="w-see-song" aria-describedby="d-see-song">
+        <div class="tile"><div class="mark"><img src="../../brand/seesong-logo.png" alt=""></div></div>
+        <div class="txt"><div class="word" id="w-see-song">See Song</div>
+        <div class="desc" id="d-see-song">Turn symbol songboards into karaoke videos</div></div>
+      </a>
+    </li>
+  </ul>
+  </main>
+</body>
+</html>

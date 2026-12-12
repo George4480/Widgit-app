@@ -253,9 +253,22 @@ export function removeWorktree(dir) {
 }
 
 /**
+ * Where a build's app page is: /seesong/ for a build that has one, and / for an
+ * older build, whose app was the site's root page. (The root page of a newer
+ * build only sends visitors on to /seesong/, so it says nothing about which
+ * build it is.)
+ */
+export function appPathOf(dist) {
+    return fs.existsSync(path.join(dist, 'seesong', 'index.html')) ? '/seesong/' : '/';
+}
+
+/** The app path of each build served here, by its address: runPlaywright passes it on to the specs. */
+const appPaths = new Map();
+
+/**
  * Serve a build with vite preview on a port; resolves once that server answers
- * with this build's index.html. Refuses a port that something already answers
- * on (another run's server, or one left behind), which would otherwise be
+ * with this build's app page (its appPath). Refuses a port that something already
+ * answers on (another run's server, or one left behind), which would otherwise be
  * measured in place of this build.
  */
 export async function serve(dist, port) {
@@ -263,7 +276,8 @@ export async function serve(dist, port) {
     if (await fetch(url).then(() => true, () => false)) {
         throw new Error(`Something is already answering on ${url}. Stop it, then run this again.`);
     }
-    const index = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+    const appPath = appPathOf(dist);
+    const index = fs.readFileSync(path.join(dist, appPath.slice(1), 'index.html'), 'utf8');
     const child = spawn(process.execPath, [VITE, 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', 'localhost'], {
         cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'],
     });
@@ -276,8 +290,11 @@ export async function serve(dist, port) {
     for (let i = 0; i < 120 && !stopSignal; i++) {
         if (child.exitCode !== null) break;
         try {
-            const res = await fetch(url);
-            if (res.ok && (await res.text()) === index && child.exitCode === null) return { url, stop };
+            const res = await fetch(url + appPath);
+            if (res.ok && (await res.text()) === index && child.exitCode === null) {
+                appPaths.set(url, appPath);
+                return { url, stop, appPath };
+            }
         } catch { /* not up yet */ }
         await new Promise((r) => setTimeout(r, 500));
     }
@@ -286,10 +303,16 @@ export async function serve(dist, port) {
     throw new Error(`vite preview did not start serving ${dist} on port ${port}.`);
 }
 
-/** Run Playwright with the benchmark config against an already served build. */
+/**
+ * Run Playwright with the benchmark config against an already served build. The
+ * specs open the app at the path that build serves it at (SEESONG_APP_PATH,
+ * read by openApp), taken from serve(), so a build from before the app moved to
+ * /seesong/ is opened at / and a newer one at /seesong/.
+ */
 export function runPlaywright(files, env) {
+    const appPath = appPaths.get(env.SEESONG_BENCH_URL);
     return run('Playwright', process.execPath, [PLAYWRIGHT, 'test', '--config', 'playwright.bench.config.ts', '--trace', 'off', ...files], {
-        cwd: ROOT, env: { ...process.env, ...env },
+        cwd: ROOT, env: { ...process.env, ...(appPath ? { SEESONG_APP_PATH: appPath } : {}), ...env },
     });
 }
 

@@ -33,7 +33,17 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   response.
 - **Build.** The browser tests run against a test-mode build (`npm run build:test`,
   written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
-  Localhost is a secure context, which WebCodecs needs.
+  Localhost is a secure context, which WebCodecs needs. The app is at `/seesong/`
+  (`APP_PATH` in `test/e2e/support/app.ts`, which `openApp` opens by default), and
+  `/` is the site's root page, which sends visitors on to the app. A test never
+  loads the root page by hand (`/`, `/?…`, `/#…` or `/index.html…`): it would race
+  the redirect, and `npm run lint` fails a `goto`, `request.get` or `openApp` call
+  that does. The routing is tested in `site-root.spec.ts` (`@routes`; its redirect
+  cases are `@smoke`, so the Firefox and WebKit job runs them) and, for the
+  production build, in `build.spec.ts`; those two specs are exempt from the check. The scripts that run older builds
+  (`npm run compat-check`, `npm run bench`) open each build where it serves its app,
+  `/` for a build from before the move: `SEESONG_APP_PATH`, set from the build's
+  output.
 - **Traces** are off. To debug a failure, run that test again with `--trace on`.
 - **Sharing a server.** Each run builds and serves its own test-mode build. To run
   several suites at once against one build, start
@@ -353,7 +363,7 @@ Every golden frame is identical before and after the fix
 ## Layers
 
 The project model and loader (`src/project/`), the asset store (`src/assets/`)
-and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm and
+and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm, Pitch and
 Notation areas call the same interfaces as See Song, without loading See Song's
 page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
