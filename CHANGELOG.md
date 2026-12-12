@@ -4,6 +4,96 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Rhythm: the first three sets (slice D)
+
+The Rhythm page of the start menu lists three sets, and each opens in the See Song player
+ready to play, restyle and export: a Full video (the beat and the claps) and a Backing
+video (the beat alone, for the class to clap over). **They are reachable at `/?menu#rhythm`
+and `/seesong/?set=<id>` only, so nothing changes for a teacher until the owner opens the
+menu.** A set is made in memory and loaded through the same loader as a saved file. It
+changes no project format, no stored setting, no drawing and no export.
+
+### Intentional changes
+
+- **Three Rhythm sets**, drawn with the owner's fruit characters, the early years (EYFS)
+  version of the rhythm syllables: *Meet the fruits* (Beet, Cherry, Pineapple and Avocado,
+  one to four sounds a beat, twice through, 70 beats a minute), *Beet, Cherry and Shh*
+  (four-beat patterns that end on a beat of silence, 80) and *All four fruits* (patterns
+  that mix them, 70). Each runs 10 to 17 seconds with a four-beat count-in. They are data
+  (`src/teach/catalogue.ts`): the sets, their words and their tempos are easy to change.
+- **The Rhythm page** replaces "The first sets are being made": a labelled list of three
+  links, each named by its set and described by its line and its length, and a sentence on
+  Full and Backing videos. Pitch and Notation keep their note. The page is plain HTML with
+  no script, so the menu stays under 30 KB of script.
+- **`/seesong/?set=<id>`** opens a set on the Result view in about 0.6 s. While the pictures
+  are fetched and the set is made, the loading view shows ("Opening ..."), so nothing else
+  can be started meanwhile. `?set` is taken out of the address once the set has opened, so
+  Start over and a copied address do not bring it back (other parameters and the hash stay);
+  a set that does not open keeps `?set`, so reloading the page tries again, and says so. An
+  unknown name, or pictures that cannot be fetched, are said on the Upload view and change
+  nothing; a set the loader refuses puts the open project, its files and the Upload view
+  back as they were. A project the person starts while the set is being made wins, and the
+  set stays silent. There is **no new control in the app**: the browser's Back returns to
+  the Rhythm page.
+- **A message that a project could not be opened stays on screen only until one opens**:
+  the message box (`#error-box`) is cleared when a project opens, and it is announced as an
+  alert (`role="alert"`), which it was not.
+- **The app's entry script grows by 892 bytes (374 gzipped).** Everything else a set needs
+  (the opener, 11.7 KB, and the five card pictures) is a separate file fetched only for
+  `?set`. The sets' tracks exist only in memory: a project saved from a set reopens without
+  its song, like any project without its audio; the package in A+ is the real answer.
+- **One WAV writer.** The fixture generator's own writer is replaced by `src/audio/wav.mjs`,
+  which the app also uses; all 33 generated files (the 14 WAV songs among them) keep their
+  SHA-256 (compared before and after), and the generator's own hash includes the writer.
+- **Pictures that ship carry only their picture.** `npm run lint` now fails a PNG or JPEG
+  with EXIF, XMP, content credentials, a comment or a colour profile, a thumbnail in its
+  header, a segment hidden between the scans of a progressive picture, or bytes after its
+  end. The owner's supplied originals (`docs/brand/start-menu-pictures/`,
+  `docs/brand/rhythm-cards/`) are kept exactly as supplied so their credentials still
+  verify, but they are not exempt: they may carry only what the supplied files carry (a JFIF
+  header, EXIF limited to the generator's name, the size, an image id and a plain thumbnail
+  of the picture, and the credentials), and a location, a camera or its owner, a date, a
+  comment, XMP, an e-mail address or a picture hidden in the credentials fails. The check
+  covers every picture under `src/`, `docs/`, `public/` and `seesong/` and at the root.
+  Every picture already in the repository passed.
+- **The owner's five rhythm cards** (Beet, Cherry, Pineapple, Avocado, Shh) are in
+  `docs/brand/rhythm-cards/` as supplied, with 1024 px copies for the app made by
+  `docs/brand/make-card-art.py`. Their provenance records say what each file's credentials
+  say and that the licence is the owner's to state. **The credit for the rhythm syllables is
+  the owner's wording and is not yet written. The owner chose on 2026-12-12 to merge the
+  sets ahead of it: the page stays reachable only at `/?menu#rhythm`, and the menu is not to
+  be opened to the public without the credit.**
+
+### New tests and checks
+
+- `test/unit/audio.test.ts` (35), `rhythm.test.ts` (23), `teach-compile.test.ts` (24),
+  `teach-catalogue.test.ts` (10), `open-set.test.ts` (16), `rhythm-library.test.ts` (4),
+  `media-metadata.test.ts` (39): the writer and sounds, what a rhythm is and where everything
+  falls (a sound within a sample of k/n of a beat at 60 to 100 beats a minute; one event ends
+  exactly where the next begins), the compiler (the project opens through the loader with
+  nothing repaired; Full minus Backing is the claps, at lag 0, no clipping; the same bytes
+  every run; another tempo changes timings and audio only, other cards change pictures only),
+  the sets, the opener and its door, the Rhythm page against the catalogue, and the picture
+  check.
+- `test/e2e/rhythm.spec.ts` (25, `@rhythm`; the first set's opening is `@smoke`): each set
+  opens and is the project it was made as (its ids compared with what the page itself works
+  out from the files it holds); the failure paths, the loading view, a project started
+  meanwhile winning, and a failed set keeping `?set`; Full and Backing exports of
+  all three sets (audio at +1 ms against its own track, correlation 0.98; the decoded audio
+  recorded in `test/expected/pcm.json`); the biggest card is drawn square in all six
+  presentation modes, with a control that the same measure does see a stretched card; the
+  Rhythm page by name and description, keyboard, contrast at rest and hovered in light, dark
+  and high contrast, 44 px targets and 320 px.
+- `build.spec.ts` checks that none of the set code is in the app's entry, the app's page or
+  the menu, and that the five cards are files of their own.
+
+### Tests whose expectations changed
+
+- `test/e2e/hub.spec.ts`: Rhythm's page lists three sets and no "being made" note (Pitch and
+  Notation keep theirs); the theme test reads Rhythm's introduction instead of the note; the
+  links on each area's page are 4, 1 and 1.
+- `scripts/lib/root-load-check.mjs` lets the Rhythm spec load the menu page it tests.
+
 ## Unreleased — The start menu (start menu, step 2)
 
 The page the website will open to: "What would you like to do?" and four equal

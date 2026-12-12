@@ -19,9 +19,15 @@
 //    to the app, so such a load races the redirect (scripts/lib/root-load-check.mjs).
 // 6. Every picture, sound and font under src/ and docs/ has a provenance record
 //    (src/art/PROVENANCE.json), and each record is current (scripts/lib/provenance.mjs).
+// 7. A PNG or JPEG that ships carries only its picture: no EXIF, XMP, credentials, comment,
+//    profile or thumbnail, and nothing hidden between its scans or after its end. The pictures
+//    the owner supplied are kept as supplied, for their credentials, and carry only what the
+//    supplied files carry: no location, camera, owner, date, comment or hidden picture
+//    (scripts/lib/media-metadata.mjs).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
+import { mediaMetadataProblems } from './lib/media-metadata.mjs';
 import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
 import { awaitingOwner, provenanceProblems, RECORDS } from './lib/provenance.mjs';
 import { rootLoadProblems } from './lib/root-load-check.mjs';
@@ -111,6 +117,12 @@ if (unsafe.length) {
             if (waiting.length) console.log(`Provenance: ${waiting.length} of ${records.files.length} records wait for the owner to state a licence (not a failure).`);
         }
     }
+}
+
+// Pictures that ship carry only their picture; the owner's supplied originals, kept as supplied, only what the supplied files carry.
+{
+    const wrong = mediaMetadataProblems(sources.filter((f) => fs.existsSync(f)), (f) => fs.readFileSync(f));
+    if (wrong.length) failures.push('Pictures that ship carry only their picture (process rule 4):\n  ' + wrong.join('\n  '));
 }
 
 // Pictograms: every name used is a <symbol id="pi-NAME"> in the sprite.

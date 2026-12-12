@@ -152,6 +152,106 @@
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
+    },
+    {
+      "path": "docs/brand/rhythm-cards/beet.jpg",
+      "sha256": "cc5d95d2ae5995c08c426d71180457362fe4e6f45060359bdf007ea95eea52c7",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Beet (a beetroot with a face) under a crotchet, with the syllable ta, in a white frame on a lavender plate, titled Beet",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllable on this card (ta) belongs to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
+    },
+    {
+      "path": "docs/brand/rhythm-cards/cherry.jpg",
+      "sha256": "d57f82284088ebc7bdcf5dff0d59a0700d513c09a20b9049a955518392327648",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Cherry (two cherries with faces) under a pair of beamed quavers, with the syllables ta di, in a white frame on a lavender plate, titled Cher-ry",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta di) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
+    },
+    {
+      "path": "docs/brand/rhythm-cards/pineapple.jpg",
+      "sha256": "d70b7325faf080af8e4d2fec9288d02c2f35e87e74934d05f77bd4bd1f269672",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Pineapple (three pineapples with faces on a vine) under a triplet of beamed notes marked 3, with the syllables ta ki da, in a white frame on a lavender plate, titled Pine-ap-ple",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta ki da) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
+    },
+    {
+      "path": "docs/brand/rhythm-cards/avocado.jpg",
+      "sha256": "137af38f6045e8b4dae5cacc572de26daeb32dc730cc4cd71d75cb7328b1ebc3",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Avocado (four avocados with faces on a vine) under four beamed semiquavers, with the syllables ta ka di mi, in a white frame on a lavender plate, titled A-vo-ca-do",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta ka di mi) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
+    },
+    {
+      "path": "docs/brand/rhythm-cards/shh.jpg",
+      "sha256": "4403eb3f9ff375025024912b2a4bf45f07835bc989f58b05f7f369fc667550d5",
+      "creator": "Google Generative AI, as the file's own signed content credentials (C2PA) state (\"Created by Google Generative AI\"; digital source type: trained algorithmic media); supplied by the repository owner; who prompted it, and with what, is not recorded in the file and is for the owner to state",
+      "date": "2026-12-12",
+      "method": "a 2048 px square card supplied by the owner and added unchanged: a grey bell with a face and a finger to its lips, a rest on top of it, and the word Shh, in a white frame on a lavender plate: the card for a beat of silence",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. This card is for a beat of silence and carries no syllable, but the syllables on the other four cards (ta, ta di, ta ki da, ta ka di mi) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
+    },
+    {
+      "path": "src/teach/cards/beet.jpg",
+      "sha256": "47bc983dceecb2a3148f3cbaa48efe069302e94d30d76c9e9f1b2f99a0f5fadb",
+      "creator": "derived from the supplied card by docs/brand/make-card-art.py",
+      "date": "2026-12-12",
+      "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/rhythm-cards/beet.jpg"
+    },
+    {
+      "path": "src/teach/cards/cherry.jpg",
+      "sha256": "b31b4c6f277914479d5e5fd9e3c1071e349379fd95646d9784c45b392e19c7a5",
+      "creator": "derived from the supplied card by docs/brand/make-card-art.py",
+      "date": "2026-12-12",
+      "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/rhythm-cards/cherry.jpg"
+    },
+    {
+      "path": "src/teach/cards/pineapple.jpg",
+      "sha256": "01f186df3dc5145e837b5fb2c538f4252420530852ba42cd9dd828804d89ad4a",
+      "creator": "derived from the supplied card by docs/brand/make-card-art.py",
+      "date": "2026-12-12",
+      "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/rhythm-cards/pineapple.jpg"
+    },
+    {
+      "path": "src/teach/cards/avocado.jpg",
+      "sha256": "42487dbc39781a3b0d191fd8ab81d0907f564f94f3a9541fd2ec64b528a19d7e",
+      "creator": "derived from the supplied card by docs/brand/make-card-art.py",
+      "date": "2026-12-12",
+      "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/rhythm-cards/avocado.jpg"
+    },
+    {
+      "path": "src/teach/cards/shh.jpg",
+      "sha256": "8e7263e1f4c3c34932587da432a2a524cfc94959176fe803bd36709c0f60792d",
+      "creator": "derived from the supplied card by docs/brand/make-card-art.py",
+      "date": "2026-12-12",
+      "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "derivedFrom": "docs/brand/rhythm-cards/shh.jpg"
     }
   ]
 }

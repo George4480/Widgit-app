@@ -18,8 +18,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { encodeWav } from '../../src/audio/wav.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
+// The one WAV writer, shared with the app. Part of what the output depends on, so a change to it regenerates.
+const WAV_WRITER = fileURLToPath(new URL('../../src/audio/wav.mjs', import.meta.url));
 const HERE = path.dirname(SELF);
 export const OUT_DIR = path.join(HERE, 'out');
 const GENERATOR_VERSION = 1;
@@ -690,26 +693,9 @@ function voiceAt(song, t) {
 /** Render `seconds` of mono 16-bit PCM from f(t) at `rate`, as a WAV file. */
 function writeWav(seconds, rate, f) {
     const frames = Math.round(seconds * rate);
-    const data = Buffer.alloc(frames * 2);
-    for (let i = 0; i < frames; i++) {
-        const s = Math.max(-1, Math.min(1, f(i / rate)));
-        data.writeInt16LE(Math.round(s * 32767), i * 2);
-    }
-    const head = Buffer.alloc(44);
-    head.write('RIFF', 0, 'latin1');
-    head.writeUInt32LE(36 + data.length, 4);
-    head.write('WAVE', 8, 'latin1');
-    head.write('fmt ', 12, 'latin1');
-    head.writeUInt32LE(16, 16);
-    head.writeUInt16LE(1, 20);              // PCM
-    head.writeUInt16LE(1, 22);              // mono
-    head.writeUInt32LE(rate, 24);
-    head.writeUInt32LE(rate * 2, 28);       // bytes per second
-    head.writeUInt16LE(2, 32);              // bytes per frame
-    head.writeUInt16LE(16, 34);
-    head.write('data', 36, 'latin1');
-    head.writeUInt32LE(data.length, 40);
-    return Buffer.concat([head, data]);
+    const levels = new Float64Array(frames);
+    for (let i = 0; i < frames; i++) levels[i] = f(i / rate);
+    return Buffer.from(encodeWav(levels, rate));
 }
 
 const DRIFT_PPM = 300;
@@ -739,7 +725,7 @@ function audioFiles() {
 // ---------------------------------------------------------------- generate
 
 function sourceHash() {
-    return sha256(Buffer.concat([Buffer.from(String(GENERATOR_VERSION)), fs.readFileSync(SELF)]));
+    return sha256(Buffer.concat([Buffer.from(String(GENERATOR_VERSION)), fs.readFileSync(SELF), fs.readFileSync(WAV_WRITER)]));
 }
 
 export function isFresh(outDir = OUT_DIR) {

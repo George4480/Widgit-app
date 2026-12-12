@@ -11,6 +11,10 @@ describe('layering check', () => {
     it('knows which files belong to a layer', () => {
         expect(layerOf('src/project/load.ts')).toBe('pure');
         expect(layerOf('src/assets/store.ts')).toBe('pure');
+        expect(layerOf('src/audio/synth.ts')).toBe('pure');
+        expect(layerOf('src/music/rhythm.ts')).toBe('pure');
+        expect(layerOf('src/teach/compile.ts')).toBe('pure');
+        expect(layerOf('src/workspace/open-set.ts')).toBeNull();   // the page-facing opener is not pure
         expect(layerOf('src/runtime/pdf.ts')).toBe('runtime');
         expect(layerOf('src/render.ts')).toBeNull();
         expect(layerOf('index.tsx')).toBeNull();
