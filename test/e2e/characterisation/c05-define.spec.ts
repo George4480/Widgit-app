@@ -7,10 +7,11 @@
 // known-defects/project-undo-settings.spec.ts.
 
 import { test, expect } from '../support/test';
-import { hook, undoInfo } from '../support/app';
+import { hook, saveProject, undoInfo } from '../support/app';
+import { contrastRatio, parseColour } from '../support/colour';
 import {
     acceptDialog, canvasPosition, clickCanvas, clickTile, defineReady, defineTileColours, deleteButton, dragCanvas,
-    fixtureFile, meanDifference, openOrder, pagePerClientPx, startBoard, startKaraoke, tileCentre,
+    fixtureFile, makePng, meanDifference, openOrder, pagePerClientPx, shownPage, startBoard, startKaraoke, tileCentre,
 } from './upload-define-helpers';
 
 type Page = import('@playwright/test').Page;
@@ -367,7 +368,8 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-2.png'));
         await expect.poll(async () => (await tiles(page)).length).toBe(17);
         const [pg] = await hook(page, 'getPages');
-        expect(pg.tiles[16]).toEqual({ x: 69, y: 1535, width: 246, height: 319, direction: '', custom: true });
+        // custom-2.png is square, so it is fitted inside the 246 x 319 slot, centred in it, instead of stretched to it.
+        expect(pg.tiles[16]).toEqual({ x: 69, y: 1535 + (319 - 246) / 2, width: 246, height: 246, direction: '', custom: true });
         expect([pg.width, pg.height]).toEqual([1190, 1888]);
         expect(await selected(page)).toEqual([16]);
         const s = (await hook(page, 'getUi')).defineScale;
@@ -423,5 +425,207 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         expect(await selected(page)).toEqual([]);
         expect(meanDifference(await defineTileColours(page, 0), await defineTileColours(page, 1))).toBeLessThan(10);
         // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
+    });
+});
+
+// "Keep picture shape": a round toggle over the middle of the one selected tile that carries a picture of its own.
+// On (the default), dragging the corner handle keeps the picture's shape; off, the box is resized freely.
+test.describe('@C05 Define view: keep picture shape', () => {
+    const picture = (name: string, w: number, h: number) => ({
+        name, mimeType: 'image/png',
+        buffer: makePng(w, h, (x, y) => [Math.floor((x * 255) / w), Math.floor((y * 255) / h), 90]),
+    });
+    const WIDE = () => picture('wide.png', 300, 100);   // three times as wide as tall
+    const TALL = () => picture('tall.png', 100, 300);
+    const toggle = (page: Page) => page.locator('#btn-keep-shape');
+    const keeps = async (page: Page, tile: number, pageIndex = 0) => (await hook(page, 'getKeepShape'))[pageIndex][tile];
+    const undo = (page: Page) => page.locator('#btn-global-undo');
+    const redo = (page: Page) => page.locator('#btn-global-redo');
+    const shape = (t: { width: number; height: number }) => t.width / t.height;
+
+    /** Add a picture as a new tile (nothing selected, so the upload adds one); returns its index. */
+    async function addPicture(page: Page, file: ReturnType<typeof picture>): Promise<number> {
+        await clickCanvas(page, EMPTY);
+        const n = (await tiles(page)).length;
+        await page.locator('#input-upload-symbol').setInputFiles(file);
+        await expect.poll(async () => (await tiles(page)).length).toBe(n + 1);
+        await page.waitForFunction(() => (document.getElementById('input-upload-symbol') as HTMLInputElement).value === '');
+        await expect(toggle(page)).toBeVisible();
+        return n;
+    }
+    /** Drag the selected tile's corner handle by a page-pixel offset. */
+    async function dragCorner(page: Page, tile: number, dx: number, dy: number) {
+        const t = (await tiles(page))[tile];
+        const from = { x: t.x + t.width, y: t.y + t.height };
+        await dragCanvas(page, from, { x: from.x + dx, y: from.y + dy });
+    }
+
+    test('the toggle is there for one selected tile that carries its own picture, and for nothing else', async ({ page }) => {
+        await startKaraoke(page);
+        await expect(toggle(page)).toBeHidden();                      // nothing selected
+        await clickTile(page, 1);
+        await expect(toggle(page)).toBeHidden();                      // a tile cut from the board has no picture of its own
+        const added = await addPicture(page, WIDE());
+        await expect(toggle(page)).toBeVisible();
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(toggle(page)).toHaveAccessibleName('Keep picture shape');
+        await clickTile(page, 1, ['Shift']);
+        expect(await selected(page)).toEqual([1, added]);
+        await expect(toggle(page)).toBeHidden();                      // two selected
+        await clickCanvas(page, EMPTY);
+        await expect(toggle(page)).toBeHidden();                      // none selected again
+        await clickTile(page, added);
+        await expect(toggle(page)).toBeVisible();
+    });
+
+    test('adding a picture fits its own shape inside the grid slot, instead of stretching it to the slot', async ({ page }) => {
+        await startKaraoke(page);
+        // The next slot on this board is 246 x 319 px.
+        const wide = await addPicture(page, WIDE());
+        let t = (await tiles(page))[wide];
+        expect(shape(t)).toBeCloseTo(3, 1);
+        expect(t.width).toBeLessThanOrEqual(246.01);
+        expect(t.height).toBeLessThanOrEqual(319.01);
+        expect(t.width).toBeCloseTo(246, 1);                          // as large as the slot allows
+        const tall = await addPicture(page, TALL());
+        t = (await tiles(page))[tall];
+        expect(shape(t)).toBeCloseTo(1 / 3, 2);
+        expect(t.height).toBeCloseTo(319, 1);
+        expect(t.width).toBeLessThanOrEqual(246.01);
+    });
+
+    test('on, dragging the handle keeps the picture\'s shape (within 1%, never under 10 px); off, width and height change on their own', async ({ page }) => {
+        await startKaraoke(page);
+        const idx = await addPicture(page, WIDE());
+        const moves: [number, number][] = [[40, 5], [-30, 70], [12, -9], [-60, -4], [8, 30]];
+        for (const [dx, dy] of moves) {
+            await dragCorner(page, idx, dx, dy);
+            const t = (await tiles(page))[idx];
+            expect(Math.abs(shape(t) / 3 - 1), `after ${dx},${dy}: ${t.width} x ${t.height}`).toBeLessThan(0.01);
+            expect(Math.min(t.width, t.height)).toBeGreaterThanOrEqual(10);
+        }
+        // Off: the same kind of drag changes the two sides independently.
+        await toggle(page).click();
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
+        expect(await keeps(page, idx)).toBe(false);
+        const before = (await tiles(page))[idx];
+        await dragCorner(page, idx, 30, 0);
+        const after = (await tiles(page))[idx];
+        expect(after.width).toBeGreaterThan(before.width + 10);
+        expect(after.height).toBeCloseTo(before.height, 3);
+    });
+
+    test('pressing it neither moves nor deselects the tile, and Undo and Redo bring back the box and the toggle', async ({ page }) => {
+        await startKaraoke(page);
+        const idx = await addPicture(page, WIDE());
+        const start = (await tiles(page))[idx];
+        await toggle(page).click();                                   // off
+        expect(await keeps(page, idx)).toBe(false);
+        expect((await tiles(page))[idx]).toEqual(start);              // nothing moved
+        expect(await selected(page)).toEqual([idx]);                  // still selected
+        await expect(undo(page)).toBeEnabled();
+        await undo(page).click();                                     // one Undo takes the press back
+        await expect.poll(async () => keeps(page, idx)).toBe(true);
+        expect((await tiles(page))[idx]).toEqual(start);
+        await redo(page).click();
+        await expect.poll(async () => keeps(page, idx)).toBe(false);
+        // Free resize, then on again: the picture's shape is put back inside the box it has been given.
+        await dragCorner(page, idx, 0, 60);
+        const free = (await tiles(page))[idx];
+        expect(shape(free)).toBeLessThan(2.9);
+        await toggle(page).click();
+        expect(await keeps(page, idx)).toBe(true);
+        const fitted = (await tiles(page))[idx];
+        expect(shape(fitted)).toBeCloseTo(3, 1);
+        expect(fitted.width).toBeLessThanOrEqual(free.width + 0.01);
+        expect(fitted.height).toBeLessThanOrEqual(free.height + 0.01);
+        expect(await selected(page)).toEqual([idx]);
+        await undo(page).click();                                     // back to the box before the press, with it off
+        await expect.poll(async () => (await tiles(page))[idx]).toEqual(free);
+        expect(await keeps(page, idx)).toBe(false);
+        await redo(page).click();
+        await expect.poll(async () => (await tiles(page))[idx]).toEqual(fitted);
+        expect(await keeps(page, idx)).toBe(true);
+    });
+
+    test('keyboard: Tab reaches it, Space and Enter toggle it, and aria-pressed follows', async ({ page }) => {
+        await startKaraoke(page);
+        const idx = await addPicture(page, WIDE());
+        await page.locator('#btn-prev-page').focus();
+        let reached = false;
+        for (let i = 0; i < 60 && !reached; i++) {
+            await page.keyboard.press('Tab');
+            reached = await page.evaluate(() => document.activeElement?.id === 'btn-keep-shape');
+        }
+        expect(reached, 'Tab reaches the toggle').toBe(true);
+        await page.keyboard.press('Space');
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
+        expect(await keeps(page, idx)).toBe(false);
+        await page.keyboard.press('Enter');
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
+        expect(await keeps(page, idx)).toBe(true);
+        expect(await selected(page)).toEqual([idx]);
+    });
+
+    test('replacing a tile\'s picture keeps its box; the toggle starts on, so the first resize gives the box the picture\'s shape', async ({ page }) => {
+        await startKaraoke(page);
+        const before = (await tiles(page))[2];
+        await clickTile(page, 2);
+        await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-1.png'));   // 240 x 240
+        await expect.poll(async () => (await tiles(page))[2].custom).toBe(true);
+        const replaced = (await tiles(page))[2];
+        expect([replaced.x, replaced.y, replaced.width, replaced.height]).toEqual([before.x, before.y, before.width, before.height]);
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
+        await dragCorner(page, 2, 6, 0);
+        expect(shape((await tiles(page))[2])).toBeCloseTo(1, 1);
+    });
+
+    test('the button stays over the middle of the tile when the board is zoomed and panned, and on a phone', async ({ page }) => {
+        const centreGap = async (idx: number) => {
+            const t = (await tiles(page))[idx];
+            const pg = await shownPage(page);
+            const box = (await page.locator('#define-canvas').boundingBox())!;
+            const want = { x: box.x + ((t.x + t.width / 2) * box.width) / pg.width, y: box.y + ((t.y + t.height / 2) * box.height) / pg.height };
+            const b = (await toggle(page).boundingBox())!;
+            return Math.hypot(b.x + b.width / 2 - want.x, b.y + b.height / 2 - want.y);
+        };
+        await startKaraoke(page);
+        const idx = await addPicture(page, WIDE());
+        expect(await centreGap(idx)).toBeLessThan(2);
+        await page.locator('#btn-zoom-in').click();
+        await page.locator('#btn-zoom-in').click();
+        await expect.poll(() => centreGap(idx)).toBeLessThan(2);
+        await page.locator('#define-canvas-container').evaluate((c) => { c.scrollTop = 40; c.scrollLeft = 30; });
+        await expect.poll(() => centreGap(idx)).toBeLessThan(2);
+        await page.setViewportSize({ width: 390, height: 800 });
+        await expect.poll(() => centreGap(idx)).toBeLessThan(2);
+        const b = (await toggle(page).boundingBox())!;
+        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+    });
+
+    test('its ring, halo and picture read against its face in light, dark and high contrast', async ({ page }) => {
+        await startKaraoke(page);
+        await addPicture(page, WIDE());
+        const colours = () => toggle(page).evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return { ring: cs.borderTopColor, face: cs.backgroundColor, halo: cs.boxShadow.match(/rgba?\([^)]*\)/)![0] };
+        });
+        for (const mode of ['light', 'dark', 'high contrast']) {
+            if (mode === 'dark') await page.locator('#btn-toggle-theme').click();
+            if (mode === 'high contrast') await page.locator('#btn-toggle-high-contrast').click();
+            const c = await colours();
+            // The ring is ink on the white halo, and the picture's ink strokes sit on the face: both are well over 3:1.
+            expect(contrastRatio(parseColour(c.ring), parseColour(c.halo)), `${mode}: ring on halo`).toBeGreaterThanOrEqual(3);
+            expect(contrastRatio(parseColour(c.ring), parseColour(c.face)), `${mode}: picture and ring on face`).toBeGreaterThanOrEqual(3);
+        }
+    });
+
+    test('it is not saved: a saved project carries no trace of it', async ({ page }) => {
+        await startKaraoke(page);
+        const idx = await addPicture(page, WIDE());
+        await toggle(page).click();
+        expect(await keeps(page, idx)).toBe(false);
+        const saved = await saveProject(page);
+        expect(saved.buffer.toString('utf8')).not.toMatch(/keepShape|keep-shape/i);
     });
 });

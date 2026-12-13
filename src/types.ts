@@ -11,6 +11,12 @@ export interface SymbolTile {
     y: number;
     width: number;
     height: number;
+    /**
+     * "Keep picture shape" for a tile that carries a picture of its own: while on (the default; absent means on)
+     * the box keeps the picture's shape when it is resized. Runtime only: not saved in the project file, and
+     * carried by undo and redo.
+     */
+    keepShape?: boolean;
     /** Rendered crop of this tile as a data URL. Populated on the flat
      *  AppState.symbols entries; not stored on the per-page source tiles. */
     imageSrc?: string;
