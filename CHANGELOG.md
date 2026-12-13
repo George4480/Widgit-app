@@ -4,6 +4,48 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Keep picture shape (Define view)
+
+A tile that carries a picture of its own (a picture added with "Add your own image as a tile", or one put on a
+tile of the board) now has a round toggle over the middle of it while it is the only tile selected. **On, the
+default, dragging the corner handle keeps the picture's shape; off, the two sides are resized freely, as before.**
+It changes no project format and no export, and the setting is not saved: a reopened project starts with it on.
+
+### Intentional changes
+
+- **The toggle** ("Keep picture shape", a 44 px round button with `aria-pressed`, a locked or free picture for its
+  icon, and its own white face and ring so it reads on any picture and in every theme). It is shown for one
+  selected tile with a picture of its own and for nothing else (not for a tile cut from a board, not for two
+  tiles, not for none), stays over the middle of the tile when the board is zoomed, panned, resized or turned on a
+  phone (just above the tile when the tile is under about 72 screen pixels across), and is reachable by Tab, Space
+  and Enter. Pressing it neither moves nor deselects the tile.
+- **Turning it on** makes the box the picture's shape, as large as fits inside the box it had, centred in it.
+  **Dragging the handle while it is on** scales the box in the picture's shape from its top-left corner, by whichever
+  way the pointer moved further, never under 10 px a side. A picture that was stretched before (a box that is not
+  its shape) takes its own shape at its first resize while the toggle is on.
+- **Adding a picture now keeps its shape.** The new tile used to be stretched to the grid slot's width and height;
+  it is now the picture's shape, as large as fits inside the slot, centred in it. (**Replacing** a tile's picture
+  still keeps the box exactly as it was.) Pressing the toggle takes an undo snapshot, so Undo brings back the box and
+  the setting from before a press. A free resize still takes none (slice B3), so a press first records the box as it
+  then is. Adding a picture still takes none, as before.
+- The pure arithmetic is `src/geometry/keep-shape.ts` (`fitInside`, `resizeKeepingRatio`), a new pure layer.
+
+### New tests and checks
+
+- `test/unit/keep-shape.test.ts` (11): worked cases and seeded property runs (the shape within a tenth of a pixel
+  over 300 drags per shape, never under 10 px, inside the box, centred).
+- `test/e2e/characterisation/c05-define.spec.ts`, nine tests under "keep picture shape": where the toggle is shown;
+  adding a wide and a tall picture to a 246 x 319 slot; five seeded drags on and off; that pressing it moves and
+  deselects nothing and is undone and redone with the box; keyboard; replacing a picture; zoom, pan and a 390 px phone;
+  its ring, halo and face in light, dark and high contrast; and that a saved project carries no trace of it. Six
+  deliberate breaks of the code (resize ignoring the lock, adding without fitting, no snapshot on a press, not
+  following a resize, shown for any selection, no refit when turning on) were each caught.
+
+### Tests whose expectations changed
+
+- `c05-define.spec.ts`, "custom picture ... adds a tile in the next grid slot": the added tile is the square
+  picture's shape inside the 246 x 319 slot (246 x 246, centred in it), not stretched to 246 x 319.
+
 ## Unreleased — Result settings are one drop-down
 
 The drawers (below) left the Result settings all or nothing on a wide window: the
