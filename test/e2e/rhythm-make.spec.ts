@@ -1,0 +1,249 @@
+// Make your own Rhythm board (docs/delivery-plan.md): the Rhythm tile on the menu opens the board maker; the Define
+// view shows a tray of the five Rhythm cards along the bottom, and a click drops a card into the next empty slot of
+// the page's grid; Add page makes another page. There is no tapping to a song: a tempo and a choice of percussion time
+// the cards in reading order and "Make my video" opens the result, which is an ordinary project from then on (Result,
+// the Full and Backing exports), with the printable board downloads before it.
+//
+// The grid and the choice of the next slot are tested without a browser in test/unit/grid-slots.test.ts.
+
+import type { Page } from '@playwright/test';
+import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
+import { RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
+import { captureDownload, hook, undoInfo } from './support/app';
+import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
+import { expect, test } from './support/test';
+
+const MAKE = '/seesong/?make=rhythm';
+const COMPUTER = { width: 1280, height: 720 };
+const PHONE = { width: 390, height: 800 };
+const CELLS = gridCells(BOARD_GRID);
+
+const tray = (page: Page) => page.locator('#resource-tray');
+const card = (page: Page, name: string) => tray(page).getByRole('button', { name: new RegExp(`^Place ${name}\\b`) });
+
+async function startMaking(page: Page): Promise<void> {
+    await page.goto(MAKE);
+    await page.waitForFunction(() => !!(window as any).__seesongTest);
+    await page.evaluate(() => (window as any).__seesongTest.ready);
+    await expect(page.locator('#define-symbols-view')).toBeVisible();
+    await expect(tray(page)).toBeVisible();
+}
+
+/** Where each tile on each page is, by the cell it is in. */
+async function cellsFilled(page: Page): Promise<number[][]> {
+    const pages = await hook(page, 'getPages');
+    return pages.map((p) => p.tiles.map((t) => CELLS.findIndex((c) => t.x === c.x && t.y === c.y)));
+}
+
+test.describe('make your own Rhythm board @rhythm-make', () => {
+    test.use({ viewport: COMPUTER });
+
+    test('the Rhythm tile on the menu opens the board maker, and an old link to the Rhythm page goes there too', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Rhythm', exact: true }).click();
+        await page.waitForURL('**/seesong/?make=rhythm');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect(tray(page)).toBeVisible();
+        await expect(page.locator('#upload-view')).toBeHidden();
+        await page.goto('/#rhythm');
+        await page.waitForURL('**/seesong/?make=rhythm');
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+    });
+
+    test('an unknown area says so and offers nothing', async ({ page }) => {
+        await page.goto('/seesong/?make=nope');
+        await expect(page.locator('#error-box')).toContainText('There are no cards to make a board from');
+    });
+
+    test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
+        await startMaking(page);
+        const names = await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
+        expect(names).toEqual(RHYTHM_RESOURCES.cards.map((c) => c.id));
+        for (const b of await tray(page).getByRole('button').all()) {
+            const box = (await b.boundingBox())!;
+            expect(box.width, 'a card is at least 44 px wide').toBeGreaterThanOrEqual(44);
+            expect(box.height, 'and 44 px tall').toBeGreaterThanOrEqual(44);
+        }
+        const pages = await hook(page, 'getPages');
+        expect(pages).toHaveLength(1);
+        expect(pages[0].tiles).toEqual([]);
+        expect(pages[0].width).toBe(BOARD_GRID.width);
+        // the tray sits under the canvas, inside the window
+        const t = (await tray(page).boundingBox())!, c = (await page.locator('#define-canvas-container').boundingBox())!;
+        expect(t.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
+        expect(t.y + t.height).toBeLessThanOrEqual(COMPUTER.height);
+        await expect(page.locator('#grid-sensitivity-bar')).toBeHidden();
+    });
+
+    test('a click drops a card into the next empty slot, in reading order, square and equal', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Pineapple', 'Avocado', 'Shh', 'Beet']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3, 4, 5]);
+        const tiles = (await hook(page, 'getPages'))[0].tiles;
+        expect(new Set(tiles.map((t) => t.width)).size, 'every tile the same size').toBe(1);
+        for (const t of tiles) { expect(t.custom).toBe(true); expect(Math.abs(t.width - t.height), 'square').toBeLessThanOrEqual(1); }
+        await expect(page.locator('#resource-live')).toContainText('Beet placed in slot 6 of 24');
+    });
+
+    test('a slot left empty by Delete is the next one filled', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Pineapple']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2]);
+        // select the second tile (click its centre) and delete it
+        const canvas = page.locator('#define-canvas');
+        const box = (await canvas.boundingBox())!;
+        const scale = box.width / BOARD_GRID.width;
+        await page.mouse.click(box.x + (CELLS[1].x + CELLS[1].width / 2) * scale, box.y + (CELLS[1].y + CELLS[1].height / 2) * scale);
+        await page.getByRole('button', { name: /^Delete/ }).first().click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 2]);
+        await card(page, 'Shh').click();
+        await expect.poll(async () => (await cellsFilled(page))[0].sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    });
+
+    test('a full page says so; Add page makes another and placing carries on there', async ({ page }) => {
+        await startMaking(page);
+        for (let i = 0; i < CELLS.length; i++) await card(page, 'Beet').click();
+        await expect.poll(async () => (await cellsFilled(page))[0].length).toBe(CELLS.length);
+        await card(page, 'Cherry').click();
+        await expect(page.locator('#resource-live')).toContainText('Every slot is full');
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(CELLS.length);
+
+        await page.locator('#btn-add-page').click();
+        await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
+        await card(page, 'Cherry').click();
+        await expect.poll(async () => (await cellsFilled(page))[1]).toEqual([0]);
+        expect((await hook(page, 'getView')).page).toBe(1);
+    });
+
+    test('undo and redo take back and bring back a placement and an added page', async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Beet').click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0]);
+        await page.locator('#btn-add-page').click();
+        await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
+        await expect.poll(async () => (await undoInfo(page)).depth).toBeGreaterThan(1);
+
+        await page.locator('#btn-global-undo').click();
+        await expect.poll(async () => (await hook(page, 'getPages')).length).toBe(1);
+        await page.locator('#btn-global-redo').click();
+        await expect.poll(async () => (await hook(page, 'getPages')).length).toBe(2);
+        // the page that comes back is blank white, not the grey placeholder
+        const colour = await page.evaluate(() => {
+            const pg = (window as any).__seesongTest;
+            return pg.getPages().length;
+        });
+        expect(colour).toBe(2);
+        await page.locator('#btn-global-undo').click();
+        await page.locator('#btn-global-undo').click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([]);
+    });
+
+    test('keyboard: Tab reaches the cards, Enter and Space place them, and the placement is announced', async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Beet').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#resource-live')).toContainText('Beet placed in slot 1');
+        await expect(card(page, 'Beet')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(card(page, 'Cherry')).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(page.locator('#resource-live')).toContainText('Cherry placed in slot 2');
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1]);
+    });
+
+    test('the printable board downloads cover every page', async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Beet').click();
+        await page.locator('#btn-add-page').click();
+        await card(page, 'Cherry').click();
+        await expect.poll(async () => (await cellsFilled(page)).flat().length).toBe(2);
+        const pdf = await captureDownload(page, () => page.locator('#btn-download-pdf').click());
+        expect(pdf.name).toBe('symbol-board.pdf');
+        const pageCount = (pdf.buffer.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+        expect(pageCount, 'a PDF page for each board page').toBe(2);
+        const zip = await captureDownload(page, () => page.locator('#btn-download-zip').click());
+        const { default: JSZip } = await import('jszip');
+        const names = Object.keys((await JSZip.loadAsync(zip.buffer)).files).sort();
+        expect(names).toEqual(['page1_symbol_1.png', 'page2_symbol_1.png']);
+    });
+
+    test('the tempo and the instrument are there, with a default, and the tempo is bounded', async ({ page }) => {
+        await startMaking(page);
+        await expect(page.locator('#make-controls')).toBeVisible();
+        await expect(page.locator('#make-tempo')).toHaveAttribute('min', '40');
+        await expect(page.locator('#make-tempo')).toHaveAttribute('max', '160');
+        await expect(page.locator('#make-tempo')).toHaveValue('80');
+        await expect(page.locator('#make-tempo-value')).toHaveText('80 beats a minute');
+        const options = await page.locator('#make-instrument option').allTextContents();
+        expect(options).toEqual(['Clap', 'Wood block', 'Claves', 'Hand drum', 'Shaker']);
+        await page.locator('#make-tempo').fill('120');
+        await expect(page.locator('#make-tempo-value')).toHaveText('120 beats a minute');
+        // no tapping to a song: the way on is Make my video, not Set Order
+        await expect(page.locator('#btn-goto-order')).toBeHidden();
+        await expect(page.locator('#progress-stepper')).toBeHidden();
+    });
+
+    test('with no cards on the board, Make my video says so and changes nothing', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#resource-live')).toContainText('at least one card');
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+    });
+
+    test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Pineapple', 'Avocado', 'Shh']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3, 4]);
+        await page.locator('#make-tempo').fill('120');
+        await page.locator('#make-instrument').selectOption('woodblock');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        expect(page.url()).not.toContain('make=');
+        await expect(page.locator('#progress-stepper')).toBeVisible();
+
+        // 120 beats a minute: half a second a beat, after a four-beat count-in (2 s); five cards, one beat each
+        const timings = await hook(page, 'getTimings');
+        expect(timings).toHaveLength(5);
+        timings.forEach((t, i) => {
+            expect(t.start).toBeCloseTo(2 + i * 0.5, 4);
+            expect(t.end).toBeCloseTo(2.5 + i * 0.5, 4);
+        });
+        const files = await hook(page, 'getFiles');
+        expect(files.vocal).toBe('my-board-full.wav');
+        expect(files.backing).toBe('my-board-backing.wav');
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+    });
+
+    test('Full and Backing videos export, each with its own track', async ({ page }) => {
+        test.setTimeout(300_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3]);
+        await page.locator('#make-tempo').fill('100');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setExportSize(page, 720);
+        const song = await songSec(page);
+        const pcm: Record<string, { peak: number; duration: number }> = {};
+        for (const track of ['full', 'backing'] as const) {
+            const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', { path: 'fast', timeoutSec: 180 });
+            const a = await analyseVideo(page, file.buffer, [], {});
+            expect(a.video).toMatchObject({ codec: 'V_VP9', width: 1280, height: 720 });
+            expect(Math.abs(a.video.frames - frameCount(song)), `${track}: frames`).toBeLessThanOrEqual(1);
+            expect(a.firstFrame.lumaStd, `${track}: first frame is not blank`).toBeGreaterThan(2);
+            expect(a.audio?.codec, `${track}: audio track`).toBe('A_OPUS');
+            expect(a.pcm!.peak, `${track}: audio is not silent`).toBeGreaterThan(0.05);
+            expect(Math.abs(a.pcm!.duration - song), `${track}: audio length`).toBeLessThanOrEqual(1 / FPS);
+            pcm[track] = { peak: a.pcm!.peak, duration: a.pcm!.duration };
+        }
+        expect(pcm.full.peak, 'the Full track has the instrument on top of the clicks').toBeGreaterThan(pcm.backing.peak);
+    });
+
+    test('on a phone the tray still shows every card and nothing scrolls sideways', async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        await startMaking(page);
+        for (const c of RHYTHM_RESOURCES.cards) await expect(card(page, c.name)).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+});

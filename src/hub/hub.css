@@ -27,8 +27,8 @@ main { display: none; width: 100%; flex-direction: column; align-items: center; 
 .view[hidden] { display: none; }
 /* A link straight to an area shows that area from the first paint: index.html marks <html> with data-view
    before anything is drawn, and views.ts keeps data-view in step from then on. */
-html[data-view="rhythm"] #view-menu, html[data-view="pitch"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
-html[data-view="rhythm"] #view-rhythm, html[data-view="pitch"] #view-pitch, html[data-view="notation"] #view-notation { display: flex; }
+html[data-view="pitch"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
+html[data-view="pitch"] #view-pitch, html[data-view="notation"] #view-notation { display: flex; }
 
 h1 {
     font-size: clamp(1.5rem, 3.2vw, 2.25rem);
@@ -96,31 +96,6 @@ h1:focus { outline: none; }
 .lead { font-size: clamp(1.1rem, 2vw, 1.35rem); margin: 0 0 8px; text-align: center; max-width: 30em; }
 .note { color: var(--text-muted); margin: 0 0 24px; text-align: center; }
 
-/* The Rhythm page: what a set gives you, then the sets, a card each. One link per set, so the whole card is the
-   target, as on the menu; the title is its name and the line and the length its description. */
-.how { color: var(--text-muted); margin: 0 0 24px; text-align: center; max-width: 34em; line-height: 1.4; }
-.sets { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 16px; width: min(100%, 40rem); }
-.sets > li { min-width: 0; }
-.set {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 44px;
-    padding: 16px 20px;
-    color: var(--text);
-    text-decoration: none;
-    background: var(--tile);
-    border: 3px solid var(--tile-edge);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow);
-    transition: background-color 0.15s ease, box-shadow 0.15s ease;
-}
-.set:hover { background: var(--tile-hover); box-shadow: var(--shadow-lg); }
-.set:focus-visible { outline: 4px solid var(--primary); outline-offset: 6px; }
-.set-title { font-weight: 700; font-size: clamp(1.25rem, 2.4vw, 1.6rem); line-height: 1.15; overflow-wrap: anywhere; }
-.set-about { line-height: 1.35; overflow-wrap: anywhere; }
-/* The card's text is all the page's ink: the muted colour is 4.3:1 on the hovered plate, under the 4.5:1 asked for. */
-.set-meta { font-size: 0.95rem; font-weight: 600; }
 .back {
     display: inline-flex;
     align-items: center;
@@ -139,7 +114,6 @@ h1:focus { outline: none; }
 
 @media (max-width: 700px) {
     body { padding: 28px 20px; }
-    .set { padding: 14px 16px; border-width: 2px; }
     h1 { margin-bottom: 26px; }
     .menu { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     /* A row: the picture, then the words beside it. With enlarged text there is no room for 7rem of words
@@ -153,17 +127,16 @@ h1:focus { outline: none; }
 
 /* Nothing moves when the computer asks for less motion. */
 @media (prefers-reduced-motion: reduce) {
-    .tile, .set { transition: none; }
+    .tile { transition: none; }
 }
 
 /* High contrast, as the app's: a black page, white words and edges, yellow where you are. */
 @media (prefers-contrast: more) {
     body { background: #000; color: #fff; }
-    .desc, .note, .how { color: #fff; }
-    .tile, .set { background: #121212; border-color: #fff; box-shadow: none; }
-    .set { color: #fff; }
-    .door:hover .tile, .set:hover { background: #000; }
-    .door:focus-visible, .set:focus-visible, .back:focus-visible { outline-color: #ffff00; }
+    .desc, .note { color: #fff; }
+    .tile { background: #121212; border-color: #fff; box-shadow: none; }
+    .door:hover .tile { background: #000; }
+    .door:focus-visible, .back:focus-visible { outline-color: #ffff00; }
     .back { color: #ffff00; }
 }
 
@@ -172,6 +145,6 @@ h1:focus { outline: none; }
    every width (2 px on a phone otherwise), and the highlight colour on a hover, which is otherwise invisible.
    The focus outline and the link colour are forced to the system's by the browser without any rule here. */
 @media (forced-colors: active) {
-    .tile, .set { border: 3px solid CanvasText; }
-    .door:hover .tile, .set:hover { border-color: Highlight; }
+    .tile { border: 3px solid CanvasText; }
+    .door:hover .tile { border-color: Highlight; }
 }

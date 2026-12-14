@@ -726,39 +726,12 @@ Firefox and WebKit job runs them.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
 
-## Rhythm sets
+## Rhythm: the board maker
 
-`test/e2e/rhythm.spec.ts` (`@rhythm`) tests what only a page can: the pieces are joined, and a
-person sees and hears the right thing. The music itself is tested without a browser:
-`test/unit/audio.test.ts` (the shared WAV writer gives the bytes the fixture generator's old
-one gave; each sound is silent before its onset, within -1 to 1, dies away, has no jumps;
-every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with
-the path and the reason; a sound lands within a sample of k/n of a beat for one to four
-sounds a beat at 60 to 100 beats a minute; one event ends exactly where the next begins),
-`teach-compile.test.ts` (the project opens through the loader with nothing repaired; Backing is
-the clicks, Full minus Backing is the claps, at lag 0; no clipping; the same bytes every run;
-another tempo changes timings and audio only and other cards change pictures only),
-`teach-catalogue.test.ts`, `open-set.test.ts` (the opener and its door, and that it names no
-file input or page global) and `rhythm-library.test.ts` (the Rhythm page against the
-catalogue).
+The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:
+`test/unit/audio.test.ts` (the shared WAV writer; each sound silent before its onset, within -1 to 1, dies away, has no jumps; every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with the path and the reason; a sound lands within a sample of k/n of a beat; one event ends exactly where the next begins), `instruments.test.ts` (the five percussion voices: bounded, deterministic, each its own pitch or noise, none alike), `compile-board.test.ts` (the reading order of the tiles; each card one beat after a four-beat count-in, the time from the tempo; another tempo changes times only; another instrument changes the Full track and not the Backing track; the project opens through the loader with nothing repaired; the same bytes every run; and what is said for no cards, too many, a bad tempo or an unknown instrument), `grid-slots.test.ts` (the grid and the next empty slot), and `open-made.test.ts` (opening a made project through the page's door, and that it names no file input or page global).
 
-The browser spec opens each set at `/seesong/?set=<id>`: on the Result view within a few
-seconds (about 0.6 s measured; the bound is looser because CI is slower), the right timings,
-files and title, `?set` gone from the address and a reload giving the app as it starts. An
-unknown name and unreachable pictures are said on the Upload view and change nothing, and a
-set the loader refuses (offered through the test hook's `openBuiltInSet`) puts the open
-project, its files and the Upload view back. A set is an ordinary project: Save gives what it
-was made as, load then save changes nothing, and for each set both videos export on the fast
-path with the audio at +1 ms against its own track (the bound on how clear that peak is is
-lower than in `export.spec.ts`: a click is short, so a lag 2 ms off still matches well) and the
-decoded audio matching `test/expected/pcm.json` (recorded once for the three sets with
-`SEESONG_RECORD=1`). The biggest card is measured square in all six presentation modes, by the
-white inside its frame, within 1% or one pixel; a control loads the same set with 3:2 tiles
-and checks the measure sees the stretch. The Rhythm page is tested by name and description,
-keyboard, contrast of every word on a set card at rest and hovered (light, dark and high
-contrast), 44 px targets, no sideways scroll at 320 px and one column on a phone.
-`build.spec.ts` checks that none of the set code is in the app's entry or its page, and that
-the five cards are files of their own.
+`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu (and an old `/#rhythm` link) opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
 ## Module harness
 

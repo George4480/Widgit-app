@@ -4,6 +4,32 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Rhythm opens into a board maker: cards, Add page, a tempo and a choice of percussion
+
+**Intentional change, at the owner's request (2026-12-14): the Rhythm tile on the menu opens the board maker directly; the
+Rhythm page and its three example sets are gone.** (`/#rhythm` and `/?menu#rhythm` still land in the board maker.) The
+sets' own code, listing, tests and recorded audio were removed with them; the Rhythm music code they shared (rhythm
+definitions, the synth, the project compiler) stays, and is what times a board.
+
+- **The board maker** (`/seesong/?make=rhythm`): a blank A4 page with its grid (4 across, 6 down) as dashed guides, and the five
+  Rhythm cards (Beet, Cherry, Pineapple, Avocado, Shh) in a tray along the bottom. A click drops a card into the next empty
+  slot (one emptied by Delete first); a full page says so; **Add page** adds a blank page. Placements and pages are undo
+  steps. Empty slots are guides, not tiles, so only the cards you place are saved.
+- **No tapping: a tempo and an instrument time it.** Each card lasts one beat and fills it with its own syllables (ta; ta di; ta ki
+  da; ta ka di mi; Shh is a rest). You set the tempo (40 to 160 beats a minute, 80 to begin) and choose the percussion for the
+  syllables: **Clap, Wood block, Claves, Hand drum or Shaker**. **Make my video** reads the cards in reading order (page by page,
+  top to bottom, left to right), after a four-beat count-in, and opens the ordinary Result view with the Full track (the clicks and
+  the instrument) and the Backing track (the clicks alone) made in the browser. From there it is an ordinary project: restyle it and
+  export the Full and Backing videos. A picture you add yourself is kept on its page but has no beat, so it is left out of the timing.
+- One production line, a different resource per area: the tray is fed by `src/teach/resource-sets.ts` (Rhythm's five cards,
+  and what each means in time); Pitch's and Notation's cards will plug into the same tray. The board maker's code is a separate
+  file the app fetches only for `?make` (the app's entry grows by about 1 kB).
+- **Intentional change to printable boards:** the PDF and the images ZIP now cover every page (a one-page board downloads as before).
+  The tray and guides belong to the session that started the board; a saved board reopens as an ordinary project.
+- Tests: `rhythm-make.spec.ts` (browser), `compile-board`, `instruments` and `grid-slots` (unit). Removed with the sets:
+  `rhythm.spec.ts`, `teach-catalogue`, `rhythm-library` and the set half of `open-set` (now `open-made`) tests, and the three sets'
+  entries in `test/expected/pcm.json`.
+
 ## Unreleased — The site opens on the start menu
 
 **Intentional change: `https://www.seesong.co.uk/` now shows the start menu** (Rhythm, Notation, Pitch, See Song) instead of

@@ -1,14 +1,14 @@
-// The start menu's pages. The menu and the three areas' pages are four views of one page: the address's
-// hash says which is shown (#rhythm, #pitch, #notation; anything else is the menu), so a link to an area is an
+// The start menu's pages. The menu and the Pitch and Notation pages are three views of one page: the address's
+// hash says which is shown (#pitch, #notation; anything else is the menu). Rhythm has no page: its tile opens the board maker, so a link to an area is an
 // ordinary link, Back and Forward work, and an area's page can be opened directly. No framework: the
 // views are sections of index.html, and this only shows one of them, sets the title and moves the focus.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 
-export type View = 'menu' | 'rhythm' | 'pitch' | 'notation';
+export type View = 'menu' | 'pitch' | 'notation';
 
-// In the menu's order (Rhythm, Notation, Pitch; See Song is the app, not a view of this page).
-const AREAS: readonly View[] = ['rhythm', 'notation', 'pitch'];
+// In the menu's order (Notation, Pitch; Rhythm and See Song are the app, not views of this page).
+const AREAS: readonly View[] = ['notation', 'pitch'];
 
 /** The view an address's hash asks for: an area's name (any case), else the menu. */
 export function viewFor(hash: string): View {
@@ -21,7 +21,6 @@ export function viewFor(hash: string): View {
 /** What the tab says for each view. The menu keeps the site's own title (see the page's <head>). */
 export const TITLES: Record<View, string> = {
     menu: 'See Song — symbol karaoke maker',
-    rhythm: 'Rhythm — See Song',
     pitch: 'Pitch — See Song',
     notation: 'Notation — See Song',
 };
@@ -41,6 +40,8 @@ function show(view: View, moveFocus: boolean): void {
 if (typeof document !== 'undefined' && document.getElementById('view-menu')) {
     // The menu is the site's front door, so its visits are counted as the app's are (a no-op away from Vercel).
     injectVercelAnalytics();
+    // An old link to the Rhythm page goes to the board maker that replaced it.
+    if (location.hash.replace(/^#/, '').toLowerCase() === 'rhythm') location.replace('/seesong/?make=rhythm');
     show(viewFor(location.hash), false);
     window.addEventListener('hashchange', () => show(viewFor(location.hash), true));
 }

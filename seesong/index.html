@@ -1729,6 +1729,26 @@
         .trigger-tile.picked { border-color: var(--primary); }
         .trigger-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
+        /* ---- Make your own board: the tray of cards along the bottom of the Define view, and the Upload view's start panel ---- */
+        .resource-tray { display: flex; flex: none; gap: 10px; align-items: stretch; justify-content: center; flex-wrap: wrap;
+            box-sizing: border-box; min-width: 0; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border);
+            border-radius: var(--radius-sm); }
+        .resource-tray[hidden], #btn-add-page[hidden] { display: none; }
+        .tray-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 76px; min-height: 44px;
+            padding: 6px 8px; font: inherit; font-weight: 700; font-size: 0.85rem; color: var(--pt-ink, #1b1740); background: var(--pt-lav);
+            border: 0; border-radius: var(--radius-sm); box-shadow: var(--pt-shadow); cursor: pointer; }
+        .tray-card:hover { background: var(--pt-lav-h); }
+        .tray-card:active { box-shadow: var(--pt-press); transform: translate(2px, 2px); }
+        .tray-card img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+        .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 20px; box-sizing: border-box; min-width: 0;
+            padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
+        .make-controls[hidden] { display: none; }
+        .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
+        .make-field input[type=range] { width: clamp(120px, 20vw, 220px); }
+        .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
+        .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
+        #btn-make-video { margin-left: auto; min-height: 44px; }
+
         /* ---- Define stage: always-visible grid sensitivity bar ---- */
         .grid-sensitivity-bar {
             display: flex;
@@ -2993,6 +3013,7 @@
             <div class="stage-rail">
                 <button id="btn-prev-page" class="rail-btn" title="Previous page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="rail-lbl">Prev pg</span></button>
                 <button id="btn-next-page" class="rail-btn" title="Next page"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="rail-lbl">Next pg</span></button>
+                <button id="btn-add-page" class="rail-btn" title="Add a blank page" hidden><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span class="rail-lbl">Add page</span></button>
                 <button id="btn-pan-up" class="rail-btn" title="Pan up"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-up"/></svg></span><span class="rail-lbl">Pan up</span></button>
                 <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
                 <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
@@ -3021,6 +3042,20 @@
                          own; placed by positionKeepShapeToggle() in index.tsx. -->
                     <button id="btn-keep-shape" class="keep-shape-btn" type="button" aria-pressed="true" aria-label="Keep picture shape" title="Keep picture shape: on" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-shape-locked"/></svg></button>
                 </div>
+
+                <!-- A tray of cards along the bottom, for a board made from an area's own cards (Rhythm's, for now): a click
+                     drops the card into the next empty slot. Filled by src/workspace/make-board.ts, shown only while one is in use. -->
+                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" hidden></div>
+                <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
+                <div id="make-controls" class="make-controls" hidden>
+                    <label class="make-field" for="make-tempo"><span>Tempo</span>
+                        <input type="range" id="make-tempo" min="40" max="160" step="1" value="80" aria-describedby="make-tempo-value">
+                        <output id="make-tempo-value" for="make-tempo">80 beats a minute</output></label>
+                    <label class="make-field" for="make-instrument"><span>Instrument</span>
+                        <select id="make-instrument"></select></label>
+                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
+                </div>
+                <div id="resource-live" class="vh" role="status" aria-live="polite"></div>
 
                 <!-- Grid sensitivity: always visible along the bottom so it can be
                      adjusted without opening a menu; re-detects tiles live. -->

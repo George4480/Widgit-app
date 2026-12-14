@@ -36,3 +36,5 @@ The Rhythm, Pitch and Notation pictures were supplied by the owner: three pictur
 The See Song picture is the logo's mark, cut from the master by `docs/brand/make-hub-mark.py` (`src/hub/seesong-mark.png`). Every picture, sound, video and font under `src/`, `docs/`, `public/` and `seesong/`, or at the repository's root, has a provenance record (creator, date, method, licence, whether it is someone else's work, hash) in `src/art/PROVENANCE.json`, and `npm run lint` fails one without a record or whose file has changed since it was recorded. The licence of the owner's logo, and of the pictures made for them, is recorded as "owner to state" until the owner says which licence it is under.
 
 **Colours (2026-12-14).** The menu and the app have one theme, a mid-dark indigo (`src/ui/tokens.css`); the reference page's colours were updated to it and the mock-up redrawn. The earlier light mock-up is in the history.
+
+**Rhythm (2026-12-14).** The Rhythm tile no longer leads to a page of its own: it opens the board maker in the app (`/seesong/?make=rhythm`). Pitch and Notation still lead to their placeholder pages.
