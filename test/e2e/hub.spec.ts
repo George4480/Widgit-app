@@ -265,17 +265,6 @@ test.describe('the start menu @hub', () => {
         }
     });
 
-    test('a visitor who is sent on to the app does not download the menu\'s pictures', async ({ page }) => {
-        const requested: string[] = [];
-        page.on('request', (r) => requested.push(r.url()));
-        // Keep the visitor on the root page while the move to the app is still under way, and see what it fetched.
-        await page.route('**/seesong/**', () => new Promise(() => {}));
-        await page.goto('/', { waitUntil: 'commit' });
-        await page.waitForTimeout(800);
-        expect(requested.some((u) => /\/seesong\//.test(u)), 'the move to the app began').toBe(true);
-        expect(requested.filter((u) => /seesong-mark|\.(?:png|svg|jpe?g|webp)(?:\?|$)/.test(u)), 'pictures fetched for a page nobody is shown').toEqual([]);
-    });
-
     test('nothing of the app is loaded, and the script it does load is small', async ({ page }) => {
         const scripts: { url: string; bytes: number }[] = [];
         page.on('response', async (res) => {

@@ -2,33 +2,32 @@ import { test, expect } from './support/test';
 import { APP_PATH } from './support/app';
 
 /**
- * The site's address and the app's (docs/delivery-plan.md, slice C). The app is served at
- * /seesong/. Until the start menu opens to visitors, the root page sends everyone on to
- * the app, keeping the query and the hash; the address /?menu stays on the root page, where
- * the start menu is built. The root page also still carries what a search result or a link
- * preview of the site's address reads, because it is what that address returns.
+ * The site's address and the app's (docs/delivery-plan.md, slices C and F). The site opens on the start menu: the root
+ * page shows four choices and sends nobody anywhere. The app is at /seesong/, one choice away. The address /?menu is the
+ * name the menu had while it was hidden, and still shows the same page. The root page also carries what a search result
+ * or a link preview of the site's address reads, because it is what that address returns.
  */
-/** A redirect on this page happens before it is drawn; a wait for one that never comes should end in seconds. */
-const REDIRECT = { timeout: 5_000 };
+const FOUR = ['Rhythm', 'Notation', 'Pitch', 'See Song'];
 
 test.describe('the site root and the app @routes', () => {
-    test('/ opens the app @smoke', async ({ page }) => {
+    test('/ opens the start menu: four choices, in the owner\'s order, and the app is not loaded @smoke', async ({ page }) => {
         await page.goto('/');
-        await page.waitForURL('**/seesong/', REDIRECT);
-        await expect(page.locator('#upload-view')).toBeVisible();
-        expect(await page.evaluate(() => typeof (window as any).__seesong)).toBe('object');
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+        const names = await page.locator('a.door').evaluateAll((links) => links.map((a) => document.getElementById(a.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()));
+        expect(names).toEqual(FOUR);
+        expect(new URL(page.url()).pathname).toBe('/');
+        await expect(page.locator('#upload-view')).toHaveCount(0);
     });
 
-    test('/ keeps the query and the hash on the way to the app', async ({ page }) => {
-        await page.goto('/?title=a%20song&x=1#where');
-        await page.waitForURL('**/seesong/?title=a%20song&x=1#where', REDIRECT);
-        await expect(page.locator('#upload-view')).toBeVisible();
+    test('/ keeps its query and its hash, and a hash that names an area shows that area', async ({ page }) => {
+        await page.goto('/?title=a%20song&x=1#pitch');
+        await expect(page.locator('#view-pitch h1')).toBeVisible();
+        expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe('/?title=a%20song&x=1#pitch');
     });
 
     test('/index.html is the root page too', async ({ page }) => {
         await page.goto('/index.html?x=1');
-        await page.waitForURL('**/seesong/?x=1', REDIRECT);
-        await expect(page.locator('#upload-view')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
     });
 
     test('the app is at /seesong/ and stays there', async ({ page }) => {
@@ -37,48 +36,32 @@ test.describe('the site root and the app @routes', () => {
         expect(new URL(page.url()).pathname).toBe('/seesong/');
     });
 
-    test('/?menu stays on the root page and shows it', async ({ page }) => {
-        await page.goto('/?menu');
-        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'See Song', exact: true })).toHaveAttribute('href', '/seesong/');
-        expect(new URL(page.url()).pathname).toBe('/');
-        await expect(page.locator('#upload-view')).toHaveCount(0);
+    test('/?menu, the menu\'s old address, shows the same page, and so does every other query', async ({ page }) => {
+        for (const search of ['?menu', '?menu=1', '?a=1&menu', '?menumania=1', '?nomenu', '?MENU', '?x=menu']) {
+            await page.goto(`/${search}`);
+            await expect(page.getByRole('heading', { name: 'What would you like to do?' }), search).toBeVisible();
+            expect(new URL(page.url()).pathname, search).toBe('/');
+            await expect(page.locator('#upload-view'), search).toHaveCount(0);
+        }
     });
 
-    test('the redirect cannot loop where a host answers every address with the root page', async ({ page }) => {
-        // A catch-all rewrite (the usual single-page-app setting) serves the root page at /x/y/ and at anything below it.
-        // A relative target would go from /x/y/ to /x/y/seesong/, which is answered the same way, and on for ever.
+    test('See Song is one choice away, and Back from the app returns to the menu @smoke', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: 'See Song', exact: true }).click();
+        await page.waitForURL('**/seesong/');
+        await expect(page.locator('#upload-view')).toBeVisible();
+        await page.goBack();
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe('/');
+    });
+
+    test('nothing on the root page sends a visitor anywhere, even where a host answers every address with it', async ({ page }) => {
+        // A catch-all rewrite (the usual single-page-app setting) serves the root page at /x/y/. With no redirect there is nothing to loop.
         const rootPage = await (await page.request.get('/')).text();
         await page.route('**/x/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: rootPage }));
-        await page.goto('/x/y/', { timeout: 10_000 });   // a loop never finishes loading: fail in seconds, not at the test's limit
-        await page.waitForURL('**/seesong/', REDIRECT);
-        expect(new URL(page.url()).pathname).toBe('/seesong/');
-        await expect(page.locator('#upload-view')).toBeVisible();
-    });
-
-    test('the menu flag is the query parameter menu, however it is written, and nothing else', async ({ page }) => {
-        const stays = ['?menu', '?menu=1', '?menu=', '?a=1&menu', '?menu&a=1', '?&menu'];
-        const goesOn = ['?menumania=1', '?nomenu', '?MENU', '?x=menu', '?a=b?menu', '?a=1&menus=1'];
-        for (const search of stays) {
-            await page.goto(`/${search}`);
-            await expect(page.locator('h1:visible'), search).toBeVisible();
-            expect(new URL(page.url()).pathname, search).toBe('/');
-        }
-        for (const search of goesOn) {
-            await page.goto(`/${search}`);
-            await page.waitForURL(`**/seesong/${search}`, REDIRECT);
-        }
-    });
-
-    // A redirect that leaves an entry in the history makes Back return to the root page, which sends the visitor
-    // straight on again: they could never go back. (A redirect started while the page is still loading is made a
-    // replacement by the browser however it is written; one started after it has loaded is not.)
-    test('Back leaves the app for where the visitor came from, not for the redirect @smoke', async ({ page }) => {
-        await page.goto('about:blank');
-        await page.goto('/');
-        await page.waitForURL('**/seesong/', REDIRECT);
-        await page.goBack();
-        expect(page.url()).toBe('about:blank');
+        await page.goto('/x/y/', { timeout: 10_000 });
+        await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe('/x/y/');
     });
 
     test('with no script, the root page says what See Song is and offers a link to the app', async ({ browser }) => {
