@@ -174,3 +174,82 @@ export function peakOf(samples: ArrayLike<number>): number {
     for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
     return peak;
 }
+
+// ---- More percussion: a choice of instruments for the sounds a class makes ----
+// Each is a voice like the clap: deterministic, bounded by 1, silent before its onset and from its length on.
+
+const WOODBLOCK_LENGTH = 0.14;
+/** A wood block: a short hollow note near 880 Hz with a quieter, quicker partial above it. */
+export function woodblock(): Voice {
+    const scale = 1 / 1.4;
+    return {
+        length: WOODBLOCK_LENGTH,
+        at(t) {
+            if (t < 0 || t >= WOODBLOCK_LENGTH) return 0;
+            const attack = Math.min(1, t / 0.0008);
+            const body = Math.exp(-t / 0.035) * Math.sin(TWO_PI * 880 * t) + 0.4 * Math.exp(-t / 0.012) * Math.sin(TWO_PI * 880 * 2.3 * t);
+            return scale * attack * body * taper(t, WOODBLOCK_LENGTH, 0.01);
+        },
+    };
+}
+
+const CLAVES_LENGTH = 0.12;
+/** Claves: two sticks struck, one bright ringing tone near 2.4 kHz that stops almost at once. */
+export function claves(): Voice {
+    return {
+        length: CLAVES_LENGTH,
+        at(t) {
+            if (t < 0 || t >= CLAVES_LENGTH) return 0;
+            const attack = Math.min(1, t / 0.0004);
+            return attack * Math.exp(-t / 0.02) * Math.sin(TWO_PI * 2400 * t) * taper(t, CLAVES_LENGTH, 0.01);
+        },
+    };
+}
+
+const DRUM_LENGTH = 0.34;
+/** A hand drum: a low note that falls from about 190 Hz to 95 Hz as it dies, with a tiny soft slap at the start. */
+export function drum(): Voice {
+    const random = seededRandom(11);
+    const slap = new Float64Array(Math.ceil(0.01 * SAMPLE_RATE));
+    for (let i = 0; i < slap.length; i++) slap[i] = (random() * 2 - 1) * (1 - i / slap.length);
+    const scale = 1 / 1.15;
+    return {
+        length: DRUM_LENGTH,
+        at(t) {
+            if (t < 0 || t >= DRUM_LENGTH) return 0;
+            // the phase of a note whose pitch glides from 190 down to 95 Hz: the integral of the pitch
+            const phase = TWO_PI * (95 * t + 95 * 0.06 * (1 - Math.exp(-t / 0.06)));
+            const slapAt = Math.round(t * SAMPLE_RATE);
+            const slapLevel = slapAt < slap.length ? 0.15 * slap[slapAt] : 0;
+            return scale * (Math.min(1, t / 0.002) * Math.exp(-t / 0.11) * Math.sin(phase) + slapLevel) * taper(t, DRUM_LENGTH, 0.03);
+        },
+    };
+}
+
+const SHAKER_LENGTH = 0.16;
+/** A shaker: a burst of bright noise, quick to swell and quick to fade. `seed` chooses the noise. */
+export function shaker(seed = 1): Voice {
+    const n = Math.ceil(SHAKER_LENGTH * SAMPLE_RATE);
+    const noise = new Float64Array(n);
+    const random = seededRandom(seed * 7919);
+    let prev = 0, peak = 0;
+    for (let i = 0; i < n; i++) {
+        const t = i / SAMPLE_RATE;
+        const x = random() * 2 - 1;
+        const bright = x - prev;      // taking away the slow part leaves the bright part
+        prev = x;
+        noise[i] = bright * Math.min(1, t / 0.012) * Math.exp(-t / 0.045) * taper(t, SHAKER_LENGTH, 0.012);
+        peak = Math.max(peak, Math.abs(noise[i]));
+    }
+    if (peak > 0) for (let i = 0; i < n; i++) noise[i] /= peak;
+    return {
+        length: SHAKER_LENGTH,
+        at(t) {
+            if (t < 0 || t >= SHAKER_LENGTH) return 0;
+            const x = t * SAMPLE_RATE, nearest = Math.round(x);
+            if (Math.abs(x - nearest) < 1e-7) return nearest < n ? noise[nearest] : 0;
+            const i = Math.floor(x), f = x - i;
+            return noise[i] * (1 - f) + (i + 1 < n ? noise[i + 1] : 0) * f;
+        },
+    };
+}

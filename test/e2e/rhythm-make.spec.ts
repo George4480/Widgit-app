@@ -1,14 +1,16 @@
-// Make your own Rhythm board (docs/delivery-plan.md): the Rhythm page links to the board maker; the Upload view offers
-// to start a blank board; the Define view shows a tray of the five Rhythm cards along the bottom, and a click drops a
-// card into the next empty slot of the page's grid; Add page makes another page. After that it is the ordinary
-// production line (Order, Sync with a song, Result, exports) and the printable board downloads.
+// Make your own Rhythm board (docs/delivery-plan.md): the Rhythm tile on the menu opens the board maker; the Define
+// view shows a tray of the five Rhythm cards along the bottom, and a click drops a card into the next empty slot of
+// the page's grid; Add page makes another page. There is no tapping to a song: a tempo and a choice of percussion time
+// the cards in reading order and "Make my video" opens the result, which is an ordinary project from then on (Result,
+// the Full and Backing exports), with the printable board downloads before it.
 //
 // The grid and the choice of the next slot are tested without a browser in test/unit/grid-slots.test.ts.
 
 import type { Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
-import { captureDownload, confirmDialog, hook, loadProject, undoInfo } from './support/app';
+import { captureDownload, hook, undoInfo } from './support/app';
+import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
 import { expect, test } from './support/test';
 
 const MAKE = '/seesong/?make=rhythm';
@@ -23,7 +25,6 @@ async function startMaking(page: Page): Promise<void> {
     await page.goto(MAKE);
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
-    await page.locator('#btn-start-make').click();
     await expect(page.locator('#define-symbols-view')).toBeVisible();
     await expect(tray(page)).toBeVisible();
 }
@@ -37,22 +38,22 @@ async function cellsFilled(page: Page): Promise<number[][]> {
 test.describe('make your own Rhythm board @rhythm-make', () => {
     test.use({ viewport: COMPUTER });
 
-    test('the Rhythm page links to it, and the address opens the Upload view with an offer to start', async ({ page }) => {
-        await page.goto('/#rhythm');
-        const link = page.getByRole('link', { name: 'Make your own board' });
-        await expect(link).toHaveAttribute('href', '/seesong/?make=rhythm');
-        await link.click();
+    test('the Rhythm tile on the menu opens the board maker, and an old link to the Rhythm page goes there too', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Rhythm', exact: true }).click();
         await page.waitForURL('**/seesong/?make=rhythm');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
-        await expect(page.locator('#make-panel')).toBeVisible();
-        await expect(page.locator('#btn-start-make')).toHaveText(/Start a Rhythm board/);
-        await expect(page.locator('#upload-view')).toBeVisible();
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect(tray(page)).toBeVisible();
+        await expect(page.locator('#upload-view')).toBeHidden();
+        await page.goto('/#rhythm');
+        await page.waitForURL('**/seesong/?make=rhythm');
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
     });
 
     test('an unknown area says so and offers nothing', async ({ page }) => {
         await page.goto('/seesong/?make=nope');
         await expect(page.locator('#error-box')).toContainText('There are no cards to make a board from');
-        await expect(page.locator('#make-panel')).toBeHidden();
     });
 
     test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
@@ -167,31 +168,76 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(names).toEqual(['page1_symbol_1.png', 'page2_symbol_1.png']);
     });
 
-    test('the cards then go through the ordinary production line: Order, then Sync, and the project saves and reloads with its pictures', async ({ page }) => {
+    test('the tempo and the instrument are there, with a default, and the tempo is bounded', async ({ page }) => {
         await startMaking(page);
-        for (const name of ['Beet', 'Cherry', 'Pineapple']) await card(page, name).click();
-        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2]);
-        await page.locator('#btn-goto-order').click();
-        await expect(page.locator('#order-view')).toBeVisible();
-        await expect(page.locator('#progress-stepper')).toBeVisible();
-        await page.locator('#btn-auto-order').click();
-        await expect.poll(async () => (await hook(page, 'getOrder')).steps.length).toBe(3);
-        await page.locator('#btn-finish-order').click();
-        await expect(page.locator('#sync-view')).toBeVisible();
+        await expect(page.locator('#make-controls')).toBeVisible();
+        await expect(page.locator('#make-tempo')).toHaveAttribute('min', '40');
+        await expect(page.locator('#make-tempo')).toHaveAttribute('max', '160');
+        await expect(page.locator('#make-tempo')).toHaveValue('80');
+        await expect(page.locator('#make-tempo-value')).toHaveText('80 beats a minute');
+        const options = await page.locator('#make-instrument option').allTextContents();
+        expect(options).toEqual(['Clap', 'Wood block', 'Claves', 'Hand drum', 'Shaker']);
+        await page.locator('#make-tempo').fill('120');
+        await expect(page.locator('#make-tempo-value')).toHaveText('120 beats a minute');
+        // no tapping to a song: the way on is Make my video, not Set Order
+        await expect(page.locator('#btn-goto-order')).toBeHidden();
+        await expect(page.locator('#progress-stepper')).toBeHidden();
+    });
 
-        // Untimed steps raise the usual export warning; saving anyway is what a person making a board and not yet timing it does.
-        const file = await captureDownload(page, async () => {
-            await page.locator('#btn-global-save').click();
-            const warning = confirmDialog(page);
-            if (await warning.overlay.isVisible().catch(() => false)) await warning.confirm.click();
+    test('with no cards on the board, Make my video says so and changes nothing', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#resource-live')).toContainText('at least one card');
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+    });
+
+    test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Pineapple', 'Avocado', 'Shh']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3, 4]);
+        await page.locator('#make-tempo').fill('120');
+        await page.locator('#make-instrument').selectOption('woodblock');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        expect(page.url()).not.toContain('make=');
+        await expect(page.locator('#progress-stepper')).toBeVisible();
+
+        // 120 beats a minute: half a second a beat, after a four-beat count-in (2 s); five cards, one beat each
+        const timings = await hook(page, 'getTimings');
+        expect(timings).toHaveLength(5);
+        timings.forEach((t, i) => {
+            expect(t.start).toBeCloseTo(2 + i * 0.5, 4);
+            expect(t.end).toBeCloseTo(2.5 + i * 0.5, 4);
         });
-        const saved = JSON.parse(file.buffer.toString('utf8'));
-        await page.goto('/seesong/');
-        await page.waitForFunction(() => !!(window as any).__seesongTest);
-        await loadProject(page, saved);
-        await expect.poll(async () => (await hook(page, 'getPages'))[0]?.tiles.length).toBe(3);
-        const tiles = (await hook(page, 'getPages'))[0].tiles;
-        expect(tiles.every((t) => t.custom), 'every tile still has its picture').toBe(true);
+        const files = await hook(page, 'getFiles');
+        expect(files.vocal).toBe('my-board-full.wav');
+        expect(files.backing).toBe('my-board-backing.wav');
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+    });
+
+    test('Full and Backing videos export, each with its own track', async ({ page }) => {
+        test.setTimeout(300_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3]);
+        await page.locator('#make-tempo').fill('100');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setExportSize(page, 720);
+        const song = await songSec(page);
+        const pcm: Record<string, { peak: number; duration: number }> = {};
+        for (const track of ['full', 'backing'] as const) {
+            const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', { path: 'fast', timeoutSec: 180 });
+            const a = await analyseVideo(page, file.buffer, [], {});
+            expect(a.video).toMatchObject({ codec: 'V_VP9', width: 1280, height: 720 });
+            expect(Math.abs(a.video.frames - frameCount(song)), `${track}: frames`).toBeLessThanOrEqual(1);
+            expect(a.firstFrame.lumaStd, `${track}: first frame is not blank`).toBeGreaterThan(2);
+            expect(a.audio?.codec, `${track}: audio track`).toBe('A_OPUS');
+            expect(a.pcm!.peak, `${track}: audio is not silent`).toBeGreaterThan(0.05);
+            expect(Math.abs(a.pcm!.duration - song), `${track}: audio length`).toBeLessThanOrEqual(1 / FPS);
+            pcm[track] = { peak: a.pcm!.peak, duration: a.pcm!.duration };
+        }
+        expect(pcm.full.peak, 'the Full track has the instrument on top of the clicks').toBeGreaterThan(pcm.backing.peak);
     });
 
     test('on a phone the tray still shows every card and nothing scrolls sideways', async ({ page }) => {

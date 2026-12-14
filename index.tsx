@@ -9,7 +9,7 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
 import { AssetStore, type StoredAsset } from "./src/assets";
-import type { SetDoor } from "./src/workspace/open-set";
+import type { SetDoor } from "./src/workspace/open-made";
 import {
     boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
     nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
@@ -605,7 +605,6 @@ function init() {
     };
 
     setupEventListeners();
-    openRequestedSet();
     openRequestedMake();
     if (import.meta.env.MODE === 'test') markTestReady();
 }
@@ -2875,7 +2874,7 @@ function switchView(viewId: string) {
         const isBoard = appState.mode === 'board';
         if (dom.define.karaokeTools) dom.define.karaokeTools.style.display = isBoard ? 'none' : 'flex';
         if (dom.define.boardTools) dom.define.boardTools.style.display = isBoard ? 'flex' : 'none';
-        dom.define.btnGoOrder.style.display = isBoard ? 'none' : 'block';
+        dom.define.btnGoOrder.style.display = (isBoard || makeActive) ? 'none' : 'block';
 
         // Initialise the page indicator (changePage isn't called on first entry).
         if (dom.define.labelPage) {
@@ -2906,7 +2905,7 @@ function updateStepper(viewId: string) {
 
     // Board mode has its own short flow (define view only) — the karaoke
     // pipeline stepper would mislead, so hide it.
-    if (appState.mode === 'board') {
+    if (appState.mode === 'board' || makeActive) {
         stepper.style.display = 'none';
         return;
     }
@@ -3158,8 +3157,10 @@ function updateMakeUI() {
     if (boardTools && appState.mode !== 'board') boardTools.style.display = makeActive ? 'flex' : 'none';
     if (addTile) addTile.hidden = makeActive;
     const tray = document.getElementById('resource-tray');
+    const controls = document.getElementById('make-controls');
     if (tray && !makeActive) tray.hidden = true;
     else if (tray && tray.childElementCount > 0) tray.hidden = false;
+    if (controls) controls.hidden = !(makeActive && !!document.getElementById('make-instrument')?.childElementCount);
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */
@@ -3226,6 +3227,23 @@ const makeDoor: MakeDoor = {
         updateToolbarUI();
         resizeCanvas(); drawCanvas();
         saveHistoryState();
+    },
+    snapshot() {
+        return appState.pages.map((p) => ({
+            width: p.width, height: p.height,
+            tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: getBase64Image(t.customImage as HTMLImageElement) })),
+        }));
+    },
+    openDoor() {
+        const door = setDoor(++projectsBegun);
+        return {
+            ...door,
+            // While it is made the loading view shows; if it cannot be opened the board comes back as it was.
+            busy(message) {
+                if (message !== null) { dom.loadingMessage.textContent = message; switchView('loading-view'); }
+                else if (appState.currentView === 'loading-view') { switchView('define-symbols-view'); setTimeout(() => { resizeCanvas(); drawCanvas(); }, 50); }
+            },
+        };
     },
     say: announceMake,
 };
@@ -8817,6 +8835,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
     },
 
     commit(c) {
+        makeActive = false;   // a project that opens replaces a board being made
         projectGeneration++;
         dom.errorBox.style.display = 'none';      // a message about something that did not open is not about this project
         appState.songTitle = c.songTitle;
@@ -9364,28 +9383,6 @@ const setDoor = (mine: number): SetDoor => ({
         return { outcome, dropped };
     },
 });
-
-function openRequestedSet() {
-    const id = new URL(location.href).searchParams.get('set');
-    if (id === null) return;
-    // The set was asked for first, so it takes its place in the order now: a project the person starts while it is
-    // fetched and made comes later and is the one that opens.
-    const mine = ++projectsBegun;
-    import('./src/workspace/open-set')
-        .then(({ openSet }) => openSet(id, setDoor(mine)))
-        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The set could not be opened. Reload the page to try again.') }))
-        .then((result) => {
-            if (result.ok === false) {
-                if (result.message) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; }
-                return;
-            }
-            // Out of the address once it has opened: Start over must not bring the set back, and a copied address is the
-            // app's own. (If it could not be opened the address keeps it, so a reload tries again.)
-            const url = new URL(location.href);
-            url.searchParams.delete('set');
-            history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-        });
-}
 
 function exportProjectManifest() {
     if (appState.pages.length === 0) {

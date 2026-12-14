@@ -12,14 +12,14 @@ import type { Page } from '@playwright/test';
 // In the owner's order ("Rhythm, notation pitch seesong", read literally): the app is last. This list is the
 // expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
 const CARDS = [
-    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '#rhythm', picture: '/src/hub/icons/rhythm.png' },
+    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '/seesong/?make=rhythm', picture: '/src/hub/icons/rhythm.png' },
     { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
     { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
     { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/seesong/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
 
-/** The three areas' cards: everything but the app, wherever the app stands in the order. */
-const AREA_CARDS = CARDS.filter((card) => card.href !== '/seesong/');
+/** The cards that lead to a page of this site (Notation and Pitch): the others open the app, Rhythm into its board maker. */
+const AREA_CARDS = CARDS.filter((card) => card.href.startsWith('#'));
 
 const PHONE = { width: 390, height: 800 };
 const TABLET = { width: 768, height: 1024 };
@@ -55,7 +55,7 @@ test.describe('the start menu @hub', () => {
             - list:
               - listitem:
                 - link "Rhythm":
-                  - /url: "#rhythm"
+                  - /url: "/seesong/?make=rhythm"
                   - text: Rhythm Say, clap and read rhythm patterns
               - listitem:
                 - link "Notation":
@@ -176,11 +176,15 @@ test.describe('the start menu @hub', () => {
 
     test('a click on the picture, and on the line, takes each card to where it goes', async ({ page }) => {
         for (const part of ['.tile', '.desc'] as const) {
-            for (const area of ['Rhythm', 'Pitch', 'Notation']) {
+            for (const area of ['Pitch', 'Notation']) {
                 await openMenu(page);
                 await page.getByRole('link', { name: area, exact: true }).locator(part).click();
                 await expect(page.getByRole('heading', { level: 1 })).toHaveText(area);
             }
+            await openMenu(page);
+            await page.getByRole('link', { name: 'Rhythm', exact: true }).locator(part).click();
+            await page.waitForURL('**/seesong/?make=rhythm');
+            await expect(page.locator('#define-symbols-view')).toBeVisible();
             await openMenu(page);
             await page.getByRole('link', { name: 'See Song', exact: true }).locator(part).click();
             await page.waitForURL('**/seesong/');
@@ -309,9 +313,8 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
             expect(focus.style, 'the focus is drawn').toBe('solid');
             expect(focus.width, 'the focus outline is at least 3 px').toBeGreaterThanOrEqual(3);
             expect(contrastRatio(parseColour(focus.colour), ground), 'the focus ring against the page').toBeGreaterThanOrEqual(3);
-            // An area's page is read in the same look: its sentence, its note (Rhythm has its sets' introduction instead; the
-            // set cards themselves are read in test/e2e/rhythm.spec.ts) and its way back.
-            for (const [area, selectors] of [['rhythm', ['.lead', '.how', '.back']], ['pitch', ['.lead', '.note', '.back']]] as const) {
+            // An area's page is read in the same look: its sentence, its note and its way back.
+            for (const [area, selectors] of [['pitch', ['.lead', '.note', '.back']]] as const) {
                 await page.evaluate((a) => { location.hash = `#${a}`; }, area);
                 await expect(page.locator(`#view-${area}`)).toBeVisible();
                 for (const selector of selectors) {
@@ -389,7 +392,7 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
     });
 });
 
-test.describe('the three areas\' pages @hub', () => {
+test.describe('the two areas\' pages @hub', () => {
     test.use({ viewport: COMPUTER });
 
     for (const { name, href, description } of AREA_CARDS) {
@@ -403,13 +406,7 @@ test.describe('the three areas\' pages @hub', () => {
             await expect(page).toHaveTitle(`${name} — See Song`);
             expect(await page.evaluate(() => document.activeElement?.tagName + ':' + document.activeElement?.textContent), 'focus').toBe(`H1:${name}`);
             await expect(page.locator('.view:not([hidden]) .lead')).toHaveText(`${description}.`);
-            if (name === 'Rhythm') {
-                // Rhythm has its first sets (test/e2e/rhythm.spec.ts tests the page): no "being made" note, a list instead.
-                await expect(page.locator('.view:not([hidden]) .note')).toHaveCount(0);
-                await expect(page.getByRole('list', { name: 'Rhythm sets' }).getByRole('link')).toHaveCount(3);
-            } else {
-                await expect(page.locator('.view:not([hidden]) .note')).toHaveText('The first sets are being made.');
-            }
+            await expect(page.locator('.view:not([hidden]) .note')).toHaveText('The first sets are being made.');
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
             await back.click();
@@ -448,7 +445,7 @@ test.describe('the three areas\' pages @hub', () => {
         // With every script request refused, only the page's own inline script and its CSS decide what is shown.
         await page.route('**/*', (route) => route.request().resourceType() === 'script' ? route.abort() : route.fallback());
         // The names may be written in any case and with escapes, as the views script reads them (viewFor).
-        for (const [hash, area] of [['#rhythm', 'rhythm'], ['#pitch', 'pitch'], ['#notation', 'notation'], ['#Pitch', 'pitch'], ['#NOTATION', 'notation'], ['#%72hythm', 'rhythm']] as const) {
+        for (const [hash, area] of [['#pitch', 'pitch'], ['#notation', 'notation'], ['#Pitch', 'pitch'], ['#NOTATION', 'notation']] as const) {
             await page.goto('about:blank');
             await openMenu(page, hash);
             await expect(page.locator(`#view-${area}`), hash).toBeVisible();
@@ -459,13 +456,13 @@ test.describe('the three areas\' pages @hub', () => {
             await page.goto('about:blank');
             await openMenu(page, hash);
             await expect(page.locator('#view-menu').getByRole('link')).toHaveCount(4);
-            for (const area of ['rhythm', 'pitch', 'notation']) await expect(page.locator(`#view-${area}`)).toBeHidden();
+            for (const area of ['pitch', 'notation']) await expect(page.locator(`#view-${area}`)).toBeHidden();
         }
     });
 
     test('only one view is in the accessibility tree at a time', async ({ page }) => {
-        // The links on each: the way back, and on Rhythm's page the three sets it lists and the link to make a board of your own.
-        for (const [area, links] of [['rhythm', 5], ['pitch', 1], ['notation', 1]] as const) {
+        // The links on each: the way back.
+        for (const [area, links] of [['pitch', 1], ['notation', 1]] as const) {
             await page.goto('about:blank');
             await openMenu(page, `#${area}`);
             await expect(page.getByRole('heading'), area).toHaveCount(1);
