@@ -142,7 +142,7 @@ browser.
 | C02 | Upload: sorting files into slots by name, swapping the two audio cards, the title, output file names, a file dropped away from a drop zone | `characterisation/c02-upload.spec.ts`, `file-drop.spec.ts` |
 | C03 | Video import: the full-board and the manual flow, from a video the app exported; and the page behind its overlays ("Analysing video…" and both pickers) standing still, by wheel, finger and key, on a phone-sized window | `characterisation/c03-video-import.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C04 | Tile detection and the sensitivity slider | `characterisation/c04-detection.spec.ts` |
-| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
+| C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture, keep picture shape | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |

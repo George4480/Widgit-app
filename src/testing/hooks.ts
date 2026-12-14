@@ -306,6 +306,8 @@ export function installTestHooks(I: TestInternals) {
                 direction: t.direction || '', custom: !!t.customImage,
             })),
         })),
+        /** Whether each tile keeps its picture's shape when resized (runtime only, so not part of getPages' committed states). */
+        getKeepShape: () => S.pages.map((p) => p.symbols.map((t) => t.keepShape !== false)),
         getFiles: () => ({
             pdf: S.files.pdf?.name ?? null,
             images: S.files.images.map((f) => f.name),

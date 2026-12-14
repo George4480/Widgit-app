@@ -18,6 +18,7 @@ import {
     type ProjectModel, type SourceNames,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
+import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
@@ -857,6 +858,14 @@ function setupEventListeners() {
     // Wrapped: bound directly, the MouseEvent lands in runGridDetection's
     // pageIndex parameter and it returns without doing anything.
     dom.define.btnAuto.addEventListener('click', () => { runGridDetection(); saveHistoryState(); });
+    document.getElementById('btn-keep-shape')?.addEventListener('click', toggleKeepShape);
+    // The toggle sits over the tile in screen pixels, so it follows the canvas whenever the canvas or its container
+    // changes size (a window resize, a rotated phone, the stage's layout settling), not only when the board is redrawn.
+    if (typeof ResizeObserver !== 'undefined') {
+        const follow = new ResizeObserver(() => positionKeepShapeToggle());
+        follow.observe(dom.define.canvas);
+        if (dom.define.canvasContainer) follow.observe(dom.define.canvasContainer);
+    }
     dom.define.btnClear.addEventListener('click', () => {
         const page = appState.pages[appState.currentPageIndex];
         if (!page || page.symbols.length === 0) { clearCurrentPageSymbols(); return; }
@@ -2963,9 +2972,11 @@ async function handleSymbolUpload(fileList: FileList | null) {
         } else {
             // Add a new tile that matches the existing tiles' size and drops into
             // the next slot of the grid, growing the page downward if needed.
+            // The picture keeps its own shape inside the slot (a wide photo is a wide, short box), instead of being
+            // stretched to the slot's shape.
             const slot = computeGridSlot(page);
             await ensurePageCanvasFits(page, slot.y + slot.height);
-            page.symbols.push({ ...slot, customImage: img });
+            page.symbols.push({ ...fitInside(slot, pictureShape(img)), customImage: img });
             appState.interaction.selectedIndices.clear();
             appState.interaction.selectedIndices.add(page.symbols.length - 1);
         }
@@ -2975,6 +2986,69 @@ async function handleSymbolUpload(fileList: FileList | null) {
         dom.define.inputUploadSymbol.value = '';
     };
     img.src = createLocalUrl(file);
+}
+
+// --- Keep picture shape ---
+// A tile that carries a picture of its own has a round toggle over the middle of it while it is the only tile
+// selected. On (the default), the box keeps the picture's shape when its corner handle is dragged; off, the box
+// is resized freely. src/geometry/keep-shape.ts does the arithmetic.
+
+/** A picture's shape: its width divided by its height (1 for one that cannot say). */
+function pictureShape(img: HTMLImageElement): number {
+    return img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+}
+const keepsShape = (s: SymbolTile) => !!s.customImage && s.keepShape !== false;
+const boxOf = (s: SymbolTile): Box => ({ x: s.x, y: s.y, width: s.width, height: s.height });
+/** Where the selected tiles were, and where the pointer was, when a resize began (for the tiles that keep their shape). */
+let resizeOrigin: { x: number; y: number; boxes: Map<number, Box> } | null = null;
+
+/** The one selected tile, if it carries a picture of its own (the only tile the toggle is for). */
+function keepShapeTile(): { tile: SymbolTile; page: ProjectPage } | null {
+    const page = appState.pages[appState.currentPageIndex];
+    if (!page || appState.interaction.selectedIndices.size !== 1) return null;
+    const tile = page.symbols[appState.interaction.selectedIndices.values().next().value as number];
+    return tile && tile.customImage ? { tile, page } : null;
+}
+
+/** Show the toggle over the middle of the selected picture tile (just above it when the tile is small), or hide it. */
+function positionKeepShapeToggle() {
+    const button = document.getElementById('btn-keep-shape') as HTMLButtonElement | null;
+    const canvas = dom.define.canvas;
+    if (!button || !canvas) return;
+    const hit = keepShapeTile();
+    const page = appState.pages[appState.currentPageIndex];
+    if (!hit || !page || !(page.width > 0)) { button.hidden = true; return; }
+    const on = hit.tile.keepShape !== false;
+    button.hidden = false;
+    button.setAttribute('aria-pressed', String(on));
+    button.title = on ? 'Keep picture shape: on' : 'Keep picture shape: off';
+    // Only when it changes: a redraw between a press and its release (a window-level mouseup redraws the canvas) must not
+    // replace the picture the pointer went down on, or the browser has no element to deliver the click to.
+    const icon = on ? 'shape-locked' : 'shape-free';
+    if (button.dataset.icon !== icon) { button.dataset.icon = icon; button.innerHTML = pi(icon); }
+    const shown = canvas.getBoundingClientRect().width / page.width;   // screen pixels for one page pixel
+    const size = button.offsetWidth || 44;
+    const cx = canvas.offsetLeft + (hit.tile.x + hit.tile.width / 2) * shown;
+    const cy = canvas.offsetTop + (hit.tile.y + hit.tile.height / 2) * shown;
+    const small = Math.min(hit.tile.width, hit.tile.height) * shown < 72;
+    button.style.left = `${Math.round(cx - size / 2)}px`;
+    button.style.top = `${Math.round(small ? canvas.offsetTop + hit.tile.y * shown - size - 6 : cy - size / 2)}px`;
+}
+
+function toggleKeepShape() {
+    const hit = keepShapeTile();
+    if (!hit) return;
+    const { tile } = hit;
+    saveHistoryState();   // as the box is now (a free resize before this takes no snapshot of its own), so Undo comes back to it
+    if (tile.keepShape === false) {
+        tile.keepShape = true;
+        // Turning it on makes the box the picture's shape, inside the box it had.
+        Object.assign(tile, fitInside(boxOf(tile), pictureShape(tile.customImage as HTMLImageElement)));
+    } else {
+        tile.keepShape = false;
+    }
+    drawCanvas();
+    saveHistoryState();
 }
 
 // Work out where a newly-added tile should go so it is uniform with the grid:
@@ -3234,6 +3308,7 @@ function drawCanvas() {
          const h = Math.abs(c.y - s.y) * dScale;
          ctx.save(); ctx.strokeStyle = '#1a73e8'; ctx.setLineDash([5, 5]); ctx.strokeRect(x, y, w, h); ctx.restore();
     }
+    positionKeepShapeToggle();
 }
 // The tile detector, as a pure function over pixels. Extracted from
 // runGridDetection so the video import can run the SAME detection on a captured
@@ -3356,6 +3431,7 @@ function handleDefineCanvasDown(e: MouseEvent | TouchEvent) {
         appState.interaction.dragAction = 'resize';
         appState.interaction.dragStart = {x, y};
         appState.interaction.isDragging = true;
+        resizeOrigin = { x, y, boxes: new Map([...appState.interaction.selectedIndices].map((i) => [i, boxOf(page.symbols[i])] as [number, Box])) };
         return;
     }
 
@@ -3424,8 +3500,16 @@ function handleDefineCanvasMove(e: MouseEvent | TouchEvent) {
         const dy = y - appState.interaction.dragStart.y;
         appState.interaction.selectedIndices.forEach(idx => {
             const s = page.symbols[idx];
-            s.width = Math.max(10, s.width + dx);
-            s.height = Math.max(10, s.height + dy);
+            const origin = resizeOrigin?.boxes.get(idx);
+            if (keepsShape(s) && origin && resizeOrigin) {
+                // Keeps the picture's shape: measured from where the drag began, so the corner follows the pointer along
+                // the axis that moved further instead of drifting away from it.
+                const box = resizeKeepingRatio(origin, x - resizeOrigin.x, y - resizeOrigin.y, pictureShape(s.customImage as HTMLImageElement), 10);
+                s.width = box.width; s.height = box.height;
+            } else {
+                s.width = Math.max(10, s.width + dx);
+                s.height = Math.max(10, s.height + dy);
+            }
         });
         appState.interaction.dragStart = {x, y};
     } else if (appState.interaction.dragAction === 'marquee') {
@@ -3443,6 +3527,7 @@ function handleDefineCanvasMove(e: MouseEvent | TouchEvent) {
     drawCanvas();
 }
 function handleDefineCanvasUp() {
+    resizeOrigin = null;
     appState.interaction.isDragging = false;
     appState.interaction.dragAction = 'none';
     drawCanvas();
@@ -9243,7 +9328,8 @@ function saveHistoryState() {
                     startTime: s.startTime || 0,
                     endTime: s.endTime || 0,
                     direction: s.direction || "",
-                    customImageBase64: s.customImage ? getBase64Image(s.customImage) : ""
+                    customImageBase64: s.customImage ? getBase64Image(s.customImage) : "",
+                    ...(s.keepShape === false ? { keepShape: false } : {})   // only when off, so other snapshots read as they always did
                 };
             }),
             sequence: [...p.sequence]
@@ -9417,6 +9503,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
                     direction: s.direction || "",
                     startTime: s.startTime || 0,
                     endTime: s.endTime || 0,
+                    ...(s.keepShape === false ? { keepShape: false } : {}),
                     customImage: customImageObj
                 });
             }

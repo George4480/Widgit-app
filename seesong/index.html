@@ -2186,6 +2186,19 @@
         .assignment-card:hover { transform: none; box-shadow: 3px 4px 0 var(--tile-edge); }
 
         .canvas-container { background: var(--surface-3); border: 2px solid var(--border); border-radius: var(--radius); }
+        /* "Keep picture shape": a round toggle over the middle of the selected picture tile. It always has its own white
+           face with ink on it and a white halo round an ink ring, so it reads on any picture and in every theme. */
+        #define-canvas-container { position: relative; }
+        .keep-shape-btn {
+            position: absolute; z-index: 3; box-sizing: border-box; width: 44px; height: 44px; padding: 0; margin: 0;
+            display: flex; align-items: center; justify-content: center;
+            border: 3px solid #1b1740; border-radius: 50%; background: #fff; cursor: pointer;
+            box-shadow: 0 0 0 3px #fff, 2px 4px 8px rgba(27, 23, 64, 0.4);
+        }
+        .keep-shape-btn[hidden] { display: none; }
+        .keep-shape-btn .pi { --pi: 28px; pointer-events: none; }
+        .keep-shape-btn[aria-pressed="true"] { background: #d9f4ea; }
+        .keep-shape-btn:focus-visible { outline: 4px solid var(--primary); outline-offset: 6px; }
         .symbol-nav-strip, .order-sequence-strip { background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
         .nav-symbol-item, .order-sequence-item {
             background: #fff;
@@ -2958,6 +2971,8 @@
 <symbol id="pi-canon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="32" height="12" rx="6" fill="#56b4e9"/><rect x="17" y="26" width="32" height="12" rx="6" fill="#e69f00"/><rect x="27" y="43" width="32" height="12" rx="6" fill="#009e73"/></g></symbol>
 <symbol id="pi-warning" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6L60 55H4z" fill="#f0e442"/><path d="M32 23v15" stroke-width="5"/><circle cx="32" cy="46" r="3.2" fill="#1b1740" stroke="none"/></g></symbol>
 <symbol id="pi-check" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 33l14 14 26-30" stroke="#1b1740" stroke-width="13"/><path d="M12 33l14 14 26-30" stroke="#009e73" stroke-width="6.6"/></g></symbol>
+<symbol id="pi-shape-locked" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#009e73"/><path d="M40 34v-5a6 6 0 0 1 12 0v5"/></g></symbol>
+<symbol id="pi-shape-free" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#e69f00"/><path d="M40 34v-5a6 6 0 0 1 11-3"/></g></symbol>
 </svg>
 
 <main class="container">
@@ -3147,6 +3162,9 @@
 
                 <div id="define-canvas-container" class="canvas-container">
                     <canvas id="define-canvas"></canvas>
+                    <!-- "Keep picture shape": shown over the middle of the one selected tile that carries a picture of its
+                         own; placed by positionKeepShapeToggle() in index.tsx. -->
+                    <button id="btn-keep-shape" class="keep-shape-btn" type="button" aria-pressed="true" aria-label="Keep picture shape" title="Keep picture shape: on" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-shape-locked"/></svg></button>
                 </div>
 
                 <!-- Grid sensitivity: always visible along the bottom so it can be
