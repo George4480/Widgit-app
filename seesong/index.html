@@ -11,7 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>See Song — symbol karaoke maker</title>
     <meta name="description" content="See Song turns symbol songboards into audio-synced karaoke videos. Everything runs in your browser — your files never leave your device.">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#2b2866">
     <!-- Social / link previews -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="See Song">
@@ -24,16 +24,6 @@
     <!-- Tab and home-screen icons: the logo's eyes-and-quavers mark. Vite hashes and serves both. -->
     <link rel="icon" type="image/png" sizes="32x32" href="/src/assets/brand/favicon-32.png">
     <link rel="apple-touch-icon" href="/src/assets/brand/apple-touch-icon.png">
-    <script>
-        /* Apply saved theme before first paint to avoid a flash of the wrong theme. */
-        (function () {
-            try {
-                var t = localStorage.getItem('wm-theme');
-                if (t === 'dark') document.documentElement.classList.add('dark-mode');
-                else if (t === 'light') document.documentElement.classList.add('light-mode');
-            } catch (e) {}
-        })();
-    </script>
     <link rel="stylesheet" href="/src/ui/tokens.css">
     <style>
         @keyframes spin {
@@ -820,82 +810,10 @@
 
         }
 
-        /* High Contrast, Focus and Reduced Motion Accessibility overrides */
+        /* Focus and Reduced Motion Accessibility overrides */
         :focus-visible {
             outline: 3px solid #1a73e8 !important;
             outline-offset: 2px !important;
-        }
-        
-        body.high-contrast {
-            background-color: #000000 !important;
-            color: #ffffff !important;
-        }
-        
-        body.high-contrast .progress-stepper {
-            background-color: #121212 !important;
-            border: 2px solid #ffffff !important;
-        }
-
-        body.high-contrast .stepper-step {
-            color: #ffffff !important;
-        }
-
-        body.high-contrast .stepper-step .step-dot {
-            background-color: #000000 !important;
-            color: #ffffff !important;
-            border: 2px solid #ffffff !important;
-        }
-
-        body.high-contrast .stepper-step.active .step-dot {
-            background-color: #ffff00 !important;
-            color: #000000 !important;
-        }
-
-        body.high-contrast .stepper-step.done .step-dot {
-            background-color: #00ffff !important;
-            color: #000000 !important;
-        }
-
-        body.high-contrast .view-section,
-        body.high-contrast .timeline-toolbar,
-        body.high-contrast .assignment-card {
-            background-color: #121212 !important;
-            border: 2px solid #ffffff !important;
-            color: #ffffff !important;
-            box-shadow: none !important;
-        }
-        
-        body.high-contrast .button,
-        body.high-contrast .browse-btn,
-        body.high-contrast .remove-btn {
-            background-color: #ffff00 !important;
-            color: #000000 !important;
-            border: 2px solid #ffffff !important;
-            font-weight: bold !important;
-        }
-        
-        body.high-contrast .button:hover,
-        body.high-contrast .browse-btn:hover {
-            background-color: #ffffff !important;
-            color: #000000 !important;
-        }
-        
-        body.high-contrast .button.secondary {
-            background-color: #00ffff !important;
-            color: #000000 !important;
-        }
-        
-        body.high-contrast input,
-        body.high-contrast textarea,
-        body.high-contrast select {
-            background-color: #000000 !important;
-            color: #ffffff !important;
-            border: 2px solid #ffffff !important;
-        }
-        
-        body.high-contrast .active,
-        body.high-contrast .selected {
-            outline: 4px solid #ffff00 !important;
         }
         
         body.reduced-motion * {
@@ -1358,31 +1276,19 @@
         /* ---- Focus ring uses brand color ---- */
         :focus-visible { outline-color: var(--primary) !important; }
 
-        /* ---- Theme-aware fallbacks for inline-styled panels ----
-           A few panels set literal light backgrounds inline. In dark mode
-           these substring selectors (with !important, the only way to beat
-           inline styles) re-tint them so nothing stays glaringly white. */
-        :root.dark-mode [style*="background: white"],
-        :root.dark-mode [style*="background:#fff"],
-        :root.dark-mode [style*="background: #fff"] {
+        /* ---- Fallbacks for inline-styled panels ----
+           A few panels set literal light backgrounds inline. These substring selectors (with !important, the
+           only way to beat inline styles) re-tint them so nothing stays glaringly white. */
+        [style*="background: white"],
+        [style*="background:#fff"],
+        [style*="background: #fff"] {
             background: var(--surface-2) !important;
             border-color: var(--border) !important;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root:not(.light-mode) [style*="background: white"],
-            :root:not(.light-mode) [style*="background:#fff"],
-            :root:not(.light-mode) [style*="background: #fff"] {
-                background: var(--surface-2) !important;
-                border-color: var(--border) !important;
-            }
         }
 
         /* Footer */
         footer { border-top-color: var(--border) !important; color: var(--text-faint) !important; }
         footer p { color: var(--text-muted) !important; }
-
-        /* High-contrast must fully clear the themed background gradients. */
-        body.high-contrast { background: #000000 !important; }
 
         /* ---- Playback speed control ---- */
         .speed-group {
@@ -1897,21 +1803,13 @@
             -webkit-text-fill-color: currentColor;
         }
         .app-bar .header p { display: none; }
-        /* The logo: the eyes-and-quavers mark over "SeeSong", one transparent picture for the light bar
-           and one for the dark and high-contrast bars (the wordmark in the app's own text colours,
-           because the light picture's navy "See" cannot be seen on them). Both carry the name; only
-           the one that is showing is read. */
+        /* The logo: the eyes-and-quavers mark over "SeeSong". The picture made for dark bars is the one shown (the
+           wordmark in the app's own text colours, because the other picture's navy "See" cannot be seen on them).
+           Both carry the name; only the one that is showing is read. */
         .brand-logo {
             display: block;
             width: auto;
             height: var(--logo-h);
-        }
-        .brand-logo-dark { display: none; }
-        :root.dark-mode .brand-logo-light, body.high-contrast .brand-logo-light { display: none; }
-        :root.dark-mode .brand-logo-dark, body.high-contrast .brand-logo-dark { display: block; }
-        @media (prefers-color-scheme: dark) {
-            :root:not(.light-mode) .brand-logo-light { display: none; }
-            :root:not(.light-mode) .brand-logo-dark { display: block; }
         }
         .app-bar .progress-stepper { grid-area: steps; justify-self: stretch; }
         .global-control-bar {
@@ -2052,8 +1950,7 @@
            <details> that carries the old settings-section, so the conveyor-only ones are still hidden whole in the other modes.
            The drawers' own rows are not shown: they stay in the markup as the one place each group's picture, name, note and
            "On" mark are written, and index.tsx builds the list from them. A drawer shows only while it is open, and a shut
-           panel takes no room. No transitions, so the calm-motion setting has nothing to calm here. Colours are tokens only,
-           which is what makes dark and high contrast follow. */
+           panel takes no room. No transitions, so the calm-motion setting has nothing to calm here. Colours are tokens only. */
         #visual-settings-details > summary { display: none; }
         #visual-settings-details:not([open]) { display: none; }
         .settings-section.drawer {
@@ -2107,8 +2004,7 @@
         .style-picker-opt[aria-current="true"] { background: var(--tile-soft); box-shadow: inset 5px 0 0 var(--primary-text); }
         /* The ring sits inside the row, so the list's own edge never hides it. */
         .style-picker-opt:focus-visible { outline-offset: -5px !important; }
-        /* The app's indigo ring is under 3:1 on high contrast's black panels and on the chosen row's grey; yellow is not. */
-        body.high-contrast .style-picker-btn:focus-visible, body.high-contrast .style-picker-opt:focus-visible { outline-color: #ffff00 !important; }
+
         .style-picker-opt .drawer-state { margin-left: auto; }
         /* "On" shows on a row for the groups that switch something on, so the list still says what is happening. It is real
            text, hidden until the control inside the group is switched on, so it follows undo, redo and loading with no script. */
@@ -2117,7 +2013,6 @@
         #visual-settings-details:has(#style-round-enabled:checked) .style-picker-opt[data-drawer="drawer-round"] .drawer-state,
         #visual-settings-details:has(#style-canon-enabled:checked) .style-picker-opt[data-drawer="drawer-canon"] .drawer-state,
         #visual-settings-details:has(#style-duration-fill:checked, #style-active-card:checked, #style-beat-pulse:checked) .style-picker-opt[data-drawer="drawer-cues"] .drawer-state { display: block; }
-        body.high-contrast .drawer-state { background: #ffff00; color: #000; }
 
         /* ---- Order view pieces ---- */
         .audio-box { margin-top: 12px; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); }
@@ -2187,7 +2082,7 @@
 
         .canvas-container { background: var(--surface-3); border: 2px solid var(--border); border-radius: var(--radius); }
         /* "Keep picture shape": a round toggle over the middle of the selected picture tile. It always has its own white
-           face with ink on it and a white halo round an ink ring, so it reads on any picture and in every theme. */
+           face with ink on it and a white halo round an ink ring, so it reads on any picture. */
         #define-canvas-container { position: relative; }
         .keep-shape-btn {
             position: absolute; z-index: 3; box-sizing: border-box; width: 44px; height: 44px; padding: 0; margin: 0;
@@ -2442,8 +2337,8 @@
            outline; a filled one is a tile. The pictures are the app's own
            drawings (the sprite at the top of <body>): the same bold outline and
            flat colour as a symbol board, so nothing depends on which emoji a
-           computer happens to have. Tiles stay light in dark mode, like the
-           pictures on them; only the page behind them darkens.
+           computer happens to have. Tiles stay light, like the
+           pictures on them; only the page behind them is dark.
            ================================================================ */
         :root {
             --pt-lav: #c7c3ff;   --pt-lav-h: #b4aeff;
@@ -2453,13 +2348,13 @@
             --pt-good: #b3e9d5;  --pt-good-h: #98dec6;
             --pt-quiet: #e7e6f3; --pt-quiet-h: #d8d6ec;
             --pt-ink: #1b1740;
-            --pt-shadow: 4px 5px 6px rgba(52, 48, 110, 0.30);
-            --pt-press: 1px 1px 2px rgba(52, 48, 110, 0.30);
-            --pt-ring: #4f46e5;
-            --pt-on-ring: #ffffff;
+            --pt-shadow: 4px 5px 7px rgba(10, 8, 40, 0.5);
+            --pt-press: 1px 1px 2px rgba(10, 8, 40, 0.5);
+            --pt-ring: #c9c6ff;
+            --pt-on-ring: #14122e;
 
             /* The scale: card heights by role. */
-            --card-s: clamp(46px, 7vh, 54px);      /* plain glyphs: undo, save, theme, help */
+            --card-s: clamp(46px, 7vh, 54px);      /* plain glyphs: undo, save, help */
             --card-m: clamp(54px, 8.6vh, 66px);    /* pictures with detail: the steps, the rail tools, speeds, play */
             --card-l: clamp(62px, 10vh, 76px);     /* the way on: Back, Next, the exports */
             --card-xl: clamp(84px, 13vh, 112px);   /* the main thing in a view: Record, the upload actions */
@@ -2467,20 +2362,6 @@
             --cap-fs: 0.8rem;
             --cap-gap: 6px;
             --cap-h: calc(var(--cap-gap) + 1.15 * var(--cap-fs));   /* the room one line of word takes */
-        }
-        :root.dark-mode {
-            --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
-            --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
-            --pt-ring: #c9c6ff;
-            --pt-on-ring: #14122e;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root:not(.light-mode) {
-                --pt-shadow: 4px 5px 7px rgba(0, 0, 0, 0.6);
-                --pt-press: 1px 1px 2px rgba(0, 0, 0, 0.6);
-                --pt-ring: #c9c6ff;
-                --pt-on-ring: #14122e;
-            }
         }
 
         .pi { width: var(--pi, 1.5em); height: var(--pi, 1.5em); flex: none; display: block; overflow: visible; }
@@ -2533,7 +2414,7 @@
         .rail-btn .rail-ico { display: flex; line-height: 0; font-size: 0; }
 
         .ctl-help { background: var(--pt-quiet); color: var(--pt-ink); }
-        body.high-contrast #btn-toggle-high-contrast, body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
+         body.reduced-motion #btn-toggle-reduced-motion { box-shadow: 0 0 0 3px var(--pt-ring), var(--pt-shadow); }
 
         .stepper-step {
             background: var(--pt-quiet);
@@ -2619,8 +2500,7 @@
         /* The header. The steps are the way through the app and their pictures have
            detail (the board, "1 2 3", the clapperboard), so they are bigger; the eight
            tools are plain glyphs. Captions line up along the bottom. */
-        /* "Refine Grid" is as wide as the room under a step (70 px of 70), and high contrast gives each step a 2 px border that
-           takes 4 px of it, so the steps may spill a little more than the rest. */
+        /* "Refine Grid" is as wide as the room under a step (70 px of 70), so the steps may spill a little more than the rest. */
         .stepper-step { --card: var(--card-m); --pic: calc(var(--card-m) - 10px); --cap-spill: 22px; }
         .app-bar .ctl-btn { --card: var(--card-s); --pic: calc(var(--card-s) - 14px); }
         .app-bar { align-items: flex-end; padding: 6px 12px; }
@@ -2701,7 +2581,7 @@
             border: 3px solid transparent;
             box-shadow: var(--pt-shadow);
             color: var(--pt-ink);
-            /* Lavender in every theme: the words on it, the file name and the remove button take dark ink, not the theme's. */
+            /* Lavender: the words on it, the file name and the remove button take dark ink, not the page's. */
             --text: var(--pt-ink); --text-muted: var(--pt-ink); --text-faint: var(--pt-ink); --danger: #a3170f;
         }
         .assignment-card.filled .card-icon .pi { opacity: 1; filter: none; }
@@ -2780,25 +2660,6 @@
         }
         .seg-group:not(.seg-pics) button:hover { background: var(--pt-lav-h); }
         .seg-group:not(.seg-pics) button.active { background: var(--pt-lav); color: var(--pt-ink); border: 0; box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
-
-        /* ---- High contrast keeps its own colours ---- */
-        /* Every panel is black with white words and a white edge; every control is cyan or yellow with black ink. The panels take
-           their colours from these tokens, so redefining them here makes the whole theme at once, and the words that hang under
-           the cards (--cap-ink follows --text) are white wherever they hang. */
-        body.high-contrast {
-            --surface: #121212; --surface-2: #121212;
-            --border: #ffffff; --border-strong: #ffffff;
-            --text: #ffffff; --text-muted: #ffffff; --text-faint: #e6e6e6;
-            --tile-soft: #2b2b2b; --primary-text: #ffff00; --danger: #ff9a92;
-        }
-        body.high-contrast .seg-group.seg-pics button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
-        body.high-contrast .seg-group.seg-pics button.active { background: #ffff00 !important; }
-        body.high-contrast .seg-group:not(.seg-pics) button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; box-shadow: none !important; }
-        body.high-contrast .rail-btn { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
-        body.high-contrast .stepper-step { background: #121212 !important; box-shadow: none !important; border: 2px solid #fff !important; }
-        body.high-contrast .stepper-step.active { background: #000 !important; }
-        body.high-contrast .speed-group button { background: #00ffff !important; color: #000 !important; border: 2px solid #fff !important; }
-        body.high-contrast .assignment-card.filled { background: #121212 !important; color: #fff !important; --text: #fff; --text-muted: #fff; --text-faint: #e6e6e6; --danger: #ff9a92; }
 
         /* ---- Small helpers ---- */
         .vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -2917,9 +2778,6 @@
 <symbol id="pi-redo" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(64 0) scale(-1 1)"><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#1b1740" stroke-width="12"/><path d="M52 52V40a14 14 0 0 0-14-14H25" stroke="#56b4e9" stroke-width="5.6"/><path d="M5 26l19-15v30z" fill="#56b4e9"/></g></g></symbol>
 <symbol id="pi-save" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h37l9 9v38a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3z" fill="#56b4e9"/><path d="M17 7v16h28V7" fill="#fff"/><path d="M38 11v8" stroke-width="3.6"/><path d="M15 57V38h34v19" fill="#fff"/><path d="M22 45h20M22 51h13" stroke-width="2.4"/></g></symbol>
 <symbol id="pi-load" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17a3 3 0 0 1 3-3h15l6 7h25a3 3 0 0 1 3 3v9H5z" fill="#e69f00"/><path d="M5 55l8-26h47l-8 26z" fill="#f0e442"/></g></symbol>
-<symbol id="pi-moon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 7C26 9 16 21 16 35c0 14 11 24 26 22 6-1 11-4 15-9-15 3-28-9-25-24 1-7 5-13 9-17z" fill="#f0e442"/><path d="M51 12l1.8 4.2 4.2 1.8-4.2 1.8L51 24l-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#fff" stroke-width="2.4"/></g></symbol>
-<symbol id="pi-sun" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="11.5" fill="#f0e442"/><path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.3 14.3l5 5M44.7 44.7l5 5M49.7 14.3l-5 5M19.3 44.7l-5 5"/></g></symbol>
-<symbol id="pi-contrast" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="23" fill="#fff"/><path d="M32 9a23 23 0 0 0 0 46z" fill="#1b1740"/></g></symbol>
 <symbol id="pi-motion" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 25c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#1b1740" stroke-width="10"/><path d="M6 25c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#56b4e9" stroke-width="4.2"/><path d="M6 45c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#1b1740" stroke-width="10"/><path d="M6 45c6-9 12-9 18 0s12 9 18 0 10-8 16-3" stroke="#56b4e9" stroke-width="4.2"/></g></symbol>
 <symbol id="pi-help" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="25" fill="#56b4e9"/><path d="M23 26a9.5 9.5 0 1 1 13.5 8.5c-3 1.6-4.5 3.6-4.5 7.5" stroke-width="9.2"/><path d="M23 26a9.5 9.5 0 1 1 13.5 8.5c-3 1.6-4.5 3.6-4.5 7.5" stroke="#fff" stroke-width="3.8"/><circle cx="32" cy="50" r="4.8" fill="#fff"/></g></symbol>
 <symbol id="pi-book" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12c9-3 18-2 26 3v40c-8-5-17-6-26-3z" fill="#56b4e9"/><path d="M58 12c-9-3-18-2-26 3v40c8-5 17-6 26-3z" fill="#c7c3ff"/><path d="M13 22c5-1 10-1 14 1M13 31c5-1 10-1 14 1M37 23c4-2 9-2 14-1M37 32c4-2 9-2 14-1" stroke-width="2.2"/></g></symbol>
@@ -2981,8 +2839,7 @@
     <header class="app-bar">
         <div class="header">
             <h1>
-                <img class="brand-logo brand-logo-light" src="/src/assets/brand/seesong-logo-light.png" alt="See Song" width="320" height="420" decoding="async">
-                <img class="brand-logo brand-logo-dark" src="/src/assets/brand/seesong-logo-dark.png" alt="See Song" width="320" height="420" decoding="async">
+                <img class="brand-logo" src="/src/assets/brand/seesong-logo-dark.png" alt="See Song" width="320" height="420" decoding="async">
             </h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
@@ -3026,9 +2883,7 @@
             </div>
 
             <div class="ctl-group">
-                <!-- Accessibility Toggles -->
-                <button id="btn-toggle-theme" class="button secondary small ctl-btn" title="Switch between light and dark theme" aria-label="Toggle dark mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-moon"/></svg><span class="ctl-label">Dark</span></button>
-                <button id="btn-toggle-high-contrast" class="button secondary small ctl-btn" title="Toggle high contrast colors" aria-label="Toggle High Contrast Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-contrast"/></svg><span class="ctl-label">Contrast</span></button>
+                <!-- Accessibility toggle (Motion; the theme and contrast toggles were removed on 2026-12-14) -->
                 <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" title="Toggle animations on/off" aria-label="Toggle Reduced Motion Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-motion"/></svg><span class="ctl-label">Motion</span></button>
                 <button id="btn-global-help" class="button secondary small ctl-btn ctl-help" title="View Help Guide" aria-label="View Help Guide for this page"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-help"/></svg><span class="ctl-label">Help<span class="vh"> Guide</span></span></button>
             </div>

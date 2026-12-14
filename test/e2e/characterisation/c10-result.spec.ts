@@ -688,23 +688,6 @@ test.describe('@C10 Result view: settings drop-down', () => {
         }
     });
 
-    test('in high contrast the keyboard focus ring on the face and the rows is yellow', async ({ page }) => {
-        await timedProject(page);
-        await toResultAsOpened(page);
-        await page.locator('#btn-toggle-high-contrast').click();
-        await page.locator('#btn-toggle-settings').click();
-        // Reached by keyboard, so the ring is the keyboard's: back one stop and forward again, then on to the first row.
-        await face(page).focus();
-        await page.keyboard.press('Shift+Tab');
-        await page.keyboard.press('Tab');
-        await expect(face(page)).toBeFocused();
-        const ring = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).outlineColor);
-        expect(await ring('#style-picker-btn'), 'the ring on the face').toBe('rgb(255, 255, 0)');
-        await page.keyboard.press('Tab');
-        await expect(option(page, 'drawer-presentation')).toBeFocused();
-        expect(await ring('.style-picker-opt[data-drawer="drawer-presentation"]'), 'the ring on a row').toBe('rgb(255, 255, 0)');
-    });
-
     test('a group opened by flag, as the tests and scripts do, is on show: the list folds away, the face names it, and shutting every group brings the list back', async ({ page }) => {
         await timedProject(page);
         await toResultAsOpened(page);
