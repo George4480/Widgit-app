@@ -35,10 +35,10 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
   Localhost is a secure context, which WebCodecs needs. The app is at `/seesong/`
   (`APP_PATH` in `test/e2e/support/app.ts`, which `openApp` opens by default), and
-  `/` is the site's root page, which sends visitors on to the app. A test never
-  loads the root page by hand (`/`, `/?…`, `/#…` or `/index.html…`): it would race
-  the redirect, and `npm run lint` fails a `goto`, `request.get` or `openApp` call
-  that does. The routing is tested in `site-root.spec.ts` (`@routes`; its redirect
+  `/` is the site's root page, the start menu. A test never
+  loads the root page by hand (`/`, `/?…`, `/#…` or `/index.html…`) to get the app: it would get the menu instead,
+  and `npm run lint` fails a `goto`, `request.get` or `openApp` call
+  that does. The routing is tested in `site-root.spec.ts` (`@routes`; its menu and Back
   cases are `@smoke`, so the Firefox and WebKit job runs them) and, for the
   production build, in `build.spec.ts`; those two specs and `hub.spec.ts` (the start
   menu is the root page) are exempt from the check. The scripts that run older builds

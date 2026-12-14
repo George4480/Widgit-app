@@ -4,7 +4,25 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Keep picture shape (Define view)
+## Unreleased — The site opens on the start menu
+
+**Intentional change: `https://www.seesong.co.uk/` now shows the start menu** (Rhythm, Notation, Pitch, See Song) instead of
+sending every visitor straight to the app, at the owner's instruction of 2026-12-14. See Song is one choice away at
+`/seesong/`, which is unchanged; a bookmark of `/seesong/` opens the app as before, and a bookmark of `/` now opens the
+menu. `/?menu` (the menu's old, hidden address) still shows the same page, and `/#rhythm`, `/#pitch` and `/#notation`
+open those pages directly. The root page no longer redirects, so Back from the app returns to the menu.
+
+- **The menu's visits are counted** like the app's (`@vercel/analytics`, a 2.6 kB chunk; the menu's script stays well
+  under its 30 KB limit), and a visitor's referrer is no longer lost to a redirect.
+- **Said plainly:** Pitch and Notation lead to pages that say the first sets are being made; the credit wording for the
+  Rhythm syllables is not on the site yet (the owner's to state); Safari export has not been checked on a real device;
+  the app's header has no "back to the menu" link yet (the browser's Back button does it, and is tested).
+- Tests: `site-root.spec.ts` is rewritten for a menu-first site (the redirect cases become "/ is the menu", the query and
+  hash are kept, `?menu` and every other query show it, See Song leads to the app and Back returns, no redirect can loop);
+  the hub test about not downloading pictures on the way to the app is gone with the redirect; `build.spec.ts` checks the
+  production root page the same way.
+
+## Keep picture shape (Define view)
 
 A tile that carries a picture of its own (a picture added with "Add your own image as a tile", or one put on a
 tile of the board) now has a round toggle over the middle of it while it is the only tile selected. **On, the

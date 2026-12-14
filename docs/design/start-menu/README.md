@@ -27,7 +27,7 @@ This folder is the visual specification. The page that ships (the site's root pa
 
 1. **Step 1, plumbing (no visible change).** The app moves to `/seesong/`, its tokens and fonts move to `src/ui/tokens.css`, and `/` sends visitors to the app unless the address has `?menu`. Nothing a teacher uses changes.
 2. **Step 2, the hub: built.** The page itself, from this reference, at `/?menu` and nowhere else, so no bookmark changes until the owner says. Rhythm, Pitch and Notation lead to small placeholder pages (`#rhythm`, `#pitch`, `#notation`: a heading, a sentence and a way back) until the slices that fill them (Rhythm, then Pitch, then Notation) arrive. **Rhythm's page now lists its first three sets** (slice D): one link each to `/seesong/?set=<id>`, a card styled like the menu's, with a sentence above on Full and Backing videos; Pitch and Notation still say "The first sets are being made".
-3. **Launch (slice F).** The `?menu` condition is removed, only when the owner says. Then the menu is the entry page, so it also needs the analytics script the app has, and the app's header needs its way back to the menu (a small link, placed after the owner has seen a screenshot).
+3. **Launch (slice F): done on 2026-12-14, at the owner's instruction.** The `?menu` condition is removed: `/` is the menu, `/?menu` shows the same page, and the menu carries the analytics script the app has. Still open: the app's header has no link back to the menu (the browser's Back button does it), to be placed after the owner has seen a screenshot.
 
 ## Where the pictures come from
 

@@ -1,8 +1,7 @@
-// A browser test must not load the site's root page by hand. The root page sends
-// visitors on to the app (index.html), so a load of / races its redirect: the
-// load can settle on either page. A test that wants the app calls openApp, or
-// loads APP_PATH (test/e2e/support/app.ts). The specs that are about the root
-// page itself are listed here.
+// A browser test must not load the site's root page by hand. The root page is the
+// start menu, not the app, so a test that loads / to get the app gets the wrong page.
+// A test that wants the app calls openApp, or loads APP_PATH (test/e2e/support/app.ts).
+// The specs that are about the root page itself are listed here.
 
 /**
  * The specs that load the root page on purpose: the routing tests, the start menu's, the production-build test with its own server,
