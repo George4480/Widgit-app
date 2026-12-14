@@ -179,29 +179,26 @@ test.describe('@C18 the logo in the app bar', () => {
         }
     });
 
-    // Which picture suits which bar: the light one on the light bar, the dark one on the dark and the high-contrast bars.
-    const LOOKS: [string, 'light' | 'dark', { scheme?: 'dark'; click?: string[] }][] = [
-        ['light', 'light', {}],
-        ['dark, by the button', 'dark', { click: ['#btn-toggle-theme'] }],
-        ['high contrast on the light theme', 'dark', { click: ['#btn-toggle-high-contrast'] }],
-        ['dark and high contrast', 'dark', { click: ['#btn-toggle-theme', '#btn-toggle-high-contrast'] }],
-        ['the computer asks for dark and nothing is saved', 'dark', { scheme: 'dark' }],
-        ['the computer asks for dark and light was chosen', 'light', { scheme: 'dark', click: ['#btn-toggle-theme'] }],
+    // There is one bar, a dark one, and one picture: the one made for dark bars. Whatever the computer asks for, and whatever an
+    // earlier version saved, it is the one that shows, "SeeSong" can be read on it and the mark stands out from it.
+    const LOOKS: [string, { scheme?: 'light' | 'dark'; saved?: 'light' | 'dark' }][] = [
+        ['by default', {}],
+        ['the computer asks for light', { scheme: 'light' }],
+        ['the computer asks for dark', { scheme: 'dark' }],
+        ['light was saved by an earlier version', { saved: 'light' }],
     ];
-    for (const [look, which, how] of LOOKS) {
-        test(`${look}: the ${which} picture shows, "SeeSong" can be read on the bar and the mark stands out from it`, async ({ page }) => {
+    for (const [look, how] of LOOKS) {
+        test(`${look}: the dark-bar picture shows, "SeeSong" can be read on the bar and the mark stands out from it`, async ({ page }) => {
             if (how.scheme) await page.emulateMedia({ colorScheme: how.scheme });
+            if (how.saved) await page.addInitScript((t) => localStorage.setItem('wm-theme', t), how.saved);
             await openApp(page);
-            for (const button of how.click ?? []) await page.locator(button).click();
             await settle(page);
             await expect(shown(page)).toHaveCount(1);
             const seen = await lookOnBar(page);
-            expect(new URL(seen.src).pathname, 'the picture that shows').toContain(`seesong-logo-${which}`);
-            // WCAG AA for text is 4.5 : 1. Measured: "See" 16.6 and "Song" 6.1 on the light bar; 14.1 and 6.8 on the
-            // dark one; 16.5 and 7.9 on the high-contrast one. The light picture on a dark bar would give 1.0 and 2.6.
+            expect(new URL(seen.src).pathname, 'the picture that shows').toContain('seesong-logo-dark');
+            // WCAG AA for text is 4.5 : 1. Measured on the earlier, darker bar: "See" 14.1 and "Song" 6.8.
             expect(seen.see, '"See" against the bar').toBeGreaterThanOrEqual(4.5);
             expect(seen.song, '"Song" against the bar').toBeGreaterThanOrEqual(4.5);
-            // Measured at 0.55 (light), 0.79 (dark) and 0.79 (high contrast).
             expect(seen.share, 'the share of the mark that differs from the bar').toBeGreaterThan(0.45);
         });
     }

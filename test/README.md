@@ -152,7 +152,7 @@ browser.
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
-| C15 | Theme, high-contrast and motion toggles | `characterisation/c15-theme-contrast-motion.spec.ts` |
+| C15 | The one theme, and the Motion toggle | `characterisation/c15-theme-contrast-motion.spec.ts` |
 | C16 | Keyboard shortcuts | `characterisation/c16-keyboard.spec.ts` |
 | C17 | Window fit and picture cards: the page never scrolls, every action a teacher uses each time can be pressed, every tile is a picture card with its word underneath and a picture big enough to read, tiles with the same job are one size, the settings panel shut and as the drop-down's face and list of nine rows that can be pressed, each group chosen in turn, at every window size, and every word is readable in dark mode and high contrast (the whole style panel, its Round and Canon half included, in light mode too, and a phone's drop-down, list and chosen group in all three looks) | `characterisation/c17-window-fit.spec.ts` |
 | C18 | The logo: the whole logo in the middle at the top of the app bar, by itself and named "See Song" (one row from 1000 px wide, the logo above the steps and the tools from 900, a column under 900); the light or the dark picture for each bar (light, dark, high contrast, the computer's dark setting), with its wordmark readable (4.5 : 1) and its mark standing out from the bar; the browser's tab and touch icons; and the logo files (the master in `docs/brand`, and the two app-size pictures made from it) | `characterisation/c18-brand.spec.ts` |
@@ -256,8 +256,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD44 | open | C15 | The Motion button calms only the page's CSS: the canvas (beat pulse) and the app's scripted smooth scrolling ignore it. | `known-defects/project-undo-settings.spec.ts` |
 | KD45 | open | C15 | The Motion setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
 | KD46 | open | C15 | The Motion button doesn't report its state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
-| KD47 | open | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
-| KD48 | open | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
+| KD47 | fixed (the Contrast button was removed, 2026-12-14) | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
+| KD48 | fixed (the Contrast and theme buttons were removed, 2026-12-14) | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
 | KD49 | fixed in the UI overhaul | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
 | KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |

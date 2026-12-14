@@ -22,7 +22,26 @@ open those pages directly. The root page no longer redirects, so Back from the a
   the hub test about not downloading pictures on the way to the app is gone with the redirect; `build.spec.ts` checks the
   production root page the same way.
 
-## Keep picture shape (Define view)
+## Unreleased — One theme: a softer dark; no light mode, no Contrast button
+
+**Intentional change, at the owner's request (2026-12-14): the app and the start menu have one look, the dark theme
+made lighter, and nothing to switch it.** Removed: the Dark/Light button and the light palette; the Contrast button and
+its black, yellow and cyan inversion (about 40 rules); the use of the computer's light/dark setting; the stored
+`wm-theme` choice (an old saved value is ignored). The ground goes from `#15132f` to a mid indigo, `#2b2866`, the
+surfaces and tiles step up from it, and every text pair the tests read is still at 4.5:1 or better.
+
+- **Said plainly:** this takes away a choice some readers rely on, light text on a dark ground is harder for some people
+  with astigmatism and in bright rooms, and the Contrast option was an accessibility aid. The computer's own
+  forced-colours mode (a system setting) is still honoured by the menu page. The Motion button is unchanged. Exported
+  videos are unchanged (their frames do not read the page's theme; the exact golden frames pass).
+- Known defects KD47 (Contrast not remembered) and KD48 (Contrast and theme buttons do not report their state) are
+  closed because the buttons are gone; their tests were removed, KD49's test now covers the Motion button alone.
+- Tests: the theme and contrast cases in `c15` become one "there is one theme" case; `c17` reads the one theme (the
+  header has six tools, not eight); `c18` checks that the dark-bar logo shows whatever the computer asks for or an old
+  save says; the menu and Rhythm page read-at-4.5:1 tests run under each preference and expect dark; the committed
+  start-menu reference page and mock-up picture are redrawn in the new colours.
+
+## Unreleased — Keep picture shape (Define view)
 
 A tile that carries a picture of its own (a picture added with "Add your own image as a tile", or one put on a
 tile of the board) now has a round toggle over the middle of it while it is the only tile selected. **On, the

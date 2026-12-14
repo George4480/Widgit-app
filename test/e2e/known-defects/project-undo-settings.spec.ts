@@ -322,58 +322,22 @@ test.fail('the Motion button reports its state to screen readers', {
     expect({ off, on }).toEqual({ off: 'false', on: 'true' });
 });
 
-test.fail('the Contrast setting is remembered after a reload', {
-    tag: ['@known-defect', '@KD47', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Like the Motion button\'s, the Contrast button\'s choice is kept only as a class on <body> (index.tsx 627-631), so a reload drops high contrast; only the theme is saved (localStorage, 604-625). Found in Release 0 (the same defect as the Motion button\'s, which the plan lists).',
-    },
-}, async ({ page }) => {
-    await openApp(page);
-    await page.locator('#btn-toggle-high-contrast').click();
-    await expect(page.locator('body')).toHaveClass(/\bhigh-contrast\b/);
-    await page.reload();
-    await appReloaded(page);
-    await expect(page.locator('body')).toHaveClass(/\bhigh-contrast\b/, { timeout: 2_000 });
-});
+// KD47 (the Contrast choice is not remembered) and KD48 (the Contrast and theme buttons do not report their
+// state) are retired: those two buttons were removed on 2026-12-14 (CHANGELOG), so there is nothing left to
+// remember or to announce. The Motion button's own defects, KD45 and KD46, are above.
 
-test.fail('the Contrast and theme buttons report their state to screen readers', {
-    tag: ['@known-defect', '@KD48', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Like the Motion button, the Contrast and theme buttons have no aria-pressed: screen readers hear only their fixed labels ("Toggle High Contrast Mode", "Toggle dark mode"; index.html 1996-1997), whatever the state (index.tsx 604-631). Found in Release 0 (the same defect as the Motion button\'s, which the plan lists).',
-    },
-}, async ({ page }) => {
-    await openApp(page);
-    const contrast = page.locator('#btn-toggle-high-contrast');
-    const theme = page.locator('#btn-toggle-theme');
-    const off = { contrast: await contrast.getAttribute('aria-pressed'), theme: await theme.getAttribute('aria-pressed') };
-    await contrast.click();
-    await theme.click();
-    await expect(page.locator('body')).toHaveClass(/\bhigh-contrast\b/);
-    await expect(page.locator('html')).toHaveClass(/\bdark-mode\b/);
-    const on = { contrast: await contrast.getAttribute('aria-pressed'), theme: await theme.getAttribute('aria-pressed') };
-    expect({ off, on }).toEqual({ off: { contrast: 'false', theme: 'false' }, on: { contrast: 'true', theme: 'true' } });
-});
-
-test('at phone width, the Contrast and Motion buttons still show only their icons after a click', {
+test('at phone width, the Motion button still shows only its icon after a click', {
     tag: ['@KD49', '@C15'],
 }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);
-    const contrast = page.locator('#btn-toggle-high-contrast');
     const motion = page.locator('#btn-toggle-reduced-motion');
-    // The words each button shows (innerText leaves out hidden text).
-    const words = async () => ({
-        contrast: (await contrast.innerText()).replace(/[^A-Za-z]/g, ''),
-        motion: (await motion.innerText()).replace(/[^A-Za-z]/g, ''),
-    });
-    expect(await words(), 'icons only before a click').toEqual({ contrast: '', motion: '' });
-    await contrast.click();
+    // The words the button shows (innerText leaves out hidden text).
+    const words = async () => (await motion.innerText()).replace(/[^A-Za-z]/g, '');
+    expect(await words(), 'icon only before a click').toBe('');
     await motion.click();
-    await expect(page.locator('body')).toHaveClass(/\bhigh-contrast\b/);
     await expect(page.locator('body')).toHaveClass(/\breduced-motion\b/);
-    expect(await words()).toEqual({ contrast: '', motion: '' });
+    expect(await words()).toBe('');
 });
 
 // ---- Row 16: keyboard --------------------------------------------------------

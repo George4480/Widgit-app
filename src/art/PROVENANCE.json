@@ -43,9 +43,9 @@
     },
     {
       "path": "docs/design/start-menu/start-menu-mock.png",
-      "sha256": "2861229e914920e7b1a8078eb0bda78e7ea991364e08a4164171ef0dd0ecc9c2",
+      "sha256": "4e5f75393b1634124c61a84945d83ddae43a3215456cbc88543fee5595abf237",
       "creator": "Claude (an AI assistant), as the commits that add and change the file show",
-      "date": "2026-12-12",
+      "date": "2026-12-14",
       "method": "a screenshot of a page that placed the start menu reference page, at two window sizes, in a drawn browser window and a drawn phone, under a title with labels (that composing page is not in the repository); it shows the logo's mark and the owner's three area pictures (src/hub/icons/)",
       "licence": "owner to state",
       "thirdParty": false,
