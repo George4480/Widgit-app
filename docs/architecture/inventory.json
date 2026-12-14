@@ -1,0 +1,4996 @@
+{
+ "commit": "0cf7fd1264f65ef770cc0b06cec1e8946a1b95c6",
+ "counts": {
+  "files": 593,
+  "byClass": {
+   "config": {
+    "files": 12,
+    "bytes": 103439
+   },
+   "ci": {
+    "files": 1,
+    "bytes": 6940
+   },
+   "documentation": {
+    "files": 13,
+    "bytes": 381512
+   },
+   "benchmark": {
+    "files": 4,
+    "bytes": 33699
+   },
+   "original-asset": {
+    "files": 17,
+    "bytes": 3906784
+   },
+   "example": {
+    "files": 3,
+    "bytes": 659026
+   },
+   "entry": {
+    "files": 3,
+    "bytes": 693329
+   },
+   "tooling": {
+    "files": 21,
+    "bytes": 108317
+   },
+   "source": {
+    "files": 45,
+    "bytes": 285845
+   },
+   "source-asset": {
+    "files": 17,
+    "bytes": 797807
+   },
+   "test": {
+    "files": 372,
+    "bytes": 12227685
+   },
+   "fixture": {
+    "files": 85,
+    "bytes": 454505
+   }
+  }
+ },
+ "entryPoints": [
+  "index.html",
+  "seesong/index.html",
+  "index.tsx",
+  "src/hub/views.ts",
+  "src/testing/hooks.ts"
+ ],
+ "cycles": [
+  [
+   "src/project/model.ts",
+   "src/types.ts"
+  ]
+ ],
+ "runtimeCycles": [],
+ "layerViolations": [],
+ "files": {
+  ".gitattributes": {
+   "class": "config",
+   "bytes": 218
+  },
+  ".github/workflows/ci.yml": {
+   "class": "ci",
+   "bytes": 6940
+  },
+  ".gitignore": {
+   "class": "config",
+   "bytes": 616
+  },
+  "CHANGELOG.md": {
+   "class": "documentation",
+   "bytes": 93231
+  },
+  "CONTRIBUTING.md": {
+   "class": "documentation",
+   "bytes": 777
+  },
+  "LICENSE": {
+   "class": "config",
+   "bytes": 1067
+  },
+  "README.md": {
+   "class": "documentation",
+   "bytes": 3624
+  },
+  "bench/baseline.json": {
+   "class": "benchmark",
+   "bytes": 8645
+  },
+  "bench/bench.spec.ts": {
+   "class": "benchmark",
+   "bytes": 14957,
+   "lines": 302,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/support/webm.ts"
+   ]
+  },
+  "bench/compare-frames.spec.ts": {
+   "class": "benchmark",
+   "bytes": 3500,
+   "lines": 74,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "bench/compat-check.spec.ts": {
+   "class": "benchmark",
+   "bytes": 6597,
+   "lines": 117,
+   "imports": [
+    "src/project/index.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "docs/architecture/architecture.md": {
+   "class": "documentation",
+   "bytes": 9740
+  },
+  "docs/architecture/baseline.md": {
+   "class": "documentation",
+   "bytes": 8343
+  },
+  "docs/architecture/consolidation-plan.md": {
+   "class": "documentation",
+   "bytes": 20708
+  },
+  "docs/architecture/dependency-map.md": {
+   "class": "documentation",
+   "bytes": 6263
+  },
+  "docs/architecture/module-map.md": {
+   "class": "documentation",
+   "bytes": 7511
+  },
+  "docs/architecture/technical-debt.md": {
+   "class": "documentation",
+   "bytes": 11956
+  },
+  "docs/brand/README.md": {
+   "class": "original-asset",
+   "bytes": 5850
+  },
+  "docs/brand/make-app-logos.py": {
+   "class": "original-asset",
+   "bytes": 1895
+  },
+  "docs/brand/make-card-art.py": {
+   "class": "original-asset",
+   "bytes": 3456
+  },
+  "docs/brand/make-hub-icons.py": {
+   "class": "original-asset",
+   "bytes": 6274
+  },
+  "docs/brand/make-hub-mark.py": {
+   "class": "original-asset",
+   "bytes": 1630
+  },
+  "docs/brand/rhythm-cards/avocado.jpg": {
+   "class": "original-asset",
+   "bytes": 445742
+  },
+  "docs/brand/rhythm-cards/beet.jpg": {
+   "class": "original-asset",
+   "bytes": 316126
+  },
+  "docs/brand/rhythm-cards/cherry.jpg": {
+   "class": "original-asset",
+   "bytes": 323644
+  },
+  "docs/brand/rhythm-cards/pineapple.jpg": {
+   "class": "original-asset",
+   "bytes": 434321
+  },
+  "docs/brand/rhythm-cards/shh.jpg": {
+   "class": "original-asset",
+   "bytes": 305094
+  },
+  "docs/brand/seesong-logo.png": {
+   "class": "original-asset",
+   "bytes": 373916
+  },
+  "docs/brand/start-menu-pictures/notation.jpg": {
+   "class": "original-asset",
+   "bytes": 324736
+  },
+  "docs/brand/start-menu-pictures/pitch.jpg": {
+   "class": "original-asset",
+   "bytes": 305665
+  },
+  "docs/brand/start-menu-pictures/rhythm.jpg": {
+   "class": "original-asset",
+   "bytes": 328858
+  },
+  "docs/delivery-plan.md": {
+   "class": "documentation",
+   "bytes": 76501
+  },
+  "docs/design/start-menu/README.md": {
+   "class": "original-asset",
+   "bytes": 7690
+  },
+  "docs/design/start-menu/index.html": {
+   "class": "original-asset",
+   "bytes": 7213
+  },
+  "docs/design/start-menu/start-menu-mock.png": {
+   "class": "original-asset",
+   "bytes": 714674
+  },
+  "docs/plan.md": {
+   "class": "documentation",
+   "bytes": 110112
+  },
+  "docs/project-format.md": {
+   "class": "documentation",
+   "bytes": 31527
+  },
+  "examples/four-note-warmup/README.md": {
+   "class": "documentation",
+   "bytes": 1219
+  },
+  "examples/four-note-warmup/warm-up.json": {
+   "class": "example",
+   "bytes": 17408
+  },
+  "examples/four-note-warmup/warm-up.mp4": {
+   "class": "example",
+   "bytes": 200574
+  },
+  "examples/four-note-warmup/warm-up.wav": {
+   "class": "example",
+   "bytes": 441044
+  },
+  "index.html": {
+   "class": "entry",
+   "bytes": 9852,
+   "imports": [
+    "src/assets/brand/apple-touch-icon.png",
+    "src/assets/brand/favicon-32.png",
+    "src/hub/hub.css",
+    "src/hub/views.ts",
+    "src/ui/tokens.css"
+   ]
+  },
+  "index.tsx": {
+   "class": "entry",
+   "bytes": 447635,
+   "lines": 9555,
+   "imports": [
+    "pkg:@vercel/analytics",
+    "pkg:file-saver",
+    "pkg:jspdf (lazy)",
+    "pkg:jszip (lazy)",
+    "pkg:pdfjs-dist (lazy)",
+    "pkg:pdfjs-dist/build/pdf.worker.js",
+    "src/assets/index.ts",
+    "src/detect.ts",
+    "src/geometry/keep-shape.ts",
+    "src/project/index.ts",
+    "src/render.ts",
+    "src/runtime/pdf.ts",
+    "src/scaffold.ts",
+    "src/testing/hooks.ts (lazy)",
+    "src/types.ts",
+    "src/ui/overlay-lock.ts",
+    "src/ui/pictograms.ts",
+    "src/workspace/open-set.ts (lazy)"
+   ],
+   "exports": [
+    "default"
+   ],
+   "importedBy": [
+    "seesong/index.html"
+   ]
+  },
+  "metadata.json": {
+   "class": "config",
+   "bytes": 196
+  },
+  "package-lock.json": {
+   "class": "config",
+   "bytes": 89890
+  },
+  "package.json": {
+   "class": "config",
+   "bytes": 1428
+  },
+  "playwright.bench.config.ts": {
+   "class": "config",
+   "bytes": 2470,
+   "lines": 54,
+   "imports": [
+    "pkg:@playwright/test",
+    "playwright.config.ts"
+   ],
+   "exports": [
+    "default"
+   ]
+  },
+  "playwright.config.ts": {
+   "class": "config",
+   "bytes": 3767,
+   "lines": 93,
+   "imports": [
+    "pkg:@playwright/test",
+    "test/fixtures/generate.mjs"
+   ],
+   "exports": [
+    "BASE_URL",
+    "CHROMIUM_ARGS",
+    "PORT",
+    "default"
+   ],
+   "importedBy": [
+    "playwright.bench.config.ts",
+    "playwright.private.config.ts"
+   ]
+  },
+  "playwright.private.config.ts": {
+   "class": "config",
+   "bytes": 1479,
+   "lines": 32,
+   "imports": [
+    "pkg:@playwright/test",
+    "playwright.config.ts"
+   ],
+   "exports": [
+    "default"
+   ]
+  },
+  "scripts/architecture-inventory.mjs": {
+   "class": "tooling",
+   "bytes": 1820,
+   "lines": 31,
+   "imports": [
+    "scripts/lib/architecture.mjs"
+   ]
+  },
+  "scripts/bench.mjs": {
+   "class": "tooling",
+   "bytes": 10429,
+   "lines": 223,
+   "imports": [
+    "scripts/lib/builds.mjs",
+    "scripts/lib/compare.mjs"
+   ]
+  },
+  "scripts/check-repo.mjs": {
+   "class": "tooling",
+   "bytes": 7955,
+   "lines": 157,
+   "imports": [
+    "scripts/lib/layers.mjs",
+    "scripts/lib/media-metadata.mjs",
+    "scripts/lib/pdf-eval-check.mjs",
+    "scripts/lib/provenance.mjs",
+    "scripts/lib/root-load-check.mjs"
+   ]
+  },
+  "scripts/check-tags.mjs": {
+   "class": "tooling",
+   "bytes": 5138,
+   "lines": 110,
+   "imports": []
+  },
+  "scripts/compare-frames.mjs": {
+   "class": "tooling",
+   "bytes": 3678,
+   "lines": 94,
+   "imports": [
+    "scripts/lib/builds.mjs"
+   ]
+  },
+  "scripts/compat-check.mjs": {
+   "class": "tooling",
+   "bytes": 5217,
+   "lines": 111,
+   "imports": [
+    "scripts/lib/builds.mjs"
+   ]
+  },
+  "scripts/lib/architecture.d.mts": {
+   "class": "tooling",
+   "bytes": 1119,
+   "lines": 30,
+   "imports": [],
+   "exports": [
+    "FileRecord",
+    "GENERATED",
+    "Inventory",
+    "classOf",
+    "cyclesOf",
+    "exportsOf",
+    "importsOf",
+    "inventory",
+    "markdownOf",
+    "structureOf"
+   ]
+  },
+  "scripts/lib/architecture.mjs": {
+   "class": "tooling",
+   "bytes": 14638,
+   "lines": 216,
+   "imports": [
+    "pkg:typescript",
+    "scripts/lib/layers.mjs"
+   ],
+   "exports": [
+    "GENERATED",
+    "classOf",
+    "cyclesOf",
+    "exportsOf",
+    "importsOf",
+    "inventory",
+    "markdownOf",
+    "structureOf"
+   ],
+   "importedBy": [
+    "scripts/architecture-inventory.mjs"
+   ],
+   "testedBy": [
+    "test/unit/architecture-inventory.test.ts"
+   ]
+  },
+  "scripts/lib/builds.mjs": {
+   "class": "tooling",
+   "bytes": 13757,
+   "lines": 329,
+   "imports": [],
+   "exports": [
+    "ROOT",
+    "appPathOf",
+    "buildRef",
+    "buildWorkingTree",
+    "describeWorkingTree",
+    "removeWorktree",
+    "resultsDir",
+    "runMain",
+    "runPlaywright",
+    "serve",
+    "stamp"
+   ],
+   "importedBy": [
+    "scripts/bench.mjs",
+    "scripts/compare-frames.mjs",
+    "scripts/compat-check.mjs"
+   ],
+   "testedBy": [
+    "test/unit/bench-stop-run.mjs"
+   ]
+  },
+  "scripts/lib/compare.d.mts": {
+   "class": "tooling",
+   "bytes": 717,
+   "lines": 17,
+   "imports": [],
+   "exports": [
+    "ALPHA",
+    "MAX_ROUNDS",
+    "Measure",
+    "THRESHOLD",
+    "changeText",
+    "judge",
+    "pWorse",
+    "runOrder"
+   ]
+  },
+  "scripts/lib/compare.mjs": {
+   "class": "tooling",
+   "bytes": 5812,
+   "lines": 121,
+   "imports": [],
+   "exports": [
+    "ALPHA",
+    "MAX_ROUNDS",
+    "THRESHOLD",
+    "changeText",
+    "judge",
+    "pWorse",
+    "runOrder"
+   ],
+   "importedBy": [
+    "scripts/bench.mjs"
+   ],
+   "testedBy": [
+    "test/unit/bench-compare.test.ts"
+   ]
+  },
+  "scripts/lib/layers.d.mts": {
+   "class": "tooling",
+   "bytes": 278,
+   "lines": 5,
+   "imports": [],
+   "exports": [
+    "isScript",
+    "layerOf",
+    "layerViolations"
+   ]
+  },
+  "scripts/lib/layers.mjs": {
+   "class": "tooling",
+   "bytes": 6166,
+   "lines": 119,
+   "imports": [
+    "scripts/lib/pdf-eval-check.mjs"
+   ],
+   "exports": [
+    "isScript",
+    "layerOf",
+    "layerViolations"
+   ],
+   "importedBy": [
+    "scripts/check-repo.mjs",
+    "scripts/lib/architecture.mjs"
+   ],
+   "testedBy": [
+    "test/unit/architecture-inventory.test.ts",
+    "test/unit/layers.test.ts"
+   ]
+  },
+  "scripts/lib/media-metadata.d.mts": {
+   "class": "tooling",
+   "bytes": 469,
+   "lines": 8,
+   "imports": [],
+   "exports": [
+    "SUPPLIED_ORIGINALS",
+    "jpegMetadata",
+    "jpegSuppliedMetadata",
+    "mediaMetadataProblems",
+    "pngMetadata",
+    "pngSuppliedMetadata"
+   ]
+  },
+  "scripts/lib/media-metadata.mjs": {
+   "class": "tooling",
+   "bytes": 13865,
+   "lines": 241,
+   "imports": [
+    "scripts/lib/provenance.mjs"
+   ],
+   "exports": [
+    "SUPPLIED_ORIGINALS",
+    "jpegMetadata",
+    "jpegSuppliedMetadata",
+    "mediaMetadataProblems",
+    "pngMetadata",
+    "pngSuppliedMetadata"
+   ],
+   "importedBy": [
+    "scripts/check-repo.mjs"
+   ],
+   "testedBy": [
+    "test/unit/media-metadata.test.ts"
+   ]
+  },
+  "scripts/lib/pdf-eval-check.d.mts": {
+   "class": "tooling",
+   "bytes": 211,
+   "lines": 4,
+   "imports": [],
+   "exports": [
+    "codeOnly",
+    "unsafeGetDocumentCalls"
+   ]
+  },
+  "scripts/lib/pdf-eval-check.mjs": {
+   "class": "tooling",
+   "bytes": 8628,
+   "lines": 202,
+   "imports": [],
+   "exports": [
+    "codeOnly",
+    "unsafeGetDocumentCalls"
+   ],
+   "importedBy": [
+    "scripts/check-repo.mjs",
+    "scripts/lib/layers.mjs"
+   ],
+   "testedBy": [
+    "test/unit/open-set.test.ts",
+    "test/unit/pdf-eval-check.test.ts"
+   ]
+  },
+  "scripts/lib/provenance.d.mts": {
+   "class": "tooling",
+   "bytes": 716,
+   "lines": 24,
+   "imports": [],
+   "exports": [
+    "LICENCES",
+    "ProvenanceRecord",
+    "RECORDS",
+    "awaitingOwner",
+    "isCovered",
+    "provenanceProblems",
+    "sha256"
+   ]
+  },
+  "scripts/lib/provenance.mjs": {
+   "class": "tooling",
+   "bytes": 4960,
+   "lines": 84,
+   "imports": [],
+   "exports": [
+    "LICENCES",
+    "RECORDS",
+    "awaitingOwner",
+    "isCovered",
+    "provenanceProblems",
+    "sha256"
+   ],
+   "importedBy": [
+    "scripts/check-repo.mjs",
+    "scripts/lib/media-metadata.mjs"
+   ],
+   "testedBy": [
+    "test/unit/provenance.test.ts"
+   ]
+  },
+  "scripts/lib/root-load-check.d.mts": {
+   "class": "tooling",
+   "bytes": 267,
+   "lines": 5,
+   "imports": [],
+   "exports": [
+    "ABOUT_THE_ROOT_PAGE",
+    "CHECKED",
+    "rootLoadProblems",
+    "rootLoads"
+   ]
+  },
+  "scripts/lib/root-load-check.mjs": {
+   "class": "tooling",
+   "bytes": 2477,
+   "lines": 48,
+   "imports": [],
+   "exports": [
+    "ABOUT_THE_ROOT_PAGE",
+    "CHECKED",
+    "rootLoadProblems",
+    "rootLoads"
+   ],
+   "importedBy": [
+    "scripts/check-repo.mjs"
+   ],
+   "testedBy": [
+    "test/unit/root-load-check.test.ts"
+   ]
+  },
+  "seesong/index.html": {
+   "class": "entry",
+   "bytes": 235842,
+   "imports": [
+    "index.tsx",
+    "src/assets/brand/apple-touch-icon.png",
+    "src/assets/brand/favicon-32.png",
+    "src/ui/tokens.css"
+   ]
+  },
+  "src/art/PROVENANCE.json": {
+   "class": "source",
+   "bytes": 28156
+  },
+  "src/assets/brand/apple-touch-icon.png": {
+   "class": "source-asset",
+   "bytes": 20981,
+   "importedBy": [
+    "index.html",
+    "seesong/index.html"
+   ]
+  },
+  "src/assets/brand/favicon-32.png": {
+   "class": "source-asset",
+   "bytes": 2358,
+   "importedBy": [
+    "index.html",
+    "seesong/index.html"
+   ]
+  },
+  "src/assets/brand/seesong-logo-dark.png": {
+   "class": "source-asset",
+   "bytes": 15959
+  },
+  "src/assets/brand/seesong-logo-light.png": {
+   "class": "source-asset",
+   "bytes": 15938
+  },
+  "src/assets/fonts/LICENSE-Andika-OFL.txt": {
+   "class": "source",
+   "bytes": 4529
+  },
+  "src/assets/fonts/andika-latin-400-normal.woff2": {
+   "class": "source-asset",
+   "bytes": 19208
+  },
+  "src/assets/fonts/andika-latin-700-normal.woff2": {
+   "class": "source-asset",
+   "bytes": 19472
+  },
+  "src/assets/index.ts": {
+   "class": "source",
+   "bytes": 334,
+   "lines": 6,
+   "layer": "pure",
+   "imports": [
+    "src/assets/sha256.ts",
+    "src/assets/store.ts"
+   ],
+   "exports": [
+    "AssetMeta",
+    "AssetStore",
+    "HashOptions",
+    "Sha256",
+    "StoredAsset",
+    "assetIdOf",
+    "sha256Bytes",
+    "sha256Hex",
+    "toHex"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/testing/hooks.ts"
+   ],
+   "testedBy": [
+    "test/unit/assets.test.ts",
+    "test/unit/project-load.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/assets/sha256.ts": {
+   "class": "source",
+   "bytes": 6204,
+   "lines": 132,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "HashOptions",
+    "Sha256",
+    "assetIdOf",
+    "sha256Bytes",
+    "sha256Hex",
+    "toHex"
+   ],
+   "importedBy": [
+    "src/assets/index.ts",
+    "src/assets/store.ts",
+    "src/teach/compile.ts"
+   ]
+  },
+  "src/assets/store.ts": {
+   "class": "source",
+   "bytes": 4338,
+   "lines": 119,
+   "layer": "pure",
+   "imports": [
+    "src/assets/sha256.ts",
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "AssetMeta",
+    "AssetStore",
+    "StoredAsset"
+   ],
+   "importedBy": [
+    "src/assets/index.ts",
+    "src/project/load.ts"
+   ]
+  },
+  "src/audio/synth.ts": {
+   "class": "source",
+   "bytes": 7654,
+   "lines": 177,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "BELL_LENGTH",
+    "Hit",
+    "SAMPLE_RATE",
+    "Voice",
+    "bell",
+    "clap",
+    "click",
+    "mixHits",
+    "peakOf",
+    "seededRandom"
+   ],
+   "importedBy": [
+    "src/teach/compile-pitch.ts",
+    "src/teach/compile.ts"
+   ],
+   "testedBy": [
+    "test/unit/audio.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/audio/wav.d.mts": {
+   "class": "source",
+   "bytes": 287,
+   "lines": 5,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "WAV_HEADER_BYTES",
+    "encodeWav"
+   ]
+  },
+  "src/audio/wav.mjs": {
+   "class": "source",
+   "bytes": 1730,
+   "lines": 40,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "WAV_HEADER_BYTES",
+    "encodeWav"
+   ],
+   "importedBy": [
+    "src/teach/compile.ts",
+    "test/fixtures/generate.mjs"
+   ],
+   "testedBy": [
+    "test/unit/audio.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/detect.ts": {
+   "class": "source",
+   "bytes": 16710,
+   "lines": 335,
+   "imports": [],
+   "exports": [
+    "DetectedBox",
+    "detectTiles"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ],
+   "testedBy": [
+    "test/harness/harness.ts"
+   ]
+  },
+  "src/geometry/keep-shape.ts": {
+   "class": "source",
+   "bytes": 1906,
+   "lines": 37,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "Box",
+    "fitInside",
+    "resizeKeepingRatio"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ],
+   "testedBy": [
+    "test/unit/keep-shape.test.ts"
+   ]
+  },
+  "src/hub/hub.css": {
+   "class": "source-asset",
+   "bytes": 7537,
+   "importedBy": [
+    "index.html"
+   ]
+  },
+  "src/hub/icons/notation.png": {
+   "class": "source-asset",
+   "bytes": 23121
+  },
+  "src/hub/icons/pitch.png": {
+   "class": "source-asset",
+   "bytes": 23063
+  },
+  "src/hub/icons/rhythm.png": {
+   "class": "source-asset",
+   "bytes": 26994
+  },
+  "src/hub/seesong-mark.png": {
+   "class": "source-asset",
+   "bytes": 23058
+  },
+  "src/hub/views.ts": {
+   "class": "source",
+   "bytes": 2150,
+   "lines": 43,
+   "imports": [],
+   "exports": [
+    "TITLES",
+    "View",
+    "viewFor"
+   ],
+   "importedBy": [
+    "index.html"
+   ],
+   "testedBy": [
+    "test/unit/hub-views.test.ts"
+   ]
+  },
+  "src/music/pitch.ts": {
+   "class": "source",
+   "bytes": 8827,
+   "lines": 144,
+   "layer": "pure",
+   "imports": [
+    "src/music/rhythm.ts"
+   ],
+   "exports": [
+    "PITCH_LIMITS",
+    "PITCH_VERSION",
+    "PitchDefinition",
+    "PitchError",
+    "PitchEvent",
+    "SOLFEGE",
+    "frequencyOf",
+    "frequencyOfMidi",
+    "letterOf",
+    "midiOf",
+    "parsePitch",
+    "solfegeOf",
+    "toRhythm",
+    "validatePitch"
+   ],
+   "importedBy": [
+    "src/teach/compile-pitch.ts",
+    "src/teach/pitch-cards.ts"
+   ],
+   "testedBy": [
+    "test/unit/pitch.test.ts",
+    "test/unit/teach-compile-pitch.test.ts"
+   ]
+  },
+  "src/music/rhythm.ts": {
+   "class": "source",
+   "bytes": 10726,
+   "lines": 221,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "Click",
+    "Fraction",
+    "Problem",
+    "RHYTHM_LIMITS",
+    "RHYTHM_VERSION",
+    "RhythmDefinition",
+    "RhythmError",
+    "RhythmEvent",
+    "Schedule",
+    "ScheduledEvent",
+    "parseRhythm",
+    "reduce",
+    "schedule",
+    "shapeOf",
+    "validateRhythm"
+   ],
+   "importedBy": [
+    "src/music/pitch.ts",
+    "src/teach/cards.ts",
+    "src/teach/catalogue.ts",
+    "src/teach/compile-pitch.ts",
+    "src/teach/compile.ts",
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/e2e/rhythm.spec.ts",
+    "test/unit/pitch.test.ts",
+    "test/unit/rhythm-library.test.ts",
+    "test/unit/rhythm.test.ts",
+    "test/unit/teach-catalogue.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/project/board.ts": {
+   "class": "source",
+   "bytes": 15322,
+   "lines": 316,
+   "layer": "pure",
+   "imports": [
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "BoardFile",
+    "BoardMatch",
+    "BoardNeeds",
+    "BoardPagePlan",
+    "BoardSize",
+    "SIZE_TOLERANCE",
+    "boardFitsPage",
+    "matchBoard",
+    "nameList",
+    "pageList",
+    "sizeSuggestsBoard",
+    "songNotice",
+    "timedAgainst"
+   ],
+   "importedBy": [
+    "src/project/index.ts"
+   ]
+  },
+  "src/project/canonical.ts": {
+   "class": "source",
+   "bytes": 4995,
+   "lines": 106,
+   "layer": "pure",
+   "imports": [
+    "src/project/guards.ts"
+   ],
+   "exports": [
+    "VOLATILE",
+    "canonical",
+    "canonicalString",
+    "differences",
+    "sameProject"
+   ],
+   "importedBy": [
+    "src/project/index.ts"
+   ]
+  },
+  "src/project/defaults.ts": {
+   "class": "source",
+   "bytes": 8010,
+   "lines": 176,
+   "layer": "pure",
+   "imports": [
+    "src/project/guards.ts",
+    "src/project/issues.ts",
+    "src/scaffold.ts",
+    "src/types.ts (type) (lazy)"
+   ],
+   "exports": [
+    "LEGACY_GRID_DEFAULTS",
+    "LEGACY_LATENCY_OFFSET",
+    "LEGACY_SCAFFOLD_DEFAULTS",
+    "LEGACY_STYLE_DEFAULTS",
+    "PRESENTATION_MODES",
+    "SCAFFOLD_MAX_LEVELS",
+    "defaultGrid",
+    "defaultScaffold",
+    "defaultStyle",
+    "normalizeGrid",
+    "normalizeLatency",
+    "normalizeScaffold",
+    "normalizeStyle"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/parse.ts"
+   ]
+  },
+  "src/project/draft.ts": {
+   "class": "source",
+   "bytes": 10367,
+   "lines": 232,
+   "layer": "pure",
+   "imports": [
+    "src/project/guards.ts",
+    "src/project/ids.ts",
+    "src/project/issues.ts",
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "ASSET_KINDS",
+    "BuildResult",
+    "DraftPage",
+    "DraftStep",
+    "DraftTile",
+    "ProjectDraft",
+    "buildModel",
+    "effectiveOrder",
+    "isUntimed",
+    "readAssetRecord",
+    "tidyTiming",
+    "toDraft"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/migrate.ts",
+    "src/project/parse.ts",
+    "src/project/serialize.ts",
+    "src/project/state.ts"
+   ]
+  },
+  "src/project/file.ts": {
+   "class": "source",
+   "bytes": 1862,
+   "lines": 68,
+   "layer": "pure",
+   "imports": [
+    "src/project/model.ts (type) (lazy)",
+    "src/types.ts (type) (lazy)"
+   ],
+   "exports": [
+    "SaveFile",
+    "SaveFilePage",
+    "SaveFileStep",
+    "SaveFileTile",
+    "SaveFileTiming"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/migrate.ts",
+    "src/project/serialize.ts"
+   ]
+  },
+  "src/project/guards.ts": {
+   "class": "source",
+   "bytes": 729,
+   "lines": 21,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "Json",
+    "hasOwn",
+    "isFiniteNumber",
+    "isInteger",
+    "isRecord"
+   ],
+   "importedBy": [
+    "src/project/canonical.ts",
+    "src/project/defaults.ts",
+    "src/project/draft.ts",
+    "src/project/parse.ts"
+   ]
+  },
+  "src/project/ids.ts": {
+   "class": "source",
+   "bytes": 4457,
+   "lines": 101,
+   "layer": "pure",
+   "imports": [
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "IdKind",
+    "IdResolution",
+    "MAX_ID_NUMBER",
+    "idNumber",
+    "idsUsable",
+    "isAssetId",
+    "isCounter",
+    "isOccurrenceId",
+    "isTileId",
+    "makeId",
+    "newCounters",
+    "readCounters",
+    "resolveIds"
+   ],
+   "importedBy": [
+    "src/project/draft.ts",
+    "src/project/index.ts",
+    "src/project/parse.ts",
+    "src/runtime/pdf.ts"
+   ]
+  },
+  "src/project/index.ts": {
+   "class": "source",
+   "bytes": 731,
+   "lines": 19,
+   "layer": "pure",
+   "imports": [
+    "src/project/board.ts",
+    "src/project/canonical.ts",
+    "src/project/defaults.ts",
+    "src/project/draft.ts",
+    "src/project/file.ts",
+    "src/project/ids.ts",
+    "src/project/issues.ts",
+    "src/project/limits.ts",
+    "src/project/load.ts",
+    "src/project/migrate.ts",
+    "src/project/model.ts",
+    "src/project/notes.ts",
+    "src/project/parse.ts",
+    "src/project/serialize.ts",
+    "src/project/state.ts"
+   ],
+   "exports": [
+    "*",
+    "MigrateResult",
+    "ParseResult",
+    "SerializeOptions",
+    "VOLATILE",
+    "canonical",
+    "canonicalString",
+    "compareVersions",
+    "differences",
+    "migrate",
+    "parseSave",
+    "sameProject",
+    "serialize",
+    "upgrade"
+   ],
+   "importedBy": [
+    "bench/compat-check.spec.ts",
+    "index.tsx",
+    "src/teach/compile.ts",
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/unit/assets.test.ts",
+    "test/unit/board-match.test.ts",
+    "test/unit/open-set.test.ts",
+    "test/unit/project-load.test.ts",
+    "test/unit/project-model.test.ts",
+    "test/unit/project-notes.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/project/issues.ts": {
+   "class": "source",
+   "bytes": 1257,
+   "lines": 24,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "Issue",
+    "IssueLevel",
+    "errorsOf",
+    "hasErrors",
+    "issueError",
+    "issueWarning",
+    "warningsOf"
+   ],
+   "importedBy": [
+    "src/project/defaults.ts",
+    "src/project/draft.ts",
+    "src/project/index.ts",
+    "src/project/load.ts",
+    "src/project/migrate.ts",
+    "src/project/notes.ts",
+    "src/project/parse.ts"
+   ]
+  },
+  "src/project/limits.ts": {
+   "class": "source",
+   "bytes": 886,
+   "lines": 19,
+   "layer": "pure",
+   "imports": [],
+   "exports": [
+    "FALLBACK_PAGE",
+    "LIMITS"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/parse.ts"
+   ]
+  },
+  "src/project/load.ts": {
+   "class": "source",
+   "bytes": 5316,
+   "lines": 126,
+   "layer": "pure",
+   "imports": [
+    "src/assets/store.ts (type) (lazy)",
+    "src/project/issues.ts",
+    "src/project/migrate.ts",
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "LoadContext",
+    "LoadOutcome",
+    "LoadSource",
+    "LoadStage",
+    "ProjectHost",
+    "loadProject"
+   ],
+   "importedBy": [
+    "src/project/index.ts"
+   ]
+  },
+  "src/project/migrate.ts": {
+   "class": "source",
+   "bytes": 1368,
+   "lines": 32,
+   "layer": "pure",
+   "imports": [
+    "src/project/draft.ts",
+    "src/project/file.ts (type) (lazy)",
+    "src/project/issues.ts",
+    "src/project/model.ts (type) (lazy)",
+    "src/project/parse.ts",
+    "src/project/serialize.ts"
+   ],
+   "exports": [
+    "MigrateResult",
+    "migrate",
+    "upgrade"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/load.ts"
+   ]
+  },
+  "src/project/model.ts": {
+   "class": "source",
+   "bytes": 4828,
+   "lines": 145,
+   "layer": "pure",
+   "imports": [
+    "src/types.ts (type) (lazy)"
+   ],
+   "exports": [
+    "ACCEPTED_APP_NAMES",
+    "APP_NAME",
+    "AssetId",
+    "AssetKind",
+    "AssetRecord",
+    "FORMAT_VERSION",
+    "IdCounters",
+    "ModelAudio",
+    "ModelOccurrence",
+    "ModelPage",
+    "ModelRound",
+    "ModelSettings",
+    "ModelTile",
+    "ModelTiming",
+    "OccurrenceId",
+    "PageSource",
+    "ProjectModel",
+    "SourceNames",
+    "TileId",
+    "emptyNames"
+   ],
+   "importedBy": [
+    "src/assets/store.ts",
+    "src/project/board.ts",
+    "src/project/draft.ts",
+    "src/project/file.ts",
+    "src/project/ids.ts",
+    "src/project/index.ts",
+    "src/project/load.ts",
+    "src/project/migrate.ts",
+    "src/project/parse.ts",
+    "src/project/serialize.ts",
+    "src/project/state.ts",
+    "src/runtime/pdf.ts",
+    "src/types.ts"
+   ]
+  },
+  "src/project/notes.ts": {
+   "class": "source",
+   "bytes": 1743,
+   "lines": 31,
+   "layer": "pure",
+   "imports": [
+    "src/project/issues.ts (type) (lazy)"
+   ],
+   "exports": [
+    "UNREADABLE_PICTURE",
+    "lostPicturesNote"
+   ],
+   "importedBy": [
+    "src/project/index.ts"
+   ]
+  },
+  "src/project/parse.ts": {
+   "class": "source",
+   "bytes": 16309,
+   "lines": 303,
+   "layer": "pure",
+   "imports": [
+    "src/project/defaults.ts",
+    "src/project/draft.ts",
+    "src/project/guards.ts",
+    "src/project/ids.ts",
+    "src/project/issues.ts",
+    "src/project/limits.ts",
+    "src/project/model.ts"
+   ],
+   "exports": [
+    "ParseResult",
+    "compareVersions",
+    "parseSave"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/migrate.ts"
+   ]
+  },
+  "src/project/serialize.ts": {
+   "class": "source",
+   "bytes": 2945,
+   "lines": 72,
+   "layer": "pure",
+   "imports": [
+    "src/project/draft.ts",
+    "src/project/file.ts (type) (lazy)",
+    "src/project/model.ts"
+   ],
+   "exports": [
+    "SerializeOptions",
+    "serialize"
+   ],
+   "importedBy": [
+    "src/project/index.ts",
+    "src/project/migrate.ts"
+   ]
+  },
+  "src/project/state.ts": {
+   "class": "source",
+   "bytes": 6252,
+   "lines": 158,
+   "layer": "pure",
+   "imports": [
+    "src/project/draft.ts",
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "AppSnapshot",
+    "StatePage",
+    "StateStep",
+    "StateTile",
+    "StateTiming",
+    "draftFromSnapshot"
+   ],
+   "importedBy": [
+    "src/project/index.ts"
+   ]
+  },
+  "src/render.ts": {
+   "class": "source",
+   "bytes": 13636,
+   "lines": 307,
+   "imports": [
+    "pkg:mediabunny (lazy)"
+   ],
+   "exports": [
+    "FastRenderCancelled",
+    "FastRenderOptions",
+    "FastRenderSize",
+    "calibrateEncoder",
+    "hasWebCodecs",
+    "pickVideoCodec",
+    "renderFast"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/testing/hooks.ts"
+   ],
+   "testedBy": [
+    "test/harness/harness.ts"
+   ]
+  },
+  "src/runtime/pdf.ts": {
+   "class": "source",
+   "bytes": 9961,
+   "lines": 237,
+   "layer": "runtime",
+   "imports": [
+    "src/project/ids.ts",
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "CanvasLike",
+    "PDF_BOXES",
+    "PDF_PAGE_SCALE",
+    "PdfBox",
+    "PdfDocumentLike",
+    "PdfGeometry",
+    "PdfLoadingTaskLike",
+    "PdfOpener",
+    "PdfPageLike",
+    "PdfReader",
+    "PdfRenderOptions",
+    "PdfViewportLike",
+    "RenderedPdfPage",
+    "openPdf",
+    "parsePdfSourceId",
+    "pdfSourceId"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ],
+   "testedBy": [
+    "test/harness/harness.ts",
+    "test/unit/pdf-reader.test.ts"
+   ]
+  },
+  "src/scaffold.ts": {
+   "class": "source",
+   "bytes": 7864,
+   "lines": 184,
+   "imports": [
+    "src/types.ts"
+   ],
+   "exports": [
+    "ResolvedMaskMode",
+    "WORD_BAND_DEFAULT",
+    "WORD_BAND_MAX",
+    "WORD_BAND_MIN",
+    "clampWordBand",
+    "clearMaskColorCache",
+    "drawContentMask",
+    "isMasked",
+    "levelMaskMode",
+    "resolveMaskMode",
+    "tileMaskColor"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/project/defaults.ts"
+   ],
+   "testedBy": [
+    "test/harness/harness.ts",
+    "test/unit/scaffold.test.ts",
+    "test/unit/smoke.test.ts"
+   ]
+  },
+  "src/teach/cards.ts": {
+   "class": "source",
+   "bytes": 3562,
+   "lines": 82,
+   "layer": "pure",
+   "imports": [
+    "src/music/rhythm.ts"
+   ],
+   "exports": [
+    "CARD_SETS",
+    "Card",
+    "CardArt",
+    "CardSet",
+    "FRUIT_CARDS",
+    "NoArtError",
+    "NoCardError",
+    "cardFor"
+   ],
+   "importedBy": [
+    "src/teach/catalogue.ts",
+    "src/teach/compile-pitch.ts",
+    "src/teach/compile.ts",
+    "src/teach/pitch-cards.ts",
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/unit/open-set.test.ts",
+    "test/unit/teach-catalogue.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/teach/cards/avocado.jpg": {
+   "class": "source-asset",
+   "bytes": 155358,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/beet.jpg": {
+   "class": "source-asset",
+   "bytes": 98310,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/cherry.jpg": {
+   "class": "source-asset",
+   "bytes": 102594,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/pineapple.jpg": {
+   "class": "source-asset",
+   "bytes": 146672,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/shh.jpg": {
+   "class": "source-asset",
+   "bytes": 92205,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/catalogue.ts": {
+   "class": "source",
+   "bytes": 4551,
+   "lines": 101,
+   "layer": "pure",
+   "imports": [
+    "src/music/rhythm.ts",
+    "src/teach/cards.ts"
+   ],
+   "exports": [
+    "EARLY_YEARS",
+    "RHYTHM_SETS",
+    "RhythmSetInfo",
+    "cardsUsedBy",
+    "findSet"
+   ],
+   "importedBy": [
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/e2e/rhythm.spec.ts",
+    "test/unit/open-set.test.ts",
+    "test/unit/rhythm-library.test.ts",
+    "test/unit/teach-catalogue.test.ts"
+   ]
+  },
+  "src/teach/compile-pitch.ts": {
+   "class": "source",
+   "bytes": 3495,
+   "lines": 65,
+   "layer": "pure",
+   "imports": [
+    "src/audio/synth.ts",
+    "src/music/pitch.ts",
+    "src/music/rhythm.ts",
+    "src/teach/cards.ts (type) (lazy)",
+    "src/teach/compile.ts",
+    "src/teach/pitch-cards.ts"
+   ],
+   "exports": [
+    "CompilePitchInput",
+    "compilePitch",
+    "pitchHitsOf"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/unit/teach-compile-pitch.test.ts"
+   ]
+  },
+  "src/teach/compile.ts": {
+   "class": "source",
+   "bytes": 10561,
+   "lines": 213,
+   "layer": "pure",
+   "imports": [
+    "src/assets/sha256.ts",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
+    "src/music/rhythm.ts",
+    "src/project/index.ts",
+    "src/teach/cards.ts"
+   ],
+   "exports": [
+    "CompileInput",
+    "CompiledSet",
+    "GENERATED_AT",
+    "SetParts",
+    "TILE_SIDE",
+    "TimedCard",
+    "buildSet",
+    "clickHits",
+    "compile",
+    "hitsOf",
+    "toBase64",
+    "tracksSeconds"
+   ],
+   "importedBy": [
+    "src/teach/compile-pitch.ts",
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/e2e/rhythm.spec.ts",
+    "test/unit/teach-catalogue.test.ts",
+    "test/unit/teach-compile-pitch.test.ts",
+    "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/teach/pitch-cards.ts": {
+   "class": "source",
+   "bytes": 1961,
+   "lines": 40,
+   "layer": "pure",
+   "imports": [
+    "src/music/pitch.ts (type) (lazy)",
+    "src/teach/cards.ts"
+   ],
+   "exports": [
+    "BELL_CARDS",
+    "cardForNote",
+    "noteKey"
+   ],
+   "importedBy": [
+    "src/teach/compile-pitch.ts"
+   ],
+   "testedBy": [
+    "test/unit/teach-compile-pitch.test.ts"
+   ]
+  },
+  "src/testing/hooks.ts": {
+   "class": "source",
+   "bytes": 19654,
+   "lines": 410,
+   "imports": [
+    "src/assets/index.ts",
+    "src/render.ts",
+    "src/types.ts (type) (lazy)",
+    "src/workspace/open-set.ts (lazy)"
+   ],
+   "exports": [
+    "ExportKind",
+    "SeeSongTestApi",
+    "TestInternals",
+    "installTestHooks"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ],
+   "testedBy": [
+    "test/e2e/support/app.ts"
+   ]
+  },
+  "src/types.ts": {
+   "class": "source",
+   "bytes": 18433,
+   "lines": 417,
+   "imports": [
+    "src/project/model.ts (type) (lazy)"
+   ],
+   "exports": [
+    "AppState",
+    "GridConfig",
+    "ProjectOrigin",
+    "ProjectPage",
+    "ProjectSaveData",
+    "ScaffoldConfig",
+    "ScaffoldMaskMode",
+    "SequenceStep",
+    "StyleConfig",
+    "SymbolTile"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/project/defaults.ts",
+    "src/project/file.ts",
+    "src/project/model.ts",
+    "src/scaffold.ts",
+    "src/testing/hooks.ts"
+   ]
+  },
+  "src/ui/overlay-lock.ts": {
+   "class": "source",
+   "bytes": 3334,
+   "lines": 65,
+   "imports": [],
+   "exports": [
+    "OPEN_CLASS",
+    "OVERLAY_SELECTOR",
+    "installOverlayLock"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ]
+  },
+  "src/ui/pictograms.ts": {
+   "class": "source",
+   "bytes": 585,
+   "lines": 11,
+   "imports": [],
+   "exports": [
+    "pi"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ]
+  },
+  "src/ui/tokens.css": {
+   "class": "source-asset",
+   "bytes": 4979,
+   "importedBy": [
+    "index.html",
+    "seesong/index.html"
+   ]
+  },
+  "src/vite-env.d.ts": {
+   "class": "source",
+   "bytes": 38,
+   "lines": 2,
+   "imports": []
+  },
+  "src/workspace/card-art.ts": {
+   "class": "source",
+   "bytes": 1187,
+   "lines": 27,
+   "imports": [
+    "src/teach/cards/avocado.jpg",
+    "src/teach/cards/beet.jpg",
+    "src/teach/cards/cherry.jpg",
+    "src/teach/cards/pineapple.jpg",
+    "src/teach/cards/shh.jpg"
+   ],
+   "exports": [
+    "CARD_FILES",
+    "CardFile"
+   ],
+   "importedBy": [
+    "src/workspace/open-set.ts"
+   ],
+   "testedBy": [
+    "test/unit/open-set.test.ts"
+   ]
+  },
+  "src/workspace/open-set.ts": {
+   "class": "source",
+   "bytes": 6095,
+   "lines": 116,
+   "imports": [
+    "src/music/rhythm.ts",
+    "src/project/index.ts (type) (lazy)",
+    "src/teach/cards.ts",
+    "src/teach/catalogue.ts",
+    "src/teach/compile.ts",
+    "src/workspace/card-art.ts"
+   ],
+   "exports": [
+    "FetchBytes",
+    "SetDoor",
+    "SetOpenResult",
+    "openMade",
+    "openSet"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/testing/hooks.ts"
+   ],
+   "testedBy": [
+    "test/unit/open-set.test.ts"
+   ]
+  },
+  "test/README.md": {
+   "class": "test",
+   "bytes": 78205
+  },
+  "test/compat-refs.json": {
+   "class": "test",
+   "bytes": 2120
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 116815
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-nowNext-tile3.png": {
+   "class": "test",
+   "bytes": 92541
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 99731
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-sheet-tile3.png": {
+   "class": "test",
+   "bytes": 133904
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-spotlight-tile3.png": {
+   "class": "test",
+   "bytes": 86091
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/1080-vertical-tile3.png": {
+   "class": "test",
+   "bytes": 85495
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-end.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 24357
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-last.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 20751
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 19822
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-end.png": {
+   "class": "test",
+   "bytes": 13350
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-intro.png": {
+   "class": "test",
+   "bytes": 19127
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-last.png": {
+   "class": "test",
+   "bytes": 13350
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-tile1.png": {
+   "class": "test",
+   "bytes": 20284
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-tile3.png": {
+   "class": "test",
+   "bytes": 17132
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-tile4-after.png": {
+   "class": "test",
+   "bytes": 16914
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-nowNext-tile4-before.png": {
+   "class": "test",
+   "bytes": 17132
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-end.png": {
+   "class": "test",
+   "bytes": 18431
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-intro.png": {
+   "class": "test",
+   "bytes": 12070
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-last.png": {
+   "class": "test",
+   "bytes": 18431
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile1.png": {
+   "class": "test",
+   "bytes": 14522
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 19000
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile4-after.png": {
+   "class": "test",
+   "bytes": 18797
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile4-before.png": {
+   "class": "test",
+   "bytes": 19000
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-end.png": {
+   "class": "test",
+   "bytes": 42060
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-intro.png": {
+   "class": "test",
+   "bytes": 18638
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-last.png": {
+   "class": "test",
+   "bytes": 41366
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-tile1.png": {
+   "class": "test",
+   "bytes": 31982
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-tile3.png": {
+   "class": "test",
+   "bytes": 35181
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-tile4-after.png": {
+   "class": "test",
+   "bytes": 33845
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-tile4-before.png": {
+   "class": "test",
+   "bytes": 36361
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-end.png": {
+   "class": "test",
+   "bytes": 13350
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-intro.png": {
+   "class": "test",
+   "bytes": 16149
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-last.png": {
+   "class": "test",
+   "bytes": 13350
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-tile1.png": {
+   "class": "test",
+   "bytes": 16801
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-tile3.png": {
+   "class": "test",
+   "bytes": 14916
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-tile4-after.png": {
+   "class": "test",
+   "bytes": 12351
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-spotlight-tile4-before.png": {
+   "class": "test",
+   "bytes": 14916
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-end.png": {
+   "class": "test",
+   "bytes": 8540
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-intro.png": {
+   "class": "test",
+   "bytes": 11328
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-last.png": {
+   "class": "test",
+   "bytes": 12831
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-tile1.png": {
+   "class": "test",
+   "bytes": 15065
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-tile3.png": {
+   "class": "test",
+   "bytes": 16179
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-tile4-after.png": {
+   "class": "test",
+   "bytes": 15774
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/360-vertical-tile4-before.png": {
+   "class": "test",
+   "bytes": 15456
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-end.png": {
+   "class": "test",
+   "bytes": 43791
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 65874
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-last.png": {
+   "class": "test",
+   "bytes": 43791
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 59952
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 61658
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 55838
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 61658
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-end.png": {
+   "class": "test",
+   "bytes": 39084
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-intro.png": {
+   "class": "test",
+   "bytes": 53679
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-last.png": {
+   "class": "test",
+   "bytes": 39084
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-tile1.png": {
+   "class": "test",
+   "bytes": 57039
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-tile3.png": {
+   "class": "test",
+   "bytes": 48886
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-tile4-after.png": {
+   "class": "test",
+   "bytes": 47566
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-nowNext-tile4-before.png": {
+   "class": "test",
+   "bytes": 48886
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-end.png": {
+   "class": "test",
+   "bytes": 52185
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-intro.png": {
+   "class": "test",
+   "bytes": 34514
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-last.png": {
+   "class": "test",
+   "bytes": 52185
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile1.png": {
+   "class": "test",
+   "bytes": 40958
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 53228
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile4-after.png": {
+   "class": "test",
+   "bytes": 52177
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile4-before.png": {
+   "class": "test",
+   "bytes": 53228
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-end.png": {
+   "class": "test",
+   "bytes": 100488
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-intro.png": {
+   "class": "test",
+   "bytes": 58457
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-last.png": {
+   "class": "test",
+   "bytes": 99830
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-tile1.png": {
+   "class": "test",
+   "bytes": 74768
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-tile3.png": {
+   "class": "test",
+   "bytes": 77890
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-tile4-after.png": {
+   "class": "test",
+   "bytes": 77932
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-tile4-before.png": {
+   "class": "test",
+   "bytes": 79560
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-end.png": {
+   "class": "test",
+   "bytes": 39904
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-intro.png": {
+   "class": "test",
+   "bytes": 48611
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-last.png": {
+   "class": "test",
+   "bytes": 39904
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-tile1.png": {
+   "class": "test",
+   "bytes": 51269
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-tile3.png": {
+   "class": "test",
+   "bytes": 44928
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-tile4-after.png": {
+   "class": "test",
+   "bytes": 37351
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-spotlight-tile4-before.png": {
+   "class": "test",
+   "bytes": 44928
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-end.png": {
+   "class": "test",
+   "bytes": 26897
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-intro.png": {
+   "class": "test",
+   "bytes": 33289
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-last.png": {
+   "class": "test",
+   "bytes": 36369
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-tile1.png": {
+   "class": "test",
+   "bytes": 41163
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-tile3.png": {
+   "class": "test",
+   "bytes": 44763
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-tile4-after.png": {
+   "class": "test",
+   "bytes": 43008
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/720-vertical-tile4-before.png": {
+   "class": "test",
+   "bytes": 42702
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-end.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 24357
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-last.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 22042
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 20996
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/pulse-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-end.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 24357
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-last.png": {
+   "class": "test",
+   "bytes": 14800
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 20751
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 19822
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 21855
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-end.png": {
+   "class": "test",
+   "bytes": 18431
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-intro.png": {
+   "class": "test",
+   "bytes": 17599
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-last.png": {
+   "class": "test",
+   "bytes": 18431
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile1.png": {
+   "class": "test",
+   "bytes": 19231
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 19000
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile4-after.png": {
+   "class": "test",
+   "bytes": 18797
+  },
+  "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile4-before.png": {
+   "class": "test",
+   "bytes": 19000
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-end.png": {
+   "class": "test",
+   "bytes": 25257
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 24433
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-last.png": {
+   "class": "test",
+   "bytes": 32611
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-q1.png": {
+   "class": "test",
+   "bytes": 30461
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-q2.png": {
+   "class": "test",
+   "bytes": 35206
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-q3.png": {
+   "class": "test",
+   "bytes": 31085
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 21515
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 22954
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 20409
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 22671
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-end.png": {
+   "class": "test",
+   "bytes": 62108
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 65832
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-last.png": {
+   "class": "test",
+   "bytes": 77177
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-q1.png": {
+   "class": "test",
+   "bytes": 72525
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-q2.png": {
+   "class": "test",
+   "bytes": 83384
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-q3.png": {
+   "class": "test",
+   "bytes": 74345
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 55879
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 58158
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 51906
+  },
+  "test/e2e/__goldens__/golden.spec.ts/canon/720-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 57541
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-end.png": {
+   "class": "test",
+   "bytes": 11777
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 23503
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-last.png": {
+   "class": "test",
+   "bytes": 11777
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 16690
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 18972
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 17944
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 18972
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-end.png": {
+   "class": "test",
+   "bytes": 11667
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-intro.png": {
+   "class": "test",
+   "bytes": 16105
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-last.png": {
+   "class": "test",
+   "bytes": 11667
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-tile1.png": {
+   "class": "test",
+   "bytes": 16765
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-tile3.png": {
+   "class": "test",
+   "bytes": 15247
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-tile4-after.png": {
+   "class": "test",
+   "bytes": 15882
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-nowNext-tile4-before.png": {
+   "class": "test",
+   "bytes": 15247
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-end.png": {
+   "class": "test",
+   "bytes": 14110
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-intro.png": {
+   "class": "test",
+   "bytes": 11535
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-last.png": {
+   "class": "test",
+   "bytes": 14110
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile1.png": {
+   "class": "test",
+   "bytes": 14108
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 17407
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile4-after.png": {
+   "class": "test",
+   "bytes": 13234
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile4-before.png": {
+   "class": "test",
+   "bytes": 17407
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-end.png": {
+   "class": "test",
+   "bytes": 28413
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-intro.png": {
+   "class": "test",
+   "bytes": 14577
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-last.png": {
+   "class": "test",
+   "bytes": 29201
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-tile1.png": {
+   "class": "test",
+   "bytes": 27159
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-tile3.png": {
+   "class": "test",
+   "bytes": 29244
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-tile4-after.png": {
+   "class": "test",
+   "bytes": 27075
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-tile4-before.png": {
+   "class": "test",
+   "bytes": 30246
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-end.png": {
+   "class": "test",
+   "bytes": 10190
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-intro.png": {
+   "class": "test",
+   "bytes": 12775
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-last.png": {
+   "class": "test",
+   "bytes": 10190
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-tile1.png": {
+   "class": "test",
+   "bytes": 12826
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-tile3.png": {
+   "class": "test",
+   "bytes": 11741
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-tile4-after.png": {
+   "class": "test",
+   "bytes": 11353
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-spotlight-tile4-before.png": {
+   "class": "test",
+   "bytes": 11741
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-end.png": {
+   "class": "test",
+   "bytes": 8338
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-intro.png": {
+   "class": "test",
+   "bytes": 10811
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-last.png": {
+   "class": "test",
+   "bytes": 12031
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-tile1.png": {
+   "class": "test",
+   "bytes": 14085
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-tile3.png": {
+   "class": "test",
+   "bytes": 15418
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-tile4-after.png": {
+   "class": "test",
+   "bytes": 15235
+  },
+  "test/e2e/__goldens__/golden.spec.ts/image-board/360-vertical-tile4-before.png": {
+   "class": "test",
+   "bytes": 14663
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-end.png": {
+   "class": "test",
+   "bytes": 15086
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 27726
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-last.png": {
+   "class": "test",
+   "bytes": 15086
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 19673
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 21041
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 19150
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 21041
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-end.png": {
+   "class": "test",
+   "bytes": 15070
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-intro.png": {
+   "class": "test",
+   "bytes": 17540
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-last.png": {
+   "class": "test",
+   "bytes": 15070
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-tile1.png": {
+   "class": "test",
+   "bytes": 18345
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-tile3.png": {
+   "class": "test",
+   "bytes": 17403
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-tile4-after.png": {
+   "class": "test",
+   "bytes": 15630
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-nowNext-tile4-before.png": {
+   "class": "test",
+   "bytes": 17403
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-end.png": {
+   "class": "test",
+   "bytes": 13446
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-intro.png": {
+   "class": "test",
+   "bytes": 11505
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-last.png": {
+   "class": "test",
+   "bytes": 13446
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile1.png": {
+   "class": "test",
+   "bytes": 14236
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile3.png": {
+   "class": "test",
+   "bytes": 19496
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile4-after.png": {
+   "class": "test",
+   "bytes": 12508
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile4-before.png": {
+   "class": "test",
+   "bytes": 19496
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-end.png": {
+   "class": "test",
+   "bytes": 34316
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-intro.png": {
+   "class": "test",
+   "bytes": 19164
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-last.png": {
+   "class": "test",
+   "bytes": 35253
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-tile1.png": {
+   "class": "test",
+   "bytes": 31893
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-tile3.png": {
+   "class": "test",
+   "bytes": 33717
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-tile4-after.png": {
+   "class": "test",
+   "bytes": 29787
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-tile4-before.png": {
+   "class": "test",
+   "bytes": 35052
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-end.png": {
+   "class": "test",
+   "bytes": 15856
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-intro.png": {
+   "class": "test",
+   "bytes": 14870
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-last.png": {
+   "class": "test",
+   "bytes": 15856
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-tile1.png": {
+   "class": "test",
+   "bytes": 15157
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-tile3.png": {
+   "class": "test",
+   "bytes": 15856
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-tile4-after.png": {
+   "class": "test",
+   "bytes": 11247
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-spotlight-tile4-before.png": {
+   "class": "test",
+   "bytes": 15856
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-end.png": {
+   "class": "test",
+   "bytes": 10029
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-intro.png": {
+   "class": "test",
+   "bytes": 11431
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-last.png": {
+   "class": "test",
+   "bytes": 13487
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-tile1.png": {
+   "class": "test",
+   "bytes": 14331
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-tile3.png": {
+   "class": "test",
+   "bytes": 16649
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-tile4-after.png": {
+   "class": "test",
+   "bytes": 16337
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-vertical-tile4-before.png": {
+   "class": "test",
+   "bytes": 16001
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-conveyor-end.png": {
+   "class": "test",
+   "bytes": 15086
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-conveyor-step2.png": {
+   "class": "test",
+   "bytes": 21549
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-conveyor-step5.png": {
+   "class": "test",
+   "bytes": 17798
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-conveyor-step8.png": {
+   "class": "test",
+   "bytes": 18702
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-sheet-end.png": {
+   "class": "test",
+   "bytes": 34316
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-sheet-step2.png": {
+   "class": "test",
+   "bytes": 37186
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-sheet-step5.png": {
+   "class": "test",
+   "bytes": 30206
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage0-sheet-step8.png": {
+   "class": "test",
+   "bytes": 31593
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-conveyor-end.png": {
+   "class": "test",
+   "bytes": 15086
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-conveyor-step2.png": {
+   "class": "test",
+   "bytes": 21480
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-conveyor-step5.png": {
+   "class": "test",
+   "bytes": 17798
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-conveyor-step8.png": {
+   "class": "test",
+   "bytes": 18702
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-sheet-end.png": {
+   "class": "test",
+   "bytes": 34316
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-sheet-step2.png": {
+   "class": "test",
+   "bytes": 35636
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-sheet-step5.png": {
+   "class": "test",
+   "bytes": 30206
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage1-sheet-step8.png": {
+   "class": "test",
+   "bytes": 31593
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-conveyor-end.png": {
+   "class": "test",
+   "bytes": 15086
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-conveyor-step2.png": {
+   "class": "test",
+   "bytes": 19994
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-conveyor-step5.png": {
+   "class": "test",
+   "bytes": 16103
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-conveyor-step8.png": {
+   "class": "test",
+   "bytes": 18702
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-sheet-end.png": {
+   "class": "test",
+   "bytes": 33287
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-sheet-step2.png": {
+   "class": "test",
+   "bytes": 34105
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-sheet-step5.png": {
+   "class": "test",
+   "bytes": 28054
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage2-sheet-step8.png": {
+   "class": "test",
+   "bytes": 31593
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-conveyor-end.png": {
+   "class": "test",
+   "bytes": 11005
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-conveyor-step2.png": {
+   "class": "test",
+   "bytes": 18059
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-conveyor-step5.png": {
+   "class": "test",
+   "bytes": 14345
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-conveyor-step8.png": {
+   "class": "test",
+   "bytes": 17613
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-sheet-end.png": {
+   "class": "test",
+   "bytes": 29974
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-sheet-step2.png": {
+   "class": "test",
+   "bytes": 32543
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-sheet-step5.png": {
+   "class": "test",
+   "bytes": 26817
+  },
+  "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/stage3-sheet-step8.png": {
+   "class": "test",
+   "bytes": 29645
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-end.png": {
+   "class": "test",
+   "bytes": 32789
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 23962
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-last.png": {
+   "class": "test",
+   "bytes": 32615
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-q1.png": {
+   "class": "test",
+   "bytes": 20296
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-q2.png": {
+   "class": "test",
+   "bytes": 28674
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-q3.png": {
+   "class": "test",
+   "bytes": 32747
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 21693
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 23826
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 22317
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/360-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 23631
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-end.png": {
+   "class": "test",
+   "bytes": 77015
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-intro.png": {
+   "class": "test",
+   "bytes": 64961
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-last.png": {
+   "class": "test",
+   "bytes": 77023
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-q1.png": {
+   "class": "test",
+   "bytes": 51234
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-q2.png": {
+   "class": "test",
+   "bytes": 67327
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-q3.png": {
+   "class": "test",
+   "bytes": 76785
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-tile1.png": {
+   "class": "test",
+   "bytes": 56098
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-tile3.png": {
+   "class": "test",
+   "bytes": 59564
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-tile4-after.png": {
+   "class": "test",
+   "bytes": 55861
+  },
+  "test/e2e/__goldens__/golden.spec.ts/round/720-conveyor-tile4-before.png": {
+   "class": "test",
+   "bytes": 59227
+  },
+  "test/e2e/__goldens__/harness.spec.ts/masks/custom-1.png": {
+   "class": "test",
+   "bytes": 31482
+  },
+  "test/e2e/bench-hooks.spec.ts": {
+   "class": "test",
+   "bytes": 2899,
+   "lines": 59,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/support/webm.ts"
+   ]
+  },
+  "test/e2e/build.spec.ts": {
+   "class": "test",
+   "bytes": 8695,
+   "lines": 145,
+   "imports": [
+    "pkg:@playwright/test",
+    "test/e2e/support/app.ts"
+   ]
+  },
+  "test/e2e/characterisation/c01-modes.spec.ts": {
+   "class": "test",
+   "bytes": 8393,
+   "lines": 145,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "pkg:jszip",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c02-upload.spec.ts": {
+   "class": "test",
+   "bytes": 17411,
+   "lines": 301,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c03-video-import.spec.ts": {
+   "class": "test",
+   "bytes": 20925,
+   "lines": 345,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c04-detection.spec.ts": {
+   "class": "test",
+   "bytes": 10325,
+   "lines": 192,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c05-define.spec.ts": {
+   "class": "test",
+   "bytes": 36578,
+   "lines": 635,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/colour.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c06-09-helpers.ts": {
+   "class": "test",
+   "bytes": 20004,
+   "lines": 433,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "CUSTOM1_PINK",
+    "SONG8",
+    "SONG8_TAPS",
+    "SONG8_TIMINGS",
+    "TAP_ALLOWANCE_SEC",
+    "UNTIMED4",
+    "alertFrom",
+    "animationsDone",
+    "backToDefine",
+    "badges",
+    "colourDistance",
+    "confirmModal",
+    "defineClick",
+    "defineDrag",
+    "expectTimingsNear",
+    "finishOrder",
+    "freshProject",
+    "highlighted",
+    "levelButton",
+    "loopBounds",
+    "loopClasses",
+    "markOrderLoop",
+    "masks",
+    "modeButton",
+    "navItems",
+    "openOrder",
+    "orderOutline",
+    "orderReady",
+    "orderRefs",
+    "pressed",
+    "previewButton",
+    "recordTaps",
+    "replacePicture",
+    "round4",
+    "setClock",
+    "settleSync",
+    "songPlaying",
+    "stagesOf",
+    "stagesSwitch",
+    "startRecording",
+    "stripButton",
+    "stripItems",
+    "stripNumbers",
+    "stripThumbs",
+    "syncAudio",
+    "syncReady",
+    "syncState",
+    "tapAt",
+    "tapTile",
+    "tapTiles",
+    "thumbCentre",
+    "timedProject",
+    "timelineDrag",
+    "timings",
+    "untimedSync",
+    "waitForView"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c06-order.spec.ts",
+    "test/e2e/characterisation/c07-round-marks.spec.ts",
+    "test/e2e/characterisation/c08-sync.spec.ts",
+    "test/e2e/characterisation/c09-stages.spec.ts",
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c13-undo.spec.ts",
+    "test/e2e/characterisation/c14-start-over-stepper.spec.ts",
+    "test/e2e/characterisation/c16-keyboard.spec.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/known-defects/order-sync-stages.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/characterisation/c06-order.spec.ts": {
+   "class": "test",
+   "bytes": 29254,
+   "lines": 510,
+   "imports": [
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c07-round-marks.spec.ts": {
+   "class": "test",
+   "bytes": 21727,
+   "lines": 383,
+   "imports": [
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c08-sync.spec.ts": {
+   "class": "test",
+   "bytes": 22058,
+   "lines": 387,
+   "imports": [
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c09-stages.spec.ts": {
+   "class": "test",
+   "bytes": 26214,
+   "lines": 436,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c10-11-helpers.ts": {
+   "class": "test",
+   "bytes": 14515,
+   "lines": 301,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "ACCENT",
+    "DrawnRect",
+    "FAST_PATH_MUXER",
+    "MODE_VALUES",
+    "PixelBox",
+    "PresentationMode",
+    "REALTIME_MUXER",
+    "Region",
+    "VOICE_COLOURS",
+    "canvasNow",
+    "collectDownloads",
+    "colourBox",
+    "colourBoxes",
+    "drawnRects",
+    "encoderCounts",
+    "encoderProbe",
+    "frame",
+    "muxingApp",
+    "pills",
+    "pixelAt",
+    "previewAudio",
+    "previewPlaying",
+    "renderPercent",
+    "renderUnderWay",
+    "resultReady",
+    "rgb",
+    "segButton",
+    "setMode",
+    "toResult",
+    "toResultAsOpened"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts"
+   ]
+  },
+  "test/e2e/characterisation/c10-result.spec.ts": {
+   "class": "test",
+   "bytes": 71026,
+   "lines": 1134,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c11-exports-ui.spec.ts": {
+   "class": "test",
+   "bytes": 25598,
+   "lines": 421,
+   "imports": [
+    "pkg:jszip",
+    "pkg:pdfjs-dist/legacy/build/pdf.js (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/support/webm.ts"
+   ]
+  },
+  "test/e2e/characterisation/c12-16-helpers.ts": {
+   "class": "test",
+   "bytes": 9800,
+   "lines": 212,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "SavedName",
+    "appReloaded",
+    "boardTileColours",
+    "defineTileColours",
+    "doneConnectors",
+    "editableState",
+    "expectOneUndoStep",
+    "meanDifference",
+    "openSaved",
+    "redoButton",
+    "saveButton",
+    "savedJson",
+    "savedText",
+    "shownViews",
+    "sourceFilesOf",
+    "spread",
+    "stepButton",
+    "stepperState",
+    "syncPlayer",
+    "undoButton"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c13-undo.spec.ts",
+    "test/e2e/characterisation/c14-start-over-stepper.spec.ts",
+    "test/e2e/characterisation/c15-theme-contrast-motion.spec.ts",
+    "test/e2e/characterisation/c16-keyboard.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/characterisation/c12-save-load.spec.ts": {
+   "class": "test",
+   "bytes": 17139,
+   "lines": 273,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c13-undo.spec.ts": {
+   "class": "test",
+   "bytes": 12776,
+   "lines": 230,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c14-start-over-stepper.spec.ts": {
+   "class": "test",
+   "bytes": 8601,
+   "lines": 150,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c15-theme-contrast-motion.spec.ts": {
+   "class": "test",
+   "bytes": 11454,
+   "lines": 196,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c16-keyboard.spec.ts": {
+   "class": "test",
+   "bytes": 9307,
+   "lines": 171,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c17-window-fit.spec.ts": {
+   "class": "test",
+   "bytes": 42967,
+   "lines": 611,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/c18-brand.spec.ts": {
+   "class": "test",
+   "bytes": 24679,
+   "lines": 401,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/overlay-lock.spec.ts": {
+   "class": "test",
+   "bytes": 14257,
+   "lines": 259,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/characterisation/upload-define-helpers.ts": {
+   "class": "test",
+   "bytes": 22555,
+   "lines": 479,
+   "imports": [
+    "pkg:@playwright/test",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/settings.ts"
+   ],
+   "exports": [
+    "FAINT_LEVELS",
+    "Payload",
+    "VIDEO_SPECS",
+    "acceptDialog",
+    "boardFiles",
+    "canvasPosition",
+    "centreOf",
+    "chooseFiles",
+    "clickCanvas",
+    "clickTile",
+    "cropBox",
+    "defineReady",
+    "defineTileColours",
+    "deleteButton",
+    "dragBy",
+    "dragCanvas",
+    "faintBoard",
+    "fixtureFile",
+    "frameTimes",
+    "gradedBoard",
+    "gridSizes",
+    "importVideo",
+    "makePng",
+    "meanDifference",
+    "openManualPicker",
+    "openOrder",
+    "outlineRects",
+    "pagePerClientPx",
+    "payload",
+    "renamed",
+    "sheetVideo",
+    "shownPage",
+    "startBoard",
+    "startKaraoke",
+    "ticked",
+    "tileCentre",
+    "undoTop",
+    "uploadFiles"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c01-modes.spec.ts",
+    "test/e2e/characterisation/c02-upload.spec.ts",
+    "test/e2e/characterisation/c03-video-import.spec.ts",
+    "test/e2e/characterisation/c04-detection.spec.ts",
+    "test/e2e/characterisation/c05-define.spec.ts",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c13-undo.spec.ts",
+    "test/e2e/characterisation/c14-start-over-stepper.spec.ts",
+    "test/e2e/characterisation/c16-keyboard.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/known-defects/upload-define.spec.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/environment.spec.ts": {
+   "class": "test",
+   "bytes": 5704,
+   "lines": 117,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/cdp.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "EXPECTED_BROWSER"
+   ]
+  },
+  "test/e2e/export.spec.ts": {
+   "class": "test",
+   "bytes": 20070,
+   "lines": 329,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "pkg:jszip",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/support/webm.ts"
+   ]
+  },
+  "test/e2e/file-drop.spec.ts": {
+   "class": "test",
+   "bytes": 1621,
+   "lines": 31,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/fixtures.spec.ts": {
+   "class": "test",
+   "bytes": 2300,
+   "lines": 42,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/golden.spec.ts": {
+   "class": "test",
+   "bytes": 8774,
+   "lines": 172,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/golden.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/harness.spec.ts": {
+   "class": "test",
+   "bytes": 3409,
+   "lines": 70,
+   "imports": [
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/golden.ts",
+    "test/e2e/support/harness.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/hooks.spec.ts": {
+   "class": "test",
+   "bytes": 3213,
+   "lines": 57,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/hub.spec.ts": {
+   "class": "test",
+   "bytes": 35845,
+   "lines": 566,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/colour.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/known-defects/order-sync-stages.spec.ts": {
+   "class": "test",
+   "bytes": 16529,
+   "lines": 271,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/known-defects/project-undo-settings.spec.ts": {
+   "class": "test",
+   "bytes": 24879,
+   "lines": 443,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/known-defects/result-exports.spec.ts": {
+   "class": "test",
+   "bytes": 35589,
+   "lines": 619,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/known-defects/upload-define.spec.ts": {
+   "class": "test",
+   "bytes": 19531,
+   "lines": 348,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/migration.spec.ts": {
+   "class": "test",
+   "bytes": 17558,
+   "lines": 321,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/migration/helpers.ts": {
+   "class": "test",
+   "bytes": 13031,
+   "lines": 256,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "src/project/index.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "ACCESSORS",
+    "Accessor",
+    "EXPECTED_DIR",
+    "FORMATS_DIR",
+    "HISTORICAL_DIR",
+    "WRITE_FORMATS",
+    "accessor",
+    "expectRoundTrip",
+    "expectState",
+    "expectedFor",
+    "fixtureText",
+    "formatFiles",
+    "historicalNames",
+    "jsonDiff",
+    "loadAndWait",
+    "loadedMessage",
+    "pickLike",
+    "quotedNames",
+    "readJson",
+    "readState",
+    "saveAnyway",
+    "settle",
+    "timingTolerance",
+    "withoutNotes"
+   ],
+   "importedBy": [
+    "bench/compat-check.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/migration.spec.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/open-project.spec.ts": {
+   "class": "test",
+   "bytes": 12937,
+   "lines": 227,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/hold.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/pdf-reader.spec.ts": {
+   "class": "test",
+   "bytes": 3090,
+   "lines": 59,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/harness.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/project-ids.spec.ts": {
+   "class": "test",
+   "bytes": 18423,
+   "lines": 311,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/projects.spec.ts": {
+   "class": "test",
+   "bytes": 1400,
+   "lines": 28,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/reopen.spec.ts": {
+   "class": "test",
+   "bytes": 47202,
+   "lines": 775,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/hold.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/rhythm.spec.ts": {
+   "class": "test",
+   "bytes": 29987,
+   "lines": 487,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "src/music/rhythm.ts",
+    "src/project/index.ts",
+    "src/teach/catalogue.ts",
+    "src/teach/compile.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/colour.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/site-root.spec.ts": {
+   "class": "test",
+   "bytes": 7282,
+   "lines": 122,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/smoke.spec.ts": {
+   "class": "test",
+   "bytes": 461,
+   "lines": 11,
+   "imports": [
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/support/app.ts": {
+   "class": "test",
+   "bytes": 7204,
+   "lines": 152,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "src/testing/hooks.ts (type) (lazy)"
+   ],
+   "exports": [
+    "APP_PATH",
+    "Downloaded",
+    "captureDownload",
+    "confirmDialog",
+    "dataUrlBytes",
+    "dragOutcome",
+    "dropFiles",
+    "hook",
+    "loadProject",
+    "openApp",
+    "pngSize",
+    "saveProject",
+    "undoInfo"
+   ],
+   "importedBy": [
+    "bench/bench.spec.ts",
+    "bench/compare-frames.spec.ts",
+    "bench/compat-check.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/bench-hooks.spec.ts",
+    "test/e2e/build.spec.ts",
+    "test/e2e/characterisation/c01-modes.spec.ts",
+    "test/e2e/characterisation/c02-upload.spec.ts",
+    "test/e2e/characterisation/c03-video-import.spec.ts",
+    "test/e2e/characterisation/c04-detection.spec.ts",
+    "test/e2e/characterisation/c05-define.spec.ts",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c06-order.spec.ts",
+    "test/e2e/characterisation/c07-round-marks.spec.ts",
+    "test/e2e/characterisation/c08-sync.spec.ts",
+    "test/e2e/characterisation/c09-stages.spec.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c13-undo.spec.ts",
+    "test/e2e/characterisation/c14-start-over-stepper.spec.ts",
+    "test/e2e/characterisation/c15-theme-contrast-motion.spec.ts",
+    "test/e2e/characterisation/c16-keyboard.spec.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/c18-brand.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/environment.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/file-drop.spec.ts",
+    "test/e2e/fixtures.spec.ts",
+    "test/e2e/golden.spec.ts",
+    "test/e2e/hooks.spec.ts",
+    "test/e2e/known-defects/order-sync-stages.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/known-defects/upload-define.spec.ts",
+    "test/e2e/migration.spec.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/projects.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/e2e/site-root.spec.ts",
+    "test/e2e/smoke.spec.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/golden.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/support/cdp.ts": {
+   "class": "test",
+   "bytes": 948,
+   "lines": 22,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)"
+   ],
+   "exports": [
+    "platformFonts"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/environment.spec.ts"
+   ]
+  },
+  "test/e2e/support/colour.ts": {
+   "class": "test",
+   "bytes": 1286,
+   "lines": 25,
+   "imports": [],
+   "exports": [
+    "Rgba",
+    "contrastRatio",
+    "luminance",
+    "parseColour"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c05-define.spec.ts",
+    "test/e2e/hub.spec.ts",
+    "test/e2e/rhythm.spec.ts"
+   ]
+  },
+  "test/e2e/support/exports.ts": {
+   "class": "test",
+   "bytes": 18909,
+   "lines": 369,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/golden.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/support/webm.ts"
+   ],
+   "exports": [
+    "ENVELOPE_SEC",
+    "ENVELOPE_TOLERANCE",
+    "FPS",
+    "FrameStats",
+    "PCM_FILE",
+    "Pcm",
+    "PcmRecord",
+    "TITLE_SEC",
+    "VideoAnalysis",
+    "analyseVideo",
+    "exportFile",
+    "fileBase",
+    "frameCount",
+    "matchPcm",
+    "setExportSize",
+    "songSec"
+   ],
+   "importedBy": [
+    "bench/bench.spec.ts",
+    "bench/compare-frames.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/rhythm.spec.ts"
+   ]
+  },
+  "test/e2e/support/fixtures.ts": {
+   "class": "test",
+   "bytes": 6577,
+   "lines": 151,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts"
+   ],
+   "exports": [
+    "FIXTURES_OUT",
+    "Manifest",
+    "ManifestBoard",
+    "ManifestPageArea",
+    "ManifestSong",
+    "ManifestTile",
+    "PRIVATE",
+    "PRIVATE_DIR",
+    "ROOT",
+    "assetIdOfFile",
+    "boardFiles",
+    "cellCounts",
+    "createProject",
+    "defineCanvasReady",
+    "detectedCounts",
+    "fixtureFile",
+    "manifest",
+    "pageAreaFile",
+    "shownSize",
+    "tileCounts",
+    "uploadFiles"
+   ],
+   "importedBy": [
+    "bench/compat-check.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/characterisation/c01-modes.spec.ts",
+    "test/e2e/characterisation/c02-upload.spec.ts",
+    "test/e2e/characterisation/c04-detection.spec.ts",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/c18-brand.spec.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/fixtures.spec.ts",
+    "test/e2e/harness.spec.ts",
+    "test/e2e/hub.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/known-defects/upload-define.spec.ts",
+    "test/e2e/migration.spec.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/pdf-reader.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/support/golden.ts": {
+   "class": "test",
+   "bytes": 2498,
+   "lines": 46,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "GOLDEN_EXACT",
+    "compareGolden",
+    "sha256"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/golden.spec.ts",
+    "test/e2e/harness.spec.ts",
+    "test/e2e/support/exports.ts"
+   ]
+  },
+  "test/e2e/support/harness.ts": {
+   "class": "test",
+   "bytes": 559,
+   "lines": 14,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)"
+   ],
+   "exports": [
+    "b64",
+    "openHarness"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/harness.spec.ts",
+    "test/e2e/pdf-reader.spec.ts"
+   ]
+  },
+  "test/e2e/support/hold.ts": {
+   "class": "test",
+   "bytes": 2868,
+   "lines": 60,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)"
+   ],
+   "exports": [
+    "FileHold",
+    "acceptAllDialogs",
+    "holdFileRead"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/reopen.spec.ts"
+   ]
+  },
+  "test/e2e/support/project.ts": {
+   "class": "test",
+   "bytes": 18434,
+   "lines": 382,
+   "imports": [
+    "pkg:@playwright/test",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/settings.ts"
+   ],
+   "exports": [
+    "MaskMode",
+    "ProjectSpec",
+    "buildProject",
+    "expandOrder",
+    "loadSpec",
+    "specNames",
+    "tapTargets"
+   ],
+   "importedBy": [
+    "bench/bench.spec.ts",
+    "bench/compare-frames.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/bench-hooks.spec.ts",
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/golden.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/migration.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/projects.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts"
+   ]
+  },
+  "test/e2e/support/settings.ts": {
+   "class": "test",
+   "bytes": 2696,
+   "lines": 46,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)"
+   ],
+   "exports": [
+    "revealSettings",
+    "shutSettings"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/characterisation/c07-round-marks.spec.ts",
+    "test/e2e/characterisation/c09-stages.spec.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/e2e/support/project.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/support/test.ts": {
+   "class": "test",
+   "bytes": 3358,
+   "lines": 75,
+   "imports": [
+    "pkg:@playwright/test",
+    "test/e2e/support/fixtures.ts"
+   ],
+   "exports": [
+    "SeeSongFixtures",
+    "expect",
+    "test"
+   ],
+   "importedBy": [
+    "bench/bench.spec.ts",
+    "bench/compare-frames.spec.ts",
+    "bench/compat-check.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/bench-hooks.spec.ts",
+    "test/e2e/characterisation/c01-modes.spec.ts",
+    "test/e2e/characterisation/c02-upload.spec.ts",
+    "test/e2e/characterisation/c03-video-import.spec.ts",
+    "test/e2e/characterisation/c04-detection.spec.ts",
+    "test/e2e/characterisation/c05-define.spec.ts",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c06-order.spec.ts",
+    "test/e2e/characterisation/c07-round-marks.spec.ts",
+    "test/e2e/characterisation/c08-sync.spec.ts",
+    "test/e2e/characterisation/c09-stages.spec.ts",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/characterisation/c10-result.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/c12-save-load.spec.ts",
+    "test/e2e/characterisation/c13-undo.spec.ts",
+    "test/e2e/characterisation/c14-start-over-stepper.spec.ts",
+    "test/e2e/characterisation/c15-theme-contrast-motion.spec.ts",
+    "test/e2e/characterisation/c16-keyboard.spec.ts",
+    "test/e2e/characterisation/c17-window-fit.spec.ts",
+    "test/e2e/characterisation/c18-brand.spec.ts",
+    "test/e2e/characterisation/overlay-lock.spec.ts",
+    "test/e2e/environment.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/file-drop.spec.ts",
+    "test/e2e/fixtures.spec.ts",
+    "test/e2e/golden.spec.ts",
+    "test/e2e/harness.spec.ts",
+    "test/e2e/hooks.spec.ts",
+    "test/e2e/hub.spec.ts",
+    "test/e2e/known-defects/order-sync-stages.spec.ts",
+    "test/e2e/known-defects/project-undo-settings.spec.ts",
+    "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/known-defects/upload-define.spec.ts",
+    "test/e2e/migration.spec.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/open-project.spec.ts",
+    "test/e2e/pdf-reader.spec.ts",
+    "test/e2e/project-ids.spec.ts",
+    "test/e2e/projects.spec.ts",
+    "test/e2e/reopen.spec.ts",
+    "test/e2e/rhythm.spec.ts",
+    "test/e2e/site-root.spec.ts",
+    "test/e2e/smoke.spec.ts",
+    "test/e2e/support/exports.ts",
+    "test/e2e/support/golden.ts",
+    "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/support/webm.ts": {
+   "class": "test",
+   "bytes": 7649,
+   "lines": 168,
+   "imports": [],
+   "exports": [
+    "WebmBlock",
+    "WebmFile",
+    "WebmTrack",
+    "parseWebm",
+    "trackBlocks"
+   ],
+   "importedBy": [
+    "bench/bench.spec.ts"
+   ],
+   "testedBy": [
+    "test/e2e/bench-hooks.spec.ts",
+    "test/e2e/characterisation/c11-exports-ui.spec.ts",
+    "test/e2e/export.spec.ts",
+    "test/e2e/support/exports.ts"
+   ]
+  },
+  "test/e2e/undo-pictures.spec.ts": {
+   "class": "test",
+   "bytes": 6746,
+   "lines": 117,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c06-09-helpers.ts",
+    "test/e2e/characterisation/c12-16-helpers.ts",
+    "test/e2e/characterisation/upload-define-helpers.ts",
+    "test/e2e/migration/helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/expected/codecs.json": {
+   "class": "fixture",
+   "bytes": 132
+  },
+  "test/expected/detect/a4l-6x3-blanks.json": {
+   "class": "fixture",
+   "bytes": 3891
+  },
+  "test/expected/detect/a4p-4x4-alt.json": {
+   "class": "fixture",
+   "bytes": 3463
+  },
+  "test/expected/detect/a4p-4x4.json": {
+   "class": "fixture",
+   "bytes": 3463
+  },
+  "test/expected/detect/image-3page.json": {
+   "class": "fixture",
+   "bytes": 5979
+  },
+  "test/expected/detect/three-page-40.json": {
+   "class": "fixture",
+   "bytes": 8711
+  },
+  "test/expected/detect/two-page.json": {
+   "class": "fixture",
+   "bytes": 4011
+  },
+  "test/expected/masks.json": {
+   "class": "fixture",
+   "bytes": 70
+  },
+  "test/expected/pcm.json": {
+   "class": "fixture",
+   "bytes": 51784
+  },
+  "test/fixtures/formats/0.1.0/basic.expected.json": {
+   "class": "fixture",
+   "bytes": 4344
+  },
+  "test/fixtures/formats/0.1.0/basic.json": {
+   "class": "fixture",
+   "bytes": 7091
+  },
+  "test/fixtures/formats/0.1.0/canon.expected.json": {
+   "class": "fixture",
+   "bytes": 4338
+  },
+  "test/fixtures/formats/0.1.0/canon.json": {
+   "class": "fixture",
+   "bytes": 7088
+  },
+  "test/fixtures/formats/0.1.0/image-board.expected.json": {
+   "class": "fixture",
+   "bytes": 6161
+  },
+  "test/fixtures/formats/0.1.0/image-board.json": {
+   "class": "fixture",
+   "bytes": 10880
+  },
+  "test/fixtures/formats/0.1.0/long.expected.json": {
+   "class": "fixture",
+   "bytes": 11181
+  },
+  "test/fixtures/formats/0.1.0/long.json": {
+   "class": "fixture",
+   "bytes": 18191
+  },
+  "test/fixtures/formats/0.1.0/micro.expected.json": {
+   "class": "fixture",
+   "bytes": 3442
+  },
+  "test/fixtures/formats/0.1.0/micro.json": {
+   "class": "fixture",
+   "bytes": 5903
+  },
+  "test/fixtures/formats/0.1.0/multipage-repeats.expected.json": {
+   "class": "fixture",
+   "bytes": 5118
+  },
+  "test/fixtures/formats/0.1.0/multipage-repeats.json": {
+   "class": "fixture",
+   "bytes": 12949
+  },
+  "test/fixtures/formats/0.1.0/round.expected.json": {
+   "class": "fixture",
+   "bytes": 4340
+  },
+  "test/fixtures/formats/0.1.0/round.json": {
+   "class": "fixture",
+   "bytes": 7088
+  },
+  "test/fixtures/formats/0.2.0/basic.expected.json": {
+   "class": "fixture",
+   "bytes": 4344
+  },
+  "test/fixtures/formats/0.2.0/basic.json": {
+   "class": "fixture",
+   "bytes": 8981
+  },
+  "test/fixtures/formats/0.2.0/canon.expected.json": {
+   "class": "fixture",
+   "bytes": 4338
+  },
+  "test/fixtures/formats/0.2.0/canon.json": {
+   "class": "fixture",
+   "bytes": 8978
+  },
+  "test/fixtures/formats/0.2.0/image-board.expected.json": {
+   "class": "fixture",
+   "bytes": 6161
+  },
+  "test/fixtures/formats/0.2.0/image-board.json": {
+   "class": "fixture",
+   "bytes": 13777
+  },
+  "test/fixtures/formats/0.2.0/long.expected.json": {
+   "class": "fixture",
+   "bytes": 11181
+  },
+  "test/fixtures/formats/0.2.0/long.json": {
+   "class": "fixture",
+   "bytes": 22590
+  },
+  "test/fixtures/formats/0.2.0/micro.expected.json": {
+   "class": "fixture",
+   "bytes": 3442
+  },
+  "test/fixtures/formats/0.2.0/micro.json": {
+   "class": "fixture",
+   "bytes": 7342
+  },
+  "test/fixtures/formats/0.2.0/multipage-repeats.expected.json": {
+   "class": "fixture",
+   "bytes": 5118
+  },
+  "test/fixtures/formats/0.2.0/multipage-repeats.json": {
+   "class": "fixture",
+   "bytes": 15290
+  },
+  "test/fixtures/formats/0.2.0/round.expected.json": {
+   "class": "fixture",
+   "bytes": 4340
+  },
+  "test/fixtures/formats/0.2.0/round.json": {
+   "class": "fixture",
+   "bytes": 8978
+  },
+  "test/fixtures/generate.d.mts": {
+   "class": "fixture",
+   "bytes": 350,
+   "lines": 7,
+   "imports": [],
+   "exports": [
+    "OUT_DIR",
+    "ensureFixtures",
+    "generate",
+    "isFresh",
+    "onsetsOf"
+   ]
+  },
+  "test/fixtures/generate.mjs": {
+   "class": "fixture",
+   "bytes": 39220,
+   "lines": 815,
+   "imports": [
+    "src/audio/wav.mjs"
+   ],
+   "exports": [
+    "OUT_DIR",
+    "ensureFixtures",
+    "generate",
+    "isFresh",
+    "onsetsOf"
+   ],
+   "importedBy": [
+    "playwright.config.ts"
+   ],
+   "testedBy": [
+    "test/unit/fixtures.test.ts",
+    "test/unit/global-setup.ts"
+   ]
+  },
+  "test/fixtures/historical/expected/f01-base.json": {
+   "class": "fixture",
+   "bytes": 2951
+  },
+  "test/fixtures/historical/expected/f02-all-empty.json": {
+   "class": "fixture",
+   "bytes": 2444
+  },
+  "test/fixtures/historical/expected/f03-global.json": {
+   "class": "fixture",
+   "bytes": 2470
+  },
+  "test/fixtures/historical/expected/f04-round-marks.json": {
+   "class": "fixture",
+   "bytes": 2295
+  },
+  "test/fixtures/historical/expected/f05-canon-legacy.json": {
+   "class": "fixture",
+   "bytes": 2894
+  },
+  "test/fixtures/historical/expected/f06-canon-upload-view.json": {
+   "class": "fixture",
+   "bytes": 2089
+  },
+  "test/fixtures/historical/expected/f06-canon.json": {
+   "class": "fixture",
+   "bytes": 1901
+  },
+  "test/fixtures/historical/expected/f07-stages-early.json": {
+   "class": "fixture",
+   "bytes": 1765
+  },
+  "test/fixtures/historical/expected/f08-grid-reduced.json": {
+   "class": "fixture",
+   "bytes": 1982
+  },
+  "test/fixtures/historical/expected/f09-timings.json": {
+   "class": "fixture",
+   "bytes": 1915
+  },
+  "test/fixtures/historical/expected/f10-level-modes.json": {
+   "class": "fixture",
+   "bytes": 1769
+  },
+  "test/fixtures/historical/expected/f11-presentation-unknown.json": {
+   "class": "fixture",
+   "bytes": 2193
+  },
+  "test/fixtures/historical/expected/f11-presentation.json": {
+   "class": "fixture",
+   "bytes": 2081
+  },
+  "test/fixtures/historical/expected/f12-phrases-inferred.json": {
+   "class": "fixture",
+   "bytes": 1953
+  },
+  "test/fixtures/historical/expected/f13-current.json": {
+   "class": "fixture",
+   "bytes": 4881
+  },
+  "test/fixtures/historical/expected/m1-no-pages.json": {
+   "class": "fixture",
+   "bytes": 361
+  },
+  "test/fixtures/historical/expected/m2-bad-image.json": {
+   "class": "fixture",
+   "bytes": 770
+  },
+  "test/fixtures/historical/expected/m3-bad-steps.json": {
+   "class": "fixture",
+   "bytes": 594
+  },
+  "test/fixtures/historical/expected/m4-wrong-app.json": {
+   "class": "fixture",
+   "bytes": 272
+  },
+  "test/fixtures/historical/f01-base.json": {
+   "class": "fixture",
+   "bytes": 2705
+  },
+  "test/fixtures/historical/f02-all-empty.json": {
+   "class": "fixture",
+   "bytes": 2496
+  },
+  "test/fixtures/historical/f03-global.json": {
+   "class": "fixture",
+   "bytes": 3020
+  },
+  "test/fixtures/historical/f04-round-marks.json": {
+   "class": "fixture",
+   "bytes": 2243
+  },
+  "test/fixtures/historical/f05-canon-legacy.json": {
+   "class": "fixture",
+   "bytes": 3149
+  },
+  "test/fixtures/historical/f06-canon-upload-view.json": {
+   "class": "fixture",
+   "bytes": 3275
+  },
+  "test/fixtures/historical/f06-canon.json": {
+   "class": "fixture",
+   "bytes": 3263
+  },
+  "test/fixtures/historical/f07-stages-early.json": {
+   "class": "fixture",
+   "bytes": 2639
+  },
+  "test/fixtures/historical/f08-grid-reduced.json": {
+   "class": "fixture",
+   "bytes": 3432
+  },
+  "test/fixtures/historical/f09-timings.json": {
+   "class": "fixture",
+   "bytes": 3977
+  },
+  "test/fixtures/historical/f10-level-modes.json": {
+   "class": "fixture",
+   "bytes": 3288
+  },
+  "test/fixtures/historical/f11-presentation-unknown.json": {
+   "class": "fixture",
+   "bytes": 3336
+  },
+  "test/fixtures/historical/f11-presentation.json": {
+   "class": "fixture",
+   "bytes": 3322
+  },
+  "test/fixtures/historical/f12-phrases-inferred.json": {
+   "class": "fixture",
+   "bytes": 4225
+  },
+  "test/fixtures/historical/f13-current.json": {
+   "class": "fixture",
+   "bytes": 4648
+  },
+  "test/fixtures/historical/m1-no-pages.json": {
+   "class": "fixture",
+   "bytes": 2132
+  },
+  "test/fixtures/historical/m2-bad-image.json": {
+   "class": "fixture",
+   "bytes": 3310
+  },
+  "test/fixtures/historical/m3-bad-steps.json": {
+   "class": "fixture",
+   "bytes": 3362
+  },
+  "test/fixtures/historical/m4-wrong-app.json": {
+   "class": "fixture",
+   "bytes": 1164
+  },
+  "test/fixtures/projects/basic.json": {
+   "class": "fixture",
+   "bytes": 401
+  },
+  "test/fixtures/projects/board-mode.json": {
+   "class": "fixture",
+   "bytes": 349
+  },
+  "test/fixtures/projects/canon.json": {
+   "class": "fixture",
+   "bytes": 648
+  },
+  "test/fixtures/projects/image-board.json": {
+   "class": "fixture",
+   "bytes": 371
+  },
+  "test/fixtures/projects/long.json": {
+   "class": "fixture",
+   "bytes": 537
+  },
+  "test/fixtures/projects/micro.json": {
+   "class": "fixture",
+   "bytes": 450
+  },
+  "test/fixtures/projects/multipage-repeats.json": {
+   "class": "fixture",
+   "bytes": 615
+  },
+  "test/fixtures/projects/round.json": {
+   "class": "fixture",
+   "bytes": 520
+  },
+  "test/fonts/DejaVuSans.ttf": {
+   "class": "test",
+   "bytes": 759720
+  },
+  "test/fonts/LICENSE-DejaVu.txt": {
+   "class": "test",
+   "bytes": 4890
+  },
+  "test/fonts/LICENSE-Liberation.txt": {
+   "class": "test",
+   "bytes": 4480
+  },
+  "test/fonts/LiberationSans-Bold.ttf": {
+   "class": "test",
+   "bytes": 414568
+  },
+  "test/fonts/LiberationSans-Italic.ttf": {
+   "class": "test",
+   "bytes": 415920
+  },
+  "test/fonts/LiberationSans-Regular.ttf": {
+   "class": "test",
+   "bytes": 410820
+  },
+  "test/fonts/LiberationSerif-Italic.ttf": {
+   "class": "test",
+   "bytes": 375760
+  },
+  "test/fonts/LiberationSerif-Regular.ttf": {
+   "class": "test",
+   "bytes": 393692
+  },
+  "test/fonts/fonts.conf": {
+   "class": "test",
+   "bytes": 2390
+  },
+  "test/harness/harness.ts": {
+   "class": "test",
+   "bytes": 9212,
+   "lines": 192,
+   "imports": [
+    "pkg:pdfjs-dist",
+    "pkg:pdfjs-dist/build/pdf.worker.js",
+    "src/detect.ts",
+    "src/render.ts",
+    "src/runtime/pdf.ts",
+    "src/scaffold.ts"
+   ],
+   "exports": [
+    "Harness"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/harness/index.html"
+   ]
+  },
+  "test/harness/index.html": {
+   "class": "test",
+   "bytes": 363,
+   "imports": [
+    "test/harness/harness.ts"
+   ]
+  },
+  "test/unit/architecture-inventory.test.ts": {
+   "class": "test",
+   "bytes": 7308,
+   "lines": 130,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/architecture.mjs",
+    "scripts/lib/layers.mjs"
+   ]
+  },
+  "test/unit/assets.test.ts": {
+   "class": "test",
+   "bytes": 9983,
+   "lines": 212,
+   "imports": [
+    "pkg:vitest",
+    "src/assets/index.ts",
+    "src/project/index.ts"
+   ]
+  },
+  "test/unit/audio.test.ts": {
+   "class": "test",
+   "bytes": 10433,
+   "lines": 214,
+   "imports": [
+    "pkg:vitest",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
+    "test/unit/fft.ts"
+   ]
+  },
+  "test/unit/bench-compare.test.ts": {
+   "class": "test",
+   "bytes": 9061,
+   "lines": 164,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/compare.mjs"
+   ]
+  },
+  "test/unit/bench-stop-run.mjs": {
+   "class": "test",
+   "bytes": 1009,
+   "lines": 24,
+   "imports": [
+    "scripts/lib/builds.mjs"
+   ]
+  },
+  "test/unit/bench-stop.test.ts": {
+   "class": "test",
+   "bytes": 5265,
+   "lines": 113,
+   "imports": [
+    "pkg:vitest"
+   ]
+  },
+  "test/unit/board-match.test.ts": {
+   "class": "test",
+   "bytes": 19328,
+   "lines": 379,
+   "imports": [
+    "pkg:vitest",
+    "src/project/index.ts"
+   ]
+  },
+  "test/unit/fft.ts": {
+   "class": "test",
+   "bytes": 2124,
+   "lines": 44,
+   "imports": [],
+   "exports": [
+    "loudestFrequency"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/unit/audio.test.ts",
+    "test/unit/teach-compile-pitch.test.ts"
+   ]
+  },
+  "test/unit/fixtures.test.ts": {
+   "class": "test",
+   "bytes": 7720,
+   "lines": 152,
+   "imports": [
+    "pkg:vitest",
+    "test/fixtures/generate.mjs"
+   ]
+  },
+  "test/unit/global-setup.ts": {
+   "class": "test",
+   "bytes": 201,
+   "lines": 7,
+   "imports": [
+    "test/fixtures/generate.mjs"
+   ],
+   "exports": [
+    "default"
+   ]
+  },
+  "test/unit/hub-views.test.ts": {
+   "class": "test",
+   "bytes": 1188,
+   "lines": 27,
+   "imports": [
+    "pkg:vitest",
+    "src/hub/views.ts"
+   ]
+  },
+  "test/unit/keep-shape.test.ts": {
+   "class": "test",
+   "bytes": 4694,
+   "lines": 82,
+   "imports": [
+    "pkg:vitest",
+    "src/geometry/keep-shape.ts"
+   ]
+  },
+  "test/unit/layers.test.ts": {
+   "class": "test",
+   "bytes": 8044,
+   "lines": 121,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/layers.mjs"
+   ]
+  },
+  "test/unit/media-metadata.test.ts": {
+   "class": "test",
+   "bytes": 21874,
+   "lines": 314,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/media-metadata.mjs"
+   ]
+  },
+  "test/unit/open-set.test.ts": {
+   "class": "test",
+   "bytes": 13376,
+   "lines": 224,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/pdf-eval-check.mjs",
+    "src/project/index.ts (type) (lazy)",
+    "src/teach/cards.ts",
+    "src/teach/catalogue.ts",
+    "src/workspace/card-art.ts",
+    "src/workspace/open-set.ts"
+   ]
+  },
+  "test/unit/pdf-eval-check.test.ts": {
+   "class": "test",
+   "bytes": 5518,
+   "lines": 94,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/pdf-eval-check.mjs"
+   ]
+  },
+  "test/unit/pdf-reader.test.ts": {
+   "class": "test",
+   "bytes": 14255,
+   "lines": 289,
+   "imports": [
+    "pkg:pdfjs-dist/legacy/build/pdf.js (lazy)",
+    "pkg:vitest",
+    "src/runtime/pdf.ts"
+   ]
+  },
+  "test/unit/pitch.test.ts": {
+   "class": "test",
+   "bytes": 5118,
+   "lines": 81,
+   "imports": [
+    "pkg:vitest",
+    "src/music/pitch.ts",
+    "src/music/rhythm.ts"
+   ]
+  },
+  "test/unit/project-load.test.ts": {
+   "class": "test",
+   "bytes": 26261,
+   "lines": 503,
+   "imports": [
+    "pkg:vitest",
+    "src/assets/index.ts",
+    "src/project/index.ts"
+   ]
+  },
+  "test/unit/project-model.test.ts": {
+   "class": "test",
+   "bytes": 36011,
+   "lines": 595,
+   "imports": [
+    "pkg:vitest",
+    "src/project/index.ts"
+   ]
+  },
+  "test/unit/project-notes.test.ts": {
+   "class": "test",
+   "bytes": 2454,
+   "lines": 44,
+   "imports": [
+    "pkg:vitest",
+    "src/project/index.ts"
+   ]
+  },
+  "test/unit/provenance.test.ts": {
+   "class": "test",
+   "bytes": 6768,
+   "lines": 110,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/provenance.mjs"
+   ]
+  },
+  "test/unit/render-muxer.test.ts": {
+   "class": "test",
+   "bytes": 1766,
+   "lines": 55,
+   "imports": [
+    "pkg:mediabunny",
+    "pkg:vitest"
+   ]
+  },
+  "test/unit/rhythm-library.test.ts": {
+   "class": "test",
+   "bytes": 3068,
+   "lines": 56,
+   "imports": [
+    "pkg:vitest",
+    "src/music/rhythm.ts",
+    "src/teach/catalogue.ts"
+   ]
+  },
+  "test/unit/rhythm.test.ts": {
+   "class": "test",
+   "bytes": 11899,
+   "lines": 208,
+   "imports": [
+    "pkg:vitest",
+    "src/music/rhythm.ts"
+   ]
+  },
+  "test/unit/root-load-check.test.ts": {
+   "class": "test",
+   "bytes": 4293,
+   "lines": 97,
+   "imports": [
+    "pkg:vitest",
+    "scripts/lib/root-load-check.mjs"
+   ]
+  },
+  "test/unit/scaffold.test.ts": {
+   "class": "test",
+   "bytes": 2544,
+   "lines": 58,
+   "imports": [
+    "pkg:vitest",
+    "src/scaffold.ts"
+   ]
+  },
+  "test/unit/smoke.test.ts": {
+   "class": "test",
+   "bytes": 673,
+   "lines": 16,
+   "imports": [
+    "pkg:vitest",
+    "src/scaffold.ts"
+   ]
+  },
+  "test/unit/teach-catalogue.test.ts": {
+   "class": "test",
+   "bytes": 4994,
+   "lines": 94,
+   "imports": [
+    "pkg:vitest",
+    "src/music/rhythm.ts",
+    "src/teach/cards.ts",
+    "src/teach/catalogue.ts",
+    "src/teach/compile.ts"
+   ]
+  },
+  "test/unit/teach-compile-pitch.test.ts": {
+   "class": "test",
+   "bytes": 11358,
+   "lines": 174,
+   "imports": [
+    "pkg:vitest",
+    "src/assets/index.ts",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
+    "src/music/pitch.ts",
+    "src/music/rhythm.ts",
+    "src/project/index.ts",
+    "src/teach/cards.ts",
+    "src/teach/compile-pitch.ts",
+    "src/teach/compile.ts",
+    "src/teach/pitch-cards.ts",
+    "test/unit/fft.ts"
+   ]
+  },
+  "test/unit/teach-compile.test.ts": {
+   "class": "test",
+   "bytes": 17989,
+   "lines": 290,
+   "imports": [
+    "pkg:vitest",
+    "src/assets/index.ts",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
+    "src/music/rhythm.ts",
+    "src/project/index.ts",
+    "src/teach/cards.ts",
+    "src/teach/compile.ts"
+   ]
+  },
+  "tsconfig.json": {
+   "class": "config",
+   "bytes": 325
+  },
+  "vite.config.ts": {
+   "class": "config",
+   "bytes": 1540,
+   "lines": 34,
+   "imports": [
+    "pkg:vite"
+   ],
+   "exports": [
+    "default"
+   ]
+  },
+  "vitest.config.ts": {
+   "class": "config",
+   "bytes": 443,
+   "lines": 14,
+   "imports": [
+    "pkg:vitest/config"
+   ],
+   "exports": [
+    "default"
+   ]
+  }
+ }
+}
