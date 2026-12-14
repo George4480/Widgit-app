@@ -438,7 +438,10 @@ test.describe('@C05 Define view: keep picture shape', () => {
     const WIDE = () => picture('wide.png', 300, 100);   // three times as wide as tall
     const TALL = () => picture('tall.png', 100, 300);
     const toggle = (page: Page) => page.locator('#btn-keep-shape');
-    const keeps = async (page: Page, tile: number, pageIndex = 0) => (await hook(page, 'getKeepShape'))[pageIndex][tile];
+    // Undo and Redo empty the pages and put them back a picture at a time, so a read that polls for the result can land
+    // in between: these answer "not yet" there instead of throwing.
+    const keeps = async (page: Page, tile: number, pageIndex = 0) => (await hook(page, 'getKeepShape'))[pageIndex]?.[tile];
+    const boxAt = async (page: Page, tile: number, pageIndex = 0) => (await hook(page, 'getPages'))[pageIndex]?.tiles[tile];
     const undo = (page: Page) => page.locator('#btn-global-undo');
     const redo = (page: Page) => page.locator('#btn-global-redo');
     const shape = (t: { width: number; height: number }) => t.width / t.height;
@@ -541,10 +544,10 @@ test.describe('@C05 Define view: keep picture shape', () => {
         expect(fitted.height).toBeLessThanOrEqual(free.height + 0.01);
         expect(await selected(page)).toEqual([idx]);
         await undo(page).click();                                     // back to the box before the press, with it off
-        await expect.poll(async () => (await tiles(page))[idx]).toEqual(free);
+        await expect.poll(async () => boxAt(page, idx)).toEqual(free);
         expect(await keeps(page, idx)).toBe(false);
         await redo(page).click();
-        await expect.poll(async () => (await tiles(page))[idx]).toEqual(fitted);
+        await expect.poll(async () => boxAt(page, idx)).toEqual(fitted);
         expect(await keeps(page, idx)).toBe(true);
     });
 
