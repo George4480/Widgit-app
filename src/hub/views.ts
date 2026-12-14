@@ -3,6 +3,8 @@
 // ordinary link, Back and Forward work, and an area's page can be opened directly. No framework: the
 // views are sections of index.html, and this only shows one of them, sets the title and moves the focus.
 
+import { inject as injectVercelAnalytics } from '@vercel/analytics';
+
 export type View = 'menu' | 'rhythm' | 'pitch' | 'notation';
 
 // In the menu's order (Rhythm, Notation, Pitch; See Song is the app, not a view of this page).
@@ -37,6 +39,8 @@ function show(view: View, moveFocus: boolean): void {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('view-menu')) {
+    // The menu is the site's front door, so its visits are counted as the app's are (a no-op away from Vercel).
+    injectVercelAnalytics();
     show(viewFor(location.hash), false);
     window.addEventListener('hashchange', () => show(viewFor(location.hash), true));
 }

@@ -2,19 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- Visitors go on to the app, keeping the query and the hash; /?menu shows the start menu (docs/design/start-menu).
-         First in the page, so nobody sees anything drawn. replace() leaves no history entry for Back to bounce off,
-         and the target is absolute, so no host rewrite can send a visitor round again. For the menu, a link straight
-         to an area (#rhythm, #pitch, #notation) is marked on <html> now, so that area is what is first drawn. -->
+    <!-- The site opens on the start menu: four choices, See Song among them (docs/design/start-menu). A link straight to
+         an area (#rhythm, #pitch, #notation) is marked on <html> now, so that area is what is first drawn. The address
+         /?menu still works and shows the same page, so every earlier link to it keeps working. The app itself is at
+         /seesong/, one choice away. -->
     <script>
         (function () {
-            if (new URLSearchParams(location.search).has('menu')) {
-                var root = document.documentElement, area = location.hash.slice(1);
-                try { area = decodeURIComponent(area); } catch (e) { /* a malformed escape names no area */ }
-                area = area.toLowerCase();
-                root.classList.add('show-menu');
-                if (area === 'rhythm' || area === 'pitch' || area === 'notation') root.setAttribute('data-view', area);
-            } else location.replace('/seesong/' + location.search + location.hash);
+            var root = document.documentElement, area = location.hash.slice(1);
+            try { area = decodeURIComponent(area); } catch (e) { /* a malformed escape names no area */ }
+            area = area.toLowerCase();
+            root.classList.add('show-menu');
+            if (area === 'rhythm' || area === 'pitch' || area === 'notation') root.setAttribute('data-view', area);
         })();
     </script>
     <meta name="business-profile-verification" content="H0igKztBtbxpUsO3f1LsTsI0WHeQ0bq7xH-sKBMulUU">

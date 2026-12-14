@@ -125,18 +125,18 @@ test.describe('production build @build', () => {
         await context.close();
     });
 
-    test('the site root sends visitors on to the app, keeping the query and the hash', async ({ browser }) => {
+    test('the site root is the start menu, and its See Song choice leads to the app', async ({ browser }) => {
         const { context, external } = await servedContext(browser);
         const page = await context.newPage();
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(String(e)));
         await page.goto(`${ORIGIN}/?x=1#where`);
-        await page.waitForURL(`${ORIGIN}${APP_PATH}?x=1#where`, { timeout: 5_000 });
-        await expect(page.locator('#upload-view')).toBeVisible();
-        // /?menu is the one address that stays on the root page, and shows the start menu.
-        await page.goto(`${ORIGIN}/?menu`);
         await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Rhythm', exact: true })).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe('/');
+        await page.getByRole('link', { name: 'See Song', exact: true }).click();
+        await page.waitForURL(`${ORIGIN}${APP_PATH}`, { timeout: 5_000 });
+        await expect(page.locator('#upload-view')).toBeVisible();
         expect(errors).toEqual([]);
         expect(external).toEqual([]);
         await context.close();
