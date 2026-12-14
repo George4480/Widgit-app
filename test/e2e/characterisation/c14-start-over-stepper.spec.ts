@@ -90,12 +90,12 @@ test.describe('@C14 the progress stepper', () => {
         }
         // Known defect: see known-defects/project-undo-settings.spec.ts (no
         // aria-current, so screen readers cannot tell which step is current).
-        // Light theme: the current step is a lavender tile, ringed in indigo, with ink
-        // lettering and an indigo number badge; the others are muted.
+        // The one theme: the current step is a lavender tile with ink lettering and a pale
+        // indigo number badge; the others are muted.
         await expect(stepButton(page, 'upload-view')).toHaveCSS('background-color', 'rgb(199, 195, 255)');
         await expect(stepButton(page, 'upload-view')).toHaveCSS('color', 'rgb(27, 23, 64)');
-        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
-        await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(74, 71, 132)');
+        await expect(stepButton(page, 'upload-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(201, 198, 255)');
+        await expect(stepButton(page, 'order-view')).toHaveCSS('color', 'rgb(210, 207, 250)');
     });
 
     test('Sync and Export: every earlier step is done, and each done step after Upload is enabled', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('@C14 the progress stepper', () => {
         expect(await stepperState(page)).toEqual(['✓ done', '✓ done enabled', '✓ done enabled', '4 active', '5']);
         expect(await doneConnectors(page)).toBe(3);
         // Done steps carry a green dot.
-        await expect(stepButton(page, 'order-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(0, 120, 90)');
+        await expect(stepButton(page, 'order-view').locator('.step-dot')).toHaveCSS('background-color', 'rgb(95, 224, 180)');
         await page.locator('#btn-finish-sync').click();
         await expect.poll(async () => (await hook(page, 'getView')).view).toBe('result-view');
         expect(await stepperState(page)).toEqual(AT_RESULT);
