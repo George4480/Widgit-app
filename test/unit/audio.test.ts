@@ -1,8 +1,9 @@
 // The shared WAV writer and the synthesised sounds (src/audio/).
 
 import { describe, expect, it } from 'vitest';
-import { clap, click, mixHits, peakOf, SAMPLE_RATE, seededRandom, type Hit, type Voice } from '../../src/audio/synth';
+import { bell, clap, click, mixHits, peakOf, SAMPLE_RATE, seededRandom, type Hit, type Voice } from '../../src/audio/synth';
 import { encodeWav, WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
+import { loudestFrequency } from './fft';
 
 /**
  * The writer the fixture generator used before there was a shared one (Node Buffers, a
@@ -178,5 +179,35 @@ describe('mixHits', () => {
     it('is the same on every run', () => {
         const hits: Hit[] = [{ at: 0.3, voice: clap(2), gain: 0.4 }, { at: 0.31, voice: click(true), gain: 0.3 }];
         expect(mixHits(hits, 1)).toEqual(mixHits(hits, 1));
+    });
+});
+
+describe('bell', () => {
+    const at = (voice: Voice, seconds: number) => mixHits([{ at: 0, voice, gain: 1 }], seconds);
+
+    it('rings at its own pitch: the loudest frequency is within 0.5% (here 0.05%) of what was asked, across two octaves', () => {
+        for (const hz of [130.81, 196, 261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25, 783.99]) {
+            const samples = at(bell(hz), 1.2);
+            expect(Math.abs(loudestFrequency(samples, SAMPLE_RATE) / hz - 1), `${hz} Hz`).toBeLessThan(0.0005);
+        }
+    });
+    it('never passes 1, is silent before its onset and from its length on, and starts and ends without a step', () => {
+        const v = bell(261.63);
+        expect(v.at(-0.001)).toBe(0);
+        expect(v.at(v.length)).toBe(0);
+        expect(Math.abs(v.at(0))).toBe(0);
+        expect(Math.abs(v.at(v.length - 1e-6))).toBeLessThan(1e-3);
+        expect(peakOf(at(v, 1.6))).toBeLessThanOrEqual(1);
+        expect(peakOf(at(v, 1.6))).toBeGreaterThan(0.5);
+    });
+    it('is the same samples every time, and a different pitch is different samples', () => {
+        const a = at(bell(261.63), 0.5), b = at(bell(261.63), 0.5), c = at(bell(293.66), 0.5);
+        expect(Array.from(a)).toEqual(Array.from(b));
+        expect(Array.from(a)).not.toEqual(Array.from(c));
+    });
+    it('dies away: the ring is far quieter a second after the strike than at the start', () => {
+        const s = at(bell(261.63), 1.4);
+        const early = peakOf(s.subarray(0, 4410)), late = peakOf(s.subarray(SAMPLE_RATE, SAMPLE_RATE + 4410));
+        expect(late).toBeLessThan(early * 0.2);
     });
 });
