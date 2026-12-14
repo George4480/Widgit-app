@@ -126,6 +126,32 @@ export function clap(seed: number): Voice {
     };
 }
 
+/** How long a bell rings before it is cut: after this it is silent. */
+export const BELL_LENGTH = 1.4;
+/** How quickly a bell's ring dies away: the level falls to 1/e in this many seconds. */
+const BELL_DECAY = 0.45;
+/** A bell is its pitch, an octave and a twelfth above it, and a short high strike: [times the pitch, level, seconds to 1/e]. */
+const BELL_PARTIALS: readonly (readonly [number, number, number])[] = [[1, 1, BELL_DECAY], [2, 0.35, 0.3], [3, 0.12, 0.2], [5.4, 0.1, 0.04]];
+
+/**
+ * A bell struck once, ringing at `frequency` hertz: a soft attack, the pitch with two quieter
+ * harmonics, and a quick high strike that dies at once. The pitch is always the loudest partial and
+ * the sum is scaled so it never passes 1. Pure numbers, nothing left to chance.
+ */
+export function bell(frequency: number): Voice {
+    const scale = 1 / BELL_PARTIALS.reduce((sum, [, level]) => sum + level, 0);
+    return {
+        length: BELL_LENGTH,
+        at(t) {
+            if (t < 0 || t >= BELL_LENGTH) return 0;
+            const attack = Math.min(1, t / 0.004);
+            let body = 0;
+            for (const [times, level, decay] of BELL_PARTIALS) body += level * Math.exp(-t / decay) * Math.sin(TWO_PI * frequency * times * t);
+            return scale * attack * body * taper(t, BELL_LENGTH, 0.05);
+        },
+    };
+}
+
 /**
  * `seconds` of audio from the hits, as levels (not yet clamped or rounded: wav.mjs does that).
  * Each hit starts on the sample nearest its time, so a sound is never more than half a

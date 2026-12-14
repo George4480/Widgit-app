@@ -23,7 +23,7 @@
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { clap, click, mixHits, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
-import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
+import { parseRhythm, schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
 import {
     buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize,
     type AssetRecord, type ProjectDraft, type SaveFile,
@@ -99,33 +99,59 @@ const voices = (): Voices => (made ??= {
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
 
+/** The beat: a click on every beat of a schedule, the first of each bar accented. Both tracks of every set carry it. */
+export function clickHits(sched: Schedule): Hit[] {
+    const v = voices();
+    return sched.clicks.map((c) => (c.accent
+        ? { at: c.at, voice: v.accent, gain: ACCENT_GAIN }
+        : { at: c.at, voice: v.plain, gain: CLICK_GAIN }));
+}
+
+/** How long the tracks of a schedule run: to the end of the last event, and a quiet tail after it. */
+export const tracksSeconds = (sched: Schedule): number => sched.endsAt + TAIL_SECONDS;
+
 /** The hits of the two tracks: the clicks (both tracks) and the claps (the Full track only). */
 export function hitsOf(def: RhythmDefinition): { clicks: Hit[]; claps: Hit[]; seconds: number } {
     const sched = schedule(def);
     const v = voices();
-    const clicks: Hit[] = sched.clicks.map((c) => (c.accent
-        ? { at: c.at, voice: v.accent, gain: ACCENT_GAIN }
-        : { at: c.at, voice: v.plain, gain: CLICK_GAIN }));
+    const clicks = clickHits(sched);
     const claps: Hit[] = [];
     let n = 0;
     for (const e of sched.events) for (const at of e.onsets) claps.push({ at, voice: v.claps[n++ % CLAP_VARIANTS], gain: CLAP_GAIN });
-    return { clicks, claps, seconds: sched.endsAt + TAIL_SECONDS };
+    return { clicks, claps, seconds: tracksSeconds(sched) };
+}
+
+/** One event of a set as it is shown: when it starts and ends (seconds from the start of the tracks) and the card it is drawn with. */
+export interface TimedCard {
+    readonly start: number;
+    readonly end: number;
+    readonly card: Card;
+}
+
+/** Everything a set is made of, once the music (rhythm or pitch) has been turned into cards, times and sounds. */
+export interface SetParts {
+    readonly id: string;
+    readonly title: string;
+    readonly events: readonly TimedCard[];
+    /** The picture of each card the events use, by card id. */
+    readonly art: Readonly<Record<string, CardArt>>;
+    /** The beat: on both tracks. */
+    readonly clicks: readonly Hit[];
+    /** What the class makes or sings (the claps, the bells): on the Full track only. */
+    readonly sounds: readonly Hit[];
+    readonly seconds: number;
+    readonly date?: string;
 }
 
 /**
- * The set: a project and its two tracks. Throws a RhythmError if the rhythm is not valid, a
- * NoCardError if the card set has no card for one of its events, and a NoArtError if a card
- * has no usable picture, each saying what was wrong.
+ * The part every set shares, whatever its music: one square tile for each different card, in the order the
+ * cards are first used; one step for each event with its own timing; the two tracks; and the project built by
+ * the same `buildModel` and `serialize` that Save uses. Throws a NoArtError if a card has no usable picture.
  */
-export function compile(input: CompileInput): CompiledSet {
-    const def = parseRhythm(input.definition);
-    const sched = schedule(def);
-
-    // The cards each event needs, and one tile for each different card, in the order they are first used.
+export function buildSet(parts: SetParts): CompiledSet {
     const used: Card[] = [];
     const tileOfCard = new Map<string, number>();
-    const tileOfEvent = def.events.map((event) => {
-        const card = cardFor(input.cards, event);
+    const tileOfEvent = parts.events.map(({ card }) => {
         let tile = tileOfCard.get(card.id);
         if (tile === undefined) {
             tile = used.length;
@@ -135,16 +161,15 @@ export function compile(input: CompileInput): CompiledSet {
         return tile;
     });
     const pictures = used.map((card) => {
-        const art = Object.hasOwn(input.art, card.id) ? input.art[card.id] : undefined;
+        const art = Object.hasOwn(parts.art, card.id) ? parts.art[card.id] : undefined;
         if (!art || !looksLike(art.mime, art.bytes)) throw new NoArtError(card.id);
         return `data:${art.mime};base64,${toBase64(art.bytes)}`;
     });
 
     // The two tracks.
-    const { clicks, claps, seconds } = hitsOf(def);
-    const backing = encodeWav(mixHits(clicks, seconds), SAMPLE_RATE);
-    const full = encodeWav(mixHits([...clicks, ...claps], seconds), SAMPLE_RATE);
-    const fileNames = { full: `${def.id}-full.wav`, backing: `${def.id}-backing.wav` };
+    const backing = encodeWav(mixHits(parts.clicks, parts.seconds), SAMPLE_RATE);
+    const full = encodeWav(mixHits([...parts.clicks, ...parts.sounds], parts.seconds), SAMPLE_RATE);
+    const fileNames = { full: `${parts.id}-full.wav`, backing: `${parts.id}-backing.wav` };
     const fullId = assetId(full);
     const backingId = assetId(backing);
     const assets: AssetRecord[] = [
@@ -153,7 +178,7 @@ export function compile(input: CompileInput): CompiledSet {
     ];
 
     const draft: ProjectDraft = {
-        title: def.title,
+        title: parts.title,
         mode: 'karaoke',
         pages: [{
             width: GAP + used.length * (TILE_SIDE + GAP),
@@ -161,7 +186,7 @@ export function compile(input: CompileInput): CompiledSet {
             legacySequence: [],
             tiles: used.map((_, i) => ({ x: GAP + i * (TILE_SIDE + GAP), y: GAP, width: TILE_SIDE, height: TILE_SIDE, picture: pictures[i] })),
         }],
-        steps: sched.events.map((e, i) => ({ page: 0, sym: tileOfEvent[i], timing: { start: e.start, end: e.end, direction: '' } })),
+        steps: parts.events.map((e, i) => ({ page: 0, sym: tileOfEvent[i], timing: { start: e.start, end: e.end, direction: '' } })),
         round: { start: -1, end: -1 },
         settings: { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
@@ -170,5 +195,18 @@ export function compile(input: CompileInput): CompiledSet {
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new Error(`The set could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, cards: used, seconds };
+    return { project: serialize(model, { date: parts.date ?? GENERATED_AT }), full, backing, fileNames, cards: used, seconds: parts.seconds };
+}
+
+/**
+ * A Rhythm set: a project and its two tracks. Throws a RhythmError if the rhythm is not valid, a
+ * NoCardError if the card set has no card for one of its events, and a NoArtError if a card
+ * has no usable picture, each saying what was wrong.
+ */
+export function compile(input: CompileInput): CompiledSet {
+    const def = parseRhythm(input.definition);
+    const sched = schedule(def);
+    const events = def.events.map((event, i) => ({ start: sched.events[i].start, end: sched.events[i].end, card: cardFor(input.cards, event) }));
+    const { clicks, claps, seconds } = hitsOf(def);
+    return buildSet({ id: def.id, title: def.title, events, art: input.art, clicks, sounds: claps, seconds, date: input.date });
 }
