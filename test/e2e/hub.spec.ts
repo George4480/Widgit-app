@@ -289,18 +289,15 @@ test.describe('the start menu @hub', () => {
     });
 });
 
-test.describe('the start menu looks right in each theme @hub', () => {
+test.describe('the start menu is one dark theme whatever is asked, and reads well in it @hub', () => {
     test.use({ viewport: COMPUTER });
 
     const LOOKS: { name: string; setUp: (page: Page) => Promise<unknown> }[] = [
-        { name: 'light', setUp: async () => {} },
-        { name: 'dark, chosen in the app', setUp: (page) => page.addInitScript(() => localStorage.setItem('wm-theme', 'dark')) },
-        { name: 'dark, asked for by the computer', setUp: (page) => page.emulateMedia({ colorScheme: 'dark' }) },
-        { name: 'light chosen in the app, the computer asking for dark', setUp: async (page) => {
-            await page.addInitScript(() => localStorage.setItem('wm-theme', 'light'));
-            await page.emulateMedia({ colorScheme: 'dark' });
-        } },
-        { name: 'high contrast, asked for by the computer', setUp: (page) => page.emulateMedia({ contrast: 'more' }) },
+        { name: 'by default', setUp: async () => {} },
+        { name: 'the computer asks for light', setUp: (page) => page.emulateMedia({ colorScheme: 'light' }) },
+        { name: 'the computer asks for dark', setUp: (page) => page.emulateMedia({ colorScheme: 'dark' }) },
+        { name: 'light was saved by an earlier version', setUp: (page) => page.addInitScript(() => localStorage.setItem('wm-theme', 'light')) },
+        { name: 'the computer asks for more contrast', setUp: (page) => page.emulateMedia({ contrast: 'more' }) },
     ];
 
     for (const look of LOOKS) {
@@ -334,12 +331,12 @@ test.describe('the start menu looks right in each theme @hub', () => {
                 }
             }
             await page.evaluate(() => { location.hash = ''; });
-            // The theme really is the one asked for.
+            // The one theme: dark, whatever was asked.
             const dark = await page.evaluate(() => {
                 const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number);
                 return (r + g + b) / 3 < 128;
             });
-            expect(dark, 'the page is dark').toBe(/^(dark|high)/.test(look.name));
+            expect(dark, 'the page is dark').toBe(true);
         });
     }
 

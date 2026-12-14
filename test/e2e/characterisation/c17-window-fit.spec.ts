@@ -23,7 +23,7 @@
 // 4. A tablet or a phone flows and scrolls down, as it always has at these widths. What must hold there:
 //    it never scrolls sideways, and the cards, words and role sizes still hold. Each control is scrolled to
 //    before it is looked at, so what is below the fold is checked too.
-// 5. In dark mode and in high contrast, every word is readable against what it sits on (WCAG AA, 4.5:1).
+// 5. In the one theme, every word is readable against what it sits on (WCAG AA, 4.5:1).
 // 6. Settings drop-down. The Result view's settings are one drop-down and the group chosen from it. The panel starts shut at
 //    every width and the Style button opens it as the drop-down's face and its list of the nine groups, so there the face and
 //    the nine rows are what the panel has to show: each is pressed where it stands, at least 44 px tall, with its picture and
@@ -76,7 +76,7 @@ const PRIMARY: Record<string, string[]> = {
 interface Role { name: string; sel: string; min: number; picture: number }
 
 const STEPS: Role = { name: 'steps', sel: '.stepper-step', min: 5, picture: 40 };
-const TOOLS: Role = { name: 'header tools', sel: '.app-bar .ctl-btn', min: 8, picture: 30 };
+const TOOLS: Role = { name: 'header tools', sel: '.app-bar .ctl-btn', min: 6, picture: 30 };
 const rail = (view: string, min: number): Role => ({ name: 'tool rail', sel: `#${view} .rail-btn`, min, picture: 36 });
 const bottom = (min: number): Role => ({ name: 'bottom bar', sel: '.stage-bottom .button', min, picture: 44 });
 const BROWSE: Role = { name: 'browse', sel: '#upload-view .browse-btn', min: 1, picture: 40 };
@@ -525,24 +525,9 @@ for (const [width, height] of NARROW) {
     });
 }
 
-// The state of each look is read, not toggled blindly: the theme is remembered across a reload, the contrast setting is not (KD47).
-const dark = async (page: Page) => {
-    if (!(await page.evaluate(() => document.documentElement.classList.contains('dark-mode')))) await page.locator('#btn-toggle-theme').click();
-    await page.waitForTimeout(250);
-};
-const highContrast = async (page: Page) => {
-    if (!(await page.evaluate(() => document.body.classList.contains('high-contrast')))) await page.locator('#btn-toggle-high-contrast').click();
-    await page.waitForTimeout(250);
-};
-
-test('@C17 dark mode: the picture cards hold and every word is readable at 1366 x 650', async ({ page }) => {
+test('@C17 the one theme: the picture cards hold and every word is readable at 1366 x 650', async ({ page }) => {
     test.setTimeout(180_000);
-    expect(await walk(page, 1366, 650, false, dark)).toEqual([]);
-});
-
-test('@C17 high contrast: the picture cards hold and every word is readable at 1366 x 650', async ({ page }) => {
-    test.setTimeout(180_000);
-    expect(await walk(page, 1366, 650, false, highContrast)).toEqual([]);
+    expect(await walk(page, 1366, 650, false, async () => {})).toEqual([]);   // a theme step that does nothing: it turns the colour reads on
 });
 
 // The tests above read only what is on screen, and the style panel scrolls inside itself, so its lower half (Round and Canon)
@@ -550,31 +535,27 @@ test('@C17 high contrast: the picture cards hold and every word is readable at 1
 // because its status line is shown only then. (Canon is left off. Its picker is under 4.5:1: the active "Voice 2" button is
 // dark text on the voice's red, 4.3:1, and the V2 to V4 badges on its entry strip are white on the voice colours, 3.2:1 to
 // 3.9:1. The voice colours are shared with the video lanes, so that is a separate change.)
-test('@C17 style panel: with the whole panel in view, every word in it is readable in light, dark and high contrast', async ({ page }) => {
+test('@C17 style panel: with the whole panel in view, every word in it is readable', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     await buildProject(page, 'basic'); // ends in the Result view
     await page.setViewportSize({ width: 1280, height: 3400 });
     await page.waitForTimeout(250);
     const found: string[] = [];
-    for (const want of ['light', 'dark', 'high contrast'] as const) {
-        const now = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark-mode'), contrast: document.body.classList.contains('high-contrast') }));
-        if (now.contrast !== (want === 'high contrast')) await page.locator('#btn-toggle-high-contrast').click();
-        if (now.dark !== (want === 'dark')) await page.locator('#btn-toggle-theme').click();
+    {
         await page.waitForTimeout(250);
-        found.push(...await lowContrast(page, `style panel (${want})`));
+        found.push(...await lowContrast(page, 'style panel'));
         await page.locator('#style-round-enabled').check();
-        found.push(...await lowContrast(page, `style panel (${want}, round on)`));
+        found.push(...await lowContrast(page, 'style panel (round on)'));
         await page.locator('#style-round-enabled').uncheck();
     }
     expect(found).toEqual([]);
 });
 
-// A phone opens the panel as the drop-down's list of rows. The 390 x 800 walk reads them in light mode only (and only the part of
-// the list on screen), but dark mode and high contrast give the face, the rows, their notes and their "On" marks colours of their
-// own, so each look is read here, in a window tall enough for the whole list, with two switches on so that two marks are showing.
+// A phone opens the panel as the drop-down's list of rows. The 390 x 800 walk reads only the part of the list on screen, so the
+// face, the rows, their notes and their "On" marks are read here, in a window tall enough for the whole list, with two switches on so that two marks are showing.
 // A group chosen from the list is read too, under its face.
-test('@C17 settings drop-down on a phone: every word on the face and in the list, "On" marks included, is readable in light, dark and high contrast', async ({ page }) => {
+test('@C17 settings drop-down on a phone: every word on the face and in the list, "On" marks included, is readable', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 1800 });
     await buildProject(page, 'basic'); // ends in the Result view with its settings open for the controls the build sets
@@ -591,15 +572,8 @@ test('@C17 settings drop-down on a phone: every word on the face and in the list
     expect(await rows.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.height >= 44; }))).toEqual(Array(9).fill(true));
     await expect(page.locator('#style-picker-list .drawer-state:visible')).toHaveText(['On', 'On']);
     const eachLook = async (read: (want: string) => Promise<string[]>) => {
-        const found: string[] = [];
-        for (const want of ['light', 'dark', 'high contrast'] as const) {
-            const now = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark-mode'), contrast: document.body.classList.contains('high-contrast') }));
-            if (now.contrast !== (want === 'high contrast')) await page.locator('#btn-toggle-high-contrast').click();
-            if (now.dark !== (want === 'dark')) await page.locator('#btn-toggle-theme').click();
-            await page.waitForTimeout(250);
-            found.push(...await read(want));
-        }
-        return found;
+        await page.waitForTimeout(250);
+        return read('the one theme');
     };
     const found = await eachLook((want) => lowContrast(page, `drop-down list on a phone (${want})`));
     // And a group chosen from it: the face names the group with its note, and the group's controls sit under it.

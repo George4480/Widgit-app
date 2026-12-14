@@ -606,16 +606,14 @@ test.describe('@C05 Define view: keep picture shape', () => {
         expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
     });
 
-    test('its ring, halo and picture read against its face in light, dark and high contrast', async ({ page }) => {
+    test('its ring, halo and picture read against its face', async ({ page }) => {
         await startKaraoke(page);
         await addPicture(page, WIDE());
         const colours = () => toggle(page).evaluate((el) => {
             const cs = getComputedStyle(el);
             return { ring: cs.borderTopColor, face: cs.backgroundColor, halo: cs.boxShadow.match(/rgba?\([^)]*\)/)![0] };
         });
-        for (const mode of ['light', 'dark', 'high contrast']) {
-            if (mode === 'dark') await page.locator('#btn-toggle-theme').click();
-            if (mode === 'high contrast') await page.locator('#btn-toggle-high-contrast').click();
+        for (const mode of ['the one theme']) {
             const c = await colours();
             // The ring is ink on the white halo, and the picture's ink strokes sit on the face: both are well over 3:1.
             expect(contrastRatio(parseColour(c.ring), parseColour(c.halo)), `${mode}: ring on halo`).toBeGreaterThanOrEqual(3);

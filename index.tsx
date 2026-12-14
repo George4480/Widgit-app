@@ -387,8 +387,6 @@ function init() {
             btnSave: document.getElementById('btn-global-save'),
             btnLoad: document.getElementById('btn-global-load'),
             inputLoad: document.getElementById('input-global-load'),
-            btnToggleTheme: document.getElementById('btn-toggle-theme'),
-            btnToggleContrast: document.getElementById('btn-toggle-high-contrast'),
             btnToggleMotion: document.getElementById('btn-toggle-reduced-motion'),
             btnHelp: document.getElementById('btn-global-help'),
             helpPanel: document.getElementById('global-help-panel'),
@@ -625,40 +623,6 @@ function setupEventListeners() {
         dom.global.btnSave.addEventListener('click', () => confirmExport(saveProjectJson));
         dom.global.btnLoad.addEventListener('click', triggerProjectLoad);
         dom.global.inputLoad.addEventListener('change', handleProjectLoadFile);
-        
-        // Theme (light/dark) toggle. Class lives on <html> so the pre-paint
-        // head script and this handler agree; choice persists in localStorage.
-        const isDarkActive = () => {
-            const root = document.documentElement;
-            if (root.classList.contains('dark-mode')) return true;
-            if (root.classList.contains('light-mode')) return false;
-            return window.matchMedia('(prefers-color-scheme: dark)').matches;
-        };
-        const syncThemeButton = () => {
-            // Keep the label in a .ctl-label span so it collapses to icon-only
-            // on mobile like the other control-bar buttons.
-            dom.global.btnToggleTheme.innerHTML = isDarkActive()
-                ? pi('sun') + '<span class="ctl-label">Light</span>'
-                : pi('moon') + '<span class="ctl-label">Dark</span>';
-        };
-        syncThemeButton();
-        dom.global.btnToggleTheme.addEventListener('click', () => {
-            const goDark = !isDarkActive();
-            const root = document.documentElement;
-            root.classList.toggle('dark-mode', goDark);
-            root.classList.toggle('light-mode', !goDark);
-            try { localStorage.setItem('wm-theme', goDark ? 'dark' : 'light'); } catch (e) {}
-            syncThemeButton();
-        });
-
-        dom.global.btnToggleContrast.addEventListener('click', () => {
-            document.body.classList.toggle('high-contrast');
-            const active = document.body.classList.contains('high-contrast');
-            // The words stay in a .ctl-label span so they keep collapsing to icon-only.
-            dom.global.btnToggleContrast.innerHTML = active
-                ? pi('contrast') + '<span class="ctl-label">Normal</span>'
-                : pi('contrast') + '<span class="ctl-label">Contrast</span>';
-        });
         
         dom.global.btnToggleMotion.addEventListener('click', () => {
             document.body.classList.toggle('reduced-motion');

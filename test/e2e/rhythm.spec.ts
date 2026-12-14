@@ -404,9 +404,9 @@ test.describe('the Rhythm page lists the sets @rhythm', () => {
     });
 
     for (const [name, setUp] of [
-        ['light', async (_page: Page) => undefined],
-        ['dark', (page: Page) => page.emulateMedia({ colorScheme: 'dark' })],
-        ['high contrast', (page: Page) => page.emulateMedia({ contrast: 'more' })],
+        ['by default', async (_page: Page) => undefined],
+        ['the computer asks for light', (page: Page) => page.emulateMedia({ colorScheme: 'light' })],
+        ['the computer asks for more contrast', (page: Page) => page.emulateMedia({ contrast: 'more' })],
     ] as const) {
         test(`${name}: every word on a set card, at rest and under the pointer, and the lines above them, read at 4.5:1`, async ({ page }) => {
             await setUp(page);

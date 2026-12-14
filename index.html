@@ -22,7 +22,7 @@
     <!-- What a search result or a link preview of the site's address shows. Still the app's: a link preview runs no script. -->
     <title>See Song — symbol karaoke maker</title>
     <meta name="description" content="See Song turns symbol songboards into audio-synced karaoke videos. Everything runs in your browser — your files never leave your device.">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#2b2866">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="See Song">
     <meta property="og:title" content="See Song — symbol karaoke maker">
@@ -33,16 +33,6 @@
     <meta name="twitter:description" content="Turn symbol songboards into audio-synced karaoke videos, right in your browser.">
     <link rel="icon" type="image/png" sizes="32x32" href="/src/assets/brand/favicon-32.png">
     <link rel="apple-touch-icon" href="/src/assets/brand/apple-touch-icon.png">
-    <script>
-        /* The stored theme, before first paint (the same script as the app's). */
-        (function () {
-            try {
-                var t = localStorage.getItem('wm-theme');
-                if (t === 'dark') document.documentElement.classList.add('dark-mode');
-                else if (t === 'light') document.documentElement.classList.add('light-mode');
-            } catch (e) {}
-        })();
-    </script>
     <link rel="stylesheet" href="/src/ui/tokens.css">
     <link rel="stylesheet" href="/src/hub/hub.css">
     <script type="module" src="/src/hub/views.ts"></script>
