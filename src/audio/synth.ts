@@ -126,7 +126,8 @@ export function clap(seed: number): Voice {
     };
 }
 
-const BELL_LENGTH = 1.4;
+/** How long a bell rings before it is cut: after this it is silent. */
+export const BELL_LENGTH = 1.4;
 /** How quickly a bell's ring dies away: the level falls to 1/e in this many seconds. */
 const BELL_DECAY = 0.45;
 /** A bell is its pitch, an octave and a twelfth above it, and a short high strike: [times the pitch, level, seconds to 1/e]. */
