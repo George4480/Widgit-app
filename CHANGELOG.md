@@ -4,6 +4,25 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Make your own Rhythm board: a tray of cards, and Add page
+
+**New: the Rhythm page has "Make your own board" (`/seesong/?make=rhythm`).** The Upload view offers to start a Rhythm
+board (add your song first if you have one); the Define view then shows a blank A4 page with its grid as faint dashed
+guides (4 across, 6 down) and **the five Rhythm cards in a tray along the bottom**: Beet, Cherry, Pineapple, Avocado and
+Shh. A click on a card drops it into the **next empty slot** (a slot you emptied with Delete is filled first); when a page
+is full it says so, and the new **Add page** button (in the Define view's rail, here and for a printable board) adds a blank
+page and moves to it. Placements and added pages are undo steps. After that it is the ordinary production line: Order,
+Sync with your song, Result and the exports, plus the printable-board downloads.
+
+- One production line, a different resource per area: the tray is fed by an area's card list
+  (`src/teach/resource-sets.ts`, Rhythm's five, from the same cards the sets use); Pitch's and Notation's cards will plug
+  into the same tray later. The tray's code is a separate file the app fetches only for `?make`.
+- **Intentional change to printable boards:** the PDF and the images ZIP now cover **every page** (the PDF has a page for
+  each; the ZIP names tiles `page2_symbol_1.png` once there is more than one page). A one-page board downloads exactly as before.
+- Empty slots are guides, not tiles: nothing is saved for them, so the saved project holds only the cards you placed.
+  The tray and guides belong to the session that started the board: a saved board reopens as an ordinary project.
+- Tests: `test/e2e/rhythm-make.spec.ts` (11 browser tests) and `test/unit/grid-slots.test.ts`.
+
 ## Unreleased — The site opens on the start menu
 
 **Intentional change: `https://www.seesong.co.uk/` now shows the start menu** (Rhythm, Notation, Pitch, See Song) instead of

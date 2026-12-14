@@ -384,12 +384,13 @@ test.describe('the Rhythm page lists the sets @rhythm', () => {
         await openMenu(page, '#rhythm');
         await page.keyboard.press('Tab');
         const names: string[] = [];
-        for (let i = 0; i < RHYTHM_SETS.length + 1; i++) {
+        for (let i = 0; i < RHYTHM_SETS.length + 2; i++) {
             names.push(await page.evaluate(() => (document.activeElement as HTMLElement).textContent!.trim().split('\n')[0].trim()));
-            if (i < RHYTHM_SETS.length) await page.keyboard.press('Tab');
+            if (i < RHYTHM_SETS.length + 1) await page.keyboard.press('Tab');
         }
         expect(names.slice(0, RHYTHM_SETS.length)).toEqual(RHYTHM_SETS.map((s) => s.title));
-        expect(names[RHYTHM_SETS.length]).toBe('Back to the menu');
+        expect(names[RHYTHM_SETS.length]).toBe('Make your own board');
+        expect(names[RHYTHM_SETS.length + 1]).toBe('Back to the menu');
 
         await page.getByRole('link', { name: RHYTHM_SETS[0].title, exact: true }).focus();
         const ring = await page.getByRole('link', { name: RHYTHM_SETS[0].title, exact: true }).evaluate((el) => {

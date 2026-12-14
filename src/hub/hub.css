@@ -101,7 +101,7 @@ h1:focus { outline: none; }
 .how { color: var(--text-muted); margin: 0 0 24px; text-align: center; max-width: 34em; line-height: 1.4; }
 .sets { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 16px; width: min(100%, 40rem); }
 .sets > li { min-width: 0; }
-.set {
+.set, .make {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -115,8 +115,10 @@ h1:focus { outline: none; }
     box-shadow: var(--shadow);
     transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
-.set:hover { background: var(--tile-hover); box-shadow: var(--shadow-lg); }
-.set:focus-visible { outline: 4px solid var(--primary); outline-offset: 6px; }
+.set:hover, .make:hover { background: var(--tile-hover); box-shadow: var(--shadow-lg); }
+.set:focus-visible, .make:focus-visible { outline: 4px solid var(--primary); outline-offset: 6px; }
+/* "Make your own board": the same card, after the sets, one link to the board maker. */
+.make { box-sizing: border-box; width: min(100%, 40rem); margin: 0 0 24px; }
 .set-title { font-weight: 700; font-size: clamp(1.25rem, 2.4vw, 1.6rem); line-height: 1.15; overflow-wrap: anywhere; }
 .set-about { line-height: 1.35; overflow-wrap: anywhere; }
 /* The card's text is all the page's ink: the muted colour is 4.3:1 on the hovered plate, under the 4.5:1 asked for. */
@@ -160,7 +162,7 @@ h1:focus { outline: none; }
 @media (prefers-contrast: more) {
     body { background: #000; color: #fff; }
     .desc, .note, .how { color: #fff; }
-    .tile, .set { background: #121212; border-color: #fff; box-shadow: none; }
+    .tile, .set, .make { background: #121212; border-color: #fff; box-shadow: none; }
     .set { color: #fff; }
     .door:hover .tile, .set:hover { background: #000; }
     .door:focus-visible, .set:focus-visible, .back:focus-visible { outline-color: #ffff00; }
@@ -172,6 +174,6 @@ h1:focus { outline: none; }
    every width (2 px on a phone otherwise), and the highlight colour on a hover, which is otherwise invisible.
    The focus outline and the link colour are forced to the system's by the browser without any rule here. */
 @media (forced-colors: active) {
-    .tile, .set { border: 3px solid CanvasText; }
-    .door:hover .tile, .set:hover { border-color: Highlight; }
+    .tile, .set, .make { border: 3px solid CanvasText; }
+    .door:hover .tile, .set:hover, .make:hover { border-color: Highlight; }
 }

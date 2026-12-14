@@ -64,6 +64,9 @@ describe('nextFreeSlot', () => {
         expect(nextFreeSlot(cells, [full, [tileIn(0)]], 0)).toEqual({ page: 1, cell: 1 });
         expect(nextFreeSlot(cells, [[tileIn(0)], full], 1)).toEqual({ page: 0, cell: 1 });
     });
+    it('prefers the current page over an earlier page that also has room', () => {
+        expect(nextFreeSlot(cells, [[tileIn(0)], [tileIn(0), tileIn(1)]], 1)).toEqual({ page: 1, cell: 2 });
+    });
     it('is null when every page is full', () => {
         expect(nextFreeSlot(cells, [full, full], 1)).toBeNull();
         expect(nextFreeSlot(cells, [], 0)).toBeNull();

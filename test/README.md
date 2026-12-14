@@ -1034,3 +1034,5 @@ In a private run, specs come from `test/private/projects/`, and file names in th
 are read from `test/private/` first. A private spec names its board files with
 `boardFiles` and gives its tap times with `taps` (N + 1 times for N steps), since a
 real song has no generated onsets.
+
+`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests making your own Rhythm board: the Rhythm page's link, the Upload view's start offer, the tray of cards along the bottom of Define, a click filling the next empty slot (a gap left by Delete first), a full page, Add page, undo and redo, the keyboard and the live announcement, the PDF and the images ZIP covering every page, the ordinary Order and Sync steps and a save and reload, and a phone width. The grid and the next-slot choice are in `test/unit/grid-slots.test.ts`.

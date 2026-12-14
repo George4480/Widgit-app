@@ -19,6 +19,8 @@ import {
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
+import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
+import type { MakeDoor } from "./src/workspace/make-board";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
@@ -604,6 +606,7 @@ function init() {
 
     setupEventListeners();
     openRequestedSet();
+    openRequestedMake();
     if (import.meta.env.MODE === 'test') markTestReady();
 }
 
@@ -841,6 +844,7 @@ function setupEventListeners() {
         });
     });
     dom.define.btnGoOrder.addEventListener('click', () => switchView('order-view'));
+    document.getElementById('btn-add-page')?.addEventListener('click', () => { addBlankPage(); });
     dom.define.btnSelectColor.addEventListener('click', selectSimilarColors);
     dom.define.btnZoomIn.addEventListener('click', () => changeZoom(0.1));
     dom.define.btnZoomOut.addEventListener('click', () => changeZoom(-0.1));
@@ -1520,6 +1524,7 @@ function resetUploads() {
 
 // --- Board Mode Logic ---
 function startBoardMode() {
+    makeActive = false;
     projectGeneration++;
     latestOpened = ++projectsBegun;
     appState.mode = 'board';
@@ -1568,21 +1573,14 @@ function addEmptyTile() {
     drawCanvas(); updateToolbarUI();
 }
 
-async function downloadBoardPdf() {
-    const page = appState.pages[appState.currentPageIndex];
-    if (!page) return;
-    
-    // Render the page with symbols to a canvas
+/** One page of a board as a picture: its background, then its tiles (an empty one as an outline). */
+function boardPageCanvas(page: ProjectPage): HTMLCanvasElement | null {
     const canvas = document.createElement('canvas');
     canvas.width = page.width;
     canvas.height = page.height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    // Draw background
+    if (!ctx) return null;
     ctx.drawImage(page.image, 0, 0);
-    
-    // Draw symbols
     page.symbols.forEach((sym: any) => {
         if (sym.customImage) {
             ctx.drawImage(sym.customImage, sym.x, sym.y, sym.width, sym.height);
@@ -1593,48 +1591,58 @@ async function downloadBoardPdf() {
             ctx.strokeRect(sym.x, sym.y, sym.width, sym.height);
         }
     });
+    return canvas;
+}
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+/** The printable board: every page, one PDF page each (a board of one page is the same file as before). */
+async function downloadBoardPdf() {
+    if (appState.pages.length === 0) return;
     const { jsPDF } = await import("jspdf");
-    const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'px',
-        format: [page.width, page.height]
-    });
-    
-    pdf.addImage(imgData, 'JPEG', 0, 0, page.width, page.height);
-    pdf.save("symbol-board.pdf");
+    let pdf: InstanceType<typeof jsPDF> | null = null;
+    for (const page of appState.pages) {
+        const canvas = boardPageCanvas(page);
+        if (!canvas) return;
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        if (!pdf) pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [page.width, page.height] });
+        else pdf.addPage([page.width, page.height], 'portrait');
+        pdf.addImage(imgData, 'JPEG', 0, 0, page.width, page.height);
+    }
+    pdf?.save("symbol-board.pdf");
 }
 
 async function downloadBoardImages() {
-    const page = appState.pages[appState.currentPageIndex];
-    if (!page || page.symbols.length === 0) {
+    const pages = appState.pages.filter((p) => p.symbols.length > 0);
+    if (pages.length === 0) {
         alert("No symbols to download.");
         return;
     }
+    // One page keeps the names it always had; several are told apart by their page.
+    const several = appState.pages.length > 1;
 
     const { default: JSZip } = await import("jszip");
     const zip = new JSZip();
-    
-    page.symbols.forEach((sym: any, i: number) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = sym.width;
-        canvas.height = sym.height;
-        const ctx = canvas.getContext('2d');
-        
-        if (ctx) {
-            if (sym.customImage) {
-                ctx.drawImage(sym.customImage, 0, 0, sym.width, sym.height);
-            } else {
-                // If it's a cropped symbol from the background
-                ctx.drawImage(page.image, sym.x, sym.y, sym.width, sym.height, 0, 0, sym.width, sym.height);
+
+    appState.pages.forEach((page, p) => {
+        page.symbols.forEach((sym: any, i: number) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = sym.width;
+            canvas.height = sym.height;
+            const ctx = canvas.getContext('2d');
+
+            if (ctx) {
+                if (sym.customImage) {
+                    ctx.drawImage(sym.customImage, 0, 0, sym.width, sym.height);
+                } else {
+                    // If it's a cropped symbol from the background
+                    ctx.drawImage(page.image, sym.x, sym.y, sym.width, sym.height, 0, 0, sym.width, sym.height);
+                }
+
+                const data = canvas.toDataURL('image/png').split(',')[1];
+                zip.file(several ? `page${p + 1}_symbol_${i + 1}.png` : `symbol_${i + 1}.png`, data, {base64: true});
             }
-            
-            const data = canvas.toDataURL('image/png').split(',')[1];
-            zip.file(`symbol_${i+1}.png`, data, {base64: true});
-        }
+        });
     });
-    
+
     const content = await zip.generateAsync({type:"blob"});
     saveAs(content, "symbol_images.zip");
 }
@@ -1660,7 +1668,22 @@ async function recordSources() {
     await Promise.all([f.audioVocal, f.audioBacking].map(song => song && assetOfFile(song, 'audio')));
 }
 
+/** Point the Order and Sync players at the song the person added, if any, and decode it for the waveform. */
+async function loadSongForSync() {
+    const syncFile = appState.files.audioVocal || appState.files.audioBacking;
+    if (!syncFile) return;
+    const url = createLocalUrl(syncFile);
+    dom.sync.audio.src = url;
+    if (dom.order.audio) dom.order.audio.src = url;
+    // Decode audio for waveform
+    const ctx = new AudioContext();
+    const buffer = await syncFile.arrayBuffer();
+    appState.audioBuffer = await ctx.decodeAudioData(buffer);
+    ctx.close();
+}
+
 async function startProject() {
+    makeActive = false;
     projectGeneration++;
     latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
@@ -1676,17 +1699,7 @@ async function startProject() {
         }
         await recordSources();
 
-        const syncFile = appState.files.audioVocal || appState.files.audioBacking;
-        if (syncFile) {
-            const url = createLocalUrl(syncFile);
-            dom.sync.audio.src = url;
-            if (dom.order.audio) dom.order.audio.src = url;
-            // Decode audio for waveform
-            const ctx = new AudioContext();
-            const buffer = await syncFile.arrayBuffer();
-            appState.audioBuffer = await ctx.decodeAudioData(buffer);
-            ctx.close();
-        }
+        await loadSongForSync();
 
         // Auto-detect tiles on every page up front, so the Define stage opens
         // with symbols already identified. The user only tweaks the threshold
@@ -2871,7 +2884,8 @@ function switchView(viewId: string) {
         // The grid-sensitivity bar (a karaoke-only control) lives outside the
         // tools block now, so toggle it with the mode explicitly.
         const gsBar = document.getElementById('grid-sensitivity-bar');
-        if (gsBar) gsBar.style.display = isBoard ? 'none' : 'flex';
+        if (gsBar) gsBar.style.display = (isBoard || makeActive) ? 'none' : 'flex';
+        updateMakeUI();
 
         setTimeout(resizeCanvas, 50);
     }
@@ -3104,6 +3118,129 @@ function changePage(delta: number) {
         resizeCanvas(); drawCanvas();
     }
 }
+// --- Make your own board (a tray of an area's cards) ---
+// The Upload view, when the address says ?make=<area>, offers to start a blank board; the Define view then shows a
+// tray of that area's cards (src/workspace/make-board.ts, fetched only then) and the page's grid as faint guides. A card
+// from the tray becomes a picture tile in the next empty slot. Everything after Define is the ordinary production line.
+
+/** True while a board is being made from an area's cards (a project begun some other way turns it off). */
+let makeActive = false;
+let blankPageCache: HTMLImageElement | null = null;
+
+/** A blank white page of the given size, as the page image a board with nothing behind it has. */
+function blankPageImage(width: number, height: number): Promise<HTMLImageElement> {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) { ctx.fillStyle = 'white'; ctx.fillRect(0, 0, width, height); }
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => { blankPageCache = img; resolve(img); };
+        img.onerror = () => reject(new Error('A blank page could not be made.'));
+        img.src = canvas.toDataURL();
+    });
+}
+
+function updatePageLabels() {
+    const text = `Page ${appState.currentPageIndex + 1} / ${appState.pages.length}`;
+    if (dom.define.labelPage) dom.define.labelPage.textContent = text;
+    if (dom.order.labelPage) dom.order.labelPage.textContent = text;
+}
+
+/** What the Define view offers for making a board: Add page (also for a printable board), and the tray while one is in use. */
+function updateMakeUI() {
+    const add = document.getElementById('btn-add-page') as HTMLButtonElement | null;
+    if (add) add.hidden = !(makeActive || appState.mode === 'board');
+    // A board made from cards has the printable-board downloads too, but not "Add an empty tile": a slot is filled from the tray.
+    const boardTools = document.getElementById('board-tools');
+    const addTile = document.getElementById('btn-add-tile');
+    if (boardTools && appState.mode !== 'board') boardTools.style.display = makeActive ? 'flex' : 'none';
+    if (addTile) addTile.hidden = makeActive;
+    const tray = document.getElementById('resource-tray');
+    if (tray && !makeActive) tray.hidden = true;
+    else if (tray && tray.childElementCount > 0) tray.hidden = false;
+}
+
+/** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */
+async function addBlankPage() {
+    const first = appState.pages[0];
+    if (!first) return;
+    const image = await blankPageImage(first.width, first.height);
+    saveHistoryState();
+    appState.pages.push({ image, width: first.width, height: first.height, symbols: [], sequence: [] });
+    appState.currentPageIndex = appState.pages.length - 1;
+    appState.interaction.selectedIndices.clear();
+    updatePageLabels();
+    updateToolbarUI();
+    resizeCanvas(); drawCanvas();
+    saveHistoryState();
+    announceMake(`Page ${appState.pages.length} added.`);
+}
+
+function announceMake(text: string) {
+    const live = document.getElementById('resource-live');
+    if (live) { live.textContent = ''; live.textContent = text; }
+}
+
+/** The blank project a made board begins as: one blank A4 page on the Define view, with any song already added. */
+async function startMakeProject() {
+    projectGeneration++;
+    latestOpened = ++projectsBegun;
+    appState.mode = 'karaoke';
+    makeActive = true;
+    switchView('loading-view');
+    try {
+        appState.origin = emptyOrigin();
+        resetIds();
+        appState.pages = [{ image: await blankPageImage(BOARD_GRID.width, BOARD_GRID.height), width: BOARD_GRID.width, height: BOARD_GRID.height, symbols: [], sequence: [] }];
+        appState.currentPageIndex = 0;
+        appState.interaction.selectedIndices.clear();
+        await recordSources();
+        await loadSongForSync();
+        switchView('define-symbols-view');
+        updateMakeUI();
+        setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
+    } catch (e) {
+        console.error(e);
+        makeActive = false;
+        dom.errorBox.textContent = "Error: " + (e as Error).message;
+        dom.errorBox.style.display = 'block';
+        switchView('upload-view');
+    }
+}
+
+const makeDoor: MakeDoor = {
+    start: () => startMakeProject(),
+    pageTiles: () => appState.pages.map((p) => p.symbols.map(boxOf)),
+    currentPage: () => appState.currentPageIndex,
+    placeTile(pageIdx, box, picture) {
+        const page = appState.pages[pageIdx];
+        if (!page) return;
+        saveHistoryState();
+        page.symbols.push({ ...fitInside(box, pictureShape(picture)), customImage: picture });
+        appState.currentPageIndex = pageIdx;
+        appState.interaction.selectedIndices.clear();
+        appState.interaction.selectedIndices.add(page.symbols.length - 1);
+        updatePageLabels();
+        updateToolbarUI();
+        resizeCanvas(); drawCanvas();
+        saveHistoryState();
+    },
+    say: announceMake,
+};
+
+function openRequestedMake() {
+    const area = new URL(location.href).searchParams.get('make');
+    if (area === null) return;
+    import('./src/workspace/make-board')
+        .then(({ prepareMake }) => prepareMake(area, makeDoor))
+        .catch((err) => ({ ok: false as const, message: (console.error(err), 'The board maker could not be opened. Reload the page to try again.') }))
+        .then((result) => {
+            if (result.ok === false) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; }
+        });
+}
+
 function clearCurrentPageSymbols() {
     const page = appState.pages[appState.currentPageIndex];
     if (page) {
@@ -3239,6 +3376,18 @@ function drawCanvas() {
     ctx.scale(dScale, dScale);
     ctx.clearRect(0, 0, page.width, page.height);
     ctx.drawImage(page.image, 0, 0);
+    if (makeActive) {
+        // The page's grid as faint dashed guides, for the slots nothing is in yet.
+        ctx.save();
+        ctx.setLineDash([10 / dScale, 8 / dScale]);
+        ctx.strokeStyle = '#b9b6d6';
+        ctx.lineWidth = 3 / dScale;
+        const boxes = page.symbols.map(boxOf);
+        for (const cell of gridCells({ ...BOARD_GRID, width: page.width, height: page.height })) {
+            if (firstFreeCell([cell], boxes) === 0) ctx.strokeRect(cell.x, cell.y, cell.width, cell.height);
+        }
+        ctx.restore();
+    }
     
     ctx.lineWidth = 4 / dScale;
     page.symbols.forEach((s: any, idx: number) => {
@@ -9438,6 +9587,8 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
                 img = liveImages[pIdx];
             } else if (originalBackgrounds && originalBackgrounds[pIdx] && originalBackgrounds[pIdx].image) {
                 img = originalBackgrounds[pIdx].image;
+            } else if (makeActive && blankPageCache) {
+                img = blankPageCache;   // a page added while making a board comes back blank, not as the grey placeholder
             } else {
                 const canvas = document.createElement('canvas');
                 canvas.width = p.width || 800;

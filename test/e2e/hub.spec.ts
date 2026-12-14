@@ -464,8 +464,8 @@ test.describe('the three areas\' pages @hub', () => {
     });
 
     test('only one view is in the accessibility tree at a time', async ({ page }) => {
-        // The links on each: the way back, and on Rhythm's page the three sets it lists.
-        for (const [area, links] of [['rhythm', 4], ['pitch', 1], ['notation', 1]] as const) {
+        // The links on each: the way back, and on Rhythm's page the three sets it lists and the link to make a board of your own.
+        for (const [area, links] of [['rhythm', 5], ['pitch', 1], ['notation', 1]] as const) {
             await page.goto('about:blank');
             await openMenu(page, `#${area}`);
             await expect(page.getByRole('heading'), area).toHaveCount(1);

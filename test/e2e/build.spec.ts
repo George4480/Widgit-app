@@ -60,7 +60,10 @@ test.describe('production build @build', () => {
         const opener = assets.filter((f) => /open-set-[\w-]+\.js$/.test(f));
         expect(opener, 'the set opener is a chunk of its own').toHaveLength(1);
         const openerText = fs.readFileSync(opener[0], 'utf8');
-        for (const marker of ['meet-the-fruits', 'fruit-eyfs']) expect(openerText.includes(marker), `${marker} in the opener`).toBe(true);
+        expect(openerText.includes('meet-the-fruits'), 'the sets are in the opener').toBe(true);
+        // The card names are shared with the board maker, so they may sit in a chunk both fetch (never in the entry, below).
+        const lazyText = assets.filter((f) => /\.js$/.test(f) && !/seesong-[\w-]+\.js$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+        expect(lazyText.includes('fruit-eyfs'), 'the card set is in a chunk fetched only for ?set or ?make').toBe(true);
         const entries = assets.filter((f) => /seesong-[\w-]+\.js$/.test(f));
         expect(entries.length, 'the app\'s entry').toBeGreaterThan(0);
         for (const file of entries) {
