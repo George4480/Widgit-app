@@ -733,6 +733,8 @@ The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the me
 
 `test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu (and an old `/#rhythm` link) opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
+`test/e2e/phrase-next.spec.ts` (`@phrase-next`) tests the Phrase line look-ahead on a Rhythm board: with another row after it, the band above the row holds the next row's first tile; on the last row, and on a one-row board, it is empty.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports

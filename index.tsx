@@ -7184,6 +7184,18 @@ function drawPhraseLineFrame(ctx: CanvasRenderingContext2D, w: number, h: number
         const s = tileSize * (on ? 1.12 : 0.9);
         drawModeTile(ctx, symIdx, x0 + pos * gap, h * 0.54, s, s, opacity, on, scaffoldLevel, k);
     });
+
+    // Look-ahead: the FIRST tile of the NEXT row, smaller and dimmer, floating above the LAST tile of this row, so
+    // the singer sees where the line will pick up before it slides in. Nothing on the last row. It moves and fades
+    // with the row. Picture only (no caption, no ring), so it cannot be mistaken for the tile being sung.
+    const nextLine = lines[lines.indexOf(line) + 1];
+    if (nextLine && nextLine.length) {
+        const previewSize = tileSize * 0.7;
+        const cx = x0 + (n - 1) * gap;
+        const rowTop = h * 0.54 - tileSize * 1.12 / 2;
+        const cy = Math.max(previewSize / 2 + 8 * k, rowTop - previewSize / 2 - 12 * k);
+        drawModeTile(ctx, nextLine[0], cx, cy, previewSize, previewSize, cur.opacity * (1 - ease * 0.7) * 0.55, false, scaffoldLevel, k);
+    }
 }
 
 // Now / Next: a large NOW panel and a small NEXT panel, captioned. The
