@@ -1,11 +1,11 @@
 {
- "commit": "0cf7fd1264f65ef770cc0b06cec1e8946a1b95c6",
+ "commit": "09b730bce963ae1410ec6b3971465cc4701d49a9",
  "counts": {
-  "files": 593,
+  "files": 598,
   "byClass": {
    "config": {
     "files": 12,
-    "bytes": 103439
+    "bytes": 105205
    },
    "ci": {
     "files": 1,
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 381512
+    "bytes": 390083
    },
    "benchmark": {
     "files": 4,
@@ -21,7 +21,7 @@
    },
    "original-asset": {
     "files": 17,
-    "bytes": 3906784
+    "bytes": 3734903
    },
    "example": {
     "files": 3,
@@ -29,33 +29,33 @@
    },
    "entry": {
     "files": 3,
-    "bytes": 693329
+    "bytes": 691588
    },
    "tooling": {
     "files": 21,
-    "bytes": 108317
+    "bytes": 108729
    },
    "source": {
-    "files": 45,
-    "bytes": 285845
+    "files": 49,
+    "bytes": 304469
    },
    "source-asset": {
     "files": 17,
-    "bytes": 797807
+    "bytes": 793942
    },
    "test": {
-    "files": 372,
-    "bytes": 12227685
+    "files": 373,
+    "bytes": 12202172
    },
    "fixture": {
     "files": 85,
-    "bytes": 454505
+    "bytes": 449929
    }
   }
  },
  "entryPoints": [
   "index.html",
-  "seesong/index.html",
+  "resource-creator/index.html",
   "index.tsx",
   "src/hub/views.ts",
   "src/testing/hooks.ts"
@@ -83,7 +83,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 93231
+   "bytes": 100554
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -95,7 +95,7 @@
   },
   "README.md": {
    "class": "documentation",
-   "bytes": 3624
+   "bytes": 3642
   },
   "bench/baseline.json": {
    "class": "benchmark",
@@ -220,11 +220,11 @@
   },
   "docs/delivery-plan.md": {
    "class": "documentation",
-   "bytes": 76501
+   "bytes": 77722
   },
   "docs/design/start-menu/README.md": {
    "class": "original-asset",
-   "bytes": 7690
+   "bytes": 8312
   },
   "docs/design/start-menu/index.html": {
    "class": "original-asset",
@@ -232,7 +232,7 @@
   },
   "docs/design/start-menu/start-menu-mock.png": {
    "class": "original-asset",
-   "bytes": 714674
+   "bytes": 542171
   },
   "docs/plan.md": {
    "class": "documentation",
@@ -244,7 +244,7 @@
   },
   "examples/four-note-warmup/README.md": {
    "class": "documentation",
-   "bytes": 1219
+   "bytes": 1228
   },
   "examples/four-note-warmup/warm-up.json": {
    "class": "example",
@@ -260,7 +260,7 @@
   },
   "index.html": {
    "class": "entry",
-   "bytes": 9852,
+   "bytes": 6686,
    "imports": [
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
@@ -271,8 +271,8 @@
   },
   "index.tsx": {
    "class": "entry",
-   "bytes": 447635,
-   "lines": 9555,
+   "bytes": 453730,
+   "lines": 9676,
    "imports": [
     "pkg:@vercel/analytics",
     "pkg:file-saver",
@@ -282,6 +282,7 @@
     "pkg:pdfjs-dist/build/pdf.worker.js",
     "src/assets/index.ts",
     "src/detect.ts",
+    "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts",
     "src/project/index.ts",
     "src/render.ts",
@@ -291,13 +292,14 @@
     "src/types.ts",
     "src/ui/overlay-lock.ts",
     "src/ui/pictograms.ts",
-    "src/workspace/open-set.ts (lazy)"
+    "src/workspace/make-board.ts (lazy)",
+    "src/workspace/open-made.ts (type) (lazy)"
    ],
    "exports": [
     "default"
    ],
    "importedBy": [
-    "seesong/index.html"
+    "resource-creator/index.html"
    ]
   },
   "metadata.json": {
@@ -326,7 +328,7 @@
   },
   "playwright.config.ts": {
    "class": "config",
-   "bytes": 3767,
+   "bytes": 3776,
    "lines": 93,
    "imports": [
     "pkg:@playwright/test",
@@ -355,6 +357,16 @@
     "default"
    ]
   },
+  "resource-creator/index.html": {
+   "class": "entry",
+   "bytes": 231172,
+   "imports": [
+    "index.tsx",
+    "src/assets/brand/apple-touch-icon.png",
+    "src/assets/brand/favicon-32.png",
+    "src/ui/tokens.css"
+   ]
+  },
   "scripts/architecture-inventory.mjs": {
    "class": "tooling",
    "bytes": 1820,
@@ -374,7 +386,7 @@
   },
   "scripts/check-repo.mjs": {
    "class": "tooling",
-   "bytes": 7955,
+   "bytes": 8009,
    "lines": 157,
    "imports": [
     "scripts/lib/layers.mjs",
@@ -426,7 +438,7 @@
   },
   "scripts/lib/architecture.mjs": {
    "class": "tooling",
-   "bytes": 14638,
+   "bytes": 14711,
    "lines": 216,
    "imports": [
     "pkg:typescript",
@@ -451,7 +463,7 @@
   },
   "scripts/lib/builds.mjs": {
    "class": "tooling",
-   "bytes": 13757,
+   "bytes": 13941,
    "lines": 329,
    "imports": [],
    "exports": [
@@ -605,7 +617,7 @@
     "scripts/lib/layers.mjs"
    ],
    "testedBy": [
-    "test/unit/open-set.test.ts",
+    "test/unit/open-made.test.ts",
     "test/unit/pdf-eval-check.test.ts"
    ]
   },
@@ -626,7 +638,7 @@
   },
   "scripts/lib/provenance.mjs": {
    "class": "tooling",
-   "bytes": 4960,
+   "bytes": 5019,
    "lines": 84,
    "imports": [],
    "exports": [
@@ -659,8 +671,8 @@
   },
   "scripts/lib/root-load-check.mjs": {
    "class": "tooling",
-   "bytes": 2477,
-   "lines": 48,
+   "bytes": 2519,
+   "lines": 47,
    "imports": [],
    "exports": [
     "ABOUT_THE_ROOT_PAGE",
@@ -675,16 +687,6 @@
     "test/unit/root-load-check.test.ts"
    ]
   },
-  "seesong/index.html": {
-   "class": "entry",
-   "bytes": 235842,
-   "imports": [
-    "index.tsx",
-    "src/assets/brand/apple-touch-icon.png",
-    "src/assets/brand/favicon-32.png",
-    "src/ui/tokens.css"
-   ]
-  },
   "src/art/PROVENANCE.json": {
    "class": "source",
    "bytes": 28156
@@ -694,7 +696,7 @@
    "bytes": 20981,
    "importedBy": [
     "index.html",
-    "seesong/index.html"
+    "resource-creator/index.html"
    ]
   },
   "src/assets/brand/favicon-32.png": {
@@ -702,7 +704,7 @@
    "bytes": 2358,
    "importedBy": [
     "index.html",
-    "seesong/index.html"
+    "resource-creator/index.html"
    ]
   },
   "src/assets/brand/seesong-logo-dark.png": {
@@ -751,6 +753,7 @@
    ],
    "testedBy": [
     "test/unit/assets.test.ts",
+    "test/unit/compile-board.test.ts",
     "test/unit/project-load.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
@@ -773,6 +776,7 @@
    "importedBy": [
     "src/assets/index.ts",
     "src/assets/store.ts",
+    "src/teach/compile-board.ts",
     "src/teach/compile.ts"
    ]
   },
@@ -797,8 +801,8 @@
   },
   "src/audio/synth.ts": {
    "class": "source",
-   "bytes": 7654,
-   "lines": 177,
+   "bytes": 11093,
+   "lines": 256,
    "layer": "pure",
    "imports": [],
    "exports": [
@@ -808,17 +812,25 @@
     "Voice",
     "bell",
     "clap",
+    "claves",
     "click",
+    "drum",
     "mixHits",
     "peakOf",
-    "seededRandom"
+    "seededRandom",
+    "shaker",
+    "woodblock"
    ],
    "importedBy": [
+    "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
-    "src/teach/compile.ts"
+    "src/teach/compile.ts",
+    "src/teach/instruments.ts"
    ],
    "testedBy": [
     "test/unit/audio.test.ts",
+    "test/unit/compile-board.test.ts",
+    "test/unit/instruments.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
    ]
@@ -845,11 +857,13 @@
     "encodeWav"
    ],
    "importedBy": [
+    "src/teach/compile-board.ts",
     "src/teach/compile.ts",
     "test/fixtures/generate.mjs"
    ],
    "testedBy": [
     "test/unit/audio.test.ts",
+    "test/unit/compile-board.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
    ]
@@ -870,6 +884,30 @@
     "test/harness/harness.ts"
    ]
   },
+  "src/geometry/grid-slots.ts": {
+   "class": "source",
+   "bytes": 2769,
+   "lines": 56,
+   "layer": "pure",
+   "imports": [
+    "src/geometry/keep-shape.ts (type) (lazy)"
+   ],
+   "exports": [
+    "BOARD_GRID",
+    "GridSpec",
+    "firstFreeCell",
+    "gridCells",
+    "nextFreeSlot"
+   ],
+   "importedBy": [
+    "index.tsx",
+    "src/workspace/make-board.ts"
+   ],
+   "testedBy": [
+    "test/e2e/rhythm-make.spec.ts",
+    "test/unit/grid-slots.test.ts"
+   ]
+  },
   "src/geometry/keep-shape.ts": {
    "class": "source",
    "bytes": 1906,
@@ -882,7 +920,9 @@
     "resizeKeepingRatio"
    ],
    "importedBy": [
-    "index.tsx"
+    "index.tsx",
+    "src/geometry/grid-slots.ts",
+    "src/workspace/make-board.ts"
    ],
    "testedBy": [
     "test/unit/keep-shape.test.ts"
@@ -890,7 +930,7 @@
   },
   "src/hub/hub.css": {
    "class": "source-asset",
-   "bytes": 7537,
+   "bytes": 5982,
    "importedBy": [
     "index.html"
    ]
@@ -913,9 +953,11 @@
   },
   "src/hub/views.ts": {
    "class": "source",
-   "bytes": 2150,
-   "lines": 43,
-   "imports": [],
+   "bytes": 2554,
+   "lines": 48,
+   "imports": [
+    "pkg:@vercel/analytics"
+   ],
    "exports": [
     "TITLES",
     "View",
@@ -987,17 +1029,16 @@
    "importedBy": [
     "src/music/pitch.ts",
     "src/teach/cards.ts",
-    "src/teach/catalogue.ts",
+    "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/compile.ts",
-    "src/workspace/open-set.ts"
+    "src/teach/resource-sets.ts",
+    "src/workspace/make-board.ts"
    ],
    "testedBy": [
-    "test/e2e/rhythm.spec.ts",
+    "test/unit/compile-board.test.ts",
     "test/unit/pitch.test.ts",
-    "test/unit/rhythm-library.test.ts",
     "test/unit/rhythm.test.ts",
-    "test/unit/teach-catalogue.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
    ]
@@ -1225,15 +1266,16 @@
    "importedBy": [
     "bench/compat-check.spec.ts",
     "index.tsx",
+    "src/teach/compile-board.ts",
     "src/teach/compile.ts",
-    "src/workspace/open-set.ts"
+    "src/workspace/open-made.ts"
    ],
    "testedBy": [
     "test/e2e/migration/helpers.ts",
-    "test/e2e/rhythm.spec.ts",
     "test/unit/assets.test.ts",
     "test/unit/board-match.test.ts",
-    "test/unit/open-set.test.ts",
+    "test/unit/compile-board.test.ts",
+    "test/unit/open-made.test.ts",
     "test/unit/project-load.test.ts",
     "test/unit/project-model.test.ts",
     "test/unit/project-notes.test.ts",
@@ -1561,15 +1603,13 @@
     "cardFor"
    ],
    "importedBy": [
-    "src/teach/catalogue.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/compile.ts",
     "src/teach/pitch-cards.ts",
-    "src/workspace/open-set.ts"
+    "src/teach/resource-sets.ts"
    ],
    "testedBy": [
-    "test/unit/open-set.test.ts",
-    "test/unit/teach-catalogue.test.ts",
+    "test/unit/compile-board.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
    ]
@@ -1609,30 +1649,35 @@
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/catalogue.ts": {
+  "src/teach/compile-board.ts": {
    "class": "source",
-   "bytes": 4551,
-   "lines": 101,
+   "bytes": 7148,
+   "lines": 129,
    "layer": "pure",
    "imports": [
+    "src/assets/sha256.ts",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
     "src/music/rhythm.ts",
-    "src/teach/cards.ts"
+    "src/project/index.ts",
+    "src/teach/compile.ts",
+    "src/teach/instruments.ts",
+    "src/teach/resource-sets.ts"
    ],
    "exports": [
-    "EARLY_YEARS",
-    "RHYTHM_SETS",
-    "RhythmSetInfo",
-    "cardsUsedBy",
-    "findSet"
+    "BoardError",
+    "BoardInput",
+    "BoardPage",
+    "BoardTile",
+    "CompiledBoard",
+    "compileBoard",
+    "readingOrder"
    ],
    "importedBy": [
-    "src/workspace/open-set.ts"
+    "src/workspace/make-board.ts"
    ],
    "testedBy": [
-    "test/e2e/rhythm.spec.ts",
-    "test/unit/open-set.test.ts",
-    "test/unit/rhythm-library.test.ts",
-    "test/unit/teach-catalogue.test.ts"
+    "test/unit/compile-board.test.ts"
    ]
   },
   "src/teach/compile-pitch.ts": {
@@ -1686,14 +1731,35 @@
     "tracksSeconds"
    ],
    "importedBy": [
-    "src/teach/compile-pitch.ts",
-    "src/workspace/open-set.ts"
+    "src/teach/compile-board.ts",
+    "src/teach/compile-pitch.ts"
    ],
    "testedBy": [
-    "test/e2e/rhythm.spec.ts",
-    "test/unit/teach-catalogue.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/teach/instruments.ts": {
+   "class": "source",
+   "bytes": 1351,
+   "lines": 29,
+   "layer": "pure",
+   "imports": [
+    "src/audio/synth.ts"
+   ],
+   "exports": [
+    "DEFAULT_INSTRUMENT",
+    "INSTRUMENTS",
+    "Instrument",
+    "instrumentFor"
+   ],
+   "importedBy": [
+    "src/teach/compile-board.ts",
+    "src/workspace/make-board.ts"
+   ],
+   "testedBy": [
+    "test/unit/compile-board.test.ts",
+    "test/unit/instruments.test.ts"
    ]
   },
   "src/teach/pitch-cards.ts": {
@@ -1717,15 +1783,41 @@
     "test/unit/teach-compile-pitch.test.ts"
    ]
   },
+  "src/teach/resource-sets.ts": {
+   "class": "source",
+   "bytes": 2006,
+   "lines": 45,
+   "layer": "pure",
+   "imports": [
+    "src/music/rhythm.ts (type) (lazy)",
+    "src/teach/cards.ts"
+   ],
+   "exports": [
+    "CARD_BEATS",
+    "RESOURCE_SETS",
+    "RHYTHM_RESOURCES",
+    "ResourceSet",
+    "resourceSetFor"
+   ],
+   "importedBy": [
+    "src/teach/compile-board.ts",
+    "src/workspace/make-board.ts"
+   ],
+   "testedBy": [
+    "test/e2e/rhythm-make.spec.ts",
+    "test/unit/compile-board.test.ts",
+    "test/unit/grid-slots.test.ts"
+   ]
+  },
   "src/testing/hooks.ts": {
    "class": "source",
-   "bytes": 19654,
-   "lines": 410,
+   "bytes": 19041,
+   "lines": 401,
    "imports": [
     "src/assets/index.ts",
     "src/render.ts",
     "src/types.ts (type) (lazy)",
-    "src/workspace/open-set.ts (lazy)"
+    "src/workspace/open-made.ts (type) (lazy)"
    ],
    "exports": [
     "ExportKind",
@@ -1770,7 +1862,7 @@
   },
   "src/ui/overlay-lock.ts": {
    "class": "source",
-   "bytes": 3334,
+   "bytes": 3343,
    "lines": 65,
    "imports": [],
    "exports": [
@@ -1784,7 +1876,7 @@
   },
   "src/ui/pictograms.ts": {
    "class": "source",
-   "bytes": 585,
+   "bytes": 603,
    "lines": 11,
    "imports": [],
    "exports": [
@@ -1796,10 +1888,10 @@
   },
   "src/ui/tokens.css": {
    "class": "source-asset",
-   "bytes": 4979,
+   "bytes": 2669,
    "importedBy": [
     "index.html",
-    "seesong/index.html"
+    "resource-creator/index.html"
    ]
   },
   "src/vite-env.d.ts": {
@@ -1824,42 +1916,59 @@
     "CardFile"
    ],
    "importedBy": [
-    "src/workspace/open-set.ts"
+    "src/workspace/make-board.ts"
    ],
    "testedBy": [
-    "test/unit/open-set.test.ts"
+    "test/unit/grid-slots.test.ts"
    ]
   },
-  "src/workspace/open-set.ts": {
+  "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 6095,
-   "lines": 116,
+   "bytes": 9395,
+   "lines": 180,
    "imports": [
+    "src/geometry/grid-slots.ts",
+    "src/geometry/keep-shape.ts (type) (lazy)",
     "src/music/rhythm.ts",
-    "src/project/index.ts (type) (lazy)",
-    "src/teach/cards.ts",
-    "src/teach/catalogue.ts",
-    "src/teach/compile.ts",
-    "src/workspace/card-art.ts"
+    "src/teach/compile-board.ts",
+    "src/teach/instruments.ts",
+    "src/teach/resource-sets.ts",
+    "src/workspace/card-art.ts",
+    "src/workspace/open-made.ts"
    ],
    "exports": [
-    "FetchBytes",
+    "MakeDoor",
+    "MakeResult",
+    "prepareMake"
+   ],
+   "importedBy": [
+    "index.tsx"
+   ]
+  },
+  "src/workspace/open-made.ts": {
+   "class": "source",
+   "bytes": 3344,
+   "lines": 59,
+   "imports": [
+    "src/project/index.ts (type) (lazy)"
+   ],
+   "exports": [
     "SetDoor",
     "SetOpenResult",
-    "openMade",
-    "openSet"
+    "openMade"
    ],
    "importedBy": [
     "index.tsx",
-    "src/testing/hooks.ts"
+    "src/testing/hooks.ts",
+    "src/workspace/make-board.ts"
    ],
    "testedBy": [
-    "test/unit/open-set.test.ts"
+    "test/unit/open-made.test.ts"
    ]
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 78205
+   "bytes": 77722
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -2950,8 +3059,8 @@
   },
   "test/e2e/build.spec.ts": {
    "class": "test",
-   "bytes": 8695,
-   "lines": 145,
+   "bytes": 9927,
+   "lines": 157,
    "imports": [
     "pkg:@playwright/test",
     "test/e2e/support/app.ts"
@@ -3007,8 +3116,8 @@
   },
   "test/e2e/characterisation/c05-define.spec.ts": {
    "class": "test",
-   "bytes": 36578,
-   "lines": 635,
+   "bytes": 36347,
+   "lines": 633,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/upload-define-helpers.ts",
@@ -3200,14 +3309,13 @@
     "test/e2e/characterisation/overlay-lock.spec.ts",
     "test/e2e/export.spec.ts",
     "test/e2e/known-defects/result-exports.spec.ts",
-    "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts"
+    "test/e2e/reopen.spec.ts"
    ]
   },
   "test/e2e/characterisation/c10-result.spec.ts": {
    "class": "test",
-   "bytes": 71026,
-   "lines": 1134,
+   "bytes": 69954,
+   "lines": 1117,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -3314,7 +3422,7 @@
   },
   "test/e2e/characterisation/c14-start-over-stepper.spec.ts": {
    "class": "test",
-   "bytes": 8601,
+   "bytes": 8594,
    "lines": 150,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
@@ -3327,8 +3435,8 @@
   },
   "test/e2e/characterisation/c15-theme-contrast-motion.spec.ts": {
    "class": "test",
-   "bytes": 11454,
-   "lines": 196,
+   "bytes": 5678,
+   "lines": 96,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c12-16-helpers.ts",
@@ -3351,8 +3459,8 @@
   },
   "test/e2e/characterisation/c17-window-fit.spec.ts": {
    "class": "test",
-   "bytes": 42967,
-   "lines": 611,
+   "bytes": 41037,
+   "lines": 585,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -3365,8 +3473,8 @@
   },
   "test/e2e/characterisation/c18-brand.spec.ts": {
    "class": "test",
-   "bytes": 24679,
-   "lines": 401,
+   "bytes": 24307,
+   "lines": 398,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/support/app.ts",
@@ -3543,8 +3651,8 @@
   },
   "test/e2e/hub.spec.ts": {
    "class": "test",
-   "bytes": 35845,
-   "lines": 566,
+   "bytes": 34632,
+   "lines": 549,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/support/colour.ts",
@@ -3565,8 +3673,8 @@
   },
   "test/e2e/known-defects/project-undo-settings.spec.ts": {
    "class": "test",
-   "bytes": 24879,
-   "lines": 443,
+   "bytes": 22779,
+   "lines": 407,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -3663,7 +3771,6 @@
     "test/e2e/open-project.spec.ts",
     "test/e2e/project-ids.spec.ts",
     "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts",
     "test/e2e/undo-pictures.spec.ts"
    ]
   },
@@ -3737,31 +3844,24 @@
     "test/e2e/support/test.ts"
    ]
   },
-  "test/e2e/rhythm.spec.ts": {
+  "test/e2e/rhythm-make.spec.ts": {
    "class": "test",
-   "bytes": 29987,
-   "lines": 487,
+   "bytes": 16648,
+   "lines": 278,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
-    "src/music/rhythm.ts",
-    "src/project/index.ts",
-    "src/teach/catalogue.ts",
-    "src/teach/compile.ts",
-    "test/e2e/characterisation/c10-11-helpers.ts",
-    "test/e2e/migration/helpers.ts",
+    "pkg:jszip (lazy)",
+    "src/geometry/grid-slots.ts",
+    "src/teach/resource-sets.ts",
     "test/e2e/support/app.ts",
-    "test/e2e/support/colour.ts",
     "test/e2e/support/exports.ts",
-    "test/e2e/support/fixtures.ts",
-    "test/e2e/support/project.ts",
-    "test/e2e/support/settings.ts",
     "test/e2e/support/test.ts"
    ]
   },
   "test/e2e/site-root.spec.ts": {
    "class": "test",
-   "bytes": 7282,
-   "lines": 122,
+   "bytes": 6689,
+   "lines": 105,
    "imports": [
     "test/e2e/support/app.ts",
     "test/e2e/support/test.ts"
@@ -3778,7 +3878,7 @@
   },
   "test/e2e/support/app.ts": {
    "class": "test",
-   "bytes": 7204,
+   "bytes": 7278,
    "lines": 152,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
@@ -3846,7 +3946,7 @@
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
     "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts",
+    "test/e2e/rhythm-make.spec.ts",
     "test/e2e/site-root.spec.ts",
     "test/e2e/smoke.spec.ts",
     "test/e2e/support/exports.ts",
@@ -3885,8 +3985,7 @@
    "importedBy": [],
    "testedBy": [
     "test/e2e/characterisation/c05-define.spec.ts",
-    "test/e2e/hub.spec.ts",
-    "test/e2e/rhythm.spec.ts"
+    "test/e2e/hub.spec.ts"
    ]
   },
   "test/e2e/support/exports.ts": {
@@ -3928,7 +4027,7 @@
     "test/e2e/characterisation/c11-exports-ui.spec.ts",
     "test/e2e/export.spec.ts",
     "test/e2e/known-defects/result-exports.spec.ts",
-    "test/e2e/rhythm.spec.ts"
+    "test/e2e/rhythm-make.spec.ts"
    ]
   },
   "test/e2e/support/fixtures.ts": {
@@ -3986,7 +4085,6 @@
     "test/e2e/open-project.spec.ts",
     "test/e2e/pdf-reader.spec.ts",
     "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts",
     "test/e2e/support/exports.ts",
     "test/e2e/support/project.ts",
     "test/e2e/support/test.ts",
@@ -4084,8 +4182,7 @@
     "test/e2e/migration.spec.ts",
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
-    "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts"
+    "test/e2e/reopen.spec.ts"
    ]
   },
   "test/e2e/support/settings.ts": {
@@ -4108,7 +4205,6 @@
     "test/e2e/characterisation/c17-window-fit.spec.ts",
     "test/e2e/characterisation/upload-define-helpers.ts",
     "test/e2e/open-project.spec.ts",
-    "test/e2e/rhythm.spec.ts",
     "test/e2e/support/project.ts",
     "test/e2e/undo-pictures.spec.ts"
    ]
@@ -4174,7 +4270,7 @@
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
     "test/e2e/reopen.spec.ts",
-    "test/e2e/rhythm.spec.ts",
+    "test/e2e/rhythm-make.spec.ts",
     "test/e2e/site-root.spec.ts",
     "test/e2e/smoke.spec.ts",
     "test/e2e/support/exports.ts",
@@ -4254,7 +4350,7 @@
   },
   "test/expected/pcm.json": {
    "class": "fixture",
-   "bytes": 51784
+   "bytes": 47208
   },
   "test/fixtures/formats/0.1.0/basic.expected.json": {
    "class": "fixture",
@@ -4652,7 +4748,7 @@
   },
   "test/unit/architecture-inventory.test.ts": {
    "class": "test",
-   "bytes": 7308,
+   "bytes": 7335,
    "lines": 130,
    "imports": [
     "pkg:vitest",
@@ -4715,6 +4811,23 @@
     "src/project/index.ts"
    ]
   },
+  "test/unit/compile-board.test.ts": {
+   "class": "test",
+   "bytes": 6436,
+   "lines": 116,
+   "imports": [
+    "pkg:vitest",
+    "src/assets/index.ts",
+    "src/audio/synth.ts",
+    "src/audio/wav.mjs",
+    "src/music/rhythm.ts",
+    "src/project/index.ts",
+    "src/teach/cards.ts",
+    "src/teach/compile-board.ts",
+    "src/teach/instruments.ts",
+    "src/teach/resource-sets.ts"
+   ]
+  },
   "test/unit/fft.ts": {
    "class": "test",
    "bytes": 2124,
@@ -4726,6 +4839,7 @@
    "importedBy": [],
    "testedBy": [
     "test/unit/audio.test.ts",
+    "test/unit/instruments.test.ts",
     "test/unit/teach-compile-pitch.test.ts"
    ]
   },
@@ -4749,13 +4863,35 @@
     "default"
    ]
   },
+  "test/unit/grid-slots.test.ts": {
+   "class": "test",
+   "bytes": 4770,
+   "lines": 91,
+   "imports": [
+    "pkg:vitest",
+    "src/geometry/grid-slots.ts",
+    "src/teach/resource-sets.ts",
+    "src/workspace/card-art.ts"
+   ]
+  },
   "test/unit/hub-views.test.ts": {
    "class": "test",
-   "bytes": 1188,
-   "lines": 27,
+   "bytes": 1247,
+   "lines": 29,
    "imports": [
     "pkg:vitest",
     "src/hub/views.ts"
+   ]
+  },
+  "test/unit/instruments.test.ts": {
+   "class": "test",
+   "bytes": 3381,
+   "lines": 59,
+   "imports": [
+    "pkg:vitest",
+    "src/audio/synth.ts",
+    "src/teach/instruments.ts",
+    "test/unit/fft.ts"
    ]
   },
   "test/unit/keep-shape.test.ts": {
@@ -4785,18 +4921,15 @@
     "scripts/lib/media-metadata.mjs"
    ]
   },
-  "test/unit/open-set.test.ts": {
+  "test/unit/open-made.test.ts": {
    "class": "test",
-   "bytes": 13376,
-   "lines": 224,
+   "bytes": 7030,
+   "lines": 125,
    "imports": [
     "pkg:vitest",
     "scripts/lib/pdf-eval-check.mjs",
     "src/project/index.ts (type) (lazy)",
-    "src/teach/cards.ts",
-    "src/teach/catalogue.ts",
-    "src/workspace/card-art.ts",
-    "src/workspace/open-set.ts"
+    "src/workspace/open-made.ts"
    ]
   },
   "test/unit/pdf-eval-check.test.ts": {
@@ -4874,16 +5007,6 @@
     "pkg:vitest"
    ]
   },
-  "test/unit/rhythm-library.test.ts": {
-   "class": "test",
-   "bytes": 3068,
-   "lines": 56,
-   "imports": [
-    "pkg:vitest",
-    "src/music/rhythm.ts",
-    "src/teach/catalogue.ts"
-   ]
-  },
   "test/unit/rhythm.test.ts": {
    "class": "test",
    "bytes": 11899,
@@ -4895,7 +5018,7 @@
   },
   "test/unit/root-load-check.test.ts": {
    "class": "test",
-   "bytes": 4293,
+   "bytes": 4325,
    "lines": 97,
    "imports": [
     "pkg:vitest",
@@ -4918,18 +5041,6 @@
    "imports": [
     "pkg:vitest",
     "src/scaffold.ts"
-   ]
-  },
-  "test/unit/teach-catalogue.test.ts": {
-   "class": "test",
-   "bytes": 4994,
-   "lines": 94,
-   "imports": [
-    "pkg:vitest",
-    "src/music/rhythm.ts",
-    "src/teach/cards.ts",
-    "src/teach/catalogue.ts",
-    "src/teach/compile.ts"
    ]
   },
   "test/unit/teach-compile-pitch.test.ts": {
@@ -4972,8 +5083,8 @@
   },
   "vite.config.ts": {
    "class": "config",
-   "bytes": 1540,
-   "lines": 34,
+   "bytes": 3297,
+   "lines": 71,
    "imports": [
     "pkg:vite"
    ],

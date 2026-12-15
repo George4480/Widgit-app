@@ -7,7 +7,7 @@
 // video" times the cards in reading order (src/teach/compile-board.ts) and opens the result, with its two tracks,
 // through the same door a saved project goes in by. It does not know the page beyond the `door` it is lent.
 //
-// It is a separate file on purpose: the page imports it only when the address says `?make=<area>`, so See Song is no
+// It is a separate file on purpose: the page imports it only on a version's address (/resource-creator-<area>/), so See Song is no
 // bigger for a teacher who never makes a board this way.
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
@@ -144,11 +144,6 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
             go.disabled = false;
         }
         if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); }
-        else {
-            const url = new URL(location.href);
-            url.searchParams.delete('make');
-            history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-        }
     };
 }
 

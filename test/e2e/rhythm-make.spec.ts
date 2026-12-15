@@ -13,7 +13,7 @@ import { captureDownload, hook, undoInfo } from './support/app';
 import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
 import { expect, test } from './support/test';
 
-const MAKE = '/seesong/?make=rhythm';
+const MAKE = '/resource-creator-rhythm/';
 const COMPUTER = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 800 };
 const CELLS = gridCells(BOARD_GRID);
@@ -41,19 +41,48 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     test('the Rhythm tile on the menu opens the board maker, and an old link to the Rhythm page goes there too', async ({ page }) => {
         await page.goto('/');
         await page.getByRole('link', { name: 'Rhythm', exact: true }).click();
-        await page.waitForURL('**/seesong/?make=rhythm');
+        await page.waitForURL('**/resource-creator-rhythm/');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
         await expect(page.locator('#define-symbols-view')).toBeVisible();
         await expect(tray(page)).toBeVisible();
         await expect(page.locator('#upload-view')).toBeHidden();
         await page.goto('/#rhythm');
-        await page.waitForURL('**/seesong/?make=rhythm');
+        await page.waitForURL('**/resource-creator-rhythm/');
         await expect(page.locator('#define-symbols-view')).toBeVisible();
     });
 
-    test('an unknown area says so and offers nothing', async ({ page }) => {
-        await page.goto('/seesong/?make=nope');
-        await expect(page.locator('#error-box')).toContainText('There are no cards to make a board from');
+    test('an unknown version has no app, and the old addresses go to the new ones once, keeping the query and the hash', async ({ page }) => {
+        const missing = await page.goto('/resource-creator-nope/');
+        expect(missing?.status(), 'an unknown version is an ordinary missing page').toBe(404);
+
+        for (const [from, to] of [
+            ['/seesong/', '/resource-creator/'],
+            ['/seesong/?x=1#y', '/resource-creator/?x=1#y'],
+            ['/seesong/?make=rhythm', '/resource-creator-rhythm/'],
+            ['/seesong/?make=rhythm&x=1#y', '/resource-creator-rhythm/?x=1#y'],
+        ] as const) {
+            await page.goto('/');
+            const entries = await page.evaluate(() => history.length);
+            await page.goto(from);
+            await page.waitForURL((u) => u.pathname + u.search + u.hash === to);
+            expect(await page.evaluate(() => history.length), `${from} leaves no extra history entry`).toBeLessThanOrEqual(entries + 1);
+        }
+    });
+
+    test('Back from the video goes to the board of cards, not to Sync, and Make my video works again', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await expect(page.locator('#progress-stepper')).toBeHidden();
+        await page.locator('#back-to-sync-from-result').click();
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect(page.locator('#sync-view')).toBeHidden();
+        await expect(tray(page)).toBeVisible();
+        await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1]);
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        expect(await hook(page, 'getTimings')).toHaveLength(2);
     });
 
     test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
@@ -199,8 +228,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await page.locator('#make-instrument').selectOption('woodblock');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
-        expect(page.url()).not.toContain('make=');
-        await expect(page.locator('#progress-stepper')).toBeVisible();
+        expect(page.url()).toMatch(/\/resource-creator-rhythm\/$/);
 
         // 120 beats a minute: half a second a beat, after a four-beat count-in (2 s); five cards, one beat each
         const timings = await hook(page, 'getTimings');

@@ -35,7 +35,19 @@ test.describe('production build @build', () => {
 
     test('has both pages, the site root and the app', () => {
         expect(fs.existsSync(path.join(outDir, 'index.html')), 'the site root page').toBe(true);
-        expect(fs.existsSync(path.join(outDir, 'seesong', 'index.html')), 'the app page').toBe(true);
+        expect(fs.existsSync(path.join(outDir, 'resource-creator', 'index.html')), 'the app page').toBe(true);
+        expect(fs.existsSync(path.join(outDir, 'seesong', 'index.html')), 'the old address, which only forwards').toBe(true);
+        expect(fs.readFileSync(path.join(outDir, 'seesong', 'index.html'), 'utf8'), 'the old address carries no app code').not.toMatch(/<script[^>]*\bsrc=/);
+    });
+
+    test('the Rhythm version is the same page and the same script as the app, not a second copy', () => {
+        const app = fs.readFileSync(path.join(outDir, 'resource-creator', 'index.html'), 'utf8');
+        const rhythm = fs.readFileSync(path.join(outDir, 'resource-creator-rhythm', 'index.html'), 'utf8');
+        expect(rhythm, 'the version page is the app page').toBe(app);
+        const chunks = filesUnder(path.join(outDir, 'assets')).filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
+        expect(chunks, 'one app script, not two').toHaveLength(1);
+        expect(app).not.toContain('__seesongTest');
+        expect(fs.readFileSync(chunks[0], 'utf8')).not.toContain('__seesongTest');
         expect(fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
     });
 
@@ -51,18 +63,18 @@ test.describe('production build @build', () => {
         const bytes = [...inline, ...files.map((f) => fs.statSync(path.join(outDir, f)).size)].reduce((a, b) => a + b, 0);
         expect(bytes, 'bytes of script on the start menu').toBeLessThan(30_000);
         // And the app page is the heavy one, so the check above means something.
-        const appBytes = filesUnder(path.join(outDir, 'assets')).filter((f) => /seesong-[\w-]+\.js$/.test(f)).reduce((n, f) => n + fs.statSync(f).size, 0);
+        const appBytes = filesUnder(path.join(outDir, 'assets')).filter((f) => /resource-creator-[\w-]+\.js$/.test(f)).reduce((n, f) => n + fs.statSync(f).size, 0);
         expect(appBytes, 'the app\'s own script').toBeGreaterThan(100_000);
     });
 
-    test('the board maker is a file of its own, fetched only for ?make: none of it in the app\'s entry or its page, and the cards are files too', () => {
+    test('the board maker is a file of its own, fetched only on the Rhythm version: none of it in the app\'s entry or its page, and the cards are files too', () => {
         const assets = filesUnder(path.join(outDir, 'assets'));
         const maker = assets.filter((f) => /make-board-[\w-]+\.js$/.test(f));
         expect(maker, 'the board maker is a chunk of its own').toHaveLength(1);
         // What makes a board (the cards' names, the instruments, the tempo limits) is in chunks fetched only for it, never in the entry.
-        const lazyText = assets.filter((f) => /\.js$/.test(f) && !/seesong-[\w-]+\.js$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+        const lazyText = assets.filter((f) => /\.js$/.test(f) && !/resource-creator-[\w-]+\.js$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
         for (const marker of ['ta ka di mi', 'Wood block']) expect(lazyText.includes(marker), `${marker} in a chunk fetched only for ?make`).toBe(true);
-        const entries = assets.filter((f) => /seesong-[\w-]+\.js$/.test(f));
+        const entries = assets.filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
         expect(entries.length, 'the app\'s entry').toBeGreaterThan(0);
         for (const file of entries) {
             const text = fs.readFileSync(file, 'utf8');
@@ -70,7 +82,7 @@ test.describe('production build @build', () => {
             expect(text, 'the entry imports the board maker only dynamically').not.toMatch(/(?:from|import)\s*["']\.\/make-board/);
             expect(text, 'and it does import it').toMatch(/import\(\s*["']\.\/make-board-/);
         }
-        for (const page of ['seesong/index.html', 'index.html']) expect(fs.readFileSync(path.join(outDir, page), 'utf8'), `${page} does not preload it`).not.toMatch(/(?:modulepreload|<script)[^>]*make-board/);
+        for (const page of ['resource-creator/index.html', 'index.html']) expect(fs.readFileSync(path.join(outDir, page), 'utf8'), `${page} does not preload it`).not.toMatch(/(?:modulepreload|<script)[^>]*make-board/);
         const cards = assets.filter((f) => /\.jpe?g$/.test(f)).map((f) => path.basename(f).replace(/-[\w-]{8}\.jpe?g$/, ''));
         expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'pineapple', 'shh']);
     });

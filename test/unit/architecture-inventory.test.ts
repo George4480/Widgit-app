@@ -60,7 +60,7 @@ describe('classOf', () => {
         expect(classOf('src/render.ts')).toBe('source');
         expect(classOf('test/unit/pitch.test.ts')).toBe('test');
         expect(classOf('test/fixtures/formats/x.json')).toBe('fixture');
-        expect(classOf('seesong/index.html')).toBe('entry');
+        expect(classOf('resource-creator/index.html')).toBe('entry');
         expect(classOf('docs/brand/logo.png')).toBe('original-asset');
         expect(classOf('scripts/check-repo.mjs')).toBe('tooling');
     });
@@ -101,9 +101,9 @@ describe('the inventory of this repository', () => {
         expect(a.files['index.tsx'].imports).toContain('pkg:jspdf (lazy)');
     });
     it('follows a page to its script by tag, so the app and the menu are not orphans', () => {
-        expect(a.files['seesong/index.html'].imports).toContain('index.tsx');
+        expect(a.files['resource-creator/index.html'].imports).toContain('index.tsx');
         expect(a.files['index.html'].imports).toContain('src/hub/views.ts');
-        expect(a.files['index.tsx'].importedBy).toEqual(['seesong/index.html']);
+        expect(a.files['index.tsx'].importedBy).toEqual(['resource-creator/index.html']);
     });
     it('does not list its own outputs, and its structure ignores sizes', () => {
         for (const g of GENERATED) expect(a.files[g]).toBeUndefined();

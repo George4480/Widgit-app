@@ -253,12 +253,12 @@ export function removeWorktree(dir) {
 }
 
 /**
- * Where a build's app page is: /seesong/ for a build that has one, and / for an
- * older build, whose app was the site's root page. (The root page of a newer
- * build only sends visitors on to /seesong/, so it says nothing about which
- * build it is.)
+ * Where a build's app page is: /resource-creator/ for a build from 2026-12-15 on (its /seesong/ only sends a visitor
+ * on), /seesong/ for one from before that, and / for an older build still, whose app was the site's root page. (The
+ * root page of a newer build only sends visitors on, so it says nothing about which build it is.)
  */
 export function appPathOf(dist) {
+    if (fs.existsSync(path.join(dist, 'resource-creator', 'index.html'))) return '/resource-creator/';
     return fs.existsSync(path.join(dist, 'seesong', 'index.html')) ? '/seesong/' : '/';
 }
 

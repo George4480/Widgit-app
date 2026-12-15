@@ -33,7 +33,7 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   response.
 - **Build.** The browser tests run against a test-mode build (`npm run build:test`,
   written to `dist-test/`) served by `vite preview` at `http://localhost:4173`.
-  Localhost is a secure context, which WebCodecs needs. The app is at `/seesong/`
+  Localhost is a secure context, which WebCodecs needs. The app is at `/resource-creator/` (its Rhythm version at `/resource-creator-rhythm/`; `/seesong/` only forwards)
   (`APP_PATH` in `test/e2e/support/app.ts`, which `openApp` opens by default), and
   `/` is the site's root page, the start menu. A test never
   loads the root page by hand (`/`, `/?…`, `/#…` or `/index.html…`) to get the app: it would get the menu instead,
