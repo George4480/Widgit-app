@@ -225,8 +225,11 @@ function drawRound(startAtOnce: boolean): void {
     const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < ROUNDS ? 'Next' : 'See my score');
     const choices = el('div', { class: 'choices', role: 'group', 'aria-label': 'Choose a card' });
     choices.style.setProperty('--c', String(round.choices.length));
-    for (const id of round.choices) {
-        const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': saysOf(look, id) }, picture(look, id));
+    // What each card is called to a screen reader: what it says, or its name where two would say the same (do and the high do).
+    const said = round.choices.map((id) => saysOf(look, id));
+    const labelOf = (id: string, i: number) => (said.indexOf(said[i]) !== said.lastIndexOf(said[i]) ? nameOf(look, id) : said[i]);
+    for (const [i, id] of round.choices.entries()) {
+        const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': labelOf(id, i) }, picture(look, id));
         b.addEventListener('click', () => choose(id, b));
         choices.append(b);
     }
@@ -253,7 +256,8 @@ function drawRound(startAtOnce: boolean): void {
         const fill = speed.firstElementChild as HTMLElement;
         const step = () => {
             if (play !== p || p.answered || p.clockFrom === null) return;
-            fill.style.width = `${pointsFor(performance.now() - p.clockFrom, true)}%`;
+            // What each card found now would score: the score takes the time per card to find (src/exercises/model.ts, scoreOf).
+            fill.style.width = `${pointsFor((performance.now() - p.clockFrom) / Math.max(1, last), true)}%`;
             if (settings.calm) later(1000, step);
             else frame = requestAnimationFrame(step);
         };
@@ -281,29 +285,44 @@ function drawRound(startAtOnce: boolean): void {
         cues.push({ at: timed.end, run: () => light(null) });
         player.play(timed.samples, cues);
     };
-    const listen = () => {
-        if (p.answered) return;
+    /** A pressed button that hides itself hands the focus to the first card to choose, so a keyboard or screen reader keeps its place. */
+    const hide = (button: HTMLButtonElement) => {
+        const had = document.activeElement === button;
+        button.hidden = true;
+        if (had) choices.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    };
+    /**
+     * Reading: a second press of the same kind in the moment after the note appears is the rest of a double click, not a
+     * second press: not a "Hear it" after "Show me", and not an answer after a card press that showed the note. A press of
+     * a card after "Show me" is an answer at once, however quick.
+     */
+    const SETTLE_MS = 400;
+    let mainSettles = 0, cardsSettle = 0;
+    const listen = (byCard = false) => {
+        if (p.answered || performance.now() < mainSettles) return;
         p.started = true;
         if (reading) {
             if (p.heard < 0) {
                 show(0, round.sequence[0]);
                 p.heard = 1;
+                mainSettles = performance.now() + SETTLE_MS;
+                if (byCard) cardsSettle = mainSettles;
                 startClock();
                 prompt();
-                if (!settings.readingSound) { main.hidden = true; return; }
+                if (!settings.readingSound) { hide(main); return; }
             } else p.replays++;
             main.textContent = 'Hear it';
-            if (!settings.hearAgain) main.hidden = true;
+            if (!settings.hearAgain) hide(main);
             sound(false);
             return;
         }
         if (p.clockFrom !== null) p.replays++;
         status.textContent = 'Listen…';
         main.textContent = 'Hear it again';
-        if (!settings.hearAgain) main.hidden = true;
+        if (!settings.hearAgain) hide(main);
         sound(false);
     };
-    main.addEventListener('click', listen);
+    main.addEventListener('click', () => listen());
 
     const fill = () => {
         cells().forEach((cell, i) => {
@@ -312,11 +331,12 @@ function drawRound(startAtOnce: boolean): void {
             if (id) show(i, id);
             else { cell.replaceChildren(mark('?')); cell.setAttribute('aria-label', 'To find'); }
         });
-        undo.hidden = p.answered || p.answer.length < 2;
+        if (p.answered || p.answer.length < 2) hide(undo);
+        else undo.hidden = false;
     };
     const choose = (id: string, button: HTMLButtonElement) => {
-        if (p.answered) return;
-        if (!p.started) { listen(); return; }
+        if (p.answered || performance.now() < cardsSettle) return;
+        if (!p.started) { listen(true); return; }
         if (p.answer.length > p.heard) { status.textContent = 'Listen to that card first.'; return; }
         p.answer.push(id);
         button.classList.add('picked');
@@ -403,7 +423,7 @@ function drawEnd(): void {
         el('p', { class: 'big', 'data-score': String(s.points) }, String(s.points)),
         el('p', { class: 'lead' }, `${s.right} of ${s.of} right${isBest ? ' · a new best!' : ''}`),
         strip, counts,
-        s.passed ? null : el('p', { class: 'note' }, 'Six right opens the next level.'),
+        s.passed ? null : el('p', { class: 'note' }, route.level < levels.length ? 'Six right opens the next level.' : 'Six right of eight is a pass.'),
         actions);
     actions.querySelector<HTMLElement>('button')?.focus();
 }

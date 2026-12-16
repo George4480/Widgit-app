@@ -35,7 +35,8 @@ async function heardAll(page: Page): Promise<Round> {
     return (await round(page))!;
 }
 const choice = (page: Page, id: string) => page.locator(`.choice[data-card="${id}"]`);
-const keep = (page: Page, settings: object) => page.addInitScript(([key, value]) => localStorage.setItem(key, value), [SETTINGS, JSON.stringify(settings)] as const);
+/** Teaching settings kept on the device before the page loads (not on the blank page a test opens first, which has no storage). */
+const keep = (page: Page, settings: object) => page.addInitScript(([key, value]) => { if (location.protocol.startsWith('http')) localStorage.setItem(key, value); }, [SETTINGS, JSON.stringify(settings)] as const);
 
 test.describe('ready-made activities @resources', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
@@ -57,7 +58,7 @@ test.describe('ready-made activities @resources', () => {
         await page.locator('.kinds [data-kind="perception"]').click();
         await expect(page).toHaveURL(/#pitch\/perception\/bells$/);
         await expect(page.locator('.levels .level')).toHaveCount(levelsOf('pitch', 'perception', 'bells').length);
-        await expect(page.locator('.levels .level').first().locator('.cards img')).toHaveCount(2);
+        await expect(page.locator('.levels .level').first().locator('.cards img')).toHaveCount(3);
         await page.getByRole('radio', { name: 'Hand signs' }).click();
         await expect(page).toHaveURL(/#pitch\/perception\/hands$/);
         await expect(page.getByRole('radio', { name: 'Hand signs' })).toHaveAttribute('aria-checked', 'true');
@@ -177,6 +178,43 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
         await page.locator('button.next').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1);                         // the next note is shown at once
+    });
+
+    test('read the note: a double click shows the note once; it is not a second hearing, and not an answer', async ({ page }) => {
+        await enter(page, 'notation', 'reading', 'bells', 1);
+        await page.locator('button.play').dblclick();
+        await expect(page.locator('.slot.given img')).toHaveCount(1);
+        expect((await round(page))!.replays, 'the second click of a double click is not "Hear it"').toBe(0);
+        // The next round shows its note at once; a double click on a card before that, in a fresh level, only shows it.
+        await enter(page, 'notation', 'reading', 'bells', 1, 7);
+        const r = (await round(page))!;
+        await choice(page, r.sequence[1]).dblclick();
+        await expect(page.locator('.slot.given img')).toHaveCount(1);
+        expect((await round(page))!.answered, 'the second click of a double click is not an answer').toBe(false);
+        await page.waitForTimeout(450);
+        await choice(page, r.sequence[1]).click();
+        await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
+    });
+
+    test('the speed bar shows what a card would score: in a dictation, by the time for each card, as the score counts it', async ({ page }) => {
+        await enter(page, 'rhythm', 'dictation', 'characters', 1);
+        await page.locator('button.play').click();
+        await heardAll(page);
+        await page.waitForTimeout(2600);                    // about 1 s a card of the three to find: still full marks
+        const width = await page.locator('.speed .fill').evaluate((el) => el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width);
+        expect(width).toBeGreaterThan(0.9);
+    });
+
+    test('every card to choose has a name of its own, the high do too; a button that goes hands the focus to the cards', async ({ page }) => {
+        await keep(page, { hearAgain: false });
+        await enter(page, 'pitch', 'perception', 'bells', 4);
+        const names = await page.locator('.choice').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+        expect(new Set(names).size, `${names}`).toBe(names.length);
+        await expect(choice(page, 'do-high')).toHaveAttribute('aria-label', 'High do');
+        await page.locator('button.play').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('button.play')).toBeHidden();
+        await expect(page.locator('.choice').first()).toBeFocused();
     });
 
     test('write the tune: built with the stave cards, each drawn with its colour and word', async ({ page }) => {

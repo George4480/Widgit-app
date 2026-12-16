@@ -1,14 +1,15 @@
 // The ready-made activities (Resources): listening and reading exercises in levels, each level a set of rounds.
 //
 // The activities, by area:
-//  - Rhythm and Pitch. Aural perception: the first card is shown as it sounds; the next sound comes with no card, and the
-//    pupil picks its card (it may be the first one again). Dictation: a pattern is heard, its first card is shown, and
-//    the pupil builds the rest in order.
+//  - Rhythm and Pitch. Aural perception: the first card is shown as it sounds; the next sound comes with no card, and
+//    the pupil picks its card (now and then the same card again: hearing that a note is the same is a skill of its own).
+//    Dictation: a pattern is heard, its first card is shown, and the pupil builds the rest in order.
 //  - Notation. Reading: a note on the stave is shown and the pupil picks its bell (or hand sign). Perception and
 //    dictation as above, answered with the stave cards.
-// Every answer needs listening (or, for reading, reading): the next sound may repeat the first, a pattern may repeat a
-// card, no answer follows from the card that is shown, and over a level each card in play is asked for about as often
-// as any other, never three times running. The quicker a right answer, the more it scores.
+// Every answer needs listening (or, for reading, reading): every level has at least three cards, so whatever card is
+// shown at least two other answers are possible; the same card again (unison) is an answer too, in one or two rounds of
+// each eight, never two rounds running; and over a level each card in play is asked for about as often as any other,
+// never three times running. The quicker a right answer, the more it scores.
 //
 // Pure: no page and no sound. The rounds come from a seeded generator, so a test can say exactly what a level asks.
 
@@ -71,10 +72,11 @@ const lv = (name: string, about: string, cards: readonly string[], length = 2, l
 const SCALE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'] as const;
 
 /** The notes' levels: the same for the bells, the hand signs and the stave, so a pupil meets the same steps in every look. */
+const FAR = ['do', 'sol', 'do-high'];
 const NOTE_LEVELS: Record<Kind, readonly Level[]> = {
     perception: [
-        lv('Level 1', 'Do or sol: the same note again, or the other one?', ['do', 'sol']),
-        lv('Level 2', 'Do, mi or sol', ['do', 'mi', 'sol']),
+        lv('Level 1', 'Do, sol or the high do: higher, lower or the same', FAR),
+        lv('Level 2', 'Do, mi, sol or the high do', ['do', 'mi', 'sol', 'do-high']),
         lv('Level 3', 'Do to sol, step by step', SCALE.slice(0, 5)),
         lv('Level 4', 'The whole scale, do to the high do', SCALE),
     ],
@@ -84,8 +86,8 @@ const NOTE_LEVELS: Record<Kind, readonly Level[]> = {
         lv('Level 3', 'Five notes from the whole scale', SCALE, 5, 4),
     ],
     reading: [
-        lv('Level 1', 'Do (below the stave) or sol (on the second line)', ['do', 'sol']),
-        lv('Level 2', 'Do, mi and sol: the notes on lines', ['do', 'mi', 'sol']),
+        lv('Level 1', 'Do (below the stave), sol (the second line) or the high do (the third space)', FAR),
+        lv('Level 2', 'Add mi, on the bottom line', ['do', 'mi', 'sol', 'do-high']),
         lv('Level 3', 'Do to sol: lines and spaces', SCALE.slice(0, 5)),
         lv('Level 4', 'The whole scale, do to the high do', SCALE),
     ],
@@ -94,10 +96,9 @@ const NOTE_LEVELS: Record<Kind, readonly Level[]> = {
 const RHYTHM_LEVELS: Record<'characters' | 'syllables', Record<'perception' | 'dictation', readonly Level[]>> = {
     characters: {
         perception: [
-            lv('Level 1', 'One sound in a beat, or four', ['beet', 'avocado']),
-            lv('Level 2', 'One, two or four sounds', ['beet', 'cherry', 'avocado']),
-            lv('Level 3', 'One, two, three or four sounds', ['beet', 'cherry', 'pineapple', 'avocado']),
-            lv('Level 4', 'Every card, and a silent beat', ['beet', 'cherry', 'pineapple', 'avocado', REST]),
+            lv('Level 1', 'One, two or four sounds in a beat', ['beet', 'cherry', 'avocado']),
+            lv('Level 2', 'One, two, three or four sounds', ['beet', 'cherry', 'pineapple', 'avocado']),
+            lv('Level 3', 'Every card, and a silent beat', ['beet', 'cherry', 'pineapple', 'avocado', REST]),
         ],
         dictation: [
             lv('Level 1', 'Four beats of one or two sounds', ['beet', 'cherry'], 4),
@@ -107,10 +108,9 @@ const RHYTHM_LEVELS: Record<'characters' | 'syllables', Record<'perception' | 'd
     },
     syllables: {
         perception: [
-            lv('Level 1', 'Ta or ta-ka-di-mi', ['ta', 'ta-ka-di-mi']),
-            lv('Level 2', 'Ta, ta-di or ta-ka-di-mi', ['ta', 'ta-di', 'ta-ka-di-mi']),
-            lv('Level 3', 'Add ta-ka-di and ta-di-mi', ['ta', 'ta-di', 'ta-ka-di', 'ta-di-mi', 'ta-ka-di-mi']),
-            lv('Level 4', 'Every one-beat card, ta-mi too', ['ta', 'ta-di', 'ta-ka-di', 'ta-di-mi', 'ta-mi', 'ta-ka-di-mi']),
+            lv('Level 1', 'Ta, ta-di or ta-ka-di-mi', ['ta', 'ta-di', 'ta-ka-di-mi']),
+            lv('Level 2', 'Add ta-ka-di and ta-di-mi', ['ta', 'ta-di', 'ta-ka-di', 'ta-di-mi', 'ta-ka-di-mi']),
+            lv('Level 3', 'Every one-beat card, ta-mi too', ['ta', 'ta-di', 'ta-ka-di', 'ta-di-mi', 'ta-mi', 'ta-ka-di-mi']),
         ],
         dictation: [
             lv('Level 1', 'Four beats of ta and ta-di', ['ta', 'ta-di'], 4),
@@ -158,6 +158,7 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * that over a level every card is asked for and no answer can be guessed from the ones before.
  */
 export function balanced<T>(items: readonly T[], count: number, random: () => number): T[] {
+    if (items.length === 0 || count <= 0) return [];
     const bag: T[] = [];
     for (let i = 0; i < Math.floor(count / items.length); i++) bag.push(...items);
     bag.push(...shuffle([...items], random).slice(0, count - bag.length));
@@ -184,23 +185,52 @@ function mayFollow(level: Level, previous: string, next: string): boolean {
     return a === undefined || b === undefined || Math.abs(a - b) <= level.leap;
 }
 
+/** In a dictation pattern, how likely a card is to follow itself, against 1 for any other card. */
+const REPEAT_WEIGHT = 1 / 3;
+
 /** A dictation pattern that starts on `first`: at least two different cards, at most one rest. */
 function pattern(level: Level, first: string, random: () => number): string[] {
     for (let attempt = 0; attempt < 500; attempt++) {
         const sequence = [first];
         while (sequence.length < level.length) {
-            const pool = level.cards.filter((c) => mayFollow(level, sequence[sequence.length - 1], c));
-            sequence.push(pool[Math.floor(random() * pool.length)]);
+            const previous = sequence[sequence.length - 1];
+            const pool = level.cards.filter((c) => mayFollow(level, previous, c));
+            // The same card again is possible, but less likely than a move: a third as likely as any other card.
+            const weights = pool.map((c) => (c === previous ? REPEAT_WEIGHT : 1));
+            let pick = random() * weights.reduce((a, b) => a + b, 0);
+            let k = 0;
+            while (k < pool.length - 1 && pick >= weights[k]) pick -= weights[k++];
+            sequence.push(pool[k]);
         }
         if (new Set(sequence).size >= 2 && sequence.filter((c) => c === REST).length <= 1) return sequence;
     }
     throw new Error(`No pattern of ${level.name} starts on ${first}.`);
 }
 
+/** How many rounds of a level of `count` hear the same card again: one or two in eight, as often in a bigger level. */
+export const UNISONS = { least: 1, most: 2, per: 8 } as const;
+
+/**
+ * Which rounds hear the same card again (unison): one or two of each eight, at random, never two running and never a
+ * rest (a pattern never starts on one).
+ */
+function unisonRounds(answers: readonly string[], random: () => number): Set<number> {
+    const blocks = Math.max(1, Math.round(answers.length / UNISONS.per));
+    const wanted = Array.from({ length: blocks }, () => UNISONS.least + Math.floor(random() * (UNISONS.most - UNISONS.least + 1))).reduce((a, b) => a + b, 0);
+    const open = shuffle(answers.map((_, i) => i).filter((i) => answers[i] !== REST), random);
+    const chosen = new Set<number>();
+    for (const i of open) {
+        if (chosen.size >= wanted) break;
+        if (!chosen.has(i - 1) && !chosen.has(i + 1)) chosen.add(i);
+    }
+    return chosen;
+}
+
 /**
  * The rounds of a level. `seed` makes them: the same seed gives the same rounds.
- *  - perception: a first card and the next one, which may be the same card; the first cards and the answers each spread
- *    evenly over the level's cards, apart from each other, so the first never tells the answer;
+ *  - perception: a first card and the next one: the same card again (unison) in one or two rounds of each eight, never
+ *    two running and never a rest, and otherwise a different card; the answers spread evenly over the level's cards and
+ *    the first cards too (as far as they can), so with three or more cards in a level the first never tells the answer;
  *  - dictation: patterns of the level's length, each first card spread evenly, the rest drawn freely (repeats and all);
  *  - reading: one note a round, spread evenly.
  * A pattern never starts on a rest.
@@ -213,6 +243,19 @@ export function roundsOf(level: Level, kind: Kind, seed: number, count = ROUNDS)
     const firsts = balanced(leads, count, random);
     if (kind === 'perception') {
         const answers = balanced(level.cards, count, random);
+        const same = unisonRounds(answers, random);
+        for (const i of same) firsts[i] = answers[i];
+        // Any other round's first card is not its answer: swap it with another such round's first where both then
+        // differ, or else take another card at random.
+        for (let i = 0; i < count; i++) {
+            if (same.has(i) || firsts[i] !== answers[i]) continue;
+            const j = firsts.findIndex((f, k) => !same.has(k) && f !== answers[i] && firsts[i] !== answers[k]);
+            if (j >= 0) [firsts[i], firsts[j]] = [firsts[j], firsts[i]];
+            else {
+                const others = leads.filter((c) => c !== answers[i]);
+                firsts[i] = others[Math.floor(random() * others.length)];
+            }
+        }
         return firsts.map((first, i) => ({ sequence: [first, answers[i]], choices }));
     }
     return firsts.map((first) => ({ sequence: pattern(level, first, random), choices }));
