@@ -4,6 +4,35 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Rhythm: keep the beat, tap the rhythm, echo it back; long notes and rests
+
+**Intentional change, at the owner's request (2026-12-16).** Rhythm's Resources gain three activities in which the
+pupil taps, and Rhythm now offers five, in this order: **Keep the beat**, **Tap the rhythm**, **Echo it back**, Aural
+perception, Rhythmic dictation. A take is four rounds a level (three right in four passes).
+
+- **Keep the beat:** a count-in, then eight beats to tap on the big pad (a tap, a click, or the space bar). The levels
+  take the supports away in turn: the click and the light all the way; the light only; the click only; both for four
+  beats, then on your own. The tempo is the teacher's setting.
+- **Tap the rhythm:** the cards are shown and light as their beat comes; the pupil taps each sound, and presses and
+  holds a long note (ta-a, ta-a-a-a). A silent beat (Shh) is not tapped. "Hear it first" plays it, and counts as help.
+- **Echo it back:** the rhythm is heard with its cards hidden, then the beat runs on for the pupil to tap it back; the
+  cards are shown afterwards.
+- **Marks:** each sound is marked on time, early, late, short (a long note let go too soon) or missed. Extra taps cost
+  a little. A line says how it went ("6 of 8 on time · a little late · 1 extra tap"). Try again counts as help.
+- **Long notes and the rest in every rhythm activity:** the Syllables levels bring in ta-a and ta-a-a-a (a top level in
+  perception and dictation, eight beats long). The Characters levels bring in Shh, so a pattern never mixes the two card
+  sets. Patterns with long notes are hummed, a held tone, because a clap cannot be held: ta-a clapped sounds like ta and
+  a rest.
+- **Teaching settings, Time:** tap timing, generous or standard. **Check the tap timing** measures the device's delay
+  (its speaker and screen) from taps along with twelve clicks, and allows for it in every tapping activity: a separate
+  timing setting, apart from the tempo. On a phone the three groups of settings are drawers, one open at a time.
+
+The activity tiles are three across (Rhythm's five make three and two), and compact rows on a phone.
+
+Tests: `test/unit/exercises.test.ts` (rhythm timing, tap judging, delay, tracks, levels) and
+`test/e2e/rhythm-activities.spec.ts` (new). The fit tests now use the browser's own visibility check, so controls inside
+a closed drawer are not counted.
+
 ## Unreleased — Resources and Create behind each area; listening and reading activities; Notation
 
 **Intentional change, at the owner's request (2026-12-16).** On the start menu, **Rhythm**, **Notation** and **Pitch**

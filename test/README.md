@@ -781,6 +781,31 @@ eight stave cards in order, held for the length chosen and timed from the tempo;
 drawn in the top-right corner with the clef, the stave, the note and the word untouched; and "Show the word and colour"
 swapping to the plain notes in one undo step.
 
+## Rhythm: the tapping activities
+
+`test/unit/exercises.test.ts` tests the timing without a browser, in `src/exercises/rhythm-time.ts`:
+- each card's sounds and how long each lasts (a long note fills its beats);
+- taps matched to sounds: on time, early, late, short (a long note let go too soon), missed and extra;
+- no tap counted for two sounds; count-in taps not counted;
+- the generous and standard windows;
+- the device delay worked out from taps along with clicks;
+- the takes' clicks (a level can take the click away) and the echo's call and response;
+- a hummed long note sounding through its beats where a clap does not;
+- every pattern exactly its level's length in beats, with a rest at most every four beats;
+- the tap settings read back within their bounds.
+
+`test/e2e/rhythm-activities.spec.ts` (`@resources`) drives the page with taps injected at known times through the test
+hook, because a test machine cannot keep real taps steady:
+- Keep the beat: the count-in, the beats lighting in time, all on time, early and late marked, extra taps costing, and Try
+  again counting as help;
+- Tap the rhythm: a silent beat not tapped, each card marked, Hear it first counting as help;
+- long notes held, or marked short;
+- Echo it back: the cards hidden until it is tapped back;
+- real pointer and space-bar presses counted once each;
+- the tap-timing check: a delay kept, then real-clock taps that late judged on time;
+- long notes and the rest in the listening activities;
+- every tapping screen, the settings and the check fitting without scrolling at three sizes.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports
