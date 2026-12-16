@@ -21,7 +21,7 @@ export interface ResourceSet {
     readonly cards: readonly Card[];
     /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
     readonly bare?: true;
-    /** What the box that shows the word is called, where `bare` (the stave cards drop their colour with their word). */
+    /** What the box that shows the word is called, where `bare` (the stave cards show a pitch, not a word). */
     readonly bareLabel?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
     readonly badge?: 'top-left' | 'top-right';
@@ -99,22 +99,27 @@ export const HAND_RESOURCES: ResourceSet = {
     other: { id: 'pitch', name: 'the bells' },
 };
 
-/** The notes on the stave, from do (middle C, on a ledger line) up to the high do: drawn by the app (src/notation/stave.ts). */
+/**
+ * The notes on the stave, from middle C (on a ledger line) up to the C above: drawn by the app (src/notation/stave.ts).
+ * A note on the stave is a fixed pitch, so it is named by its pitch (C, D, E …); its id keeps its name in C major (staff-do is
+ * middle C), as the bells' ids do, so it sounds as its bell does in C.
+ */
 const STAFF_CARDS: readonly Card[] = [
-    { id: 'staff-do', name: 'Do', says: 'do on the stave' },
-    { id: 'staff-re', name: 'Re', says: 're on the stave' },
-    { id: 'staff-mi', name: 'Mi', says: 'mi on the stave' },
-    { id: 'staff-fa', name: 'Fa', says: 'fa on the stave' },
-    { id: 'staff-sol', name: 'Sol', says: 'sol on the stave' },
-    { id: 'staff-la', name: 'La', says: 'la on the stave' },
-    { id: 'staff-ti', name: 'Ti', says: 'ti on the stave' },
-    { id: 'staff-do-high', name: 'High do', says: 'high do on the stave' },
+    { id: 'staff-do', name: 'C', says: 'C on the stave' },
+    { id: 'staff-re', name: 'D', says: 'D on the stave' },
+    { id: 'staff-mi', name: 'E', says: 'E on the stave' },
+    { id: 'staff-fa', name: 'F', says: 'F on the stave' },
+    { id: 'staff-sol', name: 'G', says: 'G on the stave' },
+    { id: 'staff-la', name: 'A', says: 'A on the stave' },
+    { id: 'staff-ti', name: 'B', says: 'B on the stave' },
+    { id: 'staff-do-high', name: 'High C', says: 'high C on the stave' },
 ];
 
 /**
  * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
- * left of the card and the word at the bottom, so the length is said in its top-right corner, above the stave; without
- * its word a card shows the note in black.
+ * left of the card and the pitch at the bottom, so the length is said in its top-right corner, above the stave. The
+ * notes are black (in movable do a note on the stave is do only in C, so it has no bell's colour of its own); without
+ * its pitch a card shows the note alone.
  * No "Switch to" link: the bells already pair with the hand signs, and a pair links both ways.
  */
 export const NOTATION_RESOURCES: ResourceSet = {
@@ -123,7 +128,7 @@ export const NOTATION_RESOURCES: ResourceSet = {
     boardTitle: 'My Notation board',
     timing: 'held',
     bare: true,
-    bareLabel: 'Show the word and colour',
+    bareLabel: 'Show the pitch',
     badge: 'top-right',
     cards: STAFF_CARDS,
 };

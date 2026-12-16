@@ -10,10 +10,13 @@ export interface Settings {
     // What is seen.
     /** Light each card as it sounds. */
     readonly light: boolean;
-    /** Show the word on the cards that can be shown without one (the hand signs and the stave cards). */
+    /** Show the word on the cards that can be shown without one: the hand signs' words and the stave notes' pitches. */
     readonly words: boolean;
-    /** Colour the notes on the stave in their bells' colours. */
-    readonly colour: boolean;
+    /**
+     * Colour the notes on the stave as the bells are coloured with do on C (C red, D orange …). Off unless chosen: in
+     * movable do a stave note is do only in C, so its bell's colour would say the wrong note in any other key.
+     */
+    readonly staveColour: boolean;
     // What is heard.
     /** Offer "Hear it again" before answering. */
     readonly hearAgain: boolean;
@@ -30,12 +33,23 @@ export interface Settings {
     readonly bySpeed: boolean;
     /** Calm motion: nothing grows or slides; a lit card only changes colour. */
     readonly calm: boolean;
+    /** Tapping: how near to a sound a tap must be (src/exercises/rhythm-time.ts, WINDOWS). */
+    readonly tapWindow: TapWindow;
+    /**
+     * Tapping: the device's delay, in milliseconds, from "Check the tap timing": how much later taps reach the page than
+     * the sound they follow (the speaker's delay and the screen's). Taken off every tap. 0 until checked.
+     */
+    readonly tapDelay: number;
 }
+
+export type TapWindow = 'generous' | 'standard';
+/** The tap delay a check may set: a little early (people tap ahead of a click) up to a slow Bluetooth speaker. */
+export const TAP_DELAY = { min: -150, max: 400 } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
     light: true,
     words: true,
-    colour: true,
+    staveColour: false,
     hearAgain: true,
     replayAnswer: true,
     readingSound: true,
@@ -43,11 +57,15 @@ export const DEFAULT_SETTINGS: Settings = {
     countIn: true,
     bySpeed: true,
     calm: false,
+    tapWindow: 'generous',
+    tapDelay: 0,
 };
 
 export const SETTINGS_KEY = 'seesong.exercise.settings';
 
-const SWITCHES = ['light', 'words', 'colour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
+// The stave colour was kept as "colour" (on unless turned off) before the notes were named by their pitches; it is
+// read under its new name only, so everyone starts with the notes black.
+const SWITCHES = ['light', 'words', 'staveColour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
 
 /**
  * Settings from what was kept (any value at all: a missing, broken or old record gives the defaults for what it lacks).
@@ -58,6 +76,8 @@ export function settingsFrom(raw: unknown, reducedMotion = false): Settings {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS, calm: reducedMotion };
     for (const key of SWITCHES) if (typeof kept[key] === 'boolean') out[key] = kept[key];
     if (TEMPOS.includes(kept.tempo as Tempo)) out.tempo = kept.tempo;
+    if (kept.tapWindow === 'generous' || kept.tapWindow === 'standard') out.tapWindow = kept.tapWindow;
+    if (typeof kept.tapDelay === 'number' && Number.isFinite(kept.tapDelay)) out.tapDelay = Math.round(Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, kept.tapDelay)));
     return out as unknown as Settings;
 }
 

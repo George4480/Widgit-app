@@ -206,7 +206,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
         wordBox.checked = true;
         const wordLabel = wordField.querySelector('span');
         if (wordLabel) wordLabel.textContent = set.bareLabel ?? 'Show the word';
-        const what = set.id === 'notation' ? 'notes' : 'hands';
+        const [what, words] = set.id === 'notation' ? ['notes', 'pitches'] : ['hands', 'words'];
         // One kind of picture at a time: the box changes the tray, the pictures of the cards already on the board (one undo step) and the next ones placed.
         wordBox.onchange = async () => {
             bareWord = !wordBox.checked;
@@ -224,7 +224,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
                 }
             }
             if (swaps.size > 0) door.repicture(swaps);
-            door.say(bareWord ? `Showing the ${what} without their words.` : `Showing the ${what} with their words.`);
+            door.say(bareWord ? `Showing the ${what} without their ${words}.` : `Showing the ${what} with their ${words}.`);
         };
     }
     if (!controls || !go) return;
