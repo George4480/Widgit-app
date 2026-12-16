@@ -97,6 +97,11 @@ describe('resource sets', () => {
             expect(other!.other?.id, `${other!.id} points back`).toBe(set.id);
         }
     });
+    it('a set with a wordless picture for each card has a file for each of them', () => {
+        expect(HAND_RESOURCES.bare).toBe(true);
+        for (const card of HAND_RESOURCES.cards) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
+        for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
+    });
     it('ids are unique and an unknown area has no set', () => {
         expect(new Set(RESOURCE_SETS.map((s) => s.id)).size).toBe(RESOURCE_SETS.length);
         expect(resourceSetFor('rhythm')).toBe(RHYTHM_RESOURCES);

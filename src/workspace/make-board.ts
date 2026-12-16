@@ -29,6 +29,8 @@ export interface MakeDoor {
     currentPage(): number;
     /** Put a picture on a page in a box (one undo step), and show that page. */
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
+    /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as a data URL; a picture not in the map stays), as one undo step. */
+    repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
     /** The board as it is: each page and each tile's box and picture (a data URL). */
     snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
     /** The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view. */
@@ -49,7 +51,7 @@ const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
 
 const loaded = new Map<string, Promise<HTMLImageElement>>();
 /** Which card a picture is, by the picture's own data URL: how a tile is known as a card after an undo has decoded it again. */
-const cardBySrc = new Map<string, { card: string; beats?: number }>();
+const cardBySrc = new Map<string, { card: string; beats?: number; bare?: boolean }>();
 
 function cardPicture(id: string): Promise<HTMLImageElement> {
     let p = loaded.get(id);
@@ -76,12 +78,12 @@ function cardPicture(id: string): Promise<HTMLImageElement> {
 
 /** A Pitch card held for some beats: the card with a label ("2 beats") in its top-left corner, so the length shows on the board and in the video, and so the picture itself says how long the note lasts (it survives undo, save and reload as the card's own picture does). */
 const held = new Map<string, Promise<HTMLImageElement>>();
-function heldPicture(id: string, beats: number): Promise<HTMLImageElement> {
-    const key = `${id}:${beats}`;
+function heldPicture(id: string, beats: number, bare = false): Promise<HTMLImageElement> {
+    const key = `${id}:${beats}:${bare}`;
     let p = held.get(key);
     if (!p) {
         p = (async () => {
-            const base = await cardPicture(id);
+            const base = await cardPicture(bare ? `${id}-bare` : id);
             const side = Math.max(base.naturalWidth, base.naturalHeight);
             const canvas = document.createElement('canvas');
             canvas.width = side; canvas.height = side;
@@ -101,7 +103,7 @@ function heldPicture(id: string, beats: number): Promise<HTMLImageElement> {
             ctx.textBaseline = 'middle';
             ctx.fillText(label, x + padX, y + h / 2 + size * 0.03);
             const src = canvas.toDataURL('image/jpeg', 0.92);
-            cardBySrc.set(src, { card: id, beats });
+            cardBySrc.set(src, { card: id, beats, bare });
             return new Promise<HTMLImageElement>((resolve, reject) => {
                 const img = new Image();
                 img.onload = () => resolve(img);
@@ -115,6 +117,10 @@ function heldPicture(id: string, beats: number): Promise<HTMLImageElement> {
     return p;
 }
 
+/** Whether the cards of a set that has a picture without its word show that one (the "Show the word" box is off). */
+let bareWord = false;
+const cardFileId = (id: string, set: ResourceSet) => (set.bare && bareWord ? `${id}-bare` : id);
+
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
 /** Fill the tray with a set's cards, in order. */
@@ -127,7 +133,7 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
         button.className = 'tray-card';
         button.dataset.card = card.id;
         button.setAttribute('aria-label', `Place ${card.name} (${card.says})`);
-        const file = Object.hasOwn(CARD_FILES, card.id) ? CARD_FILES[card.id] : undefined;
+        const file = Object.hasOwn(CARD_FILES, cardFileId(card.id, set)) ? CARD_FILES[cardFileId(card.id, set)] : undefined;
         if (file) {
             const img = document.createElement('img');
             img.src = file.url;
@@ -148,6 +154,30 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     const controls = byId('make-controls'), tempo = byId<HTMLInputElement>('make-tempo'), tempoOut = byId('make-tempo-value');
     const instrument = byId<HTMLSelectElement>('make-instrument'), go = byId<HTMLButtonElement>('btn-make-video');
     const beatsField = byId('make-beats-field'), instrumentField = byId('make-instrument-field');
+    const wordField = byId('make-word-field'), wordBox = byId<HTMLInputElement>('make-word');
+    if (wordField && wordBox) {
+        wordField.hidden = !set.bare;
+        wordBox.checked = true;
+        // One kind of picture at a time: the box changes the tray, the pictures of the cards already on the board (one undo step) and the next ones placed.
+        wordBox.onchange = async () => {
+            bareWord = !wordBox.checked;
+            const tray = byId('resource-tray');
+            tray?.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+                const id = (img.closest('[data-card]') as HTMLElement | null)?.dataset.card;
+                if (id !== undefined && Object.hasOwn(CARD_FILES, cardFileId(id, set))) img.src = CARD_FILES[cardFileId(id, set)].url;
+            });
+            const swaps = new Map<string, HTMLImageElement>();
+            for (const page of door.snapshot()) {
+                for (const t of page.tiles) {
+                    const known = cardBySrc.get(t.picture);
+                    if (known?.beats === undefined || (known.bare ?? false) === bareWord || !set.cards.some((c) => c.id === known.card)) continue;
+                    try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bareWord)); } catch (e) { door.say((e as Error).message); return; }
+                }
+            }
+            if (swaps.size > 0) door.repicture(swaps);
+            door.say(bareWord ? 'Showing the hands without their words.' : 'Showing the hands with their words.');
+        };
+    }
     if (!controls || !tempo || !tempoOut || !instrument || !go) return;
     const pitch = set.timing === 'held';
     // A Pitch board sounds as bells, so there is no percussion to choose; it asks how long a note is held instead.
@@ -212,7 +242,7 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
         let picture: HTMLImageElement;
         const beatsChoice = byId<HTMLSelectElement>('make-beats');
         const beats = set.timing === 'held' ? Number(beatsChoice?.value ?? 1) : 0;
-        try { picture = set.timing === 'held' ? await heldPicture(cardId, beats) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
+        try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, set.bare === true && bareWord) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
         // Everything from here is synchronous, so two quick presses cannot take the same slot.
         const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
         const card = set.cards.find((c) => c.id === cardId)!;
@@ -221,9 +251,10 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
         door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
     };
 
+    bareWord = false;
     await door.start();
     // Their pictures are fetched now, so a tile can be told to be a card (by its picture) from the first click.
-    await Promise.all(set.cards.map((c) => cardPicture(c.id).catch(() => undefined)));
+    await Promise.all(set.cards.flatMap((c) => [cardPicture(c.id).catch(() => undefined), ...(set.bare ? [cardPicture(`${c.id}-bare`).catch(() => undefined)] : [])]));
     fillTray(tray, set, place);
     tray.hidden = false;
     wireControls(door, set);

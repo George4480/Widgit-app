@@ -3238,6 +3238,18 @@ const makeDoor: MakeDoor = {
         resizeCanvas(); drawCanvas();
         saveHistoryState();
     },
+    repicture(map) {
+        saveHistoryState();
+        appState.pages.forEach((page, i) => {
+            for (const sym of page.symbols) {
+                const next = sym.customImage ? map.get(getBase64Image(sym.customImage as HTMLImageElement)) : undefined;
+                if (next) sym.customImage = next;
+            }
+            invalidatePageThumbs(i);
+        });
+        resizeCanvas(); drawCanvas();
+        saveHistoryState();
+    },
     snapshot() {
         return appState.pages.map((p) => ({
             width: p.width, height: p.height,

@@ -29,6 +29,14 @@ import handLa from '../teach/cards/hand-la.jpg?url';
 import handSol from '../teach/cards/hand-sol.jpg?url';
 import handTi from '../teach/cards/hand-ti.jpg?url';
 import handDoHigh from '../teach/cards/hand-do-high.jpg?url';
+import handDoBare from '../teach/cards/hand-do-bare.jpg?url';
+import handReBare from '../teach/cards/hand-re-bare.jpg?url';
+import handMiBare from '../teach/cards/hand-mi-bare.jpg?url';
+import handFaBare from '../teach/cards/hand-fa-bare.jpg?url';
+import handSolBare from '../teach/cards/hand-sol-bare.jpg?url';
+import handLaBare from '../teach/cards/hand-la-bare.jpg?url';
+import handTiBare from '../teach/cards/hand-ti-bare.jpg?url';
+import handDoHighBare from '../teach/cards/hand-do-high-bare.jpg?url';
 import avocado from '../teach/cards/avocado.jpg?url';
 import beet from '../teach/cards/beet.jpg?url';
 import cherry from '../teach/cards/cherry.jpg?url';
@@ -47,6 +55,14 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     pineapple: { url: pineapple, mime: 'image/jpeg' },
     avocado: { url: avocado, mime: 'image/jpeg' },
     shh: { url: shh, mime: 'image/jpeg' },
+    'hand-do-bare': { url: handDoBare, mime: 'image/jpeg' },
+    'hand-re-bare': { url: handReBare, mime: 'image/jpeg' },
+    'hand-mi-bare': { url: handMiBare, mime: 'image/jpeg' },
+    'hand-fa-bare': { url: handFaBare, mime: 'image/jpeg' },
+    'hand-sol-bare': { url: handSolBare, mime: 'image/jpeg' },
+    'hand-la-bare': { url: handLaBare, mime: 'image/jpeg' },
+    'hand-ti-bare': { url: handTiBare, mime: 'image/jpeg' },
+    'hand-do-high-bare': { url: handDoHighBare, mime: 'image/jpeg' },
     'ta': { url: sylTa, mime: 'image/jpeg' },
     'ta-di': { url: sylTaDi, mime: 'image/jpeg' },
     'ta-ka-di-mi': { url: sylTaKaDiMi, mime: 'image/jpeg' },

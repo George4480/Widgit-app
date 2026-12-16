@@ -4,7 +4,7 @@
 // are tested without a browser in test/unit/compile-pitch-board.test.ts.
 
 import type { Page } from '@playwright/test';
-import { hook } from './support/app';
+import { hook, undoInfo } from './support/app';
 import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 import { expect, test } from './support/test';
 
@@ -59,6 +59,33 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 6], [6, 9]]);
+    });
+
+    test('Show the word: the hands with or without their words, one kind on the board at a time, one undo step', async ({ page }) => {
+        await page.goto('/resource-creator-handsigns/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(tray(page)).toBeVisible();
+        await expect(page.locator('#make-word')).toBeChecked();
+        await page.locator('#make-tempo').fill('60');
+        await page.locator('#make-beats').selectOption('2');
+        await tray(page).locator('[data-card="hand-do"]').click();
+        await tray(page).locator('[data-card="hand-mi"]').click();
+        const src = (id: string) => tray(page).locator(`[data-card="${id}"] img`).getAttribute('src');
+        const withWord = await src('hand-do');
+        const depth0 = (await undoInfo(page)).depth;
+        await page.locator('#make-word').uncheck();
+        await expect.poll(() => src('hand-do')).not.toBe(withWord);
+        expect(await src('hand-do')).toContain('hand-do-bare');
+        await expect(page.locator('#resource-live')).toContainText('without their words');
+        expect((await undoInfo(page)).depth, 'swapping the pictures on the board is one undo step').toBe(depth0 + 1);
+        // the video from a wordless board times the same: the word is only the picture
+        await tray(page).locator('[data-card="hand-re"]').click();
+        await page.locator('#make-beats').selectOption('1');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const timings = await hook(page, 'getTimings');
+        expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 6], [6, 8], [8, 10]]);
     });
 
     test('each card placed is held for the length chosen, which shows on the tile; the video times them from the tempo', async ({ page }) => {

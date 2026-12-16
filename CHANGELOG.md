@@ -12,7 +12,7 @@ lasts two beats and ta-a-a-a four, the others one beat with their sounds where t
 `/resource-creator-handsigns/` (the hand signs for do, re, mi, fa, sol, la, ti and the high do, each a pitch held for the
 length chosen, as the bells are). **A board never mixes kinds**: the fruit characters and the syllables are different
 screens, as are the bells and the hand signs, so each maker has a link to its other ("Switch to the syllables") and nothing else crosses over. The menu is unchanged (Rhythm opens the characters, Pitch the bells).
-The sixteen cards are kept as supplied under `docs/brand/` with
+**The hand-signs screen has a "Show the word" box** (on by default): off, the tray and the hands already on the board change to the owner's wordless pictures (one undo step, so one kind at a time is on a board), and so do the video's. The The sixteen cards are kept as supplied under `docs/brand/` with
 1024 px copies and provenance records (the owner is asked to confirm, for this later batch, that no third-party material
 was an input). Not heard: the syllable cards' timings (for ta ka di, ta di mi, ta mi) are my reading of the notes on
 each card (ta ka di: sounds on the first three sixteenths; ta di mi: on the beat, the half and the last quarter;

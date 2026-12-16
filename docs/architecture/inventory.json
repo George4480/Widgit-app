@@ -1,7 +1,7 @@
 {
- "commit": "0c214a3db56c91dec4db2e689fd37de9e604d131",
+ "commit": "9b933d4b3a87d81455af8272fc29d379bb91e914",
  "counts": {
-  "files": 617,
+  "files": 649,
   "byClass": {
    "config": {
     "files": 12,
@@ -13,15 +13,15 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 393040
+    "bytes": 393210
    },
    "benchmark": {
     "files": 4,
     "bytes": 33699
    },
    "original-asset": {
-    "files": 25,
-    "bytes": 6478259
+    "files": 41,
+    "bytes": 12148238
    },
    "example": {
     "files": 3,
@@ -29,7 +29,7 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 693319
+    "bytes": 694066
    },
    "tooling": {
     "files": 21,
@@ -37,15 +37,15 @@
    },
    "source": {
     "files": 49,
-    "bytes": 371304
+    "bytes": 396260
    },
    "source-asset": {
-    "files": 25,
-    "bytes": 1552128
+    "files": 41,
+    "bytes": 3006479
    },
    "test": {
     "files": 375,
-    "bytes": 12222037
+    "bytes": 12224579
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 103511
+   "bytes": 103681
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -165,7 +165,7 @@
   },
   "docs/brand/README.md": {
    "class": "original-asset",
-   "bytes": 7200
+   "bytes": 7479
   },
   "docs/brand/make-app-logos.py": {
    "class": "original-asset",
@@ -194,6 +194,38 @@
   "docs/brand/pitch-cards/fa.jpg": {
    "class": "original-asset",
    "bytes": 345983
+  },
+  "docs/brand/pitch-cards/hand-do-high.jpg": {
+   "class": "original-asset",
+   "bytes": 411729
+  },
+  "docs/brand/pitch-cards/hand-do.jpg": {
+   "class": "original-asset",
+   "bytes": 340485
+  },
+  "docs/brand/pitch-cards/hand-fa.jpg": {
+   "class": "original-asset",
+   "bytes": 371873
+  },
+  "docs/brand/pitch-cards/hand-la.jpg": {
+   "class": "original-asset",
+   "bytes": 369629
+  },
+  "docs/brand/pitch-cards/hand-mi.jpg": {
+   "class": "original-asset",
+   "bytes": 362080
+  },
+  "docs/brand/pitch-cards/hand-re.jpg": {
+   "class": "original-asset",
+   "bytes": 381057
+  },
+  "docs/brand/pitch-cards/hand-sol.jpg": {
+   "class": "original-asset",
+   "bytes": 376319
+  },
+  "docs/brand/pitch-cards/hand-ti.jpg": {
+   "class": "original-asset",
+   "bytes": 376836
   },
   "docs/brand/pitch-cards/la.jpg": {
    "class": "original-asset",
@@ -234,6 +266,38 @@
   "docs/brand/rhythm-cards/shh.jpg": {
    "class": "original-asset",
    "bytes": 305094
+  },
+  "docs/brand/rhythm-cards/ta-a-a-a.jpg": {
+   "class": "original-asset",
+   "bytes": 311383
+  },
+  "docs/brand/rhythm-cards/ta-a.jpg": {
+   "class": "original-asset",
+   "bytes": 268586
+  },
+  "docs/brand/rhythm-cards/ta-di-mi.jpg": {
+   "class": "original-asset",
+   "bytes": 376269
+  },
+  "docs/brand/rhythm-cards/ta-di.jpg": {
+   "class": "original-asset",
+   "bytes": 295822
+  },
+  "docs/brand/rhythm-cards/ta-ka-di-mi.jpg": {
+   "class": "original-asset",
+   "bytes": 366175
+  },
+  "docs/brand/rhythm-cards/ta-ka-di.jpg": {
+   "class": "original-asset",
+   "bytes": 377030
+  },
+  "docs/brand/rhythm-cards/ta-mi.jpg": {
+   "class": "original-asset",
+   "bytes": 366120
+  },
+  "docs/brand/rhythm-cards/ta.jpg": {
+   "class": "original-asset",
+   "bytes": 318307
   },
   "docs/brand/seesong-logo.png": {
    "class": "original-asset",
@@ -304,8 +368,8 @@
   },
   "index.tsx": {
    "class": "entry",
-   "bytes": 453730,
-   "lines": 9676,
+   "bytes": 454178,
+   "lines": 9688,
    "imports": [
     "pkg:@vercel/analytics",
     "pkg:file-saver",
@@ -392,7 +456,7 @@
   },
   "resource-creator/index.html": {
    "class": "entry",
-   "bytes": 232019,
+   "bytes": 232318,
    "imports": [
     "index.tsx",
     "src/assets/brand/apple-touch-icon.png",
@@ -726,7 +790,7 @@
   },
   "src/art/PROVENANCE.json": {
    "class": "source",
-   "bytes": 83196
+   "bytes": 104540
   },
   "src/assets/brand/apple-touch-icon.png": {
    "class": "source-asset",
@@ -1697,6 +1761,62 @@
     "src/workspace/card-art.ts"
    ]
   },
+  "src/teach/cards/hand-do-high.jpg": {
+   "class": "source-asset",
+   "bytes": 101675,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-do.jpg": {
+   "class": "source-asset",
+   "bytes": 92541,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-fa.jpg": {
+   "class": "source-asset",
+   "bytes": 95608,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-la.jpg": {
+   "class": "source-asset",
+   "bytes": 93337,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-mi.jpg": {
+   "class": "source-asset",
+   "bytes": 90741,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-re.jpg": {
+   "class": "source-asset",
+   "bytes": 99540,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-sol.jpg": {
+   "class": "source-asset",
+   "bytes": 96481,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/hand-ti.jpg": {
+   "class": "source-asset",
+   "bytes": 96018,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
   "src/teach/cards/la.jpg": {
    "class": "source-asset",
    "bytes": 90724,
@@ -1735,6 +1855,62 @@
   "src/teach/cards/sol.jpg": {
    "class": "source-asset",
    "bytes": 95336,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-a-a-a.jpg": {
+   "class": "source-asset",
+   "bytes": 89661,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-a.jpg": {
+   "class": "source-asset",
+   "bytes": 66457,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-di-mi.jpg": {
+   "class": "source-asset",
+   "bytes": 92546,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-di.jpg": {
+   "class": "source-asset",
+   "bytes": 84275,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-ka-di-mi.jpg": {
+   "class": "source-asset",
+   "bytes": 100353,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-ka-di.jpg": {
+   "class": "source-asset",
+   "bytes": 93097,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta-mi.jpg": {
+   "class": "source-asset",
+   "bytes": 84951,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/ta.jpg": {
+   "class": "source-asset",
+   "bytes": 77070,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
@@ -1889,8 +2065,8 @@
   },
   "src/teach/resource-sets.ts": {
    "class": "source",
-   "bytes": 6678,
-   "lines": 143,
+   "bytes": 6938,
+   "lines": 148,
    "layer": "pure",
    "imports": [
     "src/music/rhythm.ts (type) (lazy)",
@@ -2014,8 +2190,8 @@
   },
   "src/workspace/card-art.ts": {
    "class": "source",
-   "bytes": 3562,
-   "lines": 73,
+   "bytes": 4673,
+   "lines": 91,
    "imports": [
     "src/teach/cards/avocado.jpg",
     "src/teach/cards/beet.jpg",
@@ -2023,12 +2199,28 @@
     "src/teach/cards/do-high.jpg",
     "src/teach/cards/do.jpg",
     "src/teach/cards/fa.jpg",
+    "src/teach/cards/hand-do-high.jpg",
+    "src/teach/cards/hand-do.jpg",
+    "src/teach/cards/hand-fa.jpg",
+    "src/teach/cards/hand-la.jpg",
+    "src/teach/cards/hand-mi.jpg",
+    "src/teach/cards/hand-re.jpg",
+    "src/teach/cards/hand-sol.jpg",
+    "src/teach/cards/hand-ti.jpg",
     "src/teach/cards/la.jpg",
     "src/teach/cards/mi.jpg",
     "src/teach/cards/pineapple.jpg",
     "src/teach/cards/re.jpg",
     "src/teach/cards/shh.jpg",
     "src/teach/cards/sol.jpg",
+    "src/teach/cards/ta-a-a-a.jpg",
+    "src/teach/cards/ta-a.jpg",
+    "src/teach/cards/ta-di-mi.jpg",
+    "src/teach/cards/ta-di.jpg",
+    "src/teach/cards/ta-ka-di-mi.jpg",
+    "src/teach/cards/ta-ka-di.jpg",
+    "src/teach/cards/ta-mi.jpg",
+    "src/teach/cards/ta.jpg",
     "src/teach/cards/ti.jpg"
    ],
    "exports": [
@@ -2044,8 +2236,8 @@
   },
   "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 12725,
-   "lines": 232,
+   "bytes": 14966,
+   "lines": 263,
    "imports": [
     "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts (type) (lazy)",
@@ -2088,7 +2280,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 78525
+   "bytes": 78623
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -3179,7 +3371,7 @@
   },
   "test/e2e/build.spec.ts": {
    "class": "test",
-   "bytes": 10195,
+   "bytes": 10340,
    "lines": 157,
    "imports": [
     "pkg:@playwright/test",
@@ -3923,8 +4115,8 @@
   },
   "test/e2e/pitch-make.spec.ts": {
    "class": "test",
-   "bytes": 6307,
-   "lines": 105,
+   "bytes": 8155,
+   "lines": 132,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/teach/resource-sets.ts",
@@ -4963,7 +5155,7 @@
   },
   "test/unit/compile-pitch-board.test.ts": {
    "class": "test",
-   "bytes": 6938,
+   "bytes": 6957,
    "lines": 112,
    "imports": [
     "pkg:vitest",
@@ -5012,8 +5204,8 @@
   },
   "test/unit/grid-slots.test.ts": {
    "class": "test",
-   "bytes": 6420,
-   "lines": 107,
+   "bytes": 6852,
+   "lines": 112,
    "imports": [
     "pkg:vitest",
     "src/geometry/grid-slots.ts",

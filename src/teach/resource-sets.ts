@@ -19,6 +19,8 @@ export interface ResourceSet {
     readonly timing: 'division' | 'held';
     /** In the order the tray shows them. */
     readonly cards: readonly Card[];
+    /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
+    readonly bare?: true;
     /** Another version of the same area that has other cards, offered as a link: a board never mixes the two, so it is a different screen. */
     readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
 }
@@ -41,14 +43,14 @@ const SYLLABLE_CARDS: readonly Card[] = [
 
 /** The hand signs for the notes, from do up to the high do . */
 const HAND_CARDS: readonly Card[] = [
-    { id: 'hand-do', name: 'Hand sign do', says: 'do' },
-    { id: 'hand-re', name: 'Hand sign re', says: 're' },
-    { id: 'hand-mi', name: 'Hand sign mi', says: 'mi' },
-    { id: 'hand-fa', name: 'Hand sign fa', says: 'fa' },
-    { id: 'hand-sol', name: 'Hand sign sol', says: 'sol' },
-    { id: 'hand-la', name: 'Hand sign la', says: 'la' },
-    { id: 'hand-ti', name: 'Hand sign ti', says: 'ti' },
-    { id: 'hand-do-high', name: 'Hand sign high do', says: 'do' },
+    { id: 'hand-do', name: 'Do', says: 'hand sign for do' },
+    { id: 'hand-re', name: 'Re', says: 'hand sign for re' },
+    { id: 'hand-mi', name: 'Mi', says: 'hand sign for mi' },
+    { id: 'hand-fa', name: 'Fa', says: 'hand sign for fa' },
+    { id: 'hand-sol', name: 'Sol', says: 'hand sign for sol' },
+    { id: 'hand-la', name: 'La', says: 'hand sign for la' },
+    { id: 'hand-ti', name: 'Ti', says: 'hand sign for ti' },
+    { id: 'hand-do-high', name: 'High do', says: 'hand sign for do (high)' },
 ];
 
 export const RHYTHM_RESOURCES: ResourceSet = {
@@ -88,6 +90,7 @@ export const HAND_RESOURCES: ResourceSet = {
     title: 'Hand sign cards',
     boardTitle: 'My Hand sign board',
     timing: 'held',
+    bare: true,
     cards: HAND_CARDS,
     other: { id: 'pitch', name: 'the bells' },
 };
