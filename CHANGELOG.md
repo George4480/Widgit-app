@@ -4,6 +4,13 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the start menu says "pitch names", not "letter names"
+
+**Intentional change, at the owner's word (2026-12-16).** The owner calls C, D, E … pitches, not letters, so the Pitch
+card on the start menu and its page now read "Solfege, pitch names and singing" (the owner's own line, one word
+changed). The design reference page and the delivery plan say the same; the mock-up picture in
+`docs/design/start-menu/` was made before and still shows "letter names". Tests: `test/e2e/hub.spec.ts`.
+
 ## Unreleased — the video's note badge: white, with larger, plainer notes (restored)
 
 **A fix: a change that never reached `main`.** The owner found the notes in the corner of a held card, in the video, too
