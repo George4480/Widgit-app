@@ -39,13 +39,14 @@ const SYLLABLE_CARDS: readonly Card[] = [
     { id: 'ta-a-a-a', name: 'Ta-a-a-a', says: 'ta-a-a-a (four beats)' },
 ];
 
-/** The hand signs for the notes, from do up to the high do (there is no card for la yet). */
+/** The hand signs for the notes, from do up to the high do . */
 const HAND_CARDS: readonly Card[] = [
     { id: 'hand-do', name: 'Hand sign do', says: 'do' },
     { id: 'hand-re', name: 'Hand sign re', says: 're' },
     { id: 'hand-mi', name: 'Hand sign mi', says: 'mi' },
     { id: 'hand-fa', name: 'Hand sign fa', says: 'fa' },
     { id: 'hand-sol', name: 'Hand sign sol', says: 'sol' },
+    { id: 'hand-la', name: 'Hand sign la', says: 'la' },
     { id: 'hand-ti', name: 'Hand sign ti', says: 'ti' },
     { id: 'hand-do-high', name: 'Hand sign high do', says: 'do' },
 ];
@@ -137,6 +138,7 @@ export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; read
     'hand-mi': { degree: 3, octave: 0 },
     'hand-fa': { degree: 4, octave: 0 },
     'hand-sol': { degree: 5, octave: 0 },
+    'hand-la': { degree: 6, octave: 0 },
     'hand-ti': { degree: 7, octave: 0 },
     'hand-do-high': { degree: 1, octave: 1 },
 };

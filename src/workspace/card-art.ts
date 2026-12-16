@@ -25,6 +25,7 @@ import handDo from '../teach/cards/hand-do.jpg?url';
 import handRe from '../teach/cards/hand-re.jpg?url';
 import handMi from '../teach/cards/hand-mi.jpg?url';
 import handFa from '../teach/cards/hand-fa.jpg?url';
+import handLa from '../teach/cards/hand-la.jpg?url';
 import handSol from '../teach/cards/hand-sol.jpg?url';
 import handTi from '../teach/cards/hand-ti.jpg?url';
 import handDoHigh from '../teach/cards/hand-do-high.jpg?url';
@@ -58,6 +59,7 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     'hand-re': { url: handRe, mime: 'image/jpeg' },
     'hand-mi': { url: handMi, mime: 'image/jpeg' },
     'hand-fa': { url: handFa, mime: 'image/jpeg' },
+    'hand-la': { url: handLa, mime: 'image/jpeg' },
     'hand-sol': { url: handSol, mime: 'image/jpeg' },
     'hand-ti': { url: handTi, mime: 'image/jpeg' },
     'hand-do-high': { url: handDoHigh, mime: 'image/jpeg' },

@@ -45,7 +45,7 @@ describe('the hand-sign cards', () => {
             const candidates = [1, 2, 3, 4, 5, 6, 7].flatMap((degree) => [0, 1].map((octave) => ({ degree, octave, hz: frequencyOf({ tonic: 60 }, { degree, octave })! })));
             return candidates.map((c) => ({ ...c, s: strength(full, 4.05, 4.95, c.hz) })).sort((a, b) => b.s - a.s)[0];
         };
-        for (const [bell, hand] of [['do', 'hand-do'], ['re', 'hand-re'], ['mi', 'hand-mi'], ['fa', 'hand-fa'], ['sol', 'hand-sol'], ['ti', 'hand-ti'], ['do-high', 'hand-do-high']]) {
+        for (const [bell, hand] of [['do', 'hand-do'], ['re', 'hand-re'], ['mi', 'hand-mi'], ['fa', 'hand-fa'], ['sol', 'hand-sol'], ['la', 'hand-la'], ['ti', 'hand-ti'], ['do-high', 'hand-do-high']]) {
             const b = pitchOf(bell), h = pitchOf(hand);
             expect([h.degree, h.octave], hand).toEqual([b.degree, b.octave]);
         }

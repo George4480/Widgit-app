@@ -85,7 +85,7 @@ describe('resource sets', () => {
     });
     it('Pitch offers the eight bells, and the hand signs are a set of their own; each card has a picture, and card ids are unique across every set', () => {
         expect(PITCH_RESOURCES.cards.map((c) => c.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
-        expect(HAND_RESOURCES.cards.map((c) => c.id)).toEqual(['hand-do', 'hand-re', 'hand-mi', 'hand-fa', 'hand-sol', 'hand-ti', 'hand-do-high']);
+        expect(HAND_RESOURCES.cards.map((c) => c.id)).toEqual(['hand-do', 'hand-re', 'hand-mi', 'hand-fa', 'hand-sol', 'hand-la', 'hand-ti', 'hand-do-high']);
         for (const card of [...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
         const all = RESOURCE_SETS.flatMap((s) => s.cards.map((c) => c.id));
         expect(new Set(all).size, 'no card id is in two sets').toBe(all.length);
