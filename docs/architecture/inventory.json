@@ -1,5 +1,5 @@
 {
- "commit": "ca8a72ae76e46b6b5d0c12b8b1fcc8b4ad491eb9",
+ "commit": "7a0e97105689855274cd2076c30bd6a63626367e",
  "counts": {
   "files": 699,
   "byClass": {
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 399404
+    "bytes": 401812
    },
    "benchmark": {
     "files": 4,
@@ -37,15 +37,15 @@
    },
    "source": {
     "files": 58,
-    "bytes": 493324
+    "bytes": 523090
    },
    "source-asset": {
     "files": 66,
-    "bytes": 5024642
+    "bytes": 5028469
    },
    "test": {
     "files": 381,
-    "bytes": 12349711
+    "bytes": 12361019
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 109875
+   "bytes": 112283
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -1044,15 +1044,15 @@
   },
   "src/exercises/exercises.css": {
    "class": "source-asset",
-   "bytes": 12386,
+   "bytes": 16213,
    "importedBy": [
     "resources/index.html"
    ]
   },
   "src/exercises/model.ts": {
    "class": "source",
-   "bytes": 17122,
-   "lines": 319,
+   "bytes": 23272,
+   "lines": 396,
    "imports": [
     "src/audio/synth.ts",
     "src/teach/resource-sets.ts"
@@ -1070,14 +1070,19 @@
     "ROUNDS",
     "Round",
     "RoundResult",
+    "Support",
+    "TAPPING",
+    "TAP_ROUNDS",
     "UNISONS",
     "activityOf",
     "balanced",
     "levelsOf",
     "mostFor",
     "outcomeOf",
+    "passMark",
     "pictureId",
     "pointsFor",
+    "roundsFor",
     "roundsOf",
     "scoreOf",
     "summary"
@@ -1094,8 +1099,8 @@
   },
   "src/exercises/page.ts": {
    "class": "source",
-   "bytes": 26967,
-   "lines": 500,
+   "bytes": 45110,
+   "lines": 792,
    "imports": [
     "pkg:@vercel/analytics",
     "src/exercises/model.ts",
@@ -1130,8 +1135,8 @@
   },
   "src/exercises/player.ts": {
    "class": "source",
-   "bytes": 2956,
-   "lines": 69,
+   "bytes": 3934,
+   "lines": 91,
    "imports": [
     "src/exercises/sound.ts"
    ],
@@ -1164,14 +1169,16 @@
   },
   "src/exercises/settings.ts": {
    "class": "source",
-   "bytes": 3052,
-   "lines": 72,
+   "bytes": 3999,
+   "lines": 87,
    "imports": [],
    "exports": [
     "DEFAULT_SETTINGS",
     "SETTINGS_KEY",
     "Settings",
+    "TAP_DELAY",
     "TEMPOS",
+    "TapWindow",
     "Tempo",
     "beatSeconds",
     "parseSettings",
@@ -1186,8 +1193,8 @@
   },
   "src/exercises/sound.ts": {
    "class": "source",
-   "bytes": 2656,
-   "lines": 52,
+   "bytes": 6204,
+   "lines": 115,
    "imports": [
     "src/audio/synth.ts",
     "src/music/pitch.ts",
@@ -1196,11 +1203,16 @@
    "exports": [
     "BEAT_SECONDS",
     "NOTE_SECONDS",
+    "RhythmVoice",
     "SAMPLE_RATE",
+    "Take",
     "Timed",
     "clamp",
+    "echoTrack",
     "melody",
-    "rhythm"
+    "rhythm",
+    "takeTrack",
+    "tapSound"
    ],
    "importedBy": [
     "src/exercises/page.ts",
@@ -2761,7 +2773,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 82710
+   "bytes": 84287
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -4678,7 +4690,7 @@
   },
   "test/e2e/resources.spec.ts": {
    "class": "test",
-   "bytes": 20932,
+   "bytes": 20972,
    "lines": 300,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
@@ -5722,8 +5734,8 @@
   },
   "test/unit/exercises.test.ts": {
    "class": "test",
-   "bytes": 18307,
-   "lines": 287,
+   "bytes": 27998,
+   "lines": 416,
    "imports": [
     "pkg:vitest",
     "src/audio/synth.ts",

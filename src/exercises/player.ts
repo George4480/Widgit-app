@@ -15,6 +15,12 @@ export class Player {
     private source: AudioBufferSourceNode | null = null;
     private frame = 0;
     private turn = 0;
+    private blipBuffer: AudioBuffer | null = null;
+    /**
+     * When the start of the sound playing now is heard, on the page's clock (performance.now(), the clock of every
+     * event's timeStamp), or null with nothing playing: taps are timed from it.
+     */
+    heardFrom: number | null = null;
 
     /**
      * Play `samples` and run each cue at its time. A device whose audio is asleep (a tablet after its screen was locked)
@@ -47,6 +53,7 @@ export class Player {
         }
         if (turn !== this.turn) return;
         const from = performance.now() + delay * 1000;
+        this.heardFrom = from;
         const pending = [...cues].sort((a, b) => a.at - b.at);
         const tick = () => {
             if (turn !== this.turn) return;
@@ -57,9 +64,24 @@ export class Player {
         tick();
     }
 
+    /** A short sound at once, over whatever is playing (a tap's knock): nothing if the audio is not running. */
+    blip(samples: Float64Array): void {
+        const context = this.context;
+        if (!context || context.state !== 'running') return;
+        if (!this.blipBuffer) {
+            this.blipBuffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
+            this.blipBuffer.getChannelData(0).set(clamp(samples));
+        }
+        const source = context.createBufferSource();
+        source.buffer = this.blipBuffer;
+        source.connect(context.destination);
+        source.start();
+    }
+
     /** Stop the sound and drop the cues not yet run. */
     stop(): void {
         this.turn++;
+        this.heardFrom = null;
         cancelAnimationFrame(this.frame);
         try { this.source?.stop(); } catch { /* already ended */ }
         this.source?.disconnect();

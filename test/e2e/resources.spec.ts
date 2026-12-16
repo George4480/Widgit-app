@@ -281,7 +281,7 @@ test.describe('ready-made activities @resources', () => {
             const fits = async (label: string) => {
                 const out = await page.evaluate(() => {
                     const w = innerWidth, h = innerHeight;
-                    const controls = [...document.querySelectorAll<HTMLElement>('main a, main button, dialog[open] button')].filter((e) => e.offsetParent !== null);
+                    const controls = [...document.querySelectorAll<HTMLElement>('main a, main button, dialog[open] button')].filter((e) => e.checkVisibility());   // not inside a closed drawer, nor hidden
                     return { scrollW: document.documentElement.scrollWidth, w, controls: controls.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent?.trim().slice(0, 20) || e.className, right: b.right, bottom: b.bottom }; }).filter((b) => b.right > w + 1 || b.bottom > h + 1) };
                 });
                 expect(out.scrollW, `${label}: no sideways scroll`).toBeLessThanOrEqual(out.w);
