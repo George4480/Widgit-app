@@ -25,6 +25,27 @@ async function startMaking(page: Page): Promise<void> {
     await expect(tray(page)).toBeVisible();
 }
 
+/**
+ * The note badge of a held card in the video, read from the tile's picture: the share of white and of dark pixels in the
+ * badge's square (0.2 of the side, 0.115 of the side in from the top and from the left or the right corner).
+ */
+async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'): Promise<{ white: number; dark: number }> {
+    return page.evaluate(async ([src, side]) => {
+        const im = new Image(); im.src = src; await im.decode();
+        const n = 1024, c = document.createElement('canvas'); c.width = c.height = n;
+        const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0, n, n);
+        const w = Math.round(n * 0.2), y0 = Math.round(n * 0.115);
+        const x0 = side === 'left' ? y0 : Math.round(n * (1 - 0.115)) - w;
+        const d = ctx.getImageData(x0, y0, w, w).data;
+        let white = 0, dark = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+            if (l > 235) white++; else if (l < 80) dark++;
+        }
+        return { white: white / (d.length / 4), dark: dark / (d.length / 4) };
+    }, [picture, corner] as const);
+}
+
 test.describe('make your own Notation board @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -55,6 +76,17 @@ test.describe('make your own Notation board @notation-make', () => {
         // 60 beats a minute, a four-beat count-in: C 4 to 5, G 5 to 7, high C 7 to 11
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 7], [7, 11]]);
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
+    });
+
+    test('in the video a held stave card shows its note large and dark in a white badge, top right, clear of the stave', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#make-beats').selectOption('3');
+        await tray(page).locator('[data-card="staff-sol"]').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const badge = await noteBadge(page, (await hook(page, 'getTilePictures'))[0][0]!, 'right');
+        expect(badge.white, 'a white badge').toBeGreaterThan(0.6);
+        expect(badge.dark, 'a dark note and edge in it').toBeGreaterThan(0.05);
     });
 
     test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the pitch are untouched', async ({ page }) => {

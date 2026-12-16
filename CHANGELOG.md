@@ -4,6 +4,16 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the video's note badge: white, with larger, plainer notes (restored)
+
+**A fix: a change that never reached `main`.** The owner found the notes in the corner of a held card, in the video, too
+small and thin. They were redrawn (a white badge with a dark edge, a fifth of the card wide, the note larger and plainer)
+and the owner was told so, but that commit was pushed to #58's branch 21 seconds after #58 merged, so it never reached
+`main`, which kept the small dark badge with thin white notes. It is restored here, in the corner each set of cards
+leaves free (the top right of a stave card). Tests: `test/e2e/pitch-make.spec.ts` and `test/e2e/notation-make.spec.ts`
+check the badge in the video (white, with a dark note in it; the old dark badge fails them), and
+`test/unit/stave.test.ts` checks that it clears the stave at its real size.
+
 ## Unreleased — Notation names its notes by their pitches; the stave notes are black unless their colour is chosen
 
 **Intentional change, at the owner's request (2026-12-16).** The owner teaches with movable do: do is wherever the key
