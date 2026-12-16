@@ -791,7 +791,8 @@ the pitch" swapping to the notes alone in one undo step.
 - each card's sounds and how long each lasts (a long note fills its beats);
 - taps matched to sounds: on time, early, late, short (a long note let go too soon), missed and extra;
 - no tap counted for two sounds; count-in taps not counted;
-- the generous and standard windows;
+- the owner's rule: a tap within a tenth of a beat either side (90% accurate) is on the beat for full points; further
+  off, up to half way to the next sound, it is early or late for half;
 - the device delay worked out from taps along with clicks;
 - the takes' clicks (a level can take the click away) and the echo's call and response;
 - a hummed long note sounding through its beats where a clap does not;

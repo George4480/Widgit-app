@@ -66,13 +66,16 @@ test.describe('rhythm: tapping activities @resources', () => {
         expect(r.results.map((x) => [x.right, x.replays])).toEqual([[true, 0], [true, 1]]);
     });
 
-    test('Keep the beat: early and late beats are marked as such, and extra taps cost', async ({ page }) => {
+    test('Keep the beat: within a tenth of a beat is green and full points; further off is amber, early or late, for half; extra taps cost', async ({ page }) => {
         await enter(page, 'pulse', 'beat', 4);
         await page.locator('button.play').click();
-        await tap(page, [{ at: -0.25 }, { at: 1 }, { at: 2.2 }, { at: 3 }, { at: 3.5 }, { at: 4 }, { at: 5 }, { at: 6 }, { at: 7 }]);
+        await tap(page, [{ at: -0.25 }, { at: 1.08 }, { at: 2.2 }, { at: 3 }, { at: 3.5 }, { at: 4 }, { at: 5 }, { at: 6 }, { at: 7 }]);
         await expect(page.locator('.lamp').nth(0)).toHaveClass(/\bearly\b/);
+        await expect(page.locator('.lamp').nth(1)).toHaveClass(/\bon-time\b/);                  // 92% accurate: still on the beat
         await expect(page.locator('.lamp').nth(2)).toHaveClass(/\blate\b/);
-        await expect(page.locator('.status')).toHaveText('Yes! 6 of 8 on time · some early, some late · 1 extra tap · +695');
+        await expect(page.locator('.lamp').nth(1)).toHaveCSS('background-color', 'rgb(95, 224, 180)');   // green
+        await expect(page.locator('.lamp').nth(2)).toHaveCSS('background-color', 'rgb(255, 165, 61)');   // amber
+        await expect(page.locator('.status')).toHaveText('Yes! 6 of 8 on time · some early, some late · 1 extra tap · +675');
     });
 
     test('Tap the rhythm: the cards are shown; the rhythm is heard first, then the pupil taps it; a silent beat is not tapped; each card is marked', async ({ page }) => {
@@ -145,6 +148,9 @@ test.describe('rhythm: tapping activities @resources', () => {
         await open(page, '#rhythm');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         await expect(page.locator('.tap-check .delay')).toHaveText('Tap delay: not checked');
+        // How near is near enough is the owner's rule, said in the settings, not a choice.
+        await expect(page.locator('.tap-rule')).toHaveText('Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.');
+        await expect(page.getByRole('radio', { name: /Generous|Standard/ })).toHaveCount(0);
         await page.getByRole('button', { name: 'Check the tap timing' }).click();
         const check = page.getByRole('dialog', { name: 'Check the tap timing' });
         await expect(check).toBeVisible();

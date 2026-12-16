@@ -4,6 +4,20 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — tapping: on the beat within a tenth of a beat, green and full points; further off amber, half points
+
+**Intentional change, at the owner's request (2026-12-16).** In Keep the beat, Tap the rhythm and Echo it back a tap
+90% accurate or better (within a tenth of a beat either side: 0.075 s at 80 beats a minute) is on the beat: green, full
+points (100). A tap further off, but nearer that sound than any other, is early or late: amber, with an arrow saying which
+way, for half the points (50; a long note let go too soon is also half). Before, on time was within 15% of a beat (or
+10% on "Standard"), early or late scored 60, and a tap more than 30% off did not count at all. The Teaching settings'
+**Generous / Standard** choice is gone, replaced by a line saying the rule; a device's delay is still allowed for by
+**Check the tap timing**, which matters more now: an unchecked speaker delay of more than about 0.075 s turns every tap
+amber.
+
+Tests: `test/unit/exercises.test.ts` (the rule, the points, the old setting not read) and
+`test/e2e/rhythm-activities.spec.ts` (green and amber marks, the points, the rule in the settings).
+
 ## Unreleased — Notation names its notes by their pitches; the stave notes are black unless their colour is chosen
 
 **Intentional change, at the owner's request (2026-12-16).** The owner teaches with movable do: do is wherever the key

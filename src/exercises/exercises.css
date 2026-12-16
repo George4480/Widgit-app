@@ -99,13 +99,17 @@ main[data-result="right"] .status { color: var(--success); }
     border: 3px solid var(--border); transition: background-color 0.06s, transform 0.06s; }
 .lamp.lit { background: var(--warn); border-color: var(--warn-edge); transform: scale(1.08); }
 .lamp.on-time { background: var(--success); border-color: var(--success-edge); }
-.lamp.early, .lamp.late { background: transparent; border-color: var(--warn); }
+/* Off the beat by more than a tenth of a beat: amber, with an arrow saying which way, so it is not told by colour alone. */
+.lamp.early, .lamp.late { background: var(--amber); border-color: var(--amber-edge); display: grid; place-items: center;
+    color: var(--on-primary); font-weight: 700; font-size: clamp(1rem, 3.6vh, 1.6rem); line-height: 1; }
+.lamp.early::after { content: '‹'; }
+.lamp.late::after { content: '›'; }
 .lamp.missed { background: transparent; border-style: dashed; }
 .slot { position: relative; }
 .dots { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; justify-content: center; gap: 4px; }
 .m { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 0.8rem; line-height: 1; color: var(--on-primary); }
 .m.on-time { background: var(--success); }
-.m.early, .m.late, .m.short { background: var(--warn); }
+.m.early, .m.late, .m.short { background: var(--amber); }
 .m.missed { background: transparent; border: 2px solid var(--text-muted); }
 .slots:has(.dots) { margin-bottom: 18px; }
 .preview .dot { width: 14%; aspect-ratio: 1; border-radius: 50%; background: var(--surface); }
@@ -196,4 +200,6 @@ html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.
     .preview, .choice, .slot, .level { border: 3px solid CanvasText; }
     .slot.lit, .looks button[aria-checked="true"] { border-color: Highlight; }
     .speed .fill, .beats li.lit, .independent { background: Highlight; }
+    .lamp.on-time { background: CanvasText; }
+    .lamp.early, .lamp.late { background: Canvas; border-color: CanvasText; color: CanvasText; }
 }

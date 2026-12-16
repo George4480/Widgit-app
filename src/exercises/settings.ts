@@ -33,8 +33,6 @@ export interface Settings {
     readonly bySpeed: boolean;
     /** Calm motion: nothing grows or slides; a lit card only changes colour. */
     readonly calm: boolean;
-    /** Tapping: how near to a sound a tap must be (src/exercises/rhythm-time.ts, WINDOWS). */
-    readonly tapWindow: TapWindow;
     /**
      * Tapping: the device's delay, in milliseconds, from "Check the tap timing": how much later taps reach the page than
      * the sound they follow (the speaker's delay and the screen's). Taken off every tap. 0 until checked.
@@ -42,7 +40,6 @@ export interface Settings {
     readonly tapDelay: number;
 }
 
-export type TapWindow = 'generous' | 'standard';
 /** The tap delay a check may set: a little early (people tap ahead of a click) up to a slow Bluetooth speaker. */
 export const TAP_DELAY = { min: -150, max: 400 } as const;
 
@@ -57,7 +54,6 @@ export const DEFAULT_SETTINGS: Settings = {
     countIn: true,
     bySpeed: true,
     calm: false,
-    tapWindow: 'generous',
     tapDelay: 0,
 };
 
@@ -76,7 +72,6 @@ export function settingsFrom(raw: unknown, reducedMotion = false): Settings {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS, calm: reducedMotion };
     for (const key of SWITCHES) if (typeof kept[key] === 'boolean') out[key] = kept[key];
     if (TEMPOS.includes(kept.tempo as Tempo)) out.tempo = kept.tempo;
-    if (kept.tapWindow === 'generous' || kept.tapWindow === 'standard') out.tapWindow = kept.tapWindow;
     if (typeof kept.tapDelay === 'number' && Number.isFinite(kept.tapDelay)) out.tapDelay = Math.round(Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, kept.tapDelay)));
     return out as unknown as Settings;
 }

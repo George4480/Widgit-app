@@ -5,7 +5,7 @@ import {
 } from '../../src/exercises/model';
 import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } from '../../src/exercises/settings';
 import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
-import { beatSounds, delayFrom, judge, soundsOf, WINDOWS, type Tap } from '../../src/exercises/rhythm-time';
+import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
 import { seededRandom } from '../../src/audio/synth';
 import { STAVE_NOTES } from '../../src/notation/stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from '../../src/teach/resource-sets';
@@ -344,7 +344,7 @@ describe('rhythm: sounds, taps and takes', () => {
 
     it('taps on time, early, late, short, missed and extra; no tap counts for two sounds; count-in taps are not counted', () => {
         const sounds = soundsOf(['ta', 'ta-di', 'ta-a']).sounds;          // at 0, 1, 1.5 and 2 (held two beats)
-        const W = WINDOWS.generous;
+        const W = WINDOW;
         const taps: Tap[] = [
             { at: -3 }, { at: -2 },                                       // along with the count-in: not counted
             { at: 0.05 },                                                 // ta: on time
@@ -357,7 +357,7 @@ describe('rhythm: sounds, taps and takes', () => {
         expect(j.marks).toEqual(['on-time', 'late', 'on-time', 'short']);
         expect(j.errors[0]).toBeCloseTo(0.05);
         expect(j.extra).toBe(1);
-        expect(j.points).toBe(100 + 60 + 100 + 60 - 25);
+        expect(j.points).toBe(100 + 50 + 100 + 50 - 25);
         expect(j.right, 'a long note not held is not right yet').toBe(false);
         expect(judge(sounds, [{ at: 0.05 }, { at: 1.2 }, { at: 1.5 }, { at: 2.02, up: 3.8 }, { at: 3.1 }], W).right, 'held, one extra tap: right').toBe(true);
         // Held long enough: on time. A tap between two close sounds belongs to the nearer, never to both: 1.26 is nearer
@@ -370,12 +370,16 @@ describe('rhythm: sounds, taps and takes', () => {
         expect(judge([], [{ at: 1 }], W)).toMatchObject({ marks: [], points: 0, right: true });
     });
 
-    it('the standard window is stricter than the generous one, and points never fall below nothing', () => {
+    it('the owner\'s rule: within a tenth of a beat (90% accurate) is on the beat, full points; further off is early or late, half', () => {
         const beat = beatSounds(2);
-        expect(judge(beat, [{ at: 0.12 }, { at: 1.12 }], WINDOWS.generous).marks).toEqual(['on-time', 'on-time']);
-        expect(judge(beat, [{ at: 0.12 }, { at: 1.12 }], WINDOWS.standard).marks).toEqual(['late', 'late']);
-        expect(judge(beat, [{ at: 0.25 }, { at: 1.25 }], WINDOWS.standard).marks).toEqual(['missed', 'missed']);
-        expect(judge(beat, [{ at: 0.4 }, { at: 0.45 }, { at: 0.5 }, { at: 0.55 }, { at: 0.6 }], WINDOWS.generous).points).toBe(0);
+        expect(WINDOW).toEqual({ onTime: 0.1, near: 0.5 });
+        expect(POINTS).toMatchObject({ 'on-time': 100, early: 50, late: 50, short: 50, missed: 0 });
+        expect(judge(beat, [{ at: 0.1 }, { at: 0.9 }], WINDOW)).toMatchObject({ marks: ['on-time', 'on-time'], points: 200 });
+        expect(judge(beat, [{ at: 0.12 }, { at: 0.85 }], WINDOW)).toMatchObject({ marks: ['late', 'early'], points: 100, right: true });
+        // Far off, but nearer this beat than the next: still this beat's tap, late.
+        expect(judge(beat, [{ at: 0.45 }, { at: 1.45 }], WINDOW).marks).toEqual(['late', 'late']);
+        // No tap near a beat at all: missed; and points never fall below nothing.
+        expect(judge(beatSounds(1), [{ at: 0.6 }, { at: 0.7 }, { at: 0.8 }, { at: 0.9 }], WINDOW)).toMatchObject({ marks: ['missed'], extra: 4, points: 0 });
     });
 
     it('the device\'s delay is the middle difference between clicks and taps, leaving out the first two and the stray', () => {
@@ -422,10 +426,12 @@ describe('rhythm: sounds, taps and takes', () => {
 });
 
 describe('tap settings', () => {
-    it('keep the tap window and the device delay, the delay within its bounds', () => {
-        expect(DEFAULT_SETTINGS).toMatchObject({ tapWindow: 'generous', tapDelay: 0 });
-        expect(settingsFrom({ tapWindow: 'standard', tapDelay: 55.4 })).toMatchObject({ tapWindow: 'standard', tapDelay: 55 });
-        expect(settingsFrom({ tapWindow: 'strict', tapDelay: 9999 })).toMatchObject({ tapWindow: 'generous', tapDelay: 400 });
+    it('keep the device delay, within its bounds; the old tap window choice (generous or standard) is not read', () => {
+        expect(DEFAULT_SETTINGS.tapDelay).toBe(0);
+        expect(DEFAULT_SETTINGS).not.toHaveProperty('tapWindow');
+        expect(settingsFrom({ tapWindow: 'standard', tapDelay: 55.4 })).not.toHaveProperty('tapWindow');
+        expect(settingsFrom({ tapDelay: 55.4 }).tapDelay).toBe(55);
+        expect(settingsFrom({ tapDelay: 9999 }).tapDelay).toBe(400);
         expect(settingsFrom({ tapDelay: -999 }).tapDelay).toBe(-150);
         expect(settingsFrom({ tapDelay: 'soon' }).tapDelay).toBe(0);
     });
