@@ -735,6 +735,8 @@ The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the me
 
 `test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: an old `/#pitch` link going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
+`test/e2e/phrase-next.spec.ts` (`@phrase-next`) tests the Phrase line look-ahead on a Rhythm board: with another row after it, the band above the row holds the next row's first tile; on the last row, and on a one-row board, it is empty.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports
