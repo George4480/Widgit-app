@@ -1586,7 +1586,7 @@
         .seg-group.seg-wide { display: flex; flex-wrap: wrap; width: 100%; }
         .seg-group.seg-wide button { flex: 1 1 150px; white-space: normal; line-height: 1.25; }
         /* Conveyor-only settings collapse away in follow-the-sheet mode. */
-        details.sheet-active [data-hide-in-sheet] { display: none; }
+        #visual-settings-details [data-mode-off] { display: none !important; }
 
         /* ---- Musical round toggle ---- */
         .round-toggle-row { padding: 10px 0 4px; }
@@ -3449,7 +3449,7 @@
                 </div>
             </details>
 
-            <details class="settings-section drawer" id="drawer-main" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-main" data-modes="conveyor spotlight phraseLine nowNext vertical">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-match"/></svg><h4 class="settings-section-title">Main tile <span class="section-note">the word being sung now</span></h4></summary>
                 <div class="settings-grid">
                     <div class="setting-item">
@@ -3460,10 +3460,10 @@
                 </div>
             </details>
 
-            <details class="settings-section drawer" id="drawer-next" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-next" data-modes="conveyor phraseLine nowNext vertical">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><h4 class="settings-section-title">Next tiles <span class="section-note">the words coming up</span></h4></summary>
                 <div class="settings-grid">
-                    <div class="setting-item">
+                    <div class="setting-item" data-modes="conveyor vertical">
                         <label>How many to show ahead</label>
                         <div class="seg-group" data-style="nextCount" aria-label="Number of upcoming tiles to show">
                             <button type="button" data-value="0">0</button>
@@ -3486,10 +3486,10 @@
                 </div>
             </details>
 
-            <details class="settings-section drawer" id="drawer-previous" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-previous" data-modes="conveyor phraseLine vertical">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><h4 class="settings-section-title">Previous tiles <span class="section-note">the words already sung</span></h4></summary>
                 <div class="settings-grid">
-                    <div class="setting-item">
+                    <div class="setting-item" data-modes="conveyor vertical">
                         <label>How many to keep behind</label>
                         <div class="seg-group" data-style="prevCount" aria-label="Number of already-played tiles to show">
                             <button type="button" data-value="0">0</button>
@@ -3512,7 +3512,7 @@
                 </div>
             </details>
 
-            <details class="settings-section drawer" id="drawer-cues" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-cues" data-modes="conveyor spotlight phraseLine nowNext vertical">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bolt"/></svg><h4 class="settings-section-title">Extra cues <span class="section-note">small, independent — any or all at once</span></h4><span class="drawer-state">On</span></summary>
                 <label class="round-toggle" style="align-items:center;">
                     <input type="checkbox" id="style-duration-fill">
@@ -3520,7 +3520,8 @@
                         <span class="section-note" style="display:block; font-weight:400;">A wipe crosses the active tile over exactly its recorded window, so the video shows how long to hold it, not just which one.</span>
                     </span>
                 </label>
-                <label class="round-toggle" style="align-items:center; margin-top:8px;">
+                <!-- The other modes always ring the tile being sung, so this choice is the conveyor's alone. -->
+                <label class="round-toggle" style="align-items:center; margin-top:8px;" data-modes="conveyor">
                     <input type="checkbox" id="style-active-card">
                     <span><strong>Active card and ring</strong>
                         <span class="section-note" style="display:block; font-weight:400;">A card behind the current tile and a ring around it, so size isn't the only signal for which one is now.</span>
@@ -3534,7 +3535,7 @@
                 </label>
             </details>
 
-            <details class="settings-section drawer" id="drawer-round" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-round" data-modes="conveyor">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-loop"/></svg><h4 class="settings-section-title">Round</h4><span class="drawer-state">On</span></summary>
                 <p class="settings-note">The same melody at <strong>equal spacing</strong> that <strong>loops</strong> a marked phrase so the voices finish together — like “Row, Row, Row Your Boat”. A cycle that resolves in unison.</p>
                 <div class="round-toggle-row">
@@ -3584,7 +3585,7 @@
                 </div>
             </details>
 
-            <details class="settings-section drawer" id="drawer-canon" data-hide-in-sheet>
+            <details class="settings-section drawer" id="drawer-canon" data-modes="conveyor">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-canon"/></svg><h4 class="settings-section-title">Canon</h4><span class="drawer-state">On</span></summary>
                 <p class="settings-note">A <strong>different</strong> form: the same melody simply <strong>fired later</strong>. Each following voice comes in at a point <strong>you choose</strong>, sings the line <strong>once</strong>, and it ends. It does <strong>not</strong> loop.</p>
                 <div class="round-toggle-row">

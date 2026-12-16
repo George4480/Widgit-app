@@ -4,6 +4,25 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — every presentation mode offers the settings it uses
+
+**Intentional change, at the owner's request (2026-12-16).** Until now every mode but the Conveyor hid six of the nine
+groups of settings (Main tile, Next tiles, Previous tiles, Extra cues, Round, Canon), because those modes did not read
+them. Now they do, and each mode offers what it uses:
+
+| Mode | Main tile (size) | Next / Previous tiles (size, fade) | How many ahead / behind | Extra cues | Round, Canon |
+|---|---|---|---|---|---|
+| Conveyor | yes | yes | yes | all three | yes |
+| Spotlight | yes | no (one tile) | no | Duration fill, Beat pulse | no |
+| Phrase line | yes | yes (to come / already sung in the row) | no (the row is the row) | Duration fill, Beat pulse | no |
+| Now / Next | yes | Next only | no | Duration fill, Beat pulse | no |
+| Vertical | yes | yes | yes | Duration fill, Beat pulse | no |
+| Follow the sheet | no | no | no | no | no |
+
+The settings act as factors of each mode's own look, so at their defaults a mode looks exactly as before (the golden frames
+are unchanged). The other modes always ring the tile being sung, so "Active card and ring" stays a Conveyor choice; Round and
+Canon need the Conveyor's lanes. A control a mode does not use is not shown in it (`data-modes` in the markup).
+
 ## Unreleased — the audio is chosen on the video screen, not on the board
 
 **Intentional change, at the owner's request (2026-12-16).** For boards made from cards (Rhythm, Syllables, Pitch, Hand
