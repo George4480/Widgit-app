@@ -12,13 +12,13 @@ import type { Page } from '@playwright/test';
 // In the owner's order ("Rhythm, notation pitch seesong", read literally): the app is last. This list is the
 // expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
 const CARDS = [
-    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '/resource-creator-rhythm/', picture: '/src/hub/icons/rhythm.png' },
+    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '#rhythm', picture: '/src/hub/icons/rhythm.png' },
     { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
-    { name: 'Pitch', description: 'Solfege, letter names and singing', href: '/resource-creator-pitch/', picture: '/src/hub/icons/pitch.png' },
+    { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
     { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/resource-creator/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
 
-/** The cards that lead to a page of this site (Notation): the others open the app, Rhythm and Pitch into their board makers. */
+/** The cards that lead to a page of this site (Rhythm, Notation, Pitch); See Song's opens the app. */
 const AREA_CARDS = CARDS.filter((card) => card.href.startsWith('#'));
 
 const PHONE = { width: 390, height: 800 };
@@ -55,7 +55,7 @@ test.describe('the start menu @hub', () => {
             - list:
               - listitem:
                 - link "Rhythm":
-                  - /url: "/resource-creator-rhythm/"
+                  - /url: "#rhythm"
                   - text: Rhythm Say, clap and read rhythm patterns
               - listitem:
                 - link "Notation":
@@ -63,7 +63,7 @@ test.describe('the start menu @hub', () => {
                   - text: Notation Reading music on the staff
               - listitem:
                 - link "Pitch":
-                  - /url: "/resource-creator-pitch/"
+                  - /url: "#pitch"
                   - text: Pitch Solfege, letter names and singing
               - listitem:
                 - link "See Song":
@@ -176,19 +176,11 @@ test.describe('the start menu @hub', () => {
 
     test('a click on the picture, and on the line, takes each card to where it goes', async ({ page }) => {
         for (const part of ['.tile', '.desc'] as const) {
-            for (const area of ['Notation']) {
+            for (const area of ['Rhythm', 'Notation', 'Pitch']) {
                 await openMenu(page);
                 await page.getByRole('link', { name: area, exact: true }).locator(part).click();
                 await expect(page.getByRole('heading', { level: 1 })).toHaveText(area);
             }
-            await openMenu(page);
-            await page.getByRole('link', { name: 'Pitch', exact: true }).locator(part).click();
-            await page.waitForURL('**/resource-creator-pitch/');
-            await expect(page.locator('#define-symbols-view')).toBeVisible();
-            await openMenu(page);
-            await page.getByRole('link', { name: 'Rhythm', exact: true }).locator(part).click();
-            await page.waitForURL('**/resource-creator-rhythm/');
-            await expect(page.locator('#define-symbols-view')).toBeVisible();
             await openMenu(page);
             await page.getByRole('link', { name: 'See Song', exact: true }).locator(part).click();
             await page.waitForURL('**/resource-creator/');
@@ -220,7 +212,7 @@ test.describe('the start menu @hub', () => {
         await page.keyboard.press('Shift+Tab');
         expect(await focused(), 'Shift+Tab comes back to the last card, the app').toBe(CARDS[CARDS.length - 1].href);
         await page.keyboard.press('Shift+Tab');
-        expect(await focused(), 'and one more to the card before it (Pitch, which opens its board maker)').toBe(CARDS[CARDS.length - 2].href);
+        expect(await focused(), 'and one more to the card before it (Pitch, which has a page of this site)').toBe(CARDS[CARDS.length - 2].href);
         await page.keyboard.press('Shift+Tab');
         expect(await focused(), 'and one more to Notation, which has a page of this site').toBe('#notation');
         await page.keyboard.press('Enter');
@@ -319,8 +311,8 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
             expect(focus.style, 'the focus is drawn').toBe('solid');
             expect(focus.width, 'the focus outline is at least 3 px').toBeGreaterThanOrEqual(3);
             expect(contrastRatio(parseColour(focus.colour), ground), 'the focus ring against the page').toBeGreaterThanOrEqual(3);
-            // An area's page is read in the same look: its sentence, its note and its way back.
-            for (const [area, selectors] of [['notation', ['.lead', '.note', '.back']]] as const) {
+            // An area's page is read in the same look: its sentence, its two cards and its way back.
+            for (const [area, selectors] of [['rhythm', ['.lead', '.word', '.desc', '.back']], ['notation', ['.lead', '.word', '.desc', '.back']], ['pitch', ['.lead', '.word', '.desc', '.back']]] as const) {
                 await page.evaluate((a) => { location.hash = `#${a}`; }, area);
                 await expect(page.locator(`#view-${area}`)).toBeVisible();
                 for (const selector of selectors) {
@@ -398,7 +390,14 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
     });
 });
 
-test.describe('the two areas\' pages @hub', () => {
+/** What each area's page offers: Resources (ready-made activities) and Create (the area's board maker). Notation's are still being made. */
+const AREA_PAGES: Record<string, { resources: string; create: string } | null> = {
+    Rhythm: { resources: '/resources/#rhythm', create: '/resource-creator-rhythm/' },
+    Notation: null,
+    Pitch: { resources: '/resources/#pitch', create: '/resource-creator-pitch/' },
+};
+
+test.describe('the areas\' pages @hub', () => {
     test.use({ viewport: COMPUTER });
 
     for (const { name, href, description } of AREA_CARDS) {
@@ -412,7 +411,17 @@ test.describe('the two areas\' pages @hub', () => {
             await expect(page).toHaveTitle(`${name} — See Song`);
             expect(await page.evaluate(() => document.activeElement?.tagName + ':' + document.activeElement?.textContent), 'focus').toBe(`H1:${name}`);
             await expect(page.locator('.view:not([hidden]) .lead')).toHaveText(`${description}.`);
-            await expect(page.locator('.view:not([hidden]) .note')).toHaveText('The first sets are being made.');
+            const view = page.locator('.view:not([hidden])');
+            const offers = AREA_PAGES[name];
+            if (offers) {
+                await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAttribute('href', offers.resources);
+                await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAccessibleDescription('Ready-made listening activities, in levels');
+                await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute('href', offers.create);
+                await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAccessibleDescription('Make a board of your own and turn it into a video');
+            } else {
+                await expect(view.locator('.door.soon')).toHaveCount(2);
+                await expect(view.locator('.door.soon .desc')).toHaveText(['Coming next', 'Coming next']);
+            }
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
             await back.click();
@@ -451,7 +460,7 @@ test.describe('the two areas\' pages @hub', () => {
         // With every script request refused, only the page's own inline script and its CSS decide what is shown.
         await page.route('**/*', (route) => route.request().resourceType() === 'script' ? route.abort() : route.fallback());
         // The names may be written in any case and with escapes, as the views script reads them (viewFor).
-        for (const [hash, area] of [['#notation', 'notation'], ['#NOTATION', 'notation']] as const) {
+        for (const [hash, area] of [['#rhythm', 'rhythm'], ['#notation', 'notation'], ['#NOTATION', 'notation'], ['#Pitch', 'pitch']] as const) {
             await page.goto('about:blank');
             await openMenu(page, hash);
             await expect(page.locator(`#view-${area}`), hash).toBeVisible();
@@ -462,13 +471,13 @@ test.describe('the two areas\' pages @hub', () => {
             await page.goto('about:blank');
             await openMenu(page, hash);
             await expect(page.locator('#view-menu').getByRole('link')).toHaveCount(4);
-            for (const area of ['notation']) await expect(page.locator(`#view-${area}`)).toBeHidden();
+            for (const area of ['rhythm', 'notation', 'pitch']) await expect(page.locator(`#view-${area}`)).toBeHidden();
         }
     });
 
     test('only one view is in the accessibility tree at a time', async ({ page }) => {
-        // The links on each: the way back.
-        for (const [area, links] of [['notation', 1]] as const) {
+        // The links on each: Resources, Create and the way back (Notation: only the way back, its two cards are still being made).
+        for (const [area, links] of [['rhythm', 3], ['notation', 1], ['pitch', 3]] as const) {
             await page.goto('about:blank');
             await openMenu(page, `#${area}`);
             await expect(page.getByRole('heading'), area).toHaveCount(1);

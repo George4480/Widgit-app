@@ -1,11 +1,11 @@
 {
- "commit": "8f109423ba8a94088f49096811b3e1b8789af1c8",
+ "commit": "75e02f32003e0c85a64a5447bc7cf39d20f5fb64",
  "counts": {
   "files": 668,
   "byClass": {
    "config": {
     "files": 12,
-    "bytes": 105240
+    "bytes": 105428
    },
    "ci": {
     "files": 1,
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 395770
+    "bytes": 397506
    },
    "benchmark": {
     "files": 4,
@@ -29,23 +29,23 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 698544
+    "bytes": 704717
    },
    "tooling": {
     "files": 21,
-    "bytes": 108787
+    "bytes": 108817
    },
    "source": {
     "files": 50,
-    "bytes": 405699
+    "bytes": 405550
    },
    "source-asset": {
     "files": 49,
-    "bytes": 3751480
+    "bytes": 3752080
    },
    "test": {
     "files": 377,
-    "bytes": 12293883
+    "bytes": 12295974
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 106241
+   "bytes": 107977
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -389,7 +389,7 @@
   },
   "index.html": {
    "class": "entry",
-   "bytes": 6373,
+   "bytes": 12546,
    "imports": [
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
@@ -800,7 +800,7 @@
   },
   "scripts/lib/root-load-check.mjs": {
    "class": "tooling",
-   "bytes": 2550,
+   "bytes": 2580,
    "lines": 47,
    "imports": [],
    "exports": [
@@ -1068,7 +1068,7 @@
   },
   "src/hub/hub.css": {
    "class": "source-asset",
-   "bytes": 5909,
+   "bytes": 6509,
    "importedBy": [
     "index.html"
    ]
@@ -1091,7 +1091,7 @@
   },
   "src/hub/views.ts": {
    "class": "source",
-   "bytes": 2559,
+   "bytes": 2410,
    "lines": 48,
    "imports": [
     "pkg:@vercel/analytics"
@@ -2401,7 +2401,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 79309
+   "bytes": 80375
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -4086,8 +4086,8 @@
   },
   "test/e2e/hub.spec.ts": {
    "class": "test",
-   "bytes": 35034,
-   "lines": 555,
+   "bytes": 35939,
+   "lines": 564,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/support/colour.ts",
@@ -4250,8 +4250,8 @@
   },
   "test/e2e/pitch-make.spec.ts": {
    "class": "test",
-   "bytes": 9665,
-   "lines": 153,
+   "bytes": 9848,
+   "lines": 155,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/teach/resource-sets.ts",
@@ -4305,8 +4305,8 @@
   },
   "test/e2e/rhythm-make.spec.ts": {
    "class": "test",
-   "bytes": 21280,
-   "lines": 348,
+   "bytes": 21173,
+   "lines": 346,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "pkg:jszip (lazy)",
@@ -4322,7 +4322,7 @@
   },
   "test/e2e/site-root.spec.ts": {
    "class": "test",
-   "bytes": 6698,
+   "bytes": 6709,
    "lines": 105,
    "imports": [
     "test/e2e/support/app.ts",
@@ -5378,8 +5378,8 @@
   },
   "test/unit/hub-views.test.ts": {
    "class": "test",
-   "bytes": 1217,
-   "lines": 28,
+   "bytes": 1250,
+   "lines": 29,
    "imports": [
     "pkg:vitest",
     "src/hub/views.ts"
@@ -5585,8 +5585,8 @@
   },
   "vite.config.ts": {
    "class": "config",
-   "bytes": 3332,
-   "lines": 71,
+   "bytes": 3520,
+   "lines": 73,
    "imports": [
     "pkg:vite"
    ],

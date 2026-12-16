@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Resources and Create behind each area; ready-made listening activities
+
+**Intentional change, at the owner's request (2026-12-16).** On the start menu, **Rhythm** and **Pitch** now open a page
+of their own (`/#rhythm`, `/#pitch`) with two cards: **Resources** and **Create**. Create is the board maker it opened
+before (`/resource-creator-rhythm/`, `/resource-creator-pitch/`). **Notation** shows the same two cards, marked "Coming
+next". **See Song** still opens the app directly. An old `/#rhythm` or `/#pitch` link now shows the area's page
+instead of going straight to the board maker (one more click to Create).
+
+Resources (`/resources/#rhythm`, `/resources/#pitch`) are ready-made listening activities, in levels from easy to hard,
+eight rounds a level:
+- **Aural perception:** the first card is shown and heard at the same time; the second is heard with no card, and the
+  pupil picks it. The quicker the right card, the higher the score (100 within a second, down to 20); a wrong card
+  scores nothing and shows the right one.
+- **Melodic dictation** (Pitch: 3 to 5 notes) and **rhythmic dictation** (Rhythm: four beats after a four-beat count-in):
+  the first card is shown, and the pupil builds the rest, with Undo; each card in its right place scores by the time
+  taken.
+
+Pitch uses the bells or the hand signs; Rhythm the fruit characters or the syllables (one-beat cards only). Six of eight
+right suggests the next level. The best score of each level is kept on the device only. Tests:
+`test/unit/exercises.test.ts`, `test/e2e/resources.spec.ts` (new); `test/e2e/hub.spec.ts`, `site-root.spec.ts`,
+`rhythm-make.spec.ts`, `pitch-make.spec.ts` and `test/unit/hub-views.test.ts` follow the new area pages.
+
 ## Unreleased — the audio is chosen on the video screen, not on the board
 
 **Intentional change, at the owner's request (2026-12-16).** For boards made from cards (Rhythm, Syllables, Pitch, Hand

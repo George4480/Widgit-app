@@ -13,7 +13,7 @@ test.describe('the site root and the app @routes', () => {
     test('/ opens the start menu: four choices, in the owner\'s order, and the app is not loaded @smoke', async ({ page }) => {
         await page.goto('/');
         await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
-        const names = await page.locator('a.door').evaluateAll((links) => links.map((a) => document.getElementById(a.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()));
+        const names = await page.locator('#view-menu a.door').evaluateAll((links) => links.map((a) => document.getElementById(a.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()));
         expect(names).toEqual(FOUR);
         expect(new URL(page.url()).pathname).toBe('/');
         await expect(page.locator('#upload-view')).toHaveCount(0);
