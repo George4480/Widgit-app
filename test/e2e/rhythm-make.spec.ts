@@ -8,7 +8,7 @@
 
 import type { Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
-import { RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
+import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { captureDownload, hook, undoInfo } from './support/app';
 import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
 import { expect, test } from './support/test';
@@ -87,7 +87,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
 
     test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
         await startMaking(page);
-        const names = await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
+        const names = await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
         expect(names).toEqual(RHYTHM_RESOURCES.cards.map((c) => c.id));
         for (const b of await tray(page).getByRole('button').all()) {
             const box = (await b.boundingBox())!;
@@ -273,5 +273,24 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         for (const c of RHYTHM_RESOURCES.cards) await expect(card(page, c.name)).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test('the syllable cards are a screen of their own, reached by a link from this one; a board never has both kinds, and ta-a is held for two beats', async ({ page }) => {
+        await startMaking(page);
+        await expect(tray(page).locator('[data-card="ta"]')).toHaveCount(0);
+        await page.locator('#make-other').click();
+        await page.waitForURL('**/resource-creator-syllables/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(tray(page)).toBeVisible();
+        expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(SYLLABLE_RESOURCES.cards.map((c) => c.id));
+        await expect(tray(page).locator('[data-card="beet"]')).toHaveCount(0);
+        await page.locator('#make-tempo').fill('60');
+        for (const id of ['ta', 'ta-a', 'ta-ka-di-mi']) await tray(page).locator(`[data-card="${id}"]`).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        // 60 beats a minute, a four-beat count-in: ta one beat, ta-a two, ta ka di mi one
+        const timings = await hook(page, 'getTimings');
+        expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 7], [7, 8]]);
     });
 });

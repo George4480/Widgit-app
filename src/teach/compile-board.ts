@@ -19,7 +19,7 @@ import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
-import { CARD_BEATS, CARD_NOTES } from './resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from './resource-sets';
 
 export interface BoardTile {
     readonly x: number; readonly y: number; readonly width: number; readonly height: number;
@@ -87,7 +87,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     input.pages.forEach((page, p) => {
         for (const t of readingOrder(page.tiles)) {
             const { card, beats } = page.tiles[t];
-            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats: pitch ? (beats ?? 1) : 1 });
+            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats: pitch ? (beats ?? 1) : (CARD_LENGTH[card] ?? 1) });
             else skipped++;
         }
     });
@@ -107,7 +107,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         } else {
             const def: RhythmDefinition = parseRhythm({
                 version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
-                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: 1, onsets: CARD_BEATS[o.card] })),
+                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: o.beats, onsets: CARD_BEATS[o.card] })),
             });
             sched = schedule(def);
             seconds = tracksSeconds(sched);

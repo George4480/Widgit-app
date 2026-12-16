@@ -84,7 +84,7 @@ test.describe('production build @build', () => {
         }
         for (const page of ['resource-creator/index.html', 'index.html']) expect(fs.readFileSync(path.join(outDir, page), 'utf8'), `${page} does not preload it`).not.toMatch(/(?:modulepreload|<script)[^>]*make-board/);
         const cards = assets.filter((f) => /\.jpe?g$/.test(f)).map((f) => path.basename(f).replace(/-[\w-]{8}\.jpe?g$/, ''));
-        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'do', 'do-high', 'fa', 'la', 'mi', 'pineapple', 're', 'shh', 'sol', 'ti']);
+        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'do', 'do-high', 'fa', 'hand-do', 'hand-do-high', 'hand-fa', 'hand-mi', 'hand-re', 'hand-sol', 'hand-ti', 'la', 'mi', 'pineapple', 're', 'shh', 'sol', 'ta', 'ta-a', 'ta-a-a-a', 'ta-di', 'ta-di-mi', 'ta-ka-di', 'ta-ka-di-mi', 'ta-mi', 'ti']);
     });
 
     test('contains no test hook and no src/testing module', () => {

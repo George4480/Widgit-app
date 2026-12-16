@@ -153,6 +153,9 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     // A Pitch board sounds as bells, so there is no percussion to choose; it asks how long a note is held instead.
     if (instrumentField) instrumentField.hidden = pitch;
     if (beatsField) beatsField.hidden = !pitch;
+    // The other cards of the area are another screen, not a group on this one: a link, and a board never mixes the two.
+    const other = byId<HTMLAnchorElement>('make-other');
+    if (other && set.other) { other.href = `/resource-creator-${set.other.id}/`; other.textContent = `Switch to ${set.other.name}`; other.hidden = false; }
     tempo.min = String(RHYTHM_LIMITS.tempo.min);
     tempo.max = String(RHYTHM_LIMITS.tempo.max);
     tempo.value = '80';
@@ -175,7 +178,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
         const openDoor = door.openDoor();
         let made;
         try {
-            made = compileBoard({ title: set.boardTitle, area: set.id, pages, tempo: Number(tempo.value), instrument: instrument.value });
+            made = compileBoard({ title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', pages, tempo: Number(tempo.value), instrument: instrument.value });
         } catch (e) {
             door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
             if (!(e instanceof BoardError)) console.error(e);

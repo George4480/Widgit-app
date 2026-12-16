@@ -1740,14 +1740,17 @@
         .tray-card:hover { background: var(--pt-lav-h); }
         .tray-card:active { box-shadow: var(--pt-press); transform: translate(2px, 2px); }
         .tray-card img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
-        .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 20px; box-sizing: border-box; min-width: 0;
+        .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 16px; box-sizing: border-box; min-width: 0;
             padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
-        .make-field input[type=range] { width: clamp(120px, 20vw, 220px); }
+        .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
+        .make-other { color: var(--text-muted); font-weight: 700; text-decoration: underline; margin-left: auto; align-self: center; }
+        .make-other[hidden] { display: none; }
+        .make-other + #btn-make-video { margin-left: 0; }
         #btn-make-video { margin-left: auto; min-height: 44px; }
 
         /* ---- Define stage: always-visible grid sensitivity bar ---- */
@@ -3057,6 +3060,7 @@
                     <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
                     <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
+                    <a id="make-other" class="make-other" href="#" hidden></a>
                     <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
                 </div>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>

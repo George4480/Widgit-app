@@ -9,7 +9,7 @@ import { loadProject, migrate, type ProjectModel } from '../../src/project';
 import { FRUIT_CARDS } from '../../src/teach/cards';
 import { BoardError, compileBoard, readingOrder, type BoardPage } from '../../src/teach/compile-board';
 import { INSTRUMENTS } from '../../src/teach/instruments';
-import { CARD_BEATS, RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
+import { CARD_BEATS, CARD_LENGTH, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/jpeg;base64,/9j/4AAQ';
 const T = (x: number, y: number, card?: string) => ({ x, y, width: 150, height: 150, picture: `${PIC}${card ?? 'own'}`, ...(card ? { card } : {}) });
@@ -18,11 +18,20 @@ const board = (pages: BoardPage[], over: Partial<Parameters<typeof compileBoard>
 
 describe('what a card means in time', () => {
     it('the table agrees with the card set: each card is one beat of the shape it is keyed by', () => {
-        for (const card of RHYTHM_RESOURCES.cards) {
+        for (const card of Object.values(FRUIT_CARDS.cards)) {
             const key = shapeOf({ beats: 1, onsets: CARD_BEATS[card.id] });
             expect(FRUIT_CARDS.cards[key]?.id, card.id).toBe(card.id);
         }
-        expect(Object.keys(CARD_BEATS).sort()).toEqual(RHYTHM_RESOURCES.cards.map((c) => c.id).sort());
+        expect(Object.keys(CARD_BEATS).sort()).toEqual([...RHYTHM_RESOURCES.cards, ...SYLLABLE_RESOURCES.cards].map((c) => c.id).sort());
+    });
+    it('a syllable card says where its sounds fall: the same shape as its fruit twin where there is one, and a held note for ta-a and ta-a-a-a', () => {
+        expect(CARD_BEATS.ta).toEqual(CARD_BEATS.beet);
+        expect(CARD_BEATS['ta-di']).toEqual(CARD_BEATS.cherry);
+        expect(CARD_BEATS['ta-ka-di-mi']).toEqual(CARD_BEATS.avocado);
+        expect(CARD_BEATS['ta-ka-di']).toEqual([[0, 1], [1, 4], [1, 2]]);
+        expect(CARD_BEATS['ta-di-mi']).toEqual([[0, 1], [1, 2], [3, 4]]);
+        expect(CARD_BEATS['ta-mi']).toEqual([[0, 1], [3, 4]]);
+        expect([CARD_LENGTH['ta-a'], CARD_LENGTH['ta-a-a-a'], CARD_LENGTH.ta]).toEqual([2, 4, undefined]);
     });
 });
 
@@ -111,5 +120,20 @@ describe('compileBoard', () => {
         expect(() => board([p], { tempo: 500 })).toThrow(BoardError);
         expect(() => board([p], { instrument: 'kazoo' })).toThrow(/no instrument/);
         expect(() => board([p], { instrument: '__proto__' })).toThrow(BoardError);
+    });
+});
+
+describe('compileBoard with the syllable cards', () => {
+    it('ta-a lasts two beats and ta-a-a-a four, the others one, each ending where the next begins', () => {
+        const made = board([page(T(0, 0, 'ta'), T(200, 0, 'ta-a'), T(400, 0, 'ta-a-a-a'), T(600, 0, 'ta-ka-di'))]);
+        expect(made.timed).toBe(4);
+        expect(made.project.timings?.map((t) => [t.st, t.et])).toEqual([[4, 5], [5, 7], [7, 11], [11, 12]]);
+    });
+    it('the sounds of a syllable card fall where it says (ta-mi: on the beat and on its last quarter)', () => {
+        const mi = board([page(T(0, 0, 'ta-mi'))], { tempo: 60 }), ta = board([page(T(0, 0, 'ta'))], { tempo: 60 });
+        const e = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset); const at = (s: number) => { let m = 0; for (let o = WAV_HEADER_BYTES + Math.floor(s * SAMPLE_RATE) * 2; o < WAV_HEADER_BYTES + Math.floor((s + 0.04) * SAMPLE_RATE) * 2; o += 2) m = Math.max(m, Math.abs(v.getInt16(o, true))); return m; }; return at; };
+        // a second a beat after the four-beat count-in: ta-mi has a sound at 4 s and at 4.75 s, ta only at 4 s
+        expect(e(mi.full)(4.75)).toBeGreaterThan(e(mi.backing)(4.75) * 2);
+        expect(e(ta.full)(4.75)).toBeLessThanOrEqual(e(ta.backing)(4.75) * 1.2 + 50);
     });
 });

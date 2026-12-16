@@ -5,7 +5,7 @@
 
 import type { Page } from '@playwright/test';
 import { hook } from './support/app';
-import { PITCH_RESOURCES } from '../../src/teach/resource-sets';
+import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 import { expect, test } from './support/test';
 
 const PITCH = '/resource-creator-pitch/';
@@ -31,12 +31,34 @@ test.describe('make your own Pitch board @pitch-make', () => {
 
     test('opens on Define with the eight bell cards from do to the high do, and asks how long a card is held instead of which instrument', async ({ page }) => {
         await startMaking(page);
-        const names = await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
+        const names = await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
         expect(names).toEqual(PITCH_RESOURCES.cards.map((c) => c.id));
         expect(names).toHaveLength(8);
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-instrument-field')).toBeHidden();
         await expect(page.locator('#progress-stepper')).toBeHidden();
+    });
+
+    test('the hand signs are a screen of their own, reached by a link; a board never has bells and hand signs together; same notes, held for the length chosen', async ({ page }) => {
+        await startMaking(page);
+        await expect(tray(page).locator('[data-card="hand-do"]')).toHaveCount(0);
+        await page.locator('#make-other').click();
+        await page.waitForURL('**/resource-creator-handsigns/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(tray(page)).toBeVisible();
+        expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(HAND_RESOURCES.cards.map((c) => c.id));
+        await expect(tray(page).locator('[data-card="do"]')).toHaveCount(0);
+        await expect(page.locator('#make-beats-field')).toBeVisible();
+        await page.locator('#make-tempo').fill('60');
+        await page.locator('#make-beats').selectOption('2');
+        await tray(page).locator('[data-card="hand-do"]').click();
+        await page.locator('#make-beats').selectOption('3');
+        await tray(page).locator('[data-card="hand-mi"]').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const timings = await hook(page, 'getTimings');
+        expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 6], [6, 9]]);
     });
 
     test('each card placed is held for the length chosen, which shows on the tile; the video times them from the tempo', async ({ page }) => {
