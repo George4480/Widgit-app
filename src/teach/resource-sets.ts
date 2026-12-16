@@ -21,7 +21,7 @@ export interface ResourceSet {
     readonly cards: readonly Card[];
     /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
     readonly bare?: true;
-    /** What the box that shows the word is called, where `bare` (the stave cards show a letter, not a word). */
+    /** What the box that shows the word is called, where `bare` (the stave cards show a pitch, not a word). */
     readonly bareLabel?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
     readonly badge?: 'top-left' | 'top-right';
@@ -101,7 +101,7 @@ export const HAND_RESOURCES: ResourceSet = {
 
 /**
  * The notes on the stave, from middle C (on a ledger line) up to the C above: drawn by the app (src/notation/stave.ts).
- * A note on the stave is a fixed pitch, so it is named by its letter; its id keeps its name in C major (staff-do is
+ * A note on the stave is a fixed pitch, so it is named by its pitch (C, D, E …); its id keeps its name in C major (staff-do is
  * middle C), as the bells' ids do, so it sounds as its bell does in C.
  */
 const STAFF_CARDS: readonly Card[] = [
@@ -117,9 +117,9 @@ const STAFF_CARDS: readonly Card[] = [
 
 /**
  * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
- * left of the card and the letter at the bottom, so the length is said in its top-right corner, above the stave. The
+ * left of the card and the pitch at the bottom, so the length is said in its top-right corner, above the stave. The
  * notes are black (in movable do a note on the stave is do only in C, so it has no bell's colour of its own); without
- * its letter a card shows the note alone.
+ * its pitch a card shows the note alone.
  * No "Switch to" link: the bells already pair with the hand signs, and a pair links both ways.
  */
 export const NOTATION_RESOURCES: ResourceSet = {
@@ -128,7 +128,7 @@ export const NOTATION_RESOURCES: ResourceSet = {
     boardTitle: 'My Notation board',
     timing: 'held',
     bare: true,
-    bareLabel: 'Show the letter',
+    bareLabel: 'Show the pitch',
     badge: 'top-right',
     cards: STAFF_CARDS,
 };

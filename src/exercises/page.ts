@@ -10,7 +10,7 @@
 // The rules are src/exercises/model.ts, the sounds src/exercises/sound.ts, the pictures src/exercises/pictures.ts.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
-import { LETTER_NAME, type StaveNote } from '../notation/stave';
+import { PITCH_NAME, type StaveNote } from '../notation/stave';
 import { RESOURCE_SETS } from '../teach/resource-sets';
 import {
     ACTIVITIES, TAPPING, activityOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
@@ -24,15 +24,15 @@ import { pictureOf, picturesReady } from './pictures';
 import { hashOf, routeOf, type Route } from './route';
 
 const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
-/** A letter card's name (C … High C): letter cards are drawn, so no set lists them. */
-const letterOf = (look: Look, id: string) => (look === 'letters' && Object.hasOwn(LETTER_NAME, id) ? LETTER_NAME[id as StaveNote] : undefined);
-const nameOf = (look: Look, id: string) => letterOf(look, id) ?? CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
-const saysOf = (look: Look, id: string) => letterOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
+/** A pitch card's name (C … High C): pitch cards are drawn, so no set lists them. */
+const pitchOf = (look: Look, id: string) => (look === 'pitches' && Object.hasOwn(PITCH_NAME, id) ? PITCH_NAME[id as StaveNote] : undefined);
+const nameOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
+const saysOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
 
 const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
-const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', letters: 'Letters', beat: 'Beat' };
-/** What one card of a look is called in a question ("Which letter is it?"). */
-const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', letters: 'letter' };
+const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', pitches: 'Pitches', beat: 'Beat' };
+/** What one card of a look is called in a question ("Which pitch is it?"). */
+const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', pitches: 'pitch' };
 const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
 
 // What is kept on this device: the teaching settings, each activity's last look, and the best score of each level.
@@ -667,7 +667,7 @@ function buildSettings(): HTMLDialogElement {
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
         group('What is seen',
             check('light', 'Light each card as it sounds'),
-            check('words', 'Show the words on the hand signs and the letters under the stave notes'),
+            check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
             check('staveColour', 'Colour the stave notes like the bells, with do on C')),
         group('What is heard',
             check('hearAgain', 'Offer "Hear it again" before answering'),
@@ -766,7 +766,7 @@ if (import.meta.env.MODE === 'test') {
             } : null),
             settings: () => settings,
             staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
-            letterCard: (note: string) => pictureOf('letters', note, { colour: false, words: true }),
+            pitchCard: (note: string) => pictureOf('pitches', note, { colour: false, words: true }),
             ready: () => picturesReady(),
             /** Tap a take at these times (in beats from the first beat to tap) and judge it at once. */
             tap: (taps: Tap[]) => { currentTake?.inject(taps); },

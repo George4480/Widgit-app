@@ -10,7 +10,7 @@ export interface Settings {
     // What is seen.
     /** Light each card as it sounds. */
     readonly light: boolean;
-    /** Show the word on the cards that can be shown without one: the hand signs' words and the stave notes' letters. */
+    /** Show the word on the cards that can be shown without one: the hand signs' words and the stave notes' pitches. */
     readonly words: boolean;
     /**
      * Colour the notes on the stave as the bells are coloured with do on C (C red, D orange …). Off unless chosen: in
@@ -63,7 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const SETTINGS_KEY = 'seesong.exercise.settings';
 
-// The stave colour was kept as "colour" (on unless turned off) before the notes were named by their letters; it is
+// The stave colour was kept as "colour" (on unless turned off) before the notes were named by their pitches; it is
 // read under its new name only, so everyone starts with the notes black.
 const SWITCHES = ['light', 'words', 'staveColour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
 

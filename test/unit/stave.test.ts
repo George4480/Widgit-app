@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLEF_PATH, INK, LAYOUT, LETTER, LETTER_NAME, LETTER_PLATE, PANEL, PLATE, STAFF_STEP, STAVE_NOTES, contrast, ledgersOf, noteY, strokeOutline } from '../../src/notation/stave';
+import { CLEF_PATH, INK, LAYOUT, PANEL, PITCH, PITCH_NAME, PITCH_PLATE, PLATE, STAFF_STEP, STAVE_NOTES, contrast, ledgersOf, noteY, strokeOutline } from '../../src/notation/stave';
 import { CARD_NOTES, NOTATION_RESOURCES, RESOURCE_SETS, resourceSetFor } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
@@ -38,16 +38,16 @@ describe('the stave cards', () => {
         expect(noteY('do') + LAYOUT.note.ry * S).toBeLessThan(LAYOUT.word.y - LAYOUT.word.size * 0.75);
     });
 
-    it('name each note by its letter (a note on the stave is a fixed pitch), written in ink', () => {
-        expect(STAVE_NOTES.map((n) => LETTER[n]).join('')).toBe('CDEFGABC');
+    it('name each note by its pitch (a note on the stave is a fixed pitch), written in ink', () => {
+        expect(STAVE_NOTES.map((n) => PITCH[n]).join('')).toBe('CDEFGABC');
         // Both Cs are "C" on their cards; their names tell them apart (for a screen reader, and in "Not yet: it is High C").
-        expect(LETTER_NAME.do).toBe('C');
-        expect(LETTER_NAME['do-high']).toBe('High C');
-        expect(new Set(Object.values(LETTER_NAME)).size).toBe(STAVE_NOTES.length);
+        expect(PITCH_NAME.do).toBe('C');
+        expect(PITCH_NAME['do-high']).toBe('High C');
+        expect(new Set(Object.values(PITCH_NAME)).size).toBe(STAVE_NOTES.length);
         expect(contrast('#000000', '#ffffff')).toBeCloseTo(21);
         expect(contrast(INK, PANEL)).toBeGreaterThan(15);
-        // A letter card is told from a stave card by its plate.
-        expect(LETTER_PLATE).not.toBe(PLATE);
+        // A pitch card is told from a stave card by its plate.
+        expect(PITCH_PLATE).not.toBe(PLATE);
     });
 
     it('draw the clef as one closed outline of finite points', () => {
@@ -66,10 +66,10 @@ describe('the stave cards', () => {
         expect(RESOURCE_SETS).toContain(NOTATION_RESOURCES);
         expect(NOTATION_RESOURCES.timing).toBe('held');
         expect(NOTATION_RESOURCES.badge).toBe('top-right');
-        expect(NOTATION_RESOURCES.bareLabel).toBe('Show the letter');
+        expect(NOTATION_RESOURCES.bareLabel).toBe('Show the pitch');
         expect(NOTATION_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `staff-${n}`));
-        // Named by their letters, never by solfa: in movable do a note on the stave is do only in C.
-        expect(NOTATION_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => LETTER_NAME[n]));
+        // Named by their pitches, never by solfa: in movable do a note on the stave is do only in C.
+        expect(NOTATION_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => PITCH_NAME[n]));
         for (const card of NOTATION_RESOURCES.cards) expect(`${card.name} ${card.says}`, card.id).not.toMatch(/\b(do|re|mi|fa|sol|la|ti)\b/i);
         for (const { id } of NOTATION_RESOURCES.cards) {
             const note = id.replace(/^staff-/, '');

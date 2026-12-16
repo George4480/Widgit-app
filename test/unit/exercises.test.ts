@@ -31,8 +31,8 @@ describe('the activities and their levels', () => {
     it('every card in every level has a picture in its look and a sound; the long notes are syllables, the rest a character', () => {
         for (const { look, level, label, kind } of ALL)
             for (const id of level.cards) {
-                // A letter card is drawn as it is needed (src/notation/stave.ts), never a file: its note must be one it can draw.
-                const drawn = look === 'letters';
+                // A pitch card is drawn as it is needed (src/notation/stave.ts), never a file: its note must be one it can draw.
+                const drawn = look === 'pitches';
                 if (drawn) expect(STAVE_NOTES as readonly string[], `${label}: ${id}`).toContain(id);
                 else expect(CARD_FILES[pictureId(look, id)], `${label}: ${pictureId(look, id)}`).toBeTruthy();
                 if (kind === 'reading') expect(CARD_FILES[pictureId('stave', id)], `${label}: the stave card of ${id}`).toBeTruthy();
@@ -71,21 +71,21 @@ describe('the activities and their levels', () => {
                 }
     });
 
-    it('Pitch and Notation share the notes\' steps, Notation saying them in letters; a picture is found by look', () => {
+    it('Pitch and Notation share the notes\' steps, Notation naming them by pitch; a picture is found by look', () => {
         expect(levelsOf('pitch', 'perception', 'bells')).toBe(levelsOf('pitch', 'perception', 'hands'));
         const steps = (levels: readonly Level[]) => levels.map((l) => ({ ...l, about: '' }));
         for (const kind of ['perception', 'dictation'] as const) expect(steps(levelsOf('notation', kind, 'stave')), kind).toEqual(steps(levelsOf('pitch', kind, 'bells')));
         // Notation never names a note by its solfa: a note on the stave is a fixed pitch, and do moves with the key.
-        expect(ACTIVITIES.notation.find((a) => a.kind === 'reading')).toMatchObject({ looks: ['letters'], about: 'A note on the stave: which letter is it?' });
+        expect(ACTIVITIES.notation.find((a) => a.kind === 'reading')).toMatchObject({ looks: ['pitches'], about: 'A note on the stave: which pitch is it?' });
         for (const a of ACTIVITIES.notation) {
-            expect(a.about, a.kind).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|bell|bells)\b/i);
-            for (const look of a.looks) for (const level of levelsOf('notation', a.kind, look)) expect(level.about, `${a.kind} ${level.name}`).not.toMatch(/\b(do|re|mi|fa|sol|la|ti)\b/i);
+            expect(a.about, a.kind).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|bell|bells|letter|letters)\b/i);
+            for (const look of a.looks) for (const level of levelsOf('notation', a.kind, look)) expect(level.about, `${a.kind} ${level.name}`).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|letter|letters)\b/i);
         }
-        expect(levelsOf('notation', 'reading', 'letters')[0].about).toBe('C (below the stave), G (the second line) or high C (the third space)');
+        expect(levelsOf('notation', 'reading', 'pitches')[0].about).toBe('C (below the stave), G (the second line) or high C (the third space)');
         expect(levelsOf('notation', 'reading', 'bells')).toEqual([]);
         expect(pictureId('hands', 'do-high')).toBe('hand-do-high');
         expect(pictureId('stave', 'sol')).toBe('staff-sol');
-        expect(pictureId('letters', 'sol')).toBe('letter-sol');
+        expect(pictureId('pitches', 'sol')).toBe('pitch-sol');
         expect(pictureId('bells', 'sol')).toBe('sol');
         expect(pictureId('syllables', 'ta-di')).toBe('ta-di');
     });
@@ -312,9 +312,9 @@ describe('addresses', async () => {
         expect(routeOf('#pitch/perception/hands/2x')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
         expect(routeOf('#pitch/perception/stave/1')).toEqual({ area: 'pitch', kind: 'perception' });
         expect(routeOf('#pitch/reading/bells/1')).toEqual({ area: 'pitch' });
-        // Read the note was once answered with the bells: a kept link to it opens its levels, now in letters.
+        // Read the note was once answered with the bells: a kept link to it opens its levels, now answered by pitch.
         expect(routeOf('#notation/reading/bells/2')).toEqual({ area: 'notation', kind: 'reading' });
-        expect(routeOf('#notation/reading/letters/2')).toEqual({ area: 'notation', kind: 'reading', look: 'letters', level: 2 });
+        expect(routeOf('#notation/reading/pitches/2')).toEqual({ area: 'notation', kind: 'reading', look: 'pitches', level: 2 });
         expect(routeOf('#rhythm/dictation/syllables/3')).toEqual({ area: 'rhythm', kind: 'dictation', look: 'syllables', level: 3 });
         expect(routeOf('#rhythm/pulse/beat/4')).toEqual({ area: 'rhythm', kind: 'pulse', look: 'beat', level: 4 });
         expect(routeOf('#rhythm/tap/syllables/4')).toEqual({ area: 'rhythm', kind: 'tap', look: 'syllables', level: 4 });

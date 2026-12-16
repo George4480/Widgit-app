@@ -163,22 +163,22 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.right')).toHaveCount(3);
     });
 
-    test('read the note: the note appears on the stave when asked, with no letter, and the clock starts then; the answer is its letter', async ({ page }) => {
-        await enter(page, 'notation', 'reading', 'letters', 4);
+    test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch', async ({ page }) => {
+        await enter(page, 'notation', 'reading', 'pitches', 4);
         await expect(page.locator('button.play')).toHaveText('Show me');
         await expect(page.locator('.slot.given img')).toHaveCount(0);
         await page.locator('button.play').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         const r = (await round(page))!;
         expect(r.clock).toBe(true);
-        const noLetter = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, false, false), r.sequence[0]);
-        await expect(page.locator('.slot.given img')).toHaveAttribute('src', noLetter);
-        await expect(page.locator('.status')).toHaveText('Which letter is it?');
-        // The answers are the letters (a note on the stave is a fixed pitch; do moves with the key), drawn by the app.
+        const noPitch = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, false, false), r.sequence[0]);
+        await expect(page.locator('.slot.given img')).toHaveAttribute('src', noPitch);
+        await expect(page.locator('.status')).toHaveText('Which pitch is it?');
+        // The answers are the pitches (a note on the stave is a fixed pitch; do moves with the key), drawn by the app.
         expect(await page.locator('.choice').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C']);
-        const letter = await page.evaluate((note) => (window as any).__seesongTest.exercises.letterCard(note), r.sequence[1]);
-        await expect(choice(page, r.sequence[1]).locator('img')).toHaveAttribute('src', letter);
-        const [low, high] = await page.evaluate(() => ['do', 'do-high'].map((n) => (window as any).__seesongTest.exercises.letterCard(n) as string));
+        const pitch = await page.evaluate((note) => (window as any).__seesongTest.exercises.pitchCard(note), r.sequence[1]);
+        await expect(choice(page, r.sequence[1]).locator('img')).toHaveAttribute('src', pitch);
+        const [low, high] = await page.evaluate(() => ['do', 'do-high'].map((n) => (window as any).__seesongTest.exercises.pitchCard(n) as string));
         expect(high, 'the C above middle C is drawn as its own card ("high" over its C)').not.toBe(low);
         await choice(page, r.sequence[1]).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
@@ -186,20 +186,32 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.given img')).toHaveCount(1);                         // the next note is shown at once
     });
 
-    test('read the note: a kept link to it in the bells opens it in letters', async ({ page }) => {
+    test('read the note: a kept link to it in the bells opens it in pitches; Notation never says "letter"', async ({ page }) => {
         await open(page, '#notation/reading/bells/2');
-        await expect(page).toHaveURL(/#notation\/reading\/letters$/);
+        await expect(page).toHaveURL(/#notation\/reading\/pitches$/);
         await expect(page.locator('.looks')).toHaveCount(0);                                   // one look: nothing to choose
         await expect(page.locator('.levels .level .desc').first()).toHaveText('C (below the stave), G (the second line) or high C (the third space)');
+        // C, D, E … are called pitches, never letters: on every Notation screen, a round and the settings included.
+        const said = async () => page.evaluate(() => document.body.innerText);
+        expect(await said(), 'the levels').not.toMatch(/\bletters?\b/i);
+        await open(page, '#notation');
+        expect(await said(), 'the activities').not.toMatch(/\bletters?\b/i);
+        await page.getByRole('button', { name: 'Teaching settings' }).click();          // offered beside the activities, not in a round
+        await page.locator('dialog details.group').evaluateAll((ds) => ds.forEach((d) => d.setAttribute('open', '')));
+        expect(await said(), 'the settings').not.toMatch(/\bletters?\b/i);
+        await enter(page, 'notation', 'reading', 'pitches', 4);
+        await page.locator('button.play').click();
+        await expect(page.locator('.status')).toHaveText('Which pitch is it?');
+        expect(await said(), 'a round').not.toMatch(/\bletters?\b/i);
     });
 
     test('read the note: a double click shows the note once; it is not a second hearing, and not an answer', async ({ page }) => {
-        await enter(page, 'notation', 'reading', 'letters', 1);
+        await enter(page, 'notation', 'reading', 'pitches', 1);
         await page.locator('button.play').dblclick();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         expect((await round(page))!.replays, 'the second click of a double click is not "Hear it"').toBe(0);
         // The next round shows its note at once; a double click on a card before that, in a fresh level, only shows it.
-        await enter(page, 'notation', 'reading', 'letters', 1, 7);
+        await enter(page, 'notation', 'reading', 'pitches', 1, 7);
         const r = (await round(page))!;
         await choice(page, r.sequence[1]).dblclick();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
@@ -230,7 +242,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.choice').first()).toBeFocused();
     });
 
-    test('write the tune: built with the stave cards, each with its letter, the notes black unless their colour is chosen', async ({ page }) => {
+    test('write the tune: built with the stave cards, each with its pitch, the notes black unless their colour is chosen', async ({ page }) => {
         const drawn = (note: string, colour: boolean) => page.evaluate(([n, c]) => (window as any).__seesongTest.exercises.staveCard(n, c, true) as string, [note, colour] as const);
         await enter(page, 'notation', 'dictation', 'stave', 1);
         await page.locator('button.play').click();
@@ -252,7 +264,7 @@ test.describe('ready-made activities @resources', () => {
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole('checkbox', { name: 'Colour the stave notes like the bells, with do on C' })).not.toBeChecked();
-        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the letters under the stave notes'])
+        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the pitches under the stave notes'])
             await dialog.getByRole('checkbox', { name }).uncheck();
         await dialog.getByRole('checkbox', { name: 'Calm motion: nothing grows or slides' }).check();
         await dialog.getByRole('radio', { name: 'Slow' }).check();
@@ -310,7 +322,7 @@ test.describe('ready-made activities @resources', () => {
             for (const area of ['rhythm', 'pitch', 'notation']) { await open(page, `#${area}`); await fits(`${area} activities`); }
             await open(page, '#pitch/perception/bells'); await fits('levels');
             await page.getByRole('button', { name: 'Teaching settings' }).click(); await fits('settings');
-            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'letters', 4], ['notation', 'dictation', 'stave', 3]] as const) {
+            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'pitches', 4], ['notation', 'dictation', 'stave', 3]] as const) {
                 await enter(page, area, kind, look, level);
                 await fits(`${area} ${kind} level ${level}`);
             }

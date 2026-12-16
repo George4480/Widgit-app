@@ -4,8 +4,8 @@
 //  - Rhythm and Pitch. Aural perception: the first card is shown as it sounds; the next sound comes with no card, and
 //    the pupil picks its card (now and then the same card again: hearing that a note is the same is a skill of its own).
 //    Dictation: a pattern is heard, its first card is shown, and the pupil builds the rest in order.
-//  - Notation. Reading: a note on the stave is shown and the pupil picks its letter. Perception and dictation as above,
-//    answered with the stave cards. A note on the stave is a fixed pitch, named by its letter: solfa is movable (do is
+//  - Notation. Reading: a note on the stave is shown and the pupil picks its pitch. Perception and dictation as above,
+//    answered with the stave cards. A note on the stave is a fixed pitch, named by its pitch (C, D, E …): solfa is movable (do is
 //    wherever the key puts it), so Notation never names a stave note by its solfa.
 //  - Rhythm's tapping activities (src/exercises/rhythm-time.ts says how taps are judged): keep the beat (tap along with a
 //    steady beat as the click or the light, then both, fall away); tap the rhythm (see the cards and hear the rhythm,
@@ -25,9 +25,9 @@ export type Area = 'rhythm' | 'pitch' | 'notation';
 export type Kind = 'perception' | 'dictation' | 'reading' | 'pulse' | 'tap' | 'echo';
 /**
  * How a card is drawn: the fruit characters or the syllables (Rhythm); the bells or the hand signs (Pitch); a note on
- * the stave or its letter (Notation). Keep the beat has no cards: its one look is the beat itself.
+ * the stave or its pitch (Notation). Keep the beat has no cards: its one look is the beat itself.
  */
-export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave' | 'letters' | 'beat';
+export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave' | 'pitches' | 'beat';
 
 /** Where a support is given in a Keep the beat take: all the way, for the first four beats, or not at all. */
 export type Support = 'all' | 'start' | 'none';
@@ -73,7 +73,7 @@ export const ACTIVITIES: Record<Area, readonly Activity[]> = {
         { kind: 'dictation', title: 'Melodic dictation', about: 'Hear a short tune. The first note is shown: build the rest.', looks: ['bells', 'hands'] },
     ],
     notation: [
-        { kind: 'reading', title: 'Read the note', about: 'A note on the stave: which letter is it?', looks: ['letters'] },
+        { kind: 'reading', title: 'Read the note', about: 'A note on the stave: which pitch is it?', looks: ['pitches'] },
         { kind: 'perception', title: 'Hear and find', about: 'See and hear the first note. Hear the next one: where is it on the stave?', looks: ['stave'] },
         { kind: 'dictation', title: 'Write the tune', about: 'Hear a short tune. The first note is on the stave: write the rest.', looks: ['stave'] },
     ],
@@ -118,7 +118,7 @@ const NOTE_LEVELS: Record<'perception' | 'dictation', readonly Level[]> = {
 /** Levels with the same cards and steps, said another way. */
 const sayAgain = (levels: readonly Level[], abouts: readonly string[]): readonly Level[] => levels.map((l, i) => ({ ...l, about: abouts[i] }));
 /**
- * Notation's levels: the same steps as Pitch's, from middle C (do in C) to the C above, said in letters, since a note on
+ * Notation's levels: the same steps as Pitch's, from middle C (do in C) to the C above, named by their pitches, since a note on
  * the stave is a fixed pitch.
  */
 const NOTATION_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly Level[]> = {
@@ -220,12 +220,12 @@ export function levelsOf(area: Area, kind: Kind, look: Look): readonly Level[] {
 
 /**
  * The card picture that shows a level's card in a look: a note's hand sign is hand-<note>, its stave card staff-<note>
- * and its letter card letter-<note> (a letter card is drawn, never a file).
+ * and its pitch card pitch-<note> (a pitch card is drawn, never a file).
  */
 export function pictureId(look: Look, id: string): string {
     if (look === 'hands') return `hand-${id}`;
     if (look === 'stave') return `staff-${id}`;
-    if (look === 'letters') return `letter-${id}`;
+    if (look === 'pitches') return `pitch-${id}`;
     return id;
 }
 

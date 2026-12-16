@@ -2,11 +2,11 @@
 //
 //     node docs/brand/make-stave-cards.mjs
 //
-// Draws every note of src/notation/stave.ts twice, at 1024 px, the note black: with its letter beneath
-// (src/teach/cards/staff-<note>.jpg) and with no letter (staff-<note>-bare.jpg, for the board maker's "Show the letter"
+// Draws every note of src/notation/stave.ts twice, at 1024 px, the note black: with its pitch beneath
+// (src/teach/cards/staff-<note>.jpg) and with no pitch written (staff-<note>-bare.jpg, for the board maker's "Show the pitch"
 // box, as the hand signs have a "Show the word" box). The notes are never in their bells' colours here: in movable do a
 // note on the stave is do only in C. The drawing is the app's own: the module is bundled with esbuild and run in
-// Chromium (Playwright), with the app's Andika font for the letter, and each card is read back as a
+// Chromium (Playwright), with the app's Andika font for the pitch, and each card is read back as a
 // lossless PNG. Pillow then saves it as the other cards are saved (docs/brand/make-card-art.py): JPEG at quality 88 with
 // full-resolution colour, and nothing but the picture's own segments (`npm run lint` checks every byte). With the
 // Chromium of Playwright 1.63.0 and Pillow 13.0.0 it reproduces the committed files byte for byte.

@@ -1,8 +1,8 @@
 // Make your own Notation board: /resource-creator-notation/ is the board maker with the stave cards (src/notation/stave.ts,
-// drawn by the app), from middle C to the C above, each named by its letter (a note on the stave is a fixed pitch; in
+// drawn by the app), from middle C to the C above, each named by its pitch (a note on the stave is a fixed pitch; in
 // movable do it is do only in C, so the notes are black, never in a bell's colour). Each card is a note held for the
 // length chosen, as a bell is; the length is drawn in the card's top-right corner, above the stave (its clef is on the
-// left, its letter at the bottom); "Show the letter" swaps to the notes alone. The cards' drawing and its files are
+// left, its pitch at the bottom); "Show the pitch" swaps to the notes alone. The cards' drawing and its files are
 // tested in test/unit/stave.test.ts and test/e2e/resources.spec.ts.
 
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ async function startMaking(page: Page): Promise<void> {
 test.describe('make your own Notation board @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('opens on Define with the eight stave cards from C to high C, named by their letters, a length for each, and no link to another screen', async ({ page }) => {
+    test('opens on Define with the eight stave cards from C to high C, named by their pitches, a length for each, and no link to another screen', async ({ page }) => {
         await startMaking(page);
         expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(NOTATION_RESOURCES.cards.map((c) => c.id));
         await expect(tray(page).getByRole('button', { name: /^Place C\b/ })).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('make your own Notation board @notation-make', () => {
         await expect(tray(page).getByRole('button', { name: /\b(Do|Sol|do|sol)\b/ })).toHaveCount(0);
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-word-field')).toBeVisible();
-        await expect(page.locator('#make-word-field')).toHaveText('Show the letter');
+        await expect(page.locator('#make-word-field')).toHaveText('Show the pitch');
         await expect(page.locator('#make-other')).toBeHidden();
     });
 
@@ -57,7 +57,7 @@ test.describe('make your own Notation board @notation-make', () => {
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
     });
 
-    test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the letter are untouched', async ({ page }) => {
+    test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the pitch are untouched', async ({ page }) => {
         await startMaking(page);
         await page.locator('#make-beats').selectOption('4');                                 // the widest label, "4 beats"
         await tray(page).locator('[data-card="staff-do"]').click();                          // the lowest note, on its ledger line
@@ -81,14 +81,14 @@ test.describe('make your own Notation board @notation-make', () => {
                 badge: region(560, 118, 906, 300),
                 clef: region(118, 240, 360, 800),
                 stave: region(118, 350, 906, 780),
-                letter: region(380, 780, 650, 910),
+                pitch: region(380, 780, 650, 910),
             };
         }, [picture, file]);
         expect(diff.badge, 'the length is drawn in the top-right corner').toBeGreaterThan(20);
-        for (const part of ['clef', 'stave', 'letter'] as const) expect(diff[part], `the ${part} is the card as drawn`).toBeLessThan(4);
+        for (const part of ['clef', 'stave', 'pitch'] as const) expect(diff[part], `the ${part} is the card as drawn`).toBeLessThan(4);
     });
 
-    test('Show the letter: off shows the notes alone, on the tray and the board, in one undo step', async ({ page }) => {
+    test('Show the pitch: off shows the notes alone, on the tray and the board, in one undo step', async ({ page }) => {
         await startMaking(page);
         await expect(page.locator('#make-word')).toBeChecked();
         await page.locator('#make-beats').selectOption('2');
@@ -102,7 +102,7 @@ test.describe('make your own Notation board @notation-make', () => {
         await page.locator('#make-word').uncheck();
         await expect.poll(() => src('staff-mi')).not.toBe(withWord);
         expect(await src('staff-mi')).toContain('staff-mi-bare');
-        await expect(page.locator('#resource-live')).toContainText('Showing the notes without their letters');
+        await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches');
         const after = await board();
         expect(after).toHaveLength(2);
         expect(after.every((p, i) => p !== null && p !== before[i]), 'both pictures on the board changed').toBe(true);

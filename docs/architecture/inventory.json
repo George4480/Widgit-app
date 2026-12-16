@@ -1,5 +1,5 @@
 {
- "commit": "24e02508a76f1dd52133ff10dea3a403f4268681",
+ "commit": "8ad9de3e945306f8141a61c7a7742ed3218724cf",
  "counts": {
   "files": 701,
   "byClass": {
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 404035
+    "bytes": 404264
    },
    "benchmark": {
     "files": 4,
@@ -21,7 +21,7 @@
    },
    "original-asset": {
     "files": 50,
-    "bytes": 15305339
+    "bytes": 15305355
    },
    "example": {
     "files": 3,
@@ -37,7 +37,7 @@
    },
    "source": {
     "files": 59,
-    "bytes": 534517
+    "bytes": 534610
    },
    "source-asset": {
     "files": 66,
@@ -45,7 +45,7 @@
    },
    "test": {
     "files": 382,
-    "bytes": 12382042
+    "bytes": 12383122
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 114506
+   "bytes": 114735
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -165,7 +165,7 @@
   },
   "docs/brand/README.md": {
    "class": "original-asset",
-   "bytes": 8474
+   "bytes": 8486
   },
   "docs/brand/make-app-logos.py": {
    "class": "original-asset",
@@ -185,7 +185,7 @@
   },
   "docs/brand/make-stave-cards.mjs": {
    "class": "original-asset",
-   "bytes": 3665,
+   "bytes": 3669,
    "lines": 69,
    "imports": []
   },
@@ -838,7 +838,7 @@
   },
   "src/art/PROVENANCE.json": {
    "class": "source",
-   "bytes": 120504
+   "bytes": 120608
   },
   "src/assets/brand/apple-touch-icon.png": {
    "class": "source-asset",
@@ -1051,7 +1051,7 @@
   },
   "src/exercises/model.ts": {
    "class": "source",
-   "bytes": 24608,
+   "bytes": 24621,
    "lines": 426,
    "imports": [
     "src/audio/synth.ts",
@@ -1100,7 +1100,7 @@
   },
   "src/exercises/page.ts": {
    "class": "source",
-   "bytes": 45282,
+   "bytes": 45271,
    "lines": 787,
    "imports": [
     "pkg:@vercel/analytics",
@@ -1120,7 +1120,7 @@
   },
   "src/exercises/pictures.ts": {
    "class": "source",
-   "bytes": 2217,
+   "bytes": 2205,
    "lines": 48,
    "imports": [
     "src/exercises/model.ts",
@@ -1424,7 +1424,7 @@
   },
   "src/notation/stave.ts": {
    "class": "source",
-   "bytes": 10893,
+   "bytes": 10883,
    "lines": 238,
    "imports": [],
    "exports": [
@@ -1433,17 +1433,17 @@
     "CLEF_PATH",
     "INK",
     "LAYOUT",
-    "LETTER",
-    "LETTER_NAME",
-    "LETTER_PLATE",
     "PANEL",
+    "PITCH",
+    "PITCH_NAME",
+    "PITCH_PLATE",
     "PLATE",
     "STAFF_STEP",
     "STAVE_NOTES",
     "StaveNote",
     "StaveOptions",
     "contrast",
-    "drawLetterCard",
+    "drawPitchCard",
     "drawStaveCard",
     "ledgersOf",
     "noteY",
@@ -2564,7 +2564,7 @@
   },
   "src/teach/resource-sets.ts": {
    "class": "source",
-   "bytes": 9295,
+   "bytes": 9304,
    "lines": 194,
    "layer": "pure",
    "imports": [
@@ -2816,7 +2816,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 84845
+   "bytes": 84902
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -4626,7 +4626,7 @@
   },
   "test/e2e/notation-make.spec.ts": {
    "class": "test",
-   "bytes": 7104,
+   "bytes": 7096,
    "lines": 112,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
@@ -4733,8 +4733,8 @@
   },
   "test/e2e/resources.spec.ts": {
    "class": "test",
-   "bytes": 23046,
-   "lines": 320,
+   "bytes": 24057,
+   "lines": 332,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/exercises/model.ts",
@@ -5789,7 +5789,7 @@
   },
   "test/unit/exercises.test.ts": {
    "class": "test",
-   "bytes": 30450,
+   "bytes": 30482,
    "lines": 442,
    "imports": [
     "pkg:vitest",
@@ -6021,7 +6021,7 @@
   },
   "test/unit/stave.test.ts": {
    "class": "test",
-   "bytes": 5636,
+   "bytes": 5624,
    "lines": 83,
    "imports": [
     "pkg:vitest",
