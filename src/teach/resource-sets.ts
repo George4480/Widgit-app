@@ -24,7 +24,7 @@ export interface ResourceSet {
     /** What the box that shows the word is called, where `bare` (the stave cards drop their colour with their word). */
     readonly bareLabel?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
-    readonly badge?: 'top-left' | 'bottom-right';
+    readonly badge?: 'top-left' | 'top-right';
     /** Another version of the same area that has other cards, offered as a link (and linking back): a board never mixes the two, so it is a different screen. */
     readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
 }
@@ -113,7 +113,8 @@ const STAFF_CARDS: readonly Card[] = [
 
 /**
  * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
- * left of the card, so the length is said in its bottom-right corner; without its word a card shows the note in black.
+ * left of the card and the word at the bottom, so the length is said in its top-right corner, above the stave; without
+ * its word a card shows the note in black.
  * No "Switch to" link: the bells already pair with the hand signs, and a pair links both ways.
  */
 export const NOTATION_RESOURCES: ResourceSet = {
@@ -123,7 +124,7 @@ export const NOTATION_RESOURCES: ResourceSet = {
     timing: 'held',
     bare: true,
     bareLabel: 'Show the word and colour',
-    badge: 'bottom-right',
+    badge: 'top-right',
     cards: STAFF_CARDS,
 };
 

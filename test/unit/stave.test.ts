@@ -17,21 +17,25 @@ describe('the stave cards', () => {
         expect(STAFF_STEP.do).toBe(-2);
     });
 
-    it('keep the clef, the note and the word inside the panel, and the bottom-right corner free for the length', () => {
+    it('keep the clef, the note and the word inside the panel, and the band above the stave free for the length', () => {
         const { panel, space: S, top } = LAYOUT;
         const clefYs = [...CLEF_PATH.matchAll(/-?\d+\.\d+ (-?\d+\.\d+)/g)].map((m) => top + Number(m[1]) * S);
         const clefXs = [...CLEF_PATH.matchAll(/(-?\d+\.\d+) -?\d+\.\d+/g)].map((m) => LAYOUT.clefX + Number(m[1]) * S);
         expect(Math.min(...clefYs)).toBeGreaterThan(panel.y + panel.edge);
         expect(Math.max(...clefYs)).toBeLessThan(LAYOUT.word.y - LAYOUT.word.size * 0.8);
         expect(Math.min(...clefXs)).toBeGreaterThan(panel.x + panel.edge);
-        expect(Math.max(...clefXs)).toBeLessThan(LAYOUT.noteX - LAYOUT.note.rx * S);
-        // The badge the board maker draws there: 0.085 of the side, 3.2 wide and 2.6 high, 0.115 in from the corner.
-        const badge = { x: LAYOUT.side * (1 - 0.115) - LAYOUT.side * 0.085 * 3.2, y: LAYOUT.side * (1 - 0.115) - LAYOUT.side * 0.085 * 2.6 };
-        for (const note of STAVE_NOTES) {
-            expect(LAYOUT.noteX + LAYOUT.ledgerHalf * S, note).toBeLessThan(badge.x);
-            expect(noteY(note) - LAYOUT.note.ry * S, note).toBeGreaterThan(panel.y + panel.edge);
+        const clefRight = Math.max(...clefXs);
+        expect(clefRight).toBeLessThan(LAYOUT.noteX - LAYOUT.note.rx * S);
+        // What the board maker draws in the top-right corner, 0.115 of the side in from it: the video's note (0.085 of the
+        // side times 3.2 by 2.6) and the board's "4 beats" label (bounded here at 0.45 by 0.15 of the side, wider than it is).
+        for (const [w, h] of [[LAYOUT.side * 0.085 * 3.2, LAYOUT.side * 0.085 * 2.6], [LAYOUT.side * 0.45, LAYOUT.side * 0.15]]) {
+            const badge = { left: LAYOUT.side * (1 - 0.115) - w, bottom: LAYOUT.side * 0.115 + h };
+            expect(top - LAYOUT.line / 2, 'the stave is below the badge').toBeGreaterThan(badge.bottom);
+            expect(clefRight, 'the clef is left of the badge').toBeLessThan(badge.left);
+            for (const note of STAVE_NOTES) expect(noteY(note) - LAYOUT.note.ry * S, note).toBeGreaterThan(badge.bottom);
         }
-        expect(top + 4 * S, 'the bottom line is above the badge').toBeLessThan(badge.y);
+        // The lowest note and its ledger line stay clear of the word.
+        expect(noteY('do') + LAYOUT.note.ry * S).toBeLessThan(LAYOUT.word.y - LAYOUT.word.size * 0.75);
     });
 
     it('write each word in its bell\'s colour, darkened only as far as it needs to read at 3.5:1', () => {
@@ -59,7 +63,7 @@ describe('the stave cards', () => {
         expect(resourceSetFor('notation')).toBe(NOTATION_RESOURCES);
         expect(RESOURCE_SETS).toContain(NOTATION_RESOURCES);
         expect(NOTATION_RESOURCES.timing).toBe('held');
-        expect(NOTATION_RESOURCES.badge).toBe('bottom-right');
+        expect(NOTATION_RESOURCES.badge).toBe('top-right');
         expect(NOTATION_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `staff-${n}`));
         for (const { id } of NOTATION_RESOURCES.cards) {
             const note = id.replace(/^staff-/, '');

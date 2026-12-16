@@ -129,9 +129,9 @@ function heldPicture(id: string, beats: number, bare = false, note = false): Pro
             const ctx = canvas.getContext('2d')!;
             ctx.drawImage(base, 0, 0, side, side);
             const size = side * 0.085;
-            // The corner the set's pictures leave free: the top left, or the bottom right of a stave card (its clef is on the left).
-            const right = RESOURCE_SETS.find((s) => s.cards.some((c) => c.id === id))?.badge === 'bottom-right';
-            const corner = (w: number, h: number) => (right ? [side * (1 - 0.115) - w, side * (1 - 0.115) - h] : [side * 0.115, side * 0.115]);
+            // The corner the set's pictures leave free: the top left, or the top right of a stave card (its clef is on the left, its word at the bottom).
+            const right = RESOURCE_SETS.find((s) => s.cards.some((c) => c.id === id))?.badge === 'top-right';
+            const corner = (w: number, h: number) => (right ? [side * (1 - 0.115) - w, side * 0.115] : [side * 0.115, side * 0.115]);
             if (note) {
                 const [x, y] = corner(size * 3.2, size * 2.6);
                 drawNoteBadge(ctx, beats, x, y, size * 3.2, size * 2.6);

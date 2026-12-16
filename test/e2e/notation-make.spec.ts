@@ -1,6 +1,7 @@
 // Make your own Notation board: /resource-creator-notation/ is the board maker with the stave cards (src/notation/stave.ts,
 // drawn by the app). Each card is a note held for the length chosen, as a bell is; the length is drawn in the card's
-// bottom-right corner (its clef is on the left); "Show the word and colour" swaps to the plain black notes. The cards'
+// top-right corner, above the stave (its clef is on the left, its word at the bottom); "Show the word and colour" swaps
+// to the plain black notes. The cards'
 // drawing and its files are tested in test/unit/stave.test.ts and test/e2e/resources.spec.ts.
 
 import fs from 'node:fs';
@@ -53,13 +54,13 @@ test.describe('make your own Notation board @notation-make', () => {
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
     });
 
-    test('the length is drawn in the bottom-right corner, clear of the clef; the rest of the card is the stave card itself', async ({ page }) => {
+    test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the word are untouched', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#make-beats').selectOption('3');
-        await tray(page).locator('[data-card="staff-la"]').click();
+        await page.locator('#make-beats').selectOption('4');                                 // the widest label, "4 beats"
+        await tray(page).locator('[data-card="staff-do"]').click();                          // the lowest note, on its ledger line
         const picture = (await hook(page, 'getTilePictures'))[0][0]!;
-        const file = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards/staff-la.jpg')).toString('base64')}`;
-        // Mean difference per colour channel between the placed picture and the card's file, in two corners of the panel.
+        const file = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards/staff-do.jpg')).toString('base64')}`;
+        // Mean difference per colour channel between the placed picture and the card's file, region by region.
         const diff = await page.evaluate(async ([a, b]) => {
             const load = async (src: string) => {
                 const im = new Image(); im.src = src; await im.decode();
@@ -73,10 +74,15 @@ test.describe('make your own Notation board @notation-make', () => {
                 for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let k = 0; k < 3; k++) { const i = (y * 1024 + x) * 4 + k; sum += Math.abs(pa[i] - pb[i]); n++; }
                 return sum / n;
             };
-            return { topLeft: region(118, 118, 396, 344), bottomRight: region(628, 680, 906, 906) };
+            return {
+                badge: region(560, 118, 906, 300),
+                clef: region(118, 240, 360, 800),
+                stave: region(118, 350, 906, 780),
+                word: region(380, 780, 650, 910),
+            };
         }, [picture, file]);
-        expect(diff.topLeft, 'the clef\'s corner is the card as drawn').toBeLessThan(4);
-        expect(diff.bottomRight, 'the length is drawn in the bottom-right corner').toBeGreaterThan(20);
+        expect(diff.badge, 'the length is drawn in the top-right corner').toBeGreaterThan(20);
+        for (const part of ['clef', 'stave', 'word'] as const) expect(diff[part], `the ${part} is the card as drawn`).toBeLessThan(4);
     });
 
     test('Show the word and colour: off shows the plain black notes, on the tray and the board, in one undo step', async ({ page }) => {
