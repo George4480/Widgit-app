@@ -7,7 +7,7 @@ import { frequencyOf } from '../../src/music/pitch';
 import { defaultGrid, defaultScaffold, defaultStyle } from '../../src/project';
 import { BoardError, compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { BELL_CARDS, noteKey } from '../../src/teach/pitch-cards';
-import { CARD_NOTES, HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
+import { CARD_NOTES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/jpeg;base64,/9j/4AAQ';
 const T = (x: number, card: string, beats?: number) => ({ x, y: 0, width: 150, height: 150, picture: `${PIC}${card}${beats ?? ''}`, card, ...(beats === undefined ? {} : { beats }) });
@@ -31,7 +31,7 @@ function strength(x: Float64Array, from: number, to: number, hz: number): number
 describe('the Pitch cards and their notes', () => {
     it('each card is named for the note it is, and the table agrees with the card set', () => {
         expect(PITCH_RESOURCES.cards.map((c) => c.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
-        expect(Object.keys(CARD_NOTES).sort()).toEqual([...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards].map((c) => c.id).sort());
+        expect(Object.keys(CARD_NOTES).sort()).toEqual([...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards, ...NOTATION_RESOURCES.cards].map((c) => c.id).sort());
         for (const card of PITCH_RESOURCES.cards) {
             const note = CARD_NOTES[card.id];
             expect(BELL_CARDS.cards[noteKey(note)]?.id, card.id).toBe(card.id);

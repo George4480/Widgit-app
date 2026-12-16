@@ -11,7 +11,7 @@ import { BELL_CARDS } from './pitch-cards';
 
 export interface ResourceSet {
     /** The area it belongs to: the address says `/resource-creator-<id>/`. */
-    readonly id: 'rhythm' | 'syllables' | 'pitch' | 'handsigns';
+    readonly id: 'rhythm' | 'syllables' | 'pitch' | 'handsigns' | 'notation';
     readonly title: string;
     /** What the finished project is called. */
     readonly boardTitle: string;
@@ -21,7 +21,11 @@ export interface ResourceSet {
     readonly cards: readonly Card[];
     /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
     readonly bare?: true;
-    /** Another version of the same area that has other cards, offered as a link: a board never mixes the two, so it is a different screen. */
+    /** What the box that shows the word is called, where `bare` (the stave cards drop their colour with their word). */
+    readonly bareLabel?: string;
+    /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
+    readonly badge?: 'top-left' | 'bottom-right';
+    /** Another version of the same area that has other cards, offered as a link (and linking back): a board never mixes the two, so it is a different screen. */
     readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
 }
 
@@ -95,7 +99,35 @@ export const HAND_RESOURCES: ResourceSet = {
     other: { id: 'pitch', name: 'the bells' },
 };
 
-export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES];
+/** The notes on the stave, from do (middle C, on a ledger line) up to the high do: drawn by the app (src/notation/stave.ts). */
+const STAFF_CARDS: readonly Card[] = [
+    { id: 'staff-do', name: 'Do', says: 'do on the stave' },
+    { id: 'staff-re', name: 'Re', says: 're on the stave' },
+    { id: 'staff-mi', name: 'Mi', says: 'mi on the stave' },
+    { id: 'staff-fa', name: 'Fa', says: 'fa on the stave' },
+    { id: 'staff-sol', name: 'Sol', says: 'sol on the stave' },
+    { id: 'staff-la', name: 'La', says: 'la on the stave' },
+    { id: 'staff-ti', name: 'Ti', says: 'ti on the stave' },
+    { id: 'staff-do-high', name: 'High do', says: 'high do on the stave' },
+];
+
+/**
+ * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
+ * left of the card, so the length is said in its bottom-right corner; without its word a card shows the note in black.
+ * No "Switch to" link: the bells already pair with the hand signs, and a pair links both ways.
+ */
+export const NOTATION_RESOURCES: ResourceSet = {
+    id: 'notation',
+    title: 'Stave cards',
+    boardTitle: 'My Notation board',
+    timing: 'held',
+    bare: true,
+    bareLabel: 'Show the word and colour',
+    badge: 'bottom-right',
+    cards: STAFF_CARDS,
+};
+
+export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES];
 
 /** The set for an area's name, or undefined for one that has none (so an address cannot name a tray that is not there). */
 export function resourceSetFor(id: string): ResourceSet | undefined {
@@ -144,4 +176,12 @@ export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; read
     'hand-la': { degree: 6, octave: 0 },
     'hand-ti': { degree: 7, octave: 0 },
     'hand-do-high': { degree: 1, octave: 1 },
+    'staff-do': { degree: 1, octave: 0 },
+    'staff-re': { degree: 2, octave: 0 },
+    'staff-mi': { degree: 3, octave: 0 },
+    'staff-fa': { degree: 4, octave: 0 },
+    'staff-sol': { degree: 5, octave: 0 },
+    'staff-la': { degree: 6, octave: 0 },
+    'staff-ti': { degree: 7, octave: 0 },
+    'staff-do-high': { degree: 1, octave: 1 },
 };

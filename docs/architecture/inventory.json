@@ -1,11 +1,11 @@
 {
- "commit": "75e02f32003e0c85a64a5447bc7cf39d20f5fb64",
+ "commit": "e9eaa18008e2b773a07293a720540b875d48b917",
  "counts": {
-  "files": 668,
+  "files": 695,
   "byClass": {
    "config": {
-    "files": 12,
-    "bytes": 105428
+    "files": 13,
+    "bytes": 106315
    },
    "ci": {
     "files": 1,
@@ -20,8 +20,8 @@
     "bytes": 33699
    },
    "original-asset": {
-    "files": 49,
-    "bytes": 15300679
+    "files": 50,
+    "bytes": 15304230
    },
    "example": {
     "files": 3,
@@ -36,16 +36,16 @@
     "bytes": 108817
    },
    "source": {
-    "files": 50,
-    "bytes": 405550
+    "files": 54,
+    "bytes": 461457
    },
    "source-asset": {
-    "files": 49,
-    "bytes": 3752080
+    "files": 66,
+    "bytes": 4878842
    },
    "test": {
-    "files": 377,
-    "bytes": 12295974
+    "files": 381,
+    "bytes": 12325677
    },
    "fixture": {
     "files": 85,
@@ -182,6 +182,12 @@
   "docs/brand/make-hub-mark.py": {
    "class": "original-asset",
    "bytes": 1630
+  },
+  "docs/brand/make-stave-cards.mjs": {
+   "class": "original-asset",
+   "bytes": 3551,
+   "lines": 68,
+   "imports": []
   },
   "docs/brand/pitch-cards/do-high.jpg": {
    "class": "original-asset",
@@ -493,6 +499,16 @@
     "index.tsx",
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
+    "src/ui/tokens.css"
+   ]
+  },
+  "resources/index.html": {
+   "class": "config",
+   "bytes": 875,
+   "imports": [
+    "src/assets/brand/favicon-32.png",
+    "src/exercises/exercises.css",
+    "src/exercises/page.ts",
     "src/ui/tokens.css"
    ]
   },
@@ -822,7 +838,7 @@
   },
   "src/art/PROVENANCE.json": {
    "class": "source",
-   "bytes": 104540
+   "bytes": 121014
   },
   "src/assets/brand/apple-touch-icon.png": {
    "class": "source-asset",
@@ -837,7 +853,8 @@
    "bytes": 2358,
    "importedBy": [
     "index.html",
-    "resource-creator/index.html"
+    "resource-creator/index.html",
+    "resources/index.html"
    ]
   },
   "src/assets/brand/seesong-logo-dark.png": {
@@ -957,6 +974,8 @@
     "xylophone"
    ],
    "importedBy": [
+    "src/exercises/model.ts",
+    "src/exercises/sound.ts",
     "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/compile.ts",
@@ -1020,6 +1039,82 @@
    ],
    "testedBy": [
     "test/harness/harness.ts"
+   ]
+  },
+  "src/exercises/exercises.css": {
+   "class": "source-asset",
+   "bytes": 7252,
+   "importedBy": [
+    "resources/index.html"
+   ]
+  },
+  "src/exercises/model.ts": {
+   "class": "source",
+   "bytes": 7335,
+   "lines": 141,
+   "imports": [
+    "src/audio/synth.ts"
+   ],
+   "exports": [
+    "Area",
+    "Kind",
+    "LEVELS",
+    "LOOKS",
+    "Level",
+    "Look",
+    "PASS",
+    "ROUNDS",
+    "Round",
+    "dictationPoints",
+    "pointsFor",
+    "roundsOf",
+    "summary"
+   ],
+   "importedBy": [
+    "src/exercises/page.ts"
+   ],
+   "testedBy": [
+    "test/e2e/resources.spec.ts",
+    "test/unit/exercises.test.ts"
+   ]
+  },
+  "src/exercises/page.ts": {
+   "class": "source",
+   "bytes": 15182,
+   "lines": 302,
+   "imports": [
+    "pkg:@vercel/analytics",
+    "src/exercises/model.ts",
+    "src/exercises/sound.ts",
+    "src/teach/resource-sets.ts",
+    "src/workspace/card-art.ts"
+   ],
+   "importedBy": [
+    "resources/index.html"
+   ]
+  },
+  "src/exercises/sound.ts": {
+   "class": "source",
+   "bytes": 2233,
+   "lines": 44,
+   "imports": [
+    "src/audio/synth.ts",
+    "src/music/pitch.ts",
+    "src/teach/resource-sets.ts"
+   ],
+   "exports": [
+    "BEAT_SECONDS",
+    "NOTE_SECONDS",
+    "SAMPLE_RATE",
+    "clamp",
+    "melody",
+    "rhythm"
+   ],
+   "importedBy": [
+    "src/exercises/page.ts"
+   ],
+   "testedBy": [
+    "test/unit/exercises.test.ts"
    ]
   },
   "src/geometry/grid-slots.ts": {
@@ -1133,6 +1228,7 @@
     "validatePitch"
    ],
    "importedBy": [
+    "src/exercises/sound.ts",
     "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/pitch-cards.ts"
@@ -1181,6 +1277,36 @@
     "test/unit/rhythm.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
+   ]
+  },
+  "src/notation/stave.ts": {
+   "class": "source",
+   "bytes": 9699,
+   "lines": 211,
+   "imports": [],
+   "exports": [
+    "BELL_COLOURS",
+    "CLEF_BALL",
+    "CLEF_PATH",
+    "INK",
+    "LAYOUT",
+    "PANEL",
+    "PLATE",
+    "STAFF_STEP",
+    "STAVE_NOTES",
+    "StaveNote",
+    "StaveOptions",
+    "WORD",
+    "contrast",
+    "drawStaveCard",
+    "ledgersOf",
+    "noteY",
+    "strokeOutline",
+    "wordColour"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/unit/stave.test.ts"
    ]
   },
   "src/project/board.ts": {
@@ -1951,6 +2077,118 @@
     "src/workspace/card-art.ts"
    ]
   },
+  "src/teach/cards/staff-do-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67882,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-do-high-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67322,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-do-high.jpg": {
+   "class": "source-asset",
+   "bytes": 72977,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-do.jpg": {
+   "class": "source-asset",
+   "bytes": 73618,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-fa-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67305,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-fa.jpg": {
+   "class": "source-asset",
+   "bytes": 71748,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-la-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67311,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-la.jpg": {
+   "class": "source-asset",
+   "bytes": 71463,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-mi-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67507,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-mi.jpg": {
+   "class": "source-asset",
+   "bytes": 72654,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-re-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67579,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-re.jpg": {
+   "class": "source-asset",
+   "bytes": 72673,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-sol-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67503,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-sol.jpg": {
+   "class": "source-asset",
+   "bytes": 73341,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-ti-bare.jpg": {
+   "class": "source-asset",
+   "bytes": 67517,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
+  "src/teach/cards/staff-ti.jpg": {
+   "class": "source-asset",
+   "bytes": 71110,
+   "importedBy": [
+    "src/workspace/card-art.ts"
+   ]
+  },
   "src/teach/cards/ta-a-a-a.jpg": {
    "class": "source-asset",
    "bytes": 89661,
@@ -2177,8 +2415,8 @@
   },
   "src/teach/resource-sets.ts": {
    "class": "source",
-   "bytes": 6977,
-   "lines": 148,
+   "bytes": 8987,
+   "lines": 188,
    "layer": "pure",
    "imports": [
     "src/music/rhythm.ts (type) (lazy)",
@@ -2190,6 +2428,7 @@
     "CARD_LENGTH",
     "CARD_NOTES",
     "HAND_RESOURCES",
+    "NOTATION_RESOURCES",
     "PITCH_RESOURCES",
     "RESOURCE_SETS",
     "RHYTHM_RESOURCES",
@@ -2198,21 +2437,26 @@
     "resourceSetFor"
    ],
    "importedBy": [
+    "src/exercises/page.ts",
+    "src/exercises/sound.ts",
     "src/teach/compile-board.ts",
     "src/workspace/make-board.ts"
    ],
    "testedBy": [
+    "test/e2e/notation-make.spec.ts",
     "test/e2e/pitch-make.spec.ts",
     "test/e2e/rhythm-make.spec.ts",
     "test/unit/compile-board.test.ts",
     "test/unit/compile-pitch-board.test.ts",
-    "test/unit/grid-slots.test.ts"
+    "test/unit/exercises.test.ts",
+    "test/unit/grid-slots.test.ts",
+    "test/unit/stave.test.ts"
    ]
   },
   "src/testing/hooks.ts": {
    "class": "source",
-   "bytes": 19041,
-   "lines": 401,
+   "bytes": 19317,
+   "lines": 403,
    "imports": [
     "src/assets/index.ts",
     "src/render.ts",
@@ -2291,7 +2535,8 @@
    "bytes": 2669,
    "importedBy": [
     "index.html",
-    "resource-creator/index.html"
+    "resource-creator/index.html",
+    "resources/index.html"
    ]
   },
   "src/vite-env.d.ts": {
@@ -2302,8 +2547,8 @@
   },
   "src/workspace/card-art.ts": {
    "class": "source",
-   "bytes": 4673,
-   "lines": 91,
+   "bytes": 6729,
+   "lines": 124,
    "imports": [
     "src/teach/cards/avocado.jpg",
     "src/teach/cards/beet.jpg",
@@ -2333,6 +2578,22 @@
     "src/teach/cards/re.jpg",
     "src/teach/cards/shh.jpg",
     "src/teach/cards/sol.jpg",
+    "src/teach/cards/staff-do-bare.jpg",
+    "src/teach/cards/staff-do-high-bare.jpg",
+    "src/teach/cards/staff-do-high.jpg",
+    "src/teach/cards/staff-do.jpg",
+    "src/teach/cards/staff-fa-bare.jpg",
+    "src/teach/cards/staff-fa.jpg",
+    "src/teach/cards/staff-la-bare.jpg",
+    "src/teach/cards/staff-la.jpg",
+    "src/teach/cards/staff-mi-bare.jpg",
+    "src/teach/cards/staff-mi.jpg",
+    "src/teach/cards/staff-re-bare.jpg",
+    "src/teach/cards/staff-re.jpg",
+    "src/teach/cards/staff-sol-bare.jpg",
+    "src/teach/cards/staff-sol.jpg",
+    "src/teach/cards/staff-ti-bare.jpg",
+    "src/teach/cards/staff-ti.jpg",
     "src/teach/cards/ta-a-a-a.jpg",
     "src/teach/cards/ta-a.jpg",
     "src/teach/cards/ta-di-mi.jpg",
@@ -2348,16 +2609,19 @@
     "CardFile"
    ],
    "importedBy": [
+    "src/exercises/page.ts",
     "src/workspace/make-board.ts"
    ],
    "testedBy": [
-    "test/unit/grid-slots.test.ts"
+    "test/unit/exercises.test.ts",
+    "test/unit/grid-slots.test.ts",
+    "test/unit/stave.test.ts"
    ]
   },
   "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 20721,
-   "lines": 367,
+   "bytes": 21363,
+   "lines": 374,
    "imports": [
     "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts (type) (lazy)",
@@ -3492,7 +3756,7 @@
   },
   "test/e2e/build.spec.ts": {
    "class": "test",
-   "bytes": 10340,
+   "bytes": 10584,
    "lines": 157,
    "imports": [
     "pkg:@playwright/test",
@@ -4209,6 +4473,19 @@
     "test/e2e/undo-pictures.spec.ts"
    ]
   },
+  "test/e2e/notation-make.spec.ts": {
+   "class": "test",
+   "bytes": 6407,
+   "lines": 103,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "src/teach/resource-sets.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/audio.ts",
+    "test/e2e/support/fixtures.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
   "test/e2e/open-project.spec.ts": {
    "class": "test",
    "bytes": 12937,
@@ -4300,6 +4577,16 @@
     "test/e2e/support/fixtures.ts",
     "test/e2e/support/hold.ts",
     "test/e2e/support/project.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
+  "test/e2e/resources.spec.ts": {
+   "class": "test",
+   "bytes": 10809,
+   "lines": 168,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "src/exercises/model.ts",
     "test/e2e/support/test.ts"
    ]
   },
@@ -4404,6 +4691,7 @@
     "test/e2e/known-defects/upload-define.spec.ts",
     "test/e2e/migration.spec.ts",
     "test/e2e/migration/helpers.ts",
+    "test/e2e/notation-make.spec.ts",
     "test/e2e/open-project.spec.ts",
     "test/e2e/phrase-next.spec.ts",
     "test/e2e/pitch-make.spec.ts",
@@ -4434,6 +4722,7 @@
    ],
    "importedBy": [],
    "testedBy": [
+    "test/e2e/notation-make.spec.ts",
     "test/e2e/pitch-make.spec.ts",
     "test/e2e/rhythm-make.spec.ts"
    ]
@@ -4564,6 +4853,7 @@
     "test/e2e/known-defects/upload-define.spec.ts",
     "test/e2e/migration.spec.ts",
     "test/e2e/migration/helpers.ts",
+    "test/e2e/notation-make.spec.ts",
     "test/e2e/open-project.spec.ts",
     "test/e2e/pdf-reader.spec.ts",
     "test/e2e/reopen.spec.ts",
@@ -4749,6 +5039,7 @@
     "test/e2e/known-defects/upload-define.spec.ts",
     "test/e2e/migration.spec.ts",
     "test/e2e/migration/helpers.ts",
+    "test/e2e/notation-make.spec.ts",
     "test/e2e/open-project.spec.ts",
     "test/e2e/pdf-reader.spec.ts",
     "test/e2e/phrase-next.spec.ts",
@@ -4756,6 +5047,7 @@
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
     "test/e2e/reopen.spec.ts",
+    "test/e2e/resources.spec.ts",
     "test/e2e/rhythm-make.spec.ts",
     "test/e2e/site-root.spec.ts",
     "test/e2e/smoke.spec.ts",
@@ -5317,7 +5609,7 @@
   },
   "test/unit/compile-pitch-board.test.ts": {
    "class": "test",
-   "bytes": 9529,
+   "bytes": 9578,
    "lines": 150,
    "imports": [
     "pkg:vitest",
@@ -5328,6 +5620,18 @@
     "src/teach/compile-board.ts",
     "src/teach/pitch-cards.ts",
     "src/teach/resource-sets.ts"
+   ]
+  },
+  "test/unit/exercises.test.ts": {
+   "class": "test",
+   "bytes": 7207,
+   "lines": 145,
+   "imports": [
+    "pkg:vitest",
+    "src/exercises/model.ts",
+    "src/exercises/sound.ts",
+    "src/teach/resource-sets.ts",
+    "src/workspace/card-art.ts"
    ]
   },
   "test/unit/fft.ts": {
@@ -5367,8 +5671,8 @@
   },
   "test/unit/grid-slots.test.ts": {
    "class": "test",
-   "bytes": 6852,
-   "lines": 112,
+   "bytes": 7228,
+   "lines": 115,
    "imports": [
     "pkg:vitest",
     "src/geometry/grid-slots.ts",
@@ -5520,7 +5824,7 @@
   },
   "test/unit/root-load-check.test.ts": {
    "class": "test",
-   "bytes": 4356,
+   "bytes": 4386,
    "lines": 97,
    "imports": [
     "pkg:vitest",
@@ -5543,6 +5847,17 @@
    "imports": [
     "pkg:vitest",
     "src/scaffold.ts"
+   ]
+  },
+  "test/unit/stave.test.ts": {
+   "class": "test",
+   "bytes": 4581,
+   "lines": 73,
+   "imports": [
+    "pkg:vitest",
+    "src/notation/stave.ts",
+    "src/teach/resource-sets.ts",
+    "src/workspace/card-art.ts"
    ]
   },
   "test/unit/teach-compile-pitch.test.ts": {
@@ -5585,7 +5900,7 @@
   },
   "vite.config.ts": {
    "class": "config",
-   "bytes": 3520,
+   "bytes": 3532,
    "lines": 73,
    "imports": [
     "pkg:vite"
