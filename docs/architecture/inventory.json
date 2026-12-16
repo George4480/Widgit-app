@@ -1,7 +1,7 @@
 {
- "commit": "8e04add5f200c1dbeb0a8003e726a25917bbfe80",
+ "commit": "8f109423ba8a94088f49096811b3e1b8789af1c8",
  "counts": {
-  "files": 665,
+  "files": 668,
   "byClass": {
    "config": {
     "files": 12,
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 395004
+    "bytes": 395770
    },
    "benchmark": {
     "files": 4,
@@ -29,23 +29,23 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 697741
+    "bytes": 698544
    },
    "tooling": {
     "files": 21,
     "bytes": 108787
    },
    "source": {
-    "files": 49,
-    "bytes": 404796
+    "files": 50,
+    "bytes": 405699
    },
    "source-asset": {
     "files": 49,
     "bytes": 3751480
    },
    "test": {
-    "files": 375,
-    "bytes": 12232289
+    "files": 377,
+    "bytes": 12293883
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 105475
+   "bytes": 106241
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -400,8 +400,8 @@
   },
   "index.tsx": {
    "class": "entry",
-   "bytes": 454793,
-   "lines": 9696,
+   "bytes": 455596,
+   "lines": 9708,
    "imports": [
     "pkg:@vercel/analytics",
     "pkg:file-saver",
@@ -960,7 +960,8 @@
     "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/compile.ts",
-    "src/teach/instruments.ts"
+    "src/teach/instruments.ts",
+    "src/teach/pitch-sounds.ts"
    ],
    "testedBy": [
     "test/unit/audio.test.ts",
@@ -2058,7 +2059,8 @@
     "src/music/rhythm.ts",
     "src/teach/cards.ts (type) (lazy)",
     "src/teach/compile.ts",
-    "src/teach/pitch-cards.ts"
+    "src/teach/pitch-cards.ts",
+    "src/teach/pitch-sounds.ts"
    ],
    "exports": [
     "CompilePitchInput",
@@ -2152,6 +2154,25 @@
    "testedBy": [
     "test/unit/compile-pitch-board.test.ts",
     "test/unit/teach-compile-pitch.test.ts"
+   ]
+  },
+  "src/teach/pitch-sounds.ts": {
+   "class": "source",
+   "bytes": 1232,
+   "lines": 27,
+   "layer": "pure",
+   "imports": [
+    "src/audio/synth.ts"
+   ],
+   "exports": [
+    "DEFAULT_PITCH_SOUND",
+    "PITCH_SOUNDS",
+    "PitchSound",
+    "pitchSoundFor"
+   ],
+   "importedBy": [
+    "src/teach/compile-pitch.ts",
+    "src/workspace/make-board.ts"
    ]
   },
   "src/teach/resource-sets.ts": {
@@ -2335,14 +2356,15 @@
   },
   "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 21050,
-   "lines": 374,
+   "bytes": 20721,
+   "lines": 367,
    "imports": [
     "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts (type) (lazy)",
     "src/music/rhythm.ts",
     "src/teach/compile-board.ts",
     "src/teach/instruments.ts",
+    "src/teach/pitch-sounds.ts",
     "src/teach/resource-sets.ts",
     "src/workspace/card-art.ts",
     "src/workspace/open-made.ts"
@@ -2379,7 +2401,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 79071
+   "bytes": 79309
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -2395,7 +2417,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/1080-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 99731
+   "bytes": 110750
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/1080-sheet-tile3.png": {
    "class": "test",
@@ -2483,15 +2505,15 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 19000
+   "bytes": 21323
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile4-after.png": {
    "class": "test",
-   "bytes": 18797
+   "bytes": 21337
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/360-phraseLine-tile4-before.png": {
    "class": "test",
-   "bytes": 19000
+   "bytes": 21323
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/360-sheet-end.png": {
    "class": "test",
@@ -2651,15 +2673,15 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 53228
+   "bytes": 58830
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile4-after.png": {
    "class": "test",
-   "bytes": 52177
+   "bytes": 58290
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/720-phraseLine-tile4-before.png": {
    "class": "test",
-   "bytes": 53228
+   "bytes": 58830
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/720-sheet-end.png": {
    "class": "test",
@@ -2807,7 +2829,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-intro.png": {
    "class": "test",
-   "bytes": 17599
+   "bytes": 19487
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-last.png": {
    "class": "test",
@@ -2815,19 +2837,19 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile1.png": {
    "class": "test",
-   "bytes": 19231
+   "bytes": 21556
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 19000
+   "bytes": 21323
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile4-after.png": {
    "class": "test",
-   "bytes": 18797
+   "bytes": 21337
   },
   "test/e2e/__goldens__/golden.spec.ts/basic/reduced-phraseLine-tile4-before.png": {
    "class": "test",
-   "bytes": 19000
+   "bytes": 21323
   },
   "test/e2e/__goldens__/golden.spec.ts/canon/360-conveyor-end.png": {
    "class": "test",
@@ -2983,7 +3005,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 17407
+   "bytes": 19831
   },
   "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile4-after.png": {
    "class": "test",
@@ -2991,7 +3013,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/image-board/360-phraseLine-tile4-before.png": {
    "class": "test",
-   "bytes": 17407
+   "bytes": 19831
   },
   "test/e2e/__goldens__/golden.spec.ts/image-board/360-sheet-end.png": {
    "class": "test",
@@ -3151,7 +3173,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile3.png": {
    "class": "test",
-   "bytes": 19496
+   "bytes": 21730
   },
   "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile4-after.png": {
    "class": "test",
@@ -3159,7 +3181,7 @@
   },
   "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-phraseLine-tile4-before.png": {
    "class": "test",
-   "bytes": 19496
+   "bytes": 21730
   },
   "test/e2e/__goldens__/golden.spec.ts/multipage-repeats/360-sheet-end.png": {
    "class": "test",
@@ -3720,6 +3742,7 @@
     "test/e2e/characterisation/overlay-lock.spec.ts",
     "test/e2e/export.spec.ts",
     "test/e2e/known-defects/result-exports.spec.ts",
+    "test/e2e/phrase-next.spec.ts",
     "test/e2e/reopen.spec.ts",
     "test/e2e/rhythm-make.spec.ts"
    ]
@@ -4213,6 +4236,18 @@
     "test/e2e/support/test.ts"
    ]
   },
+  "test/e2e/phrase-next.spec.ts": {
+   "class": "test",
+   "bytes": 3516,
+   "lines": 64,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/characterisation/c10-11-helpers.ts",
+    "test/e2e/support/app.ts",
+    "test/e2e/support/settings.ts",
+    "test/e2e/support/test.ts"
+   ]
+  },
   "test/e2e/pitch-make.spec.ts": {
    "class": "test",
    "bytes": 9665,
@@ -4221,6 +4256,7 @@
     "pkg:@playwright/test (type) (lazy)",
     "src/teach/resource-sets.ts",
     "test/e2e/support/app.ts",
+    "test/e2e/support/audio.ts",
     "test/e2e/support/test.ts"
    ]
   },
@@ -4278,6 +4314,7 @@
     "src/teach/resource-sets.ts",
     "test/e2e/characterisation/c10-11-helpers.ts",
     "test/e2e/support/app.ts",
+    "test/e2e/support/audio.ts",
     "test/e2e/support/exports.ts",
     "test/e2e/support/settings.ts",
     "test/e2e/support/test.ts"
@@ -4368,6 +4405,7 @@
     "test/e2e/migration.spec.ts",
     "test/e2e/migration/helpers.ts",
     "test/e2e/open-project.spec.ts",
+    "test/e2e/phrase-next.spec.ts",
     "test/e2e/pitch-make.spec.ts",
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
@@ -4380,6 +4418,24 @@
     "test/e2e/support/golden.ts",
     "test/e2e/support/project.ts",
     "test/e2e/undo-pictures.spec.ts"
+   ]
+  },
+  "test/e2e/support/audio.ts": {
+   "class": "test",
+   "bytes": 1603,
+   "lines": 24,
+   "imports": [
+    "pkg:@playwright/test (type) (lazy)",
+    "test/e2e/support/test.ts"
+   ],
+   "exports": [
+    "openAudio",
+    "setAudio"
+   ],
+   "importedBy": [],
+   "testedBy": [
+    "test/e2e/pitch-make.spec.ts",
+    "test/e2e/rhythm-make.spec.ts"
    ]
   },
   "test/e2e/support/cdp.ts": {
@@ -4631,6 +4687,7 @@
     "test/e2e/characterisation/c17-window-fit.spec.ts",
     "test/e2e/characterisation/upload-define-helpers.ts",
     "test/e2e/open-project.spec.ts",
+    "test/e2e/phrase-next.spec.ts",
     "test/e2e/rhythm-make.spec.ts",
     "test/e2e/support/project.ts",
     "test/e2e/undo-pictures.spec.ts"
@@ -4694,6 +4751,7 @@
     "test/e2e/migration/helpers.ts",
     "test/e2e/open-project.spec.ts",
     "test/e2e/pdf-reader.spec.ts",
+    "test/e2e/phrase-next.spec.ts",
     "test/e2e/pitch-make.spec.ts",
     "test/e2e/project-ids.spec.ts",
     "test/e2e/projects.spec.ts",
@@ -4701,6 +4759,7 @@
     "test/e2e/rhythm-make.spec.ts",
     "test/e2e/site-root.spec.ts",
     "test/e2e/smoke.spec.ts",
+    "test/e2e/support/audio.ts",
     "test/e2e/support/exports.ts",
     "test/e2e/support/golden.ts",
     "test/e2e/undo-pictures.spec.ts"
