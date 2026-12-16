@@ -1,5 +1,5 @@
 {
- "commit": "e9eaa18008e2b773a07293a720540b875d48b917",
+ "commit": "b069d5885ede46f9b7cebae263a44efb16704e49",
  "counts": {
   "files": 695,
   "byClass": {
@@ -29,7 +29,7 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 704717
+    "bytes": 704921
    },
    "tooling": {
     "files": 21,
@@ -37,15 +37,15 @@
    },
    "source": {
     "files": 54,
-    "bytes": 461457
+    "bytes": 479375
    },
    "source-asset": {
     "files": 66,
-    "bytes": 4878842
+    "bytes": 4883701
    },
    "test": {
     "files": 381,
-    "bytes": 12325677
+    "bytes": 12343225
    },
    "fixture": {
     "files": 85,
@@ -395,7 +395,7 @@
   },
   "index.html": {
    "class": "entry",
-   "bytes": 12546,
+   "bytes": 12750,
    "imports": [
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
@@ -986,6 +986,7 @@
     "test/unit/audio.test.ts",
     "test/unit/compile-board.test.ts",
     "test/unit/compile-pitch-board.test.ts",
+    "test/unit/exercises.test.ts",
     "test/unit/instruments.test.ts",
     "test/unit/teach-compile-pitch.test.ts",
     "test/unit/teach-compile.test.ts"
@@ -1043,31 +1044,41 @@
   },
   "src/exercises/exercises.css": {
    "class": "source-asset",
-   "bytes": 7252,
+   "bytes": 12386,
    "importedBy": [
     "resources/index.html"
    ]
   },
   "src/exercises/model.ts": {
    "class": "source",
-   "bytes": 7335,
-   "lines": 141,
+   "bytes": 14592,
+   "lines": 276,
    "imports": [
-    "src/audio/synth.ts"
+    "src/audio/synth.ts",
+    "src/teach/resource-sets.ts"
    ],
    "exports": [
+    "ACTIVITIES",
+    "Activity",
     "Area",
     "Kind",
-    "LEVELS",
-    "LOOKS",
     "Level",
     "Look",
+    "Outcome",
     "PASS",
+    "REST",
     "ROUNDS",
     "Round",
-    "dictationPoints",
+    "RoundResult",
+    "activityOf",
+    "balanced",
+    "levelsOf",
+    "mostFor",
+    "outcomeOf",
+    "pictureId",
     "pointsFor",
     "roundsOf",
+    "scoreOf",
     "summary"
    ],
    "importedBy": [
@@ -1080,14 +1091,13 @@
   },
   "src/exercises/page.ts": {
    "class": "source",
-   "bytes": 15182,
-   "lines": 302,
+   "bytes": 25420,
+   "lines": 480,
    "imports": [
     "pkg:@vercel/analytics",
     "src/exercises/model.ts",
     "src/exercises/sound.ts",
-    "src/teach/resource-sets.ts",
-    "src/workspace/card-art.ts"
+    "src/teach/resource-sets.ts"
    ],
    "importedBy": [
     "resources/index.html"
@@ -1095,8 +1105,8 @@
   },
   "src/exercises/sound.ts": {
    "class": "source",
-   "bytes": 2233,
-   "lines": 44,
+   "bytes": 2656,
+   "lines": 52,
    "imports": [
     "src/audio/synth.ts",
     "src/music/pitch.ts",
@@ -1106,6 +1116,7 @@
     "BEAT_SECONDS",
     "NOTE_SECONDS",
     "SAMPLE_RATE",
+    "Timed",
     "clamp",
     "melody",
     "rhythm"
@@ -1163,7 +1174,7 @@
   },
   "src/hub/hub.css": {
    "class": "source-asset",
-   "bytes": 6509,
+   "bytes": 6234,
    "importedBy": [
     "index.html"
    ]
@@ -2437,6 +2448,7 @@
     "resourceSetFor"
    ],
    "importedBy": [
+    "src/exercises/model.ts",
     "src/exercises/page.ts",
     "src/exercises/sound.ts",
     "src/teach/compile-board.ts",
@@ -2609,7 +2621,6 @@
     "CardFile"
    ],
    "importedBy": [
-    "src/exercises/page.ts",
     "src/workspace/make-board.ts"
    ],
    "testedBy": [
@@ -4350,8 +4361,8 @@
   },
   "test/e2e/hub.spec.ts": {
    "class": "test",
-   "bytes": 35939,
-   "lines": 564,
+   "bytes": 35648,
+   "lines": 559,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/support/colour.ts",
@@ -4582,11 +4593,12 @@
   },
   "test/e2e/resources.spec.ts": {
    "class": "test",
-   "bytes": 10809,
-   "lines": 168,
+   "bytes": 18301,
+   "lines": 262,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/exercises/model.ts",
+    "test/e2e/support/fixtures.ts",
     "test/e2e/support/test.ts"
    ]
   },
@@ -4857,6 +4869,7 @@
     "test/e2e/open-project.spec.ts",
     "test/e2e/pdf-reader.spec.ts",
     "test/e2e/reopen.spec.ts",
+    "test/e2e/resources.spec.ts",
     "test/e2e/support/exports.ts",
     "test/e2e/support/project.ts",
     "test/e2e/support/test.ts",
@@ -5624,10 +5637,11 @@
   },
   "test/unit/exercises.test.ts": {
    "class": "test",
-   "bytes": 7207,
-   "lines": 145,
+   "bytes": 17554,
+   "lines": 276,
    "imports": [
     "pkg:vitest",
+    "src/audio/synth.ts",
     "src/exercises/model.ts",
     "src/exercises/sound.ts",
     "src/teach/resource-sets.ts",

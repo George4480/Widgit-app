@@ -1,69 +1,108 @@
-// The premade activities (Resources) for Rhythm and Pitch: listening exercises in tiers of skill, each a set of rounds.
+// The ready-made activities (Resources): listening and reading exercises in levels, each level a set of rounds.
 //
-// Two kinds, for each area:
-//  - Aural perception: the first card is shown and heard at the same time, then a second sound is heard with no card,
-//    and the pupil picks the card it was. The quicker the right card is chosen, the higher the score.
-//  - Dictation: a short pattern is heard (a melody of bell notes, or a rhythm of beats); its first card is shown and the
-//    pupil builds the rest from the cards, in order. The quicker, the higher the score.
-// A level (tier) decides which cards are in play and how long a pattern is: fewer, further-apart choices first.
+// The activities, by area:
+//  - Rhythm and Pitch. Aural perception: the first card is shown as it sounds; the next sound comes with no card, and the
+//    pupil picks its card (it may be the first one again). Dictation: a pattern is heard, its first card is shown, and
+//    the pupil builds the rest in order.
+//  - Notation. Reading: a note on the stave is shown and the pupil picks its bell (or hand sign). Perception and
+//    dictation as above, answered with the stave cards.
+// Every answer needs listening (or, for reading, reading): the next sound may repeat the first, a pattern may repeat a
+// card, no answer follows from the card that is shown, and over a level each card in play is asked for about as often
+// as any other, never three times running. The quicker a right answer, the more it scores.
 //
 // Pure: no page and no sound. The rounds come from a seeded generator, so a test can say exactly what a level asks.
 
 import { seededRandom } from '../audio/synth';
+import { CARD_NOTES } from '../teach/resource-sets';
 
-export type Area = 'rhythm' | 'pitch';
-export type Kind = 'perception' | 'dictation';
-/** Which cards are used: for Rhythm the fruit characters or the syllables, for Pitch the bells or the hand signs. */
-export type Look = 'characters' | 'syllables' | 'bells' | 'hands';
+export type Area = 'rhythm' | 'pitch' | 'notation';
+export type Kind = 'perception' | 'dictation' | 'reading';
+/** How a card is drawn: the fruit characters or the syllables (Rhythm); the bells, the hand signs or a note on the stave (Pitch and Notation). */
+export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave';
 
 export interface Level {
     readonly name: string;
     /** What the level asks, in a line. */
     readonly about: string;
-    /** The cards in play, by card id. */
+    /** The cards in play: rhythm cards by their id; notes by name (do … do-high), drawn in whichever look is chosen (`pictureId`). */
     readonly cards: readonly string[];
     /** Dictation: how many cards long a pattern is. */
     readonly length: number;
+    /** Dictation of a tune: the widest step between two notes in a row, in steps of the scale, so the tune can be sung. */
+    readonly leap?: number;
 }
+
+export interface Activity {
+    readonly kind: Kind;
+    readonly title: string;
+    readonly about: string;
+    /** The cards the pupil answers with, the first being the one it starts with. */
+    readonly looks: readonly Look[];
+}
+
+/** The activities of each area, in the order they are offered. */
+export const ACTIVITIES: Record<Area, readonly Activity[]> = {
+    rhythm: [
+        { kind: 'perception', title: 'Aural perception', about: 'See and hear the first beat. Hear the next one: which card is it?', looks: ['characters', 'syllables'] },
+        { kind: 'dictation', title: 'Rhythmic dictation', about: 'Hear four beats. The first is shown: build the rest.', looks: ['characters', 'syllables'] },
+    ],
+    pitch: [
+        { kind: 'perception', title: 'Aural perception', about: 'See and hear the first note. Hear the next one: which card is it?', looks: ['bells', 'hands'] },
+        { kind: 'dictation', title: 'Melodic dictation', about: 'Hear a short tune. The first note is shown: build the rest.', looks: ['bells', 'hands'] },
+    ],
+    notation: [
+        { kind: 'reading', title: 'Read the note', about: 'A note on the stave: which bell is it?', looks: ['bells', 'hands'] },
+        { kind: 'perception', title: 'Hear and find', about: 'See and hear the first note. Hear the next one: where is it on the stave?', looks: ['stave'] },
+        { kind: 'dictation', title: 'Write the tune', about: 'Hear a short tune. The first note is on the stave: write the rest.', looks: ['stave'] },
+    ],
+};
+
+/** The activity of an area by its kind, or undefined where the area has no such activity. */
+export const activityOf = (area: Area, kind: string): Activity | undefined => ACTIVITIES[area].find((a) => a.kind === kind);
 
 /** Rounds in a level. */
 export const ROUNDS = 8;
 /** A level is passed with at least this many rounds right. */
 export const PASS = 6;
+/** The rest card: never the first card of a pattern, at most one in a pattern. */
+export const REST = 'shh';
 
-const lv = (name: string, about: string, cards: readonly string[], length = 2): Level => ({ name, about, cards, length });
-const SCALE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'];
-const hand = (ids: readonly string[]) => ids.map((id) => `hand-${id}`);
-const BELLS: Record<Kind, readonly Level[]> = {
+const lv = (name: string, about: string, cards: readonly string[], length = 2, leap?: number): Level => ({ name, about, cards, length, ...(leap === undefined ? {} : { leap }) });
+const SCALE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'] as const;
+
+/** The notes' levels: the same for the bells, the hand signs and the stave, so a pupil meets the same steps in every look. */
+const NOTE_LEVELS: Record<Kind, readonly Level[]> = {
     perception: [
-        lv('Level 1', 'Do or sol: two notes far apart', ['do', 'sol']),
+        lv('Level 1', 'Do or sol: the same note again, or the other one?', ['do', 'sol']),
         lv('Level 2', 'Do, mi or sol', ['do', 'mi', 'sol']),
-        lv('Level 3', 'Do to sol: five notes, step by step', SCALE.slice(0, 5)),
+        lv('Level 3', 'Do to sol, step by step', SCALE.slice(0, 5)),
         lv('Level 4', 'The whole scale, do to the high do', SCALE),
     ],
     dictation: [
-        lv('Level 1', 'Three notes from do, mi and sol', ['do', 'mi', 'sol'], 3),
-        lv('Level 2', 'Four notes from do to sol', SCALE.slice(0, 5), 4),
-        lv('Level 3', 'Five notes from the whole scale', SCALE, 5),
+        lv('Level 1', 'Three notes from do, mi and sol', ['do', 'mi', 'sol'], 3, 4),
+        lv('Level 2', 'Four notes from do to sol, by steps and skips', SCALE.slice(0, 5), 4, 2),
+        lv('Level 3', 'Five notes from the whole scale', SCALE, 5, 4),
+    ],
+    reading: [
+        lv('Level 1', 'Do (below the stave) or sol (on the second line)', ['do', 'sol']),
+        lv('Level 2', 'Do, mi and sol: the notes on lines', ['do', 'mi', 'sol']),
+        lv('Level 3', 'Do to sol: lines and spaces', SCALE.slice(0, 5)),
+        lv('Level 4', 'The whole scale, do to the high do', SCALE),
     ],
 };
-const handsOf = (levels: readonly Level[]) => levels.map((l) => ({ ...l, cards: hand(l.cards) }));
 
-/** The levels of each look and kind, easiest first. The hand-signs levels are the bells' levels with the hand-sign cards. */
-export const LEVELS: Record<Look, Record<Kind, readonly Level[]>> = {
-    bells: BELLS,
-    hands: { perception: handsOf(BELLS.perception), dictation: handsOf(BELLS.dictation) },
+const RHYTHM_LEVELS: Record<'characters' | 'syllables', Record<'perception' | 'dictation', readonly Level[]>> = {
     characters: {
         perception: [
-            lv('Level 1', 'One sound or four in a beat', ['beet', 'avocado']),
+            lv('Level 1', 'One sound in a beat, or four', ['beet', 'avocado']),
             lv('Level 2', 'One, two or four sounds', ['beet', 'cherry', 'avocado']),
             lv('Level 3', 'One, two, three or four sounds', ['beet', 'cherry', 'pineapple', 'avocado']),
-            lv('Level 4', 'Every card, with a silent beat', ['beet', 'cherry', 'pineapple', 'avocado', 'shh']),
+            lv('Level 4', 'Every card, and a silent beat', ['beet', 'cherry', 'pineapple', 'avocado', REST]),
         ],
         dictation: [
             lv('Level 1', 'Four beats of one or two sounds', ['beet', 'cherry'], 4),
             lv('Level 2', 'Four beats of one, two or four sounds', ['beet', 'cherry', 'avocado'], 4),
-            lv('Level 3', 'Four beats of every card, a silent beat too', ['beet', 'cherry', 'pineapple', 'avocado', 'shh'], 4),
+            lv('Level 3', 'Four beats of every card, a silent beat too', ['beet', 'cherry', 'pineapple', 'avocado', REST], 4),
         ],
     },
     syllables: {
@@ -81,39 +120,107 @@ export const LEVELS: Record<Look, Record<Kind, readonly Level[]>> = {
     },
 };
 
-/** The looks each area offers, the first being the one it starts with. A session uses one look only. */
-export const LOOKS: Record<Area, readonly Look[]> = { pitch: ['bells', 'hands'], rhythm: ['characters', 'syllables'] };
+/** The levels of an activity in a look, easiest first (empty where the area has no such activity or look). */
+export function levelsOf(area: Area, kind: Kind, look: Look): readonly Level[] {
+    const activity = activityOf(area, kind);
+    if (!activity || !activity.looks.includes(look)) return [];
+    if (area === 'rhythm') return look === 'characters' || look === 'syllables' ? RHYTHM_LEVELS[look][kind as 'perception' | 'dictation'] ?? [] : [];
+    return NOTE_LEVELS[kind];
+}
+
+/** The card picture that shows a level's card in a look: a note's hand sign is hand-<note>, its stave card staff-<note>. */
+export function pictureId(look: Look, id: string): string {
+    if (look === 'hands') return `hand-${id}`;
+    if (look === 'stave') return `staff-${id}`;
+    return id;
+}
 
 export interface Round {
-    /** The cards of the sound, in order: the first is shown, the rest are to be found. */
+    /**
+     * The cards of the round, in order: the first is shown, the rest are to be found. Reading has two, the same note
+     * twice: the first is the note on the stave, the second the card that answers it.
+     */
     readonly sequence: readonly string[];
     /** The cards to choose from, in the order they are offered. */
     readonly choices: readonly string[];
 }
 
-/**
- * The rounds of a level. Perception: two different cards, the first shown. Dictation: `length` cards, no card twice in
- * a row, so each change is heard. `seed` makes the rounds; the same seed gives the same rounds.
- */
-export function roundsOf(level: Level, kind: Kind, seed: number, count = ROUNDS): Round[] {
-    const random = seededRandom(seed);
-    const pick = (not?: string) => {
-        const pool = level.cards.filter((c) => c !== not);
-        return pool[Math.floor(random() * pool.length)];
-    };
-    const rounds: Round[] = [];
-    for (let r = 0; r < count; r++) {
-        const sequence: string[] = [pick()];
-        const n = kind === 'perception' ? 2 : level.length;
-        while (sequence.length < n) sequence.push(pick(sequence[sequence.length - 1]));
-        rounds.push({ sequence, choices: [...level.cards] });
+function shuffle<T>(items: T[], random: () => number): T[] {
+    for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
     }
-    return rounds;
+    return items;
 }
 
 /**
- * Points for a card found right, from how long it took (milliseconds from the end of the sound to the press): 100 within a
- * second, falling steadily to 20 at nine seconds and never below. A wrong first choice scores nothing for that card.
+ * `count` of `items` in a random order, each as often as any other (to within one), and none three times running, so
+ * that over a level every card is asked for and no answer can be guessed from the ones before.
+ */
+export function balanced<T>(items: readonly T[], count: number, random: () => number): T[] {
+    const bag: T[] = [];
+    for (let i = 0; i < Math.floor(count / items.length); i++) bag.push(...items);
+    bag.push(...shuffle([...items], random).slice(0, count - bag.length));
+    // Shuffled again until nothing comes three times running. With two or more items as even as these, an order like
+    // that always exists and a shuffle finds one within a few tries; the limit only guards against a single item.
+    const runOfThree = () => bag.some((x, i) => i >= 2 && x === bag[i - 1] && x === bag[i - 2]);
+    for (let attempt = 0; attempt < 1000; attempt++) {
+        shuffle(bag, random);
+        if (!runOfThree()) break;
+    }
+    return bag;
+}
+
+/** A note's place in the scale, counting up from do (do 1 … ti 7, the high do 8). */
+const stepOf = (id: string): number | undefined => {
+    const note = Object.hasOwn(CARD_NOTES, id) ? CARD_NOTES[id] : undefined;
+    return note ? note.octave * 7 + note.degree : undefined;
+};
+
+/** Whether `next` may follow `previous` in a level's pattern: within the level's widest step, for a tune. */
+function mayFollow(level: Level, previous: string, next: string): boolean {
+    if (level.leap === undefined) return true;
+    const a = stepOf(previous), b = stepOf(next);
+    return a === undefined || b === undefined || Math.abs(a - b) <= level.leap;
+}
+
+/** A dictation pattern that starts on `first`: at least two different cards, at most one rest. */
+function pattern(level: Level, first: string, random: () => number): string[] {
+    for (let attempt = 0; attempt < 500; attempt++) {
+        const sequence = [first];
+        while (sequence.length < level.length) {
+            const pool = level.cards.filter((c) => mayFollow(level, sequence[sequence.length - 1], c));
+            sequence.push(pool[Math.floor(random() * pool.length)]);
+        }
+        if (new Set(sequence).size >= 2 && sequence.filter((c) => c === REST).length <= 1) return sequence;
+    }
+    throw new Error(`No pattern of ${level.name} starts on ${first}.`);
+}
+
+/**
+ * The rounds of a level. `seed` makes them: the same seed gives the same rounds.
+ *  - perception: a first card and the next one, which may be the same card; the first cards and the answers each spread
+ *    evenly over the level's cards, apart from each other, so the first never tells the answer;
+ *  - dictation: patterns of the level's length, each first card spread evenly, the rest drawn freely (repeats and all);
+ *  - reading: one note a round, spread evenly.
+ * A pattern never starts on a rest.
+ */
+export function roundsOf(level: Level, kind: Kind, seed: number, count = ROUNDS): Round[] {
+    const random = seededRandom(seed);
+    const choices = [...level.cards];
+    if (kind === 'reading') return balanced(level.cards, count, random).map((id) => ({ sequence: [id, id], choices }));
+    const leads = level.cards.filter((c) => c !== REST);
+    const firsts = balanced(leads, count, random);
+    if (kind === 'perception') {
+        const answers = balanced(level.cards, count, random);
+        return firsts.map((first, i) => ({ sequence: [first, answers[i]], choices }));
+    }
+    return firsts.map((first) => ({ sequence: pattern(level, first, random), choices }));
+}
+
+/**
+ * Points for a card found right, from how long it took (milliseconds from the last sound, or from the note appearing):
+ * 100 within a second, falling steadily to 20 at nine seconds and never below. A wrong card scores nothing.
  */
 export function pointsFor(ms: number, right: boolean): number {
     if (!right) return 0;
@@ -121,20 +228,48 @@ export function pointsFor(ms: number, right: boolean): number {
     return Math.max(20, Math.min(100, Math.round(100 - (s - 1) * 10)));
 }
 
-/** What a level's score means: right out of rounds, and whether it is passed (so the next level is suggested). */
-export function summary(rightRounds: number, rounds = ROUNDS): { right: number; of: number; passed: boolean } {
-    return { right: rightRounds, of: rounds, passed: rightRounds >= Math.min(PASS, rounds) };
+/** The most a round can score: 100 for each card to find. */
+export const mostFor = (round: Round): number => 100 * (round.sequence.length - 1);
+
+/**
+ * What an answer scores. `answer` holds the cards in the order the pupil chose them, the given first card included.
+ * Each card in its right place scores as `pointsFor` says for the time per card to find (or a flat 100 when the
+ * score is not by speed); the round is right only if every card is.
+ */
+export function scoreOf(answer: readonly string[], sequence: readonly string[], ms: number, bySpeed = true): { points: number; right: boolean; marks: boolean[] } {
+    const marks = sequence.map((id, i) => answer[i] === id);
+    const toFind = Math.max(1, sequence.length - 1);
+    const each = bySpeed ? pointsFor(ms / toFind, true) : 100;
+    const found = marks.slice(1).filter(Boolean).length;
+    return { points: found * each, right: marks.every(Boolean), marks };
 }
 
 /**
- * Points for a dictation: each card after the first that is in its right place scores as `pointsFor` would for one
- * card, taking the time per card (the time to build the whole pattern shared out), so a pattern built quickly and right
- * scores 100 a card. The round is right only if every card is.
+ * How a round went, in the words of an observation sheet: right without help (independent recall), right after
+ * hearing it again (prompted recall), or not yet.
  */
-export function dictationPoints(answer: readonly string[], sequence: readonly string[], ms: number): { points: number; right: boolean; marks: boolean[] } {
-    const marks = sequence.map((id, i) => answer[i] === id);
-    const toFind = Math.max(1, sequence.length - 1);
-    const each = pointsFor(ms / toFind, true);
-    const found = marks.slice(1).filter(Boolean).length;
-    return { points: found * each, right: marks.every(Boolean), marks };
+export type Outcome = 'independent' | 'prompted' | 'not-yet';
+
+export interface RoundResult {
+    readonly right: boolean;
+    /** How many times the pupil asked to hear (or see) it again before answering. */
+    readonly replays: number;
+    readonly points: number;
+}
+
+export const outcomeOf = (r: RoundResult): Outcome => (!r.right ? 'not-yet' : r.replays > 0 ? 'prompted' : 'independent');
+
+/** A level's results: how many right (with or without help), each outcome, the points, and whether it is passed (so the next level is suggested). */
+export function summary(results: readonly RoundResult[], rounds = ROUNDS) {
+    const count = (o: Outcome) => results.filter((r) => outcomeOf(r) === o).length;
+    const right = results.filter((r) => r.right).length;
+    return {
+        right,
+        of: rounds,
+        independent: count('independent'),
+        prompted: count('prompted'),
+        notYet: count('not-yet'),
+        points: results.reduce((sum, r) => sum + r.points, 0),
+        passed: right >= Math.min(PASS, rounds),
+    };
 }

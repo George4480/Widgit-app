@@ -390,10 +390,10 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
     });
 });
 
-/** What each area's page offers: Resources (ready-made activities) and Create (the area's board maker). Notation's are still being made. */
-const AREA_PAGES: Record<string, { resources: string; create: string } | null> = {
+/** What each area's page offers: Resources (ready-made activities) and Create (the area's board maker). */
+const AREA_PAGES: Record<string, { resources: string; create: string }> = {
     Rhythm: { resources: '/resources/#rhythm', create: '/resource-creator-rhythm/' },
-    Notation: null,
+    Notation: { resources: '/resources/#notation', create: '/resource-creator-notation/' },
     Pitch: { resources: '/resources/#pitch', create: '/resource-creator-pitch/' },
 };
 
@@ -413,15 +413,10 @@ test.describe('the areas\' pages @hub', () => {
             await expect(page.locator('.view:not([hidden]) .lead')).toHaveText(`${description}.`);
             const view = page.locator('.view:not([hidden])');
             const offers = AREA_PAGES[name];
-            if (offers) {
-                await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAttribute('href', offers.resources);
-                await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAccessibleDescription('Ready-made listening activities, in levels');
-                await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute('href', offers.create);
-                await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAccessibleDescription('Make a board of your own and turn it into a video');
-            } else {
-                await expect(view.locator('.door.soon')).toHaveCount(2);
-                await expect(view.locator('.door.soon .desc')).toHaveText(['Coming next', 'Coming next']);
-            }
+            await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAttribute('href', offers.resources);
+            await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAccessibleDescription('Ready-made listening activities, in levels');
+            await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute('href', offers.create);
+            await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAccessibleDescription('Make a board of your own and turn it into a video');
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
             await back.click();
@@ -476,8 +471,8 @@ test.describe('the areas\' pages @hub', () => {
     });
 
     test('only one view is in the accessibility tree at a time', async ({ page }) => {
-        // The links on each: Resources, Create and the way back (Notation: only the way back, its two cards are still being made).
-        for (const [area, links] of [['rhythm', 3], ['notation', 1], ['pitch', 3]] as const) {
+        // The links on each: Resources, Create and the way back.
+        for (const [area, links] of [['rhythm', 3], ['notation', 3], ['pitch', 3]] as const) {
             await page.goto('about:blank');
             await openMenu(page, `#${area}`);
             await expect(page.getByRole('heading'), area).toHaveCount(1);

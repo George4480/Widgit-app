@@ -1,301 +1,479 @@
-// The Resources page (resources/index.html): the premade listening activities of Rhythm or Pitch, chosen by the
-// address's hash. Screens, all drawn here: the activities (with the cards to use), a level, then the rounds, then the
-// score. The rules are src/exercises/model.ts and the sounds src/exercises/sound.ts; this only draws and listens.
+// The Resources page (resources/index.html): the ready-made activities of Rhythm, Pitch and Notation. The address says
+// which screen is shown (src/exercises/route.ts): an area's activities, an activity's levels, or a level being played,
+// whose score screen follows its eighth round.
+//
+// A round is the app's own idea in small: the cards are shown in step with the sound. The first card appears as its
+// sound is heard, every card lights as it sounds, and a card cannot be answered before it has been heard. A right answer
+// scores more the quicker it comes (a calm bar shows it); a wrong one shows the right cards and, if the teacher wishes,
+// plays the pattern again with them lit. The teacher chooses what helps, each thing on its own (src/exercises/settings.ts).
+//
+// The rules are src/exercises/model.ts, the sounds src/exercises/sound.ts, the pictures src/exercises/pictures.ts.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
-import { CARD_FILES } from '../workspace/card-art';
 import { RESOURCE_SETS } from '../teach/resource-sets';
-import { dictationPoints, LEVELS, LOOKS, pointsFor, roundsOf, summary, ROUNDS, type Area, type Kind, type Look, type Round } from './model';
-import { clamp, melody, rhythm, SAMPLE_RATE } from './sound';
+import {
+    ACTIVITIES, activityOf, levelsOf, mostFor, outcomeOf, pictureId, pointsFor, roundsOf, scoreOf, summary, ROUNDS,
+    type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
+} from './model';
+import { SETTINGS_KEY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings, type Tempo } from './settings';
+import { melody, rhythm, type Timed } from './sound';
+import { Player, type Cue } from './player';
+import { pictureOf, picturesReady } from './pictures';
+import { hashOf, routeOf, type Route } from './route';
 
-const NAMES = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
-const nameOf = (id: string) => NAMES.get(id)?.name ?? id;
-const saysOf = (id: string) => NAMES.get(id)?.says ?? id;
+const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
+const nameOf = (look: Look, id: string) => CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
+const saysOf = (look: Look, id: string) => CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
 
-const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch' };
-const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs' };
-const KINDS: Record<Area, Record<Kind, { title: string; about: string }>> = {
-    pitch: {
-        perception: { title: 'Aural perception', about: 'See and hear the first note. Hear the second: which card is it?' },
-        dictation: { title: 'Melodic dictation', about: 'Hear a short tune. The first note is shown: build the rest.' },
-    },
-    rhythm: {
-        perception: { title: 'Aural perception', about: 'See and hear the first beat. Hear the second: which card is it?' },
-        dictation: { title: 'Rhythmic dictation', about: 'Hear four beats. The first is shown: build the rest.' },
-    },
-};
+const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
+const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave' };
+const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
+
+// What is kept on this device: the teaching settings, each activity's last look, and the best score of each level.
+function read(key: string): string | null {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function write(key: string, value: string): void {
+    try { localStorage.setItem(key, value); } catch { /* private browsing: not kept */ }
+}
+const lookKey = (area: Area, kind: Kind) => `seesong.exercise.look.${area}.${kind}`;
+const bestKey = (r: Required<Route>) => `seesong.exercise.best.${r.area}.${r.kind}.${r.look}.${r.level}`;
 
 const root = document.getElementById('ex') as HTMLElement;
-const areaOf = (hash: string): Area => (hash.replace(/^#/, '').toLowerCase() === 'pitch' ? 'pitch' : 'rhythm');
+const player = new Player();
+let settings: Settings = parseSettings(read(SETTINGS_KEY), matchMedia('(prefers-reduced-motion: reduce)').matches);
+let testSeed: number | null = null;
+/** Set by a press that leads into a level (Next level, Play again): its first round starts at once. */
+let startNow = false;
 
-interface Play {
-    area: Area;
-    look: Look;
-    kind: Kind;
-    levelIndex: number;
-    rounds: Round[];
-    index: number;
-    right: number;
-    score: number;
-    /** Dictation: the cards chosen so far (the first is given). */
-    answer: string[];
-    /** When the clock started for this round (the last sound of the pattern), or null before the sound has played. */
-    clockFrom: number | null;
-    answered: boolean;
+// Everything a screen starts (a sound, its cues, the speed bar, a pause) ends when another screen is drawn.
+let timers: number[] = [];
+let frame = 0;
+function later(ms: number, run: () => void): void {
+    timers.push(window.setTimeout(run, ms));
+}
+function quiet(): void {
+    player.stop();
+    timers.forEach((t) => window.clearTimeout(t));
+    timers = [];
+    cancelAnimationFrame(frame);
 }
 
-const state = {
-    area: areaOf(location.hash),
-    look: LOOKS[areaOf(location.hash)][0] as Look,
-    play: null as Play | null,
-};
-
-// Sound. One context, made on the first press (a browser plays nothing before one).
-let audio: AudioContext | null = null;
-let playing: AudioBufferSourceNode | null = null;
-let soundTimer = 0;
-function sound(samples: Float64Array, onLastStart: () => void, lastStart: number): void {
-    audio ??= new AudioContext();
-    void audio.resume();
-    playing?.stop();
-    window.clearTimeout(soundTimer);
-    const buffer = audio.createBuffer(1, samples.length, SAMPLE_RATE);
-    buffer.getChannelData(0).set(clamp(samples));
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audio.destination);
-    source.start();
-    playing = source;
-    soundTimer = window.setTimeout(onLastStart, lastStart * 1000);
-}
-
-/** The sound of a round, and when its last card starts (seconds). Rhythm counts in for a dictation. */
-function soundOf(play: Play, round: Round): { samples: Float64Array; last: number } {
-    if (play.area === 'pitch') {
-        const m = melody(round.sequence);
-        return { samples: m.samples, last: m.starts[m.starts.length - 1] };
-    }
-    const r = rhythm(round.sequence, play.kind === 'dictation' ? 4 : 0);
-    return { samples: r.samples, last: r.starts[r.starts.length - 1] };
-}
-
-// Best scores, kept on this device only.
-const bestKey = (p: Pick<Play, 'look' | 'kind' | 'levelIndex'>) => `seesong.exercise.best.${p.look}.${p.kind}.${p.levelIndex}`;
-function bestOf(p: Pick<Play, 'look' | 'kind' | 'levelIndex'>): number {
-    try { return Number(localStorage.getItem(bestKey(p))) || 0; } catch { return 0; }
-}
-function keepBest(p: Play): boolean {
-    if (p.score <= bestOf(p)) return false;
-    try { localStorage.setItem(bestKey(p), String(p.score)); } catch { /* private browsing: not kept */ }
-    return true;
-}
-
-// Drawing.
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string | null)[]): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
         if (k === 'class') node.className = v;
         else node.setAttribute(k, v);
     }
-    node.append(...children);
+    node.append(...children.filter((c): c is Node | string => c !== null));
     return node;
 }
-function cardPicture(id: string): HTMLElement {
-    return el('img', { src: CARD_FILES[id].url, alt: '', width: '1024', height: '1024', draggable: 'false' });
+const options = (words = settings.words) => ({ words, colour: settings.colour });
+const picture = (look: Look, id: string, words?: boolean) => el('img', { src: pictureOf(look, id, options(words)), alt: '', draggable: 'false' });
+const mark = (text: string, cls = 'q') => el('span', { class: cls, 'aria-hidden': 'true' }, text);
+
+/** The look an activity was last used in, or its first. */
+function lookFor(area: Area, activity: Activity): Look {
+    const kept = read(lookKey(area, activity.kind)) as Look | null;
+    return kept && activity.looks.includes(kept) ? kept : activity.looks[0];
 }
-function screen(title: string, back: { href?: string; label: string; onClick?: () => void }, ...body: Node[]): void {
-    const backLink = el('a', { class: 'back', href: back.href ?? '#' }, back.label);
-    if (back.onClick) backLink.addEventListener('click', (e) => { e.preventDefault(); back.onClick!(); });
-    const h1 = el('h1', { tabindex: '-1' }, title);
-    root.replaceChildren(el('header', { class: 'bar' }, backLink, h1), ...body);
-    h1.focus({ preventScroll: true });
+/** The look a slot is drawn in: a reading round shows its note on the stave and is answered in the activity's look. */
+const slotLook = (kind: Kind, index: number, look: Look): Look => (kind === 'reading' && index === 0 ? 'stave' : look);
+
+function screen(head: HTMLElement, ...body: (Node | null)[]): void {
+    root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
+    head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+}
+function header(title: string, back: { href: string; label: string }, withSettings: boolean): HTMLElement {
+    const bar = el('header', { class: 'bar' }, el('a', { class: 'back', href: back.href }, back.label), el('h1', { tabindex: '-1' }, title));
+    if (withSettings) {
+        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, 'Teaching settings');
+        open.addEventListener('click', openSettings);
+        bar.append(open);
+    }
+    return bar;
 }
 
-function drawHome(): void {
-    state.play = null;
-    playing?.stop();
-    const area = state.area;
+// ---- The screens ----
+
+function render(): void {
+    quiet();
+    play = null;
+    const route = routeOf(location.hash);
+    if (!route.kind) return drawHome(route.area);
+    const activity = activityOf(route.area, route.kind)!;
+    if (!route.look) {
+        history.replaceState(null, '', hashOf({ ...route, look: lookFor(route.area, activity) }));
+        return render();
+    }
+    write(lookKey(route.area, route.kind), route.look);
+    if (!route.level) return drawLevels(route as Required<Omit<Route, 'level'>>);
+    drawPlay(route as Required<Route>);
+}
+
+function drawHome(area: Area): void {
     document.title = `${AREA_TITLE[area]} resources — See Song`;
-    const looks = el('div', { class: 'looks', role: 'radiogroup', 'aria-label': 'Cards to use' });
-    for (const look of LOOKS[area]) {
-        const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(look === state.look), 'data-look': look }, LOOK_NAME[look]);
-        b.addEventListener('click', () => { state.look = look; drawHome(); });
-        looks.append(b);
+    const list = el('ul', { class: 'kinds' });
+    for (const activity of ACTIVITIES[area]) {
+        const look = lookFor(area, activity);
+        const first = levelsOf(area, activity.kind, look)[0].cards[0];
+        const preview = el('span', { class: 'preview', 'aria-hidden': 'true' },
+            picture(slotLook(activity.kind, 0, look), first, activity.kind === 'reading' ? false : undefined),
+            mark('?'), activity.kind === 'dictation' ? mark('?') : null);
+        list.append(el('li', {}, el('a', { class: 'door', href: hashOf({ area, kind: activity.kind }), 'data-kind': activity.kind },
+            preview, el('span', { class: 'word' }, activity.title), el('span', { class: 'desc' }, activity.about))));
     }
-    const kinds = el('ul', { class: 'kinds' });
-    for (const kind of ['perception', 'dictation'] as Kind[]) {
-        const first = LEVELS[state.look][kind][0];
-        const pic = el('div', { class: 'tile' }, cardPicture(first.cards[0]), el('span', { class: 'q', 'aria-hidden': 'true' }, '?'));
-        const b = el('button', { type: 'button', class: 'door', 'data-kind': kind }, pic,
-            el('span', { class: 'word' }, KINDS[area][kind].title), el('span', { class: 'desc' }, KINDS[area][kind].about));
-        b.addEventListener('click', () => drawLevels(kind));
-        kinds.append(el('li', {}, b));
-    }
-    screen(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` },
-        el('p', { class: 'lead' }, 'Cards to use'), looks, kinds);
+    screen(header(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` }, true), list);
 }
 
-function drawLevels(kind: Kind): void {
-    const area = state.area;
+function drawLevels(route: Required<Omit<Route, 'level'>>): void {
+    const { area, kind, look } = route;
+    const activity = activityOf(area, kind)!;
+    document.title = `${activity.title} — ${AREA_TITLE[area]} resources — See Song`;
+    let looks: HTMLElement | null = null;
+    if (activity.looks.length > 1) {
+        looks = el('div', { class: 'looks', role: 'radiogroup', 'aria-label': kind === 'reading' ? 'Answer with' : 'Cards' },
+            el('span', { class: 'looks-label', 'aria-hidden': 'true' }, kind === 'reading' ? 'Answer with' : 'Cards'));
+        for (const l of activity.looks) {
+            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === look), 'data-look': l }, LOOK_NAME[l]);
+            b.addEventListener('click', () => { if (l !== look) location.replace(hashOf({ area, kind, look: l })); });
+            looks.append(b);
+        }
+    }
     const list = el('ol', { class: 'levels' });
-    LEVELS[state.look][kind].forEach((level, i) => {
-        const best = bestOf({ look: state.look, kind, levelIndex: i });
-        const b = el('button', { type: 'button', 'data-level': String(i + 1) },
-            el('span', { class: 'word' }, level.name), el('span', { class: 'desc' }, level.about),
-            el('span', { class: 'cards' }, ...level.cards.map(cardPicture)),
-            el('span', { class: 'best' }, best ? `Best: ${best}` : ''));
-        b.addEventListener('click', () => start(kind, i));
-        list.append(el('li', {}, b));
+    levelsOf(area, kind, look).forEach((level, i) => {
+        const best = Number(read(bestKey({ area, kind, look, level: i + 1 }))) || 0;
+        list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ area, kind, look, level: i + 1 }), 'data-level': String(i + 1) },
+            el('span', { class: 'word' }, level.name),
+            el('span', { class: 'best' }, best ? `Best: ${best}` : ''),
+            el('span', { class: 'desc' }, level.about),
+            el('span', { class: 'cards', 'aria-hidden': 'true' }, ...level.cards.map((id) => picture(look, id))))));
     });
-    screen(KINDS[area][kind].title, { label: 'Back', onClick: drawHome }, el('p', { class: 'lead' }, `${LOOK_NAME[state.look]}: choose a level.`), list);
+    screen(header(activity.title, { href: hashOf({ area }), label: 'Back' }, true), looks, list);
 }
 
-function start(kind: Kind, levelIndex: number): void {
-    const level = LEVELS[state.look][kind][levelIndex];
-    const seed = testSeed ?? Math.floor(Math.random() * 2 ** 31);
-    state.play = { area: state.area, look: state.look, kind, levelIndex, rounds: roundsOf(level, kind, seed), index: 0, right: 0, score: 0, answer: [], clockFrom: null, answered: false };
-    drawRound();
+interface Play {
+    readonly route: Required<Route>;
+    readonly activity: Activity;
+    readonly level: Level;
+    readonly rounds: Round[];
+    index: number;
+    results: RoundResult[];
+    /** This round: the cards chosen so far (the given first card included). */
+    answer: string[];
+    replays: number;
+    /** Whether the round's sound has been started (a press before that starts it). */
+    started: boolean;
+    /** The last card of the round heard so far (-1 before the first): no card can be answered before it is heard. */
+    heard: number;
+    /** When the clock started (the last card heard, or the note shown), or null before. */
+    clockFrom: number | null;
+    answered: boolean;
+}
+let play: Play | null = null;
+
+function drawPlay(route: Required<Route>): void {
+    const activity = activityOf(route.area, route.kind)!;
+    const level = levelsOf(route.area, route.kind, route.look)[route.level - 1];
+    document.title = `${activity.title}, ${level.name} — See Song`;
+    play = {
+        route, activity, level,
+        rounds: roundsOf(level, route.kind, testSeed ?? Math.floor(Math.random() * 2 ** 31)),
+        index: 0, results: [], answer: [], replays: 0, started: false, heard: -1, clockFrom: null, answered: false,
+    };
+    const now = startNow;
+    startNow = false;
+    drawRound(now);
 }
 
-function drawRound(): void {
-    const play = state.play!;
-    const round = play.rounds[play.index];
-    const level = LEVELS[play.look][play.kind][play.levelIndex];
-    play.answer = [round.sequence[0]];
-    play.clockFrom = null;
-    play.answered = false;
+/** The round's sound, timed: a rhythm (counted in, if the teacher wishes), a tune, or a reading round's one note. */
+function timedOf(p: Play, round: Round): Timed {
+    const beat = beatSeconds(settings.tempo);
+    if (p.route.area === 'rhythm') return rhythm(round.sequence, settings.countIn ? 4 : 0, beat);
+    if (p.activity.kind === 'reading') return melody([round.sequence[0]], beat);
+    return melody(round.sequence, beat);
+}
 
-    const slots = el('ol', { class: 'slots', 'aria-label': 'The pattern' });
-    round.sequence.forEach((id, i) => {
-        slots.append(el('li', { class: i === 0 ? 'slot given' : 'slot', 'aria-label': i === 0 ? nameOf(id) : 'To find' },
-            i === 0 ? cardPicture(id) : el('span', { class: 'q', 'aria-hidden': 'true' }, '?')));
-    });
-    const status = el('p', { class: 'status', role: 'status' }, 'Press Play to listen.');
-    const playBtn = el('button', { type: 'button', class: 'play primary' }, 'Play');
+function drawRound(startAtOnce: boolean): void {
+    quiet();
+    const p = play!;
+    const round = p.rounds[p.index];
+    const { kind } = p.activity;
+    const look = p.route.look;
+    const reading = kind === 'reading';
+    p.answer = [round.sequence[0]];
+    p.replays = 0;
+    p.started = false;
+    p.heard = -1;
+    p.clockFrom = null;
+    p.answered = false;
+    const timed = timedOf(p, round);
+    const last = round.sequence.length - 1;
+
+    const slots = el('ol', { class: 'slots', 'aria-label': reading ? 'The note and its card' : 'The pattern' });
+    slots.style.setProperty('--n', String(round.sequence.length));
+    round.sequence.forEach((_, i) => slots.append(el('li', { class: i === 0 ? 'slot given waiting' : 'slot', 'aria-label': i === 0 ? (reading ? 'The note, shown when you press Show me' : 'The first card, shown as it sounds') : 'To find' },
+        i === 0 ? mark(reading ? '?' : '♪', 'q wait') : mark('?'))));
+    const cells = () => [...slots.children] as HTMLElement[];
+    const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map(() => el('li', {}))) : null;
+    const speed = settings.bySpeed ? el('div', { class: 'speed', 'aria-hidden': 'true' }, el('span', { class: 'fill' })) : null;
+    const status = el('p', { class: 'status', role: 'status' }, reading ? 'Press Show me.' : 'Press Play to listen.');
+    const score = el('span', { class: 'score' }, `Score ${p.results.reduce((s, r) => s + r.points, 0)}`);
+    const main = el('button', { type: 'button', class: 'play primary' }, reading ? 'Show me' : 'Play');
     const undo = el('button', { type: 'button', class: 'undo', hidden: '' }, 'Undo');
-    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, play.index + 1 < ROUNDS ? 'Next' : 'See my score');
+    const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Hear it with the cards');
+    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < ROUNDS ? 'Next' : 'See my score');
     const choices = el('div', { class: 'choices', role: 'group', 'aria-label': 'Choose a card' });
+    choices.style.setProperty('--c', String(round.choices.length));
     for (const id of round.choices) {
-        const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': saysOf(id) }, cardPicture(id));
+        const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': saysOf(look, id) }, picture(look, id));
         b.addEventListener('click', () => choose(id, b));
         choices.append(b);
     }
 
-    const listen = () => {
-        const { samples, last } = soundOf(play, round);
-        status.textContent = 'Listen…';
-        playBtn.textContent = 'Hear again';
-        sound(samples, () => {
-            // The clock starts with the last card's sound, once only: hearing it again gives no extra time.
-            if (play.clockFrom === null) play.clockFrom = performance.now();
-            if (!play.answered) status.textContent = play.kind === 'perception' ? 'Which card was the second one?' : 'Build the pattern.';
-        }, last);
+    const show = (i: number, id: string) => {
+        const cell = cells()[i];
+        cell.classList.remove('waiting');
+        cell.replaceChildren(picture(slotLook(kind, i, look), id, reading && i === 0 ? false : undefined));
+        cell.setAttribute('aria-label', reading && i === 0 ? 'A note on the stave' : nameOf(slotLook(kind, i, look), id));
     };
-    playBtn.addEventListener('click', listen);
+    const light = (i: number | null) => {
+        if (!settings.light) return;
+        cells().forEach((c, k) => c.classList.toggle('lit', k === i));
+    };
+    const lightBeat = (i: number | null) => {
+        if (!beats || !settings.light) return;
+        [...beats.children].forEach((d, k) => d.classList.toggle('lit', k === i));
+    };
+    const startClock = () => {
+        if (p.clockFrom !== null) return;
+        p.clockFrom = performance.now();
+        if (!speed) return;
+        speed.classList.add('on');
+        const fill = speed.firstElementChild as HTMLElement;
+        const step = () => {
+            if (play !== p || p.answered || p.clockFrom === null) return;
+            fill.style.width = `${pointsFor(performance.now() - p.clockFrom, true)}%`;
+            if (settings.calm) later(1000, step);
+            else frame = requestAnimationFrame(step);
+        };
+        step();
+    };
+    const prompt = () => {
+        if (p.answered) return;
+        status.textContent = reading ? `Which ${look === 'hands' ? 'hand sign' : 'bell'} is it?` : kind === 'perception' ? 'Which card was the second one?' : 'Build the pattern.';
+    };
 
-    const fill = () => {
-        const cells = slots.querySelectorAll<HTMLElement>('.slot');
-        cells.forEach((cell, i) => {
-            if (i === 0) return;
-            const id = play.answer[i];
-            cell.replaceChildren(id ? cardPicture(id) : el('span', { class: 'q', 'aria-hidden': 'true' }, '?'));
-            cell.setAttribute('aria-label', id ? nameOf(id) : 'To find');
-        });
-        undo.hidden = play.answered || play.answer.length < 2;
+    /** Play the round's sound with its cues: the count-in, then each card shown (the first) and lit as it sounds. */
+    const sound = (withCards: boolean) => {
+        const cues: Cue[] = [];
+        timed.countIn.forEach((t, k) => cues.push({ at: t, run: () => lightBeat(k) }));
+        timed.starts.forEach((t, i) => cues.push({ at: t, run: () => {
+            lightBeat(null);
+            if (i === 0 && reading) light(0);
+            if (reading) return;
+            if (i === 0) show(0, round.sequence[0]);
+            if (withCards && i > 0) show(i, round.sequence[i]);
+            light(i);
+            p.heard = Math.max(p.heard, i);
+            if (i === last) { startClock(); prompt(); }
+        } }));
+        cues.push({ at: timed.end, run: () => light(null) });
+        player.play(timed.samples, cues);
     };
-    const elapsed = () => (play.clockFrom === null ? 0 : performance.now() - play.clockFrom);
-    const finish = (right: boolean, points: number, marks: boolean[]) => {
-        play.answered = true;
-        if (right) play.right++;
-        play.score += points;
-        score.textContent = `Score ${play.score}`;
-        slots.querySelectorAll<HTMLElement>('.slot').forEach((cell, i) => {
-            if (i === 0) return;
-            cell.classList.add(marks[i] ? 'right' : 'wrong');
-            if (!marks[i]) cell.replaceChildren(cardPicture(round.sequence[i]));
-            cell.setAttribute('aria-label', nameOf(round.sequence[i]));
-        });
-        status.textContent = right ? `Yes! +${points}` : points ? `Nearly. +${points}. The right cards are shown.` : `Not quite. It was ${round.sequence.slice(1).map(nameOf).join(', ')}.`;
-        root.dataset.result = right ? 'right' : 'wrong';
-        for (const b of choices.querySelectorAll('button')) b.disabled = true;
-        undo.hidden = true;
-        next.hidden = false;
-        next.focus();
-    };
-    const choose = (id: string, button: HTMLButtonElement) => {
-        if (play.answered) return;
-        if (play.clockFrom === null) {
-            // A press before the sound has been heard: play it first.
-            listen();
+    const listen = () => {
+        if (p.answered) return;
+        p.started = true;
+        if (reading) {
+            if (p.heard < 0) {
+                show(0, round.sequence[0]);
+                p.heard = 1;
+                startClock();
+                prompt();
+                if (!settings.readingSound) { main.hidden = true; return; }
+            } else p.replays++;
+            main.textContent = 'Hear it';
+            if (!settings.hearAgain) main.hidden = true;
+            sound(false);
             return;
         }
-        play.answer.push(id);
-        button.classList.add('picked');
-        window.setTimeout(() => button.classList.remove('picked'), 200);
-        fill();
-        if (play.answer.length < round.sequence.length) return;
-        if (play.kind === 'perception') {
-            const right = id === round.sequence[1];
-            finish(right, pointsFor(elapsed(), right), [true, right]);
-        } else {
-            const r = dictationPoints(play.answer, round.sequence, elapsed());
-            finish(r.right, r.points, r.marks);
-        }
+        if (p.clockFrom !== null) p.replays++;
+        status.textContent = 'Listen…';
+        main.textContent = 'Hear it again';
+        if (!settings.hearAgain) main.hidden = true;
+        sound(false);
     };
-    undo.addEventListener('click', () => { if (play.answer.length > 1) { play.answer.pop(); fill(); } });
+    main.addEventListener('click', listen);
+
+    const fill = () => {
+        cells().forEach((cell, i) => {
+            if (i === 0) return;
+            const id = p.answer[i];
+            if (id) show(i, id);
+            else { cell.replaceChildren(mark('?')); cell.setAttribute('aria-label', 'To find'); }
+        });
+        undo.hidden = p.answered || p.answer.length < 2;
+    };
+    const choose = (id: string, button: HTMLButtonElement) => {
+        if (p.answered) return;
+        if (!p.started) { listen(); return; }
+        if (p.answer.length > p.heard) { status.textContent = 'Listen to that card first.'; return; }
+        p.answer.push(id);
+        button.classList.add('picked');
+        later(200, () => button.classList.remove('picked'));
+        fill();
+        if (p.answer.length === round.sequence.length) finish();
+    };
+    undo.addEventListener('click', () => { if (!p.answered && p.answer.length > 1) { p.answer.pop(); fill(); } });
+
+    const finish = () => {
+        const ms = p.clockFrom === null ? 0 : performance.now() - p.clockFrom;
+        const result = scoreOf(p.answer, round.sequence, ms, settings.bySpeed);
+        p.answered = true;
+        p.results.push({ right: result.right, replays: p.replays, points: result.points });
+        if (speed) (speed.firstElementChild as HTMLElement).style.width = `${Math.round((100 * result.points) / mostFor(round))}%`;
+        cells().forEach((cell, i) => {
+            if (i === 0) return;
+            cell.classList.add(result.marks[i] ? 'right' : 'wrong');
+            if (!result.marks[i]) show(i, round.sequence[i]);
+        });
+        const found = result.marks.slice(1).filter(Boolean).length;
+        status.textContent = result.right ? `Yes! +${result.points}`
+            : found > 0 ? `Nearly: +${result.points}. The right cards are shown.`
+            : kind === 'dictation' ? 'Not yet. The right cards are shown.'
+            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}.`;
+        root.dataset.result = result.right ? 'right' : 'wrong';
+        score.textContent = `Score ${p.results.reduce((s, r) => s + r.points, 0)}`;
+        for (const b of choices.querySelectorAll('button')) b.disabled = true;
+        main.hidden = true;
+        undo.hidden = true;
+        again.hidden = false;
+        next.hidden = false;
+        next.focus();
+        if (!result.right && settings.replayAnswer) later(700, () => { status.textContent += ' Listen to how it goes.'; sound(true); });
+    };
+    again.addEventListener('click', () => sound(true));
     next.addEventListener('click', () => {
         delete root.dataset.result;
-        play.index++;
-        if (play.index < ROUNDS) { drawRound(); listenSoon(); } else drawEnd();
+        p.index++;
+        if (p.index < ROUNDS) drawRound(true);
+        else drawEnd();
     });
 
-    const score = el('span', { class: 'score' }, `Score ${play.score}`);
-    screen(`${KINDS[play.area][play.kind].title} · ${level.name}`, { label: 'Stop', onClick: () => drawLevels(play.kind) },
-        el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${play.index + 1} of ${ROUNDS}`), score),
-        slots, el('div', { class: 'actions' }, playBtn, undo, next), status, choices);
-    listenSoon = () => listen();
+    delete root.dataset.result;
+    screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
+        el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${ROUNDS}`), score),
+        beats, slots, speed,
+        el('div', { class: 'actions' }, main, undo, again, next),
+        status, choices);
+    if (startAtOnce) listen();
 }
-/** After Next the round's sound starts at once (the press was the gesture); the first round waits for Play. */
-let listenSoon: () => void = () => {};
 
 function drawEnd(): void {
-    const play = state.play!;
-    const level = LEVELS[play.look][play.kind];
-    const s = summary(play.right);
-    const isBest = keepBest(play);
-    const again = el('button', { type: 'button', class: 'again' }, 'Play again');
-    again.addEventListener('click', () => { start(play.kind, play.levelIndex); listenSoon(); });
-    const levels = el('button', { type: 'button' }, 'Choose a level');
-    levels.addEventListener('click', () => drawLevels(play.kind));
-    const actions = el('div', { class: 'actions' }, again, levels);
-    if (s.passed && play.levelIndex + 1 < level.length) {
-        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${level[play.levelIndex + 1].name}`);
-        nextLevel.addEventListener('click', () => { start(play.kind, play.levelIndex + 1); listenSoon(); });
-        actions.prepend(nextLevel);
+    quiet();
+    const p = play!;
+    const { route } = p;
+    const s = summary(p.results);
+    const levels = levelsOf(route.area, route.kind, route.look);
+    const best = Number(read(bestKey(route))) || 0;
+    const isBest = s.points > best;
+    if (isBest) write(bestKey(route), String(s.points));
+
+    const strip = el('ol', { class: 'results', 'aria-label': 'Each round' });
+    p.results.forEach((r, i) => {
+        const o = outcomeOf(r);
+        strip.append(el('li', { class: o, 'aria-label': `Round ${i + 1}: ${OUTCOME[o].toLowerCase()}` }, mark(o === 'not-yet' ? '·' : '✓', 'tick')));
+    });
+    const counts = el('dl', { class: 'counts' },
+        ...(['independent', 'prompted', 'not-yet'] as Outcome[]).flatMap((o) => [
+            el('dt', {}, el('span', { class: `key ${o}`, 'aria-hidden': 'true' }), OUTCOME[o]),
+            el('dd', { 'data-outcome': o }, String(o === 'independent' ? s.independent : o === 'prompted' ? s.prompted : s.notYet)),
+        ]));
+    const actions = el('div', { class: 'actions' });
+    if (s.passed && route.level < levels.length) {
+        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${levels[route.level].name}`);
+        nextLevel.addEventListener('click', () => { startNow = true; location.hash = hashOf({ ...route, level: route.level + 1 }); });
+        actions.append(nextLevel);
     }
-    screen('Your score', { label: 'Back', onClick: drawHome },
-        el('p', { class: 'big', 'data-score': String(play.score) }, String(play.score)),
+    const againBtn = el('button', { type: 'button', class: s.passed && route.level < levels.length ? 'again' : 'again primary' }, 'Play again');
+    againBtn.addEventListener('click', () => { startNow = true; drawPlay(route); });
+    actions.append(againBtn, el('a', { class: 'button', href: hashOf({ area: route.area, kind: route.kind, look: route.look }) }, 'Choose a level'));
+
+    screen(header(s.passed ? 'Well done!' : 'Your score', { href: hashOf({ area: route.area, kind: route.kind, look: route.look }), label: 'Back' }, false),
+        el('p', { class: 'big', 'data-score': String(s.points) }, String(s.points)),
         el('p', { class: 'lead' }, `${s.right} of ${s.of} right${isBest ? ' · a new best!' : ''}`),
-        el('p', { class: 'note' }, s.passed ? 'Well done.' : 'Keep practising: six right opens the next level.'),
+        strip, counts,
+        s.passed ? null : el('p', { class: 'note' }, 'Six right opens the next level.'),
         actions);
     actions.querySelector<HTMLElement>('button')?.focus();
 }
 
+// ---- Teaching settings ----
+
+let dialog: HTMLDialogElement | null = null;
+function openSettings(): void {
+    dialog ??= buildSettings();
+    for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
+        if (input.type === 'checkbox') input.checked = settings[input.name as keyof Settings] as boolean;
+        else input.checked = Number(input.value) === settings.tempo;
+    }
+    dialog.showModal();
+}
+function buildSettings(): HTMLDialogElement {
+    const check = (name: keyof Settings, label: string) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }), el('span', {}, label));
+    const tempo = el('div', { class: 'tempo', role: 'radiogroup', 'aria-label': 'Speed' },
+        ...TEMPOS.map((t) => el('label', {}, el('input', { type: 'radio', name: 'tempo', value: String(t) }), el('span', {}, { 60: 'Slow', 80: 'Steady', 100: 'Quick' }[t]))));
+    const form = el('form', { method: 'dialog' },
+        el('h2', { id: 'settings-title' }, 'Teaching settings'),
+        el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
+        el('fieldset', {}, el('legend', {}, 'What is seen'),
+            check('light', 'Light each card as it sounds'),
+            check('words', 'Show the words on the hand signs and the stave notes'),
+            check('colour', 'Colour the stave notes like their bells')),
+        el('fieldset', {}, el('legend', {}, 'What is heard'),
+            check('hearAgain', 'Offer "Hear it again" before answering'),
+            check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
+            check('readingSound', 'Read the note: play the note as it appears')),
+        el('fieldset', {}, el('legend', {}, 'Time'),
+            tempo,
+            check('countIn', 'Count four beats in before a rhythm'),
+            check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
+            check('calm', 'Calm motion: nothing grows or slides')),
+        el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
+    form.addEventListener('change', (e) => {
+        const input = e.target as HTMLInputElement;
+        const value: boolean | Tempo = input.type === 'checkbox' ? input.checked : (Number(input.value) as Tempo);
+        settings = settingsFrom({ ...settings, [input.name]: value }, settings.calm);
+        write(SETTINGS_KEY, JSON.stringify(settings));
+        applySettings();
+    });
+    const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
+    // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
+    d.addEventListener('close', () => { if (!play) render(); });
+    document.body.append(d);
+    return d;
+}
+function applySettings(): void {
+    document.documentElement.toggleAttribute('data-calm', settings.calm);
+}
+
 // Test builds only: fixed rounds, and a look at the round being played (production builds drop this; build.spec checks).
-let testSeed: number | null = null;
 if (import.meta.env.MODE === 'test') {
     (window as unknown as { __seesongTest: unknown }).__seesongTest = {
         exercises: {
             seed(n: number) { testSeed = n; },
-            round: () => (state.play ? { ...state.play.rounds[state.play.index], index: state.play.index, score: state.play.score, right: state.play.right, clock: state.play.clockFrom !== null } : null),
+            round: () => (play ? {
+                ...play.rounds[play.index], index: play.index, heard: play.heard, replays: play.replays, answered: play.answered,
+                clock: play.clockFrom !== null, points: play.results.reduce((s, r) => s + r.points, 0), results: play.results,
+            } : null),
+            settings: () => settings,
+            staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
+            ready: () => picturesReady(),
         },
     };
 }
 
+applySettings();
 injectVercelAnalytics();
-drawHome();
-window.addEventListener('hashchange', () => {
-    state.area = areaOf(location.hash);
-    state.look = LOOKS[state.area][0];
-    drawHome();
-});
+window.addEventListener('hashchange', render);
+void picturesReady().then(render);

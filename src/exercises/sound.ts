@@ -13,18 +13,26 @@ export const BEAT_SECONDS = 0.75;
 
 const hz = (id: string) => frequencyOf({ tonic: 60 }, CARD_NOTES[id])!;
 
-/** Bell notes one after another, `gap` seconds apart. Returns the samples and when each note starts. */
-export function melody(ids: readonly string[], gap = NOTE_SECONDS): { samples: Float64Array; starts: number[] } {
+/** What the page needs to play a pattern and light its cards in time: the samples, when each card starts, when each count-in beat sounds, and when the last card's time is over. */
+export interface Timed {
+    readonly samples: Float64Array;
+    readonly starts: readonly number[];
+    readonly countIn: readonly number[];
+    readonly end: number;
+}
+
+/** Bell notes one after another, `gap` seconds apart (any note in CARD_NOTES: a bell, a hand sign or a stave card). */
+export function melody(ids: readonly string[], gap = NOTE_SECONDS): Timed {
     const starts = ids.map((_, i) => i * gap);
     const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id)), gain: 0.55 }));
-    return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts };
+    return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], end: starts[starts.length - 1] + gap };
 }
 
 /**
  * Rhythm cards of one beat each (any card in CARD_BEATS that lasts one beat), with a click on every beat,
  * after `countIn` beats of clicks alone. Returns the samples and when each card's beat starts.
  */
-export function rhythm(ids: readonly string[], countIn = 0, beat = BEAT_SECONDS): { samples: Float64Array; starts: number[] } {
+export function rhythm(ids: readonly string[], countIn = 0, beat = BEAT_SECONDS): Timed {
     const hits: Hit[] = [];
     const total = countIn + ids.length;
     for (let b = 0; b < total; b++) hits.push({ at: b * beat, voice: click(b === 0 || b === countIn), gain: 0.35 });
@@ -32,7 +40,7 @@ export function rhythm(ids: readonly string[], countIn = 0, beat = BEAT_SECONDS)
     ids.forEach((id, i) => {
         (CARD_BEATS[id] ?? []).forEach(([n, d], k) => hits.push({ at: starts[i] + (n / d) * beat, voice: clap(k + 1), gain: 0.6 }));
     });
-    return { samples: mixHits(hits, total * beat + 0.4), starts };
+    return { samples: mixHits(hits, total * beat + 0.4), starts, countIn: Array.from({ length: countIn }, (_, b) => b * beat), end: total * beat };
 }
 
 /** Samples kept in range for a sound card. */
