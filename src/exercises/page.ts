@@ -407,8 +407,8 @@ let currentTake: { inject(taps: readonly Tap[]): void; injectOnClock(ms: readonl
 
 /**
  * A round of a tapping activity. Keep the beat: tap each beat, the click and the light falling away as the level says.
- * Tap the rhythm: the cards are shown; after the count-in, tap each sound (press and hold a long note). Echo it back:
- * the rhythm is heard with its cards hidden, then the pupil taps it back over as many beats, and the cards are shown.
+ * Tap the rhythm: the cards are shown; the rhythm is heard, each card lit as it sounds, then the pupil taps it over as
+ * many beats again (pressing and holding a long note). Echo it back: the same with the cards hidden until it is tapped.
  * The taps are matched to the sounds (src/exercises/rhythm-time.ts), allowing for the device's delay from the settings.
  */
 function drawTake(startAtOnce: boolean): void {
@@ -426,7 +426,9 @@ function drawTake(startAtOnce: boolean): void {
     const support = level.support;
     const clickOn = (b: number) => !support || support.click === 'all' || (support.click === 'start' && b < 4);
     const lampOn = (b: number) => !support || support.lamp === 'all' || (support.lamp === 'start' && b < 4);
-    const take: Take = kind === 'echo' ? echoTrack(round.sequence, 4, beat, voiceOf(level)) : takeTrack(tapBeats, 4, beat, kind === 'pulse' ? clickOn : () => true);
+    // Tap the rhythm and Echo it back both hear the rhythm first, then tap it over as many beats again, the beat running on
+    // through both; Tap the rhythm shows its cards all the while, Echo it back only once it is tapped.
+    const take: Take = kind === 'pulse' ? takeTrack(tapBeats, 4, beat, clickOn) : echoTrack(round.sequence, 4, beat, voiceOf(level));
     p.answer = [];
     p.replays = 0;
     p.started = false;
@@ -442,10 +444,9 @@ function drawTake(startAtOnce: boolean): void {
     slots.style.setProperty('--n', String(kind === 'pulse' ? tapBeats : round.sequence.length));
     const cells = () => [...slots.children] as HTMLElement[];
     const status = el('p', { class: 'status', role: 'status', id: 'take-status' },
-        kind === 'pulse' ? 'Press Go, then tap the big button with every beat.' : kind === 'tap' ? 'Press Go. After the count-in, tap each sound.' : 'Press Listen. Then tap it back.');
+        kind === 'pulse' ? 'Press Go, then tap the big button with every beat.' : kind === 'tap' ? 'Press Listen. Hear the rhythm, then tap it.' : 'Press Listen. Then tap it back.');
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`);
-    const main = el('button', { type: 'button', class: 'play primary' }, kind === 'echo' ? 'Listen' : 'Go');
-    const demo = kind === 'tap' ? el('button', { type: 'button', class: 'demo' }, 'Hear it first') : null;
+    const main = el('button', { type: 'button', class: 'play primary' }, kind === 'pulse' ? 'Go' : 'Listen');
     const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Try again');
     const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < rounds ? 'Next' : 'See my score');
     const pad = el('button', { type: 'button', class: 'pad', 'aria-describedby': 'take-status' }, el('span', {}, 'Tap'));
@@ -490,11 +491,10 @@ function drawTake(startAtOnce: boolean): void {
         collecting = true;
         clearMarks();
         main.hidden = true;
-        if (demo) demo.hidden = true;
-        status.textContent = kind === 'echo' ? 'Listen…' : 'Get ready…';
+        status.textContent = kind === 'pulse' ? 'Get ready…' : 'Listen…';
         pad.focus({ preventScroll: true });
         const cues: Cue[] = [];
-        take.countIn.forEach((t, k) => cues.push({ at: t, run: () => { lightBeat(k); if (kind !== 'echo') status.textContent = `${k + 1}…`; } }));
+        take.countIn.forEach((t, k) => cues.push({ at: t, run: () => { lightBeat(k); if (kind === 'pulse') status.textContent = `${k + 1}…`; } }));
         if (kind === 'pulse') {
             take.beatTimes.forEach((t, b) => cues.push({ at: t, run: () => {
                 lightBeat(null);
@@ -504,13 +504,10 @@ function drawTake(startAtOnce: boolean): void {
                 else lightCell(null);
             } }));
         } else {
+            // Heard first, each card lit as it sounds (hidden ones too, in an echo); then the pupil's turn, each card lit on its beat.
             const lead = take.countIn.length * beat;
-            if (kind === 'echo') {
-                pattern!.cardStarts.forEach((cb, i) => cues.push({ at: lead + cb * beat, run: () => { lightBeat(null); lightCell(i); } }));
-                cues.push({ at: take.tapFrom, run: () => { lightCell(null); status.textContent = 'Your turn: tap it back'; } });
-            } else {
-                cues.push({ at: take.tapFrom, run: () => { lightBeat(null); status.textContent = 'Tap!'; } });
-            }
+            pattern!.cardStarts.forEach((cb, i) => cues.push({ at: lead + cb * beat, run: () => { lightBeat(null); lightCell(i); } }));
+            cues.push({ at: take.tapFrom, run: () => { lightCell(null); status.textContent = kind === 'echo' ? 'Your turn: tap it back' : 'Your turn: tap it'; } });
             pattern!.cardStarts.forEach((cb, i) => cues.push({ at: take.tapFrom + cb * beat, run: () => lightCell(i) }));
         }
         cues.push({ at: take.end, run: () => lightCell(null) });
@@ -518,16 +515,6 @@ function drawTake(startAtOnce: boolean): void {
         void player.play(take.samples, cues);
     };
     main.addEventListener('click', go);
-    demo?.addEventListener('click', () => {
-        if (p.started) return;
-        p.replays++;
-        status.textContent = 'Listen…';
-        const heard = rhythm(round.sequence, 4, beat, voiceOf(level));
-        const cues: Cue[] = heard.countIn.map((t, k) => ({ at: t, run: () => lightBeat(k) }));
-        heard.starts.forEach((t, i) => cues.push({ at: t, run: () => { lightBeat(null); lightCell(i); } }));
-        cues.push({ at: heard.end, run: () => { lightCell(null); status.textContent = 'Now press Go and tap it.'; } });
-        void player.play(heard.samples, cues);
-    });
 
     /** Judge the taps against the sounds and show how each went. */
     const finish = (injected?: readonly Tap[]) => {
@@ -599,7 +586,7 @@ function drawTake(startAtOnce: boolean): void {
     screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${rounds}`), score),
         beats, slots,
-        el('div', { class: 'actions' }, main, demo, again, next),
+        el('div', { class: 'actions' }, main, again, next),
         status, pad);
     if (startAtOnce) go();
 }

@@ -13,8 +13,9 @@ perception, Rhythmic dictation. A take is four rounds a level (three right in fo
 - **Keep the beat:** a count-in, then eight beats to tap on the big pad (a tap, a click, or the space bar). The levels
   take the supports away in turn: the click and the light all the way; the light only; the click only; both for four
   beats, then on your own. The tempo is the teacher's setting.
-- **Tap the rhythm:** the cards are shown and light as their beat comes; the pupil taps each sound, and presses and
-  holds a long note (ta-a, ta-a-a-a). A silent beat (Shh) is not tapped. "Hear it first" plays it, and counts as help.
+- **Tap the rhythm:** the cards are shown all the while. After the count-in the rhythm is heard, each card lit as it
+  sounds; then, as the beat runs on, the pupil taps it, pressing and holding a long note (ta-a, ta-a-a-a). A silent
+  beat (Shh) is not tapped. Hearing it first is part of every round, not help.
 - **Echo it back:** the rhythm is heard with its cards hidden, then the beat runs on for the pupil to tap it back; the
   cards are shown afterwards.
 - **Marks:** each sound is marked on time, early, late, short (a long note let go too soon) or missed. Extra taps cost

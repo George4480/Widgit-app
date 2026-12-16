@@ -7,8 +7,9 @@
 //  - Notation. Reading: a note on the stave is shown and the pupil picks its bell (or hand sign). Perception and
 //    dictation as above, answered with the stave cards.
 //  - Rhythm's tapping activities (src/exercises/rhythm-time.ts says how taps are judged): keep the beat (tap along with a
-//    steady beat as the click or the light, then both, fall away); tap the rhythm (see the cards, tap each sound in time,
-//    holding the long notes); echo it back (hear a rhythm with no cards, then tap it back). Four rounds a level.
+//    steady beat as the click or the light, then both, fall away); tap the rhythm (see the cards and hear the rhythm,
+//    then tap it, holding the long notes); echo it back (hear a rhythm with no cards, then tap it back). Four rounds a
+//    level.
 // Every answer needs listening (or, for reading, reading): every level has at least three cards, so whatever card is
 // shown at least two other answers are possible; the same card again (unison) is an answer too, in one or two rounds of
 // each eight, never two rounds running; and over a level each card in play is asked for about as often as any other,
@@ -58,7 +59,7 @@ export interface Activity {
 export const ACTIVITIES: Record<Area, readonly Activity[]> = {
     rhythm: [
         { kind: 'pulse', title: 'Keep the beat', about: 'Tap along with the beat, then keep it going on your own.', looks: ['beat'] },
-        { kind: 'tap', title: 'Tap the rhythm', about: 'See the cards. Tap each sound in time; hold the long ones.', looks: ['characters', 'syllables'] },
+        { kind: 'tap', title: 'Tap the rhythm', about: 'See the cards and hear the rhythm, then tap it; hold the long notes.', looks: ['characters', 'syllables'] },
         { kind: 'echo', title: 'Echo it back', about: 'Hear a rhythm with no cards, then tap it back.', looks: ['characters', 'syllables'] },
         { kind: 'perception', title: 'Aural perception', about: 'See and hear the first beat. Hear the next one: which card is it?', looks: ['characters', 'syllables'] },
         { kind: 'dictation', title: 'Rhythmic dictation', about: 'Hear a rhythm. The first card is shown: build the rest.', looks: ['characters', 'syllables'] },

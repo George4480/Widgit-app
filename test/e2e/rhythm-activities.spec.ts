@@ -75,20 +75,25 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect(page.locator('.status')).toHaveText('Yes! 6 of 8 on time · some early, some late · 1 extra tap · +695');
     });
 
-    test('Tap the rhythm: the cards are shown; a silent beat is not tapped; each card is marked; Hear it first makes it prompted', async ({ page }) => {
+    test('Tap the rhythm: the cards are shown; the rhythm is heard first, then the pupil taps it; a silent beat is not tapped; each card is marked', async ({ page }) => {
         await enter(page, 'tap', 'characters', 1);
         const r = (await round(page))!;
         await expect(page.locator('.slot img')).toHaveCount(r.sequence.length);
-        await page.locator('button.demo').click();
-        await expect.poll(async () => (await round(page))!.replays).toBe(1);
+        await expect(page.locator('button.demo')).toHaveCount(0);                               // hearing it is part of every round
+        await expect(page.locator('button.play')).toHaveText('Listen');
         await page.locator('button.play').click();
+        await expect(page.locator('.status')).toHaveText('Listen…');
+        await expect(page.locator('.slot.lit')).toHaveCount(1, { timeout: 8_000 });             // each card lights as it is heard
+        await expect(page.locator('.slot img')).toHaveCount(r.sequence.length);                 // and the cards stay shown
+        await expect(page.locator('.status')).toHaveText('Your turn: tap it', { timeout: 15_000 });
         const rest = r.sequence.indexOf('shh');
         await tap(page, [...onTime(r.sequence), { at: rest + 0.02 }]);                          // a tap in the silent beat: extra
         await expect(page.locator('.status')).toContainText('1 extra tap');
         await expect(page.locator('.slot').nth(rest).locator('.m')).toHaveCount(0);
         await expect(page.locator('.slot .m.on-time')).toHaveCount(onTime(r.sequence).length);
+        // Hearing it first is the activity, not help: right without help.
         const result = (await round(page))!.results[0];
-        expect(result).toEqual({ right: true, replays: 1, points: 100 * onTime(r.sequence).length - 25 });
+        expect(result).toEqual({ right: true, replays: 0, points: 100 * onTime(r.sequence).length - 25 });
     });
 
     test('long notes: ta-a is pressed and held; let go too soon and it is marked short', async ({ page }) => {

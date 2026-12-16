@@ -798,7 +798,8 @@ swapping to the plain notes in one undo step.
 hook, because a test machine cannot keep real taps steady:
 - Keep the beat: the count-in, the beats lighting in time, all on time, early and late marked, extra taps costing, and Try
   again counting as help;
-- Tap the rhythm: a silent beat not tapped, each card marked, Hear it first counting as help;
+- Tap the rhythm: the rhythm heard first with its cards lit and shown, then tapped; a silent beat not tapped; each card
+  marked; hearing it first not counted as help;
 - long notes held, or marked short;
 - Echo it back: the cards hidden until it is tapped back;
 - real pointer and space-bar presses counted once each;
