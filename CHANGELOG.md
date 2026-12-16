@@ -4,6 +4,14 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — in the video a held card shows the note that long
+
+**Intentional change, at the owner's request (2026-12-16).** On the Pitch boards (the bells and the hand signs) a card
+still says its length in words on the board ("2 beats"); in the video it shows **the musical note that long** in the
+same corner: a crotchet for one beat, a minim for two, a dotted minim for three, a semibreve for four. "Make my video"
+builds the project from the note pictures (drawn by the app, not picture files), so Back from the video shows the notes
+on the board; the "Show the word" box and undo keep working on them.
+
 ## Unreleased — the syllable cards and the hand signs, each on a screen of their own
 
 **Intentional change, at the owner's request (2026-12-16).** Two more versions of the board maker, each with cards the

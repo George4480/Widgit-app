@@ -51,7 +51,7 @@ const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
 
 const loaded = new Map<string, Promise<HTMLImageElement>>();
 /** Which card a picture is, by the picture's own data URL: how a tile is known as a card after an undo has decoded it again. */
-const cardBySrc = new Map<string, { card: string; beats?: number; bare?: boolean }>();
+const cardBySrc = new Map<string, { card: string; beats?: number; bare?: boolean; note?: boolean }>();
 
 function cardPicture(id: string): Promise<HTMLImageElement> {
     let p = loaded.get(id);
@@ -76,10 +76,46 @@ function cardPicture(id: string): Promise<HTMLImageElement> {
     return p;
 }
 
+/**
+ * The length of a note as the note that is that long, in a dark badge: 1 beat a crotchet (a filled head and a stem), 2 a
+ * minim (an open head and a stem), 3 a dotted minim, 4 a semibreve (an open head alone). It is drawn, not a picture file.
+ */
+function drawNoteBadge(ctx: CanvasRenderingContext2D, beats: number, x: number, y: number, w: number, h: number) {
+    ctx.fillStyle = '#1b1740';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h / 2);
+    ctx.fill();
+    const open = beats >= 2, stem = beats !== 4, dotted = beats === 3;
+    const rx = h * 0.26, ry = h * 0.18;
+    const cx = x + w / 2 - (dotted ? h * 0.12 : 0), cy = y + h * 0.64;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = h * 0.075;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, -0.35, 0, Math.PI * 2);
+    if (open) { ctx.stroke(); } else { ctx.fill(); }
+    if (beats === 4) {
+        // a semibreve's head is wider and has a slanted hole, as on the owner's ta-a-a-a card
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 0.45, ry * 0.8, 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    if (stem) {
+        ctx.beginPath();
+        ctx.moveTo(cx + rx * 0.92, cy - ry * 0.25);
+        ctx.lineTo(cx + rx * 0.92, y + h * 0.14);
+        ctx.stroke();
+    }
+    if (dotted) {
+        ctx.beginPath();
+        ctx.arc(cx + rx + h * 0.16, cy + ry * 0.1, h * 0.06, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
 /** A Pitch card held for some beats: the card with a label ("2 beats") in its top-left corner, so the length shows on the board and in the video, and so the picture itself says how long the note lasts (it survives undo, save and reload as the card's own picture does). */
 const held = new Map<string, Promise<HTMLImageElement>>();
-function heldPicture(id: string, beats: number, bare = false): Promise<HTMLImageElement> {
-    const key = `${id}:${beats}:${bare}`;
+function heldPicture(id: string, beats: number, bare = false, note = false): Promise<HTMLImageElement> {
+    const key = `${id}:${beats}:${bare}:${note}`;
     let p = held.get(key);
     if (!p) {
         p = (async () => {
@@ -89,21 +125,25 @@ function heldPicture(id: string, beats: number, bare = false): Promise<HTMLImage
             canvas.width = side; canvas.height = side;
             const ctx = canvas.getContext('2d')!;
             ctx.drawImage(base, 0, 0, side, side);
-            const label = beats === 1 ? '1 beat' : `${beats} beats`;
             const size = side * 0.085;
-            ctx.font = `700 ${size}px Andika, sans-serif`;
-            const padX = size * 0.55, padY = size * 0.35;
-            const w = ctx.measureText(label).width + padX * 2, h = size + padY * 2;
-            const x = side * 0.115, y = side * 0.115;
-            ctx.fillStyle = '#1b1740';
-            ctx.beginPath();
-            ctx.roundRect(x, y, w, h, h / 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(label, x + padX, y + h / 2 + size * 0.03);
+            if (note) {
+                drawNoteBadge(ctx, beats, side * 0.115, side * 0.115, size * 3.2, size * 2.6);
+            } else {
+                const label = beats === 1 ? '1 beat' : `${beats} beats`;
+                ctx.font = `700 ${size}px Andika, sans-serif`;
+                const padX = size * 0.55, padY = size * 0.35;
+                const w = ctx.measureText(label).width + padX * 2, h = size + padY * 2;
+                const x = side * 0.115, y = side * 0.115;
+                ctx.fillStyle = '#1b1740';
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, h / 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, x + padX, y + h / 2 + size * 0.03);
+            }
             const src = canvas.toDataURL('image/jpeg', 0.92);
-            cardBySrc.set(src, { card: id, beats, bare });
+            cardBySrc.set(src, { card: id, beats, bare, note });
             return new Promise<HTMLImageElement>((resolve, reject) => {
                 const img = new Image();
                 img.onload = () => resolve(img);
@@ -171,7 +211,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
                 for (const t of page.tiles) {
                     const known = cardBySrc.get(t.picture);
                     if (known?.beats === undefined || (known.bare ?? false) === bareWord || !set.cards.some((c) => c.id === known.card)) continue;
-                    try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bareWord)); } catch (e) { door.say((e as Error).message); return; }
+                    try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bareWord, known.note ?? false)); } catch (e) { door.say((e as Error).message); return; }
                 }
             }
             if (swaps.size > 0) door.repicture(swaps);
@@ -198,13 +238,23 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
 
     go.onclick = async () => {
         const board = door.snapshot();
-        const pages: BoardPage[] = board.map((p) => ({
-            width: p.width, height: p.height,
-            tiles: p.tiles.map((t) => {
-                const known = cardBySrc.get(t.picture);
-                return known !== undefined && set.cards.some((c) => c.id === known.card) ? { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) } : t;
-            }),
-        }));
+        // On the board a held card says its length in words ("2 beats"); in the video it is the note that long (a crotchet, a minim...), so the pictures the project is made from carry the notes.
+        let pages: BoardPage[];
+        try {
+            pages = await Promise.all(board.map(async (p) => ({
+                width: p.width, height: p.height,
+                tiles: await Promise.all(p.tiles.map(async (t) => {
+                    const known = cardBySrc.get(t.picture);
+                    if (known === undefined || !set.cards.some((c) => c.id === known.card)) return t;
+                    const base = { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) };
+                    if (known.beats === undefined || known.note) return base;
+                    return { ...base, picture: (await heldPicture(known.card, known.beats, known.bare ?? false, true)).src };
+                })),
+            })));
+        } catch (e) {
+            door.say((e as Error).message);
+            return;
+        }
         const openDoor = door.openDoor();
         let made;
         try {
