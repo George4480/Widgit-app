@@ -4,27 +4,45 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Resources and Create behind each area; ready-made listening activities
+## Unreleased — Resources and Create behind each area; listening and reading activities; Notation
 
-**Intentional change, at the owner's request (2026-12-16).** On the start menu, **Rhythm** and **Pitch** now open a page
-of their own (`/#rhythm`, `/#pitch`) with two cards: **Resources** and **Create**. Create is the board maker it opened
-before (`/resource-creator-rhythm/`, `/resource-creator-pitch/`). **Notation** shows the same two cards, marked "Coming
-next". **See Song** still opens the app directly. An old `/#rhythm` or `/#pitch` link now shows the area's page
-instead of going straight to the board maker (one more click to Create).
+**Intentional change, at the owner's request (2026-12-16).** On the start menu, **Rhythm**, **Notation** and **Pitch**
+each open a page of their own (`/#rhythm`, `/#notation`, `/#pitch`) with two cards: **Resources** (ready-made
+activities, `/resources/#<area>`) and **Create** (the area's board maker). **See Song** still opens the app. An old
+`/#rhythm` or `/#pitch` link now shows the area's page instead of going straight to the board maker (one more click to
+Create).
 
-Resources (`/resources/#rhythm`, `/resources/#pitch`) are ready-made listening activities, in levels from easy to hard,
-eight rounds a level:
-- **Aural perception:** the first card is shown and heard at the same time; the second is heard with no card, and the
-  pupil picks it. The quicker the right card, the higher the score (100 within a second, down to 20); a wrong card
-  scores nothing and shows the right one.
-- **Melodic dictation** (Pitch: 3 to 5 notes) and **rhythmic dictation** (Rhythm: four beats after a four-beat count-in):
-  the first card is shown, and the pupil builds the rest, with Undo; each card in its right place scores by the time
-  taken.
+**Notation's Create** is a new board maker, `/resource-creator-notation/`: stave cards drawn by the app (a treble clef,
+do as middle C on a ledger line up to the high do), each note in its bell's colour with its word, or plain black with
+"Show the word and colour" off. Each card is held for the length chosen, as a bell is; the length is drawn in the
+card's bottom-right corner, as the clef is on the left.
 
-Pitch uses the bells or the hand signs; Rhythm the fruit characters or the syllables (one-beat cards only). Six of eight
-right suggests the next level. The best score of each level is kept on the device only. Tests:
-`test/unit/exercises.test.ts`, `test/e2e/resources.spec.ts` (new); `test/e2e/hub.spec.ts`, `site-root.spec.ts`,
-`rhythm-make.spec.ts`, `pitch-make.spec.ts` and `test/unit/hub-views.test.ts` follow the new area pages.
+**Resources**, eight rounds a level, levels from easy to hard:
+- Rhythm and Pitch: **aural perception** (the first card appears as it sounds; the next sound comes with no card, and
+  the pupil picks its card, which may be the first again) and **dictation** (the first card shown, the rest built in
+  order, with Undo). Rhythm uses the fruit characters or the syllables; Pitch the bells or the hand signs.
+- Notation: **read the note** (a note on the stave, answered with its bell or hand sign), **hear and find** and
+  **write the tune** (answered with the stave cards).
+
+How a round works: the cards light in step with the sound, as in the videos, and no card can be answered before it is
+heard. No answer follows from the card shown: over a level every card is asked about equally often. A quicker right
+answer scores more (100 within a second, down to 20); a calm bar shows it. A wrong answer shows the right cards and
+plays the pattern again with them lit. The score screen says, round by round, **right without help**, **right after
+hearing it again** or **not yet**, and keeps each level's best score on the device only.
+
+**Teaching settings**, each a separate switch and kept on the device:
+- what is seen: light the cards; show the words on the hand signs and stave notes; colour the stave notes;
+- what is heard: offer "Hear it again"; replay after a wrong answer; play the note when reading;
+- time: speed (slow, steady, quick); count in before a rhythm; score by speed; calm motion.
+
+Every screen has its own address, so Back and Forward work and a teacher can link to one level. Every screen fits
+without scrolling on a computer (1280 x 720), a tablet (768 x 1024) and a phone (390 x 800).
+
+Tests: `test/unit/exercises.test.ts`, `test/unit/stave.test.ts`, `test/e2e/resources.spec.ts` and
+`test/e2e/notation-make.spec.ts` (new). `test/e2e/hub.spec.ts`, `site-root.spec.ts`, `rhythm-make.spec.ts`,
+`pitch-make.spec.ts`, `build.spec.ts` and `test/unit/hub-views.test.ts`, `grid-slots.test.ts`,
+`compile-pitch-board.test.ts` follow the new pages and cards. The card-set pairing test now applies to sets that name
+another version: the stave cards have no "Switch to" link.
 
 ## Unreleased — the audio is chosen on the video screen, not on the board
 

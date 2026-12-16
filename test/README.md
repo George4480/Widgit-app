@@ -741,15 +741,39 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 ## Resources: the ready-made activities
 
-`test/unit/exercises.test.ts` tests the rules without a browser: every card in a level has a picture and a sound (and, for
-Rhythm, lasts one beat); each level asks more than the one before; perception rounds are two different cards and dictation
-rounds never repeat a card twice in a row; the same seed gives the same rounds; the score falls with time from 100 to 20 and
-a wrong card scores nothing; dictation scores each card in its place; the bell notes and the claps fall where they should.
-`test/e2e/resources.spec.ts` (`@resources`) tests the page: the menu's area page leading to it and back; the levels and the
-two looks; a whole perception level (a card pressed before the sound plays it and scores nothing, right, wrong, the score
-screen, the best kept); a syllable dictation with Undo; a partly right dictation; and a phone, where every round fits the
-width with the pattern on one line and every card in view. The page's test hook (`__seesongTest.exercises`: a fixed seed,
-the round being played) is in test builds only.
+`test/unit/exercises.test.ts` tests the rules without a browser:
+- every card of every level has a picture in its look and a sound, and each level asks more than the one before;
+- **no answer can be had without listening**: for every perception level and look, every card of the level is a possible
+  answer after every first card, the same card again among them; over a level each card is the answer about as often as
+  any other, never three times running; a dictation's first card never settles any later place, and cards repeat;
+- dictations have at least two different cards, at most one rest (never first), and tunes keep within their level's
+  widest step;
+- the score falls with time from 100 to 20 (or is a flat 100 a card), each dictation card scores in its place, and a
+  round is right without help, right after hearing it again, or not yet;
+- the teaching settings read back from anything kept, calm motion following the device until chosen;
+- the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
+
+`test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, do on its ledger line,
+the clef and note inside the panel with the bottom-right corner free for the board maker's length badge, each word at
+3.5:1 or more, and the Notation board maker's set.
+
+`test/e2e/resources.spec.ts` (`@resources`) tests the page:
+- the menu's Notation page leading to it and back;
+- the levels in the look last used, a look changed in place, Back and Forward through the screens;
+- a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
+  by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
+- a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
+- reading (the note shown without its word, the clock starting then) and writing a tune with stave cards;
+- the teaching settings, each switch on its own, kept through a reload;
+- the stave cards drawn on the page matching the committed files;
+- every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
+
+The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card as
+drawn) is in test builds only.
+
+`test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
+eight stave cards in order, held for the length chosen and timed from the tempo; the length drawn in the bottom-right
+corner with the clef's corner untouched; and "Show the word and colour" swapping to the plain notes in one undo step.
 
 ## Module harness
 
