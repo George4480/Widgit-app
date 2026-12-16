@@ -74,7 +74,7 @@ export interface Judged {
     /** Taps that were near no sound. */
     readonly extra: number;
     readonly points: number;
-    /** Every sound tapped (on time, early, late or short) and at most one extra tap. */
+    /** Every sound tapped (on time, early or late), every long note held, and at most one extra tap. */
     readonly right: boolean;
 }
 
@@ -115,7 +115,8 @@ export function judge(sounds: readonly Sound[], taps: readonly Tap[], windows: W
     });
     extra += counted.length - next;
     const points = Math.max(0, marks.reduce((sum, m) => sum + POINTS[m], 0) - EXTRA_COST * extra);
-    return { marks, errors, extra, points, right: !marks.includes('missed') && extra <= 1 };
+    // A long note let go too soon still scores, but the round is not right yet: holding it is what the card asks.
+    return { marks, errors, extra, points, right: !marks.includes('missed') && !marks.includes('short') && extra <= 1 };
 }
 
 /** The most a take can score: 100 for each sound. */

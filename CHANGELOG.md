@@ -18,7 +18,7 @@ perception, Rhythmic dictation. A take is four rounds a level (three right in fo
 - **Echo it back:** the rhythm is heard with its cards hidden, then the beat runs on for the pupil to tap it back; the
   cards are shown afterwards.
 - **Marks:** each sound is marked on time, early, late, short (a long note let go too soon) or missed. Extra taps cost
-  a little. A line says how it went ("6 of 8 on time · a little late · 1 extra tap"). Try again counts as help.
+  a little. A round is right when every sound is tapped, every long note held, with at most one extra tap. A line says how it went ("6 of 8 on time · a little late · 1 extra tap"). Try again counts as help.
 - **Long notes and the rest in every rhythm activity:** the Syllables levels bring in ta-a and ta-a-a-a (a top level in
   perception and dictation, eight beats long). The Characters levels bring in Shh, so a pattern never mixes the two card
   sets. Patterns with long notes are hummed, a held tone, because a clap cannot be held: ta-a clapped sounds like ta and
