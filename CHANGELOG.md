@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — in the video a held card shows the note that long
+
+**Intentional change, at the owner's request (2026-12-16).** On the Pitch boards (the bells and the hand signs) a card
+still says its length in words on the board ("2 beats"); in the video it shows **the musical note that long** in the
+same corner: a crotchet for one beat, a minim for two, a dotted minim for three, a semibreve for four. "Make my video"
+builds the project from the note pictures (drawn by the app, not picture files), so Back from the video shows the notes
+on the board; the "Show the word" box and undo keep working on them.
+
+## Unreleased — the syllable cards and the hand signs, each on a screen of their own
+
+**Intentional change, at the owner's request (2026-12-16).** Two more versions of the board maker, each with cards the
+owner supplied: `/resource-creator-syllables/` (ta, ta di, ta ka di mi, ta ka di, ta di mi, ta mi, ta-a, ta-a-a-a: ta-a
+lasts two beats and ta-a-a-a four, the others one beat with their sounds where the syllables say) and
+`/resource-creator-handsigns/` (the hand signs for do, re, mi, fa, sol, la, ti and the high do, each a pitch held for the
+length chosen, as the bells are). **A board never mixes kinds**: the fruit characters and the syllables are different
+screens, as are the bells and the hand signs, so each maker has a link to its other ("Switch to the syllables") and nothing else crosses over. The menu is unchanged (Rhythm opens the characters, Pitch the bells).
+**The hand-signs screen has a "Show the word" box** (on by default): off, the tray and the hands already on the board change to the owner's wordless pictures (one undo step, so one kind at a time is on a board), and so do the video's. The The sixteen cards are kept as supplied under `docs/brand/` with
+1024 px copies and provenance records (the owner is asked to confirm, for this later batch, that no third-party material
+was an input). Not heard: the syllable cards' timings (for ta ka di, ta di mi, ta mi) are my reading of the notes on
+each card (ta ka di: sounds on the first three sixteenths; ta di mi: on the beat, the half and the last quarter;
+ta mi: on the beat and the last quarter), for the owner to check.
+
 ## Unreleased — Pitch: make your own board from the bell cards, each note held for as long as you choose
 
 **Intentional change, at the owner's request (2026-12-16).** The Pitch tile on the menu opens the Pitch version of the

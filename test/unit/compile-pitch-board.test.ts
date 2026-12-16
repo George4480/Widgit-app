@@ -6,7 +6,7 @@ import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
 import { frequencyOf } from '../../src/music/pitch';
 import { BoardError, compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { BELL_CARDS, noteKey } from '../../src/teach/pitch-cards';
-import { CARD_NOTES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
+import { CARD_NOTES, HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/jpeg;base64,/9j/4AAQ';
 const T = (x: number, card: string, beats?: number) => ({ x, y: 0, width: 150, height: 150, picture: `${PIC}${card}${beats ?? ''}`, card, ...(beats === undefined ? {} : { beats }) });
@@ -30,10 +30,24 @@ function strength(x: Float64Array, from: number, to: number, hz: number): number
 describe('the Pitch cards and their notes', () => {
     it('each card is named for the note it is, and the table agrees with the card set', () => {
         expect(PITCH_RESOURCES.cards.map((c) => c.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
-        expect(Object.keys(CARD_NOTES).sort()).toEqual(PITCH_RESOURCES.cards.map((c) => c.id).sort());
+        expect(Object.keys(CARD_NOTES).sort()).toEqual([...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards].map((c) => c.id).sort());
         for (const card of PITCH_RESOURCES.cards) {
             const note = CARD_NOTES[card.id];
             expect(BELL_CARDS.cards[noteKey(note)]?.id, card.id).toBe(card.id);
+        }
+    });
+});
+
+describe('the hand-sign cards', () => {
+    it('are the same notes as the bells: the same pitch from either card, and the hand sign for the high do an octave up', () => {
+        const pitchOf = (card: string) => {
+            const made = board([page(T(0, card, 1))]), full = samples(made.full);
+            const candidates = [1, 2, 3, 4, 5, 6, 7].flatMap((degree) => [0, 1].map((octave) => ({ degree, octave, hz: frequencyOf({ tonic: 60 }, { degree, octave })! })));
+            return candidates.map((c) => ({ ...c, s: strength(full, 4.05, 4.95, c.hz) })).sort((a, b) => b.s - a.s)[0];
+        };
+        for (const [bell, hand] of [['do', 'hand-do'], ['re', 'hand-re'], ['mi', 'hand-mi'], ['fa', 'hand-fa'], ['sol', 'hand-sol'], ['la', 'hand-la'], ['ti', 'hand-ti'], ['do-high', 'hand-do-high']]) {
+            const b = pitchOf(bell), h = pitchOf(hand);
+            expect([h.degree, h.octave], hand).toEqual([b.degree, b.octave]);
         }
     });
 });
