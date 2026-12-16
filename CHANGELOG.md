@@ -4,6 +4,15 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Phrase line shows where the next row starts
+
+**Intentional change, at the owner's request (2026-12-15), for every project:** in the Phrase line presentation, the
+first tile of the *next* row now appears small and dim above the *last* tile of the row being sung, for as long as that
+row is on screen, so the singer sees where the line picks up. The last row shows nothing (no row follows). It is a
+picture only (no caption, no ring) and slides and fades with the row. Drawing only: no setting, no project-format change.
+Exports match the preview. The Phrase line golden frames of the multi-row fixtures changed with it (their own commit);
+`test/e2e/phrase-next.spec.ts` checks the look-ahead and its absence on the last row and on a one-row board.
+
 ## Unreleased — Rhythm opens into a board maker: cards, Add page, a tempo and a choice of percussion
 
 **Intentional change, at the owner's request (2026-12-14): the Rhythm tile on the menu opens the board maker directly; the
