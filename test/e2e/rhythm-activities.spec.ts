@@ -52,6 +52,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect(page.locator('.status')).toHaveText('Yes! 8 of 8 on time · +800');
         await expect(page.locator('.lamp.on-time')).toHaveCount(8);
         await expect(page.locator('.lamp').first()).toHaveAttribute('aria-label', 'Beat 1: on time');
+        await expect(page.locator('.beats li.lit, .lamp.lit')).toHaveCount(0);                  // the lights are off once it is judged
         await expect(page.locator('button.next')).toBeFocused();
 
         // Round two starts at once; a poor take, then Try again: right, but prompted.
