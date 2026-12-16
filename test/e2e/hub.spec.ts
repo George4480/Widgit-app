@@ -12,10 +12,10 @@ import type { Page } from '@playwright/test';
 // In the owner's order ("Rhythm, notation pitch seesong", read literally): the app is last. This list is the
 // expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
 const CARDS = [
-    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '/seesong/?make=rhythm', picture: '/src/hub/icons/rhythm.png' },
+    { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '/resource-creator-rhythm/', picture: '/src/hub/icons/rhythm.png' },
     { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
     { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
-    { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/seesong/', picture: '/src/hub/seesong-mark.png' },
+    { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/resource-creator/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
 
 /** The cards that lead to a page of this site (Notation and Pitch): the others open the app, Rhythm into its board maker. */
@@ -55,7 +55,7 @@ test.describe('the start menu @hub', () => {
             - list:
               - listitem:
                 - link "Rhythm":
-                  - /url: "/seesong/?make=rhythm"
+                  - /url: "/resource-creator-rhythm/"
                   - text: Rhythm Say, clap and read rhythm patterns
               - listitem:
                 - link "Notation":
@@ -67,7 +67,7 @@ test.describe('the start menu @hub', () => {
                   - text: Pitch Solfege, letter names and singing
               - listitem:
                 - link "See Song":
-                  - /url: /seesong/
+                  - /url: /resource-creator/
                   - text: See Song Turn symbol songboards into karaoke videos
         `);
     });
@@ -183,11 +183,11 @@ test.describe('the start menu @hub', () => {
             }
             await openMenu(page);
             await page.getByRole('link', { name: 'Rhythm', exact: true }).locator(part).click();
-            await page.waitForURL('**/seesong/?make=rhythm');
+            await page.waitForURL('**/resource-creator-rhythm/');
             await expect(page.locator('#define-symbols-view')).toBeVisible();
             await openMenu(page);
             await page.getByRole('link', { name: 'See Song', exact: true }).locator(part).click();
-            await page.waitForURL('**/seesong/');
+            await page.waitForURL('**/resource-creator/');
             await expect(page.locator('#upload-view')).toBeVisible();
         }
     });

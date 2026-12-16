@@ -3,7 +3,7 @@ import { APP_PATH } from './support/app';
 
 /**
  * The site's address and the app's (docs/delivery-plan.md, slices C and F). The site opens on the start menu: the root
- * page shows four choices and sends nobody anywhere. The app is at /seesong/, one choice away. The address /?menu is the
+ * page shows four choices and sends nobody anywhere. The app is at /resource-creator/, one choice away. The address /?menu is the
  * name the menu had while it was hidden, and still shows the same page. The root page also carries what a search result
  * or a link preview of the site's address reads, because it is what that address returns.
  */
@@ -30,10 +30,10 @@ test.describe('the site root and the app @routes', () => {
         await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
     });
 
-    test('the app is at /seesong/ and stays there', async ({ page }) => {
+    test('the app is at /resource-creator/ and stays there', async ({ page }) => {
         await page.goto(APP_PATH);
         await expect(page.locator('#upload-view')).toBeVisible();
-        expect(new URL(page.url()).pathname).toBe('/seesong/');
+        expect(new URL(page.url()).pathname).toBe('/resource-creator/');
     });
 
     test('/?menu, the menu\'s old address, shows the same page, and so does every other query', async ({ page }) => {
@@ -48,7 +48,7 @@ test.describe('the site root and the app @routes', () => {
     test('See Song is one choice away, and Back from the app returns to the menu @smoke', async ({ page }) => {
         await page.goto('/');
         await page.getByRole('link', { name: 'See Song', exact: true }).click();
-        await page.waitForURL('**/seesong/');
+        await page.waitForURL('**/resource-creator/');
         await expect(page.locator('#upload-view')).toBeVisible();
         await page.goBack();
         await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('the site root and the app @routes', () => {
         const context = await browser.newContext({ javaScriptEnabled: false });
         const page = await context.newPage();
         await page.goto('/');
-        await expect(page.getByRole('link', { name: 'Open See Song' })).toHaveAttribute('href', '/seesong/');
+        await expect(page.getByRole('link', { name: 'Open See Song' })).toHaveAttribute('href', '/resource-creator/');
         // (Playwright's text lookups skip <noscript>, so the words are read from the page's text.)
         expect(await page.evaluate(() => document.body.innerText)).toContain('turns symbol songboards into audio-synced karaoke videos');
         expect(new URL(page.url()).pathname).toBe('/');
@@ -96,7 +96,7 @@ test.describe('the site root and the app @routes', () => {
         expect(html).toContain('<title>See Song — symbol karaoke maker</title>');
         const url = (doc: string) => doc.match(/<meta property="og:url" content="([^"]*)"/)?.[1];
         expect(url(html)).toBe('https://www.seesong.co.uk/');
-        expect(url(app)).toBe('https://www.seesong.co.uk/seesong/');
+        expect(url(app)).toBe('https://www.seesong.co.uk/resource-creator/');
         // The root page must stay zoomable.
         expect(html).toMatch(/<meta name="viewport" content="[^"]*">/);
         expect(html).not.toMatch(/user-scalable=no|maximum-scale/);

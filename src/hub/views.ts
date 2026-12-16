@@ -41,7 +41,7 @@ if (typeof document !== 'undefined' && document.getElementById('view-menu')) {
     // The menu is the site's front door, so its visits are counted as the app's are (a no-op away from Vercel).
     injectVercelAnalytics();
     // An old link to the Rhythm page goes to the board maker that replaced it.
-    if (location.hash.replace(/^#/, '').toLowerCase() === 'rhythm') location.replace('/seesong/?make=rhythm');
+    if (location.hash.replace(/^#/, '').toLowerCase() === 'rhythm') location.replace('/resource-creator-rhythm/');
     show(viewFor(location.hash), false);
     window.addEventListener('hashchange', () => show(viewFor(location.hash), true));
 }

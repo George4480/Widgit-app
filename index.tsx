@@ -979,7 +979,11 @@ function setupEventListeners() {
 
 
     // --- Result View ---
-    dom.result.btnBack.addEventListener('click', () => switchView('sync-view'));
+    dom.result.btnBack.addEventListener('click', () => {
+        // The Rhythm version has no Sync step: Back is the board the video was made from, with its tray.
+        if (makeVariant !== null) { switchView('define-symbols-view'); setTimeout(() => { resizeCanvas(); drawCanvas(); }, 60); }
+        else switchView('sync-view');
+    });
     dom.result.btnReset.addEventListener('click', () => {
         showConfirm({
             title: '🔄 Start a completely new project?',
@@ -3118,12 +3122,18 @@ function changePage(delta: number) {
     }
 }
 // --- Make your own board (a tray of an area's cards) ---
-// The Upload view, when the address says ?make=<area>, offers to start a blank board; the Define view then shows a
+// A version of the app (/resource-creator-<area>/) starts on a blank board: the Define view shows a
 // tray of that area's cards (src/workspace/make-board.ts, fetched only then) and the page's grid as faint guides. A card
 // from the tray becomes a picture tile in the next empty slot. Everything after Define is the ordinary production line.
 
 /** True while a board is being made from an area's cards (a project begun some other way turns it off). */
 let makeActive = false;
+/**
+ * Which version of the app this address is: /resource-creator-rhythm/ is the Rhythm version (the board maker, with the
+ * tray of Rhythm cards), /resource-creator/ is the main app (null). The version is the address, so Back and Start over
+ * stay in it, and a version has no Set Order or Sync step: the tempo does their job.
+ */
+const makeVariant: string | null = /^\/resource-creator-([a-z]+)\//.exec(location.pathname)?.[1] ?? null;
 let blankPageCache: HTMLImageElement | null = null;
 
 /** A blank white page of the given size, as the page image a board with nothing behind it has. */
@@ -3249,10 +3259,9 @@ const makeDoor: MakeDoor = {
 };
 
 function openRequestedMake() {
-    const area = new URL(location.href).searchParams.get('make');
-    if (area === null) return;
+    if (makeVariant === null) return;
     import('./src/workspace/make-board')
-        .then(({ prepareMake }) => prepareMake(area, makeDoor))
+        .then(({ prepareMake }) => prepareMake(makeVariant, makeDoor))
         .catch((err) => ({ ok: false as const, message: (console.error(err), 'The board maker could not be opened. Reload the page to try again.') }))
         .then((result) => {
             if (result.ok === false) { dom.errorBox.textContent = result.message; dom.errorBox.style.display = 'block'; }
@@ -8847,7 +8856,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
     },
 
     commit(c) {
-        makeActive = false;   // a project that opens replaces a board being made
+        makeActive = makeVariant !== null;   // a project that opens replaces a board being made, except in a version of the app that is for making boards
         projectGeneration++;
         dom.errorBox.style.display = 'none';      // a message about something that did not open is not about this project
         appState.songTitle = c.songTitle;

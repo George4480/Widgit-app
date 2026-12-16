@@ -37,4 +37,4 @@ The See Song picture is the logo's mark, cut from the master by `docs/brand/make
 
 **Colours (2026-12-14).** The menu and the app have one theme, a mid-dark indigo (`src/ui/tokens.css`); the reference page's colours were updated to it and the mock-up redrawn. The earlier light mock-up is in the history.
 
-**Rhythm (2026-12-14).** The Rhythm tile no longer leads to a page of its own: it opens the board maker in the app (`/seesong/?make=rhythm`). Pitch and Notation still lead to their placeholder pages.
+**Rhythm (2026-12-14).** The Rhythm tile no longer leads to a page of its own: it opens the board maker, the Rhythm version of the app (`/resource-creator-rhythm/`; on 2026-12-15 the app moved from `/seesong/` to `/resource-creator/`, and the old addresses forward). Pitch and Notation still lead to their placeholder pages.

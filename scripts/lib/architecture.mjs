@@ -15,7 +15,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer
 
 /** What a file is for, by where it lives. Production code, tests and fixtures are never mixed up. */
 export function classOf(file) {
-    if (file === 'index.tsx' || file === 'index.html' || file === 'seesong/index.html') return 'entry';
+    if (file === 'index.tsx' || file === 'index.html' || file === 'resource-creator/index.html' || file === 'seesong/index.html') return 'entry';
     if (file.startsWith('src/')) return /\.(png|jpe?g|svg|woff2?|wav|css)$/i.test(file) ? 'source-asset' : 'source';
     if (file.startsWith('test/fixtures/') || file.startsWith('test/expected/') || file.startsWith('test/golden/')) return 'fixture';
     if (file.startsWith('test/')) return 'test';
@@ -173,7 +173,7 @@ export function inventory() {
     const only = (g) => new Map([...g].filter(([f]) => ['source', 'entry'].includes(records[f].class)).map(([f, d]) => [f, d.filter((x) => ['source', 'entry'].includes(records[x]?.class))]));
     const byClass = {};
     for (const rec of Object.values(records)) { byClass[rec.class] ??= { files: 0, bytes: 0 }; byClass[rec.class].files++; byClass[rec.class].bytes += rec.bytes; }
-    const entryPoints = ['index.html', 'seesong/index.html', 'index.tsx', 'src/hub/views.ts', 'src/testing/hooks.ts'].filter((f) => set.has(f));
+    const entryPoints = ['index.html', 'resource-creator/index.html', 'seesong/index.html', 'index.tsx', 'src/hub/views.ts', 'src/testing/hooks.ts'].filter((f) => set.has(f));
     return {
         commit: git('rev-parse', 'HEAD').trim(),
         counts: { files: files.length, byClass },

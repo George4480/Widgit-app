@@ -9,7 +9,7 @@ import type { Fraction } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
 
 export interface ResourceSet {
-    /** The area it belongs to: the address says `?make=<id>`. */
+    /** The area it belongs to: the address says `/resource-creator-<id>/`. */
     readonly id: 'rhythm';
     readonly title: string;
     /** In the order the tray shows them. */

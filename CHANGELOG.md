@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the app's address is /resource-creator/; Rhythm is its own version, and its Back skips Sync
+
+**Intentional change, at the owner's request (2026-12-15).** The app moves from `/seesong/` to `/resource-creator/`
+(address only: the tab title, the menu's "See Song" tile and the logo keep their names). Each area's version of the app
+has its own address: `/resource-creator-rhythm/` is the Rhythm board maker (it replaces `/seesong/?make=rhythm`).
+Old links keep working: `/seesong/` forwards to `/resource-creator/`, and `/seesong/?make=rhythm` to
+`/resource-creator-rhythm/`, each keeping any other query and the hash. The Rhythm version is the same page and the same
+script as the app (the build emits a copy of the page; the version is read from the address), so nothing is loaded twice.
+
+**In the Rhythm version, Back from the video goes to the board of cards (with its tray, tempo and instrument), not to the
+Sync step**, which the version has no use for; Make my video then works again from there. The main app's Back still goes
+to Sync. The Rhythm version's step bar stays hidden.
+
+Tests changed with it: every spec that named `/seesong/` (the shared helper `APP_PATH`), the menu's Rhythm tile
+address, the build's chunk name, and new cases for the forwarding, an unknown version (404) and Rhythm's Back.
+
 ## Unreleased — Phrase line shows where the next row starts
 
 **Intentional change, at the owner's request (2026-12-15), for every project:** in the Phrase line presentation, the

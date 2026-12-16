@@ -1,4 +1,4 @@
-/* Design tokens shared by every page: the See Song app (seesong/index.html) and the start menu.
+/* Design tokens shared by every page: the See Song app (resource-creator/index.html) and the start menu.
 
    Only custom properties on :root and the Andika font faces live here, so a page that links this file
    gets the same colours, shadows, radii and type as the app and carries none of its layout. There is one

@@ -1,6 +1,6 @@
 // Where every picture, sound and font that ships came from
 // (docs/delivery-plan.md, process rule 4). src/art/PROVENANCE.json has one record
-// for each such file under src/, docs/, public/ and seesong/, or at the repository's
+// for each such file under src/, docs/, public/, seesong/ and resource-creator/, or at the repository's
 // root: who made it, when it was added, how,
 // under which licence, and whether it is someone else's. scripts/check-repo.mjs
 // fails a file with no record, a record with no file, and a file that has
@@ -15,11 +15,11 @@ const MEDIA = /\.(?:png|apng|jpe?g|gif|webp|avif|bmp|tiff?|heic|svgz?|ico|wav|mp
 
 /**
  * The files that need a record: those pictures, sounds and fonts anywhere under src/, docs/, public/ (what the
- * build copies as it is) or seesong/ (the app's page), or at the repository's root. Not tests' fixtures and
+ * build copies as it is) or seesong/ and resource-creator/ (the app's pages), or at the repository's root. Not tests' fixtures and
  * goldens (test/), nor the examples (examples/), which document their own origin.
  */
 export const isCovered = (file) =>
-    (/^(?:src|docs|public|seesong)\//.test(file) || !file.includes('/')) && MEDIA.test(file);
+    (/^(?:src|docs|public|seesong|resource-creator)\//.test(file) || !file.includes('/')) && MEDIA.test(file);
 
 /**
  * A licence is one this list knows. "owner to state" is the honest value for the

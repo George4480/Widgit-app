@@ -5,11 +5,11 @@ type Api = SeeSongTestApi;
 type Method = { [K in keyof Api]: Api[K] extends (...args: any[]) => any ? K : never }[keyof Api];
 
 /**
- * Where the app is served: /seesong/. A build from before the app moved is at /, so the scripts
+ * Where the app is served: /resource-creator/ (it was /seesong/ until 2026-12-15, which now forwards). A build from before the app moved is at /, so the scripts
  * that run older builds (npm run compat-check, npm run bench) set SEESONG_APP_PATH for each one.
  * A test that loads the app itself, not through openApp, uses this and never writes the address.
  */
-export const APP_PATH = process.env.SEESONG_APP_PATH || '/seesong/';
+export const APP_PATH = process.env.SEESONG_APP_PATH || '/resource-creator/';
 
 /** Load the app and wait until init() has finished and the test hook is installed. */
 export async function openApp(page: Page, path = APP_PATH): Promise<void> {
