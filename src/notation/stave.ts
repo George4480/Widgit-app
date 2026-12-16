@@ -1,7 +1,13 @@
-// The stave cards: a note of the scale on a five-line stave with a treble clef, drawn by the app (no picture file is
-// its source). Do is middle C, on a ledger line below the stave, as the bells sound it; the high do is in the third
-// space. A card can colour its note in its bell's colour and write its word beneath, as the bells and the hand signs
-// do, or show the note alone in black.
+// The stave cards: a note on a five-line stave with a treble clef, drawn by the app (no picture file is its source),
+// from middle C on a ledger line below the stave up to the C in the third space. A note on the stave is a fixed pitch,
+// so it is named by its letter (C, D, E …): solfa is movable (do is wherever the key puts it), so a stave note has no
+// solfa name of its own. A card writes its letter beneath, or shows the note alone. Its note is black, or, if the
+// teacher chooses, in the colour its bell has in C major (C as do: red, D orange …).
+//
+// The notes are kept by the names they have in C major (do is C … the high do is the C above), as the bells' cards are
+// kept, so a stave card and a bell are the same pitch; what is shown is always the letter.
+//
+// Letter cards (drawLetterCard) answer a note on the stave: one letter on a card of its own.
 //
 // The same drawing makes the cards the Notation board maker uses (src/teach/cards/staff-*.jpg, made by
 // docs/brand/make-stave-cards.mjs) and the cards the activities draw as they go (src/exercises/pictures.ts).
@@ -16,21 +22,24 @@ export type StaveNote = (typeof STAVE_NOTES)[number];
 /** Where each note sits, in half-spaces up from the bottom line (E above middle C): do on the first ledger line below. */
 export const STAFF_STEP: Readonly<Record<StaveNote, number>> = { do: -2, re: -1, mi: 0, fa: 1, sol: 2, la: 3, ti: 4, 'do-high': 5 };
 
-/** The bells' colours, sampled from the owner's bell cards (src/teach/cards/<note>.jpg), so a note matches its bell. */
+/** The bells' colours, sampled from the owner's bell cards (src/teach/cards/<note>.jpg): a stave note's colour in C major, if chosen. */
 export const BELL_COLOURS: Readonly<Record<StaveNote, string>> = {
     do: '#f04e5d', re: '#fe9033', mi: '#fcc641', fa: '#5ec660', sol: '#26b0a4', la: '#704de7', ti: '#ea4e97', 'do-high': '#f34b5c',
 };
 
-/** The word under a note: its solfege syllable (the high do is "do", as on its bell). */
-export const WORD: Readonly<Record<StaveNote, string>> = { do: 'do', re: 're', mi: 'mi', fa: 'fa', sol: 'sol', la: 'la', ti: 'ti', 'do-high': 'do' };
+/** The letter of each note: middle C to the C above. */
+export const LETTER: Readonly<Record<StaveNote, string>> = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', ti: 'B', 'do-high': 'C' };
+/** What each note is called, the C above middle C told from middle C. */
+export const LETTER_NAME: Readonly<Record<StaveNote, string>> = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', ti: 'B', 'do-high': 'High C' };
 
 export const INK = '#1d1a2c';
 export const PANEL = '#ffffff';
 /** The plate round the card: a soft sky blue, so a stave card is told from a bell (peach) or a rhythm card (lavender). */
 export const PLATE = '#cfe6ff';
+/** A letter card's plate: a soft mint, told from a stave card. */
+export const LETTER_PLATE = '#d3f0e1';
 
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-const toHex = (rgb: number[]) => '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
 function luminance(c: string): number {
     const [r, g, b] = hex(c).map((v) => {
         const s = v / 255;
@@ -42,15 +51,6 @@ function luminance(c: string): number {
 export function contrast(a: string, b: string): number {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
-}
-/** The colour a note's word is written in: its bell's colour, darkened towards the ink until it reads at 3.5:1 or more on white. */
-export function wordColour(note: StaveNote): string {
-    const base = hex(BELL_COLOURS[note]), ink = hex(INK);
-    for (let t = 0; t <= 1.0001; t += 0.02) {
-        const c = toHex(base.map((v, i) => v + (ink[i] - v) * t));
-        if (contrast(c, PANEL) >= 3.5) return c;
-    }
-    return INK;
 }
 
 /** The clef's centre line, in stave spaces (the top line at y 0, the bottom line at y 4, the G line at y 3), and the pen's width at each point. */
@@ -134,9 +134,9 @@ export function ledgersOf(note: StaveNote): number[] {
 }
 
 export interface StaveOptions {
-    /** Colour the note in its bell's colour (otherwise it is black). */
+    /** Colour the note in its bell's colour in C major (otherwise it is black). */
     readonly colour: boolean;
-    /** Write the note's word beneath the stave. */
+    /** Write the note's letter beneath the stave. */
     readonly words: boolean;
 }
 
@@ -145,21 +145,13 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /**
  * Draw a stave card filling a square of `size` at the context's origin: the plate, the white panel, the stave, the clef,
- * the note (with its ledger line) and, if asked, its word. The word's font must be loaded first (Andika, bold).
+ * the note (with its ledger line) and, if asked, its letter. The letter's font must be loaded first (Andika, bold).
  */
 export function drawStaveCard(ctx: Context, note: StaveNote, options: StaveOptions, size: number = LAYOUT.side): void {
     const L = LAYOUT, S = L.space;
     ctx.save();
     ctx.scale(size / L.side, size / L.side);
-    ctx.fillStyle = PLATE;
-    ctx.fillRect(0, 0, L.side, L.side);
-    ctx.beginPath();
-    ctx.roundRect(L.panel.x, L.panel.y, L.panel.size, L.panel.size, L.panel.radius);
-    ctx.fillStyle = PANEL;
-    ctx.fill();
-    ctx.lineWidth = L.panel.edge;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
+    cardFace(ctx, PLATE);
 
     ctx.strokeStyle = INK;
     ctx.lineWidth = L.line;
@@ -203,8 +195,43 @@ export function drawStaveCard(ctx: Context, note: StaveNote, options: StaveOptio
         ctx.font = `700 ${L.word.size}px Andika, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = wordColour(note);
-        ctx.fillText(WORD[note], L.side / 2, L.word.y);
+        ctx.fillStyle = INK;
+        ctx.fillText(LETTER[note], L.side / 2, L.word.y);
+    }
+    ctx.restore();
+}
+
+/** The plate and the white panel every card has. */
+function cardFace(ctx: Context, plate: string): void {
+    const L = LAYOUT;
+    ctx.fillStyle = plate;
+    ctx.fillRect(0, 0, L.side, L.side);
+    ctx.beginPath();
+    ctx.roundRect(L.panel.x, L.panel.y, L.panel.size, L.panel.size, L.panel.radius);
+    ctx.fillStyle = PANEL;
+    ctx.fill();
+    ctx.lineWidth = L.panel.edge;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+}
+
+/**
+ * Draw a letter card filling a square of `size`: the note's letter, large, in the middle of the panel, and for the C
+ * above middle C the word "high" over it. The font must be loaded first (Andika, bold).
+ */
+export function drawLetterCard(ctx: Context, note: StaveNote, size: number = LAYOUT.side): void {
+    const L = LAYOUT;
+    ctx.save();
+    ctx.scale(size / L.side, size / L.side);
+    cardFace(ctx, LETTER_PLATE);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '700 520px Andika, sans-serif';
+    ctx.fillText(LETTER[note], L.side / 2, note === 'do-high' ? 820 : 700);
+    if (note === 'do-high') {
+        ctx.font = '700 180px Andika, sans-serif';
+        ctx.fillText('high', L.side / 2, 320);
     }
     ctx.restore();
 }

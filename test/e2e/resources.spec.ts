@@ -163,30 +163,43 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.right')).toHaveCount(3);
     });
 
-    test('read the note: the note appears on the stave when asked, with no word, and the clock starts then; the answer is its bell', async ({ page }) => {
-        await enter(page, 'notation', 'reading', 'bells', 4);
+    test('read the note: the note appears on the stave when asked, with no letter, and the clock starts then; the answer is its letter', async ({ page }) => {
+        await enter(page, 'notation', 'reading', 'letters', 4);
         await expect(page.locator('button.play')).toHaveText('Show me');
         await expect(page.locator('.slot.given img')).toHaveCount(0);
         await page.locator('button.play').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         const r = (await round(page))!;
         expect(r.clock).toBe(true);
-        const noWord = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, true, false), r.sequence[0]);
-        await expect(page.locator('.slot.given img')).toHaveAttribute('src', noWord);
-        await expect(page.locator('.status')).toHaveText('Which bell is it?');
+        const noLetter = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, false, false), r.sequence[0]);
+        await expect(page.locator('.slot.given img')).toHaveAttribute('src', noLetter);
+        await expect(page.locator('.status')).toHaveText('Which letter is it?');
+        // The answers are the letters (a note on the stave is a fixed pitch; do moves with the key), drawn by the app.
+        expect(await page.locator('.choice').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C']);
+        const letter = await page.evaluate((note) => (window as any).__seesongTest.exercises.letterCard(note), r.sequence[1]);
+        await expect(choice(page, r.sequence[1]).locator('img')).toHaveAttribute('src', letter);
+        const [low, high] = await page.evaluate(() => ['do', 'do-high'].map((n) => (window as any).__seesongTest.exercises.letterCard(n) as string));
+        expect(high, 'the C above middle C is drawn as its own card ("high" over its C)').not.toBe(low);
         await choice(page, r.sequence[1]).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
         await page.locator('button.next').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1);                         // the next note is shown at once
     });
 
+    test('read the note: a kept link to it in the bells opens it in letters', async ({ page }) => {
+        await open(page, '#notation/reading/bells/2');
+        await expect(page).toHaveURL(/#notation\/reading\/letters$/);
+        await expect(page.locator('.looks')).toHaveCount(0);                                   // one look: nothing to choose
+        await expect(page.locator('.levels .level .desc').first()).toHaveText('C (below the stave), G (the second line) or high C (the third space)');
+    });
+
     test('read the note: a double click shows the note once; it is not a second hearing, and not an answer', async ({ page }) => {
-        await enter(page, 'notation', 'reading', 'bells', 1);
+        await enter(page, 'notation', 'reading', 'letters', 1);
         await page.locator('button.play').dblclick();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         expect((await round(page))!.replays, 'the second click of a double click is not "Hear it"').toBe(0);
         // The next round shows its note at once; a double click on a card before that, in a fresh level, only shows it.
-        await enter(page, 'notation', 'reading', 'bells', 1, 7);
+        await enter(page, 'notation', 'reading', 'letters', 1, 7);
         const r = (await round(page))!;
         await choice(page, r.sequence[1]).dblclick();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
@@ -217,14 +230,20 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.choice').first()).toBeFocused();
     });
 
-    test('write the tune: built with the stave cards, each drawn with its colour and word', async ({ page }) => {
+    test('write the tune: built with the stave cards, each with its letter, the notes black unless their colour is chosen', async ({ page }) => {
+        const drawn = (note: string, colour: boolean) => page.evaluate(([n, c]) => (window as any).__seesongTest.exercises.staveCard(n, c, true) as string, [note, colour] as const);
         await enter(page, 'notation', 'dictation', 'stave', 1);
         await page.locator('button.play').click();
         const r = await heardAll(page);
-        const drawn = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, true, true), r.choices[0]);
-        await expect(choice(page, r.choices[0]).locator('img')).toHaveAttribute('src', drawn);
+        await expect(choice(page, r.choices[0]).locator('img')).toHaveAttribute('src', await drawn(r.choices[0], false));
+        await expect(choice(page, 'do')).toHaveAttribute('aria-label', 'C on the stave');
         for (const id of r.sequence.slice(1)) await choice(page, id).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
+        // Chosen in the settings, each note takes its bell's colour, with do on C.
+        await keep(page, { staveColour: true });
+        await enter(page, 'notation', 'dictation', 'stave', 1);
+        await expect(choice(page, 'sol').locator('img')).toHaveAttribute('src', await drawn('sol', true));
+        expect(await drawn('sol', true)).not.toBe(await drawn('sol', false));
     });
 
     test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, calm motion', async ({ page }) => {
@@ -232,7 +251,8 @@ test.describe('ready-made activities @resources', () => {
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
         await expect(dialog).toBeVisible();
-        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the stave notes'])
+        await expect(dialog.getByRole('checkbox', { name: 'Colour the stave notes like the bells, with do on C' })).not.toBeChecked();
+        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the letters under the stave notes'])
             await dialog.getByRole('checkbox', { name }).uncheck();
         await dialog.getByRole('checkbox', { name: 'Calm motion: nothing grows or slides' }).check();
         await dialog.getByRole('radio', { name: 'Slow' }).check();
@@ -256,7 +276,7 @@ test.describe('ready-made activities @resources', () => {
 
     test('the stave cards drawn on the page are the committed card files', async ({ page }) => {
         await open(page, '#notation');
-        for (const [note, colour, words, file] of [['sol', true, true, 'staff-sol.jpg'], ['do', false, false, 'staff-do-bare.jpg']] as const) {
+        for (const [note, colour, words, file] of [['sol', false, true, 'staff-sol.jpg'], ['do-high', false, true, 'staff-do-high.jpg'], ['do', false, false, 'staff-do-bare.jpg']] as const) {
             const drawn = await page.evaluate(([n, c, w]) => (window as any).__seesongTest.exercises.staveCard(n, c, w), [note, colour, words] as const);
             const saved = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards', file)).toString('base64')}`;
             const mean = await page.evaluate(async ([a, b]) => {
@@ -290,7 +310,7 @@ test.describe('ready-made activities @resources', () => {
             for (const area of ['rhythm', 'pitch', 'notation']) { await open(page, `#${area}`); await fits(`${area} activities`); }
             await open(page, '#pitch/perception/bells'); await fits('levels');
             await page.getByRole('button', { name: 'Teaching settings' }).click(); await fits('settings');
-            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'bells', 4], ['notation', 'dictation', 'stave', 3]] as const) {
+            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'letters', 4], ['notation', 'dictation', 'stave', 3]] as const) {
                 await enter(page, area, kind, look, level);
                 await fits(`${area} ${kind} level ${level}`);
             }

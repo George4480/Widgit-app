@@ -4,6 +4,31 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation names its notes by their letters; the stave notes are black unless their colour is chosen
+
+**Intentional change, at the owner's request (2026-12-16).** The owner teaches with movable do: do is wherever the key
+puts it. A note on the stave is a fixed pitch, so it has no solfa name of its own, and a bell's colour on it would name
+the wrong note in any key but C. In Notation:
+
+- **The stave cards** show each note's letter (C, D, E, F, G, A, B, C) beneath it, not its solfa, and the note is
+  black. Create's stave cards (`/resource-creator-notation/`) are redrawn so and named C to High C; the box that hides
+  the letter is **Show the letter** ("Showing the notes without their letters"). The board maker no longer makes
+  coloured stave cards. The cards without a letter are unchanged, byte for byte. A board made before keeps its pictures.
+- **Read the note** is answered with **letter cards**, drawn by the app (one large letter; the C above middle C has
+  "high" over it), not with the bells or the hand signs: "Which letter is it?". A kept link to it in the bells or the
+  hand signs opens it in letters.
+- **Hear and find** and **Write the tune** are answered with the stave cards, now with their letters.
+- Notation's levels are the same steps as before, said in letters ("C, G or high C: higher, lower or the same"; "C
+  (below the stave), G (the second line) or high C (the third space)").
+- **Teaching settings:** colouring the stave notes is a choice of its own, **off** unless chosen: "Colour the stave
+  notes like the bells, with do on C". The old choice (on unless turned off) is not carried over, so every device starts
+  with the notes black. "Show the words …" now says "… and the letters under the stave notes".
+
+Pitch is unchanged: the bells and the hand signs are solfa, and do still sounds as C there.
+
+Tests: `test/unit/stave.test.ts`, `test/unit/exercises.test.ts`, `test/e2e/resources.spec.ts` and
+`test/e2e/notation-make.spec.ts` follow the letters, the colour choice and the redrawn cards.
+
 ## Unreleased — Rhythm: keep the beat, tap the rhythm, echo it back; long notes and rests
 
 **Intentional change, at the owner's request (2026-12-16).** Rhythm's Resources gain three activities in which the

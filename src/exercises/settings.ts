@@ -10,10 +10,13 @@ export interface Settings {
     // What is seen.
     /** Light each card as it sounds. */
     readonly light: boolean;
-    /** Show the word on the cards that can be shown without one (the hand signs and the stave cards). */
+    /** Show the word on the cards that can be shown without one: the hand signs' words and the stave notes' letters. */
     readonly words: boolean;
-    /** Colour the notes on the stave in their bells' colours. */
-    readonly colour: boolean;
+    /**
+     * Colour the notes on the stave as the bells are coloured with do on C (C red, D orange …). Off unless chosen: in
+     * movable do a stave note is do only in C, so its bell's colour would say the wrong note in any other key.
+     */
+    readonly staveColour: boolean;
     // What is heard.
     /** Offer "Hear it again" before answering. */
     readonly hearAgain: boolean;
@@ -46,7 +49,7 @@ export const TAP_DELAY = { min: -150, max: 400 } as const;
 export const DEFAULT_SETTINGS: Settings = {
     light: true,
     words: true,
-    colour: true,
+    staveColour: false,
     hearAgain: true,
     replayAnswer: true,
     readingSound: true,
@@ -60,7 +63,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const SETTINGS_KEY = 'seesong.exercise.settings';
 
-const SWITCHES = ['light', 'words', 'colour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
+// The stave colour was kept as "colour" (on unless turned off) before the notes were named by their letters; it is
+// read under its new name only, so everyone starts with the notes black.
+const SWITCHES = ['light', 'words', 'staveColour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
 
 /**
  * Settings from what was kept (any value at all: a missing, broken or old record gives the defaults for what it lacks).

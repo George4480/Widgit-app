@@ -4,8 +4,9 @@
 //  - Rhythm and Pitch. Aural perception: the first card is shown as it sounds; the next sound comes with no card, and
 //    the pupil picks its card (now and then the same card again: hearing that a note is the same is a skill of its own).
 //    Dictation: a pattern is heard, its first card is shown, and the pupil builds the rest in order.
-//  - Notation. Reading: a note on the stave is shown and the pupil picks its bell (or hand sign). Perception and
-//    dictation as above, answered with the stave cards.
+//  - Notation. Reading: a note on the stave is shown and the pupil picks its letter. Perception and dictation as above,
+//    answered with the stave cards. A note on the stave is a fixed pitch, named by its letter: solfa is movable (do is
+//    wherever the key puts it), so Notation never names a stave note by its solfa.
 //  - Rhythm's tapping activities (src/exercises/rhythm-time.ts says how taps are judged): keep the beat (tap along with a
 //    steady beat as the click or the light, then both, fall away); tap the rhythm (see the cards and hear the rhythm,
 //    then tap it, holding the long notes); echo it back (hear a rhythm with no cards, then tap it back). Four rounds a
@@ -23,10 +24,10 @@ import { CARD_LENGTH, CARD_NOTES } from '../teach/resource-sets';
 export type Area = 'rhythm' | 'pitch' | 'notation';
 export type Kind = 'perception' | 'dictation' | 'reading' | 'pulse' | 'tap' | 'echo';
 /**
- * How a card is drawn: the fruit characters or the syllables (Rhythm); the bells, the hand signs or a note on the stave
- * (Pitch and Notation). Keep the beat has no cards: its one look is the beat itself.
+ * How a card is drawn: the fruit characters or the syllables (Rhythm); the bells or the hand signs (Pitch); a note on
+ * the stave or its letter (Notation). Keep the beat has no cards: its one look is the beat itself.
  */
-export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave' | 'beat';
+export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave' | 'letters' | 'beat';
 
 /** Where a support is given in a Keep the beat take: all the way, for the first four beats, or not at all. */
 export type Support = 'all' | 'start' | 'none';
@@ -35,7 +36,10 @@ export interface Level {
     readonly name: string;
     /** What the level asks, in a line. */
     readonly about: string;
-    /** The cards in play: rhythm cards by their id; notes by name (do … do-high), drawn in whichever look is chosen (`pictureId`). */
+    /**
+     * The cards in play: rhythm cards by their id; notes by their names in C major (do … do-high: middle C to the C
+     * above), drawn in whichever look is chosen (`pictureId`).
+     */
     readonly cards: readonly string[];
     /** Dictation of a tune: how many notes long a pattern is. */
     readonly length: number;
@@ -69,7 +73,7 @@ export const ACTIVITIES: Record<Area, readonly Activity[]> = {
         { kind: 'dictation', title: 'Melodic dictation', about: 'Hear a short tune. The first note is shown: build the rest.', looks: ['bells', 'hands'] },
     ],
     notation: [
-        { kind: 'reading', title: 'Read the note', about: 'A note on the stave: which bell is it?', looks: ['bells', 'hands'] },
+        { kind: 'reading', title: 'Read the note', about: 'A note on the stave: which letter is it?', looks: ['letters'] },
         { kind: 'perception', title: 'Hear and find', about: 'See and hear the first note. Hear the next one: where is it on the stave?', looks: ['stave'] },
         { kind: 'dictation', title: 'Write the tune', about: 'Hear a short tune. The first note is on the stave: write the rest.', looks: ['stave'] },
     ],
@@ -95,9 +99,9 @@ const lv = (name: string, about: string, cards: readonly string[], length = 2, l
 const rb = (name: string, about: string, cards: readonly string[], beats: number): Level => ({ name, about, cards, length: beats, beats });
 const SCALE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'] as const;
 
-/** The notes' levels: the same for the bells, the hand signs and the stave, so a pupil meets the same steps in every look. */
+/** The notes' levels in Pitch: the same for the bells and the hand signs, so a pupil meets the same steps in either look. */
 const FAR = ['do', 'sol', 'do-high'];
-const NOTE_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly Level[]> = {
+const NOTE_LEVELS: Record<'perception' | 'dictation', readonly Level[]> = {
     perception: [
         lv('Level 1', 'Do, sol or the high do: higher, lower or the same', FAR),
         lv('Level 2', 'Do, mi, sol or the high do', ['do', 'mi', 'sol', 'do-high']),
@@ -109,11 +113,31 @@ const NOTE_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly Level
         lv('Level 2', 'Four notes from do to sol, by steps and skips', SCALE.slice(0, 5), 4, 2),
         lv('Level 3', 'Five notes from the whole scale', SCALE, 5, 4),
     ],
+};
+
+/** Levels with the same cards and steps, said another way. */
+const sayAgain = (levels: readonly Level[], abouts: readonly string[]): readonly Level[] => levels.map((l, i) => ({ ...l, about: abouts[i] }));
+/**
+ * Notation's levels: the same steps as Pitch's, from middle C (do in C) to the C above, said in letters, since a note on
+ * the stave is a fixed pitch.
+ */
+const NOTATION_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly Level[]> = {
+    perception: sayAgain(NOTE_LEVELS.perception, [
+        'C, G or high C: higher, lower or the same',
+        'C, E, G or high C',
+        'C to G, step by step',
+        'Every note from C to high C',
+    ]),
+    dictation: sayAgain(NOTE_LEVELS.dictation, [
+        'Three notes from C, E and G',
+        'Four notes from C to G, by steps and skips',
+        'Five notes from C to high C',
+    ]),
     reading: [
-        lv('Level 1', 'Do (below the stave), sol (the second line) or the high do (the third space)', FAR),
-        lv('Level 2', 'Add mi, on the bottom line', ['do', 'mi', 'sol', 'do-high']),
-        lv('Level 3', 'Do to sol: lines and spaces', SCALE.slice(0, 5)),
-        lv('Level 4', 'The whole scale, do to the high do', SCALE),
+        lv('Level 1', 'C (below the stave), G (the second line) or high C (the third space)', FAR),
+        lv('Level 2', 'Add E, on the bottom line', ['do', 'mi', 'sol', 'do-high']),
+        lv('Level 3', 'C to G: lines and spaces', SCALE.slice(0, 5)),
+        lv('Level 4', 'Every note from C to high C', SCALE),
     ],
 };
 
@@ -190,13 +214,18 @@ export function levelsOf(area: Area, kind: Kind, look: Look): readonly Level[] {
         if (kind === 'pulse') return PULSE_LEVELS;
         return look === 'characters' || look === 'syllables' ? RHYTHM_LEVELS[look][kind as 'perception' | 'dictation' | 'tap' | 'echo'] ?? [] : [];
     }
-    return kind === 'perception' || kind === 'dictation' || kind === 'reading' ? NOTE_LEVELS[kind] : [];
+    if (area === 'notation') return kind === 'perception' || kind === 'dictation' || kind === 'reading' ? NOTATION_LEVELS[kind] : [];
+    return kind === 'perception' || kind === 'dictation' ? NOTE_LEVELS[kind] : [];
 }
 
-/** The card picture that shows a level's card in a look: a note's hand sign is hand-<note>, its stave card staff-<note>. */
+/**
+ * The card picture that shows a level's card in a look: a note's hand sign is hand-<note>, its stave card staff-<note>
+ * and its letter card letter-<note> (a letter card is drawn, never a file).
+ */
 export function pictureId(look: Look, id: string): string {
     if (look === 'hands') return `hand-${id}`;
     if (look === 'stave') return `staff-${id}`;
+    if (look === 'letters') return `letter-${id}`;
     return id;
 }
 

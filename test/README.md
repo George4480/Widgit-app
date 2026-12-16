@@ -755,9 +755,11 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 - the teaching settings read back from anything kept, calm motion following the device until chosen;
 - the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
 
-`test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, do on its ledger line,
-the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label and the
-video's note), the lowest note clear of the word, each word at 3.5:1 or more, and the Notation board maker's set.
+`test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, middle C on its ledger
+line, the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label
+and the video's note), the lowest note clear of the letter, the notes named by their letters (C to C, the C above named
+"High C") in ink, a letter card's plate told from a stave card's, and the Notation board maker's set (named by letters,
+never by solfa: in movable do a note on the stave is do only in C).
 
 `test/e2e/resources.spec.ts` (`@resources`) tests the page:
 - the menu's Notation page leading to it and back;
@@ -768,18 +770,20 @@ video's note), the lowest note clear of the word, each word at 3.5:1 or more, an
   name of its own (the high do too); a hidden button handing the focus to the cards; a double click on "Show me" or on a
   card showing the note once, counted neither as a second hearing nor as an answer;
 - a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
-- reading (the note shown without its word, the clock starting then) and writing a tune with stave cards;
-- the teaching settings, each switch on its own, kept through a reload;
-- the stave cards drawn on the page matching the committed files;
+- reading (the note shown without its letter, the clock starting then, answered with the letter cards C to High C; a
+  kept link to it in the bells opening it in letters) and writing a tune with stave cards (each with its letter, the
+  notes black unless "Colour the stave notes" is chosen);
+- the teaching settings, each switch on its own (the stave colour off at first), kept through a reload;
+- the stave cards drawn on the page matching the committed files (C and high C with their letters, C without);
 - every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
 
-The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card as
-drawn) is in test builds only.
+The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card or a
+letter card as drawn) is in test builds only.
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
-eight stave cards in order, held for the length chosen and timed from the tempo; the length ("4 beats", the widest)
-drawn in the top-right corner with the clef, the stave, the note and the word untouched; and "Show the word and colour"
-swapping to the plain notes in one undo step.
+eight stave cards in order, named C to High C, held for the length chosen and timed from the tempo; the length ("4
+beats", the widest) drawn in the top-right corner with the clef, the stave, the note and the letter untouched; and "Show
+the letter" swapping to the notes alone in one undo step.
 
 ## Rhythm: the tapping activities
 

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } fr
 import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, soundsOf, WINDOWS, type Tap } from '../../src/exercises/rhythm-time';
 import { seededRandom } from '../../src/audio/synth';
+import { STAVE_NOTES } from '../../src/notation/stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
@@ -30,13 +31,16 @@ describe('the activities and their levels', () => {
     it('every card in every level has a picture in its look and a sound; the long notes are syllables, the rest a character', () => {
         for (const { look, level, label, kind } of ALL)
             for (const id of level.cards) {
-                expect(CARD_FILES[pictureId(look, id)], `${label}: ${pictureId(look, id)}`).toBeTruthy();
+                // A letter card is drawn as it is needed (src/notation/stave.ts), never a file: its note must be one it can draw.
+                const drawn = look === 'letters';
+                if (drawn) expect(STAVE_NOTES as readonly string[], `${label}: ${id}`).toContain(id);
+                else expect(CARD_FILES[pictureId(look, id)], `${label}: ${pictureId(look, id)}`).toBeTruthy();
                 if (kind === 'reading') expect(CARD_FILES[pictureId('stave', id)], `${label}: the stave card of ${id}`).toBeTruthy();
                 if (look === 'characters' || look === 'syllables') {
                     expect(CARD_BEATS[id], id).toBeTruthy();
                     if ((CARD_LENGTH[id] ?? 1) > 1) expect(look, `${label}: ${id}`).toBe('syllables');
                     if (id === REST) expect(look, `${label}: ${id}`).toBe('characters');
-                } else expect(CARD_NOTES[pictureId(look, id)], id).toBeTruthy();
+                } else expect(CARD_NOTES[drawn ? id : pictureId(look, id)], id).toBeTruthy();
             }
         // Keep the beat has no cards: each level is the beat, with less support.
         for (const level of levelsOf('rhythm', 'pulse', 'beat')) {
@@ -67,11 +71,21 @@ describe('the activities and their levels', () => {
                 }
     });
 
-    it('the bells, the hand signs and the stave share the notes\' levels; a picture is found by look', () => {
+    it('Pitch and Notation share the notes\' steps, Notation saying them in letters; a picture is found by look', () => {
         expect(levelsOf('pitch', 'perception', 'bells')).toBe(levelsOf('pitch', 'perception', 'hands'));
-        expect(levelsOf('notation', 'perception', 'stave')).toBe(levelsOf('pitch', 'perception', 'bells'));
+        const steps = (levels: readonly Level[]) => levels.map((l) => ({ ...l, about: '' }));
+        for (const kind of ['perception', 'dictation'] as const) expect(steps(levelsOf('notation', kind, 'stave')), kind).toEqual(steps(levelsOf('pitch', kind, 'bells')));
+        // Notation never names a note by its solfa: a note on the stave is a fixed pitch, and do moves with the key.
+        expect(ACTIVITIES.notation.find((a) => a.kind === 'reading')).toMatchObject({ looks: ['letters'], about: 'A note on the stave: which letter is it?' });
+        for (const a of ACTIVITIES.notation) {
+            expect(a.about, a.kind).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|bell|bells)\b/i);
+            for (const look of a.looks) for (const level of levelsOf('notation', a.kind, look)) expect(level.about, `${a.kind} ${level.name}`).not.toMatch(/\b(do|re|mi|fa|sol|la|ti)\b/i);
+        }
+        expect(levelsOf('notation', 'reading', 'letters')[0].about).toBe('C (below the stave), G (the second line) or high C (the third space)');
+        expect(levelsOf('notation', 'reading', 'bells')).toEqual([]);
         expect(pictureId('hands', 'do-high')).toBe('hand-do-high');
         expect(pictureId('stave', 'sol')).toBe('staff-sol');
+        expect(pictureId('letters', 'sol')).toBe('letter-sol');
         expect(pictureId('bells', 'sol')).toBe('sol');
         expect(pictureId('syllables', 'ta-di')).toBe('ta-di');
     });
@@ -236,6 +250,14 @@ describe('teaching settings', () => {
         expect(settingsFrom({ calm: false }, true).calm).toBe(false);
         expect(TEMPOS.map(beatSeconds)).toEqual([1, 0.75, 0.6]);
     });
+
+    it('colour the stave notes only when chosen; the old "colour" choice (on unless turned off) is not read', () => {
+        expect(DEFAULT_SETTINGS.staveColour).toBe(false);
+        expect(settingsFrom({ colour: true }).staveColour).toBe(false);
+        expect(settingsFrom({ colour: true })).not.toHaveProperty('colour');
+        expect(settingsFrom({ staveColour: true }).staveColour).toBe(true);
+        expect(settingsFrom({ staveColour: 'yes' }).staveColour).toBe(false);
+    });
 });
 
 describe('sounds', () => {
@@ -290,6 +312,9 @@ describe('addresses', async () => {
         expect(routeOf('#pitch/perception/hands/2x')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
         expect(routeOf('#pitch/perception/stave/1')).toEqual({ area: 'pitch', kind: 'perception' });
         expect(routeOf('#pitch/reading/bells/1')).toEqual({ area: 'pitch' });
+        // Read the note was once answered with the bells: a kept link to it opens its levels, now in letters.
+        expect(routeOf('#notation/reading/bells/2')).toEqual({ area: 'notation', kind: 'reading' });
+        expect(routeOf('#notation/reading/letters/2')).toEqual({ area: 'notation', kind: 'reading', look: 'letters', level: 2 });
         expect(routeOf('#rhythm/dictation/syllables/3')).toEqual({ area: 'rhythm', kind: 'dictation', look: 'syllables', level: 3 });
         expect(routeOf('#rhythm/pulse/beat/4')).toEqual({ area: 'rhythm', kind: 'pulse', look: 'beat', level: 4 });
         expect(routeOf('#rhythm/tap/syllables/4')).toEqual({ area: 'rhythm', kind: 'tap', look: 'syllables', level: 4 });

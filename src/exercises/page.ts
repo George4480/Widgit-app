@@ -10,6 +10,7 @@
 // The rules are src/exercises/model.ts, the sounds src/exercises/sound.ts, the pictures src/exercises/pictures.ts.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
+import { LETTER_NAME, type StaveNote } from '../notation/stave';
 import { RESOURCE_SETS } from '../teach/resource-sets';
 import {
     ACTIVITIES, TAPPING, activityOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
@@ -23,11 +24,15 @@ import { pictureOf, picturesReady } from './pictures';
 import { hashOf, routeOf, type Route } from './route';
 
 const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
-const nameOf = (look: Look, id: string) => CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
-const saysOf = (look: Look, id: string) => CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
+/** A letter card's name (C … High C): letter cards are drawn, so no set lists them. */
+const letterOf = (look: Look, id: string) => (look === 'letters' && Object.hasOwn(LETTER_NAME, id) ? LETTER_NAME[id as StaveNote] : undefined);
+const nameOf = (look: Look, id: string) => letterOf(look, id) ?? CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
+const saysOf = (look: Look, id: string) => letterOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
 
 const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
-const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', beat: 'Beat' };
+const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', letters: 'Letters', beat: 'Beat' };
+/** What one card of a look is called in a question ("Which letter is it?"). */
+const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', letters: 'letter' };
 const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
 
 // What is kept on this device: the teaching settings, each activity's last look, and the best score of each level.
@@ -70,7 +75,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
     node.append(...children.filter((c): c is Node | string => c !== null));
     return node;
 }
-const options = (words = settings.words) => ({ words, colour: settings.colour });
+const options = (words = settings.words) => ({ words, colour: settings.staveColour });
 const picture = (look: Look, id: string, words?: boolean) => el('img', { src: pictureOf(look, id, options(words)), alt: '', draggable: 'false' });
 const mark = (text: string, cls = 'q') => el('span', { class: cls, 'aria-hidden': 'true' }, text);
 
@@ -276,7 +281,7 @@ function drawRound(startAtOnce: boolean): void {
     };
     const prompt = () => {
         if (p.answered) return;
-        status.textContent = reading ? `Which ${look === 'hands' ? 'hand sign' : 'bell'} is it?` : kind === 'perception' ? 'Which card was the second one?' : 'Build the pattern.';
+        status.textContent = reading ? `Which ${ONE_OF[look] ?? 'card'} is it?` : kind === 'perception' ? 'Which card was the second one?' : 'Build the pattern.';
     };
 
     /** Play the round's sound with its cues: the count-in, then each card shown (the first) and lit as it sounds. */
@@ -662,8 +667,8 @@ function buildSettings(): HTMLDialogElement {
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
         group('What is seen',
             check('light', 'Light each card as it sounds'),
-            check('words', 'Show the words on the hand signs and the stave notes'),
-            check('colour', 'Colour the stave notes like their bells')),
+            check('words', 'Show the words on the hand signs and the letters under the stave notes'),
+            check('staveColour', 'Colour the stave notes like the bells, with do on C')),
         group('What is heard',
             check('hearAgain', 'Offer "Hear it again" before answering'),
             check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
@@ -761,6 +766,7 @@ if (import.meta.env.MODE === 'test') {
             } : null),
             settings: () => settings,
             staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
+            letterCard: (note: string) => pictureOf('letters', note, { colour: false, words: true }),
             ready: () => picturesReady(),
             /** Tap a take at these times (in beats from the first beat to tap) and judge it at once. */
             tap: (taps: Tap[]) => { currentTake?.inject(taps); },
