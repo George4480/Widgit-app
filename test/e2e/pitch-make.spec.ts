@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { hook, undoInfo } from './support/app';
 import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
+import { openAudio, setAudio } from './support/audio';
 import { expect, test } from './support/test';
 
 const PITCH = '/resource-creator-pitch/';
@@ -35,7 +36,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(names).toEqual(PITCH_RESOURCES.cards.map((c) => c.id));
         expect(names).toHaveLength(8);
         await expect(page.locator('#make-beats-field')).toBeVisible();
-        await expect(page.locator('#make-instrument-field')).toBeHidden();
+        await expect(page.locator('#make-tempo')).toHaveCount(0);   // the audio is chosen on the Result view
         await expect(page.locator('#progress-stepper')).toBeHidden();
     });
 
@@ -50,15 +51,35 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(HAND_RESOURCES.cards.map((c) => c.id));
         await expect(tray(page).locator('[data-card="do"]')).toHaveCount(0);
         await expect(page.locator('#make-beats-field')).toBeVisible();
-        await page.locator('#make-tempo').fill('60');
         await page.locator('#make-beats').selectOption('2');
         await tray(page).locator('[data-card="hand-do"]').click();
         await page.locator('#make-beats').selectOption('3');
         await tray(page).locator('[data-card="hand-mi"]').click();
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60 });
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 6], [6, 9]]);
+    });
+
+    test('the Audio button on the Result view offers the pitched sounds, the tempo, the count-in and the beat; a change times and sounds the video again', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#make-beats').selectOption('2');
+        await card(page, 'Sol').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await expect(page.locator('#audio-sound-label')).toHaveText('Sound');
+        expect(await page.locator('#audio-sound option').allTextContents()).toEqual(['Bell', 'Xylophone', 'Soft organ (held)']);
+        await setAudio(page, { tempo: 60, sound: 'organ', countIn: 2, beat: false });
+        // 60 beats a minute, a two-beat count-in, sol held for two beats
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 4]]);
+        // back to the board and on again: the choices stay
+        await page.locator('#back-to-sync-from-result').click();
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 4]]);
     });
 
     test('Show the word: the hands with or without their words, one kind on the board at a time, one undo step', async ({ page }) => {
@@ -67,7 +88,6 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await page.evaluate(() => (window as any).__seesongTest.ready);
         await expect(tray(page)).toBeVisible();
         await expect(page.locator('#make-word')).toBeChecked();
-        await page.locator('#make-tempo').fill('60');
         await page.locator('#make-beats').selectOption('2');
         await tray(page).locator('[data-card="hand-do"]').click();
         await tray(page).locator('[data-card="hand-mi"]').click();
@@ -84,13 +104,13 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await page.locator('#make-beats').selectOption('1');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60 });
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 6], [6, 8], [8, 10]]);
     });
 
     test('each card placed is held for the length chosen, which shows on the tile; the video times them from the tempo', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#make-tempo').fill('60');
         await card(page, 'Do').click();                                   // 1 beat (the default)
         await page.locator('#make-beats').selectOption('3');
         await card(page, 'Re').click();
@@ -103,6 +123,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
 
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60 });
         const timings = await hook(page, 'getTimings');
         // 60 beats a minute, four-beat count-in: do 4 to 5, re 5 to 8, mi 8 to 10
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 8], [8, 10]]);
@@ -122,9 +143,9 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await expect(page.locator('#define-symbols-view')).toBeVisible();
         await expect(page.locator('#sync-view')).toBeHidden();
         await expect(tray(page)).toBeVisible();
-        await page.locator('#make-tempo').fill('60');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60 });
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 8]]);
     });

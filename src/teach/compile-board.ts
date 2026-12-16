@@ -39,8 +39,14 @@ export interface BoardInput {
     readonly pages: readonly BoardPage[];
     /** Beats a minute. */
     readonly tempo: number;
-    /** An id from src/teach/instruments.ts (Rhythm; a Pitch board sounds as bells and ignores it). */
+    /** An id from src/teach/instruments.ts (Rhythm; a Pitch board uses `sound` and ignores it). */
     readonly instrument?: string;
+    /** An id from src/teach/pitch-sounds.ts (Pitch; a Bell if left out). */
+    readonly sound?: string;
+    /** Whether the Full track has the steady beat under the sounds (it does if left out). The Backing track is the beat either way. */
+    readonly beat?: boolean;
+    /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
+    readonly settings?: ProjectDraft['settings'];
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
     readonly date?: string;
@@ -103,7 +109,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
                 events: ordered.map((o, i) => ({ id: `card-${i + 1}`, degree: CARD_NOTES[o.card].degree, octave: CARD_NOTES[o.card].octave, beats: o.beats })),
             });
             sched = schedule(toRhythm(def));
-            ({ clicks, bells: sounds, seconds } = pitchHitsOf(def));
+            ({ clicks, bells: sounds, seconds } = pitchHitsOf(def, input.sound));
         } else {
             const def: RhythmDefinition = parseRhythm({
                 version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
@@ -121,7 +127,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         throw new BoardError((e as Error).message);
     }
     const backing = encodeWav(mixHits(clicks, seconds), SAMPLE_RATE);
-    const full = encodeWav(mixHits([...clicks, ...sounds], seconds), SAMPLE_RATE);
+    const full = encodeWav(mixHits([...(input.beat === false ? [] : clicks), ...sounds], seconds), SAMPLE_RATE);
     const fileNames = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' };
     const fullId = assetId(full), backingId = assetId(backing);
     const assets: AssetRecord[] = [
@@ -135,7 +141,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         pages: input.pages.map((p) => ({ width: p.width, height: p.height, legacySequence: [], tiles: p.tiles.map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: t.picture })) })),
         steps: ordered.map((o, i) => ({ page: o.page, sym: o.tile, timing: { start: sched.events[i].start, end: sched.events[i].end, direction: '' } })),
         round: { start: -1, end: -1 },
-        settings: { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
+        settings: input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
         audio: { full: fullId, backing: backingId },

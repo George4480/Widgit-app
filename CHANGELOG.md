@@ -4,6 +4,18 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the audio is chosen on the video screen, not on the board
+
+**Intentional change, at the owner's request (2026-12-16).** For boards made from cards (Rhythm, Syllables, Pitch, Hand
+signs) the tempo and the instrument are no longer on the board screen, which now only places cards (and, for Pitch, sets each
+card's length). The Result (video) screen has an **Audio button, below Style** (a speaker), that opens a panel with:
+**the sound** (Rhythm: clap, wood block, claves, hand drum, shaker; Pitch: bell, xylophone, soft organ, which is held for
+the card's whole length), **the tempo** (40 to 160), **the count-in** (none, 1, 2, 3, 4, 6 or 8 beats) and **the steady
+beat** on or off with the sounds (off: the Full video is the sounds alone; the Backing video is always the beat). A change
+makes the audio and the timing again in place a moment later, keeping the style chosen for the video, and the choices stay
+through Back to the board and Make my video again. Make my video's first video uses 80 beats a minute, a four-beat count-in,
+the beat on, and a clap (Rhythm) or a bell (Pitch). The Style and Audio panels take the same place, so one is open at a time.
+
 ## Unreleased — in the video a held card shows the note that long
 
 **Intentional change, at the owner's request (2026-12-16).** On the Pitch boards (the bells and the hand signs) a card

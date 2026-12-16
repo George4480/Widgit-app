@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
 import { frequencyOf } from '../../src/music/pitch';
+import { defaultGrid, defaultScaffold, defaultStyle } from '../../src/project';
 import { BoardError, compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { BELL_CARDS, noteKey } from '../../src/teach/pitch-cards';
 import { CARD_NOTES, HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
@@ -107,5 +108,42 @@ describe('compileBoard for Pitch', () => {
     it('a Rhythm card on a Pitch board is not a note, and a bell card on a Rhythm board is not a rhythm', () => {
         expect(() => board([page(T(0, 'beet', 1))])).toThrow(/at least one card/);
         expect(() => compileBoard({ title: 'x', pages: [page(T(0, 'do', 1))], tempo: 60, instrument: 'clap' })).toThrow(/at least one card/);
+    });
+});
+
+describe('the audio choices of a Pitch board', () => {
+    const one = (over: Partial<Parameters<typeof compileBoard>[0]>, beats = 4) => board([page(T(0, 'sol', beats))], over);
+    const hz = frequencyOf({ tonic: 60 }, { degree: 5, octave: 0 })!;
+    const energy = (w: Uint8Array, from: number, to: number) => { const x = samples(w); let e = 0; for (let i = Math.floor(from * SAMPLE_RATE); i < Math.floor(to * SAMPLE_RATE); i++) e += x[i] * x[i]; return e; };
+
+    it('every sound plays the note at its pitch', () => {
+        for (const sound of ['bell', 'xylophone', 'organ']) {
+            const made = one({ sound }, 2);
+            const full = samples(made.full);
+            const own = strength(full, 4.05, 4.9, hz), other = strength(full, 4.05, 4.9, hz * 1.5);
+            expect(own, sound).toBeGreaterThan(other * 3);
+            expect(full.reduce((m, v) => Math.max(m, Math.abs(v)), 0), `${sound} does not clip`).toBeLessThan(1);
+        }
+    });
+    it('the organ is held for as long as the card says, and the bell and the xylophone ring out', () => {
+        // sol held 4 beats at 60 bpm: 4 s to 8 s, and the beat is left out so only the note is heard in its last second
+        const tail = (sound: string) => energy(one({ sound, beat: false }).full, 7, 7.9);
+        expect(tail('organ')).toBeGreaterThan(tail('bell') * 20);
+        expect(tail('organ')).toBeGreaterThan(tail('xylophone') * 20);
+    });
+    it('with the beat off the Full track is the notes alone, the Backing track is still the beat, and the count-in length is the choice', () => {
+        const noBeat = one({ beat: false }), withBeat = one({});
+        expect(energy(noBeat.full, 0, 3.9)).toBe(0);               // no clicks in the count-in
+        expect(energy(withBeat.full, 0, 3.9)).toBeGreaterThan(0);
+        expect(energy(noBeat.backing, 0, 3.9)).toBeGreaterThan(0);
+        const quick = one({ countIn: 0 });
+        expect(quick.project.timings?.[0].st).toBe(0);
+        expect(one({ countIn: 2 }).project.timings?.[0].st).toBe(2);
+    });
+    it('a board made again keeps the settings it is given', () => {
+        const settings = { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0.25, view: 'result-view' } as Parameters<typeof compileBoard>[0]['settings'];
+        const again = one({ settings });
+        expect(JSON.stringify(again.project)).toContain('0.25');
+        expect(JSON.stringify(one({}).project)).not.toContain('0.25');
     });
 });

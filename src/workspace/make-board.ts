@@ -16,6 +16,7 @@ import type { Box } from '../geometry/keep-shape';
 import { RHYTHM_LIMITS } from '../music/rhythm';
 import { BoardError, compileBoard, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
+import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetDoor, type SetOpenResult } from './open-made';
@@ -31,6 +32,8 @@ export interface MakeDoor {
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
     /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as a data URL; a picture not in the map stays), as one undo step. */
     repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
+    /** The project's own settings now (its style, grid, timing correction), for a board made again from the Result view; undefined where the Result view is not showing. */
+    settings(): Promise<import('../teach/compile-board').BoardInput['settings'] | undefined>;
     /** The board as it is: each page and each tile's box and picture (a data URL). */
     snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
     /** The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view. */
@@ -189,11 +192,10 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
     }
 }
 
-/** The tempo and instrument controls and the button that makes the video. */
+/** The controls under the tray (a card's length, the word on the hands, the other screen) and the button that makes the video; and the audio's own panel on the Result view. */
 function wireControls(door: MakeDoor, set: ResourceSet) {
-    const controls = byId('make-controls'), tempo = byId<HTMLInputElement>('make-tempo'), tempoOut = byId('make-tempo-value');
-    const instrument = byId<HTMLSelectElement>('make-instrument'), go = byId<HTMLButtonElement>('btn-make-video');
-    const beatsField = byId('make-beats-field'), instrumentField = byId('make-instrument-field');
+    const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
+    const beatsField = byId('make-beats-field');
     const wordField = byId('make-word-field'), wordBox = byId<HTMLInputElement>('make-word');
     if (wordField && wordBox) {
         wordField.hidden = !set.bare;
@@ -218,63 +220,115 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
             door.say(bareWord ? 'Showing the hands without their words.' : 'Showing the hands with their words.');
         };
     }
-    if (!controls || !tempo || !tempoOut || !instrument || !go) return;
-    const pitch = set.timing === 'held';
-    // A Pitch board sounds as bells, so there is no percussion to choose; it asks how long a note is held instead.
-    if (instrumentField) instrumentField.hidden = pitch;
-    if (beatsField) beatsField.hidden = !pitch;
+    if (!controls || !go) return;
+    if (beatsField) beatsField.hidden = set.timing !== 'held';
     // The other cards of the area are another screen, not a group on this one: a link, and a board never mixes the two.
     const other = byId<HTMLAnchorElement>('make-other');
     if (other && set.other) { other.href = `/resource-creator-${set.other.id}/`; other.textContent = `Switch to ${set.other.name}`; other.hidden = false; }
-    tempo.min = String(RHYTHM_LIMITS.tempo.min);
-    tempo.max = String(RHYTHM_LIMITS.tempo.max);
-    tempo.value = '80';
-    const showTempo = () => { tempoOut.textContent = `${tempo.value} beats a minute`; };
-    tempo.oninput = showTempo;
-    showTempo();
-    instrument.replaceChildren(...INSTRUMENTS.map((i) => { const o = document.createElement('option'); o.value = i.id; o.textContent = i.name; return o; }));
-    instrument.value = DEFAULT_INSTRUMENT;
     controls.hidden = false;
 
+    wireAudio(door, set);
     go.onclick = async () => {
-        const board = door.snapshot();
-        // On the board a held card says its length in words ("2 beats"); in the video it is the note that long (a crotchet, a minim...), so the pictures the project is made from carry the notes.
-        let pages: BoardPage[];
-        try {
-            pages = await Promise.all(board.map(async (p) => ({
-                width: p.width, height: p.height,
-                tiles: await Promise.all(p.tiles.map(async (t) => {
-                    const known = cardBySrc.get(t.picture);
-                    if (known === undefined || !set.cards.some((c) => c.id === known.card)) return t;
-                    const base = { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) };
-                    if (known.beats === undefined || known.note) return base;
-                    return { ...base, picture: (await heldPicture(known.card, known.beats, known.bare ?? false, true)).src };
-                })),
-            })));
-        } catch (e) {
-            door.say((e as Error).message);
-            return;
-        }
-        const openDoor = door.openDoor();
-        let made;
-        try {
-            made = compileBoard({ title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', pages, tempo: Number(tempo.value), instrument: instrument.value });
-        } catch (e) {
-            door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
-            if (!(e instanceof BoardError)) console.error(e);
-            return;
-        }
         go.disabled = true;
-        openDoor.busy('Making your video...');
-        const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
-        let result: SetOpenResult;
-        try {
-            result = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
-        } finally {
-            go.disabled = false;
-        }
-        if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); }
+        try { await build(door, set, false); } finally { go.disabled = false; }
     };
+}
+
+/** What the audio is chosen to be. It is set on the Result view (the Audio button, below Style) and is what the board is made with: these are the first choices. */
+const audio = { tempo: 80, instrument: DEFAULT_INSTRUMENT as string, sound: DEFAULT_PITCH_SOUND as string, beat: true, countIn: 4 };
+
+/**
+ * Make the project from the board as it is and open it: the first time from the board (Make my video), and again,
+ * in place, each time the audio is changed on the Result view (`again`), which keeps what the person chose for
+ * the video's look.
+ */
+async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<boolean> {
+    const board = door.snapshot();
+    // On the board a held card says its length in words ("2 beats"); in the video it is the note that long (a crotchet, a minim...), so the pictures the project is made from carry the notes.
+    let pages: BoardPage[];
+    try {
+        pages = await Promise.all(board.map(async (p) => ({
+            width: p.width, height: p.height,
+            tiles: await Promise.all(p.tiles.map(async (t) => {
+                const known = cardBySrc.get(t.picture);
+                if (known === undefined || !set.cards.some((c) => c.id === known.card)) return t;
+                const base = { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) };
+                if (known.beats === undefined || known.note) return base;
+                return { ...base, picture: (await heldPicture(known.card, known.beats, known.bare ?? false, true)).src };
+            })),
+        })));
+    } catch (e) {
+        door.say((e as Error).message);
+        return false;
+    }
+    const settings = again ? await door.settings() : undefined;
+    const openDoor = door.openDoor();
+    let made;
+    try {
+        made = compileBoard({
+            title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', pages, tempo: audio.tempo,
+            instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(settings ? { settings } : {}),
+        });
+    } catch (e) {
+        door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
+        if (!(e instanceof BoardError)) console.error(e);
+        return false;
+    }
+    if (!again) openDoor.busy('Making your video...');
+    const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
+    const result: SetOpenResult = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
+    if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); return false; }
+    return true;
+}
+
+/** The Audio button and its panel on the Result view: what the notes sound like, the tempo, the beat and the count-in. A change makes the audio and the timing again, a moment after the last one. */
+function wireAudio(door: MakeDoor, set: ResourceSet) {
+    const button = byId<HTMLButtonElement>('btn-toggle-audio'), panel = byId<HTMLDetailsElement>('audio-settings-details');
+    const sound = byId<HTMLSelectElement>('audio-sound'), soundLabel = byId('audio-sound-label'), tempo = byId<HTMLInputElement>('audio-tempo'), tempoOut = byId('audio-tempo-value');
+    const countIn = byId<HTMLSelectElement>('audio-countin'), beat = byId<HTMLInputElement>('audio-beat'), status = byId('audio-status');
+    if (!button || !panel || !sound || !soundLabel || !tempo || !tempoOut || !countIn || !beat || !status) return;
+    const pitch = set.timing === 'held';
+    Object.assign(audio, { tempo: 80, instrument: DEFAULT_INSTRUMENT, sound: DEFAULT_PITCH_SOUND, beat: true, countIn: 4 });
+    soundLabel.textContent = pitch ? 'Sound' : 'Instrument';
+    sound.replaceChildren(...(pitch ? PITCH_SOUNDS : INSTRUMENTS).map((i) => { const o = document.createElement('option'); o.value = i.id; o.textContent = i.name; return o; }));
+    sound.value = pitch ? audio.sound : audio.instrument;
+    tempo.min = String(RHYTHM_LIMITS.tempo.min);
+    tempo.max = String(RHYTHM_LIMITS.tempo.max);
+    tempo.value = String(audio.tempo);
+    countIn.value = String(audio.countIn);
+    beat.checked = audio.beat;
+    const showTempo = () => { tempoOut.textContent = `${tempo.value} beats a minute`; };
+    showTempo();
+    tempo.oninput = showTempo;
+
+    let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
+    const run = async () => {
+        if (running) { queued = true; return; }
+        running = true;
+        status.textContent = 'Making the audio again...';
+        try { status.textContent = (await build(door, set, true)) ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.'; }
+        finally { running = false; }
+        if (queued) { queued = false; void run(); }
+    };
+    const changed = () => {
+        audio.tempo = Number(tempo.value);
+        audio.countIn = Number(countIn.value);
+        audio.beat = beat.checked;
+        if (pitch) audio.sound = sound.value; else audio.instrument = sound.value;
+        clearTimeout(timer);
+        timer = setTimeout(() => void run(), 250);
+    };
+    for (const el of [sound, tempo, countIn, beat]) el.onchange = changed;
+
+    // The button opens and shuts the panel; it and the Style panel take the same place, so opening one shuts the other.
+    button.hidden = false;
+    const show = () => { button.classList.toggle('is-active', panel.open); button.setAttribute('aria-expanded', String(panel.open)); };
+    button.onclick = () => {
+        panel.open = !panel.open;
+        if (panel.open) { const style = byId<HTMLDetailsElement>('visual-settings-details'); if (style?.open) byId('btn-toggle-settings')?.click(); }
+        show();
+    };
+    panel.addEventListener('toggle', show);
 }
 
 /**

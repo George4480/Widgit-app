@@ -253,3 +253,41 @@ export function shaker(seed = 1): Voice {
         },
     };
 }
+
+// ---- More pitched sounds: a choice of what a note sounds like ----
+
+const XYLOPHONE_LENGTH = 0.9;
+/** A xylophone bar struck once: a quick bright note, the pitch with a hollow partial near three times it and a tick above, all dying fast. */
+export function xylophone(frequency: number): Voice {
+    const partials: readonly (readonly [number, number, number])[] = [[1, 1, 0.3], [3.99, 0.3, 0.07], [9.2, 0.08, 0.02]];
+    const scale = 1 / partials.reduce((sum, [, level]) => sum + level, 0);
+    return {
+        length: XYLOPHONE_LENGTH,
+        at(t) {
+            if (t < 0 || t >= XYLOPHONE_LENGTH) return 0;
+            const attack = Math.min(1, t / 0.002);
+            let body = 0;
+            for (const [times, level, decay] of partials) body += level * Math.exp(-t / decay) * Math.sin(TWO_PI * frequency * times * t);
+            return scale * attack * body * taper(t, XYLOPHONE_LENGTH, 0.05);
+        },
+    };
+}
+
+const ORGAN_RELEASE = 0.06;
+/** A soft organ note that lasts as long as it is held (`seconds`): the pitch with its octave and twelfth below the level, switched on and off with a short ramp so there is no click. */
+export function organ(frequency: number, seconds: number): Voice {
+    const partials: readonly (readonly [number, number])[] = [[1, 1], [2, 0.45], [3, 0.2]];
+    const scale = 1 / partials.reduce((sum, [, level]) => sum + level, 0);
+    const length = seconds + ORGAN_RELEASE;
+    return {
+        length,
+        at(t) {
+            if (t < 0 || t >= length) return 0;
+            const attack = Math.min(1, t / 0.03);
+            const release = t > seconds ? Math.max(0, 1 - (t - seconds) / ORGAN_RELEASE) : 1;
+            let body = 0;
+            for (const [times, level] of partials) body += level * Math.sin(TWO_PI * frequency * times * t);
+            return scale * attack * release * body;
+        },
+    };
+}

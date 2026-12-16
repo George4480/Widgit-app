@@ -1018,6 +1018,9 @@ function setupEventListeners() {
         };
         dom.result.btnToggleSettings.addEventListener('click', () => {
             dom.result.settingsPanel.open = !dom.result.settingsPanel.open;
+            // The audio panel (boards made from cards) takes the same place, so only one of the two is open.
+            const audioPanel = document.getElementById('audio-settings-details') as HTMLDetailsElement | null;
+            if (dom.result.settingsPanel.open && audioPanel?.open) audioPanel.open = false;
             showStyleButton();
         });
         // Keep the button's state in step if the panel is opened or shut any other way.
@@ -3170,7 +3173,8 @@ function updateMakeUI() {
     const controls = document.getElementById('make-controls');
     if (tray && !makeActive) tray.hidden = true;
     else if (tray && tray.childElementCount > 0) tray.hidden = false;
-    if (controls) controls.hidden = !(makeActive && !!document.getElementById('make-instrument')?.childElementCount);
+    // The controls are shown once the maker has filled the tray (it fills the tray, then shows them), and only while a board is being made.
+    if (controls) controls.hidden = !(makeActive && !!tray && tray.childElementCount > 0);
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */
@@ -3237,6 +3241,10 @@ const makeDoor: MakeDoor = {
         updateToolbarUI();
         resizeCanvas(); drawCanvas();
         saveHistoryState();
+    },
+    async settings() {
+        if (appState.currentView !== 'result-view') return undefined;
+        return { ...modelOfApp(await collectSources()).settings, view: 'result-view' };
     },
     repicture(map) {
         saveHistoryState();

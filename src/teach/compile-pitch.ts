@@ -9,12 +9,13 @@
 //
 // The tracks run long enough for the last bell to ring out. Pure: no page, no audio context.
 
-import { BELL_LENGTH, bell, type Hit, type Voice } from '../audio/synth';
+import type { Hit, Voice } from '../audio/synth';
 import { frequencyOf, parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { schedule } from '../music/rhythm';
 import type { CardArt, CardSet } from './cards';
 import { buildSet, clickHits, tracksSeconds, type CompiledSet } from './compile';
 import { cardForNote } from './pitch-cards';
+import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
 
 /** How loud each bell is as a share of its own peak. With the click's 0.4 and a bell still ringing from the note before, the Full track stays under 1. */
 const BELL_GAIN = 0.3;
@@ -30,24 +31,17 @@ export interface CompilePitchInput {
     readonly date?: string;
 }
 
-/** The bell voice for a pitch, made once. */
-const bells = new Map<number, Voice>();
-const bellAt = (hz: number): Voice => {
-    let voice = bells.get(hz);
-    if (!voice) { voice = bell(hz); bells.set(hz, voice); }
-    return voice;
-};
-
-/** The two tracks' hits: the beat (both) and a bell for each sung note (Full only). */
-export function pitchHitsOf(def: PitchDefinition): { clicks: Hit[]; bells: Hit[]; seconds: number } {
+/** The two tracks' hits: the beat (both) and a sound for each sung note (Full only), the sound being a Bell unless another is chosen. */
+export function pitchHitsOf(def: PitchDefinition, soundId: string = DEFAULT_PITCH_SOUND): { clicks: Hit[]; bells: Hit[]; seconds: number } {
     const tune = parsePitch(def);
+    const sound = pitchSoundFor(soundId) ?? pitchSoundFor(DEFAULT_PITCH_SOUND)!;
     const sched = schedule(toRhythm(tune));
     const sounds: Hit[] = [];
     tune.events.forEach((e, i) => {
         const hz = frequencyOf(tune, e);
-        if (hz !== null) sounds.push({ at: sched.events[i].onsets[0], voice: bellAt(hz), gain: BELL_GAIN });
+        if (hz !== null) sounds.push({ at: sched.events[i].onsets[0], voice: sound.voice(hz, sched.events[i].end - sched.events[i].start), gain: BELL_GAIN });
     });
-    const lastRing = sounds.reduce((latest, h) => Math.max(latest, h.at + BELL_LENGTH + RING_OUT_SECONDS), 0);
+    const lastRing = sounds.reduce((latest, h) => Math.max(latest, h.at + h.voice.length + RING_OUT_SECONDS), 0);
     return { clicks: clickHits(sched), bells: sounds, seconds: Math.max(tracksSeconds(sched), lastRing) };
 }
 
