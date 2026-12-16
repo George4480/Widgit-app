@@ -4,6 +4,17 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the style drop-down no longer folds by itself when Enter is pressed twice quickly
+
+**A fix.** Choosing a group in the Result view's style drop-down opens that group's drawer, and the browser reports the
+opening a moment later (a `toggle` event), which folded the list. If Enter was pressed on the face again before that
+report came (the browser handles input first), the list came back and was then folded behind the person's back, with
+the face saying it was shut. The drop-down now remembers which groups were on show when it last brought itself in step,
+so a late report of a group it opened itself changes nothing; a group opened any other way (undo, a script) still folds
+the list, as before. This race made `c10-result.spec.ts:408` fail now and then (it failed once on `main`). Tests: a new
+test in `test/e2e/characterisation/c10-result.spec.ts` forces the race every time (both presses in one task); it fails
+without the fix.
+
 ## Unreleased — the start menu says "pitch names", not "letter names"
 
 **Intentional change, at the owner's word (2026-12-16).** The owner calls C, D, E … pitches, not letters, so the Pitch
