@@ -535,6 +535,8 @@ function drawTake(startAtOnce: boolean): void {
         collecting = false;
         const from = player.heardFrom ?? heardAt;
         player.stop();
+        lightBeat(null);
+        lightCell(null);
         const toBeats = (t: number) => ((t - from - settings.tapDelay) / 1000 - take.tapFrom) / beat;
         const taps: Tap[] = injected ? [...injected] : downs.map((d) => ({ at: toBeats(d.down), ...(d.up === undefined ? {} : { up: toBeats(d.up) }) }));
         const judged = judge(sounds, taps, WINDOWS[settings.tapWindow]);
