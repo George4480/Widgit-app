@@ -15,17 +15,21 @@ Create).
 **Notation's Create** is a new board maker, `/resource-creator-notation/`: stave cards drawn by the app (a treble clef,
 do as middle C on a ledger line up to the high do), each note in its bell's colour with its word, or plain black with
 "Show the word and colour" off. Each card is held for the length chosen, as a bell is; the length is drawn in the
-card's bottom-right corner, as the clef is on the left.
+card's top-right corner, above the stave, as the clef is on the left and the word at the bottom.
 
 **Resources**, eight rounds a level, levels from easy to hard:
 - Rhythm and Pitch: **aural perception** (the first card appears as it sounds; the next sound comes with no card, and
-  the pupil picks its card, which may be the first again) and **dictation** (the first card shown, the rest built in
-  order, with Undo). Rhythm uses the fruit characters or the syllables; Pitch the bells or the hand signs.
+  the pupil picks its card) and **dictation** (the first card shown, the rest built in order, with Undo). The next
+  sound is the same card again (unison) in one or two rounds of each eight, never two rounds running, and otherwise a
+  different card. Rhythm uses the fruit characters or the syllables; Pitch the bells or the hand signs. Level 1 of
+  Pitch is do, sol and the high do: far apart, so it is higher, lower or the same.
 - Notation: **read the note** (a note on the stave, answered with its bell or hand sign), **hear and find** and
   **write the tune** (answered with the stave cards).
 
 How a round works: the cards light in step with the sound, as in the videos, and no card can be answered before it is
-heard. No answer follows from the card shown: over a level every card is asked about equally often. A quicker right
+heard. No answer follows from the card shown: every level has at least three cards to choose from, so after any first
+card any card could be next, the same one included, and over a level every card is asked about equally often (never
+three times running). A tune or a rhythm may repeat a card, less often than it moves. A quicker right
 answer scores more (100 within a second, down to 20); a calm bar shows it. A wrong answer shows the right cards and
 plays the pattern again with them lit. The score screen says, round by round, **right without help**, **right after
 hearing it again** or **not yet**, and keeps each level's best score on the device only.

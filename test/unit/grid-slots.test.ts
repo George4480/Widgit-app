@@ -103,7 +103,7 @@ describe('resource sets', () => {
         for (const card of [...HAND_RESOURCES.cards, ...NOTATION_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
         for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES && s !== NOTATION_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
         // Only the stave cards say how long they are held somewhere other than the top left (their clef is there).
-        expect(RESOURCE_SETS.filter((s) => s.badge === 'bottom-right')).toEqual([NOTATION_RESOURCES]);
+        expect(RESOURCE_SETS.filter((s) => s.badge === 'top-right')).toEqual([NOTATION_RESOURCES]);
     });
     it('ids are unique and an unknown area has no set', () => {
         expect(new Set(RESOURCE_SETS.map((s) => s.id)).size).toBe(RESOURCE_SETS.length);

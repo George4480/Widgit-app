@@ -62,10 +62,10 @@ describe('the activities and their levels', () => {
 });
 
 describe('rounds: every answer needs listening (or reading)', () => {
-    it('perception: two cards from the level; the next may be the first again; the first never tells the answer', () => {
+    it('perception: two cards from the level; whatever card is shown, any card could be next, the same one included', () => {
         for (const { kind, level, label } of ALL.filter((x) => x.kind === 'perception')) {
+            expect(level.cards.length, `${label}: at least three cards, so the first never tells the answer`).toBeGreaterThanOrEqual(3);
             const answersAfter = new Map<string, Set<string>>();
-            let same = 0, all = 0;
             for (const seed of SEEDS)
                 for (const r of roundsOf(level, kind, seed)) {
                     expect(r.sequence, label).toHaveLength(2);
@@ -74,15 +74,20 @@ describe('rounds: every answer needs listening (or reading)', () => {
                     expect(r.sequence[0], `${label}: a pattern never starts on a rest`).not.toBe(REST);
                     if (!answersAfter.has(r.sequence[0])) answersAfter.set(r.sequence[0], new Set());
                     answersAfter.get(r.sequence[0])!.add(r.sequence[1]);
-                    if (r.sequence[0] === r.sequence[1]) same++;
-                    all++;
                 }
-            // Whatever card is shown, the answer could be any card of the level.
             for (const [first, answers] of answersAfter) expect([...answers].sort(), `${label}: after ${first}`).toEqual([...level.cards].sort());
-            // The same card again is an answer, about as often as any other.
-            expect(same / all, label).toBeGreaterThan(0.5 / level.cards.length);
-            expect(same / all, label).toBeLessThan(2 / level.cards.length);
         }
+    });
+
+    it('perception: the same card again (unison) in one or two rounds of each eight, never two running', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'perception'))
+            for (const seed of SEEDS) {
+                const same = roundsOf(level, kind, seed).map((r) => r.sequence[0] === r.sequence[1]);
+                const n = same.filter(Boolean).length;
+                expect(n, `${label} seed ${seed}: ${same}`).toBeGreaterThanOrEqual(1);
+                expect(n, `${label} seed ${seed}: ${same}`).toBeLessThanOrEqual(2);
+                for (let i = 1; i < same.length; i++) expect(same[i] && same[i - 1], `${label} seed ${seed}: ${same}`).toBe(false);
+            }
     });
 
     it('perception: over a level every card is the answer about as often as any other, never three times running', () => {
@@ -112,19 +117,20 @@ describe('rounds: every answer needs listening (or reading)', () => {
                 }
     });
 
-    it('dictation: the first card shown never settles the rest; every place can be more than one card, and a card may repeat', () => {
+    it('dictation: the first card shown never settles the rest; every place can be more than one card; a card may repeat, less often than it moves', () => {
         for (const { kind, level, label } of ALL.filter((x) => x.kind === 'dictation')) {
             const after = new Map<string, Set<string>[]>();
-            let repeats = 0;
+            let repeats = 0, steps = 0;
             for (const seed of SEEDS)
                 for (const r of roundsOf(level, kind, seed)) {
                     const places = after.get(r.sequence[0]) ?? Array.from({ length: level.length }, () => new Set<string>());
                     r.sequence.forEach((id, i) => places[i].add(id));
                     after.set(r.sequence[0], places);
-                    for (let i = 1; i < r.sequence.length; i++) if (r.sequence[i] === r.sequence[i - 1]) repeats++;
+                    for (let i = 1; i < r.sequence.length; i++) { steps++; if (r.sequence[i] === r.sequence[i - 1]) repeats++; }
                 }
             for (const [first, places] of after) for (let i = 1; i < level.length; i++) expect(places[i].size, `${label}: after ${first}, place ${i + 1}`).toBeGreaterThanOrEqual(2);
             expect(repeats, `${label}: a card repeated straight after itself`).toBeGreaterThan(0);
+            expect(repeats / steps, `${label}: repeats are the exception`).toBeLessThan(0.25);
         }
     });
 
@@ -140,6 +146,11 @@ describe('rounds: every answer needs listening (or reading)', () => {
         const level = levelsOf('rhythm', 'dictation', 'characters')[2];
         expect(roundsOf(level, 'dictation', 11)).toEqual(roundsOf(level, 'dictation', 11));
         expect(roundsOf(level, 'dictation', 11)).not.toEqual(roundsOf(level, 'dictation', 12));
+    });
+
+    it('balanced: nothing from nothing', () => {
+        expect(balanced([], 8, seededRandom(1))).toEqual([]);
+        expect(balanced(['a', 'b'], 0, seededRandom(1))).toEqual([]);
     });
 
     it('balanced: each item as often as any other, to within one, and no run of three, for any count', () => {

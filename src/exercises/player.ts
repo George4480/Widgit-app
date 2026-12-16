@@ -16,27 +16,36 @@ export class Player {
     private frame = 0;
     private turn = 0;
 
-    /** Play `samples` and run each cue at its time. Without sound (no audio in the browser) the cues still run on time. */
-    play(samples: Float64Array, cues: readonly Cue[]): void {
+    /**
+     * Play `samples` and run each cue at its time. A device whose audio is asleep (a tablet after its screen was locked)
+     * is woken first, so the cues are timed from when the sound really starts; without sound (no audio in the browser,
+     * or none within a second) the cues still run on time.
+     */
+    async play(samples: Float64Array, cues: readonly Cue[]): Promise<void> {
         this.stop();
         const turn = this.turn;
         const lead = 0.03;
         let delay = lead;
         try {
             this.context ??= new AudioContext();
-            void this.context.resume();
-            const buffer = this.context.createBuffer(1, samples.length, SAMPLE_RATE);
-            buffer.getChannelData(0).set(clamp(samples));
-            const source = this.context.createBufferSource();
-            source.buffer = buffer;
-            source.connect(this.context.destination);
-            source.start(this.context.currentTime + lead);
-            this.source = source;
-            // What is heard comes out later than it is started, by the device's own delay.
-            delay += (this.context.outputLatency || 0) + (this.context.baseLatency || 0);
+            const context = this.context;
+            if (context.state !== 'running') await Promise.race([context.resume(), new Promise((r) => setTimeout(r, 1000))]);
+            if (turn !== this.turn) return;
+            if (context.state === 'running') {
+                const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
+                buffer.getChannelData(0).set(clamp(samples));
+                const source = context.createBufferSource();
+                source.buffer = buffer;
+                source.connect(context.destination);
+                source.start(context.currentTime + lead);
+                this.source = source;
+                // What is heard comes out later than it is started, by the device's own delay.
+                delay += (context.outputLatency || 0) + (context.baseLatency || 0);
+            }
         } catch {
             /* no audio here: the cards still light in time */
         }
+        if (turn !== this.turn) return;
         const from = performance.now() + delay * 1000;
         const pending = [...cues].sort((a, b) => a.at - b.at);
         const tick = () => {

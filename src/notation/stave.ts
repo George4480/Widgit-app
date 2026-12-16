@@ -104,14 +104,14 @@ export function strokeOutline(points: readonly (readonly [number, number])[], wi
 export const CLEF_PATH = strokeOutline(CLEF_POINTS, CLEF_WIDTHS);
 
 /**
- * Where a card's parts are, on a card 1024 units square. The bottom-right corner of the panel is left empty (the note
- * is left of it, the word is in the middle): that is where the board maker draws how long a card is held.
+ * Where a card's parts are, on a card 1024 units square. The band above the stave, right of the clef, is left empty:
+ * that is where the board maker draws how long a card is held (its "4 beats" label, or the note in the video).
  */
 export const LAYOUT = {
     side: 1024,
     panel: { x: 92, y: 92, size: 840, radius: 44, edge: 13 },
-    space: 80,
-    top: 300,
+    space: 72,
+    top: 370,
     staffLeft: 150,
     staffRight: 874,
     line: 7,

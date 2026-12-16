@@ -743,9 +743,11 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 `test/unit/exercises.test.ts` tests the rules without a browser:
 - every card of every level has a picture in its look and a sound, and each level asks more than the one before;
-- **no answer can be had without listening**: for every perception level and look, every card of the level is a possible
-  answer after every first card, the same card again among them; over a level each card is the answer about as often as
-  any other, never three times running; a dictation's first card never settles any later place, and cards repeat;
+- **no answer can be had without listening**: every perception level has at least three cards; after every first card,
+  every card of the level is a possible answer, the same one included; the same card again (unison) comes in one or two
+  rounds of each eight, never two running; over a level each card is the answer about as often as any other, never three
+  times running; a dictation's first card never settles any later place, and a card repeats straight after itself, but
+  in under a quarter of the steps;
 - dictations have at least two different cards, at most one rest (never first), and tunes keep within their level's
   widest step;
 - the score falls with time from 100 to 20 (or is a flat 100 a card), each dictation card scores in its place, and a
@@ -754,14 +756,17 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 - the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
 
 `test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, do on its ledger line,
-the clef and note inside the panel with the bottom-right corner free for the board maker's length badge, each word at
-3.5:1 or more, and the Notation board maker's set.
+the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label and the
+video's note), the lowest note clear of the word, each word at 3.5:1 or more, and the Notation board maker's set.
 
 `test/e2e/resources.spec.ts` (`@resources`) tests the page:
 - the menu's Notation page leading to it and back;
 - the levels in the look last used, a look changed in place, Back and Forward through the screens;
 - a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
   by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
+- the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a
+  name of its own (the high do too); a hidden button handing the focus to the cards; a double click on "Show me" or on a
+  card showing the note once, counted neither as a second hearing nor as an answer;
 - a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
 - reading (the note shown without its word, the clock starting then) and writing a tune with stave cards;
 - the teaching settings, each switch on its own, kept through a reload;
@@ -772,8 +777,9 @@ The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being p
 drawn) is in test builds only.
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
-eight stave cards in order, held for the length chosen and timed from the tempo; the length drawn in the bottom-right
-corner with the clef's corner untouched; and "Show the word and colour" swapping to the plain notes in one undo step.
+eight stave cards in order, held for the length chosen and timed from the tempo; the length ("4 beats", the widest)
+drawn in the top-right corner with the clef, the stave, the note and the word untouched; and "Show the word and colour"
+swapping to the plain notes in one undo step.
 
 ## Module harness
 
