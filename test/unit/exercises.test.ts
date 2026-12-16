@@ -333,7 +333,8 @@ describe('rhythm: sounds, taps and takes', () => {
         expect(j.errors[0]).toBeCloseTo(0.05);
         expect(j.extra).toBe(1);
         expect(j.points).toBe(100 + 60 + 100 + 60 - 25);
-        expect(j.right).toBe(true);
+        expect(j.right, 'a long note not held is not right yet').toBe(false);
+        expect(judge(sounds, [{ at: 0.05 }, { at: 1.2 }, { at: 1.5 }, { at: 2.02, up: 3.8 }, { at: 3.1 }], W).right, 'held, one extra tap: right').toBe(true);
         // Held long enough: on time. A tap between two close sounds belongs to the nearer, never to both: 1.26 is nearer
         // di (1.5) than ta (1), and early for it.
         expect(judge(sounds, [{ at: 0 }, { at: 1 }, { at: 1.26 }, { at: 2, up: 3.5 }], W).marks).toEqual(['on-time', 'on-time', 'early', 'on-time']);

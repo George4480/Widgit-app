@@ -99,6 +99,8 @@ test.describe('rhythm: tapping activities @resources', () => {
         await tap(page, short);
         await expect(page.locator('.slot .m.short')).toHaveCount(r.sequence.filter((c) => c === 'ta-a').length);
         await expect(page.locator('.status')).toContainText(/hold the long notes? longer/);
+        await expect(page.locator('.status')).not.toContainText('Yes!');                          // not held: not right yet
+        expect((await round(page))!.results[0].right).toBe(false);
         await page.locator('button.again').click();
         await tap(page, onTime(r.sequence));
         await expect(page.locator('.slot .m.short')).toHaveCount(0);
