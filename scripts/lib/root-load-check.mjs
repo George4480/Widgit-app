@@ -7,7 +7,7 @@
  * The specs that load the root page on purpose: the routing tests, the start menu's, the production-build test with its own server,
  * and the two Rhythm specs, which test the menu's Rhythm page (a view of the root page) beside the sets it opens and the board maker it links to.
  */
-export const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts', 'test/e2e/rhythm.spec.ts', 'test/e2e/rhythm-make.spec.ts']);
+export const ABOUT_THE_ROOT_PAGE = new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts', 'test/e2e/rhythm.spec.ts', 'test/e2e/rhythm-make.spec.ts', 'test/e2e/pitch-make.spec.ts']);
 
 /** Where the check looks: browser tests and the scripts' specs. */
 export const CHECKED = /^(?:test\/e2e|bench)\/.*\.ts$/;

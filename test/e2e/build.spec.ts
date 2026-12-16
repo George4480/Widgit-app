@@ -67,24 +67,24 @@ test.describe('production build @build', () => {
         expect(appBytes, 'the app\'s own script').toBeGreaterThan(100_000);
     });
 
-    test('the board maker is a file of its own, fetched only on the Rhythm version: none of it in the app\'s entry or its page, and the cards are files too', () => {
+    test('the board maker is a file of its own, fetched only on a version of the app (Rhythm, Pitch): none of it in the app\'s entry or its page, and the cards are files too', () => {
         const assets = filesUnder(path.join(outDir, 'assets'));
         const maker = assets.filter((f) => /make-board-[\w-]+\.js$/.test(f));
         expect(maker, 'the board maker is a chunk of its own').toHaveLength(1);
         // What makes a board (the cards' names, the instruments, the tempo limits) is in chunks fetched only for it, never in the entry.
         const lazyText = assets.filter((f) => /\.js$/.test(f) && !/resource-creator-[\w-]+\.js$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-        for (const marker of ['ta ka di mi', 'Wood block']) expect(lazyText.includes(marker), `${marker} in a chunk fetched only for ?make`).toBe(true);
+        for (const marker of ['ta ka di mi', 'Wood block', 'Pitch cards']) expect(lazyText.includes(marker), `${marker} in a chunk fetched only for ?make`).toBe(true);
         const entries = assets.filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
         expect(entries.length, 'the app\'s entry').toBeGreaterThan(0);
         for (const file of entries) {
             const text = fs.readFileSync(file, 'utf8');
-            for (const marker of ['ta ka di mi', 'Wood block', 'my-board-full']) expect(text.includes(marker), `${marker} in ${path.basename(file)}`).toBe(false);
+            for (const marker of ['ta ka di mi', 'Wood block', 'Pitch cards', 'my-board-full']) expect(text.includes(marker), `${marker} in ${path.basename(file)}`).toBe(false);
             expect(text, 'the entry imports the board maker only dynamically').not.toMatch(/(?:from|import)\s*["']\.\/make-board/);
             expect(text, 'and it does import it').toMatch(/import\(\s*["']\.\/make-board-/);
         }
         for (const page of ['resource-creator/index.html', 'index.html']) expect(fs.readFileSync(path.join(outDir, page), 'utf8'), `${page} does not preload it`).not.toMatch(/(?:modulepreload|<script)[^>]*make-board/);
         const cards = assets.filter((f) => /\.jpe?g$/.test(f)).map((f) => path.basename(f).replace(/-[\w-]{8}\.jpe?g$/, ''));
-        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'pineapple', 'shh']);
+        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'do', 'do-high', 'fa', 'la', 'mi', 'pineapple', 're', 'shh', 'sol', 'ti']);
     });
 
     test('contains no test hook and no src/testing module', () => {

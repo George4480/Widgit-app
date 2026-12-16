@@ -1744,6 +1744,7 @@
             padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
+        .make-field[hidden] { display: none; }
         .make-field input[type=range] { width: clamp(120px, 20vw, 220px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
@@ -3051,8 +3052,11 @@
                     <label class="make-field" for="make-tempo"><span>Tempo</span>
                         <input type="range" id="make-tempo" min="40" max="160" step="1" value="80" aria-describedby="make-tempo-value">
                         <output id="make-tempo-value" for="make-tempo">80 beats a minute</output></label>
-                    <label class="make-field" for="make-instrument"><span>Instrument</span>
+                    <label class="make-field" id="make-instrument-field" for="make-instrument"><span>Instrument</span>
                         <select id="make-instrument"></select></label>
+                    <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
+                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
                     <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
                 </div>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>

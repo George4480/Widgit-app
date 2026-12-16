@@ -5,6 +5,14 @@
 // suffix says it is always one, never a copy inside the script). The file is the 1024 px copy made by
 // docs/brand/make-card-art.py from the card the owner supplied.
 
+import bellDo from '../teach/cards/do.jpg?url';
+import bellRe from '../teach/cards/re.jpg?url';
+import bellMi from '../teach/cards/mi.jpg?url';
+import bellFa from '../teach/cards/fa.jpg?url';
+import bellSol from '../teach/cards/sol.jpg?url';
+import bellLa from '../teach/cards/la.jpg?url';
+import bellTi from '../teach/cards/ti.jpg?url';
+import doHigh from '../teach/cards/do-high.jpg?url';
 import avocado from '../teach/cards/avocado.jpg?url';
 import beet from '../teach/cards/beet.jpg?url';
 import cherry from '../teach/cards/cherry.jpg?url';
@@ -23,4 +31,12 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     pineapple: { url: pineapple, mime: 'image/jpeg' },
     avocado: { url: avocado, mime: 'image/jpeg' },
     shh: { url: shh, mime: 'image/jpeg' },
+    do: { url: bellDo, mime: 'image/jpeg' },
+    re: { url: bellRe, mime: 'image/jpeg' },
+    mi: { url: bellMi, mime: 'image/jpeg' },
+    fa: { url: bellFa, mime: 'image/jpeg' },
+    sol: { url: bellSol, mime: 'image/jpeg' },
+    la: { url: bellLa, mime: 'image/jpeg' },
+    ti: { url: bellTi, mime: 'image/jpeg' },
+    'do-high': { url: doHigh, mime: 'image/jpeg' },
 };

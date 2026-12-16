@@ -27,8 +27,8 @@ main { display: none; width: 100%; flex-direction: column; align-items: center; 
 .view[hidden] { display: none; }
 /* A link straight to an area shows that area from the first paint: index.html marks <html> with data-view
    before anything is drawn, and views.ts keeps data-view in step from then on. */
-html[data-view="pitch"] #view-menu, html[data-view="notation"] #view-menu { display: none; }
-html[data-view="pitch"] #view-pitch, html[data-view="notation"] #view-notation { display: flex; }
+html[data-view="notation"] #view-menu { display: none; }
+html[data-view="notation"] #view-notation { display: flex; }
 
 h1 {
     font-size: clamp(1.5rem, 3.2vw, 2.25rem);

@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pitch: make your own board from the bell cards, each note held for as long as you choose
+
+**Intentional change, at the owner's request (2026-12-16).** The Pitch tile on the menu opens the Pitch version of the
+app, `/resource-creator-pitch/`, in place of the "first sets are being made" page (which is gone; `/#pitch` forwards, as
+`/#rhythm` does). It is the same board maker as Rhythm's: the owner's eight bell cards (do, re, mi, fa, sol, la, ti and
+the crowned high do) in a tray along the bottom of the Define view, a click dropping a card into the next empty slot,
+Add page, a tempo, Make my video, and Back from the video to the cards. What differs is what a card means: **each card
+is one pitch, held for a number of beats you choose (1 to 4) when you place it**, written on the tile ("3 beats") and so
+in the video. The video's Full track is the beat and a bell at each card's pitch (do is middle C, movable do in C major);
+the Backing track is the beat alone. There is no instrument to choose (the notes are bells). The eight cards are added
+as supplied under `docs/brand/pitch-cards/` with 1024 px copies in `src/teach/cards/` and provenance records.
+
+Not done: a rest card (none among the eight), a choice of key, changing a placed card's length (take it off and place it
+again), letter names. Tests: `test/unit/compile-pitch-board.test.ts` (timing, pitch by frequency analysis, the Backing
+track), `test/e2e/pitch-make.spec.ts`; the menu's tests and `hub-views` follow the Pitch page's removal.
+
 ## Unreleased — the app's address is /resource-creator/; Rhythm is its own version, and its Back skips Sync
 
 **Intentional change, at the owner's request (2026-12-15).** The app moves from `/seesong/` to `/resource-creator/`

@@ -86,7 +86,7 @@ describe('rootLoadProblems: which files are looked at', () => {
     });
 
     it('lets the specs that are about the root page load it', () => {
-        expect(ABOUT_THE_ROOT_PAGE).toEqual(new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts', 'test/e2e/rhythm.spec.ts', 'test/e2e/rhythm-make.spec.ts']));
+        expect(ABOUT_THE_ROOT_PAGE).toEqual(new Set(['test/e2e/site-root.spec.ts', 'test/e2e/hub.spec.ts', 'test/e2e/build.spec.ts', 'test/e2e/rhythm.spec.ts', 'test/e2e/rhythm-make.spec.ts', 'test/e2e/pitch-make.spec.ts']));
         expect(problems.some((p) => /^test\/e2e\/(?:site-root|hub|build)\.spec\.ts/.test(p))).toBe(false);
     });
 

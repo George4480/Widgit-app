@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- The site opens on the start menu: four choices, See Song among them (docs/design/start-menu). A link straight to
-         an area (#pitch, #notation) is marked on <html> now, so that area is what is first drawn. The address
+         an area (#notation) is marked on <html> now, so that area is what is first drawn. The address
          /?menu still works and shows the same page, so every earlier link to it keeps working. The app itself is at
          /resource-creator/, one choice away. -->
     <script>
@@ -12,9 +12,9 @@
             try { area = decodeURIComponent(area); } catch (e) { /* a malformed escape names no area */ }
             area = area.toLowerCase();
             root.classList.add('show-menu');
-            // The Rhythm page is gone: an old link to it goes straight to the board maker.
-            if (area === 'rhythm') { location.replace('/resource-creator-rhythm/'); return; }
-            if (area === 'pitch' || area === 'notation') root.setAttribute('data-view', area);
+            // The Rhythm and Pitch pages are gone: an old link to one goes straight to its board maker.
+            if (area === 'rhythm' || area === 'pitch') { location.replace('/resource-creator-' + area + '/'); return; }
+            if (area === 'notation') root.setAttribute('data-view', area);
         })();
     </script>
     <meta name="business-profile-verification" content="H0igKztBtbxpUsO3f1LsTsI0WHeQ0bq7xH-sKBMulUU">
@@ -63,7 +63,7 @@
                     </a>
                 </li>
                 <li>
-                    <a class="door" href="#pitch" aria-labelledby="w-pitch" aria-describedby="d-pitch">
+                    <a class="door" href="/resource-creator-pitch/" aria-labelledby="w-pitch" aria-describedby="d-pitch">
                         <div class="tile"><img src="/src/hub/icons/pitch.png" alt="" width="560" height="560" loading="lazy" decoding="async"></div>
                         <div class="txt"><div class="word" id="w-pitch">Pitch</div>
                         <div class="desc" id="d-pitch">Solfege, letter names and singing</div></div>
@@ -79,14 +79,7 @@
             </ul>
         </section>
 
-        <!-- A page for each new area, so that its card leads somewhere. Rhythm lists its sets (src/teach/catalogue.ts says what each
-             is); Pitch and Notation have none yet. -->
-        <section id="view-pitch" class="view" hidden>
-            <h1 tabindex="-1">Pitch</h1>
-            <p class="lead">Solfege, letter names and singing.</p>
-            <p class="note">The first sets are being made.</p>
-            <a class="back" href="#">Back to the menu</a>
-        </section>
+        <!-- A page for each new area, so that its card leads somewhere. Rhythm and Pitch open their board makers instead; Notation has none yet. -->
         <section id="view-notation" class="view" hidden>
             <h1 tabindex="-1">Notation</h1>
             <p class="lead">Reading music on the staff.</p>

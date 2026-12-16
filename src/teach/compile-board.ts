@@ -1,6 +1,7 @@
-// Timing a board made from cards. The teacher lays Rhythm cards out on blank pages (src/workspace/make-board.ts);
-// each card lasts one beat and says how that beat is divided (src/teach/resource-sets.ts), so given a tempo and an
-// instrument there is nothing to tap: the order is the reading order of the page, the times follow from the tempo, and
+// Timing a board made from cards. The teacher lays an area's cards out on blank pages (src/workspace/make-board.ts).
+// A Rhythm card lasts one beat and says how that beat is divided (src/teach/resource-sets.ts); a Pitch card is one note
+// of the scale, held for the number of beats the teacher chose for it, and sounds as a bell at its pitch. Either way,
+// given a tempo there is nothing to tap: the order is the reading order of the page, the times follow from the tempo, and
 // the two tracks are made in the browser as the Rhythm sets' were.
 //
 // What it makes is a See Song project through the same `buildModel` and `serialize` that Save uses, with the teacher's own
@@ -12,11 +13,13 @@
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
+import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type ProjectDraft, type SaveFile } from '../project';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
-import { CARD_BEATS } from './resource-sets';
+import { pitchHitsOf } from './compile-pitch';
+import { CARD_BEATS, CARD_NOTES } from './resource-sets';
 
 export interface BoardTile {
     readonly x: number; readonly y: number; readonly width: number; readonly height: number;
@@ -24,16 +27,20 @@ export interface BoardTile {
     readonly picture: string;
     /** The card it is, if it is one of the area's cards. */
     readonly card?: string;
+    /** Pitch cards: how many beats the note is held. */
+    readonly beats?: number;
 }
 export interface BoardPage { readonly width: number; readonly height: number; readonly tiles: readonly BoardTile[] }
 
 export interface BoardInput {
     readonly title: string;
+    /** Which area's cards the board is made of; Rhythm if left out. */
+    readonly area?: 'rhythm' | 'pitch';
     readonly pages: readonly BoardPage[];
     /** Beats a minute. */
     readonly tempo: number;
-    /** An id from src/teach/instruments.ts. */
-    readonly instrument: string;
+    /** An id from src/teach/instruments.ts (Rhythm; a Pitch board sounds as bells and ignores it). */
+    readonly instrument?: string;
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
     readonly date?: string;
@@ -70,38 +77,49 @@ const HIT_GAIN = 0.5;
 
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
 export function compileBoard(input: BoardInput): CompiledBoard {
-    const instrument = instrumentFor(input.instrument);
-    if (!instrument) throw new BoardError(`There is no instrument called "${input.instrument.slice(0, 40)}".`);
+    const pitch = input.area === 'pitch';
+    const instrument = pitch ? undefined : instrumentFor(input.instrument ?? '');
+    if (!pitch && !instrument) throw new BoardError(`There is no instrument called "${String(input.instrument).slice(0, 40)}".`);
 
-    const ordered: { page: number; tile: number; card: string }[] = [];
+    const ordered: { page: number; tile: number; card: string; beats: number }[] = [];
     let skipped = 0;
+    const known = pitch ? CARD_NOTES : CARD_BEATS;
     input.pages.forEach((page, p) => {
         for (const t of readingOrder(page.tiles)) {
-            const card = page.tiles[t].card;
-            if (card !== undefined && Object.hasOwn(CARD_BEATS, card)) ordered.push({ page: p, tile: t, card });
+            const { card, beats } = page.tiles[t];
+            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats: pitch ? (beats ?? 1) : 1 });
             else skipped++;
         }
     });
     if (ordered.length === 0) throw new BoardError('Put at least one card on the board first.');
     if (ordered.length > RHYTHM_LIMITS.events.max) throw new BoardError(`A board can be timed up to ${RHYTHM_LIMITS.events.max} cards long; this one has ${ordered.length}. Take some off, or make a second board.`);
 
-    let def: RhythmDefinition;
+    let sched: ReturnType<typeof schedule>;
+    let clicks: Hit[], sounds: Hit[], seconds: number;
     try {
-        def = parseRhythm({
-            version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
-            events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: 1, onsets: CARD_BEATS[o.card] })),
-        });
+        if (pitch) {
+            const def: PitchDefinition = parsePitch({
+                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4, tonic: 60,
+                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, degree: CARD_NOTES[o.card].degree, octave: CARD_NOTES[o.card].octave, beats: o.beats })),
+            });
+            sched = schedule(toRhythm(def));
+            ({ clicks, bells: sounds, seconds } = pitchHitsOf(def));
+        } else {
+            const def: RhythmDefinition = parseRhythm({
+                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
+                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: 1, onsets: CARD_BEATS[o.card] })),
+            });
+            sched = schedule(def);
+            seconds = tracksSeconds(sched);
+            const voices = instrument!.voices();
+            let n = 0;
+            sounds = [];
+            for (const e of sched.events) for (const at of e.onsets) sounds.push({ at, voice: voices[n++ % voices.length], gain: HIT_GAIN });
+            clicks = clickHits(sched);
+        }
     } catch (e) {
         throw new BoardError((e as Error).message);
     }
-    const sched = schedule(def);
-    const seconds = tracksSeconds(sched);
-
-    const voices = instrument.voices();
-    let n = 0;
-    const sounds: Hit[] = [];
-    for (const e of sched.events) for (const at of e.onsets) sounds.push({ at, voice: voices[n++ % voices.length], gain: HIT_GAIN });
-    const clicks = clickHits(sched);
     const backing = encodeWav(mixHits(clicks, seconds), SAMPLE_RATE);
     const full = encodeWav(mixHits([...clicks, ...sounds], seconds), SAMPLE_RATE);
     const fileNames = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' };

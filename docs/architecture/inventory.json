@@ -1,11 +1,11 @@
 {
- "commit": "09b730bce963ae1410ec6b3971465cc4701d49a9",
+ "commit": "bcbca29075c9f8184ad15bbe31a8b494c54f4eae",
  "counts": {
-  "files": 598,
+  "files": 599,
   "byClass": {
    "config": {
     "files": 12,
-    "bytes": 105205
+    "bytes": 105214
    },
    "ci": {
     "files": 1,
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 390083
+    "bytes": 391607
    },
    "benchmark": {
     "files": 4,
@@ -21,31 +21,31 @@
    },
    "original-asset": {
     "files": 17,
-    "bytes": 3734903
+    "bytes": 3735844
    },
    "example": {
     "files": 3,
     "bytes": 659026
    },
    "entry": {
-    "files": 3,
-    "bytes": 691588
+    "files": 4,
+    "bytes": 693000
    },
    "tooling": {
     "files": 21,
-    "bytes": 108729
+    "bytes": 108756
    },
    "source": {
     "files": 49,
-    "bytes": 304469
+    "bytes": 329587
    },
    "source-asset": {
     "files": 17,
-    "bytes": 793942
+    "bytes": 793869
    },
    "test": {
     "files": 373,
-    "bytes": 12202172
+    "bytes": 12202874
    },
    "fixture": {
     "files": 85,
@@ -56,6 +56,7 @@
  "entryPoints": [
   "index.html",
   "resource-creator/index.html",
+  "seesong/index.html",
   "index.tsx",
   "src/hub/views.ts",
   "src/testing/hooks.ts"
@@ -83,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 100554
+   "bytes": 102078
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -164,7 +165,7 @@
   },
   "docs/brand/README.md": {
    "class": "original-asset",
-   "bytes": 5850
+   "bytes": 6596
   },
   "docs/brand/make-app-logos.py": {
    "class": "original-asset",
@@ -172,7 +173,7 @@
   },
   "docs/brand/make-card-art.py": {
    "class": "original-asset",
-   "bytes": 3456
+   "bytes": 3651
   },
   "docs/brand/make-hub-icons.py": {
    "class": "original-asset",
@@ -260,7 +261,7 @@
   },
   "index.html": {
    "class": "entry",
-   "bytes": 6686,
+   "bytes": 6373,
    "imports": [
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
@@ -359,7 +360,7 @@
   },
   "resource-creator/index.html": {
    "class": "entry",
-   "bytes": 231172,
+   "bytes": 231700,
    "imports": [
     "index.tsx",
     "src/assets/brand/apple-touch-icon.png",
@@ -573,7 +574,7 @@
   },
   "scripts/lib/media-metadata.mjs": {
    "class": "tooling",
-   "bytes": 13865,
+   "bytes": 13892,
    "lines": 241,
    "imports": [
     "scripts/lib/provenance.mjs"
@@ -687,9 +688,13 @@
     "test/unit/root-load-check.test.ts"
    ]
   },
+  "seesong/index.html": {
+   "class": "entry",
+   "bytes": 1197
+  },
   "src/art/PROVENANCE.json": {
    "class": "source",
-   "bytes": 28156
+   "bytes": 46816
   },
   "src/assets/brand/apple-touch-icon.png": {
    "class": "source-asset",
@@ -930,7 +935,7 @@
   },
   "src/hub/hub.css": {
    "class": "source-asset",
-   "bytes": 5982,
+   "bytes": 5909,
    "importedBy": [
     "index.html"
    ]
@@ -953,7 +958,7 @@
   },
   "src/hub/views.ts": {
    "class": "source",
-   "bytes": 2554,
+   "bytes": 2559,
    "lines": 48,
    "imports": [
     "pkg:@vercel/analytics"
@@ -995,6 +1000,7 @@
     "validatePitch"
    ],
    "importedBy": [
+    "src/teach/compile-board.ts",
     "src/teach/compile-pitch.ts",
     "src/teach/pitch-cards.ts"
    ],
@@ -1651,15 +1657,17 @@
   },
   "src/teach/compile-board.ts": {
    "class": "source",
-   "bytes": 7148,
-   "lines": 129,
+   "bytes": 8519,
+   "lines": 147,
    "layer": "pure",
    "imports": [
     "src/assets/sha256.ts",
     "src/audio/synth.ts",
     "src/audio/wav.mjs",
+    "src/music/pitch.ts",
     "src/music/rhythm.ts",
     "src/project/index.ts",
+    "src/teach/compile-pitch.ts",
     "src/teach/compile.ts",
     "src/teach/instruments.ts",
     "src/teach/resource-sets.ts"
@@ -1698,7 +1706,9 @@
     "compilePitch",
     "pitchHitsOf"
    ],
-   "importedBy": [],
+   "importedBy": [
+    "src/teach/compile-board.ts"
+   ],
    "testedBy": [
     "test/unit/teach-compile-pitch.test.ts"
    ]
@@ -1777,7 +1787,8 @@
     "noteKey"
    ],
    "importedBy": [
-    "src/teach/compile-pitch.ts"
+    "src/teach/compile-pitch.ts",
+    "src/teach/resource-sets.ts"
    ],
    "testedBy": [
     "test/unit/teach-compile-pitch.test.ts"
@@ -1785,15 +1796,18 @@
   },
   "src/teach/resource-sets.ts": {
    "class": "source",
-   "bytes": 2006,
-   "lines": 45,
+   "bytes": 3384,
+   "lines": 73,
    "layer": "pure",
    "imports": [
     "src/music/rhythm.ts (type) (lazy)",
-    "src/teach/cards.ts"
+    "src/teach/cards.ts",
+    "src/teach/pitch-cards.ts"
    ],
    "exports": [
     "CARD_BEATS",
+    "CARD_NOTES",
+    "PITCH_RESOURCES",
     "RESOURCE_SETS",
     "RHYTHM_RESOURCES",
     "ResourceSet",
@@ -1902,8 +1916,8 @@
   },
   "src/workspace/card-art.ts": {
    "class": "source",
-   "bytes": 1187,
-   "lines": 27,
+   "bytes": 1947,
+   "lines": 43,
    "imports": [
     "src/teach/cards/avocado.jpg",
     "src/teach/cards/beet.jpg",
@@ -1924,8 +1938,8 @@
   },
   "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 9395,
-   "lines": 180,
+   "bytes": 12339,
+   "lines": 229,
    "imports": [
     "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts (type) (lazy)",
@@ -1968,7 +1982,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 77722
+   "bytes": 78204
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -3651,8 +3665,8 @@
   },
   "test/e2e/hub.spec.ts": {
    "class": "test",
-   "bytes": 34632,
-   "lines": 549,
+   "bytes": 34873,
+   "lines": 553,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/support/colour.ts",
@@ -3860,7 +3874,7 @@
   },
   "test/e2e/site-root.spec.ts": {
    "class": "test",
-   "bytes": 6689,
+   "bytes": 6698,
    "lines": 105,
    "imports": [
     "test/e2e/support/app.ts",
@@ -4876,8 +4890,8 @@
   },
   "test/unit/hub-views.test.ts": {
    "class": "test",
-   "bytes": 1247,
-   "lines": 29,
+   "bytes": 1217,
+   "lines": 28,
    "imports": [
     "pkg:vitest",
     "src/hub/views.ts"
@@ -5083,7 +5097,7 @@
   },
   "vite.config.ts": {
    "class": "config",
-   "bytes": 3297,
+   "bytes": 3306,
    "lines": 71,
    "imports": [
     "pkg:vite"

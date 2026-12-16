@@ -20,9 +20,9 @@ test.describe('the site root and the app @routes', () => {
     });
 
     test('/ keeps its query and its hash, and a hash that names an area shows that area', async ({ page }) => {
-        await page.goto('/?title=a%20song&x=1#pitch');
-        await expect(page.locator('#view-pitch h1')).toBeVisible();
-        expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe('/?title=a%20song&x=1#pitch');
+        await page.goto('/?title=a%20song&x=1#notation');
+        await expect(page.locator('#view-notation h1')).toBeVisible();
+        expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe('/?title=a%20song&x=1#notation');
     });
 
     test('/index.html is the root page too', async ({ page }) => {

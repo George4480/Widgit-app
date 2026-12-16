@@ -1,9 +1,10 @@
-// Making a board of your own from an area's cards (Rhythm's, for now).
+// Making a board of your own from an area's cards (Rhythm's and Pitch's).
 //
 // There is one production line and every area uses it; what differs is only the material it draws on. This file is
 // the part that is about that material: it offers an area's cards as a tray along the bottom of the Define view, a
 // click on a card drops it into the next empty slot of the page's grid, and, because each card says how long it
-// lasts, the timing comes from a tempo and a choice of percussion instead of from tapping along to a song: "Make my
+// lasts (a Rhythm card one beat; a Pitch card, a note, as many beats as the teacher chose when placing it, which the
+// tile shows), the timing comes from a tempo (and, for Rhythm, a choice of percussion) instead of from tapping along to a song: "Make my
 // video" times the cards in reading order (src/teach/compile-board.ts) and opens the result, with its two tracks,
 // through the same door a saved project goes in by. It does not know the page beyond the `door` it is lent.
 //
@@ -48,7 +49,7 @@ const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
 
 const loaded = new Map<string, Promise<HTMLImageElement>>();
 /** Which card a picture is, by the picture's own data URL: how a tile is known as a card after an undo has decoded it again. */
-const cardBySrc = new Map<string, string>();
+const cardBySrc = new Map<string, { card: string; beats?: number }>();
 
 function cardPicture(id: string): Promise<HTMLImageElement> {
     let p = loaded.get(id);
@@ -59,7 +60,7 @@ function cardPicture(id: string): Promise<HTMLImageElement> {
             const response = await fetch(file.url);
             if (!response.ok) throw new Error(`The picture for "${id}" could not be loaded.`);
             const src = await asDataUrl(await response.blob());
-            cardBySrc.set(src, id);
+            cardBySrc.set(src, { card: id });
             return new Promise<HTMLImageElement>((resolve, reject) => {
                 const img = new Image();
                 img.onload = () => resolve(img);
@@ -69,6 +70,47 @@ function cardPicture(id: string): Promise<HTMLImageElement> {
         })();
         p.catch(() => loaded.delete(id));
         loaded.set(id, p);
+    }
+    return p;
+}
+
+/** A Pitch card held for some beats: the card with a label ("2 beats") in its top-left corner, so the length shows on the board and in the video, and so the picture itself says how long the note lasts (it survives undo, save and reload as the card's own picture does). */
+const held = new Map<string, Promise<HTMLImageElement>>();
+function heldPicture(id: string, beats: number): Promise<HTMLImageElement> {
+    const key = `${id}:${beats}`;
+    let p = held.get(key);
+    if (!p) {
+        p = (async () => {
+            const base = await cardPicture(id);
+            const side = Math.max(base.naturalWidth, base.naturalHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = side; canvas.height = side;
+            const ctx = canvas.getContext('2d')!;
+            ctx.drawImage(base, 0, 0, side, side);
+            const label = beats === 1 ? '1 beat' : `${beats} beats`;
+            const size = side * 0.085;
+            ctx.font = `700 ${size}px Andika, sans-serif`;
+            const padX = size * 0.55, padY = size * 0.35;
+            const w = ctx.measureText(label).width + padX * 2, h = size + padY * 2;
+            const x = side * 0.115, y = side * 0.115;
+            ctx.fillStyle = '#1b1740';
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, h / 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, x + padX, y + h / 2 + size * 0.03);
+            const src = canvas.toDataURL('image/jpeg', 0.92);
+            cardBySrc.set(src, { card: id, beats });
+            return new Promise<HTMLImageElement>((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error(`The picture for "${id}" could not be read.`));
+                img.src = src;
+            });
+        })();
+        p.catch(() => held.delete(key));
+        held.set(key, p);
     }
     return p;
 }
@@ -105,7 +147,12 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
 function wireControls(door: MakeDoor, set: ResourceSet) {
     const controls = byId('make-controls'), tempo = byId<HTMLInputElement>('make-tempo'), tempoOut = byId('make-tempo-value');
     const instrument = byId<HTMLSelectElement>('make-instrument'), go = byId<HTMLButtonElement>('btn-make-video');
+    const beatsField = byId('make-beats-field'), instrumentField = byId('make-instrument-field');
     if (!controls || !tempo || !tempoOut || !instrument || !go) return;
+    const pitch = set.timing === 'held';
+    // A Pitch board sounds as bells, so there is no percussion to choose; it asks how long a note is held instead.
+    if (instrumentField) instrumentField.hidden = pitch;
+    if (beatsField) beatsField.hidden = !pitch;
     tempo.min = String(RHYTHM_LIMITS.tempo.min);
     tempo.max = String(RHYTHM_LIMITS.tempo.max);
     tempo.value = '80';
@@ -121,14 +168,14 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
         const pages: BoardPage[] = board.map((p) => ({
             width: p.width, height: p.height,
             tiles: p.tiles.map((t) => {
-                const card = cardBySrc.get(t.picture);
-                return card !== undefined && set.cards.some((c) => c.id === card) ? { ...t, card } : t;
+                const known = cardBySrc.get(t.picture);
+                return known !== undefined && set.cards.some((c) => c.id === known.card) ? { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) } : t;
             }),
         }));
         const openDoor = door.openDoor();
         let made;
         try {
-            made = compileBoard({ title: 'My Rhythm board', pages, tempo: Number(tempo.value), instrument: instrument.value });
+            made = compileBoard({ title: set.boardTitle, area: set.id, pages, tempo: Number(tempo.value), instrument: instrument.value });
         } catch (e) {
             door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
             if (!(e instanceof BoardError)) console.error(e);
@@ -160,13 +207,15 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     const cells = gridCells(BOARD_GRID);
     const place = async (cardId: string) => {
         let picture: HTMLImageElement;
-        try { picture = await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
+        const beatsChoice = byId<HTMLSelectElement>('make-beats');
+        const beats = set.timing === 'held' ? Number(beatsChoice?.value ?? 1) : 0;
+        try { picture = set.timing === 'held' ? await heldPicture(cardId, beats) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
         // Everything from here is synchronous, so two quick presses cannot take the same slot.
         const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
         const card = set.cards.find((c) => c.id === cardId)!;
         if (!slot) { door.say('Every slot is full. Add a page to keep going.'); return; }
         door.placeTile(slot.page, cells[slot.cell], picture);
-        door.say(`${card.name} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
+        door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
     };
 
     await door.start();

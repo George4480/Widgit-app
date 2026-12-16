@@ -7,11 +7,16 @@
 
 import type { Fraction } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
+import { BELL_CARDS } from './pitch-cards';
 
 export interface ResourceSet {
     /** The area it belongs to: the address says `/resource-creator-<id>/`. */
-    readonly id: 'rhythm';
+    readonly id: 'rhythm' | 'pitch';
     readonly title: string;
+    /** What the finished project is called. */
+    readonly boardTitle: string;
+    /** How a card is timed: 'division' (it lasts one beat, split as CARD_BEATS says) or 'held' (it is a note held for as many beats as the teacher chooses). */
+    readonly timing: 'division' | 'held';
     /** In the order the tray shows them. */
     readonly cards: readonly Card[];
 }
@@ -20,10 +25,21 @@ export interface ResourceSet {
 export const RHYTHM_RESOURCES: ResourceSet = {
     id: 'rhythm',
     title: 'Rhythm cards',
+    boardTitle: 'My Rhythm board',
+    timing: 'division',
     cards: Object.values(FRUIT_CARDS.cards),
 };
 
-export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES];
+/** The bell cards from do up to the high do: each is one pitch, held for as long as the teacher chooses. A rest is not offered (there is no card for one among them). */
+export const PITCH_RESOURCES: ResourceSet = {
+    id: 'pitch',
+    title: 'Pitch cards',
+    boardTitle: 'My Pitch board',
+    timing: 'held',
+    cards: ['1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '1:1'].map((key) => BELL_CARDS.cards[key]),
+};
+
+export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, PITCH_RESOURCES];
 
 /** The set for an area's name, or undefined for one that has none (so an address cannot name a tray that is not there). */
 export function resourceSetFor(id: string): ResourceSet | undefined {
@@ -41,4 +57,16 @@ export const CARD_BEATS: Readonly<Record<string, readonly Fraction[]>> = {
     pineapple: [[0, 1], [1, 3], [2, 3]],
     avocado: [[0, 1], [1, 4], [1, 2], [3, 4]],
     shh: [],
+};
+
+/** Which note of the scale each Pitch card is (the card's id names it for good): the degree, 1 (do) to 7 (ti), and the octave, 0 the tonic's own. */
+export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; readonly octave: number }>> = {
+    do: { degree: 1, octave: 0 },
+    re: { degree: 2, octave: 0 },
+    mi: { degree: 3, octave: 0 },
+    fa: { degree: 4, octave: 0 },
+    sol: { degree: 5, octave: 0 },
+    la: { degree: 6, octave: 0 },
+    ti: { degree: 7, octave: 0 },
+    'do-high': { degree: 1, octave: 1 },
 };
