@@ -2,7 +2,7 @@
 // (src/teach/resource-sets.ts).
 import { describe, expect, it } from 'vitest';
 import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlot } from '../../src/geometry/grid-slots';
-import { RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
+import { HAND_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
 const cells = gridCells(BOARD_GRID);
@@ -74,12 +74,33 @@ describe('nextFreeSlot', () => {
 });
 
 describe('resource sets', () => {
-    it('Rhythm offers the five fruit cards in teaching order, each with a name and a picture', () => {
+    it('Rhythm offers the five fruit cards in teaching order, each with a name and a picture; the syllable cards are a set of their own', () => {
         expect(RHYTHM_RESOURCES.cards.map((c) => c.id)).toEqual(['beet', 'cherry', 'pineapple', 'avocado', 'shh']);
+        expect(SYLLABLE_RESOURCES.cards.map((c) => c.id)).toEqual(['ta', 'ta-di', 'ta-ka-di-mi', 'ta-ka-di', 'ta-di-mi', 'ta-mi', 'ta-a', 'ta-a-a-a']);
+        for (const card of SYLLABLE_RESOURCES.cards) expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
         for (const card of RHYTHM_RESOURCES.cards) {
             expect(card.name.length).toBeGreaterThan(0);
             expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
         }
+    });
+    it('Pitch offers the eight bells, and the hand signs are a set of their own; each card has a picture, and card ids are unique across every set', () => {
+        expect(PITCH_RESOURCES.cards.map((c) => c.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
+        expect(HAND_RESOURCES.cards.map((c) => c.id)).toEqual(['hand-do', 'hand-re', 'hand-mi', 'hand-fa', 'hand-sol', 'hand-la', 'hand-ti', 'hand-do-high']);
+        for (const card of [...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
+        const all = RESOURCE_SETS.flatMap((s) => s.cards.map((c) => c.id));
+        expect(new Set(all).size, 'no card id is in two sets').toBe(all.length);
+        for (const set of RESOURCE_SETS) {
+            // the other version is a real set of the same kind of timing, and it points back: a board never has both
+            const other = RESOURCE_SETS.find((s) => s.id === set.other?.id);
+            expect(other, `${set.id}'s other version`).toBeDefined();
+            expect(other!.timing, `${set.id} and ${other!.id} time cards the same way`).toBe(set.timing);
+            expect(other!.other?.id, `${other!.id} points back`).toBe(set.id);
+        }
+    });
+    it('a set with a wordless picture for each card has a file for each of them', () => {
+        expect(HAND_RESOURCES.bare).toBe(true);
+        for (const card of HAND_RESOURCES.cards) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
+        for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
     });
     it('ids are unique and an unknown area has no set', () => {
         expect(new Set(RESOURCE_SETS.map((s) => s.id)).size).toBe(RESOURCE_SETS.length);

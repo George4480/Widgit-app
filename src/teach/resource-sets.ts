@@ -7,23 +7,95 @@
 
 import type { Fraction } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
+import { BELL_CARDS } from './pitch-cards';
 
 export interface ResourceSet {
     /** The area it belongs to: the address says `/resource-creator-<id>/`. */
-    readonly id: 'rhythm';
+    readonly id: 'rhythm' | 'syllables' | 'pitch' | 'handsigns';
     readonly title: string;
+    /** What the finished project is called. */
+    readonly boardTitle: string;
+    /** How a card is timed: 'division' (it lasts one beat, split as CARD_BEATS says) or 'held' (it is a note held for as many beats as the teacher chooses). */
+    readonly timing: 'division' | 'held';
     /** In the order the tray shows them. */
     readonly cards: readonly Card[];
+    /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
+    readonly bare?: true;
+    /** Another version of the same area that has other cards, offered as a link: a board never mixes the two, so it is a different screen. */
+    readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
 }
 
 /** The fruit cards in the order the rhythm teaches them: one sound a beat, two, three, four, then the rest. */
+/**
+ * The syllable cards (the owner's plain version of the same rhythm): each says how many sounds a beat holds and where
+ * they fall, written out as the syllables; ta-a and ta-a-a-a are one sound held for two and four beats.
+ */
+const SYLLABLE_CARDS: readonly Card[] = [
+    { id: 'ta', name: 'Ta', says: 'ta' },
+    { id: 'ta-di', name: 'Ta di', says: 'ta di' },
+    { id: 'ta-ka-di-mi', name: 'Ta ka di mi', says: 'ta ka di mi' },
+    { id: 'ta-ka-di', name: 'Ta ka di', says: 'ta ka di' },
+    { id: 'ta-di-mi', name: 'Ta di mi', says: 'ta di mi' },
+    { id: 'ta-mi', name: 'Ta mi', says: 'ta mi' },
+    { id: 'ta-a', name: 'Ta-a', says: 'ta-a (two beats)' },
+    { id: 'ta-a-a-a', name: 'Ta-a-a-a', says: 'ta-a-a-a (four beats)' },
+];
+
+/** The hand signs for the notes, from do up to the high do . */
+const HAND_CARDS: readonly Card[] = [
+    { id: 'hand-do', name: 'Do', says: 'hand sign for do' },
+    { id: 'hand-re', name: 'Re', says: 'hand sign for re' },
+    { id: 'hand-mi', name: 'Mi', says: 'hand sign for mi' },
+    { id: 'hand-fa', name: 'Fa', says: 'hand sign for fa' },
+    { id: 'hand-sol', name: 'Sol', says: 'hand sign for sol' },
+    { id: 'hand-la', name: 'La', says: 'hand sign for la' },
+    { id: 'hand-ti', name: 'Ti', says: 'hand sign for ti' },
+    { id: 'hand-do-high', name: 'High do', says: 'hand sign for do (high)' },
+];
+
 export const RHYTHM_RESOURCES: ResourceSet = {
     id: 'rhythm',
     title: 'Rhythm cards',
+    boardTitle: 'My Rhythm board',
+    timing: 'division',
     cards: Object.values(FRUIT_CARDS.cards),
+    other: { id: 'syllables', name: 'the syllable cards' },
 };
 
-export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES];
+/** The syllable cards, on a screen of their own: the fruit characters and the syllables are different ways of showing a rhythm, so a board never has both. */
+export const SYLLABLE_RESOURCES: ResourceSet = {
+    id: 'syllables',
+    title: 'Syllable cards',
+    boardTitle: 'My Syllable board',
+    timing: 'division',
+    cards: SYLLABLE_CARDS,
+    other: { id: 'rhythm', name: 'the fruit characters' },
+};
+
+const BELLS: readonly Card[] = ['1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '1:1'].map((key) => BELL_CARDS.cards[key]);
+
+/** The bell cards and the hand signs from do up to the high do: each is one pitch, held for as long as the teacher chooses. A rest is not offered (there is no card for one among them). */
+export const PITCH_RESOURCES: ResourceSet = {
+    id: 'pitch',
+    title: 'Pitch cards',
+    boardTitle: 'My Pitch board',
+    timing: 'held',
+    cards: BELLS,
+    other: { id: 'handsigns', name: 'the hand signs' },
+};
+
+/** The hand signs, on a screen of their own like the syllables: each is a pitch held for the length chosen, as a bell is. */
+export const HAND_RESOURCES: ResourceSet = {
+    id: 'handsigns',
+    title: 'Hand sign cards',
+    boardTitle: 'My Hand sign board',
+    timing: 'held',
+    bare: true,
+    cards: HAND_CARDS,
+    other: { id: 'pitch', name: 'the bells' },
+};
+
+export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES];
 
 /** The set for an area's name, or undefined for one that has none (so an address cannot name a tray that is not there). */
 export function resourceSetFor(id: string): ResourceSet | undefined {
@@ -41,4 +113,35 @@ export const CARD_BEATS: Readonly<Record<string, readonly Fraction[]>> = {
     pineapple: [[0, 1], [1, 3], [2, 3]],
     avocado: [[0, 1], [1, 4], [1, 2], [3, 4]],
     shh: [],
+    ta: [[0, 1]],
+    'ta-di': [[0, 1], [1, 2]],
+    'ta-ka-di-mi': [[0, 1], [1, 4], [1, 2], [3, 4]],
+    'ta-ka-di': [[0, 1], [1, 4], [1, 2]],
+    'ta-di-mi': [[0, 1], [1, 2], [3, 4]],
+    'ta-mi': [[0, 1], [3, 4]],
+    'ta-a': [[0, 1]],
+    'ta-a-a-a': [[0, 1]],
+};
+
+/** How many beats a Rhythm card lasts, where it is not one: ta-a is held for two and ta-a-a-a for four. */
+export const CARD_LENGTH: Readonly<Record<string, number>> = { 'ta-a': 2, 'ta-a-a-a': 4 };
+
+/** Which note of the scale each Pitch card (bell or hand sign) is (the card's id names it for good): the degree, 1 (do) to 7 (ti), and the octave, 0 the tonic's own. */
+export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; readonly octave: number }>> = {
+    do: { degree: 1, octave: 0 },
+    re: { degree: 2, octave: 0 },
+    mi: { degree: 3, octave: 0 },
+    fa: { degree: 4, octave: 0 },
+    sol: { degree: 5, octave: 0 },
+    la: { degree: 6, octave: 0 },
+    ti: { degree: 7, octave: 0 },
+    'do-high': { degree: 1, octave: 1 },
+    'hand-do': { degree: 1, octave: 0 },
+    'hand-re': { degree: 2, octave: 0 },
+    'hand-mi': { degree: 3, octave: 0 },
+    'hand-fa': { degree: 4, octave: 0 },
+    'hand-sol': { degree: 5, octave: 0 },
+    'hand-la': { degree: 6, octave: 0 },
+    'hand-ti': { degree: 7, octave: 0 },
+    'hand-do-high': { degree: 1, octave: 1 },
 };

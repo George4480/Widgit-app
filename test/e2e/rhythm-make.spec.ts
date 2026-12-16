@@ -8,9 +8,12 @@
 
 import type { Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
-import { RHYTHM_RESOURCES } from '../../src/teach/resource-sets';
+import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { captureDownload, hook, undoInfo } from './support/app';
 import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
+import { openAudio, setAudio } from './support/audio';
+import { revealSettings } from './support/settings';
+import { setMode } from './characterisation/c10-11-helpers';
 import { expect, test } from './support/test';
 
 const MAKE = '/resource-creator-rhythm/';
@@ -87,7 +90,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
 
     test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
         await startMaking(page);
-        const names = await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
+        const names = await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
         expect(names).toEqual(RHYTHM_RESOURCES.cards.map((c) => c.id));
         for (const b of await tray(page).getByRole('button').all()) {
             const box = (await b.boundingBox())!;
@@ -197,20 +200,69 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(names).toEqual(['page1_symbol_1.png', 'page2_symbol_1.png']);
     });
 
-    test('the tempo and the instrument are there, with a default, and the tempo is bounded', async ({ page }) => {
+    test('the audio is not chosen on the board: no tempo or instrument there, and no tapping; the way on is Make my video', async ({ page }) => {
         await startMaking(page);
         await expect(page.locator('#make-controls')).toBeVisible();
-        await expect(page.locator('#make-tempo')).toHaveAttribute('min', '40');
-        await expect(page.locator('#make-tempo')).toHaveAttribute('max', '160');
-        await expect(page.locator('#make-tempo')).toHaveValue('80');
-        await expect(page.locator('#make-tempo-value')).toHaveText('80 beats a minute');
-        const options = await page.locator('#make-instrument option').allTextContents();
-        expect(options).toEqual(['Clap', 'Wood block', 'Claves', 'Hand drum', 'Shaker']);
-        await page.locator('#make-tempo').fill('120');
-        await expect(page.locator('#make-tempo-value')).toHaveText('120 beats a minute');
-        // no tapping to a song: the way on is Make my video, not Set Order
+        await expect(page.locator('#make-tempo')).toHaveCount(0);
+        await expect(page.locator('#make-instrument')).toHaveCount(0);
         await expect(page.locator('#btn-goto-order')).toBeHidden();
         await expect(page.locator('#progress-stepper')).toBeHidden();
+    });
+
+    test('the Audio button on the Result view holds the tempo (bounded, 80 to begin with), the instrument, the count-in and the beat', async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Beet').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await expect(page.locator('#audio-tempo')).toHaveAttribute('min', '40');
+        await expect(page.locator('#audio-tempo')).toHaveAttribute('max', '160');
+        await expect(page.locator('#audio-tempo')).toHaveValue('80');
+        await expect(page.locator('#audio-tempo-value')).toHaveText('80 beats a minute');
+        expect(await page.locator('#audio-sound option').allTextContents()).toEqual(['Clap', 'Wood block', 'Claves', 'Hand drum', 'Shaker']);
+        await expect(page.locator('#audio-countin')).toHaveValue('4');
+        await expect(page.locator('#audio-beat')).toBeChecked();
+        await expect(page.locator('#audio-sound-label')).toHaveText('Instrument');
+        // the Style panel and the Audio panel take the same place: opening one shuts the other
+        await page.locator('#btn-toggle-settings').click();
+        await expect(page.locator('#audio-settings-details')).toBeHidden();
+        await page.locator('#btn-toggle-audio').click();
+        await expect(page.locator('#visual-settings-details')).toBeHidden();
+    });
+
+    test('changing the audio on the Result view times the video again in place, and keeps the style chosen', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await revealSettings(page);
+        await setMode(page, 'spotlight');
+        await setAudio(page, { tempo: 120, sound: 'woodblock' });
+        // 120 beats a minute: half a second a beat after a four-beat count-in (2 s)
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 2.5], [2.5, 3]]);
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        expect((await hook(page, 'getStyle')).presentationMode, 'the style chosen is kept').toBe('spotlight');
+        await setAudio(page, { countIn: 0 });
+        expect((await hook(page, 'getTimings'))[0].start).toBe(0);
+        expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
+    });
+
+    test('with the beat off the Full video has the sounds alone; the Backing video is still the beat', async ({ page }) => {
+        test.setTimeout(300_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 120, beat: false });
+        await setExportSize(page, 720);
+        const peaks: Record<string, number> = {};
+        for (const track of ['full', 'backing'] as const) {
+            const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', { path: 'fast', timeoutSec: 180 });
+            const a = await analyseVideo(page, file.buffer, [], {});
+            peaks[track] = a.pcm!.peak;
+        }
+        expect(peaks.full, 'the sounds are heard').toBeGreaterThan(0.05);
+        expect(peaks.backing, 'the beat is heard').toBeGreaterThan(0.05);
     });
 
     test('with no cards on the board, Make my video says so and changes nothing', async ({ page }) => {
@@ -224,11 +276,10 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         for (const name of ['Beet', 'Cherry', 'Pineapple', 'Avocado', 'Shh']) await card(page, name).click();
         await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3, 4]);
-        await page.locator('#make-tempo').fill('120');
-        await page.locator('#make-instrument').selectOption('woodblock');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
         expect(page.url()).toMatch(/\/resource-creator-rhythm\/$/);
+        await setAudio(page, { tempo: 120, sound: 'woodblock' });
 
         // 120 beats a minute: half a second a beat, after a four-beat count-in (2 s); five cards, one beat each
         const timings = await hook(page, 'getTimings');
@@ -248,9 +299,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
         await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3]);
-        await page.locator('#make-tempo').fill('100');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 100 });
         await setExportSize(page, 720);
         const song = await songSec(page);
         const pcm: Record<string, { peak: number; duration: number }> = {};
@@ -273,5 +324,24 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         for (const c of RHYTHM_RESOURCES.cards) await expect(card(page, c.name)).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test('the syllable cards are a screen of their own, reached by a link from this one; a board never has both kinds, and ta-a is held for two beats', async ({ page }) => {
+        await startMaking(page);
+        await expect(tray(page).locator('[data-card="ta"]')).toHaveCount(0);
+        await page.locator('#make-other').click();
+        await page.waitForURL('**/resource-creator-syllables/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(tray(page)).toBeVisible();
+        expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(SYLLABLE_RESOURCES.cards.map((c) => c.id));
+        await expect(tray(page).locator('[data-card="beet"]')).toHaveCount(0);
+        for (const id of ['ta', 'ta-a', 'ta-ka-di-mi']) await tray(page).locator(`[data-card="${id}"]`).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60 });
+        // 60 beats a minute, a four-beat count-in: ta one beat, ta-a two, ta ka di mi one
+        const timings = await hook(page, 'getTimings');
+        expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 7], [7, 8]]);
     });
 });

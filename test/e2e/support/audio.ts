@@ -1,0 +1,23 @@
+// The audio settings of a board made from cards live on the Result view: the Audio button below Style opens a panel, and a change
+// there makes the audio and the timing again in place. These helpers drive that panel as a person does.
+
+import type { Page } from '@playwright/test';
+import { expect } from './test';
+
+/** Open the Audio panel if it is shut. */
+export async function openAudio(page: Page): Promise<void> {
+    await expect(page.locator('#btn-toggle-audio')).toBeVisible();
+    if (!(await page.locator('#audio-settings-details').evaluate((el: HTMLDetailsElement) => el.open))) await page.locator('#btn-toggle-audio').click();
+    await expect(page.locator('#audio-settings-details')).toBeVisible();
+}
+
+/** Change the audio and wait until it has been made again. Any of: tempo, sound (an instrument or a pitched sound), countIn (beats), beat (the steady beat on or off). */
+export async function setAudio(page: Page, o: { tempo?: number; sound?: string; countIn?: number; beat?: boolean }): Promise<void> {
+    await openAudio(page);
+    await page.locator('#audio-status').evaluate((el) => { el.textContent = ''; });
+    if (o.tempo !== undefined) await page.locator('#audio-tempo').fill(String(o.tempo));
+    if (o.sound !== undefined) await page.locator('#audio-sound').selectOption(o.sound);
+    if (o.countIn !== undefined) await page.locator('#audio-countin').selectOption(String(o.countIn));
+    if (o.beat !== undefined) await page.locator('#audio-beat').setChecked(o.beat);
+    await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+}

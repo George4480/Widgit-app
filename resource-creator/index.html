@@ -1740,13 +1740,17 @@
         .tray-card:hover { background: var(--pt-lav-h); }
         .tray-card:active { box-shadow: var(--pt-press); transform: translate(2px, 2px); }
         .tray-card img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
-        .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 20px; box-sizing: border-box; min-width: 0;
+        .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 16px; box-sizing: border-box; min-width: 0;
             padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
-        .make-field input[type=range] { width: clamp(120px, 20vw, 220px); }
+        .make-field[hidden] { display: none; }
+        .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
+        .make-other { color: var(--text-muted); font-weight: 700; text-decoration: underline; margin-left: auto; align-self: center; }
+        .make-other[hidden] { display: none; }
+        .make-other + #btn-make-video { margin-left: 0; }
         #btn-make-video { margin-left: auto; min-height: 44px; }
 
         /* ---- Define stage: always-visible grid sensitivity bar ---- */
@@ -1962,6 +1966,14 @@
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
         #visual-settings-details { background: var(--surface); }
+        #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+        #audio-settings-details > summary { display: none; }
+        #audio-settings-details:not([open]) { display: none; }
+        .audio-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+        .audio-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: var(--text); }
+        .audio-panel .make-field { flex-wrap: wrap; }
+        .audio-panel .make-field input[type=range] { width: 100%; min-width: 120px; }
+        .rail-btn[hidden] { display: none; }
 
         /* ---- Result: the settings are one drop-down ----
            The Style button opens the panel, and the panel is one drop-down and the group chosen from it. The drop-down's face
@@ -2239,9 +2251,9 @@
             #result-view .stage-frame { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 440px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px 14px; }
             #result-view .stage-transport { grid-column: 1 / -1; }
             #result-view .stage-body { grid-column: 1; }
-            #result-view #visual-settings-details { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; margin: 0; }
+            #result-view #visual-settings-details, #result-view #audio-settings-details { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; margin: 0; }
             /* A shut panel is not shown at all, so the picture has the width. */
-            #result-view .stage-frame:has(#visual-settings-details:not([open])) { grid-template-columns: minmax(0, 1fr); }
+            #result-view .stage-frame:has(#visual-settings-details:not([open])):has(#audio-settings-details:not([open])) { grid-template-columns: minmax(0, 1fr); }
             #result-view .stage-bottom { grid-column: 1 / -1; }
             #result-view .stage-main { overflow: hidden; }
             #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
@@ -2825,6 +2837,7 @@
 <symbol id="pi-loop" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30v-3a9 9 0 0 1 9-9h24" stroke="#1b1740" stroke-width="10"/><path d="M10 30v-3a9 9 0 0 1 9-9h24" stroke="#56b4e9" stroke-width="4.2"/><path d="M43 7l15 11-15 11z" fill="#56b4e9"/><path d="M54 34v3a9 9 0 0 1-9 9H21" stroke="#1b1740" stroke-width="10"/><path d="M54 34v3a9 9 0 0 1-9 9H21" stroke="#56b4e9" stroke-width="4.2"/><path d="M21 35L6 46l15 11z" fill="#56b4e9"/></g></symbol>
 <symbol id="pi-pdf" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h24l15 15v37a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="#fff"/><path d="M38 5v15h15"/><rect x="11" y="34" width="43" height="15" rx="2.5" fill="#d55e00"/><path d="M18 41.5h6M29 41.5h6M40 41.5h6" stroke="#fff" stroke-width="3.2"/></g></symbol>
 <symbol id="pi-zip" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21l25-13 25 13-25 13z" fill="#f4d28a"/><path d="M7 21v25l25 13V34z" fill="#e69f00"/><path d="M57 21v25L32 59V34z" fill="#c98200"/><path d="M20 14.5l25 13" stroke-dasharray="3.4 3.6" stroke-width="2.6"/></g></symbol>
+<symbol id="pi-speaker" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24h11l16-13v42L19 40H8z" fill="#c7c3ff"/><path d="M43 23c4 3 4 15 0 18" stroke="#4f46e5"/><path d="M50 15c9 8 9 26 0 34" stroke="#4f46e5"/></g></symbol>
 <symbol id="pi-palette" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5C16 5 5 17 5 31c0 15 11 27 26 27 6 0 7-6 3.5-10-3-3.5-.5-8 4.5-8H46c8 0 13-6 13-14C59 16 47 5 32 5z" fill="#fff"/><circle cx="19" cy="28" r="4.6" fill="#d55e00"/><circle cx="29" cy="16" r="4.6" fill="#f0e442"/><circle cx="44" cy="19" r="4.6" fill="#56b4e9"/><circle cx="18" cy="43" r="4.6" fill="#009e73"/></g></symbol>
 <symbol id="pi-doc" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="40" height="50" rx="4" fill="#fff"/><rect x="23" y="4" width="18" height="9" rx="3" fill="#e69f00"/><path d="M20 26h24M20 35h24M20 44h14" stroke-width="3"/></g></symbol>
 <symbol id="pi-video-full" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="20" width="46" height="30" rx="4" fill="#3d3a7a"/><path d="M22 28v14l12-7z" fill="#fff" stroke-width="2.4"/><path d="M4 9l42-8 3 13-42 8z" fill="#fff"/><path d="M15 8l6 12M26 6l6 12M37 4l6 12" stroke-width="5"/><g transform="translate(36 34) scale(.46)"><circle cx="32" cy="32" r="31" fill="#fff"/><rect x="23" y="8" width="18" height="30" rx="9" fill="#dcdcea"/><path d="M14 30a18 18 0 0 0 36 0M32 48v8" stroke-width="4.5"/></g></g></symbol>
@@ -3048,11 +3061,12 @@
                 <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" hidden></div>
                 <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
                 <div id="make-controls" class="make-controls" hidden>
-                    <label class="make-field" for="make-tempo"><span>Tempo</span>
-                        <input type="range" id="make-tempo" min="40" max="160" step="1" value="80" aria-describedby="make-tempo-value">
-                        <output id="make-tempo-value" for="make-tempo">80 beats a minute</output></label>
-                    <label class="make-field" for="make-instrument"><span>Instrument</span>
-                        <select id="make-instrument"></select></label>
+                    <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
+                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
+                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time. -->
+                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
+                    <a id="make-other" class="make-other" href="#" hidden></a>
                     <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
                 </div>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>
@@ -3306,6 +3320,10 @@
               <button id="btn-toggle-settings" class="rail-btn" title="Show / hide the visual settings" aria-label="Toggle visual settings" aria-expanded="false" aria-controls="visual-settings-details">
                 <span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg></span><span class="rail-lbl">Style</span>
               </button>
+              <!-- Boards made from cards (a version of the app): the audio's own settings, where the video can be seen. -->
+              <button id="btn-toggle-audio" class="rail-btn" hidden title="Show / hide the audio settings" aria-label="Toggle audio settings" aria-expanded="false" aria-controls="audio-settings-details">
+                <span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg></span><span class="rail-lbl">Audio</span>
+              </button>
             </div>
 
             <div class="stage-main">
@@ -3330,6 +3348,25 @@
              the nine groups below are drawers, shown one at a time, and the drop-down's list is built from their rows
              (setupStylePicker in index.tsx), so a group's picture, name and note are written once. The panel's own row and the
              drawers' rows are not shown. Everything starts shut, with the list of groups ready (data-picking). -->
+        <!-- The audio of a board made from cards: what the notes sound like, the tempo, whether the beat is heard and how long the
+             count-in is. Changing any of them makes the audio again and times the video again, in place (src/workspace/make-board.ts
+             fills the lists and does the rebuilding). Only boards made from cards have it (the Audio button is hidden otherwise). -->
+        <details id="audio-settings-details">
+            <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</summary>
+            <div class="audio-panel">
+                <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
+                <label class="make-field" for="audio-sound"><span id="audio-sound-label">Sound</span><select id="audio-sound"></select></label>
+                <label class="make-field" for="audio-tempo"><span>Tempo</span>
+                    <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
+                    <output id="audio-tempo-value" for="audio-tempo">80 beats a minute</output></label>
+                <label class="make-field" for="audio-countin"><span>Count-in</span>
+                    <select id="audio-countin"><option value="0">None</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4" selected>4 beats</option><option value="6">6 beats</option><option value="8">8 beats</option></select></label>
+                <label class="make-field" for="audio-beat"><input type="checkbox" id="audio-beat" checked><span>Play the steady beat with the sounds</span></label>
+                <p class="section-note">Full video: the sounds, and the beat if it is on. Backing video: the beat alone.</p>
+                <p id="audio-status" class="section-note" role="status" aria-live="polite"></p>
+            </div>
+        </details>
+
         <details id="visual-settings-details" data-picking>
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-palette"/></svg>Visual Settings &amp; Customization</summary>
 

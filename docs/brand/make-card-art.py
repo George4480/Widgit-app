@@ -1,9 +1,10 @@
-"""Make the Rhythm cards' pictures for the app from the cards the owner supplied (not part of the build).
+"""Make the cards' pictures for the app from the cards the owner supplied (not part of the build).
 
     python3 docs/brand/make-card-art.py docs/brand/rhythm-cards src/teach/cards
+    python3 docs/brand/make-card-art.py docs/brand/pitch-cards src/teach/cards
 
-Reads beet.jpg, cherry.jpg, pineapple.jpg, avocado.jpg and shh.jpg from the first folder and writes the same names
-to the second. Needs Pillow. With Pillow 13.0.0 it reproduces the committed files byte for byte.
+Reads every .jpg in the first folder (the Rhythm cards: beet, cherry, pineapple, avocado, shh; the Pitch cards: do,
+re, mi, fa, sol, la, ti, do-high) and writes the same names to the second. Needs Pillow. With Pillow 13.0.0 it reproduces the committed files byte for byte.
 
 Each supplied card is a 2048 px square: a white rounded frame holding the character, its note shape and its
 syllables, on a lavender plate. The app draws the whole card, so nothing is cut away (the word is part of what a
@@ -21,13 +22,15 @@ the file ends where its picture does. `npm run lint` checks the committed files 
 
 The script stops, rather than write a wrong picture, if a card is not a 2048 px square in RGB.
 """
+import os
 import struct
 import sys
 
 from PIL import Image
 
 SRC, OUT = sys.argv[1:3]
-NAMES = ('beet', 'cherry', 'pineapple', 'avocado', 'shh')
+NAMES = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.jpg'))
+assert NAMES, f'no .jpg cards in {SRC}'
 SIDE = 2048
 SIZE = 1024
 QUALITY = 88

@@ -4,6 +4,56 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — the audio is chosen on the video screen, not on the board
+
+**Intentional change, at the owner's request (2026-12-16).** For boards made from cards (Rhythm, Syllables, Pitch, Hand
+signs) the tempo and the instrument are no longer on the board screen, which now only places cards (and, for Pitch, sets each
+card's length). The Result (video) screen has an **Audio button, below Style** (a speaker), that opens a panel with:
+**the sound** (Rhythm: clap, wood block, claves, hand drum, shaker; Pitch: bell, xylophone, soft organ, which is held for
+the card's whole length), **the tempo** (40 to 160), **the count-in** (none, 1, 2, 3, 4, 6 or 8 beats) and **the steady
+beat** on or off with the sounds (off: the Full video is the sounds alone; the Backing video is always the beat). A change
+makes the audio and the timing again in place a moment later, keeping the style chosen for the video, and the choices stay
+through Back to the board and Make my video again. Make my video's first video uses 80 beats a minute, a four-beat count-in,
+the beat on, and a clap (Rhythm) or a bell (Pitch). The Style and Audio panels take the same place, so one is open at a time.
+
+## Unreleased — in the video a held card shows the note that long
+
+**Intentional change, at the owner's request (2026-12-16).** On the Pitch boards (the bells and the hand signs) a card
+still says its length in words on the board ("2 beats"); in the video it shows **the musical note that long** in the
+same corner: a crotchet for one beat, a minim for two, a dotted minim for three, a semibreve for four. "Make my video"
+builds the project from the note pictures (drawn by the app, not picture files), so Back from the video shows the notes
+on the board; the "Show the word" box and undo keep working on them.
+
+## Unreleased — the syllable cards and the hand signs, each on a screen of their own
+
+**Intentional change, at the owner's request (2026-12-16).** Two more versions of the board maker, each with cards the
+owner supplied: `/resource-creator-syllables/` (ta, ta di, ta ka di mi, ta ka di, ta di mi, ta mi, ta-a, ta-a-a-a: ta-a
+lasts two beats and ta-a-a-a four, the others one beat with their sounds where the syllables say) and
+`/resource-creator-handsigns/` (the hand signs for do, re, mi, fa, sol, la, ti and the high do, each a pitch held for the
+length chosen, as the bells are). **A board never mixes kinds**: the fruit characters and the syllables are different
+screens, as are the bells and the hand signs, so each maker has a link to its other ("Switch to the syllables") and nothing else crosses over. The menu is unchanged (Rhythm opens the characters, Pitch the bells).
+**The hand-signs screen has a "Show the word" box** (on by default): off, the tray and the hands already on the board change to the owner's wordless pictures (one undo step, so one kind at a time is on a board), and so do the video's. The The sixteen cards are kept as supplied under `docs/brand/` with
+1024 px copies and provenance records (the owner is asked to confirm, for this later batch, that no third-party material
+was an input). Not heard: the syllable cards' timings (for ta ka di, ta di mi, ta mi) are my reading of the notes on
+each card (ta ka di: sounds on the first three sixteenths; ta di mi: on the beat, the half and the last quarter;
+ta mi: on the beat and the last quarter), for the owner to check.
+
+## Unreleased — Pitch: make your own board from the bell cards, each note held for as long as you choose
+
+**Intentional change, at the owner's request (2026-12-16).** The Pitch tile on the menu opens the Pitch version of the
+app, `/resource-creator-pitch/`, in place of the "first sets are being made" page (which is gone; `/#pitch` forwards, as
+`/#rhythm` does). It is the same board maker as Rhythm's: the owner's eight bell cards (do, re, mi, fa, sol, la, ti and
+the crowned high do) in a tray along the bottom of the Define view, a click dropping a card into the next empty slot,
+Add page, a tempo, Make my video, and Back from the video to the cards. What differs is what a card means: **each card
+is one pitch, held for a number of beats you choose (1 to 4) when you place it**, written on the tile ("3 beats") and so
+in the video. The video's Full track is the beat and a bell at each card's pitch (do is middle C, movable do in C major);
+the Backing track is the beat alone. There is no instrument to choose (the notes are bells). The eight cards are added
+as supplied under `docs/brand/pitch-cards/` with 1024 px copies in `src/teach/cards/` and provenance records.
+
+Not done: a rest card (none among the eight), a choice of key, changing a placed card's length (take it off and place it
+again), letter names. Tests: `test/unit/compile-pitch-board.test.ts` (timing, pitch by frequency analysis, the Backing
+track), `test/e2e/pitch-make.spec.ts`; the menu's tests and `hub-views` follow the Pitch page's removal.
+
 ## Unreleased — the app's address is /resource-creator/; Rhythm is its own version, and its Back skips Sync
 
 **Intentional change, at the owner's request (2026-12-15).** The app moves from `/seesong/` to `/resource-creator/`

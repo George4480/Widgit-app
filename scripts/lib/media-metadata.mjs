@@ -21,7 +21,7 @@
 import { isCovered } from './provenance.mjs';
 
 /** The folders that hold pictures exactly as the owner supplied them. */
-export const SUPPLIED_ORIGINALS = ['docs/brand/start-menu-pictures/', 'docs/brand/rhythm-cards/'];
+export const SUPPLIED_ORIGINALS = ['docs/brand/start-menu-pictures/', 'docs/brand/rhythm-cards/', 'docs/brand/pitch-cards/'];
 
 /** The chunks a PNG needs to be its picture. Any other is metadata. */
 const PNG_PICTURE = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
