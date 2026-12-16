@@ -17,7 +17,7 @@ import { RHYTHM_LIMITS } from '../music/rhythm';
 import { BoardError, compileBoard, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
-import { resourceSetFor, type ResourceSet } from '../teach/resource-sets';
+import { RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetDoor, type SetOpenResult } from './open-made';
 
@@ -129,14 +129,18 @@ function heldPicture(id: string, beats: number, bare = false, note = false): Pro
             const ctx = canvas.getContext('2d')!;
             ctx.drawImage(base, 0, 0, side, side);
             const size = side * 0.085;
+            // The corner the set's pictures leave free: the top left, or the bottom right of a stave card (its clef is on the left).
+            const right = RESOURCE_SETS.find((s) => s.cards.some((c) => c.id === id))?.badge === 'bottom-right';
+            const corner = (w: number, h: number) => (right ? [side * (1 - 0.115) - w, side * (1 - 0.115) - h] : [side * 0.115, side * 0.115]);
             if (note) {
-                drawNoteBadge(ctx, beats, side * 0.115, side * 0.115, size * 3.2, size * 2.6);
+                const [x, y] = corner(size * 3.2, size * 2.6);
+                drawNoteBadge(ctx, beats, x, y, size * 3.2, size * 2.6);
             } else {
                 const label = beats === 1 ? '1 beat' : `${beats} beats`;
                 ctx.font = `700 ${size}px Andika, sans-serif`;
                 const padX = size * 0.55, padY = size * 0.35;
                 const w = ctx.measureText(label).width + padX * 2, h = size + padY * 2;
-                const x = side * 0.115, y = side * 0.115;
+                const [x, y] = corner(w, h);
                 ctx.fillStyle = '#1b1740';
                 ctx.beginPath();
                 ctx.roundRect(x, y, w, h, h / 2);
@@ -200,6 +204,9 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     if (wordField && wordBox) {
         wordField.hidden = !set.bare;
         wordBox.checked = true;
+        const wordLabel = wordField.querySelector('span');
+        if (wordLabel) wordLabel.textContent = set.bareLabel ?? 'Show the word';
+        const what = set.id === 'notation' ? 'notes' : 'hands';
         // One kind of picture at a time: the box changes the tray, the pictures of the cards already on the board (one undo step) and the next ones placed.
         wordBox.onchange = async () => {
             bareWord = !wordBox.checked;
@@ -217,7 +224,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
                 }
             }
             if (swaps.size > 0) door.repicture(swaps);
-            door.say(bareWord ? 'Showing the hands without their words.' : 'Showing the hands with their words.');
+            door.say(bareWord ? `Showing the ${what} without their words.` : `Showing the ${what} with their words.`);
         };
     }
     if (!controls || !go) return;

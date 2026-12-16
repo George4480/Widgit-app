@@ -731,13 +731,49 @@ chunks.
 The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:
 `test/unit/audio.test.ts` (the shared WAV writer; each sound silent before its onset, within -1 to 1, dies away, has no jumps; every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with the path and the reason; a sound lands within a sample of k/n of a beat; one event ends exactly where the next begins), `instruments.test.ts` (the five percussion voices: bounded, deterministic, each its own pitch or noise, none alike), `compile-board.test.ts` (the reading order of the tiles; each card one beat after a four-beat count-in, the time from the tempo; another tempo changes times only; another instrument changes the Full track and not the Backing track; the project opens through the loader with nothing repaired; the same bytes every run; and what is said for no cards, too many, a bad tempo or an unknown instrument), `grid-slots.test.ts` (the grid and the next empty slot), and `open-made.test.ts` (opening a made project through the page's door, and that it names no file input or page global).
 
-`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu (and an old `/#rhythm` link) opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
+`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu, then Create, opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
 The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds); the sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: an old `/#pitch` link going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
 `test/e2e/phrase-next.spec.ts` (`@phrase-next`) tests the Phrase line look-ahead on a Rhythm board: with another row after it, the band above the row holds the next row's first tile; on the last row, and on a one-row board, it is empty.
+
+## Resources: the ready-made activities
+
+`test/unit/exercises.test.ts` tests the rules without a browser:
+- every card of every level has a picture in its look and a sound, and each level asks more than the one before;
+- **no answer can be had without listening**: for every perception level and look, every card of the level is a possible
+  answer after every first card, the same card again among them; over a level each card is the answer about as often as
+  any other, never three times running; a dictation's first card never settles any later place, and cards repeat;
+- dictations have at least two different cards, at most one rest (never first), and tunes keep within their level's
+  widest step;
+- the score falls with time from 100 to 20 (or is a flat 100 a card), each dictation card scores in its place, and a
+  round is right without help, right after hearing it again, or not yet;
+- the teaching settings read back from anything kept, calm motion following the device until chosen;
+- the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
+
+`test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, do on its ledger line,
+the clef and note inside the panel with the bottom-right corner free for the board maker's length badge, each word at
+3.5:1 or more, and the Notation board maker's set.
+
+`test/e2e/resources.spec.ts` (`@resources`) tests the page:
+- the menu's Notation page leading to it and back;
+- the levels in the look last used, a look changed in place, Back and Forward through the screens;
+- a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
+  by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
+- a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
+- reading (the note shown without its word, the clock starting then) and writing a tune with stave cards;
+- the teaching settings, each switch on its own, kept through a reload;
+- the stave cards drawn on the page matching the committed files;
+- every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
+
+The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card as
+drawn) is in test builds only.
+
+`test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
+eight stave cards in order, held for the length chosen and timed from the tempo; the length drawn in the bottom-right
+corner with the clef's corner untouched; and "Show the word and colour" swapping to the plain notes in one undo step.
 
 ## Module harness
 

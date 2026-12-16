@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
  * /resource-creator/ (the app reads its version from the address), so it is not a second source file: the build emits
  * a copy of the built app page, and the dev server answers the version's address with the app page.
  */
-const VERSIONS = ['rhythm', 'syllables', 'pitch', 'handsigns'];
+const VERSIONS = ['rhythm', 'syllables', 'pitch', 'handsigns', 'notation'];
 function appVersions(): Plugin {
     return {
         name: 'see-song-app-versions',
@@ -60,6 +60,8 @@ export default defineConfig(({ mode }) => ({
                 'resource-creator': page('./resource-creator/index.html'),
                 // The old address of the app: a small page that sends a visitor on to the new one.
                 seesong: page('./seesong/index.html'),
+                // The premade activities of Rhythm and Pitch (the menu's Resources tiles): resources/#rhythm, resources/#pitch.
+                resources: page('./resources/index.html'),
                 // Test-mode builds (npm run build:test) also carry the module harness page,
                 // test/harness/index.html, which browser tests use to check src/ modules on
                 // their own. Production builds do not.

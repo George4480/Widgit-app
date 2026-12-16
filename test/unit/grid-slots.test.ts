@@ -2,7 +2,7 @@
 // (src/teach/resource-sets.ts).
 import { describe, expect, it } from 'vitest';
 import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlot } from '../../src/geometry/grid-slots';
-import { HAND_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
+import { HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
 const cells = gridCells(BOARD_GRID);
@@ -89,7 +89,7 @@ describe('resource sets', () => {
         for (const card of [...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
         const all = RESOURCE_SETS.flatMap((s) => s.cards.map((c) => c.id));
         expect(new Set(all).size, 'no card id is in two sets').toBe(all.length);
-        for (const set of RESOURCE_SETS) {
+        for (const set of RESOURCE_SETS.filter((s) => s.other)) {
             // the other version is a real set of the same kind of timing, and it points back: a board never has both
             const other = RESOURCE_SETS.find((s) => s.id === set.other?.id);
             expect(other, `${set.id}'s other version`).toBeDefined();
@@ -99,8 +99,11 @@ describe('resource sets', () => {
     });
     it('a set with a wordless picture for each card has a file for each of them', () => {
         expect(HAND_RESOURCES.bare).toBe(true);
-        for (const card of HAND_RESOURCES.cards) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
-        for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
+        expect(NOTATION_RESOURCES.bare).toBe(true);
+        for (const card of [...HAND_RESOURCES.cards, ...NOTATION_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
+        for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES && s !== NOTATION_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
+        // Only the stave cards say how long they are held somewhere other than the top left (their clef is there).
+        expect(RESOURCE_SETS.filter((s) => s.badge === 'bottom-right')).toEqual([NOTATION_RESOURCES]);
     });
     it('ids are unique and an unknown area has no set', () => {
         expect(new Set(RESOURCE_SETS.map((s) => s.id)).size).toBe(RESOURCE_SETS.length);

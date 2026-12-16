@@ -892,6 +892,166 @@
       "licence": "owner to state",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-do-high-bare.jpg"
+    },
+    {
+      "path": "src/teach/cards/staff-do.jpg",
+      "sha256": "7970f408a0ee140f601e7a41f5ac93e76c6a0457aab8a6cc965e4822c3518e67",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and do on its ledger line below the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/do.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-do-bare.jpg",
+      "sha256": "dee0e1af2c689213fc9594f9da2bf896e74c24a20aec2b589a7efec70b4eca16",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and do on its ledger line below the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-re.jpg",
+      "sha256": "310d2633a92d84fc5d7a271acc01836859c06c1d06723e1becf7d8c4a671e66e",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and re on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/re.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-re-bare.jpg",
+      "sha256": "f7b0cf052c465cc5e3da599526799dd8f3bd3aa30cdb5c5b54e34120747fec98",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and re on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-mi.jpg",
+      "sha256": "de78ff4f15f3e35836ac5eb4fd25b29f2af42e1bc6a492dadccf50aff3bd4615",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and mi on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/mi.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-mi-bare.jpg",
+      "sha256": "37693a3fd9cc6eca6fb1afb5a3a89355566c0bc00b3bc8e7568cbe3189b92139",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and mi on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-fa.jpg",
+      "sha256": "c1cfcd16c1dd46214b9a59157fe48806bb22cbcb86333bbc7de84f74222fba7e",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and fa on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/fa.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-fa-bare.jpg",
+      "sha256": "e9f3126d3569d36d6be6f81769305dcbb7aa886b240134025d979c46ee8bf6ac",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and fa on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-sol.jpg",
+      "sha256": "5bc9bf52b0d261a11df098de36d27b50ea448207c8479e7978f16d1557e15cae",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and sol on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/sol.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-sol-bare.jpg",
+      "sha256": "63331ab54b5771762217a12222c88fa638893964d10e08035462e052932a5e18",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and sol on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-la.jpg",
+      "sha256": "3a2a7e5abec391d58587428f6b693960f0ba62ca58f7a3af735f33f51ffcf1e5",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and la on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/la.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-la-bare.jpg",
+      "sha256": "fc5f1f50af3408547dfa59648669b19879cc0e27aa1949e2b4dac2e3b5c26c80",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and la on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-ti.jpg",
+      "sha256": "17472dc3eda95ef86c001b0ee82dc337cd74cea1fdae14777731732c242f6cc9",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and ti on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/ti.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-ti-bare.jpg",
+      "sha256": "acc0fbc10c63f33e86d52d0b3234c5c18c09a34acd716163df587082dc2cc114",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and ti on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-do-high.jpg",
+      "sha256": "185bc903342879f6166f12257b2db71fa5f2c64fd3ab4f2e1a8f6a32942c3937",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and the high do on the stave, the note in its bell's colour (sampled from the owner's bell card, src/teach/cards/do-high.jpg) with its word beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The word is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/staff-do-high-bare.jpg",
+      "sha256": "ccd00af83531db593908e41ebd36e80a46b917790add93fd432162ddb6207d8e",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-16",
+      "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and the high do on the stave, the note black, with no word; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     }
   ]
 }

@@ -24,8 +24,10 @@ async function startMaking(page: Page): Promise<void> {
 test.describe('make your own Pitch board @pitch-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('an old link to the Pitch page goes to the board maker', async ({ page }) => {
-        await page.goto('/#pitch');
+    test('the Pitch tile on the menu, then Create, opens the board maker', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Pitch', exact: true }).click();
+        await page.locator('#view-pitch').getByRole('link', { name: 'Create', exact: true }).click();
         await page.waitForURL('**/resource-creator-pitch/');
         await expect(page.locator('#define-symbols-view')).toBeVisible();
     });

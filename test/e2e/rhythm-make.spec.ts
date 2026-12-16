@@ -41,17 +41,15 @@ async function cellsFilled(page: Page): Promise<number[][]> {
 test.describe('make your own Rhythm board @rhythm-make', () => {
     test.use({ viewport: COMPUTER });
 
-    test('the Rhythm tile on the menu opens the board maker, and an old link to the Rhythm page goes there too', async ({ page }) => {
+    test('the Rhythm tile on the menu, then Create, opens the board maker', async ({ page }) => {
         await page.goto('/');
         await page.getByRole('link', { name: 'Rhythm', exact: true }).click();
+        await page.locator('#view-rhythm').getByRole('link', { name: 'Create', exact: true }).click();
         await page.waitForURL('**/resource-creator-rhythm/');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
         await expect(page.locator('#define-symbols-view')).toBeVisible();
         await expect(tray(page)).toBeVisible();
         await expect(page.locator('#upload-view')).toBeHidden();
-        await page.goto('/#rhythm');
-        await page.waitForURL('**/resource-creator-rhythm/');
-        await expect(page.locator('#define-symbols-view')).toBeVisible();
     });
 
     test('an unknown version has no app, and the old addresses go to the new ones once, keeping the query and the hash', async ({ page }) => {

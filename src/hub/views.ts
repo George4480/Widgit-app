@@ -1,14 +1,15 @@
-// The start menu's pages. The menu and the Notation page are two views of one page: the address's
-// hash says which is shown (#notation; anything else is the menu). Rhythm and Pitch have no page: their tiles open their board makers, so a link to an area is an
-// ordinary link, Back and Forward work, and an area's page can be opened directly. No framework: the
+// The start menu's pages. The menu and the area pages (Rhythm, Notation, Pitch) are views of one page: the address's
+// hash says which is shown (#rhythm, #notation, #pitch; anything else is the menu). An area's page has two cards,
+// Resources and Create, so a link to an area is an ordinary link, Back and Forward work, and an area's page can be
+// opened directly. No framework: the
 // views are sections of index.html, and this only shows one of them, sets the title and moves the focus.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 
-export type View = 'menu' | 'notation';
+export type View = 'menu' | 'rhythm' | 'notation' | 'pitch';
 
-// The areas that have a page of their own (Rhythm and Pitch open the app's board makers; See Song is the app).
-const AREAS: readonly View[] = ['notation'];
+// The areas that have a page of their own (See Song's card opens the app).
+const AREAS: readonly View[] = ['rhythm', 'notation', 'pitch'];
 
 /** The view an address's hash asks for: an area's name (any case), else the menu. */
 export function viewFor(hash: string): View {
@@ -21,7 +22,9 @@ export function viewFor(hash: string): View {
 /** What the tab says for each view. The menu keeps the site's own title (see the page's <head>). */
 export const TITLES: Record<View, string> = {
     menu: 'See Song — symbol karaoke maker',
+    rhythm: 'Rhythm — See Song',
     notation: 'Notation — See Song',
+    pitch: 'Pitch — See Song',
 };
 
 function show(view: View, moveFocus: boolean): void {
@@ -39,9 +42,6 @@ function show(view: View, moveFocus: boolean): void {
 if (typeof document !== 'undefined' && document.getElementById('view-menu')) {
     // The menu is the site's front door, so its visits are counted as the app's are (a no-op away from Vercel).
     injectVercelAnalytics();
-    // An old link to the Rhythm or Pitch page goes to the board maker that replaced it.
-    const old = location.hash.replace(/^#/, '').toLowerCase();
-    if (old === 'rhythm' || old === 'pitch') location.replace(`/resource-creator-${old}/`);
     show(viewFor(location.hash), false);
     window.addEventListener('hashchange', () => show(viewFor(location.hash), true));
 }
