@@ -11,7 +11,7 @@ import { BELL_CARDS } from './pitch-cards';
 
 export interface ResourceSet {
     /** The area it belongs to: the address says `/resource-creator-<id>/`. */
-    readonly id: 'rhythm' | 'syllables' | 'pitch' | 'handsigns';
+    readonly id: 'rhythm' | 'syllables' | 'pitch' | 'handsigns' | 'notation';
     readonly title: string;
     /** What the finished project is called. */
     readonly boardTitle: string;
@@ -21,7 +21,11 @@ export interface ResourceSet {
     readonly cards: readonly Card[];
     /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
     readonly bare?: true;
-    /** Another version of the same area that has other cards, offered as a link: a board never mixes the two, so it is a different screen. */
+    /** What the box that shows the word is called, where `bare` (the stave cards show a pitch, not a word). */
+    readonly bareLabel?: string;
+    /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
+    readonly badge?: 'top-left' | 'top-right';
+    /** Another version of the same area that has other cards, offered as a link (and linking back): a board never mixes the two, so it is a different screen. */
     readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
 }
 
@@ -95,7 +99,41 @@ export const HAND_RESOURCES: ResourceSet = {
     other: { id: 'pitch', name: 'the bells' },
 };
 
-export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES];
+/**
+ * The notes on the stave, from middle C (on a ledger line) up to the C above: drawn by the app (src/notation/stave.ts).
+ * A note on the stave is a fixed pitch, so it is named by its pitch (C, D, E …); its id keeps its name in C major (staff-do is
+ * middle C), as the bells' ids do, so it sounds as its bell does in C.
+ */
+const STAFF_CARDS: readonly Card[] = [
+    { id: 'staff-do', name: 'C', says: 'C on the stave' },
+    { id: 'staff-re', name: 'D', says: 'D on the stave' },
+    { id: 'staff-mi', name: 'E', says: 'E on the stave' },
+    { id: 'staff-fa', name: 'F', says: 'F on the stave' },
+    { id: 'staff-sol', name: 'G', says: 'G on the stave' },
+    { id: 'staff-la', name: 'A', says: 'A on the stave' },
+    { id: 'staff-ti', name: 'B', says: 'B on the stave' },
+    { id: 'staff-do-high', name: 'High C', says: 'high C on the stave' },
+];
+
+/**
+ * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
+ * left of the card and the pitch at the bottom, so the length is said in its top-right corner, above the stave. The
+ * notes are black (in movable do a note on the stave is do only in C, so it has no bell's colour of its own); without
+ * its pitch a card shows the note alone.
+ * No "Switch to" link: the bells already pair with the hand signs, and a pair links both ways.
+ */
+export const NOTATION_RESOURCES: ResourceSet = {
+    id: 'notation',
+    title: 'Stave cards',
+    boardTitle: 'My Notation board',
+    timing: 'held',
+    bare: true,
+    bareLabel: 'Show the pitch',
+    badge: 'top-right',
+    cards: STAFF_CARDS,
+};
+
+export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES];
 
 /** The set for an area's name, or undefined for one that has none (so an address cannot name a tray that is not there). */
 export function resourceSetFor(id: string): ResourceSet | undefined {
@@ -144,4 +182,12 @@ export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; read
     'hand-la': { degree: 6, octave: 0 },
     'hand-ti': { degree: 7, octave: 0 },
     'hand-do-high': { degree: 1, octave: 1 },
+    'staff-do': { degree: 1, octave: 0 },
+    'staff-re': { degree: 2, octave: 0 },
+    'staff-mi': { degree: 3, octave: 0 },
+    'staff-fa': { degree: 4, octave: 0 },
+    'staff-sol': { degree: 5, octave: 0 },
+    'staff-la': { degree: 6, octave: 0 },
+    'staff-ti': { degree: 7, octave: 0 },
+    'staff-do-high': { degree: 1, octave: 1 },
 };

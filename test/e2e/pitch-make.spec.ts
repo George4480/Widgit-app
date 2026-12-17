@@ -21,11 +21,34 @@ async function startMaking(page: Page): Promise<void> {
     await expect(tray(page)).toBeVisible();
 }
 
+/**
+ * The note badge of a held card in the video, read from the tile's picture: the share of white and of dark pixels in the
+ * badge's square (0.2 of the side, 0.115 of the side in from the top and from the left or the right corner).
+ */
+async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'): Promise<{ white: number; dark: number }> {
+    return page.evaluate(async ([src, side]) => {
+        const im = new Image(); im.src = src; await im.decode();
+        const n = 1024, c = document.createElement('canvas'); c.width = c.height = n;
+        const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0, n, n);
+        const w = Math.round(n * 0.2), y0 = Math.round(n * 0.115);
+        const x0 = side === 'left' ? y0 : Math.round(n * (1 - 0.115)) - w;
+        const d = ctx.getImageData(x0, y0, w, w).data;
+        let white = 0, dark = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+            if (l > 235) white++; else if (l < 80) dark++;
+        }
+        return { white: white / (d.length / 4), dark: dark / (d.length / 4) };
+    }, [picture, corner] as const);
+}
+
 test.describe('make your own Pitch board @pitch-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('an old link to the Pitch page goes to the board maker', async ({ page }) => {
-        await page.goto('/#pitch');
+    test('the Pitch tile on the menu, then Create, opens the board maker', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Pitch', exact: true }).click();
+        await page.locator('#view-pitch').getByRole('link', { name: 'Create', exact: true }).click();
         await page.waitForURL('**/resource-creator-pitch/');
         await expect(page.locator('#define-symbols-view')).toBeVisible();
     });
@@ -131,6 +154,17 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(files.vocal).toBe('my-board-full.wav');
         expect(files.backing).toBe('my-board-backing.wav');
         expect(page.url()).toMatch(/\/resource-creator-pitch\/$/);
+    });
+
+    test('in the video a held card shows its note large and dark in a white badge, a fifth of the card wide, top left', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#make-beats').selectOption('2');
+        await card(page, 'Do').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const badge = await noteBadge(page, (await hook(page, 'getTilePictures'))[0][0]!, 'left');
+        expect(badge.white, 'a white badge (it was a dark one with thin white notes)').toBeGreaterThan(0.6);
+        expect(badge.dark, 'a dark note and edge in it').toBeGreaterThan(0.05);
     });
 
     test('Back from the video returns to the board of cards, with the lengths kept, and the video can be made again', async ({ page }) => {

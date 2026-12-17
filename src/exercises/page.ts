@@ -1,0 +1,784 @@
+// The Resources page (resources/index.html): the ready-made activities of Rhythm, Pitch and Notation. The address says
+// which screen is shown (src/exercises/route.ts): an area's activities, an activity's levels, or a level being played,
+// whose score screen follows its eighth round.
+//
+// A round is the app's own idea in small: the cards are shown in step with the sound. The first card appears as its
+// sound is heard, every card lights as it sounds, and a card cannot be answered before it has been heard. A right answer
+// scores more the quicker it comes (a calm bar shows it); a wrong one shows the right cards and, if the teacher wishes,
+// plays the pattern again with them lit. The teacher chooses what helps, each thing on its own (src/exercises/settings.ts).
+//
+// The rules are src/exercises/model.ts, the sounds src/exercises/sound.ts, the pictures src/exercises/pictures.ts.
+
+import { inject as injectVercelAnalytics } from '@vercel/analytics';
+import { PITCH_NAME, type StaveNote } from '../notation/stave';
+import { RESOURCE_SETS } from '../teach/resource-sets';
+import {
+    ACTIVITIES, TAPPING, activityOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
+    type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
+} from './model';
+import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
+import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings } from './settings';
+import { echoTrack, melody, rhythm, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
+import { Player, type Cue } from './player';
+import { pictureOf, picturesReady } from './pictures';
+import { hashOf, routeOf, type Route } from './route';
+
+const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
+/** A pitch card's name (C … High C): pitch cards are drawn, so no set lists them. */
+const pitchOf = (look: Look, id: string) => (look === 'pitches' && Object.hasOwn(PITCH_NAME, id) ? PITCH_NAME[id as StaveNote] : undefined);
+const nameOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.name ?? CARDS.get(id)?.name ?? id;
+const saysOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
+
+const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
+const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', pitches: 'Pitches', beat: 'Beat' };
+/** What one card of a look is called in a question ("Which pitch is it?"). */
+const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', pitches: 'pitch' };
+const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
+
+// What is kept on this device: the teaching settings, each activity's last look, and the best score of each level.
+function read(key: string): string | null {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function write(key: string, value: string): void {
+    try { localStorage.setItem(key, value); } catch { /* private browsing: not kept */ }
+}
+const lookKey = (area: Area, kind: Kind) => `seesong.exercise.look.${area}.${kind}`;
+const bestKey = (r: Required<Route>) => `seesong.exercise.best.${r.area}.${r.kind}.${r.look}.${r.level}`;
+
+const root = document.getElementById('ex') as HTMLElement;
+const player = new Player();
+let settings: Settings = parseSettings(read(SETTINGS_KEY), matchMedia('(prefers-reduced-motion: reduce)').matches);
+let testSeed: number | null = null;
+/** Set by a press that leads into a level (Next level, Play again): its first round starts at once. */
+let startNow = false;
+
+// Everything a screen starts (a sound, its cues, the speed bar, a pause) ends when another screen is drawn.
+let timers: number[] = [];
+let frame = 0;
+function later(ms: number, run: () => void): void {
+    timers.push(window.setTimeout(run, ms));
+}
+function quiet(): void {
+    currentTake = null;
+    player.stop();
+    timers.forEach((t) => window.clearTimeout(t));
+    timers = [];
+    cancelAnimationFrame(frame);
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string | null)[]): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'class') node.className = v;
+        else node.setAttribute(k, v);
+    }
+    node.append(...children.filter((c): c is Node | string => c !== null));
+    return node;
+}
+const options = (words = settings.words) => ({ words, colour: settings.staveColour });
+const picture = (look: Look, id: string, words?: boolean) => el('img', { src: pictureOf(look, id, options(words)), alt: '', draggable: 'false' });
+const mark = (text: string, cls = 'q') => el('span', { class: cls, 'aria-hidden': 'true' }, text);
+
+/** The look an activity was last used in, or its first. */
+function lookFor(area: Area, activity: Activity): Look {
+    const kept = read(lookKey(area, activity.kind)) as Look | null;
+    return kept && activity.looks.includes(kept) ? kept : activity.looks[0];
+}
+/** The look a slot is drawn in: a reading round shows its note on the stave and is answered in the activity's look. */
+const slotLook = (kind: Kind, index: number, look: Look): Look => (kind === 'reading' && index === 0 ? 'stave' : look);
+
+function screen(head: HTMLElement, ...body: (Node | null)[]): void {
+    root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
+    head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+}
+function header(title: string, back: { href: string; label: string }, withSettings: boolean): HTMLElement {
+    const bar = el('header', { class: 'bar' }, el('a', { class: 'back', href: back.href }, back.label), el('h1', { tabindex: '-1' }, title));
+    if (withSettings) {
+        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, 'Teaching settings');
+        open.addEventListener('click', openSettings);
+        bar.append(open);
+    }
+    return bar;
+}
+
+// ---- The screens ----
+
+function render(): void {
+    quiet();
+    play = null;
+    const route = routeOf(location.hash);
+    if (!route.kind) return drawHome(route.area);
+    const activity = activityOf(route.area, route.kind)!;
+    if (!route.look) {
+        history.replaceState(null, '', hashOf({ ...route, look: lookFor(route.area, activity) }));
+        return render();
+    }
+    write(lookKey(route.area, route.kind), route.look);
+    if (!route.level) return drawLevels(route as Required<Omit<Route, 'level'>>);
+    drawPlay(route as Required<Route>);
+}
+
+function drawHome(area: Area): void {
+    document.title = `${AREA_TITLE[area]} resources — See Song`;
+    const list = el('ul', { class: 'kinds' });
+    for (const activity of ACTIVITIES[area]) {
+        const look = lookFor(area, activity);
+        const first = levelsOf(area, activity.kind, look)[0].cards[0];
+        const tapMark = () => el('span', { class: 'tap-mark' });
+        const preview = activity.kind === 'pulse'
+            ? el('span', { class: 'preview beat-preview', 'aria-hidden': 'true' }, ...[0, 1, 2, 3].map(() => el('span', { class: 'dot' })), tapMark())
+            : TAPPING.includes(activity.kind)
+                ? el('span', { class: 'preview', 'aria-hidden': 'true' }, activity.kind === 'echo' ? mark('?') : picture(look, first), tapMark())
+                : el('span', { class: 'preview', 'aria-hidden': 'true' },
+                    picture(slotLook(activity.kind, 0, look), first, activity.kind === 'reading' ? false : undefined),
+                    mark('?'), activity.kind === 'dictation' ? mark('?') : null);
+        list.append(el('li', {}, el('a', { class: 'door', href: hashOf({ area, kind: activity.kind }), 'data-kind': activity.kind },
+            preview, el('span', { class: 'txt' }, el('span', { class: 'word' }, activity.title), el('span', { class: 'desc' }, activity.about)))));
+    }
+    screen(header(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` }, true), list);
+}
+
+function drawLevels(route: Required<Omit<Route, 'level'>>): void {
+    const { area, kind, look } = route;
+    const activity = activityOf(area, kind)!;
+    document.title = `${activity.title} — ${AREA_TITLE[area]} resources — See Song`;
+    let looks: HTMLElement | null = null;
+    if (activity.looks.length > 1) {
+        looks = el('div', { class: 'looks', role: 'radiogroup', 'aria-label': kind === 'reading' ? 'Answer with' : 'Cards' },
+            el('span', { class: 'looks-label', 'aria-hidden': 'true' }, kind === 'reading' ? 'Answer with' : 'Cards'));
+        for (const l of activity.looks) {
+            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === look), 'data-look': l }, LOOK_NAME[l]);
+            b.addEventListener('click', () => { if (l !== look) location.replace(hashOf({ area, kind, look: l })); });
+            looks.append(b);
+        }
+    }
+    const list = el('ol', { class: 'levels' });
+    levelsOf(area, kind, look).forEach((level, i) => {
+        const best = Number(read(bestKey({ area, kind, look, level: i + 1 }))) || 0;
+        list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ area, kind, look, level: i + 1 }), 'data-level': String(i + 1) },
+            el('span', { class: 'word' }, level.name),
+            el('span', { class: 'best' }, best ? `Best: ${best}` : ''),
+            el('span', { class: 'desc' }, level.about),
+            el('span', { class: 'cards', 'aria-hidden': 'true' }, ...level.cards.map((id) => picture(look, id))))));
+    });
+    screen(header(activity.title, { href: hashOf({ area }), label: 'Back' }, true), looks, list);
+}
+
+interface Play {
+    readonly route: Required<Route>;
+    readonly activity: Activity;
+    readonly level: Level;
+    readonly rounds: Round[];
+    index: number;
+    results: RoundResult[];
+    /** This round: the cards chosen so far (the given first card included). */
+    answer: string[];
+    replays: number;
+    /** Whether the round's sound has been started (a press before that starts it). */
+    started: boolean;
+    /** The last card of the round heard so far (-1 before the first): no card can be answered before it is heard. */
+    heard: number;
+    /** When the clock started (the last card heard, or the note shown), or null before. */
+    clockFrom: number | null;
+    answered: boolean;
+}
+let play: Play | null = null;
+
+function drawPlay(route: Required<Route>): void {
+    const activity = activityOf(route.area, route.kind)!;
+    const level = levelsOf(route.area, route.kind, route.look)[route.level - 1];
+    document.title = `${activity.title}, ${level.name} — See Song`;
+    play = {
+        route, activity, level,
+        rounds: roundsOf(level, route.kind, testSeed ?? Math.floor(Math.random() * 2 ** 31)),
+        index: 0, results: [], answer: [], replays: 0, started: false, heard: -1, clockFrom: null, answered: false,
+    };
+    const now = startNow;
+    startNow = false;
+    drawRound(now);
+}
+
+/** A level with long notes is hummed, so their length is heard (a clap cannot be held); any other is clapped. */
+const voiceOf = (level: Level): RhythmVoice => (level.cards.some((c) => beatsOf(c) > 1) ? 'hum' : 'clap');
+
+/** The round's sound, timed: a rhythm (counted in, if the teacher wishes), a tune, or a reading round's one note. */
+function timedOf(p: Play, round: Round): Timed {
+    const beat = beatSeconds(settings.tempo);
+    if (p.route.area === 'rhythm') return rhythm(round.sequence, settings.countIn ? 4 : 0, beat, voiceOf(p.level));
+    if (p.activity.kind === 'reading') return melody([round.sequence[0]], beat);
+    return melody(round.sequence, beat);
+}
+
+function drawRound(startAtOnce: boolean): void {
+    if (TAPPING.includes(play!.activity.kind)) return drawTake(startAtOnce);
+    quiet();
+    const p = play!;
+    const round = p.rounds[p.index];
+    const { kind } = p.activity;
+    const look = p.route.look;
+    const reading = kind === 'reading';
+    p.answer = [round.sequence[0]];
+    p.replays = 0;
+    p.started = false;
+    p.heard = -1;
+    p.clockFrom = null;
+    p.answered = false;
+    const timed = timedOf(p, round);
+    const last = round.sequence.length - 1;
+
+    const slots = el('ol', { class: 'slots', 'aria-label': reading ? 'The note and its card' : 'The pattern' });
+    slots.style.setProperty('--n', String(round.sequence.length));
+    round.sequence.forEach((_, i) => slots.append(el('li', { class: i === 0 ? 'slot given waiting' : 'slot', 'aria-label': i === 0 ? (reading ? 'The note, shown when you press Show me' : 'The first card, shown as it sounds') : 'To find' },
+        i === 0 ? mark(reading ? '?' : '♪', 'q wait') : mark('?'))));
+    const cells = () => [...slots.children] as HTMLElement[];
+    const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map(() => el('li', {}))) : null;
+    const speed = settings.bySpeed ? el('div', { class: 'speed', 'aria-hidden': 'true' }, el('span', { class: 'fill' })) : null;
+    const status = el('p', { class: 'status', role: 'status' }, reading ? 'Press Show me.' : 'Press Play to listen.');
+    const score = el('span', { class: 'score' }, `Score ${p.results.reduce((s, r) => s + r.points, 0)}`);
+    const main = el('button', { type: 'button', class: 'play primary' }, reading ? 'Show me' : 'Play');
+    const undo = el('button', { type: 'button', class: 'undo', hidden: '' }, 'Undo');
+    const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Hear it with the cards');
+    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < roundsFor(kind) ? 'Next' : 'See my score');
+    const choices = el('div', { class: 'choices', role: 'group', 'aria-label': 'Choose a card' });
+    choices.style.setProperty('--c', String(round.choices.length));
+    // What each card is called to a screen reader: what it says, or its name where two would say the same (do and the high do).
+    const said = round.choices.map((id) => saysOf(look, id));
+    const labelOf = (id: string, i: number) => (said.indexOf(said[i]) !== said.lastIndexOf(said[i]) ? nameOf(look, id) : said[i]);
+    for (const [i, id] of round.choices.entries()) {
+        const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': labelOf(id, i) }, picture(look, id));
+        b.addEventListener('click', () => choose(id, b));
+        choices.append(b);
+    }
+
+    const show = (i: number, id: string) => {
+        const cell = cells()[i];
+        cell.classList.remove('waiting');
+        cell.replaceChildren(picture(slotLook(kind, i, look), id, reading && i === 0 ? false : undefined));
+        cell.setAttribute('aria-label', reading && i === 0 ? 'A note on the stave' : nameOf(slotLook(kind, i, look), id));
+    };
+    const light = (i: number | null) => {
+        if (!settings.light) return;
+        cells().forEach((c, k) => c.classList.toggle('lit', k === i));
+    };
+    const lightBeat = (i: number | null) => {
+        if (!beats || !settings.light) return;
+        [...beats.children].forEach((d, k) => d.classList.toggle('lit', k === i));
+    };
+    const startClock = () => {
+        if (p.clockFrom !== null) return;
+        p.clockFrom = performance.now();
+        if (!speed) return;
+        speed.classList.add('on');
+        const fill = speed.firstElementChild as HTMLElement;
+        const step = () => {
+            if (play !== p || p.answered || p.clockFrom === null) return;
+            // What each card found now would score: the score takes the time per card to find (src/exercises/model.ts, scoreOf).
+            fill.style.width = `${pointsFor((performance.now() - p.clockFrom) / Math.max(1, last), true)}%`;
+            if (settings.calm) later(1000, step);
+            else frame = requestAnimationFrame(step);
+        };
+        step();
+    };
+    const prompt = () => {
+        if (p.answered) return;
+        status.textContent = reading ? `Which ${ONE_OF[look] ?? 'card'} is it?` : kind === 'perception' ? 'Which card was the second one?' : 'Build the pattern.';
+    };
+
+    /** Play the round's sound with its cues: the count-in, then each card shown (the first) and lit as it sounds. */
+    const sound = (withCards: boolean) => {
+        const cues: Cue[] = [];
+        timed.countIn.forEach((t, k) => cues.push({ at: t, run: () => lightBeat(k) }));
+        timed.starts.forEach((t, i) => cues.push({ at: t, run: () => {
+            lightBeat(null);
+            if (i === 0 && reading) light(0);
+            if (reading) return;
+            if (i === 0) show(0, round.sequence[0]);
+            if (withCards && i > 0) show(i, round.sequence[i]);
+            light(i);
+            p.heard = Math.max(p.heard, i);
+            if (i === last) { startClock(); prompt(); }
+        } }));
+        cues.push({ at: timed.end, run: () => light(null) });
+        player.play(timed.samples, cues);
+    };
+    /** A pressed button that hides itself hands the focus to the first card to choose, so a keyboard or screen reader keeps its place. */
+    const hide = (button: HTMLButtonElement) => {
+        const had = document.activeElement === button;
+        button.hidden = true;
+        if (had) choices.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    };
+    /**
+     * Reading: a second press of the same kind in the moment after the note appears is the rest of a double click, not a
+     * second press: not a "Hear it" after "Show me", and not an answer after a card press that showed the note. A press of
+     * a card after "Show me" is an answer at once, however quick.
+     */
+    const SETTLE_MS = 400;
+    let mainSettles = 0, cardsSettle = 0;
+    const listen = (byCard = false) => {
+        if (p.answered || performance.now() < mainSettles) return;
+        p.started = true;
+        if (reading) {
+            if (p.heard < 0) {
+                show(0, round.sequence[0]);
+                p.heard = 1;
+                mainSettles = performance.now() + SETTLE_MS;
+                if (byCard) cardsSettle = mainSettles;
+                startClock();
+                prompt();
+                if (!settings.readingSound) { hide(main); return; }
+            } else p.replays++;
+            main.textContent = 'Hear it';
+            if (!settings.hearAgain) hide(main);
+            sound(false);
+            return;
+        }
+        if (p.clockFrom !== null) p.replays++;
+        status.textContent = 'Listen…';
+        main.textContent = 'Hear it again';
+        if (!settings.hearAgain) hide(main);
+        sound(false);
+    };
+    main.addEventListener('click', () => listen());
+
+    const fill = () => {
+        cells().forEach((cell, i) => {
+            if (i === 0) return;
+            const id = p.answer[i];
+            if (id) show(i, id);
+            else { cell.replaceChildren(mark('?')); cell.setAttribute('aria-label', 'To find'); }
+        });
+        if (p.answered || p.answer.length < 2) hide(undo);
+        else undo.hidden = false;
+    };
+    const choose = (id: string, button: HTMLButtonElement) => {
+        if (p.answered || performance.now() < cardsSettle) return;
+        if (!p.started) { listen(true); return; }
+        if (p.answer.length > p.heard) { status.textContent = 'Listen to that card first.'; return; }
+        p.answer.push(id);
+        button.classList.add('picked');
+        later(200, () => button.classList.remove('picked'));
+        fill();
+        if (p.answer.length === round.sequence.length) finish();
+    };
+    undo.addEventListener('click', () => { if (!p.answered && p.answer.length > 1) { p.answer.pop(); fill(); } });
+
+    const finish = () => {
+        const ms = p.clockFrom === null ? 0 : performance.now() - p.clockFrom;
+        const result = scoreOf(p.answer, round.sequence, ms, settings.bySpeed);
+        p.answered = true;
+        p.results.push({ right: result.right, replays: p.replays, points: result.points });
+        if (speed) (speed.firstElementChild as HTMLElement).style.width = `${Math.round((100 * result.points) / mostFor(round))}%`;
+        cells().forEach((cell, i) => {
+            if (i === 0) return;
+            cell.classList.add(result.marks[i] ? 'right' : 'wrong');
+            if (!result.marks[i]) show(i, round.sequence[i]);
+        });
+        const found = result.marks.slice(1).filter(Boolean).length;
+        status.textContent = result.right ? `Yes! +${result.points}`
+            : found > 0 ? `Nearly: +${result.points}. The right cards are shown.`
+            : kind === 'dictation' ? 'Not yet. The right cards are shown.'
+            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}.`;
+        root.dataset.result = result.right ? 'right' : 'wrong';
+        score.textContent = `Score ${p.results.reduce((s, r) => s + r.points, 0)}`;
+        for (const b of choices.querySelectorAll('button')) b.disabled = true;
+        main.hidden = true;
+        undo.hidden = true;
+        again.hidden = false;
+        next.hidden = false;
+        next.focus();
+        if (!result.right && settings.replayAnswer) later(700, () => { status.textContent += ' Listen to how it goes.'; sound(true); });
+    };
+    again.addEventListener('click', () => sound(true));
+    next.addEventListener('click', () => {
+        delete root.dataset.result;
+        p.index++;
+        if (p.index < roundsFor(kind)) drawRound(true);
+        else drawEnd();
+    });
+
+    delete root.dataset.result;
+    screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
+        el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${roundsFor(kind)}`), score),
+        beats, slots, speed,
+        el('div', { class: 'actions' }, main, undo, again, next),
+        status, choices);
+    if (startAtOnce) listen();
+}
+
+/** The knock a tap makes, made once. */
+const TAP = tapSound();
+/** The round being tapped, for the test hook: inject taps (in beats) and end the take at once. */
+let currentTake: { inject(taps: readonly Tap[]): void; injectOnClock(ms: readonly number[]): void; taps(): number; collecting(): boolean } | null = null;
+
+/**
+ * A round of a tapping activity. Keep the beat: tap each beat, the click and the light falling away as the level says.
+ * Tap the rhythm: the cards are shown; the rhythm is heard, each card lit as it sounds, then the pupil taps it over as
+ * many beats again (pressing and holding a long note). Echo it back: the same with the cards hidden until it is tapped.
+ * The taps are matched to the sounds (src/exercises/rhythm-time.ts), allowing for the device's delay from the settings.
+ */
+function drawTake(startAtOnce: boolean): void {
+    quiet();
+    const p = play!;
+    const round = p.rounds[p.index];
+    const { kind } = p.activity;
+    const look = p.route.look;
+    const level = p.level;
+    const beat = beatSeconds(settings.tempo);
+    const rounds = roundsFor(kind);
+    const pattern = kind === 'pulse' ? null : soundsOf(round.sequence);
+    const sounds = pattern ? pattern.sounds : beatSounds(level.beats ?? 8);
+    const tapBeats = pattern ? pattern.beats : level.beats ?? 8;
+    const support = level.support;
+    const clickOn = (b: number) => !support || support.click === 'all' || (support.click === 'start' && b < 4);
+    const lampOn = (b: number) => !support || support.lamp === 'all' || (support.lamp === 'start' && b < 4);
+    // Tap the rhythm and Echo it back both hear the rhythm first, then tap it over as many beats again, the beat running on
+    // through both; Tap the rhythm shows its cards all the while, Echo it back only once it is tapped.
+    const take: Take = kind === 'pulse' ? takeTrack(tapBeats, 4, beat, clickOn) : echoTrack(round.sequence, 4, beat, voiceOf(level));
+    p.answer = [];
+    p.replays = 0;
+    p.started = false;
+    p.heard = -1;
+    p.clockFrom = null;
+    p.answered = false;
+
+    const beats = el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...take.countIn.map(() => el('li', {})));
+    const slots = kind === 'pulse'
+        ? el('ol', { class: 'lamps', 'aria-label': 'The beats to tap' }, ...Array.from({ length: tapBeats }, (_, b) => el('li', { class: 'lamp', 'aria-label': `Beat ${b + 1}` })))
+        : el('ol', { class: 'slots', 'aria-label': kind === 'echo' ? 'The rhythm, shown when you have tapped it' : 'The rhythm to tap' },
+            ...round.sequence.map((id) => el('li', { class: 'slot', 'aria-label': kind === 'echo' ? 'Hidden' : nameOf(look, id) }, kind === 'echo' ? mark('?') : picture(look, id))));
+    slots.style.setProperty('--n', String(kind === 'pulse' ? tapBeats : round.sequence.length));
+    const cells = () => [...slots.children] as HTMLElement[];
+    const status = el('p', { class: 'status', role: 'status', id: 'take-status' },
+        kind === 'pulse' ? 'Press Go, then tap the big button with every beat.' : kind === 'tap' ? 'Press Listen. Hear the rhythm, then tap it.' : 'Press Listen. Then tap it back.');
+    const score = el('span', { class: 'score' }, `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`);
+    const main = el('button', { type: 'button', class: 'play primary' }, kind === 'pulse' ? 'Go' : 'Listen');
+    const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Try again');
+    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < rounds ? 'Next' : 'See my score');
+    const pad = el('button', { type: 'button', class: 'pad', 'aria-describedby': 'take-status' }, el('span', {}, 'Tap'));
+
+    const lightBeat = (i: number | null) => {
+        if (!settings.light) return;
+        [...beats.children].forEach((d, k) => d.classList.toggle('lit', k === i));
+    };
+    const lightCell = (i: number | null) => {
+        if (!settings.light) return;
+        cells().forEach((c, k) => c.classList.toggle('lit', k === i));
+    };
+
+    // Taps, on the page's clock (an event's timeStamp, as performance.now()): down, and up for a held note.
+    let collecting = false;
+    let downs: { down: number; up?: number }[] = [];
+    const press = (t: number) => {
+        pad.classList.add('down');
+        if (!collecting) { if (!p.started && !p.answered) go(); return; }
+        downs.push({ down: t });
+        player.blip(TAP);
+    };
+    const release = (t: number) => {
+        pad.classList.remove('down');
+        const last = downs[downs.length - 1];
+        if (collecting && last && last.up === undefined) last.up = t;
+    };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* not captured: the up still comes */ } press(e.timeStamp); });
+    pad.addEventListener('pointerup', (e) => release(e.timeStamp));
+    pad.addEventListener('pointercancel', (e) => release(e.timeStamp));
+    pad.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(e.timeStamp); } });
+    pad.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); release(e.timeStamp); } });
+
+    const clearMarks = () => {
+        cells().forEach((c) => { c.querySelector('.dots')?.remove(); c.classList.remove('lit', 'on-time', 'early', 'late', 'short', 'missed'); });
+        delete root.dataset.result;
+    };
+    const go = () => {
+        if (p.answered) return;
+        p.started = true;
+        downs = [];
+        collecting = true;
+        clearMarks();
+        main.hidden = true;
+        status.textContent = kind === 'pulse' ? 'Get ready…' : 'Listen…';
+        pad.focus({ preventScroll: true });
+        const cues: Cue[] = [];
+        take.countIn.forEach((t, k) => cues.push({ at: t, run: () => { lightBeat(k); if (kind === 'pulse') status.textContent = `${k + 1}…`; } }));
+        if (kind === 'pulse') {
+            take.beatTimes.forEach((t, b) => cues.push({ at: t, run: () => {
+                lightBeat(null);
+                if (b === 0) status.textContent = 'Tap with the beat';
+                if (b === 4 && support?.click === 'start') status.textContent = 'Keep it going…';
+                if (lampOn(b)) lightCell(b);
+                else lightCell(null);
+            } }));
+        } else {
+            // Heard first, each card lit as it sounds (hidden ones too, in an echo); then the pupil's turn, each card lit on its beat.
+            const lead = take.countIn.length * beat;
+            pattern!.cardStarts.forEach((cb, i) => cues.push({ at: lead + cb * beat, run: () => { lightBeat(null); lightCell(i); } }));
+            cues.push({ at: take.tapFrom, run: () => { lightCell(null); status.textContent = kind === 'echo' ? 'Your turn: tap it back' : 'Your turn: tap it'; } });
+            pattern!.cardStarts.forEach((cb, i) => cues.push({ at: take.tapFrom + cb * beat, run: () => lightCell(i) }));
+        }
+        cues.push({ at: take.end, run: () => lightCell(null) });
+        cues.push({ at: take.end + 0.35 * beat, run: () => finish() });
+        void player.play(take.samples, cues);
+    };
+    main.addEventListener('click', go);
+
+    /** Judge the taps against the sounds and show how each went. */
+    const finish = (injected?: readonly Tap[]) => {
+        if (!collecting) return;
+        collecting = false;
+        const from = player.heardFrom ?? heardAt;
+        player.stop();
+        lightBeat(null);
+        lightCell(null);
+        const toBeats = (t: number) => ((t - from - settings.tapDelay) / 1000 - take.tapFrom) / beat;
+        const taps: Tap[] = injected ? [...injected] : downs.map((d) => ({ at: toBeats(d.down), ...(d.up === undefined ? {} : { up: toBeats(d.up) }) }));
+        const judged = judge(sounds, taps, WINDOW);
+        p.answered = true;
+        p.results.push({ right: judged.right, replays: p.replays, points: judged.points });
+        const dot = (m: Mark) => el('i', { class: `m ${m}` }, m === 'early' ? '‹' : m === 'late' ? '›' : m === 'short' ? '–' : '');
+        const words: Record<Mark, string> = { 'on-time': 'on time', early: 'early', late: 'late', short: 'not held', missed: 'missed' };
+        if (kind === 'pulse') {
+            cells().forEach((c, b) => { c.classList.add(judged.marks[b]); c.setAttribute('aria-label', `Beat ${b + 1}: ${words[judged.marks[b]]}`); });
+        } else {
+            cells().forEach((c, i) => {
+                const marks = sounds.map((sd, k) => (sd.card === i ? judged.marks[k] : null)).filter((m): m is Mark => m !== null);
+                if (kind === 'echo') c.replaceChildren(picture(look, round.sequence[i]));
+                c.append(el('span', { class: 'dots', 'aria-hidden': 'true' }, ...marks.map(dot)));
+                c.setAttribute('aria-label', `${nameOf(look, round.sequence[i])}: ${marks.length ? marks.map((m) => words[m]).join(', ') : 'a silent beat'}`);
+            });
+        }
+        status.textContent = takeSummary(judged);
+        root.dataset.result = judged.right ? 'right' : 'wrong';
+        score.textContent = `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`;
+        again.hidden = false;
+        next.hidden = false;
+        next.focus();
+    };
+    let heardAt = performance.now();
+    again.addEventListener('click', () => {
+        p.results.pop();
+        p.replays++;
+        p.answered = false;
+        p.started = false;
+        again.hidden = true;
+        next.hidden = true;
+        score.textContent = `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`;
+        if (kind === 'echo') cells().forEach((c) => { c.replaceChildren(mark('?')); c.setAttribute('aria-label', 'Hidden'); });
+        go();
+    });
+    next.addEventListener('click', () => {
+        delete root.dataset.result;
+        p.index++;
+        if (p.index < rounds) drawTake(true);
+        else drawEnd();
+    });
+    currentTake = {
+        inject(taps) {
+            if (!collecting) { heardAt = performance.now(); collecting = true; p.started = true; }
+            finish(taps);
+        },
+        // Taps on the page's clock, `ms` after the first beat to tap is heard: judged as real taps are, the device delay taken off.
+        injectOnClock(ms) {
+            if (!collecting) { heardAt = performance.now(); collecting = true; p.started = true; }
+            const from = player.heardFrom ?? heardAt;
+            downs = ms.map((m) => ({ down: from + take.tapFrom * 1000 + m }));
+            finish();
+        },
+        taps: () => downs.length,
+        collecting: () => collecting,
+    };
+
+    delete root.dataset.result;
+    screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
+        el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${rounds}`), score),
+        beats, slots,
+        el('div', { class: 'actions' }, main, again, next),
+        status, pad);
+    if (startAtOnce) go();
+}
+
+function drawEnd(): void {
+    quiet();
+    const p = play!;
+    const { route } = p;
+    const s = summary(p.results, roundsFor(route.kind));
+    const levels = levelsOf(route.area, route.kind, route.look);
+    const best = Number(read(bestKey(route))) || 0;
+    const isBest = s.points > best;
+    if (isBest) write(bestKey(route), String(s.points));
+
+    const strip = el('ol', { class: 'results', 'aria-label': 'Each round' });
+    p.results.forEach((r, i) => {
+        const o = outcomeOf(r);
+        strip.append(el('li', { class: o, 'aria-label': `Round ${i + 1}: ${OUTCOME[o].toLowerCase()}` }, mark(o === 'not-yet' ? '·' : '✓', 'tick')));
+    });
+    const counts = el('dl', { class: 'counts' },
+        ...(['independent', 'prompted', 'not-yet'] as Outcome[]).flatMap((o) => [
+            el('dt', {}, el('span', { class: `key ${o}`, 'aria-hidden': 'true' }), OUTCOME[o]),
+            el('dd', { 'data-outcome': o }, String(o === 'independent' ? s.independent : o === 'prompted' ? s.prompted : s.notYet)),
+        ]));
+    const actions = el('div', { class: 'actions' });
+    if (s.passed && route.level < levels.length) {
+        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${levels[route.level].name}`);
+        nextLevel.addEventListener('click', () => { startNow = true; location.hash = hashOf({ ...route, level: route.level + 1 }); });
+        actions.append(nextLevel);
+    }
+    const againBtn = el('button', { type: 'button', class: s.passed && route.level < levels.length ? 'again' : 'again primary' }, 'Play again');
+    againBtn.addEventListener('click', () => { startNow = true; drawPlay(route); });
+    actions.append(againBtn, el('a', { class: 'button', href: hashOf({ area: route.area, kind: route.kind, look: route.look }) }, 'Choose a level'));
+
+    screen(header(s.passed ? 'Well done!' : 'Your score', { href: hashOf({ area: route.area, kind: route.kind, look: route.look }), label: 'Back' }, false),
+        el('p', { class: 'big', 'data-score': String(s.points) }, String(s.points)),
+        el('p', { class: 'lead' }, `${s.right} of ${s.of} right${isBest ? ' · a new best!' : ''}`),
+        strip, counts,
+        s.passed ? null : el('p', { class: 'note' }, route.level < levels.length ? `${passMark(s.of)} right opens the next level.` : `${passMark(s.of)} right of ${s.of} is a pass.`),
+        actions);
+    actions.querySelector<HTMLElement>('button')?.focus();
+}
+
+// ---- Teaching settings ----
+
+let dialog: HTMLDialogElement | null = null;
+function openSettings(): void {
+    dialog ??= buildSettings();
+    for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
+        if (input.type === 'checkbox') input.checked = settings[input.name as keyof Settings] as boolean;
+        else input.checked = input.value === String(settings[input.name as 'tempo']);
+    }
+    showDelay();
+    dialog.showModal();
+}
+/** The device delay as the settings say it, in words. */
+const delayWords = () => (settings.tapDelay === 0 ? 'Tap delay: not checked' : `Tap delay: ${settings.tapDelay} ms, allowed for`);
+function showDelay(): void {
+    const out = dialog?.querySelector('.delay');
+    if (out) out.textContent = delayWords();
+}
+function buildSettings(): HTMLDialogElement {
+    const check = (name: keyof Settings, label: string) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }), el('span', {}, label));
+    const checkButton = el('button', { type: 'button', class: 'check-timing' }, 'Check the tap timing');
+    // A group of settings: a drawer of its own, so on a phone one is open at a time (as the Result view's style drawers are).
+    const group = (title: string, ...items: HTMLElement[]) => el('details', { class: 'group', open: '' },
+        el('summary', {}, title), el('fieldset', {}, el('legend', { class: 'visually-hidden' }, title), ...items));
+    checkButton.addEventListener('click', openTimingCheck);
+    const tempo = el('div', { class: 'tempo', role: 'radiogroup', 'aria-label': 'Speed' },
+        ...TEMPOS.map((t) => el('label', {}, el('input', { type: 'radio', name: 'tempo', value: String(t) }), el('span', {}, { 60: 'Slow', 80: 'Steady', 100: 'Quick' }[t]))));
+    const form = el('form', { method: 'dialog' },
+        el('h2', { id: 'settings-title' }, 'Teaching settings'),
+        el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
+        group('What is seen',
+            check('light', 'Light each card as it sounds'),
+            check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
+            check('staveColour', 'Colour the stave notes like the bells, with do on C')),
+        group('What is heard',
+            check('hearAgain', 'Offer "Hear it again" before answering'),
+            check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
+            check('readingSound', 'Read the note: play the note as it appears')),
+        group('Time',
+            tempo,
+            check('countIn', 'Count four beats in before a rhythm'),
+            check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
+            check('calm', 'Calm motion: nothing grows or slides'),
+            el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
+            el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton)),
+        el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
+    form.addEventListener('change', (e) => {
+        const input = e.target as HTMLInputElement;
+        const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' ? Number(input.value) : input.value;
+        settings = settingsFrom({ ...settings, [input.name]: value }, settings.calm);
+        write(SETTINGS_KEY, JSON.stringify(settings));
+        applySettings();
+    });
+    const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
+    // On a phone the groups are drawers, one open at a time; on a wider screen all three are open side by side.
+    const narrow = matchMedia('(max-width: 700px)');
+    const groups = [...form.querySelectorAll<HTMLDetailsElement>('details.group')];
+    const fit = () => groups.forEach((g, i) => { g.open = !narrow.matches || i === 0; });
+    fit();
+    narrow.addEventListener('change', fit);
+    for (const g of groups) g.addEventListener('toggle', () => { if (narrow.matches && g.open) groups.forEach((o) => { if (o !== g) o.open = false; }); });
+    // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
+    d.addEventListener('close', () => { if (!play) render(); });
+    document.body.append(d);
+    return d;
+}
+/** The tap-timing check, in a dialog of its own over the settings. */
+let checker: { inject(offsetMs: number): void } | null = null;
+function openTimingCheck(): void {
+    const BEATS = 12, beat = 0.75;
+    const status = el('p', { class: 'status', role: 'status' }, 'Press Start, then tap the big button with each of the twelve clicks.');
+    const pad = el('button', { type: 'button', class: 'pad' }, el('span', {}, 'Tap'));
+    const start = el('button', { type: 'button', class: 'primary' }, 'Start');
+    const done = el('button', { type: 'button' }, 'Done');
+    const d = el('dialog', { class: 'settings check', 'aria-labelledby': 'check-title' },
+        el('h2', { id: 'check-title' }, 'Check the tap timing'),
+        el('p', { class: 'note' }, 'A teacher or a pupil who keeps a steady beat taps along with the clicks. The delay of this device and its speaker is then allowed for in every tapping activity.'),
+        status, pad, el('div', { class: 'actions' }, start, done));
+    let taps: number[] = [];
+    let running = false;
+    const finish = (clicks: number[]) => {
+        running = false;
+        const delay = delayFrom(clicks, taps);
+        if (delay === null) { status.textContent = 'Not enough taps near the clicks to tell. Try again.'; return; }
+        settings = settingsFrom({ ...settings, tapDelay: Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, delay)) }, settings.calm);
+        write(SETTINGS_KEY, JSON.stringify(settings));
+        showDelay();
+        status.textContent = delay >= 0 ? `Taps reach this device ${delay} ms after the click: that is now allowed for.` : `Taps come ${-delay} ms ahead of the click: that is now allowed for.`;
+    };
+    start.addEventListener('click', () => {
+        taps = [];
+        running = true;
+        status.textContent = 'Tap with each click…';
+        pad.focus();
+        const track = takeTrack(BEATS, 0, beat);
+        void player.play(track.samples, [{ at: track.end + 0.3, run: () => finish(track.beatTimes.map((t) => (player.heardFrom ?? 0) + t * 1000)) }]);
+    });
+    const tap = (t: number) => { if (running) { taps.push(t); player.blip(TAP); } };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(e.timeStamp); });
+    pad.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); tap(e.timeStamp); } });
+    done.addEventListener('click', () => d.close());
+    d.addEventListener('close', () => { player.stop(); checker = null; d.remove(); });
+    checker = {
+        inject(offsetMs) {
+            const from = performance.now();
+            const clicks = Array.from({ length: BEATS }, (_, i) => from + i * beat * 1000);
+            taps = clicks.map((c) => c + offsetMs);
+            finish(clicks);
+        },
+    };
+    document.body.append(d);
+    d.showModal();
+}
+
+function applySettings(): void {
+    document.documentElement.toggleAttribute('data-calm', settings.calm);
+}
+
+// Test builds only: fixed rounds, and a look at the round being played (production builds drop this; build.spec checks).
+if (import.meta.env.MODE === 'test') {
+    (window as unknown as { __seesongTest: unknown }).__seesongTest = {
+        exercises: {
+            seed(n: number) { testSeed = n; },
+            round: () => (play ? {
+                ...play.rounds[play.index], index: play.index, heard: play.heard, replays: play.replays, answered: play.answered,
+                clock: play.clockFrom !== null, points: play.results.reduce((s, r) => s + r.points, 0), results: play.results,
+            } : null),
+            settings: () => settings,
+            staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
+            pitchCard: (note: string) => pictureOf('pitches', note, { colour: false, words: true }),
+            ready: () => picturesReady(),
+            /** Tap a take at these times (in beats from the first beat to tap) and judge it at once. */
+            tap: (taps: Tap[]) => { currentTake?.inject(taps); },
+            /** Tap a take on the page's clock, `ms` after its first beat is heard, as a real tap is timed; judge it at once. */
+            tapOnClock: (ms: number[]) => { currentTake?.injectOnClock(ms); },
+            /** The take being tapped: how many taps it has and whether it is listening for them. */
+            take: () => (currentTake ? { taps: currentTake.taps(), collecting: currentTake.collecting() } : null),
+            /** Finish the tap-timing check as if each tap came `offsetMs` after its click. */
+            checkTiming: (offsetMs: number) => { checker?.inject(offsetMs); },
+        },
+    };
+}
+
+applySettings();
+injectVercelAnalytics();
+window.addEventListener('hashchange', render);
+void picturesReady().then(render);

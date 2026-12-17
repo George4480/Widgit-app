@@ -6546,6 +6546,9 @@ function styleGroupsOnShow(): HTMLDetailsElement[] {
     return styleDrawers().filter((drawer) => drawer.open && !drawer.hasAttribute('data-mode-off'));
 }
 
+/** The groups on show when the drop-down was last brought in step (a `toggle` event that comes after is not news). */
+let styleShownAtSync = new Set<string>();
+
 /**
  * Bring the drop-down in step with the drawers: the face, the row marked as chosen, and the list. Called when a group
  * is chosen, when a drawer's `open` flag changes, and when the presentation mode changes what is on offer.
@@ -6556,6 +6559,7 @@ function syncStylePicker() {
     const list = document.getElementById('style-picker-list');
     if (!panel || !face || !list) return;
     const onShow = styleGroupsOnShow();
+    styleShownAtSync = new Set(onShow.map((drawer) => drawer.id));
     // With nothing on show (the shut start, or the group went with a change of mode) the list is all there is to show.
     if (!onShow.length) panel.setAttribute('data-picking', '');
     face.setAttribute('aria-expanded', String(panel.hasAttribute('data-picking')));
@@ -6654,7 +6658,10 @@ function setupStylePicker() {
     panel.addEventListener('toggle', (e) => {
         const drawer = e.target;
         if (!(drawer instanceof HTMLDetailsElement) || !drawer.matches('.drawer')) return;
-        if (drawer.open) panel.removeAttribute('data-picking');
+        // The event comes a moment after the change. A group this drop-down showed itself was brought in step then, and
+        // the list may have been brought back since (Enter pressed again at once): only a group opened some other way
+        // folds the list.
+        if (drawer.open && !styleShownAtSync.has(drawer.id)) panel.removeAttribute('data-picking');
         syncStylePicker();
     }, true);
     syncStylePicker();

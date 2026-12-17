@@ -11,6 +11,10 @@
 # listed in test/compat-refs.json and checks that they open the files this build
 # saves (npm run compat-check, which takes minutes, so it skips the rest). Benchmarks
 # run only when started by hand.
+#
+# The actions are versions that run on Node 24 (checkout, setup-node and
+# upload-artifact v6): GitHub's runners dropped Node 20 for actions in 2026 and
+# warned on every job that still asked for it.
 name: CI
 
 on:
@@ -37,8 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -64,8 +68,8 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -75,7 +79,7 @@ jobs:
       - run: npm run test:e2e -- --grep-invert @slow --shard=${{ matrix.shard }}/3
       - name: Upload the test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report-${{ matrix.shard }}
           path: |
@@ -88,8 +92,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -98,7 +102,7 @@ jobs:
       - run: npm run test:e2e -- --grep @slow
       - name: Upload the test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report-slow
           path: |
@@ -112,8 +116,8 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -132,7 +136,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           # The builds it compares against are commits of main's history.
           fetch-depth: 0
@@ -159,7 +163,7 @@ jobs:
             echo "No file that defines the save format changed: skipping. Run npm run compat-check by hand to check anyway."
           fi
       - if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -172,7 +176,7 @@ jobs:
       - name: Upload what the check saw
         # Also when the run fails, so the report and the files each build saved are kept.
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: compat
           path: bench/results/
@@ -184,15 +188,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run bench
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         # Also when the run fails, so the measures it did make are kept.
         if: ${{ !cancelled() }}
         with:

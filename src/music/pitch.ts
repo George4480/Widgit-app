@@ -9,7 +9,7 @@
 // Movable do: a note is a degree of the major scale (1 do to 7 ti) and an octave (0 the tonic's own
 // octave, 1 above it), so "do re mi" is the same tune whatever the tonic. The tonic is a whole MIDI
 // note number (60 is middle C, which is 261.63 hertz); frequencies are equal temperament from A = 440.
-// Letter names (C to C) follow from the tonic and are worked out here, not drawn yet.
+// Pitch names (C to C) follow from the tonic and are worked out here, not drawn yet.
 //
 // Timing is the rhythm's: a note is one sound at the start of its beats, so a tune is turned into a
 // rhythm (`toRhythm`) and goes through the same `schedule`, and nothing here keeps time of its own.
@@ -64,7 +64,7 @@ const EVENT_KEYS = ['id', 'degree', 'octave', 'beats'];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11] as const;
 /** Syllables of the scale, by degree. */
 export const SOLFEGE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti'] as const;
-const LETTERS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const PITCH_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
 /** Everything wrong with a value that is meant to be a tune, in the order it is found. An empty list means it is one. */
 export function validatePitch(raw: unknown): Problem[] {
@@ -128,10 +128,10 @@ export function frequencyOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<Pit
 /** The syllable ("do", "sol") of a sung event, or null for a rest. */
 export const solfegeOf = (event: Pick<PitchEvent, 'degree'>): string | null => (event.degree === null ? null : SOLFEGE[event.degree - 1]);
 
-/** The letter name ("C", "F#") of a sung event, or null for a rest. */
-export function letterOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<PitchEvent, 'degree' | 'octave'>): string | null {
+/** The pitch name ("C", "F#") of a sung event, or null for a rest. */
+export function pitchNameOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<PitchEvent, 'degree' | 'octave'>): string | null {
     const midi = midiOf(def, event);
-    return midi === null ? null : LETTERS[((midi % 12) + 12) % 12];
+    return midi === null ? null : PITCH_NAMES[((midi % 12) + 12) % 12];
 }
 
 /** What the tune is as a rhythm: each note one sound at the start of its beats, a rest none. It is timed by `schedule` in rhythm.ts. */

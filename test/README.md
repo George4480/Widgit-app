@@ -731,13 +731,86 @@ chunks.
 The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:
 `test/unit/audio.test.ts` (the shared WAV writer; each sound silent before its onset, within -1 to 1, dies away, has no jumps; every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with the path and the reason; a sound lands within a sample of k/n of a beat; one event ends exactly where the next begins), `instruments.test.ts` (the five percussion voices: bounded, deterministic, each its own pitch or noise, none alike), `compile-board.test.ts` (the reading order of the tiles; each card one beat after a four-beat count-in, the time from the tempo; another tempo changes times only; another instrument changes the Full track and not the Backing track; the project opens through the loader with nothing repaired; the same bytes every run; and what is said for no cards, too many, a bad tempo or an unknown instrument), `grid-slots.test.ts` (the grid and the next empty slot), and `open-made.test.ts` (opening a made project through the page's door, and that it names no file input or page global).
 
-`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu (and an old `/#rhythm` link) opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
+`test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu, then Create, opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
 The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds); the sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: an old `/#pitch` link going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
 `test/e2e/phrase-next.spec.ts` (`@phrase-next`) tests the Phrase line look-ahead on a Rhythm board: with another row after it, the band above the row holds the next row's first tile; on the last row, and on a one-row board, it is empty.
+
+## Resources: the ready-made activities
+
+`test/unit/exercises.test.ts` tests the rules without a browser:
+- every card of every level has a picture in its look and a sound, and each level asks more than the one before;
+- **no answer can be had without listening**: every perception level has at least three cards; after every first card,
+  every card of the level is a possible answer, the same one included; the same card again (unison) comes in one or two
+  rounds of each eight, never two running; over a level each card is the answer about as often as any other, never three
+  times running; a dictation's first card never settles any later place, and a card repeats straight after itself, but
+  in under a quarter of the steps;
+- dictations have at least two different cards, at most one rest (never first), and tunes keep within their level's
+  widest step;
+- the score falls with time from 100 to 20 (or is a flat 100 a card), each dictation card scores in its place, and a
+  round is right without help, right after hearing it again, or not yet;
+- the teaching settings read back from anything kept, calm motion following the device until chosen;
+- the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
+
+`test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, middle C on its ledger
+line, the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label
+and the video's note), the lowest note clear of the pitch written under it, the notes named by their pitches (C to C,
+the C above named "High C") in ink, a pitch card's plate told from a stave card's, and the Notation board maker's set
+(named by pitch, never by solfa: in movable do a note on the stave is do only in C).
+
+`test/e2e/resources.spec.ts` (`@resources`) tests the page:
+- the menu's Notation page leading to it and back;
+- the levels in the look last used, a look changed in place, Back and Forward through the screens;
+- a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
+  by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
+- the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a
+  name of its own (the high do too); a hidden button handing the focus to the cards; a double click on "Show me" or on a
+  card showing the note once, counted neither as a second hearing nor as an answer;
+- a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
+- reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
+  a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
+  tune with stave cards (each with its pitch, the notes black unless "Colour the stave notes" is chosen);
+- the teaching settings, each switch on its own (the stave colour off at first), kept through a reload;
+- the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without);
+- every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
+
+The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card or a
+pitch card as drawn) is in test builds only.
+
+`test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
+eight stave cards in order, named C to High C, held for the length chosen and timed from the tempo; the length ("4
+beats", the widest) drawn in the top-right corner with the clef, the stave, the note and the pitch untouched; and "Show
+the pitch" swapping to the notes alone in one undo step.
+
+## Rhythm: the tapping activities
+
+`test/unit/exercises.test.ts` tests the timing without a browser, in `src/exercises/rhythm-time.ts`:
+- each card's sounds and how long each lasts (a long note fills its beats);
+- taps matched to sounds: on time, early, late, short (a long note let go too soon), missed and extra;
+- no tap counted for two sounds; count-in taps not counted;
+- the owner's rule: a tap within a tenth of a beat either side (90% accurate) is on the beat for full points; further
+  off, up to half way to the next sound, it is early or late for half;
+- the device delay worked out from taps along with clicks;
+- the takes' clicks (a level can take the click away) and the echo's call and response;
+- a hummed long note sounding through its beats where a clap does not;
+- every pattern exactly its level's length in beats, with a rest at most every four beats;
+- the tap settings read back within their bounds.
+
+`test/e2e/rhythm-activities.spec.ts` (`@resources`) drives the page with taps injected at known times through the test
+hook, because a test machine cannot keep real taps steady:
+- Keep the beat: the count-in, the beats lighting in time, all on time, early and late marked, extra taps costing, and Try
+  again counting as help;
+- Tap the rhythm: the rhythm heard first with its cards lit and shown, then tapped; a silent beat not tapped; each card
+  marked; hearing it first not counted as help;
+- long notes held, or marked short;
+- Echo it back: the cards hidden until it is tapped back;
+- real pointer and space-bar presses counted once each;
+- the tap-timing check: a delay kept, then real-clock taps that late judged on time;
+- long notes and the rest in the listening activities;
+- every tapping screen, the settings and the check fitting without scrolling at three sizes.
 
 ## Module harness
 

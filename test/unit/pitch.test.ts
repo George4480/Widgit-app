@@ -1,7 +1,7 @@
 // What a tune is (src/music/pitch.ts): validation, frequencies, names, and the timing it borrows from rhythm.ts.
 import { describe, expect, it } from 'vitest';
 import {
-    frequencyOf, frequencyOfMidi, letterOf, midiOf, parsePitch, PITCH_VERSION, PitchError, solfegeOf, toRhythm, validatePitch,
+    frequencyOf, frequencyOfMidi, pitchNameOf, midiOf, parsePitch, PITCH_VERSION, PitchError, solfegeOf, toRhythm, validatePitch,
     type PitchDefinition,
 } from '../../src/music/pitch';
 import { schedule } from '../../src/music/rhythm';
@@ -52,14 +52,14 @@ describe('pitches and names', () => {
         const steps = [1, 2, 3, 4, 5, 6, 7].map((d) => midiOf({ tonic: 60 }, { degree: d, octave: 0 })!);
         expect(steps).toEqual([60, 62, 64, 65, 67, 69, 71]);
     });
-    it('names: the syllables, and the letters from the tonic (movable do)', () => {
+    it('names: the syllables, and the pitch names from the tonic (movable do)', () => {
         expect([1, 2, 3, 4, 5, 6, 7].map((d) => solfegeOf({ degree: d }))).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti']);
-        expect([1, 2, 3, 4, 5, 6, 7].map((d) => letterOf({ tonic: 60 }, { degree: d, octave: 0 }))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B']);
-        expect([1, 2, 3, 4, 5, 6, 7].map((d) => letterOf({ tonic: 62 }, { degree: d, octave: 0 }))).toEqual(['D', 'E', 'F#', 'G', 'A', 'B', 'C#']);
+        expect([1, 2, 3, 4, 5, 6, 7].map((d) => pitchNameOf({ tonic: 60 }, { degree: d, octave: 0 }))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B']);
+        expect([1, 2, 3, 4, 5, 6, 7].map((d) => pitchNameOf({ tonic: 62 }, { degree: d, octave: 0 }))).toEqual(['D', 'E', 'F#', 'G', 'A', 'B', 'C#']);
         expect(solfegeOf({ degree: null })).toBeNull();
-        expect(letterOf({ tonic: 60 }, { degree: null, octave: 0 })).toBeNull();
+        expect(pitchNameOf({ tonic: 60 }, { degree: null, octave: 0 })).toBeNull();
     });
-    it('another tonic changes the pitches and the letters, and not the degrees, beats or ids', () => {
+    it('another tonic changes the pitches and their names, and not the degrees, beats or ids', () => {
         const a = staircase(60), b = staircase(62);
         expect(b.events).toEqual(a.events);
         expect(frequencyOf(b, b.events[0])! / frequencyOf(a, a.events[0])!).toBeCloseTo(2 ** (2 / 12), 12);

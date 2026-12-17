@@ -1,0 +1,205 @@
+/* The Resources page (resources/index.html): big cards, few words, one thing to do at a time, and every screen in view
+   without scrolling on a computer, a tablet or a phone. Colours, radii and shadows are the tokens in src/ui/tokens.css,
+   as the menu's are. html[data-calm] is the teaching setting "Calm motion": nothing grows or slides. */
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 14px 20px; font-family: var(--font-ui); background: var(--bg); color: var(--text); }
+main { width: min(1120px, 100%); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 14px); }
+
+/* The bar: the way back, the title, and (on the activities and levels) the teaching settings. */
+.bar { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.bar h1 { grid-column: 2; margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.9rem); text-align: center; text-wrap: balance; }
+.bar h1:focus { outline: none; }
+.back { grid-column: 1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+    color: var(--primary-text); font-weight: 700; border-radius: var(--radius-sm); }
+.open-settings { grid-column: 3; grid-row: 1; justify-self: end; }
+a:focus-visible, button:focus-visible, input:focus-visible + span { outline: 4px solid var(--primary); outline-offset: 3px; }
+
+button, .button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+.open-settings, .actions button, .actions .button {
+    min-height: 48px; padding: 0 20px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
+    border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+}
+.open-settings { min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
+.actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
+.actions button.primary:hover { background: var(--btn-primary-hover); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.actions button[hidden] { display: none; }
+
+.lead { font-size: clamp(1.05rem, 2vw, 1.3rem); margin: 0; text-align: center; }
+.note { color: var(--text-muted); margin: 0; text-align: center; }
+.q { display: grid; place-items: center; width: 100%; height: 100%; font-size: clamp(1.6rem, 5vh, 3.4rem); font-weight: 700; color: var(--text-muted); }
+img { display: block; }
+
+/* An area's activities. */
+/* Up to three across (Rhythm's five make three and two), a row each on a phone. */
+.kinds { list-style: none; margin: 8px 0 0; padding: 0; width: 100%; max-width: 820px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: clamp(14px, 2.5vw, 28px); }
+.door { height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; color: inherit; text-decoration: none; border-radius: var(--radius-lg); }
+.door .txt { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.preview { width: 100%; aspect-ratio: 16 / 9; padding: 6% 10%; background: var(--tile); border: 3px solid var(--tile-edge); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; gap: 6%; }
+.preview img, .preview .q { width: 40%; aspect-ratio: 1; height: auto; border-radius: var(--radius-sm); background: #fff; }
+.preview .q { background: transparent; border: 3px dashed var(--tile-edge); }
+.door:hover .preview { background: var(--tile-hover); box-shadow: var(--shadow-lg); }
+.word { font-weight: 700; font-size: clamp(1.2rem, 2.2vw, 1.6rem); }
+.desc { color: var(--text-muted); font-size: 1rem; line-height: 1.35; max-width: 24em; }
+
+/* An activity's looks and levels. */
+.looks { display: inline-flex; align-items: center; gap: 6px; padding: 6px; background: var(--surface); border-radius: var(--radius); }
+.looks-label { padding: 0 8px; color: var(--text-muted); font-weight: 700; }
+.looks button { min-height: 44px; padding: 0 18px; border: 2px solid transparent; border-radius: var(--radius-sm); background: transparent; font-weight: 700; }
+.looks button[aria-checked="true"] { background: var(--btn-primary); color: var(--on-primary); }
+.levels { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; max-width: 980px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.8vh, 16px); }
+.level { height: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "word best" "desc desc" "cards cards"; gap: 2px 12px; align-content: start;
+    padding: 12px 16px; color: inherit; text-decoration: none; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); }
+.level:hover { background: var(--surface-2); }
+.level .word { grid-area: word; font-size: 1.25rem; }
+.level .desc { grid-area: desc; max-width: none; }
+.level .best { grid-area: best; color: var(--success); font-weight: 700; }
+.level .cards { grid-area: cards; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.level .cards img { width: clamp(36px, 5.5vh, 50px); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
+
+/* A round. --n is the number of cards in the pattern, --c the number to choose from. */
+.progress { margin: 0; display: flex; gap: 18px; font-weight: 700; color: var(--text-muted); }
+.score { color: var(--text); }
+.beats { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; height: 16px; }
+.beats li { width: 16px; height: 16px; border-radius: 50%; background: var(--surface-3); transition: background-color 0.08s; }
+.beats li.lit { background: var(--warn); }
+.slots { --n: 2; list-style: none; margin: 0; padding: 0; width: 100%; display: flex; justify-content: center; gap: clamp(6px, 1.5vw, 14px); }
+.slot { width: min(200px, 26vh, calc((100vw - 48px - (var(--n) - 1) * 14px) / var(--n))); aspect-ratio: 1; display: grid; place-items: center;
+    border-radius: var(--radius); background: var(--surface); border: 3px solid var(--border); padding: 5px; transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
+.slot img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-sm); background: #fff; }
+.slot.given { border-color: var(--primary); }
+.slot.waiting .q { font-size: clamp(1.4rem, 4vh, 2.6rem); }
+.slot.lit { border-color: var(--warn); box-shadow: 0 0 0 6px rgba(244, 220, 60, 0.45); transform: scale(1.06); }
+.slot.right { border-color: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
+.slot.wrong { border-color: var(--warn); box-shadow: 0 0 0 4px var(--warn-edge); }
+/* Shown once the clock starts (the last card heard, or the note shown): until then there is nothing to be quick about. */
+.speed { width: min(420px, 80%); height: 12px; border-radius: 6px; background: var(--surface-3); overflow: hidden; visibility: hidden; }
+.speed.on { visibility: visible; }
+.speed .fill { display: block; width: 100%; height: 100%; background: var(--success); border-radius: 6px; }
+.status { margin: 0; min-height: 1.5em; font-size: 1.15rem; font-weight: 700; text-align: center; }
+main[data-result="right"] .status { color: var(--success); }
+
+.choices { --c: 4; width: 100%; display: grid; grid-template-columns: repeat(var(--c), min(140px, 19vh, calc((100vw - 48px - (var(--c) - 1) * 12px) / var(--c)))); justify-content: center; gap: 12px; }
+.choice { padding: 6px; background: var(--tile); border: 3px solid var(--tile-edge); border-radius: var(--radius); box-shadow: var(--shadow-sm); transition: transform 0.1s; }
+.choice img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-sm); background: #fff; }
+.choice:hover:not(:disabled) { background: var(--tile-hover); }
+.choice.picked { transform: scale(0.94); }
+.choice:disabled { opacity: 0.55; }
+
+/* Tapping: the pad, the beats to keep, and how each sound went. */
+.pad { width: min(180px, 22vh); aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--primary-edge); background: var(--btn-primary); color: var(--on-primary);
+    font-size: clamp(1.3rem, 3vh, 1.8rem); font-weight: 700; box-shadow: var(--shadow); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    transition: transform 0.06s, background-color 0.06s; }
+.pad.down { background: var(--btn-primary-hover); transform: scale(0.95); box-shadow: var(--shadow-sm); }
+.lamps { --n: 8; list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: clamp(6px, 1.4vw, 14px); width: 100%; }
+.lamp { width: min(64px, 9vh, calc((100vw - 48px - (var(--n) - 1) * 10px) / var(--n))); aspect-ratio: 1; border-radius: 50%; background: var(--surface-3);
+    border: 3px solid var(--border); transition: background-color 0.06s, transform 0.06s; }
+.lamp.lit { background: var(--warn); border-color: var(--warn-edge); transform: scale(1.08); }
+.lamp.on-time { background: var(--success); border-color: var(--success-edge); }
+/* Off the beat by more than a tenth of a beat: amber, with an arrow saying which way, so it is not told by colour alone. */
+.lamp.early, .lamp.late { background: var(--amber); border-color: var(--amber-edge); display: grid; place-items: center;
+    color: var(--on-primary); font-weight: 700; font-size: clamp(1rem, 3.6vh, 1.6rem); line-height: 1; }
+.lamp.early::after { content: '‹'; }
+.lamp.late::after { content: '›'; }
+.lamp.missed { background: transparent; border-style: dashed; }
+.slot { position: relative; }
+.dots { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; justify-content: center; gap: 4px; }
+.m { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 0.8rem; line-height: 1; color: var(--on-primary); }
+.m.on-time { background: var(--success); }
+.m.early, .m.late, .m.short { background: var(--amber); }
+.m.missed { background: transparent; border: 2px solid var(--text-muted); }
+.slots:has(.dots) { margin-bottom: 18px; }
+.preview .dot { width: 14%; aspect-ratio: 1; border-radius: 50%; background: var(--surface); }
+.preview .dot:first-child { background: var(--warn); }
+.preview .tap-mark { width: 30%; aspect-ratio: 1; border-radius: 50%; background: var(--btn-primary); border: 3px solid var(--primary-edge); }
+
+/* The score. */
+.big { margin: 0; font-size: clamp(3.2rem, 11vh, 6.5rem); font-weight: 700; line-height: 1; color: var(--primary); }
+.results { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.results li { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.3rem; }
+.independent { background: var(--success); color: var(--on-success); }
+.prompted { background: transparent; border: 4px solid var(--success); color: var(--success); }
+.not-yet { background: var(--surface-3); color: var(--text-muted); }
+.counts { margin: 0; display: grid; grid-template-columns: auto auto; gap: 6px 18px; align-items: center; }
+.counts dt { display: flex; align-items: center; gap: 10px; }
+.counts dd { margin: 0; font-weight: 700; font-size: 1.2rem; }
+.key { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
+
+/* The teaching settings: what is seen, what is heard and time, side by side where there is room. Done stays in view. */
+.settings { width: min(960px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 2px solid var(--border-strong); border-radius: var(--radius-lg);
+    background: var(--surface); color: var(--text); }
+.settings form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; padding: 16px 20px 0; }
+.settings::backdrop { background: rgba(10, 8, 40, 0.6); }
+.settings h2, .settings .note, .settings .actions { grid-column: 1 / -1; }
+.settings h2 { margin: 0; font-size: 1.35rem; }
+.settings .note { text-align: left; }
+.settings .group { border: 2px solid var(--border); border-radius: var(--radius-sm); }
+.settings .group summary { min-height: 40px; display: flex; align-items: center; padding: 0 12px; font-weight: 700; cursor: pointer; }
+.settings fieldset { margin: 0; padding: 0 12px 8px; border: 0; display: flex; flex-direction: column; gap: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On a wider screen the three groups are open side by side: their own drawer handle is not needed. */
+@media (min-width: 701px) { .settings .group summary { pointer-events: none; list-style: none; } .settings .group summary::-webkit-details-marker { display: none; } }
+.settings label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; line-height: 1.25; }
+.settings input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--btn-primary); }
+.tempo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.group-label { font-weight: 700; }
+.tap-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.tap-check .delay { color: var(--text-muted); }
+.check-timing { min-height: 40px; padding: 0 14px; font-weight: 700; border-radius: var(--radius-sm); background: var(--surface-2); border: 2px solid var(--border-strong); }
+.settings.check { width: min(520px, calc(100vw - 24px)); padding: 16px 20px; }
+.settings.check[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.settings.check .actions { position: static; margin: 0; padding: 0; background: none; }
+.settings .actions { position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -20px; padding: 10px 20px 14px; background: var(--surface); }
+
+@media (max-width: 700px) {
+    body { padding: 10px 12px; }
+    .bar { grid-template-columns: auto 1fr auto; }
+    .bar h1 { grid-column: 1 / -1; grid-row: 2; }
+    .open-settings { grid-row: 1; }
+    .kinds { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .door { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; text-align: left; gap: 4px 12px; }
+    .preview { width: 112px; padding: 8px; border-width: 2px; }
+    .door .txt { align-items: flex-start; }
+    .door .word { margin: 0; font-size: 1.15rem; }
+    .door .desc { font-size: 0.95rem; }
+    .levels { grid-template-columns: minmax(0, 1fr); }
+    .level { padding: 8px 12px; }
+    .level .cards { flex-wrap: nowrap; gap: 4px; }
+    .level .cards img { width: 30px; }
+    /* At most four cards to a row: a longer pattern takes two rows. */
+    .slots { flex-wrap: wrap; row-gap: 22px; }
+    .slot { padding: 3px; border-width: 2px; width: min(130px, 16vh, calc((100vw - 28px - (min(var(--n), 4) - 1) * 8px) / min(var(--n), 4))); }
+    .pad { width: min(140px, 18vh); }
+    /* Up to four across, so eight cards take two rows and stay in view. */
+    .choices { grid-template-columns: repeat(min(var(--c), 4), calc((100vw - 24px - 3 * 8px) / 4)); gap: 8px; }
+    .choice { padding: 4px; border-width: 2px; }
+    .settings form { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 0; }
+    .settings .actions { margin: 0 -14px; padding: 10px 14px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slot, .choice, .beats li, .pad, .lamp { transition: none; }
+    .slot.lit, .choice.picked, .pad.down, .lamp.lit { transform: none; }
+}
+html[data-calm] .slot, html[data-calm] .choice, html[data-calm] .beats li, html[data-calm] .pad, html[data-calm] .lamp { transition: none; }
+html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.down, html[data-calm] .lamp.lit { transform: none; }
+
+@media (prefers-contrast: more) {
+    body { background: #000; color: #fff; }
+    .desc, .note, .progress, .looks-label { color: #fff; }
+    .preview, .choice, .slot, .level, .settings { background: #121212; border-color: #fff; box-shadow: none; }
+    .slot.lit { border-color: #ffff00; box-shadow: 0 0 0 6px #ffff00; }
+    .back { color: #ffff00; }
+    a:focus-visible, button:focus-visible, input:focus-visible + span { outline-color: #ffff00; }
+}
+
+@media (forced-colors: active) {
+    .preview, .choice, .slot, .level { border: 3px solid CanvasText; }
+    .slot.lit, .looks button[aria-checked="true"] { border-color: Highlight; }
+    .speed .fill, .beats li.lit, .independent { background: Highlight; }
+    .lamp.on-time { background: CanvasText; }
+    .lamp.early, .lamp.late { background: Canvas; border-color: CanvasText; color: CanvasText; }
+}

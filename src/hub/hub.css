@@ -27,8 +27,8 @@ main { display: none; width: 100%; flex-direction: column; align-items: center; 
 .view[hidden] { display: none; }
 /* A link straight to an area shows that area from the first paint: index.html marks <html> with data-view
    before anything is drawn, and views.ts keeps data-view in step from then on. */
-html[data-view="notation"] #view-menu { display: none; }
-html[data-view="notation"] #view-notation { display: flex; }
+html[data-view="rhythm"] #view-menu, html[data-view="notation"] #view-menu, html[data-view="pitch"] #view-menu { display: none; }
+html[data-view="rhythm"] #view-rhythm, html[data-view="notation"] #view-notation, html[data-view="pitch"] #view-pitch { display: flex; }
 
 h1 {
     font-size: clamp(1.5rem, 3.2vw, 2.25rem);
@@ -92,7 +92,9 @@ h1:focus { outline: none; }
     overflow-wrap: anywhere;
 }
 
-/* An area's page, until its first sets are made. */
+/* An area's page: its two cards, Resources and Create. */
+.menu.two { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(560px, 100%); margin: 16px 0 24px; }
+.tile .pic { width: 70%; height: 70%; color: var(--text); }
 .lead { font-size: clamp(1.1rem, 2vw, 1.35rem); margin: 0 0 8px; text-align: center; max-width: 30em; }
 .note { color: var(--text-muted); margin: 0 0 24px; text-align: center; }
 

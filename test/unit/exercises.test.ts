@@ -1,0 +1,447 @@
+import { describe, expect, it } from 'vitest';
+import {
+    ACTIVITIES, REST, ROUNDS, TAP_ROUNDS, balanced, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
+    type Area, type Kind, type Level, type Look,
+} from '../../src/exercises/model';
+import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } from '../../src/exercises/settings';
+import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
+import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
+import { seededRandom } from '../../src/audio/synth';
+import { STAVE_NOTES } from '../../src/notation/stave';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from '../../src/teach/resource-sets';
+import { CARD_FILES } from '../../src/workspace/card-art';
+
+/** Every activity, look and level, with a label for messages. */
+const ALL: { area: Area; kind: Kind; look: Look; level: Level; index: number; label: string }[] = (Object.keys(ACTIVITIES) as Area[]).flatMap((area) =>
+    ACTIVITIES[area].flatMap((a) => a.looks.flatMap((look) => levelsOf(area, a.kind, look).map((level, index) => ({ area, kind: a.kind, look, level, index, label: `${area} ${a.kind} ${look} ${level.name}` })))));
+const SEEDS = Array.from({ length: 60 }, (_, i) => i * 7919 + 1);
+
+describe('the activities and their levels', () => {
+    it('each area offers its activities, each with levels in every look it offers', () => {
+        expect(ACTIVITIES.rhythm.map((a) => a.kind)).toEqual(['pulse', 'tap', 'echo', 'perception', 'dictation']);
+        expect(ACTIVITIES.pitch.map((a) => a.kind)).toEqual(['perception', 'dictation']);
+        expect(ACTIVITIES.notation.map((a) => a.kind)).toEqual(['reading', 'perception', 'dictation']);
+        for (const area of Object.keys(ACTIVITIES) as Area[])
+            for (const a of ACTIVITIES[area])
+                for (const look of a.looks) expect(levelsOf(area, a.kind, look).length, `${area} ${a.kind} ${look}`).toBeGreaterThanOrEqual(3);
+        expect(levelsOf('rhythm', 'reading', 'characters')).toEqual([]);
+        expect(levelsOf('pitch', 'perception', 'stave')).toEqual([]);
+    });
+
+    it('every card in every level has a picture in its look and a sound; the long notes are syllables, the rest a character', () => {
+        for (const { look, level, label, kind } of ALL)
+            for (const id of level.cards) {
+                // A pitch card is drawn as it is needed (src/notation/stave.ts), never a file: its note must be one it can draw.
+                const drawn = look === 'pitches';
+                if (drawn) expect(STAVE_NOTES as readonly string[], `${label}: ${id}`).toContain(id);
+                else expect(CARD_FILES[pictureId(look, id)], `${label}: ${pictureId(look, id)}`).toBeTruthy();
+                if (kind === 'reading') expect(CARD_FILES[pictureId('stave', id)], `${label}: the stave card of ${id}`).toBeTruthy();
+                if (look === 'characters' || look === 'syllables') {
+                    expect(CARD_BEATS[id], id).toBeTruthy();
+                    if ((CARD_LENGTH[id] ?? 1) > 1) expect(look, `${label}: ${id}`).toBe('syllables');
+                    if (id === REST) expect(look, `${label}: ${id}`).toBe('characters');
+                } else expect(CARD_NOTES[drawn ? id : pictureId(look, id)], id).toBeTruthy();
+            }
+        // Keep the beat has no cards: each level is the beat, with less support.
+        for (const level of levelsOf('rhythm', 'pulse', 'beat')) {
+            expect(level.cards).toEqual([]);
+            expect(level.beats).toBe(8);
+        }
+    });
+
+    it('Keep the beat takes the supports away level by level: the click, then the light, then both after four beats', () => {
+        expect(levelsOf('rhythm', 'pulse', 'beat').map((l) => l.support)).toEqual([
+            { click: 'all', lamp: 'all' }, { click: 'none', lamp: 'all' }, { click: 'all', lamp: 'none' }, { click: 'start', lamp: 'start' },
+        ]);
+        expect(levelsOf('rhythm', 'pulse', 'characters')).toEqual([]);
+    });
+
+    it('a level asks for at least as much as the one before it, and more', () => {
+        for (const area of Object.keys(ACTIVITIES) as Area[])
+            for (const a of ACTIVITIES[area])
+                for (const look of a.looks) {
+                    const levels = levelsOf(area, a.kind, look);
+                    if (a.kind === 'pulse') continue;                 // its levels take supports away instead (tested above)
+                    const size = (l: Level) => l.beats ?? l.length;
+                    for (let i = 1; i < levels.length; i++) {
+                        expect(levels[i].cards.length).toBeGreaterThanOrEqual(levels[i - 1].cards.length);
+                        expect(size(levels[i])).toBeGreaterThanOrEqual(size(levels[i - 1]));
+                        expect(levels[i].cards.length + size(levels[i]), `${area} ${a.kind} ${look} ${levels[i].name}`).toBeGreaterThan(levels[i - 1].cards.length + size(levels[i - 1]));
+                    }
+                }
+    });
+
+    it('Pitch and Notation share the notes\' steps, Notation naming them by pitch; a picture is found by look', () => {
+        expect(levelsOf('pitch', 'perception', 'bells')).toBe(levelsOf('pitch', 'perception', 'hands'));
+        const steps = (levels: readonly Level[]) => levels.map((l) => ({ ...l, about: '' }));
+        for (const kind of ['perception', 'dictation'] as const) expect(steps(levelsOf('notation', kind, 'stave')), kind).toEqual(steps(levelsOf('pitch', kind, 'bells')));
+        // Notation never names a note by its solfa: a note on the stave is a fixed pitch, and do moves with the key.
+        expect(ACTIVITIES.notation.find((a) => a.kind === 'reading')).toMatchObject({ looks: ['pitches'], about: 'A note on the stave: which pitch is it?' });
+        for (const a of ACTIVITIES.notation) {
+            expect(a.about, a.kind).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|bell|bells|letter|letters)\b/i);
+            for (const look of a.looks) for (const level of levelsOf('notation', a.kind, look)) expect(level.about, `${a.kind} ${level.name}`).not.toMatch(/\b(do|re|mi|fa|sol|la|ti|letter|letters)\b/i);
+        }
+        expect(levelsOf('notation', 'reading', 'pitches')[0].about).toBe('C (below the stave), G (the second line) or high C (the third space)');
+        expect(levelsOf('notation', 'reading', 'bells')).toEqual([]);
+        expect(pictureId('hands', 'do-high')).toBe('hand-do-high');
+        expect(pictureId('stave', 'sol')).toBe('staff-sol');
+        expect(pictureId('pitches', 'sol')).toBe('pitch-sol');
+        expect(pictureId('bells', 'sol')).toBe('sol');
+        expect(pictureId('syllables', 'ta-di')).toBe('ta-di');
+    });
+});
+
+describe('rounds: every answer needs listening (or reading)', () => {
+    it('perception: two cards from the level; whatever card is shown, any card could be next, the same one included', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'perception')) {
+            expect(level.cards.length, `${label}: at least three cards, so the first never tells the answer`).toBeGreaterThanOrEqual(3);
+            const answersAfter = new Map<string, Set<string>>();
+            for (const seed of SEEDS)
+                for (const r of roundsOf(level, kind, seed)) {
+                    expect(r.sequence, label).toHaveLength(2);
+                    for (const id of r.sequence) expect(level.cards).toContain(id);
+                    expect(r.choices).toEqual(level.cards);
+                    expect(r.sequence[0], `${label}: a pattern never starts on a rest`).not.toBe(REST);
+                    if (!answersAfter.has(r.sequence[0])) answersAfter.set(r.sequence[0], new Set());
+                    answersAfter.get(r.sequence[0])!.add(r.sequence[1]);
+                }
+            for (const [first, answers] of answersAfter) expect([...answers].sort(), `${label}: after ${first}`).toEqual([...level.cards].sort());
+        }
+    });
+
+    it('perception: the same card again (unison) in one or two rounds of each eight, never two running', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'perception'))
+            for (const seed of SEEDS) {
+                const same = roundsOf(level, kind, seed).map((r) => r.sequence[0] === r.sequence[1]);
+                const n = same.filter(Boolean).length;
+                expect(n, `${label} seed ${seed}: ${same}`).toBeGreaterThanOrEqual(1);
+                expect(n, `${label} seed ${seed}: ${same}`).toBeLessThanOrEqual(2);
+                for (let i = 1; i < same.length; i++) expect(same[i] && same[i - 1], `${label} seed ${seed}: ${same}`).toBe(false);
+            }
+    });
+
+    it('perception: over a level every card is the answer about as often as any other, never three times running', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'perception' || x.kind === 'reading')) {
+            for (const seed of SEEDS) {
+                const answers = roundsOf(level, kind, seed).map((r) => r.sequence[1]);
+                const counts = level.cards.map((c) => answers.filter((a) => a === c).length);
+                expect(Math.max(...counts) - Math.min(...counts), `${label} seed ${seed}: ${answers}`).toBeLessThanOrEqual(1);
+                for (let i = 2; i < answers.length; i++) expect(answers[i] === answers[i - 1] && answers[i] === answers[i - 2], `${label} seed ${seed}: ${answers}`).toBe(false);
+            }
+        }
+    });
+
+    it('patterns (dictation, tap, echo): the level\'s length in notes or beats; at least two different cards; a rest at most every four beats, never first; singable steps', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'dictation' || x.kind === 'tap' || x.kind === 'echo'))
+            for (const seed of SEEDS)
+                for (const r of roundsOf(level, kind, seed)) {
+                    if (level.beats === undefined) expect(r.sequence, label).toHaveLength(level.length);
+                    else expect(soundsOf(r.sequence).beats, `${label}: ${r.sequence}`).toBe(level.beats);
+                    expect(new Set(r.sequence).size, `${label}: ${r.sequence}`).toBeGreaterThanOrEqual(2);
+                    expect(r.sequence.filter((c) => c === REST).length, label).toBeLessThanOrEqual(Math.max(1, Math.floor((level.beats ?? level.length) / 4)));
+                    expect(r.sequence[0], label).not.toBe(REST);
+                    if (level.leap !== undefined)
+                        for (let i = 1; i < r.sequence.length; i++) {
+                            const step = (id: string) => CARD_NOTES[id].octave * 7 + CARD_NOTES[id].degree;
+                            expect(Math.abs(step(r.sequence[i]) - step(r.sequence[i - 1])), `${label}: ${r.sequence}`).toBeLessThanOrEqual(level.leap);
+                        }
+                }
+    });
+
+    it('dictation: the first card shown never settles the rest; every place can be more than one card; a card may repeat, less often than it moves', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'dictation' && x.level.beats === undefined)) {
+            const after = new Map<string, Set<string>[]>();
+            let repeats = 0, steps = 0;
+            for (const seed of SEEDS)
+                for (const r of roundsOf(level, kind, seed)) {
+                    const places = after.get(r.sequence[0]) ?? Array.from({ length: level.length }, () => new Set<string>());
+                    r.sequence.forEach((id, i) => places[i].add(id));
+                    after.set(r.sequence[0], places);
+                    for (let i = 1; i < r.sequence.length; i++) { steps++; if (r.sequence[i] === r.sequence[i - 1]) repeats++; }
+                }
+            for (const [first, places] of after) for (let i = 1; i < level.length; i++) expect(places[i].size, `${label}: after ${first}, place ${i + 1}`).toBeGreaterThanOrEqual(2);
+            expect(repeats, `${label}: a card repeated straight after itself`).toBeGreaterThan(0);
+            expect(repeats / steps, `${label}: repeats are the exception`).toBeLessThan(0.25);
+        }
+    });
+
+    it('reading: one note a round, shown on the stave and answered with the same note', () => {
+        for (const { kind, level, label } of ALL.filter((x) => x.kind === 'reading'))
+            for (const r of roundsOf(level, kind, 3)) {
+                expect(r.sequence, label).toHaveLength(2);
+                expect(r.sequence[0]).toBe(r.sequence[1]);
+            }
+    });
+
+    it('the same seed gives the same rounds, another seed others', () => {
+        const level = levelsOf('rhythm', 'dictation', 'characters')[2];
+        expect(roundsOf(level, 'dictation', 11)).toEqual(roundsOf(level, 'dictation', 11));
+        expect(roundsOf(level, 'dictation', 11)).not.toEqual(roundsOf(level, 'dictation', 12));
+    });
+
+    it('balanced: nothing from nothing', () => {
+        expect(balanced([], 8, seededRandom(1))).toEqual([]);
+        expect(balanced(['a', 'b'], 0, seededRandom(1))).toEqual([]);
+    });
+
+    it('balanced: each item as often as any other, to within one, and no run of three, for any count', () => {
+        for (const n of [2, 3, 5, 8])
+            for (const count of [1, 2, 7, 8, 9, 20])
+                for (const seed of SEEDS.slice(0, 20)) {
+                    const items = Array.from({ length: n }, (_, i) => i);
+                    const out = balanced(items, count, seededRandom(seed));
+                    expect(out).toHaveLength(count);
+                    const counts = items.map((x) => out.filter((y) => y === x).length);
+                    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+                    for (let i = 2; i < out.length; i++) expect(out[i] === out[i - 1] && out[i] === out[i - 2], `${n} items, ${count}: ${out}`).toBe(false);
+                }
+    });
+});
+
+describe('score', () => {
+    it('quicker scores more, from 100 down to 20, and a wrong card scores nothing', () => {
+        expect(pointsFor(0, true)).toBe(100);
+        expect(pointsFor(1000, true)).toBe(100);
+        expect(pointsFor(3000, true)).toBe(80);
+        expect(pointsFor(9000, true)).toBe(20);
+        expect(pointsFor(60_000, true)).toBe(20);
+        expect(pointsFor(-5, true)).toBe(100);
+        expect(pointsFor(500, false)).toBe(0);
+        for (let ms = 0; ms < 12_000; ms += 250) expect(pointsFor(ms, true)).toBeGreaterThanOrEqual(pointsFor(ms + 250, true));
+    });
+
+    it('each card found in its place scores by the time per card; the round is right only when all are; or a flat 100 a card when not by speed', () => {
+        expect(scoreOf(['do', 'mi', 'sol'], ['do', 'mi', 'sol'], 2000)).toEqual({ points: 200, right: true, marks: [true, true, true] });
+        expect(scoreOf(['do', 're', 'sol'], ['do', 'mi', 'sol'], 2000)).toEqual({ points: 100, right: false, marks: [true, false, true] });
+        expect(scoreOf(['do', 'mi', 'sol'], ['do', 'mi', 'sol'], 30_000).points).toBe(40);
+        expect(scoreOf(['do', 'mi', 'sol'], ['do', 'mi', 'sol'], 30_000, false).points).toBe(200);
+        expect(scoreOf([], ['do', 'mi'], 0)).toEqual({ points: 0, right: false, marks: [false, false] });
+        expect(scoreOf(['sol', 'sol'], ['sol', 'sol'], 500)).toEqual({ points: 100, right: true, marks: [true, true] });
+        expect(mostFor({ sequence: ['a', 'b', 'c', 'd'], choices: [] })).toBe(300);
+    });
+
+    it('a round is right without help, right after hearing it again, or not yet; six of eight right passes', () => {
+        expect(outcomeOf({ right: true, replays: 0, points: 90 })).toBe('independent');
+        expect(outcomeOf({ right: true, replays: 2, points: 60 })).toBe('prompted');
+        expect(outcomeOf({ right: false, replays: 0, points: 0 })).toBe('not-yet');
+        expect(outcomeOf({ right: false, replays: 1, points: 50 })).toBe('not-yet');
+        const results = [
+            ...Array.from({ length: 4 }, () => ({ right: true, replays: 0, points: 100 })),
+            ...Array.from({ length: 2 }, () => ({ right: true, replays: 1, points: 50 })),
+            ...Array.from({ length: 2 }, () => ({ right: false, replays: 0, points: 0 })),
+        ];
+        expect(summary(results)).toEqual({ right: 6, of: ROUNDS, independent: 4, prompted: 2, notYet: 2, points: 500, passed: true });
+        expect(summary(results.slice(1)).passed).toBe(false);
+    });
+});
+
+describe('teaching settings', () => {
+    it('start from the defaults, calm motion as the device asks', () => {
+        expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+        expect(parseSettings(null, true).calm).toBe(true);
+        expect(parseSettings('not json', true)).toEqual({ ...DEFAULT_SETTINGS, calm: true });
+        expect(parseSettings('[1,2]')).toEqual(DEFAULT_SETTINGS);
+    });
+
+    it('keep each choice on its own, and ignore what is not a choice', () => {
+        const s = settingsFrom({ light: false, words: false, bySpeed: false, tempo: 60, calm: true, colour: 'no', countIn: 1, extra: true }, false);
+        expect(s).toEqual({ ...DEFAULT_SETTINGS, light: false, words: false, bySpeed: false, tempo: 60, calm: true });
+        expect(settingsFrom({ tempo: 70 }).tempo).toBe(DEFAULT_SETTINGS.tempo);
+        expect(settingsFrom({ calm: false }, true).calm).toBe(false);
+        expect(TEMPOS.map(beatSeconds)).toEqual([1, 0.75, 0.6]);
+    });
+
+    it('colour the stave notes only when chosen; the old "colour" choice (on unless turned off) is not read', () => {
+        expect(DEFAULT_SETTINGS.staveColour).toBe(false);
+        expect(settingsFrom({ colour: true }).staveColour).toBe(false);
+        expect(settingsFrom({ colour: true })).not.toHaveProperty('colour');
+        expect(settingsFrom({ staveColour: true }).staveColour).toBe(true);
+        expect(settingsFrom({ staveColour: 'yes' }).staveColour).toBe(false);
+    });
+});
+
+describe('sounds', () => {
+    const energy = (samples: Float64Array, from: number, to: number) => {
+        let e = 0;
+        for (let i = Math.round(from * SAMPLE_RATE); i < Math.round(to * SAMPLE_RATE); i++) e += samples[i] ** 2;
+        return e;
+    };
+
+    it('a tune has a bell for each note, a gap apart, and ends a gap after its last note', () => {
+        const { samples, starts, countIn, end } = melody(['do', 'sol', 'mi']);
+        expect(starts).toEqual([0, NOTE_SECONDS, 2 * NOTE_SECONDS]);
+        expect(countIn).toEqual([]);
+        expect(end).toBe(3 * NOTE_SECONDS);
+        expect(samples.length).toBe(Math.round((2 * NOTE_SECONDS + 1.5) * SAMPLE_RATE));
+        for (const t of starts) expect(energy(samples, t, t + 0.05)).toBeGreaterThan(0);
+        expect(melody(['do', 'mi'], 1).starts).toEqual([0, 1]);
+    });
+
+    it('a hand sign and a stave card sound as their bell', () => {
+        expect(Array.from(melody(['hand-do', 'hand-sol']).samples)).toEqual(Array.from(melody(['do', 'sol']).samples));
+        expect(Array.from(melody(['staff-do', 'staff-do-high']).samples)).toEqual(Array.from(melody(['do', 'do-high']).samples));
+    });
+
+    it('a rhythm counts in, then claps where the syllables fall; a silent beat has only the click', () => {
+        const beat = 0.6;
+        const { samples, starts, countIn, end } = rhythm(['ta-di', REST], 2, beat);
+        expect(countIn).toEqual([0, beat]);
+        expect(starts).toEqual([2 * beat, 3 * beat]);
+        expect(end).toBeCloseTo(4 * beat);
+        expect(samples.length).toBe(Math.round((4 * beat + 0.6) * SAMPLE_RATE));
+        const offTaDi = energy(samples, starts[0] + beat / 2, starts[0] + beat / 2 + 0.03);
+        const offShh = energy(samples, starts[1] + beat / 2, starts[1] + beat / 2 + 0.03);
+        expect(offTaDi).toBeGreaterThan(0);
+        expect(offShh).toBeLessThan(offTaDi / 100);
+    });
+
+    it('clamp keeps samples in range', () => {
+        expect(Array.from(clamp(new Float64Array([2, -3, 0.5])))).toEqual([1, -1, 0.5]);
+    });
+});
+
+describe('addresses', async () => {
+    const { routeOf, hashOf } = await import('../../src/exercises/route');
+    it('name an area, an activity in a look, or a level, and drop what they cannot use', () => {
+        expect(routeOf('#pitch')).toEqual({ area: 'pitch' });
+        expect(routeOf('#Notation/Reading')).toEqual({ area: 'notation', kind: 'reading' });
+        expect(routeOf('#pitch/perception/hands')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
+        expect(routeOf('#pitch/perception/hands/4')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands', level: 4 });
+        expect(routeOf('#pitch/perception/hands/5')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
+        expect(routeOf('#pitch/perception/hands/0')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
+        expect(routeOf('#pitch/perception/hands/2x')).toEqual({ area: 'pitch', kind: 'perception', look: 'hands' });
+        expect(routeOf('#pitch/perception/stave/1')).toEqual({ area: 'pitch', kind: 'perception' });
+        expect(routeOf('#pitch/reading/bells/1')).toEqual({ area: 'pitch' });
+        // Read the note was once answered with the bells: a kept link to it opens its levels, now answered by pitch.
+        expect(routeOf('#notation/reading/bells/2')).toEqual({ area: 'notation', kind: 'reading' });
+        expect(routeOf('#notation/reading/pitches/2')).toEqual({ area: 'notation', kind: 'reading', look: 'pitches', level: 2 });
+        expect(routeOf('#rhythm/dictation/syllables/3')).toEqual({ area: 'rhythm', kind: 'dictation', look: 'syllables', level: 3 });
+        expect(routeOf('#rhythm/pulse/beat/4')).toEqual({ area: 'rhythm', kind: 'pulse', look: 'beat', level: 4 });
+        expect(routeOf('#rhythm/tap/syllables/4')).toEqual({ area: 'rhythm', kind: 'tap', look: 'syllables', level: 4 });
+        expect(routeOf('#pitch/tap/bells/1')).toEqual({ area: 'pitch' });
+        expect(routeOf('')).toEqual({ area: 'rhythm' });
+        expect(routeOf('#bogus/perception')).toEqual({ area: 'rhythm', kind: 'perception' });
+        expect(routeOf('#%E0%A4%A')).toEqual({ area: 'rhythm' });
+    });
+
+    it('write back to the same address', () => {
+        for (const hash of ['#pitch', '#notation/reading', '#pitch/perception/hands', '#notation/dictation/stave/3', '#rhythm/perception/characters/1'])
+            expect(hashOf(routeOf(hash))).toBe(hash);
+    });
+});
+
+describe('rhythm: sounds, taps and takes', () => {
+    it('a pattern\'s sounds fall where its cards say, a long note lasting its two or four beats', () => {
+        const { sounds, cardStarts, beats } = soundsOf(['ta-di', 'ta-a', 'ta-mi', 'ta-a-a-a']);
+        expect(beats).toBe(8);
+        expect(cardStarts).toEqual([0, 1, 3, 4]);
+        expect(sounds.map((s) => [s.at, s.length, s.card, s.held])).toEqual([
+            [0, 0.5, 0, false], [0.5, 0.5, 0, false], [1, 2, 1, true], [3, 0.75, 2, false], [3.75, 0.25, 2, false], [4, 4, 3, true],
+        ]);
+        expect(soundsOf([REST, 'beet']).sounds).toEqual([{ at: 1, length: 1, card: 1, held: false }]);
+        expect(beatSounds(3).map((s) => s.at)).toEqual([0, 1, 2]);
+    });
+
+    it('taps on time, early, late, short, missed and extra; no tap counts for two sounds; count-in taps are not counted', () => {
+        const sounds = soundsOf(['ta', 'ta-di', 'ta-a']).sounds;          // at 0, 1, 1.5 and 2 (held two beats)
+        const W = WINDOW;
+        const taps: Tap[] = [
+            { at: -3 }, { at: -2 },                                       // along with the count-in: not counted
+            { at: 0.05 },                                                 // ta: on time
+            { at: 1.2 },                                                  // ta: late (within reach, past on time)
+            { at: 1.5 },                                                  // di: on time
+            { at: 2.02, up: 2.4 },                                        // ta-a: on time, but let go after 0.38 of 2 beats: short
+            { at: 3.1 },                                                  // nothing there: extra
+        ];
+        const j = judge(sounds, taps, W);
+        expect(j.marks).toEqual(['on-time', 'late', 'on-time', 'short']);
+        expect(j.errors[0]).toBeCloseTo(0.05);
+        expect(j.extra).toBe(1);
+        expect(j.points).toBe(100 + 50 + 100 + 50 - 25);
+        expect(j.right, 'a long note not held is not right yet').toBe(false);
+        expect(judge(sounds, [{ at: 0.05 }, { at: 1.2 }, { at: 1.5 }, { at: 2.02, up: 3.8 }, { at: 3.1 }], W).right, 'held, one extra tap: right').toBe(true);
+        // Held long enough: on time. A tap between two close sounds belongs to the nearer, never to both: 1.26 is nearer
+        // di (1.5) than ta (1), and early for it.
+        expect(judge(sounds, [{ at: 0 }, { at: 1 }, { at: 1.26 }, { at: 2, up: 3.5 }], W).marks).toEqual(['on-time', 'on-time', 'early', 'on-time']);
+        expect(judge(sounds, [{ at: 0 }, { at: 1.25 }, { at: 2, up: 3.9 }], W).marks).toEqual(['on-time', 'late', 'missed', 'on-time']);
+        // A missed sound is not right; nor is more than one extra tap.
+        expect(judge(sounds, [{ at: 0 }, { at: 1 }, { at: 2, up: 4 }], W).right).toBe(false);
+        expect(judge(beatSounds(4), [{ at: 0 }, { at: 0.5 }, { at: 1 }, { at: 1.5 }, { at: 2 }, { at: 3 }], W)).toMatchObject({ extra: 2, right: false });
+        expect(judge([], [{ at: 1 }], W)).toMatchObject({ marks: [], points: 0, right: true });
+    });
+
+    it('the owner\'s rule: within a tenth of a beat (90% accurate) is on the beat, full points; further off is early or late, half', () => {
+        const beat = beatSounds(2);
+        expect(WINDOW).toEqual({ onTime: 0.1, near: 0.5 });
+        expect(POINTS).toMatchObject({ 'on-time': 100, early: 50, late: 50, short: 50, missed: 0 });
+        expect(judge(beat, [{ at: 0.1 }, { at: 0.9 }], WINDOW)).toMatchObject({ marks: ['on-time', 'on-time'], points: 200 });
+        expect(judge(beat, [{ at: 0.12 }, { at: 0.85 }], WINDOW)).toMatchObject({ marks: ['late', 'early'], points: 100, right: true });
+        // Far off, but nearer this beat than the next: still this beat's tap, late.
+        expect(judge(beat, [{ at: 0.45 }, { at: 1.45 }], WINDOW).marks).toEqual(['late', 'late']);
+        // No tap near a beat at all: missed; and points never fall below nothing.
+        expect(judge(beatSounds(1), [{ at: 0.6 }, { at: 0.7 }, { at: 0.8 }, { at: 0.9 }], WINDOW)).toMatchObject({ marks: ['missed'], extra: 4, points: 0 });
+    });
+
+    it('the device\'s delay is the middle difference between clicks and taps, leaving out the first two and the stray', () => {
+        const clicks = [0, 750, 1500, 2250, 3000, 3750, 4500, 5250];
+        const taps = [400, 760, 1560, 2310, 3045, 3820, 4560, 5900];      // 5250 has no tap near it
+        expect(delayFrom(clicks, taps)).toBe(60);
+        expect(delayFrom(clicks, [1550, 2300])).toBeNull();
+        expect(delayFrom(clicks, clicks.map((c) => c - 20))).toBe(-20);
+    });
+
+    it('tapping activities have four rounds a level, the others eight; three in four (six in eight) passes', () => {
+        expect(roundsFor('pulse')).toBe(TAP_ROUNDS);
+        expect(roundsFor('tap')).toBe(4);
+        expect(roundsFor('perception')).toBe(ROUNDS);
+        expect([passMark(4), passMark(8)]).toEqual([3, 6]);
+        expect(roundsOf(levelsOf('rhythm', 'pulse', 'beat')[0], 'pulse', 1)).toEqual(Array.from({ length: 4 }, () => ({ sequence: [], choices: [] })));
+        expect(roundsOf(levelsOf('rhythm', 'tap', 'syllables')[3], 'tap', 1)).toHaveLength(4);
+        expect(summary([{ right: true, replays: 0, points: 1 }, { right: true, replays: 1, points: 1 }, { right: true, replays: 0, points: 1 }, { right: false, replays: 0, points: 0 }], 4).passed).toBe(true);
+    });
+
+    it('a take is a count-in and the beats to tap, clicked where the level keeps the click; an echo is the call, then as long again to answer', () => {
+        const beat = 0.5;
+        const take = takeTrack(8, 4, beat, (b) => b < 4);
+        expect(take.tapFrom).toBe(2);
+        expect(take.beatTimes).toEqual([2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]);
+        expect(take.end).toBe(6);
+        const level = (t: number) => { let e = 0; for (let i = Math.round(t * SAMPLE_RATE); i < Math.round((t + 0.02) * SAMPLE_RATE); i++) e += take.samples[i] ** 2; return e; };
+        expect(level(3.5)).toBeGreaterThan(0);                            // the fourth beat to tap: clicked
+        expect(level(4)).toBe(0);                                         // the fifth: the click has gone
+        const echo = echoTrack(['ta', 'ta-a', 'ta'], 4, beat);
+        expect(echo.tapFrom).toBe((4 + 4) * beat);
+        expect(echo.end).toBe((4 + 8) * beat);
+        expect(echo.beatTimes).toHaveLength(4);
+    });
+
+    it('a hummed long note sounds all through its beats, where a clapped one is silent after its start', () => {
+        const beat = 0.5;
+        const at = (samples: Float64Array, t: number) => { let e = 0; for (let i = Math.round(t * SAMPLE_RATE); i < Math.round((t + 0.03) * SAMPLE_RATE); i++) e += samples[i] ** 2; return e; };
+        const hum = rhythm(['ta-a'], 0, beat, 'hum').samples;
+        const clapped = rhythm(['ta-a'], 0, beat, 'clap').samples;
+        // Halfway through its second beat, off the click: the hum still sounds; the clap has long died away.
+        expect(at(hum, 0.75)).toBeGreaterThan(100 * at(clapped, 0.75));
+    });
+});
+
+describe('tap settings', () => {
+    it('keep the device delay, within its bounds; the old tap window choice (generous or standard) is not read', () => {
+        expect(DEFAULT_SETTINGS.tapDelay).toBe(0);
+        expect(DEFAULT_SETTINGS).not.toHaveProperty('tapWindow');
+        expect(settingsFrom({ tapWindow: 'standard', tapDelay: 55.4 })).not.toHaveProperty('tapWindow');
+        expect(settingsFrom({ tapDelay: 55.4 }).tapDelay).toBe(55);
+        expect(settingsFrom({ tapDelay: 9999 }).tapDelay).toBe(400);
+        expect(settingsFrom({ tapDelay: -999 }).tapDelay).toBe(-150);
+        expect(settingsFrom({ tapDelay: 'soon' }).tapDelay).toBe(0);
+    });
+});
+
+describe('a take in words', async () => {
+    const { takeSummary } = await import('../../src/exercises/rhythm-time');
+    it('says how many were on time, which way the rest leaned, and what was missed, short or extra', () => {
+        expect(takeSummary({ marks: ['on-time', 'on-time', 'late'], errors: [], extra: 0, points: 260, right: true })).toBe('Yes! 2 of 3 on time · a little late · +260');
+        expect(takeSummary({ marks: ['early', 'missed', 'short'], errors: [], extra: 2, points: 70, right: false })).toBe('0 of 3 on time · a little early · hold the long note longer · 1 missed · 2 extra taps · +70');
+        expect(takeSummary({ marks: ['early', 'late'], errors: [], extra: 1, points: 95, right: true })).toBe('Yes! 0 of 2 on time · some early, some late · 1 extra tap · +95');
+    });
+});
