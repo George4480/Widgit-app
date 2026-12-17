@@ -75,28 +75,25 @@ async function expectHeld(page: Page, finger: Finger, x: number, y: number) {
     }
 }
 
-/** Where the page is once it has stopped moving: a wheel and the End key both scroll it smoothly. */
-async function settledTop(page: Page) {
-    let last = await pageTop(page);
-    for (let i = 0; i < 40; i++) {
-        await page.waitForTimeout(100);
-        const now = await pageTop(page);
-        if (now === last) return now;
-        last = now;
-    }
-    throw new Error('the page never stopped moving');
-}
-
 /** The same moves with nothing up: the page goes where it is sent. This is what makes "held" mean something. */
 async function expectFree(page: Page) {
     expect(await locked(page)).toBe(false);
     await pageAt300(page);
     await page.mouse.move(195, 400);
+    // A wheel and the End key both scroll smoothly. Wait for the page to arrive, not for it to look still: on a busy
+    // machine a smooth scroll can pause for a frame on its way, and two equal readings then are not the end. The End
+    // key's scroll ends at the bottom, so arriving there is also the end of all movement before the next step.
     await page.mouse.wheel(0, 400);
-    expect(await settledTop(page), 'a wheel scrolls the page').toBeGreaterThan(300);
+    await expect.poll(() => pageTop(page), { message: 'a wheel scrolls the page' }).toBeGreaterThan(300);
     await page.keyboard.press('End');
-    expect(await settledTop(page), 'the End key scrolls it to the bottom').toBeGreaterThan(700);
+    await expect.poll(() => fromBottom(page), { message: 'the End key scrolls it to the bottom' }).toBeLessThanOrEqual(1);
+    expect(await pageTop(page)).toBeGreaterThan(700);
 }
+/** How far the page is from its bottom, in pixels. */
+const fromBottom = (page: Page) => page.evaluate(() => {
+    const e = document.scrollingElement!;
+    return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop);
+});
 
 /** A cancelable touchmove on the element, as a finger sends it: was its default cancelled? */
 const dragIsCancelled = (page: Page, selector: string) => page.evaluate((sel) => {

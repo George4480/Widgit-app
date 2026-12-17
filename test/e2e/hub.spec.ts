@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 const CARDS = [
     { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '#rhythm', picture: '/src/hub/icons/rhythm.png' },
     { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
-    { name: 'Pitch', description: 'Solfege, letter names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
+    { name: 'Pitch', description: 'Solfege, pitch names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
     { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/resource-creator/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
 
@@ -64,7 +64,7 @@ test.describe('the start menu @hub', () => {
               - listitem:
                 - link "Pitch":
                   - /url: "#pitch"
-                  - text: Pitch Solfege, letter names and singing
+                  - text: Pitch Solfege, pitch names and singing
               - listitem:
                 - link "See Song":
                   - /url: /resource-creator/
