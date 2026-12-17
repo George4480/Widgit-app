@@ -1,6 +1,6 @@
 # See Song: delivery plan (amended)
 
-> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. Slices 0 and A are merged.
+> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. See "Where things stand" for what is merged (updated 2026-12-17).
 
 ## Context
 
@@ -38,17 +38,43 @@ What is wanted, in order:
 
 ## Where things stand
 
-*Updated 2026-12-12. Slices 0 and A were merged on 2026-12-11; the start menu, the project-format document, the first Rhythm sets and the Result settings drop-down were merged on 2026-12-12.*
+*Updated 2026-12-17. Earlier updates: 2026-12-11 (slices 0 and A) and 2026-12-12 (the start menu, the project-format document, the first Rhythm sets, the Result drop-down).*
 
-- **Done, on `main`:** Release 0; slice 0 (the logo, the scroll lock and the drawers, #41, #42 and #40); and **slice A**, reopening projects with one model, one loader and pictures that come back (#43). Each pull request was merged only after CI passed on the combined code. Checks on the merged `main`: lint, unit tests, a production build with no test hook in it, the full browser suite, `npm run compat-check` (both older builds open every committed saved file) and the exact golden and export frames.
-- The eight expected-fail tests that waited for A (KD13, KD32 to KD35, KD36 twice, KD53) are now normal tests. Still expected-fail: KD52 (stretched pictures) and KD55 (a PDF's page area cuts the artwork), both for B2 after its feasibility check.
-- Recorded in the changelog and not fixed: some load repairs that drop data are not all named in the load message; matching an old save to a board reads every file offered, with no progress or cancel; one unreadable file stops that match.
-- **Not yet verified:** reopening on real boards (every test uses synthetic files), Safari export (a gate before F) and the iPhone scroll lock from #42. The last two need a real device. A five-step reopening check on the live site comes before A+ code builds on the 0.2.0 format.
-- Still open from the reassessment: KD54 (canon picker text under WCAG AA) and KD11 (zoom does not enlarge the board at desktop widths), the accessibility batch.
-- **The start menu is on `main`** (merged on 2026-12-12 as one commit, f36ecd7, after the project-format document, bff768a): the app is at `/seesong/`. **On 2026-12-14 the owner asked for the site to open on the menu, and slice F's flag was removed: `/` is the menu (`/?menu` shows the same page).** The gates this plan set for F (Safari export on a real device, the credit wording for the rhythm syllables, a first set in Pitch and Notation) were not met and were overridden by that instruction; they are still open items, not closed ones. It has four tiles in the owner's order (Rhythm, Notation, Pitch, See Song); the owner's pictures and lines for Rhythm, Pitch and Notation are in it (they carry content credentials saying they were created by Google Generative AI; the owner states that no third-party material was an input to any of the nineteen pictures supplied so far and that the site needs no credit for how they were made, and the licence is recorded as the owner's to state); the line under See Song is still a placeholder. After the merge the live site (www.seesong.co.uk) was loaded by script in a real browser (Chromium, with the analytics script blocked) on 2026-12-12: `/` goes to `/seesong/` keeping the query and the hash, `/?menu` shows the four tiles in the owner's order, the three area pages open, `/seesong` without the slash opens the app, and the production page has no test hook. Not checked: Safari and an iPhone.
-- **Rhythm, the first three sets (slice D)** are on `main` (merged on 2026-12-12 at the owner's instruction, **ahead of the credit for the rhythm syllables**): see "As built" under slice D. The Rhythm page is reachable only at `/?menu#rhythm` and a set only at `/seesong/?set=<id>`, so nothing is announced to teachers. The credit's wording (decision 11) is still the owner's to write, and it is now needed before the menu is opened to the public (slice F), not before the merge.
-- **Rhythm changed shape on 2026-12-14, at the owner's instruction (PR #54):** the Rhythm page and the three example sets were removed; the Rhythm tile opens a board maker (`/seesong/?make=rhythm` then; since 2026-12-15 the Rhythm version of the app at `/resource-creator-rhythm/`, the app itself being at `/resource-creator/`): the Rhythm cards in a tray along the bottom of Define, a click placing a card in the next empty slot, Add page, and **no tapping: a tempo and a choice of five percussion instruments time the cards** (each card one beat, filled with its own syllables), after which it is the ordinary Result and export. This supersedes slice D's "library of sets" and "Rhythm page"; the music code (definitions, synth, compiler) stays and now times boards. Pitch and Notation will plug their own cards into the same tray.
-- **Next:** the A+ documents are on `main` (`docs/project-format.md`); the A+ code waits for the owner's reopening check on the live site and a review of that document, then S. The Result settings are one drop-down (PR #45, merged on 2026-12-12 on the owner's "merge all"); it changes the Result screen for every teacher, and one revert undoes it.
+- **Done, on `main`:**
+  - Release 0, slice 0 (#41, #42, #40) and slice A: reopening projects with one model, one loader and pictures that come back (#43).
+  - The project-format document (`docs/project-format.md`) and the Result settings as one drop-down (#45).
+  - The start menu (slice C). The site has opened on it since 2026-12-14, when the owner's instruction removed slice F's flag. F's gates (Safari export, the syllables' credit wording) are still open, not closed.
+- **Built since at the owner's requests, outside the slice order** (this plan records them; it did not lead them):
+  - Rhythm became a board maker (#54, 2026-12-14) instead of a library of sets.
+  - The app moved to `/resource-creator/`, with a version for each card set such as `/resource-creator-rhythm/` (#55).
+  - The phrase line shows the next row's first tile (#56).
+  - Pitch's board makers (the bells and the hand signs) and the syllable cards, with the audio chosen on the video screen (#57, carrying #58's cards). In the video, a held card shows the note that long.
+  - **Resources and Create behind each area** (#60, #61):
+    - Ready-made listening activities: aural perception and dictation for Rhythm and Pitch; Read the note, Hear and find, and Write the tune for Notation.
+    - Teaching settings as separate switches, and results ready for observation: right without help, right after hearing it again, or not yet.
+    - Notation's own board maker, with stave cards.
+  - Rhythm's tapping activities (Keep the beat, Tap the rhythm, Echo it back), with long notes and rests (#63).
+  - Notation names its notes by their pitches, C to C, since the owner teaches movable do; the stave notes are black unless colour is chosen (#63). #63 also carried #62's work, which had merged into #61's branch instead of `main`.
+  - The repo check (#64): the video's larger, plainer note badge restored (it had missed #58's merge), the style drop-down race fixed (it made a test fail now and then), and "pitch names" on the menu.
+  - The tapping rule (#65): within a tenth of a beat is green and full points; further off is amber and half.
+  - CI on Node 24 actions (#67).
+  - Every presentation mode offering the settings it uses (#59).
+- **Still expected-fail:** KD52 (stretched pictures) and KD55 (a PDF's page area cuts the artwork), both for B2 after its feasibility check.
+- **Recorded in the changelog and not fixed:**
+  - Some load repairs that drop data are not all named in the load message.
+  - Matching an old save to a board reads every file offered, with no progress or cancel.
+  - One unreadable file stops that match.
+- **Not yet verified:** reopening on real boards (every test uses synthetic files), Safari export and the iPhone scroll lock (#42). The last two need a real device (slice S's protocol). The syllables' credit wording (decision 11) is still the owner's to write.
+- **Process, learned the hard way:**
+  - A stacked PR merges into its base, not `main` (#62).
+  - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
+  - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
+- **Now (2026-12-17, the owner's choice of the next stage):**
+  - A: Pitch heard in any key. In movable do the intervals are what is taught, wherever do starts.
+  - B: Create's pitch cards and a stave colour choice.
+  - C: calm motion in every mode (G.1, with KD44 to KD46).
+  - D: the canon picker's contrast (KD54) and zoom at desktop widths (KD11).
+- **Then:** A+, which waits for the owner's reopening check on the live site and a review of `docs/project-format.md`; then S, and B1 to B3.
 
 ## The map
 

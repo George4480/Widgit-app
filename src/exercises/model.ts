@@ -237,6 +237,31 @@ export interface Round {
     readonly sequence: readonly string[];
     /** The cards to choose from, in the order they are offered. */
     readonly choices: readonly string[];
+    /** A Pitch round's key: the MIDI note do is heard on (`keysOf`). Absent: C, as every Notation round is. */
+    readonly tonic?: number;
+}
+
+/**
+ * The keys Pitch rounds are heard in. In movable do the steps between the notes are what is taught (a fifth is a fifth
+ * wherever it starts), so do moves: from the B flat below middle C to the F above it (MIDI 58 to 65), keeping the high
+ * do singable.
+ */
+export const KEY_RANGE = { low: 58, high: 65 } as const;
+
+/**
+ * A key for each of `count` rounds, from the seed and never the same twice running. It draws on a stream of its own, so
+ * the rounds a seed gives (`roundsOf`) are the same with or without keys.
+ */
+export function keysOf(count: number, seed: number): number[] {
+    const random = seededRandom((seed ^ 0x5bd1e995) >>> 0);
+    const span = KEY_RANGE.high - KEY_RANGE.low + 1;
+    const keys: number[] = [];
+    for (let i = 0; i < count; i++) {
+        let key = KEY_RANGE.low + Math.floor(random() * span);
+        if (i > 0 && key === keys[i - 1]) key = KEY_RANGE.low + ((key - KEY_RANGE.low + 1 + Math.floor(random() * (span - 1))) % span);
+        keys.push(key);
+    }
+    return keys;
 }
 
 function shuffle<T>(items: T[], random: () => number): T[] {

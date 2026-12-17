@@ -13,12 +13,12 @@ import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
 import { RESOURCE_SETS } from '../teach/resource-sets';
 import {
-    ACTIVITIES, TAPPING, activityOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
+    ACTIVITIES, TAPPING, activityOf, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
     type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
 } from './model';
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings } from './settings';
-import { echoTrack, melody, rhythm, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
+import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
 import { pictureOf, picturesReady } from './pictures';
 import { hashOf, routeOf, type Route } from './route';
@@ -188,9 +188,13 @@ function drawPlay(route: Required<Route>): void {
     const activity = activityOf(route.area, route.kind)!;
     const level = levelsOf(route.area, route.kind, route.look)[route.level - 1];
     document.title = `${activity.title}, ${level.name} — See Song`;
+    const seed = testSeed ?? Math.floor(Math.random() * 2 ** 31);
+    const rounds = roundsOf(level, route.kind, seed);
+    // Pitch is heard in a new key each round, unless the teacher keeps it in C (the setting); Notation is always in C.
+    const keys = route.area === 'pitch' && settings.changeKey ? keysOf(rounds.length, seed) : null;
     play = {
         route, activity, level,
-        rounds: roundsOf(level, route.kind, testSeed ?? Math.floor(Math.random() * 2 ** 31)),
+        rounds: keys ? rounds.map((r, i) => ({ ...r, tonic: keys[i] })) : rounds,
         index: 0, results: [], answer: [], replays: 0, started: false, heard: -1, clockFrom: null, answered: false,
     };
     const now = startNow;
@@ -205,8 +209,8 @@ const voiceOf = (level: Level): RhythmVoice => (level.cards.some((c) => beatsOf(
 function timedOf(p: Play, round: Round): Timed {
     const beat = beatSeconds(settings.tempo);
     if (p.route.area === 'rhythm') return rhythm(round.sequence, settings.countIn ? 4 : 0, beat, voiceOf(p.level));
-    if (p.activity.kind === 'reading') return melody([round.sequence[0]], beat);
-    return melody(round.sequence, beat);
+    if (p.activity.kind === 'reading') return melody([round.sequence[0]], beat, round.tonic);
+    return melody(round.sequence, beat, round.tonic);
 }
 
 function drawRound(startAtOnce: boolean): void {
@@ -672,7 +676,8 @@ function buildSettings(): HTMLDialogElement {
         group('What is heard',
             check('hearAgain', 'Offer "Hear it again" before answering'),
             check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
-            check('readingSound', 'Read the note: play the note as it appears')),
+            check('readingSound', 'Read the note: play the note as it appears'),
+            check('changeKey', 'Pitch: a new key each round (do moves; the steps between notes stay)')),
         group('Time',
             tempo,
             check('countIn', 'Count four beats in before a rhythm'),
@@ -758,6 +763,12 @@ if (import.meta.env.MODE === 'test') {
     (window as unknown as { __seesongTest: unknown }).__seesongTest = {
         exercises: {
             seed(n: number) { testSeed = n; },
+            /** The first `seconds` of the round's sound, as numbers, with the sample rate: what the pupil hears first. */
+            sound: (seconds = 0.4) => {
+                if (!play) return null;
+                const samples = timedOf(play, play.rounds[play.index]).samples;
+                return { rate: SAMPLE_RATE, head: Array.from(samples.subarray(0, Math.round(seconds * SAMPLE_RATE))) };
+            },
             round: () => (play ? {
                 ...play.rounds[play.index], index: play.index, heard: play.heard, replays: play.replays, answered: play.answered,
                 clock: play.clockFrom !== null, points: play.results.reduce((s, r) => s + r.points, 0), results: play.results,
