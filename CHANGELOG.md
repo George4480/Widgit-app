@@ -4,6 +4,23 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pitch is heard in a new key each round (movable do)
+
+**Intentional change, at the owner's request (2026-12-17).** In movable do the steps between notes are what is taught:
+"a perfect fifth is a perfect fifth regardless of where it starts" (the owner). The Pitch activities (aural perception
+and melodic dictation, with the bells or the hand signs) are now heard in a new key each round:
+- do sounds anywhere from the B♭ below middle C to the F above it, never in the same key twice running;
+- every note keeps its step from do;
+- the first card is still shown and heard first, so it is the reference the next notes are heard against.
+
+A new teaching setting, **"Pitch: a new key each round (do moves; the steps between notes stay)"**, is on by default. Turned
+off, every round is in C, as before. Notation is unchanged: a note on the stave is a fixed pitch, so its activities are
+always in C.
+
+Tests: `test/unit/exercises.test.ts` (a fifth stays a fifth in every key; the keys' range, seed and no repeats; the
+setting) and `test/e2e/resources.spec.ts` (the pitch the page plays, measured, in the round's key; in C with the setting
+off; Notation in C).
+
 ## Unreleased — every presentation mode offers the settings it uses
 
 **Intentional change, at the owner's request (2026-12-16).** Until now every mode but the Conveyor hid six of the nine

@@ -24,6 +24,11 @@ export interface Settings {
     readonly replayAnswer: boolean;
     /** Reading: play the note as it appears. */
     readonly readingSound: boolean;
+    /**
+     * Pitch: hear each round in a new key (do moves; the steps between the notes stay), so the pupil hears the relations
+     * between notes rather than fixed pitches. Off: every round in C. Notation is always in C (a stave note is fixed).
+     */
+    readonly changeKey: boolean;
     // Time.
     /** Beats (or notes) a minute. */
     readonly tempo: Tempo;
@@ -50,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
     hearAgain: true,
     replayAnswer: true,
     readingSound: true,
+    changeKey: true,
     tempo: 80,
     countIn: true,
     bySpeed: true,
@@ -61,7 +67,7 @@ export const SETTINGS_KEY = 'seesong.exercise.settings';
 
 // The stave colour was kept as "colour" (on unless turned off) before the notes were named by their pitches; it is
 // read under its new name only, so everyone starts with the notes black.
-const SWITCHES = ['light', 'words', 'staveColour', 'hearAgain', 'replayAnswer', 'readingSound', 'countIn', 'bySpeed', 'calm'] as const;
+const SWITCHES = ['light', 'words', 'staveColour', 'hearAgain', 'replayAnswer', 'readingSound', 'changeKey', 'countIn', 'bySpeed', 'calm'] as const;
 
 /**
  * Settings from what was kept (any value at all: a missing, broken or old record gives the defaults for what it lacks).

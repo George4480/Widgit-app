@@ -1,5 +1,6 @@
-// The sounds of the exercises, as samples (pure): a bell for each note at its pitch (do is middle C), and a beat of a
-// rhythm card as clicks on the beat and claps where its syllables fall. The page plays them (src/exercises/page.ts).
+// The sounds of the exercises, as samples (pure): a bell for each note at its pitch in the round's key (do is middle C
+// unless the round has another key), and a beat of a rhythm card as clicks on the beat and claps where its syllables
+// fall. The page plays them (src/exercises/page.ts).
 
 import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../audio/synth';
 import { soundsOf } from './rhythm-time';
@@ -12,7 +13,10 @@ export { SAMPLE_RATE };
 export const NOTE_SECONDS = 0.75;
 export const BEAT_SECONDS = 0.75;
 
-const hz = (id: string) => frequencyOf({ tonic: 60 }, CARD_NOTES[id])!;
+/** Middle C as a MIDI note: do in C, and the key of every Notation round (a note on the stave is a fixed pitch). */
+export const MIDDLE_C = 60;
+
+const hz = (id: string, tonic: number) => frequencyOf({ tonic }, CARD_NOTES[id])!;
 
 /** What the page needs to play a pattern and light its cards in time: the samples, when each card starts, when each count-in beat sounds, and when the last card's time is over. */
 export interface Timed {
@@ -22,10 +26,13 @@ export interface Timed {
     readonly end: number;
 }
 
-/** Bell notes one after another, `gap` seconds apart (any note in CARD_NOTES: a bell, a hand sign or a stave card). */
-export function melody(ids: readonly string[], gap = NOTE_SECONDS): Timed {
+/**
+ * Bell notes one after another, `gap` seconds apart (any note in CARD_NOTES: a bell, a hand sign or a stave card), in the
+ * key whose do is the MIDI note `tonic`: the notes keep their steps from do in any key.
+ */
+export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDLE_C): Timed {
     const starts = ids.map((_, i) => i * gap);
-    const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id)), gain: 0.55 }));
+    const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id, tonic)), gain: 0.55 }));
     return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], end: starts[starts.length - 1] + gap };
 }
 

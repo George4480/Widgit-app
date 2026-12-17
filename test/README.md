@@ -753,6 +753,8 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 - the score falls with time from 100 to 20 (or is a flat 100 a card), each dictation card scores in its place, and a
   round is right without help, right after hearing it again, or not yet;
 - the teaching settings read back from anything kept, calm motion following the device until chosen;
+- the keys Pitch is heard in: each round's do from the B♭ below middle C to the F above it, from the seed, never the same
+  twice running; a fifth stays a fifth (do and sol 1.5 apart, measured) in every key;
 - the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
 
 `test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, middle C on its ledger
@@ -773,6 +775,8 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
 - reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
   tune with stave cards (each with its pitch, the notes black unless "Colour the stave notes" is chosen);
+- Pitch heard in a new key each round (the first note's pitch measured against the round's key), in C when the teacher
+  turns the key change off, and Notation always in C;
 - the teaching settings, each switch on its own (the stave colour off at first), kept through a reload;
 - the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without);
 - every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.

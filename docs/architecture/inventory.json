@@ -1,5 +1,5 @@
 {
- "commit": "ce5a9e06db927d27f6b06284dea37603d4e3a8e4",
+ "commit": "bc2ec770d98b3d8fcb540b3c4f98f713f5526c2d",
  "counts": {
   "files": 701,
   "byClass": {
@@ -9,11 +9,11 @@
    },
    "ci": {
     "files": 1,
-    "bytes": 6940
+    "bytes": 7142
    },
    "documentation": {
     "files": 13,
-    "bytes": 406638
+    "bytes": 409429
    },
    "benchmark": {
     "files": 4,
@@ -29,7 +29,7 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 705451
+    "bytes": 710820
    },
    "tooling": {
     "files": 21,
@@ -37,15 +37,15 @@
    },
    "source": {
     "files": 59,
-    "bytes": 534948
+    "bytes": 537433
    },
    "source-asset": {
     "files": 66,
-    "bytes": 5003143
+    "bytes": 5003684
    },
    "test": {
     "files": 382,
-    "bytes": 12387955
+    "bytes": 12399230
    },
    "fixture": {
     "files": 85,
@@ -76,7 +76,7 @@
   },
   ".github/workflows/ci.yml": {
    "class": "ci",
-   "bytes": 6940
+   "bytes": 7142
   },
   ".gitignore": {
    "class": "config",
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 117053
+   "bytes": 120678
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -355,7 +355,7 @@
   },
   "docs/delivery-plan.md": {
    "class": "documentation",
-   "bytes": 77778
+   "bytes": 76944
   },
   "docs/design/start-menu/README.md": {
    "class": "original-asset",
@@ -406,8 +406,8 @@
   },
   "index.tsx": {
    "class": "entry",
-   "bytes": 456128,
-   "lines": 9715,
+   "bytes": 461147,
+   "lines": 9803,
    "imports": [
     "pkg:@vercel/analytics",
     "pkg:file-saver",
@@ -494,7 +494,7 @@
   },
   "resource-creator/index.html": {
    "class": "entry",
-   "bytes": 235378,
+   "bytes": 235728,
    "imports": [
     "index.tsx",
     "src/assets/brand/apple-touch-icon.png",
@@ -1044,15 +1044,15 @@
   },
   "src/exercises/exercises.css": {
    "class": "source-asset",
-   "bytes": 16213,
+   "bytes": 16705,
    "importedBy": [
     "resources/index.html"
    ]
   },
   "src/exercises/model.ts": {
    "class": "source",
-   "bytes": 24621,
-   "lines": 426,
+   "bytes": 25783,
+   "lines": 451,
    "imports": [
     "src/audio/synth.ts",
     "src/teach/resource-sets.ts"
@@ -1061,6 +1061,7 @@
     "ACTIVITIES",
     "Activity",
     "Area",
+    "KEY_RANGE",
     "Kind",
     "Level",
     "Look",
@@ -1076,6 +1077,7 @@
     "UNISONS",
     "activityOf",
     "balanced",
+    "keysOf",
     "levelsOf",
     "mostFor",
     "outcomeOf",
@@ -1100,8 +1102,8 @@
   },
   "src/exercises/page.ts": {
    "class": "source",
-   "bytes": 45271,
-   "lines": 787,
+   "bytes": 45905,
+   "lines": 796,
    "imports": [
     "pkg:@vercel/analytics",
     "src/exercises/model.ts",
@@ -1153,8 +1155,8 @@
   },
   "src/exercises/rhythm-time.ts": {
    "class": "source",
-   "bytes": 8084,
-   "lines": 154,
+   "bytes": 8421,
+   "lines": 158,
    "imports": [
     "src/teach/resource-sets.ts"
    ],
@@ -1166,7 +1168,7 @@
     "POINTS",
     "Sound",
     "Tap",
-    "WINDOWS",
+    "WINDOW",
     "Windows",
     "beatSounds",
     "beatsOf",
@@ -1206,8 +1208,8 @@
   },
   "src/exercises/settings.ts": {
    "class": "source",
-   "bytes": 4403,
-   "lines": 92,
+   "bytes": 4418,
+   "lines": 93,
    "imports": [],
    "exports": [
     "DEFAULT_SETTINGS",
@@ -1215,7 +1217,6 @@
     "Settings",
     "TAP_DELAY",
     "TEMPOS",
-    "TapWindow",
     "Tempo",
     "beatSeconds",
     "parseSettings",
@@ -1230,8 +1231,8 @@
   },
   "src/exercises/sound.ts": {
    "class": "source",
-   "bytes": 6204,
-   "lines": 115,
+   "bytes": 6541,
+   "lines": 122,
    "imports": [
     "src/audio/synth.ts",
     "src/exercises/rhythm-time.ts",
@@ -1240,6 +1241,7 @@
    ],
    "exports": [
     "BEAT_SECONDS",
+    "MIDDLE_C",
     "NOTE_SECONDS",
     "RhythmVoice",
     "SAMPLE_RATE",
@@ -1377,6 +1379,7 @@
     "src/teach/pitch-cards.ts"
    ],
    "testedBy": [
+    "test/e2e/resources.spec.ts",
     "test/unit/compile-pitch-board.test.ts",
     "test/unit/pitch.test.ts",
     "test/unit/teach-compile-pitch.test.ts"
@@ -2596,6 +2599,7 @@
    "testedBy": [
     "test/e2e/notation-make.spec.ts",
     "test/e2e/pitch-make.spec.ts",
+    "test/e2e/resources.spec.ts",
     "test/e2e/rhythm-make.spec.ts",
     "test/unit/compile-board.test.ts",
     "test/unit/compile-pitch-board.test.ts",
@@ -2683,7 +2687,7 @@
   },
   "src/ui/tokens.css": {
    "class": "source-asset",
-   "bytes": 2669,
+   "bytes": 2718,
    "importedBy": [
     "index.html",
     "resource-creator/index.html",
@@ -2816,7 +2820,7 @@
   },
   "test/README.md": {
    "class": "test",
-   "bytes": 84902
+   "bytes": 85437
   },
   "test/compat-refs.json": {
    "class": "test",
@@ -4164,8 +4168,8 @@
   },
   "test/e2e/characterisation/c10-result.spec.ts": {
    "class": "test",
-   "bytes": 71064,
-   "lines": 1134,
+   "bytes": 74081,
+   "lines": 1176,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -4334,8 +4338,8 @@
   },
   "test/e2e/characterisation/overlay-lock.spec.ts": {
    "class": "test",
-   "bytes": 14257,
-   "lines": 259,
+   "bytes": 14519,
+   "lines": 256,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -4733,19 +4737,21 @@
   },
   "test/e2e/resources.spec.ts": {
    "class": "test",
-   "bytes": 24057,
-   "lines": 332,
+   "bytes": 27138,
+   "lines": 378,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/exercises/model.ts",
+    "src/music/pitch.ts",
+    "src/teach/resource-sets.ts",
     "test/e2e/support/fixtures.ts",
     "test/e2e/support/test.ts"
    ]
   },
   "test/e2e/rhythm-activities.spec.ts": {
    "class": "test",
-   "bytes": 14957,
-   "lines": 213,
+   "bytes": 15726,
+   "lines": 219,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/exercises/model.ts",
@@ -5789,8 +5795,8 @@
   },
   "test/unit/exercises.test.ts": {
    "class": "test",
-   "bytes": 30482,
-   "lines": 442,
+   "bytes": 34093,
+   "lines": 503,
    "imports": [
     "pkg:vitest",
     "src/audio/synth.ts",

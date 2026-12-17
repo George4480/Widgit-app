@@ -7,11 +7,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { levelsOf } from '../../src/exercises/model';
+import { keysOf, levelsOf } from '../../src/exercises/model';
+import { frequencyOf } from '../../src/music/pitch';
+import { CARD_NOTES } from '../../src/teach/resource-sets';
 import { ROOT } from './support/fixtures';
 import { expect, test } from './support/test';
 
-type Round = { sequence: string[]; choices: string[]; index: number; heard: number; replays: number; answered: boolean; clock: boolean; points: number; results: { right: boolean; replays: number; points: number }[] };
+type Round = { sequence: string[]; choices: string[]; tonic?: number; index: number; heard: number; replays: number; answered: boolean; clock: boolean; points: number; results: { right: boolean; replays: number; points: number }[] };
 const round = (page: Page) => page.evaluate(() => (window as any).__seesongTest.exercises.round() as Round | null);
 const SETTINGS = 'seesong.exercise.settings';
 
@@ -35,6 +37,21 @@ async function heardAll(page: Page): Promise<Round> {
     return (await round(page))!;
 }
 const choice = (page: Page, id: string) => page.locator(`.choice[data-card="${id}"]`);
+/** The pitch of the first note the round plays, in hertz: its loudest pitch from 150 to 800 Hz (a coarse sweep, then a fine one). */
+async function firstPitch(page: Page): Promise<number> {
+    const { rate, head } = await page.evaluate(() => (window as any).__seesongTest.exercises.sound(0.45) as { rate: number; head: number[] });
+    const strength = (hz: number) => {
+        const coeff = 2 * Math.cos((2 * Math.PI * hz) / rate);
+        let s1 = 0, s2 = 0;
+        for (let i = Math.floor(0.05 * rate); i < head.length; i++) { const v = head[i] + coeff * s1 - s2; s2 = s1; s1 = v; }
+        return s1 * s1 + s2 * s2 - coeff * s1 * s2;
+    };
+    const best = (lo: number, hi: number, step: number) => { let at = lo, most = -1; for (let f = lo; f <= hi; f += step) { const v = strength(f); if (v > most) { most = v; at = f; } } return at; };
+    const rough = best(150, 800, 2);
+    return best(rough - 3, rough + 3, 0.05);
+}
+/** The pitch a card should sound at in a key (do's MIDI note). */
+const pitchOfCard = (id: string, tonic = 60) => frequencyOf({ tonic }, CARD_NOTES[id])!;
 /** Teaching settings kept on the device before the page loads (not on the blank page a test opens first, which has no storage). */
 const keep = (page: Page, settings: object) => page.addInitScript(([key, value]) => { if (location.protocol.startsWith('http')) localStorage.setItem(key, value); }, [SETTINGS, JSON.stringify(settings)] as const);
 
@@ -228,6 +245,35 @@ test.describe('ready-made activities @resources', () => {
         await page.waitForTimeout(2600);                    // about 1 s a card of the three to find: still full marks
         const width = await page.locator('.speed .fill').evaluate((el) => el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width);
         expect(width).toBeGreaterThan(0.9);
+    });
+
+    test('Pitch is heard in a new key each round (do moves, the steps stay); kept in C when the teacher chooses; Notation always in C', async ({ page }) => {
+        await enter(page, 'pitch', 'perception', 'bells', 1);
+        const r = (await round(page))!;
+        expect(r.tonic, 'the round\'s key, from the seed').toBe(keysOf(8, 42)[0]);
+        const heard = await firstPitch(page);
+        expect(Math.abs(heard / pitchOfCard(r.sequence[0], r.tonic) - 1), `${r.sequence[0]} in key ${r.tonic}: ${heard.toFixed(1)} Hz`).toBeLessThan(0.01);
+
+        // The teacher keeps Pitch in C.
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        const settings = page.getByRole('dialog', { name: 'Teaching settings' });
+        const changeKey = settings.getByRole('checkbox', { name: 'Pitch: a new key each round (do moves; the steps between notes stay)' });
+        await expect(changeKey).toBeChecked();
+        await changeKey.uncheck();
+        await settings.getByRole('button', { name: 'Done' }).click();
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+        const inC = (await round(page))!;
+        expect(inC.tonic).toBeUndefined();
+        expect(Math.abs((await firstPitch(page)) / pitchOfCard(inC.sequence[0]) - 1), 'in C').toBeLessThan(0.01);
+
+        // Notation is fixed pitch: always in C, whatever the setting.
+        await keep(page, { changeKey: true });
+        await enter(page, 'notation', 'dictation', 'stave', 1);
+        const stave = (await round(page))!;
+        expect(stave.tonic).toBeUndefined();
+        expect(Math.abs((await firstPitch(page)) / pitchOfCard(stave.sequence[0]) - 1), 'Notation in C').toBeLessThan(0.01);
     });
 
     test('every card to choose has a name of its own, the high do too; a button that goes hands the focus to the cards', async ({ page }) => {
