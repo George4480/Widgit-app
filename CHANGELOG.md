@@ -18,6 +18,34 @@ amber.
 Tests: `test/unit/exercises.test.ts` (the rule, the points, the old setting not read) and
 `test/e2e/rhythm-activities.spec.ts` (green and amber marks, the points, the rule in the settings).
 
+## Unreleased — the style drop-down no longer folds by itself when Enter is pressed twice quickly
+
+**A fix.** Choosing a group in the Result view's style drop-down opens that group's drawer, and the browser reports the
+opening a moment later (a `toggle` event), which folded the list. If Enter was pressed on the face again before that
+report came (the browser handles input first), the list came back and was then folded behind the person's back, with
+the face saying it was shut. The drop-down now remembers which groups were on show when it last brought itself in step,
+so a late report of a group it opened itself changes nothing; a group opened any other way (undo, a script) still folds
+the list, as before. This race made `c10-result.spec.ts:408` fail now and then (it failed once on `main`). Tests: a new
+test in `test/e2e/characterisation/c10-result.spec.ts` forces the race every time (both presses in one task); it fails
+without the fix.
+
+## Unreleased — the start menu says "pitch names", not "letter names"
+
+**Intentional change, at the owner's word (2026-12-16).** The owner calls C, D, E … pitches, not letters, so the Pitch
+card on the start menu and its page now read "Solfege, pitch names and singing" (the owner's own line, one word
+changed). The design reference page and the delivery plan say the same; the mock-up picture in
+`docs/design/start-menu/` was made before and still shows "letter names". Tests: `test/e2e/hub.spec.ts`.
+
+## Unreleased — the video's note badge: white, with larger, plainer notes (restored)
+
+**A fix: a change that never reached `main`.** The owner found the notes in the corner of a held card, in the video, too
+small and thin. They were redrawn (a white badge with a dark edge, a fifth of the card wide, the note larger and plainer)
+and the owner was told so, but that commit was pushed to #58's branch 21 seconds after #58 merged, so it never reached
+`main`, which kept the small dark badge with thin white notes. It is restored here, in the corner each set of cards
+leaves free (the top right of a stave card). Tests: `test/e2e/pitch-make.spec.ts` and `test/e2e/notation-make.spec.ts`
+check the badge in the video (white, with a dark note in it; the old dark badge fails them), and
+`test/unit/stave.test.ts` checks that it clears the stave at its real size.
+
 ## Unreleased — Notation names its notes by their pitches; the stave notes are black unless their colour is chosen
 
 **Intentional change, at the owner's request (2026-12-16).** The owner teaches with movable do: do is wherever the key
