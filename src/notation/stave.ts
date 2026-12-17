@@ -201,6 +201,39 @@ export function drawStaveCard(ctx: Context, note: StaveNote, options: StaveOptio
     ctx.restore();
 }
 
+/**
+ * How a pupil's own note is drawn over the right stave card when a tune is answered wrongly: the same note head, with
+ * its ledger line, in ink, see-through, with a firmer edge. The stave and the right note show through it, so the right
+ * melody's shape and the pupil's can be compared. It is no bell's colour: a colour is a scale point.
+ */
+export const GHOST = { fill: 0.35, edge: 0.8, ledger: 0.5, width: 0.1 } as const;
+
+/** Draw a pupil's note (see GHOST) over a stave card already drawn in a square of `size`. */
+export function drawGhostNote(ctx: Context, note: StaveNote, size: number = LAYOUT.side): void {
+    const L = LAYOUT, S = L.space;
+    ctx.save();
+    ctx.scale(size / L.side, size / L.side);
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
+    ctx.lineCap = 'butt';
+    ctx.globalAlpha = GHOST.ledger;
+    ctx.lineWidth = L.line;
+    for (const y of ledgersOf(note)) {
+        ctx.beginPath();
+        ctx.moveTo(L.noteX - L.ledgerHalf * S, y);
+        ctx.lineTo(L.noteX + L.ledgerHalf * S, y);
+        ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(L.noteX, noteY(note), L.note.rx * S, L.note.ry * S, L.note.tilt, 0, Math.PI * 2);
+    ctx.globalAlpha = GHOST.fill;
+    ctx.fill();
+    ctx.globalAlpha = GHOST.edge;
+    ctx.lineWidth = GHOST.width * S;
+    ctx.stroke();
+    ctx.restore();
+}
+
 /** The plate and the white panel every card has. */
 function cardFace(ctx: Context, plate: string): void {
     const L = LAYOUT;

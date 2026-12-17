@@ -20,7 +20,7 @@ import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, t
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings } from './settings';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
-import { pictureOf, picturesReady } from './pictures';
+import { answerOf, pictureOf, picturesReady } from './pictures';
 import { hashOf, routeOf, type Route } from './route';
 
 const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
@@ -260,6 +260,16 @@ function drawRound(startAtOnce: boolean): void {
         cell.replaceChildren(picture(slotLook(kind, i, look), id, reading && i === 0 ? false : undefined));
         cell.setAttribute('aria-label', reading && i === 0 ? 'A note on the stave' : nameOf(slotLook(kind, i, look), id));
     };
+    /** Whether the answer is shown with the pupil's notes over the right ones (a tune on the stave answered wrongly): kept through a replay. */
+    let both = false;
+    /** A note of a tune on the stave answered wrongly: the right note with the pupil's drawn over it, see-through, and both said. */
+    const showBoth = (i: number, right: string, yours: string) => {
+        const cell = cells()[i];
+        cell.classList.remove('waiting');
+        cell.replaceChildren(el('img', { src: answerOf(right, yours, options()), alt: '', draggable: 'false' }));
+        cell.dataset.yours = yours;
+        cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${PITCH_NAME[yours as StaveNote] ?? yours}`);
+    };
     const light = (i: number | null) => {
         if (!settings.light) return;
         cells().forEach((c, k) => c.classList.toggle('lit', k === i));
@@ -297,7 +307,7 @@ function drawRound(startAtOnce: boolean): void {
             if (i === 0 && reading) light(0);
             if (reading) return;
             if (i === 0) show(0, round.sequence[0]);
-            if (withCards && i > 0) show(i, round.sequence[i]);
+            if (withCards && i > 0) { if (both) showBoth(i, round.sequence[i], p.answer[i]); else show(i, round.sequence[i]); }
             light(i);
             p.heard = Math.max(p.heard, i);
             if (i === last) { startClock(); prompt(); }
@@ -372,16 +382,22 @@ function drawRound(startAtOnce: boolean): void {
         p.answered = true;
         p.results.push({ right: result.right, replays: p.replays, points: result.points });
         if (speed) (speed.firstElementChild as HTMLElement).style.width = `${Math.round((100 * result.points) / mostFor(round))}%`;
+        // A tune on the stave answered wrongly keeps the pupil's notes, drawn see-through over the right ones: melodic
+        // dictation is about the melody's shape, so the two shapes are seen together. Otherwise a wrong card is replaced
+        // by the right one.
+        both = !result.right && look === 'stave';
         cells().forEach((cell, i) => {
             if (i === 0) return;
             cell.classList.add(result.marks[i] ? 'right' : 'wrong');
-            if (!result.marks[i]) show(i, round.sequence[i]);
+            if (both) showBoth(i, round.sequence[i], p.answer[i]);
+            else if (!result.marks[i]) show(i, round.sequence[i]);
         });
         const found = result.marks.slice(1).filter(Boolean).length;
+        const shown = both ? 'The right notes are shown, with yours over them.' : 'The right cards are shown.';
         status.textContent = result.right ? `Yes! +${result.points}`
-            : found > 0 ? `Nearly: +${result.points}. The right cards are shown.`
-            : kind === 'dictation' ? 'Not yet. The right cards are shown.'
-            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}.`;
+            : found > 0 ? `Nearly: +${result.points}. ${shown}`
+            : kind === 'dictation' ? `Not yet. ${shown}`
+            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}${both ? '; yours is shown over it' : ''}.`;
         root.dataset.result = result.right ? 'right' : 'wrong';
         score.textContent = `Score ${p.results.reduce((s, r) => s + r.points, 0)}`;
         for (const b of choices.querySelectorAll('button')) b.disabled = true;
@@ -777,6 +793,8 @@ if (import.meta.env.MODE === 'test') {
             staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
             pitchCard: (note: string) => pictureOf('pitches', note, { colour: false, words: true }),
             ready: () => picturesReady(),
+            /** A note of a tune on the stave as a slot shows it after the answer: the right note alone, or with the pupil's over it. */
+            answerCard: (right: string, yours: string | null, words: boolean) => (yours === null ? pictureOf('stave', right, options(words)) : answerOf(right, yours, options(words))),
             /** Tap a take at these times (in beats from the first beat to tap) and judge it at once. */
             tap: (taps: Tap[]) => { currentTake?.inject(taps); },
             /** Tap a take on the page's clock, `ms` after its first beat is heard, as a real tap is timed; judge it at once. */

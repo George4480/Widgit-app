@@ -772,6 +772,9 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
   name of its own (the high do too); a hidden button handing the focus to the cards; a double click on "Show me" or on a
   card showing the note once, counted neither as a second hearing nor as an answer;
 - a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
+- a tune on the stave answered wrongly (Write the tune, and Hear and find): each right note with the pupil's drawn over
+  it, see-through (in the picture: the right note solid, the pupil's grey, a stave line showing through it), each slot
+  saying both notes; answered rightly, the notes alone;
 - reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
   tune with stave cards (each with its pitch, the notes black unless "Colour the stave notes" is chosen);
@@ -782,7 +785,7 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
 - every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
 
 The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card or a
-pitch card as drawn) is in test builds only.
+pitch card as drawn, a note of a tune as a slot shows it after the answer) is in test builds only.
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
 eight stave cards in order, named C to High C, held for the length chosen and timed from the tempo; the length ("4

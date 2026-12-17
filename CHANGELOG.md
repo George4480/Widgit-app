@@ -4,6 +4,24 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Write the tune: a wrong answer keeps the pupil's notes, see-through over the right ones
+
+**Intentional change, at the owner's request (2026-12-17):** "when … you get it wrong, you need to show the selection
+over the top of the correct ones with a decent amount of transparency so they can see the shape, as melodic dictation is
+all about melody shape."
+- **Before:** a wrong answer replaced each wrong card with the right one, so the pupil's own tune was gone.
+- **Now,** for a tune on the stave (Write the tune, and Hear and find, its two-note form): every note the pupil wrote
+  stays, drawn over the right card as a see-through note head (with its ledger line) in ink with a firmer edge. The right
+  notes stay solid, and the stave shows through the pupil's, so the right melody's shape and the pupil's are seen
+  together. It is no bell's colour: a colour is a scale point. The slots keep their right and wrong marks; each says both
+  notes ("G on the stave; you chose E"); the status says "The right notes are shown, with yours over them."
+- A right answer shows the notes alone, as before. Pitch's Melodic dictation (bells and hand signs) is unchanged: its
+  cards stand in a row, with no height to compare.
+
+Tests: `test/e2e/resources.spec.ts` (a wrong Write the tune: every slot is the right card with the pupil's note over it,
+marked and said; the picture itself: the right note solid, the pupil's grey, the stave line showing through it; a right
+answer: the notes alone; Hear and find answered wrongly).
+
 ## Unreleased — Pitch is heard in a new key each round (movable do)
 
 **Intentional change, at the owner's request (2026-12-17).** In movable do the steps between notes are what is taught:
