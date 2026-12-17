@@ -1,11 +1,12 @@
 // The stave cards: a note on a five-line stave with a treble clef, drawn by the app (no picture file is its source),
 // from middle C on a ledger line below the stave up to the C in the third space. A note on the stave is a fixed pitch,
 // so it is named by its pitch (C, D, E …): solfa is movable (do is wherever the key puts it), so a stave note has no
-// solfa name of its own. A card writes its pitch beneath, or shows the note alone. Its note is black, or, if the
-// teacher chooses, in the colour its bell has in C major (C as do: red, D orange …).
+// solfa name of its own. A card writes its pitch beneath, or shows the note alone. Its note is always black: a bell's
+// colour is a scale point (do is scale point 1, wherever the key puts it), not a pitch.
 //
-// The notes are kept by the names they have in C major (do is C … the high do is the C above), as the bells' cards are
-// kept, so a stave card and a bell are the same pitch; what is shown is always the pitch.
+// In the code the notes are filed under their scale points in C major (do … do-high: middle C to the C above), as the
+// bells' cards are, so a stave note sounds through the same pitch model as a bell with do on C. That is filing only:
+// nothing shown says so, and what is shown is always the pitch.
 //
 // Pitch cards (drawPitchCard) answer a note on the stave: one pitch on a card of its own.
 //
@@ -21,11 +22,6 @@ export type StaveNote = (typeof STAVE_NOTES)[number];
 
 /** Where each note sits, in half-spaces up from the bottom line (E above middle C): do on the first ledger line below. */
 export const STAFF_STEP: Readonly<Record<StaveNote, number>> = { do: -2, re: -1, mi: 0, fa: 1, sol: 2, la: 3, ti: 4, 'do-high': 5 };
-
-/** The bells' colours, sampled from the owner's bell cards (src/teach/cards/<note>.jpg): a stave note's colour in C major, if chosen. */
-export const BELL_COLOURS: Readonly<Record<StaveNote, string>> = {
-    do: '#f04e5d', re: '#fe9033', mi: '#fcc641', fa: '#5ec660', sol: '#26b0a4', la: '#704de7', ti: '#ea4e97', 'do-high': '#f34b5c',
-};
 
 /** The pitch of each note, as it is written: middle C to the C above. */
 export const PITCH: Readonly<Record<StaveNote, string>> = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', ti: 'B', 'do-high': 'C' };
@@ -117,7 +113,7 @@ export const LAYOUT = {
     line: 7,
     clefX: 168,
     noteX: 520,
-    note: { rx: 0.68, ry: 0.5, tilt: -0.35, edge: 0.09 },
+    note: { rx: 0.68, ry: 0.5, tilt: -0.35 },
     ledgerHalf: 0.95,
     word: { y: 884, size: 112 },
 } as const;
@@ -134,8 +130,6 @@ export function ledgersOf(note: StaveNote): number[] {
 }
 
 export interface StaveOptions {
-    /** Colour the note in its bell's colour in C major (otherwise it is black). */
-    readonly colour: boolean;
     /** Write the note's pitch beneath the stave. */
     readonly words: boolean;
 }
@@ -183,13 +177,8 @@ export function drawStaveCard(ctx: Context, note: StaveNote, options: StaveOptio
     const y = noteY(note);
     ctx.beginPath();
     ctx.ellipse(L.noteX, y, L.note.rx * S, L.note.ry * S, L.note.tilt, 0, Math.PI * 2);
-    ctx.fillStyle = options.colour ? BELL_COLOURS[note] : INK;
+    ctx.fillStyle = INK;
     ctx.fill();
-    if (options.colour) {
-        ctx.lineWidth = L.note.edge * S;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-    }
 
     if (options.words) {
         ctx.font = `700 ${L.word.size}px Andika, sans-serif`;
@@ -216,8 +205,15 @@ function cardFace(ctx: Context, plate: string): void {
 }
 
 /**
- * Draw a pitch card filling a square of `size`: the note's pitch, large, in the middle of the panel, and for the C
- * above middle C the word "high" over it. The font must be loaded first (Andika, bold).
+ * Where a pitch card's writing goes, in card units. As on a stave card, the band at the top is left empty: that is where
+ * the board maker draws how long a card is held (its "4 beats" label, or the note in the video), so the pitch and the
+ * word "high" sit below it.
+ */
+export const PITCH_LAYOUT = { size: 480, y: 800, highY: 870, high: { size: 140, y: 480 } } as const;
+
+/**
+ * Draw a pitch card filling a square of `size`: the note's pitch, large, below the band kept for the length, and for
+ * the C above middle C the word "high" over it. The font must be loaded first (Andika, bold).
  */
 export function drawPitchCard(ctx: Context, note: StaveNote, size: number = LAYOUT.side): void {
     const L = LAYOUT;
@@ -227,11 +223,12 @@ export function drawPitchCard(ctx: Context, note: StaveNote, size: number = LAYO
     ctx.fillStyle = INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '700 520px Andika, sans-serif';
-    ctx.fillText(PITCH[note], L.side / 2, note === 'do-high' ? 820 : 700);
+    const P = PITCH_LAYOUT;
+    ctx.font = `700 ${P.size}px Andika, sans-serif`;
+    ctx.fillText(PITCH[note], L.side / 2, note === 'do-high' ? P.highY : P.y);
     if (note === 'do-high') {
-        ctx.font = '700 180px Andika, sans-serif';
-        ctx.fillText('high', L.side / 2, 320);
+        ctx.font = `700 ${P.high.size}px Andika, sans-serif`;
+        ctx.fillText('high', L.side / 2, P.high.y);
     }
     ctx.restore();
 }

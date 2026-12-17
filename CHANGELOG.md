@@ -4,6 +4,35 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Create: pitch cards; the stave notes are always black (do is scale point 1, not C)
+
+**Intentional change, at the owner's request (2026-12-17).**
+- **Pitch cards.** `/resource-creator-pitches/` is a board maker of its own, with the pitch cards C to High C. Each card is
+  held for the length chosen, as a bell is. It is paired with the stave cards: "Switch to the pitch cards" and "Switch
+  to the stave cards". The cards are drawn by the app (`drawPitchCard`) and saved as files by
+  `docs/brand/make-stave-cards.mjs`.
+- **A free band at the top of every pitch card.** A held card says its length there, so the pitch sits a little lower
+  than before, as a stave card's notes sit below theirs. The answers in Read the note use the same drawing, so they
+  look the same.
+- **Nothing colours the stave notes "with do on C" any more.** The owner: "Do isn't C, it's scale point 1." A bell's
+  colour marks a scale point, and moves with the key (#68 has the Pitch activities change key each round); a note on
+  the stave is a fixed pitch. So the teaching setting **"Colour the stave notes like the bells, with do on C"** (off at
+  first, since #63) is gone, with the drawing of coloured stave notes. A record kept on a device that chose it keeps
+  its other choices; that one is not read. (A colour box planned for the Notation board maker was dropped for the same
+  reason before it shipped.)
+- **Quick changes of "Show the word" or "Show the pitch" are made in turn.** A swap takes a moment to draw and replaced
+  the pictures as it found them, so turning the box off and on again quickly left the words hidden, and a card pressed
+  just before the box changed kept its old picture. Placing a card, the box's swap and Make my video now run one at a
+  time, in the order asked, each as the controls were when it was pressed.
+- **Files.** The 16 stave card files are byte-identical; 8 pitch card files are new, each with a provenance record.
+
+Tests: `test/e2e/pitches-make.spec.ts` (new: the tray, links both ways, lengths and timing, the length drawn in the
+band without touching the pitch, every card's band free), `test/e2e/notation-make.spec.ts` (no box colours the notes;
+quick changes of "Show the pitch"; the link), `test/e2e/resources.spec.ts` (Write the tune with an old record that chose
+the colours; no colour among the settings; the pitch card files match the drawing), `test/e2e/build.spec.ts` (the card
+files), `test/unit/stave.test.ts` (the sets; no coloured stave file), `test/unit/exercises.test.ts` (no colour setting;
+an old record keeps its other choices) and `test/unit/compile-pitch-board.test.ts` (the pitch cards' notes).
+
 ## Unreleased — every presentation mode offers the settings it uses
 
 **Intentional change, at the owner's request (2026-12-16).** Until now every mode but the Conveyor hid six of the nine

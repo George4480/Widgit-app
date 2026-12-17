@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
  * /resource-creator/ (the app reads its version from the address), so it is not a second source file: the build emits
  * a copy of the built app page, and the dev server answers the version's address with the app page.
  */
-const VERSIONS = ['rhythm', 'syllables', 'pitch', 'handsigns', 'notation'];
+const VERSIONS = ['rhythm', 'syllables', 'pitch', 'handsigns', 'notation', 'pitches'];
 function appVersions(): Plugin {
     return {
         name: 'see-song-app-versions',

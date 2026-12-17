@@ -54,6 +54,14 @@ import staffTi from '../teach/cards/staff-ti.jpg?url';
 import staffTiBare from '../teach/cards/staff-ti-bare.jpg?url';
 import staffDoHigh from '../teach/cards/staff-do-high.jpg?url';
 import staffDoHighBare from '../teach/cards/staff-do-high-bare.jpg?url';
+import pitchDo from '../teach/cards/pitch-do.jpg?url';
+import pitchRe from '../teach/cards/pitch-re.jpg?url';
+import pitchMi from '../teach/cards/pitch-mi.jpg?url';
+import pitchFa from '../teach/cards/pitch-fa.jpg?url';
+import pitchSol from '../teach/cards/pitch-sol.jpg?url';
+import pitchLa from '../teach/cards/pitch-la.jpg?url';
+import pitchTi from '../teach/cards/pitch-ti.jpg?url';
+import pitchDoHigh from '../teach/cards/pitch-do-high.jpg?url';
 import avocado from '../teach/cards/avocado.jpg?url';
 import beet from '../teach/cards/beet.jpg?url';
 import cherry from '../teach/cards/cherry.jpg?url';
@@ -67,6 +75,14 @@ export interface CardFile {
 
 /** The picture file of each card, by card id. */
 export const CARD_FILES: Readonly<Record<string, CardFile>> = {
+    'pitch-do': { url: pitchDo, mime: 'image/jpeg' },
+    'pitch-re': { url: pitchRe, mime: 'image/jpeg' },
+    'pitch-mi': { url: pitchMi, mime: 'image/jpeg' },
+    'pitch-fa': { url: pitchFa, mime: 'image/jpeg' },
+    'pitch-sol': { url: pitchSol, mime: 'image/jpeg' },
+    'pitch-la': { url: pitchLa, mime: 'image/jpeg' },
+    'pitch-ti': { url: pitchTi, mime: 'image/jpeg' },
+    'pitch-do-high': { url: pitchDoHigh, mime: 'image/jpeg' },
     beet: { url: beet, mime: 'image/jpeg' },
     cherry: { url: cherry, mime: 'image/jpeg' },
     pineapple: { url: pineapple, mime: 'image/jpeg' },

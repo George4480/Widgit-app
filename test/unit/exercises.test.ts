@@ -251,12 +251,14 @@ describe('teaching settings', () => {
         expect(TEMPOS.map(beatSeconds)).toEqual([1, 0.75, 0.6]);
     });
 
-    it('colour the stave notes only when chosen; the old "colour" choice (on unless turned off) is not read', () => {
-        expect(DEFAULT_SETTINGS.staveColour).toBe(false);
-        expect(settingsFrom({ colour: true }).staveColour).toBe(false);
-        expect(settingsFrom({ colour: true })).not.toHaveProperty('colour');
-        expect(settingsFrom({ staveColour: true }).staveColour).toBe(true);
-        expect(settingsFrom({ staveColour: 'yes' }).staveColour).toBe(false);
+    it('never colour the stave notes: do is scale point 1, not C; an old record that chose the colour keeps its other choices', () => {
+        expect(Object.keys(DEFAULT_SETTINGS).filter((k) => /colou?r/i.test(k))).toEqual([]);
+        for (const old of [{ staveColour: true, light: false }, { colour: true, light: false }]) {
+            const s = settingsFrom(old);
+            expect(s).toEqual({ ...DEFAULT_SETTINGS, light: false });
+            expect(s).not.toHaveProperty('staveColour');
+            expect(s).not.toHaveProperty('colour');
+        }
     });
 });
 

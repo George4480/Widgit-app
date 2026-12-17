@@ -171,7 +171,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         const r = (await round(page))!;
         expect(r.clock).toBe(true);
-        const noPitch = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, false, false), r.sequence[0]);
+        const noPitch = await page.evaluate((note) => (window as any).__seesongTest.exercises.staveCard(note, false), r.sequence[0]);
         await expect(page.locator('.slot.given img')).toHaveAttribute('src', noPitch);
         await expect(page.locator('.status')).toHaveText('Which pitch is it?');
         // The answers are the pitches (a note on the stave is a fixed pitch; do moves with the key), drawn by the app.
@@ -242,20 +242,23 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.choice').first()).toBeFocused();
     });
 
-    test('write the tune: built with the stave cards, each with its pitch, the notes black unless their colour is chosen', async ({ page }) => {
-        const drawn = (note: string, colour: boolean) => page.evaluate(([n, c]) => (window as any).__seesongTest.exercises.staveCard(n, c, true) as string, [note, colour] as const);
+    test('write the tune: built with the stave cards, each with its pitch and black, even where an old record chose the bells\' colours', async ({ page }) => {
+        const drawn = (note: string) => page.evaluate((n) => (window as any).__seesongTest.exercises.staveCard(n, true) as string, note);
         await enter(page, 'notation', 'dictation', 'stave', 1);
         await page.locator('button.play').click();
         const r = await heardAll(page);
-        await expect(choice(page, r.choices[0]).locator('img')).toHaveAttribute('src', await drawn(r.choices[0], false));
+        await expect(choice(page, r.choices[0]).locator('img')).toHaveAttribute('src', await drawn(r.choices[0]));
         await expect(choice(page, 'do')).toHaveAttribute('aria-label', 'C on the stave');
         for (const id of r.sequence.slice(1)) await choice(page, id).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
-        // Chosen in the settings, each note takes its bell's colour, with do on C.
-        await keep(page, { staveColour: true });
+        // A record kept while the stave could be coloured, with do on C, still says so. It is not read: a bell's colour is
+        // a scale point, and do is scale point 1 wherever the key puts it, so the notes on the stave stay black.
+        await keep(page, { staveColour: true, light: false });
         await enter(page, 'notation', 'dictation', 'stave', 1);
-        await expect(choice(page, 'sol').locator('img')).toHaveAttribute('src', await drawn('sol', true));
-        expect(await drawn('sol', true)).not.toBe(await drawn('sol', false));
+        await expect(choice(page, 'sol').locator('img')).toHaveAttribute('src', await drawn('sol'));
+        const kept = await page.evaluate(() => (window as any).__seesongTest.exercises.settings());
+        expect(kept, 'the rest of the record is kept').toMatchObject({ light: false });
+        expect(kept).not.toHaveProperty('staveColour');
     });
 
     test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, calm motion', async ({ page }) => {
@@ -263,7 +266,7 @@ test.describe('ready-made activities @resources', () => {
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
         await expect(dialog).toBeVisible();
-        await expect(dialog.getByRole('checkbox', { name: 'Colour the stave notes like the bells, with do on C' })).not.toBeChecked();
+        await expect(dialog.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the stave notes: do is not C').toHaveCount(0);
         for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the pitches under the stave notes'])
             await dialog.getByRole('checkbox', { name }).uncheck();
         await dialog.getByRole('checkbox', { name: 'Calm motion: nothing grows or slides' }).check();
@@ -286,12 +289,16 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.status')).toHaveText('Yes! +100');
     });
 
-    test('the stave cards drawn on the page are the committed card files', async ({ page }) => {
+    test('the stave cards and pitch cards drawn on the page are the committed card files', async ({ page }) => {
         await open(page, '#notation');
-        for (const [note, colour, words, file] of [['sol', false, true, 'staff-sol.jpg'], ['do-high', false, true, 'staff-do-high.jpg'], ['do', false, false, 'staff-do-bare.jpg']] as const) {
-            const drawn = await page.evaluate(([n, c, w]) => (window as any).__seesongTest.exercises.staveCard(n, c, w), [note, colour, words] as const);
+        for (const [note, words, file] of [
+            ['sol', true, 'staff-sol.jpg'], ['do-high', true, 'staff-do-high.jpg'], ['do', false, 'staff-do-bare.jpg'],
+            // a pitch card: the same drawing the activities answer with
+            ['do-high', null, 'pitch-do-high.jpg'], ['fa', null, 'pitch-fa.jpg'],
+        ] as const) {
+            const drawn = await page.evaluate(([n, w]) => (w === null ? (window as any).__seesongTest.exercises.pitchCard(n) : (window as any).__seesongTest.exercises.staveCard(n, w)), [note, words] as const);
             const saved = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards', file)).toString('base64')}`;
-            const mean = await page.evaluate(async ([a, b]) => {
+            const diff = await page.evaluate(async ([a, b]) => {
                 const load = async (src: string) => {
                     const im = new Image(); im.src = src; await im.decode();
                     const c = document.createElement('canvas'); c.width = c.height = 400;
@@ -301,9 +308,18 @@ test.describe('ready-made activities @resources', () => {
                 const [pa, pb] = await Promise.all([load(a), load(b)]);
                 let sum = 0;
                 for (let i = 0; i < pa.length; i += 4) for (let k = 0; k < 3; k++) sum += Math.abs(pa[i + k] - pb[i + k]);
-                return sum / (pa.length * 0.75);
+                // The worst 16 px square too: a small part drawn in another place hardly moves the mean of the whole card.
+                let worst = 0;
+                for (let by = 0; by < 400; by += 16) for (let bx = 0; bx < 400; bx += 16) {
+                    let s = 0;
+                    for (let y = by; y < by + 16; y++) for (let x = bx; x < bx + 16; x++) for (let k = 0; k < 3; k++) { const i = (y * 400 + x) * 4 + k; s += Math.abs(pa[i] - pb[i]); }
+                    worst = Math.max(worst, s / (16 * 16 * 3));
+                }
+                return { mean: sum / (pa.length * 0.75), worst };
             }, [drawn, saved]);
-            expect(mean, `${file}: mean difference per channel`).toBeLessThan(4);
+            // JPEG noise leaves the worst square near 15 at most; "high" drawn 10 units (of 1024) higher makes it 74.
+            expect(diff.mean, `${file}: mean difference per channel`).toBeLessThan(4);
+            expect(diff.worst, `${file}: the worst 16 px square`).toBeLessThan(30);
         }
     });
 
