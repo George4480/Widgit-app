@@ -16,7 +16,7 @@ import {
     ACTIVITIES, TAPPING, activityOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
     type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
 } from './model';
-import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOWS, type Mark, type Tap } from './rhythm-time';
+import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings } from './settings';
 import { echoTrack, melody, rhythm, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -531,7 +531,7 @@ function drawTake(startAtOnce: boolean): void {
         lightCell(null);
         const toBeats = (t: number) => ((t - from - settings.tapDelay) / 1000 - take.tapFrom) / beat;
         const taps: Tap[] = injected ? [...injected] : downs.map((d) => ({ at: toBeats(d.down), ...(d.up === undefined ? {} : { up: toBeats(d.up) }) }));
-        const judged = judge(sounds, taps, WINDOWS[settings.tapWindow]);
+        const judged = judge(sounds, taps, WINDOW);
         p.answered = true;
         p.results.push({ right: judged.right, replays: p.replays, points: judged.points });
         const dot = (m: Mark) => el('i', { class: `m ${m}` }, m === 'early' ? '‹' : m === 'late' ? '›' : m === 'short' ? '–' : '');
@@ -642,7 +642,7 @@ function openSettings(): void {
     dialog ??= buildSettings();
     for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
         if (input.type === 'checkbox') input.checked = settings[input.name as keyof Settings] as boolean;
-        else input.checked = input.value === String(settings[input.name as 'tempo' | 'tapWindow']);
+        else input.checked = input.value === String(settings[input.name as 'tempo']);
     }
     showDelay();
     dialog.showModal();
@@ -678,9 +678,7 @@ function buildSettings(): HTMLDialogElement {
             check('countIn', 'Count four beats in before a rhythm'),
             check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
             check('calm', 'Calm motion: nothing grows or slides'),
-            el('div', { class: 'tempo', role: 'radiogroup', 'aria-label': 'Tap timing' },
-                el('span', { class: 'group-label', 'aria-hidden': 'true' }, 'Tapping:'),
-                ...(['generous', 'standard'] as const).map((w) => el('label', {}, el('input', { type: 'radio', name: 'tapWindow', value: w }), el('span', {}, w === 'generous' ? 'Generous' : 'Standard')))),
+            el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
             el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton)),
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {

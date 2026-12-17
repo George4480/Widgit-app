@@ -6,6 +6,10 @@
 // enough; a sound with no tap is missed and a tap with no sound is extra. A long note (ta-a, ta-a-a-a) is pressed and
 // held: let go too soon and it is short.
 //
+// The owner's rule for how near is near enough: a tap 90% accurate or better (within a tenth of a beat either side) is
+// on the beat, green, for full points; a tap further off, but nearer this sound than any other, is early or late, amber,
+// for half the points.
+//
 // Pure: no page, no sound, no clock.
 
 import { CARD_BEATS, CARD_LENGTH } from '../teach/resource-sets';
@@ -49,19 +53,19 @@ export interface Tap {
 
 export type Mark = 'on-time' | 'early' | 'late' | 'short' | 'missed';
 
-/** How near a tap must be, in beats: on time within `onTime`, counted (early or late) within `near`. */
+/**
+ * How near a tap must be, in beats: on the beat within `onTime`, counted as early or late within `near` (and never more
+ * than half way to the sound before or after, so no tap can count for two).
+ */
 export interface Windows {
     readonly onTime: number;
     readonly near: number;
 }
-/** The teacher's choice of how near is near enough (src/exercises/settings.ts, "tap timing"). */
-export const WINDOWS: Readonly<Record<'generous' | 'standard', Windows>> = {
-    generous: { onTime: 0.15, near: 0.3 },
-    standard: { onTime: 0.1, near: 0.2 },
-};
+/** The owner's rule: on the beat within a tenth of a beat either side (90% accurate); early or late up to half a beat. */
+export const WINDOW: Windows = { onTime: 0.1, near: 0.5 };
 
-/** Points for each sound, by how it was tapped; an extra tap takes off `EXTRA_COST`. */
-export const POINTS: Readonly<Record<Mark, number>> = { 'on-time': 100, early: 60, late: 60, short: 60, missed: 0 };
+/** Points for each sound, by how it was tapped: full on the beat, half early, late or not held; an extra tap takes off `EXTRA_COST`. */
+export const POINTS: Readonly<Record<Mark, number>> = { 'on-time': 100, early: 50, late: 50, short: 50, missed: 0 };
 export const EXTRA_COST = 25;
 /** A long note let go before this share of its length is short. */
 export const HOLD_SHARE = 0.6;
