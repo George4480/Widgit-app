@@ -405,6 +405,23 @@ test.describe('@C10 Result view: settings drop-down', () => {
         expect(await drawerStates(page)).toEqual(onlyOpen('drawer-main'));
     });
 
+    test('a group chosen and the list brought back at once stays brought back: the group\'s late toggle event does not fold it', async ({ page }) => {
+        await timedProject(page);
+        await toResultAsOpened(page);
+        await page.locator('#btn-toggle-settings').click();
+        await expect(list(page)).toBeVisible();
+        // Both presses in one task, so the browser's toggle event for the chosen group comes after the second (as it can
+        // when Enter is pressed twice quickly: input is handled before queued events).
+        await page.evaluate(() => {
+            (document.querySelector('.style-picker-opt[data-drawer="drawer-canon"]') as HTMLElement).click();
+            (document.getElementById('style-picker-btn') as HTMLElement).click();
+        });
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));          // the toggle events have come
+        await expect(face(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(list(page)).toBeVisible();
+        expect(await drawerStates(page)).toEqual(onlyOpen('drawer-canon'));
+    });
+
     test('the face and the rows are buttons: Space and Enter choose a group, Escape folds the list, and the focus stays on the face so the next Tab goes into the group', async ({ page }) => {
         await timedProject(page);
         await toResultAsOpened(page);

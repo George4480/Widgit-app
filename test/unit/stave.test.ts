@@ -26,9 +26,9 @@ describe('the stave cards', () => {
         expect(Math.min(...clefXs)).toBeGreaterThan(panel.x + panel.edge);
         const clefRight = Math.max(...clefXs);
         expect(clefRight).toBeLessThan(LAYOUT.noteX - LAYOUT.note.rx * S);
-        // What the board maker draws in the top-right corner, 0.115 of the side in from it: the video's note (0.085 of the
-        // side times 3.2 by 2.6) and the board's "4 beats" label (bounded here at 0.45 by 0.15 of the side, wider than it is).
-        for (const [w, h] of [[LAYOUT.side * 0.085 * 3.2, LAYOUT.side * 0.085 * 2.6], [LAYOUT.side * 0.45, LAYOUT.side * 0.15]]) {
+        // What the board maker draws in the top-right corner, 0.115 of the side in from it: the video's note badge (0.2 of
+        // the side square) and the board's "4 beats" label (bounded here at 0.45 by 0.15 of the side, wider than it is).
+        for (const [w, h] of [[LAYOUT.side * 0.2, LAYOUT.side * 0.2], [LAYOUT.side * 0.45, LAYOUT.side * 0.15]]) {
             const badge = { left: LAYOUT.side * (1 - 0.115) - w, bottom: LAYOUT.side * 0.115 + h };
             expect(top - LAYOUT.line / 2, 'the stave is below the badge').toBeGreaterThan(badge.bottom);
             expect(clefRight, 'the clef is left of the badge').toBeLessThan(badge.left);

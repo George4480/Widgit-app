@@ -1,5 +1,5 @@
 {
- "commit": "8ad9de3e945306f8141a61c7a7742ed3218724cf",
+ "commit": "ce5a9e06db927d27f6b06284dea37603d4e3a8e4",
  "counts": {
   "files": 701,
   "byClass": {
@@ -13,7 +13,7 @@
    },
    "documentation": {
     "files": 13,
-    "bytes": 404264
+    "bytes": 406638
    },
    "benchmark": {
     "files": 4,
@@ -21,7 +21,7 @@
    },
    "original-asset": {
     "files": 50,
-    "bytes": 15305355
+    "bytes": 15305551
    },
    "example": {
     "files": 3,
@@ -29,7 +29,7 @@
    },
    "entry": {
     "files": 4,
-    "bytes": 704921
+    "bytes": 705451
    },
    "tooling": {
     "files": 21,
@@ -37,7 +37,7 @@
    },
    "source": {
     "files": 59,
-    "bytes": 534610
+    "bytes": 534948
    },
    "source-asset": {
     "files": 66,
@@ -45,7 +45,7 @@
    },
    "test": {
     "files": 382,
-    "bytes": 12383122
+    "bytes": 12387955
    },
    "fixture": {
     "files": 85,
@@ -84,7 +84,7 @@
   },
   "CHANGELOG.md": {
    "class": "documentation",
-   "bytes": 114735
+   "bytes": 117053
   },
   "CONTRIBUTING.md": {
    "class": "documentation",
@@ -355,15 +355,15 @@
   },
   "docs/delivery-plan.md": {
    "class": "documentation",
-   "bytes": 77722
+   "bytes": 77778
   },
   "docs/design/start-menu/README.md": {
    "class": "original-asset",
-   "bytes": 8312
+   "bytes": 8509
   },
   "docs/design/start-menu/index.html": {
    "class": "original-asset",
-   "bytes": 7213
+   "bytes": 7212
   },
   "docs/design/start-menu/start-menu-mock.png": {
    "class": "original-asset",
@@ -395,7 +395,7 @@
   },
   "index.html": {
    "class": "entry",
-   "bytes": 12750,
+   "bytes": 12748,
    "imports": [
     "src/assets/brand/apple-touch-icon.png",
     "src/assets/brand/favicon-32.png",
@@ -406,8 +406,8 @@
   },
   "index.tsx": {
    "class": "entry",
-   "bytes": 455596,
-   "lines": 9708,
+   "bytes": 456128,
+   "lines": 9715,
    "imports": [
     "pkg:@vercel/analytics",
     "pkg:file-saver",
@@ -1348,7 +1348,7 @@
   },
   "src/music/pitch.ts": {
    "class": "source",
-   "bytes": 8827,
+   "bytes": 8836,
    "lines": 144,
    "layer": "pure",
    "imports": [
@@ -1363,9 +1363,9 @@
     "SOLFEGE",
     "frequencyOf",
     "frequencyOfMidi",
-    "letterOf",
     "midiOf",
     "parsePitch",
+    "pitchNameOf",
     "solfegeOf",
     "toRhythm",
     "validatePitch"
@@ -2771,8 +2771,8 @@
   },
   "src/workspace/make-board.ts": {
    "class": "source",
-   "bytes": 21410,
-   "lines": 374,
+   "bytes": 21739,
+   "lines": 381,
    "imports": [
     "src/geometry/grid-slots.ts",
     "src/geometry/keep-shape.ts (type) (lazy)",
@@ -4164,8 +4164,8 @@
   },
   "test/e2e/characterisation/c10-result.spec.ts": {
    "class": "test",
-   "bytes": 69954,
-   "lines": 1117,
+   "bytes": 71064,
+   "lines": 1134,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "test/e2e/characterisation/c06-09-helpers.ts",
@@ -4501,7 +4501,7 @@
   },
   "test/e2e/hub.spec.ts": {
    "class": "test",
-   "bytes": 35648,
+   "bytes": 35646,
    "lines": 559,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
@@ -4626,8 +4626,8 @@
   },
   "test/e2e/notation-make.spec.ts": {
    "class": "test",
-   "bytes": 7096,
-   "lines": 112,
+   "bytes": 8956,
+   "lines": 144,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/teach/resource-sets.ts",
@@ -4678,8 +4678,8 @@
   },
   "test/e2e/pitch-make.spec.ts": {
    "class": "test",
-   "bytes": 9848,
-   "lines": 155,
+   "bytes": 11719,
+   "lines": 187,
    "imports": [
     "pkg:@playwright/test (type) (lazy)",
     "src/teach/resource-sets.ts",
@@ -5929,7 +5929,7 @@
   },
   "test/unit/pitch.test.ts": {
    "class": "test",
-   "bytes": 5118,
+   "bytes": 5134,
    "lines": 81,
    "imports": [
     "pkg:vitest",
@@ -6021,7 +6021,7 @@
   },
   "test/unit/stave.test.ts": {
    "class": "test",
-   "bytes": 5624,
+   "bytes": 5602,
    "lines": 83,
    "imports": [
     "pkg:vitest",
