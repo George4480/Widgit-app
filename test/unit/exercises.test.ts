@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    ACTIVITIES, REST, ROUNDS, TAP_ROUNDS, balanced, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
+    ACTIVITIES, KEY_RANGE, REST, ROUNDS, TAP_ROUNDS, balanced, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
     type Area, type Kind, type Level, type Look,
 } from '../../src/exercises/model';
 import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } from '../../src/exercises/settings';
@@ -445,5 +445,60 @@ describe('a take in words', async () => {
         expect(takeSummary({ marks: ['on-time', 'on-time', 'late'], errors: [], extra: 0, points: 260, right: true })).toBe('Yes! 2 of 3 on time · a little late · +260');
         expect(takeSummary({ marks: ['early', 'missed', 'short'], errors: [], extra: 2, points: 70, right: false })).toBe('0 of 3 on time · a little early · hold the long note longer · 1 missed · 2 extra taps · +70');
         expect(takeSummary({ marks: ['early', 'late'], errors: [], extra: 1, points: 95, right: true })).toBe('Yes! 0 of 2 on time · some early, some late · 1 extra tap · +95');
+    });
+});
+
+/** The strength of one frequency in a stretch of samples, `from` to `to` seconds (the Goertzel algorithm). */
+function strength(x: Float64Array, from: number, to: number, hz: number): number {
+    const w = (2 * Math.PI * hz) / SAMPLE_RATE, coeff = 2 * Math.cos(w);
+    let s1 = 0, s2 = 0;
+    for (let i = Math.floor(from * SAMPLE_RATE); i < Math.floor(to * SAMPLE_RATE); i++) { const v = x[i] + coeff * s1 - s2; s2 = s1; s1 = v; }
+    return Math.sqrt(s1 * s1 + s2 * s2 - coeff * s1 * s2);
+}
+/** The loudest pitch of a bell note, from 150 to 800 hertz: a coarse sweep, then a fine one round the best. */
+function pitchOf(x: Float64Array): number {
+    const best = (lo: number, hi: number, step: number) => {
+        let at = lo, most = -1;
+        for (let f = lo; f <= hi; f += step) { const v = strength(x, 0.05, 0.45, f); if (v > most) { most = v; at = f; } }
+        return at;
+    };
+    const rough = best(150, 800, 2);
+    return best(rough - 3, rough + 3, 0.05);
+}
+const equalTempered = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+describe('Pitch in any key (movable do: the steps between notes are what is heard)', () => {
+    it('a fifth is a fifth whatever the key: do is the key\'s note and sol is half as high again, on every key', () => {
+        for (let tonic = KEY_RANGE.low; tonic <= KEY_RANGE.high; tonic++) {
+            const doHz = pitchOf(melody(['do'], NOTE_SECONDS, tonic).samples);
+            const solHz = pitchOf(melody(['sol'], NOTE_SECONDS, tonic).samples);
+            expect(Math.abs(doHz / equalTempered(tonic) - 1), `do in key ${tonic}`).toBeLessThan(0.005);
+            expect(Math.abs(solHz / doHz / 1.5 - 1), `the fifth in key ${tonic}`).toBeLessThan(0.005);
+        }
+        // With no key given, C, as before.
+        expect(Math.abs(pitchOf(melody(['do']).samples) / equalTempered(60) - 1)).toBeLessThan(0.005);
+    });
+
+    it('a key for each round, from the B flat below middle C to the F above it, from the seed, never the same twice running', () => {
+        expect(KEY_RANGE).toEqual({ low: 58, high: 65 });
+        for (const seed of SEEDS) {
+            const keys = keysOf(8, seed);
+            expect(keys).toHaveLength(8);
+            expect(keysOf(8, seed), 'the same seed, the same keys').toEqual(keys);
+            keys.forEach((k, i) => {
+                expect(k).toBeGreaterThanOrEqual(KEY_RANGE.low);
+                expect(k).toBeLessThanOrEqual(KEY_RANGE.high);
+                if (i > 0) expect(k, `seed ${seed}, round ${i + 1}`).not.toBe(keys[i - 1]);
+            });
+        }
+        expect(new Set(SEEDS.flatMap((s) => keysOf(8, s))).size, 'every key in the range is used').toBe(8);
+        expect(keysOf(8, 1)).not.toEqual(keysOf(8, 2));
+    });
+
+    it('a new key each round unless the teacher keeps Pitch in C; an older record without the choice gets new keys', () => {
+        expect(DEFAULT_SETTINGS.changeKey).toBe(true);
+        expect(settingsFrom({ light: false }).changeKey).toBe(true);
+        expect(settingsFrom({ changeKey: false }).changeKey).toBe(false);
+        expect(settingsFrom({ changeKey: 'no' }).changeKey).toBe(true);
     });
 });
