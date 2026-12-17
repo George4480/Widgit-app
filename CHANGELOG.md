@@ -4,147 +4,24 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — tapping: on the beat within a tenth of a beat, green and full points; further off amber, half points
+## Unreleased — every presentation mode offers the settings it uses
 
-**Intentional change, at the owner's request (2026-12-16).** In Keep the beat, Tap the rhythm and Echo it back a tap
-90% accurate or better (within a tenth of a beat either side: 0.075 s at 80 beats a minute) is on the beat: green, full
-points (100). A tap further off, but nearer that sound than any other, is early or late: amber, with an arrow saying which
-way, for half the points (50; a long note let go too soon is also half). Before, on time was within 15% of a beat (or
-10% on "Standard"), early or late scored 60, and a tap more than 30% off did not count at all. The Teaching settings'
-**Generous / Standard** choice is gone, replaced by a line saying the rule; a device's delay is still allowed for by
-**Check the tap timing**, which matters more now: an unchecked speaker delay of more than about 0.075 s turns every tap
-amber.
+**Intentional change, at the owner's request (2026-12-16).** Until now every mode but the Conveyor hid six of the nine
+groups of settings (Main tile, Next tiles, Previous tiles, Extra cues, Round, Canon), because those modes did not read
+them. Now they do, and each mode offers what it uses:
 
-Tests: `test/unit/exercises.test.ts` (the rule, the points, the old setting not read) and
-`test/e2e/rhythm-activities.spec.ts` (green and amber marks, the points, the rule in the settings).
+| Mode | Main tile (size) | Next / Previous tiles (size, fade) | How many ahead / behind | Extra cues | Round, Canon |
+|---|---|---|---|---|---|
+| Conveyor | yes | yes | yes | all three | yes |
+| Spotlight | yes | no (one tile) | no | Duration fill, Beat pulse | no |
+| Phrase line | yes | yes (to come / already sung in the row) | no (the row is the row) | Duration fill, Beat pulse | no |
+| Now / Next | yes | Next only | no | Duration fill, Beat pulse | no |
+| Vertical | yes | yes | yes | Duration fill, Beat pulse | no |
+| Follow the sheet | no | no | no | no | no |
 
-## Unreleased — the style drop-down no longer folds by itself when Enter is pressed twice quickly
-
-**A fix.** Choosing a group in the Result view's style drop-down opens that group's drawer, and the browser reports the
-opening a moment later (a `toggle` event), which folded the list. If Enter was pressed on the face again before that
-report came (the browser handles input first), the list came back and was then folded behind the person's back, with
-the face saying it was shut. The drop-down now remembers which groups were on show when it last brought itself in step,
-so a late report of a group it opened itself changes nothing; a group opened any other way (undo, a script) still folds
-the list, as before. This race made `c10-result.spec.ts:408` fail now and then (it failed once on `main`). Tests: a new
-test in `test/e2e/characterisation/c10-result.spec.ts` forces the race every time (both presses in one task); it fails
-without the fix.
-
-## Unreleased — the start menu says "pitch names", not "letter names"
-
-**Intentional change, at the owner's word (2026-12-16).** The owner calls C, D, E … pitches, not letters, so the Pitch
-card on the start menu and its page now read "Solfege, pitch names and singing" (the owner's own line, one word
-changed). The design reference page and the delivery plan say the same; the mock-up picture in
-`docs/design/start-menu/` was made before and still shows "letter names". Tests: `test/e2e/hub.spec.ts`.
-
-## Unreleased — the video's note badge: white, with larger, plainer notes (restored)
-
-**A fix: a change that never reached `main`.** The owner found the notes in the corner of a held card, in the video, too
-small and thin. They were redrawn (a white badge with a dark edge, a fifth of the card wide, the note larger and plainer)
-and the owner was told so, but that commit was pushed to #58's branch 21 seconds after #58 merged, so it never reached
-`main`, which kept the small dark badge with thin white notes. It is restored here, in the corner each set of cards
-leaves free (the top right of a stave card). Tests: `test/e2e/pitch-make.spec.ts` and `test/e2e/notation-make.spec.ts`
-check the badge in the video (white, with a dark note in it; the old dark badge fails them), and
-`test/unit/stave.test.ts` checks that it clears the stave at its real size.
-
-## Unreleased — Notation names its notes by their pitches; the stave notes are black unless their colour is chosen
-
-**Intentional change, at the owner's request (2026-12-16).** The owner teaches with movable do: do is wherever the key
-puts it. A note on the stave is a fixed pitch, so it has no solfa name of its own, and a bell's colour on it would name
-the wrong note in any key but C. The notes are called by their pitches (C, D, E …), never "letters". In Notation:
-
-- **The stave cards** show each note's pitch (C, D, E, F, G, A, B, C) beneath it, not its solfa, and the note is black.
-  Create's stave cards (`/resource-creator-notation/`) are redrawn so and named C to High C; the box that hides the
-  pitch is **Show the pitch** ("Showing the notes without their pitches"). The board maker no longer makes coloured
-  stave cards. The cards with no pitch written are unchanged, byte for byte. A board made before keeps its pictures.
-- **Read the note** is answered with **pitch cards**, drawn by the app (the pitch written large; the C above middle C
-  has "high" over it), not with the bells or the hand signs: "Which pitch is it?". A kept link to it in the bells or
-  the hand signs opens it with the pitch cards (`#notation/reading/pitches`).
-- **Hear and find** and **Write the tune** are answered with the stave cards, now with their pitches.
-- Notation's levels are the same steps as before, named by pitch ("C, G or high C: higher, lower or the same"; "C
-  (below the stave), G (the second line) or high C (the third space)").
-- **Teaching settings:** colouring the stave notes is a choice of its own, **off** unless chosen: "Colour the stave
-  notes like the bells, with do on C". The old choice (on unless turned off) is not carried over, so every device starts
-  with the notes black. "Show the words …" now says "… and the pitches under the stave notes".
-
-Pitch is unchanged: the bells and the hand signs are solfa, and do still sounds as C there.
-
-Tests: `test/unit/stave.test.ts`, `test/unit/exercises.test.ts`, `test/e2e/resources.spec.ts` and
-`test/e2e/notation-make.spec.ts` follow the pitches, the colour choice and the redrawn cards; a browser test checks
-that no Notation screen (the activities, the levels, a round, the settings) says "letter".
-
-## Unreleased — Rhythm: keep the beat, tap the rhythm, echo it back; long notes and rests
-
-**Intentional change, at the owner's request (2026-12-16).** Rhythm's Resources gain three activities in which the
-pupil taps, and Rhythm now offers five, in this order: **Keep the beat**, **Tap the rhythm**, **Echo it back**, Aural
-perception, Rhythmic dictation. A take is four rounds a level (three right in four passes).
-
-- **Keep the beat:** a count-in, then eight beats to tap on the big pad (a tap, a click, or the space bar). The levels
-  take the supports away in turn: the click and the light all the way; the light only; the click only; both for four
-  beats, then on your own. The tempo is the teacher's setting.
-- **Tap the rhythm:** the cards are shown all the while. After the count-in the rhythm is heard, each card lit as it
-  sounds; then, as the beat runs on, the pupil taps it, pressing and holding a long note (ta-a, ta-a-a-a). A silent
-  beat (Shh) is not tapped. Hearing it first is part of every round, not help.
-- **Echo it back:** the rhythm is heard with its cards hidden, then the beat runs on for the pupil to tap it back; the
-  cards are shown afterwards.
-- **Marks:** each sound is marked on time, early, late, short (a long note let go too soon) or missed. Extra taps cost
-  a little. A round is right when every sound is tapped, every long note held, with at most one extra tap. A line says how it went ("6 of 8 on time · a little late · 1 extra tap"). Try again counts as help.
-- **Long notes and the rest in every rhythm activity:** the Syllables levels bring in ta-a and ta-a-a-a (a top level in
-  perception and dictation, eight beats long). The Characters levels bring in Shh, so a pattern never mixes the two card
-  sets. Patterns with long notes are hummed, a held tone, because a clap cannot be held: ta-a clapped sounds like ta and
-  a rest.
-- **Teaching settings, Time:** tap timing, generous or standard. **Check the tap timing** measures the device's delay
-  (its speaker and screen) from taps along with twelve clicks, and allows for it in every tapping activity: a separate
-  timing setting, apart from the tempo. On a phone the three groups of settings are drawers, one open at a time.
-
-The activity tiles are three across (Rhythm's five make three and two), and compact rows on a phone.
-
-Tests: `test/unit/exercises.test.ts` (rhythm timing, tap judging, delay, tracks, levels) and
-`test/e2e/rhythm-activities.spec.ts` (new). The fit tests now use the browser's own visibility check, so controls inside
-a closed drawer are not counted.
-
-## Unreleased — Resources and Create behind each area; listening and reading activities; Notation
-
-**Intentional change, at the owner's request (2026-12-16).** On the start menu, **Rhythm**, **Notation** and **Pitch**
-each open a page of their own (`/#rhythm`, `/#notation`, `/#pitch`) with two cards: **Resources** (ready-made
-activities, `/resources/#<area>`) and **Create** (the area's board maker). **See Song** still opens the app. An old
-`/#rhythm` or `/#pitch` link now shows the area's page instead of going straight to the board maker (one more click to
-Create).
-
-**Notation's Create** is a new board maker, `/resource-creator-notation/`: stave cards drawn by the app (a treble clef,
-do as middle C on a ledger line up to the high do), each note in its bell's colour with its word, or plain black with
-"Show the word and colour" off. Each card is held for the length chosen, as a bell is; the length is drawn in the
-card's top-right corner, above the stave, as the clef is on the left and the word at the bottom.
-
-**Resources**, eight rounds a level, levels from easy to hard:
-- Rhythm and Pitch: **aural perception** (the first card appears as it sounds; the next sound comes with no card, and
-  the pupil picks its card) and **dictation** (the first card shown, the rest built in order, with Undo). The next
-  sound is the same card again (unison) in one or two rounds of each eight, never two rounds running, and otherwise a
-  different card. Rhythm uses the fruit characters or the syllables; Pitch the bells or the hand signs. Level 1 of
-  Pitch is do, sol and the high do: far apart, so it is higher, lower or the same.
-- Notation: **read the note** (a note on the stave, answered with its bell or hand sign), **hear and find** and
-  **write the tune** (answered with the stave cards).
-
-How a round works: the cards light in step with the sound, as in the videos, and no card can be answered before it is
-heard. No answer follows from the card shown: every level has at least three cards to choose from, so after any first
-card any card could be next, the same one included, and over a level every card is asked about equally often (never
-three times running). A tune or a rhythm may repeat a card, less often than it moves. A quicker right
-answer scores more (100 within a second, down to 20); a calm bar shows it. A wrong answer shows the right cards and
-plays the pattern again with them lit. The score screen says, round by round, **right without help**, **right after
-hearing it again** or **not yet**, and keeps each level's best score on the device only.
-
-**Teaching settings**, each a separate switch and kept on the device:
-- what is seen: light the cards; show the words on the hand signs and stave notes; colour the stave notes;
-- what is heard: offer "Hear it again"; replay after a wrong answer; play the note when reading;
-- time: speed (slow, steady, quick); count in before a rhythm; score by speed; calm motion.
-
-Every screen has its own address, so Back and Forward work and a teacher can link to one level. Every screen fits
-without scrolling on a computer (1280 x 720), a tablet (768 x 1024) and a phone (390 x 800).
-
-Tests: `test/unit/exercises.test.ts`, `test/unit/stave.test.ts`, `test/e2e/resources.spec.ts` and
-`test/e2e/notation-make.spec.ts` (new). `test/e2e/hub.spec.ts`, `site-root.spec.ts`, `rhythm-make.spec.ts`,
-`pitch-make.spec.ts`, `build.spec.ts` and `test/unit/hub-views.test.ts`, `grid-slots.test.ts`,
-`compile-pitch-board.test.ts` follow the new pages and cards. The card-set pairing test now applies to sets that name
-another version: the stave cards have no "Switch to" link.
+The settings act as factors of each mode's own look, so at their defaults a mode looks exactly as before (the golden frames
+are unchanged). The other modes always ring the tile being sung, so "Active card and ring" stays a Conveyor choice; Round and
+Canon need the Conveyor's lanes. A control a mode does not use is not shown in it (`data-modes` in the markup).
 
 ## Unreleased — the audio is chosen on the video screen, not on the board
 

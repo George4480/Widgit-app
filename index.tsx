@@ -1105,6 +1105,7 @@ function setupEventListeners() {
         updateRoundCanonStatus();
         // Hide conveyor-only settings when following the sheet.
         dom.result.settingsPanel?.classList.toggle('sheet-active', appState.styleConfig.presentationMode !== 'conveyor');
+        applyModeOptions(appState.styleConfig.presentationMode);
         syncStylePicker();   // the groups on offer changed with the mode
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     };
@@ -5987,6 +5988,7 @@ function syncStyleControls() {
     // its whole frame the way Follow-the-sheet always did, so the same class
     // that used to mean "sheet mode" now means "any full-frame mode".
     dom.result.settingsPanel?.classList.toggle('sheet-active', c.presentationMode !== 'conveyor');
+    applyModeOptions(c.presentationMode);
     syncStylePicker();   // the groups on offer changed with the mode
     (dom.result.styleRoundGap as HTMLInputElement).disabled = !c.roundEnabled || hasRoundLoop();
     if (dom.result.roundSettings) {
@@ -6520,6 +6522,20 @@ async function setupResultView() {
  * says the list is showing. The list is built here from the drawers' own rows, so a group's picture, name, note, "On"
  * mark and its hide-in-the-full-frame-modes mark are written once, in the markup.
  */
+/**
+ * Show only the settings the presentation mode uses: a group, or a single control, with `data-modes` is shown only in the
+ * modes it lists (Round and Canon need the conveyor's lanes; the counts of tiles ahead and behind mean something only
+ * where tiles ahead and behind are drawn). The drop-down's rows carry the same mark as their groups.
+ */
+function applyModeOptions(mode: string) {
+    const panel = dom.result.settingsPanel as HTMLElement | null;
+    if (!panel) return;
+    panel.querySelectorAll<HTMLElement>('[data-modes]').forEach((el) => {
+        const on = (el.getAttribute('data-modes') || '').split(/\s+/).includes(mode);
+        el.toggleAttribute('data-mode-off', !on);
+    });
+}
+
 function styleDrawers(): HTMLDetailsElement[] {
     const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
     return panel ? [...panel.querySelectorAll<HTMLDetailsElement>(':scope > details.drawer')] : [];
@@ -6527,8 +6543,7 @@ function styleDrawers(): HTMLDetailsElement[] {
 
 /** The groups on show: open, and not one the presentation mode hides (every mode but the conveyor hides six). */
 function styleGroupsOnShow(): HTMLDetailsElement[] {
-    const hidden = !!dom.result.settingsPanel?.classList.contains('sheet-active');
-    return styleDrawers().filter((drawer) => drawer.open && !(hidden && drawer.hasAttribute('data-hide-in-sheet')));
+    return styleDrawers().filter((drawer) => drawer.open && !drawer.hasAttribute('data-mode-off'));
 }
 
 /** The groups on show when the drop-down was last brought in step (a `toggle` event that comes after is not news). */
@@ -6589,8 +6604,9 @@ function setupStylePicker() {
         const name = [...title.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim();
         const note = title.querySelector('.section-note')?.textContent?.trim() || '';
         const item = document.createElement('li');
-        // The six conveyor-only groups are not offered in the other modes, the same hiding as the drawers' own.
-        if (drawer.hasAttribute('data-hide-in-sheet')) item.setAttribute('data-hide-in-sheet', '');
+        // A group is offered only in the modes that use it (data-modes), the same hiding as the drawer's own.
+        const modes = drawer.getAttribute('data-modes');
+        if (modes !== null) item.setAttribute('data-modes', modes);
         const opt = document.createElement('button');
         opt.type = 'button';
         opt.className = 'style-picker-opt';
@@ -7101,6 +7117,60 @@ function introFadeAt(time: number, firstStart: number): number {
     return timeUntilStart > 1.0 ? 0 : 1.0 - timeUntilStart;
 }
 
+/** The Beat pulse's pop: a little bigger for the first 150 ms of a tile's window, if Beat pulse is on (and motion is not reduced). The same in every presentation mode. */
+function beatPop(sym: SymbolTile, time: number): number {
+    if (!appState.styleConfig.beatPulse) return 1;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1;
+    const elapsed = time - (sym.startTime || 0);
+    return elapsed >= 0 && elapsed < 0.15 ? 1 + 0.12 * (1 - elapsed / 0.15) : 1;
+}
+
+/** The Extra cues on the tile being sung, as the conveyor draws them: Duration fill (a wash rising over its window) and the Beat pulse's hopping marker. */
+function drawTileCues(ctx: CanvasRenderingContext2D, sym: SymbolTile, time: number, cx: number, dx: number, dy: number, dw: number, dh: number, opacity: number, k: number) {
+    const cfg = appState.styleConfig;
+    if (cfg.durationFill && (sym.endTime || 0) > (sym.startTime || 0)) {
+        const frac = Math.max(0, Math.min(1, (time - (sym.startTime || 0)) / ((sym.endTime || 0) - (sym.startTime || 0))));
+        if (frac > 0) {
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
+            ctx.globalAlpha = opacity * 0.32;
+            ctx.fillStyle = CONVEYOR_ACCENT;
+            ctx.fillRect(dx, dy + dh * (1 - frac), dw, dh * frac);
+            ctx.restore();
+        }
+    }
+    if (cfg.beatPulse && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        const elapsed = time - (sym.startTime || 0);
+        if (elapsed >= 0 && elapsed < 0.3) {
+            const hop = Math.sin((elapsed / 0.3) * Math.PI);
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.globalAlpha = opacity;
+            ctx.fillStyle = CONVEYOR_ACCENT;
+            ctx.beginPath();
+            ctx.arc(cx, dy - 14 * k - hop * 16 * k, 5 * k, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+}
+
+/**
+ * The Main, Next and Previous tile settings as factors of each full-frame mode's own look: 1 at the settings' defaults,
+ * so a mode looks as it always has until the person moves a slider. Sizes and fades of the tiles around the one being
+ * sung scale with their group's setting; the counts are the settings themselves.
+ */
+function modeLook() {
+    const c = appState.styleConfig;
+    return {
+        main: (c.activeScale ?? 1.1) / 1.1,
+        nextSize: (c.nextScale ?? 0.7) / 0.7, nextFade: (c.nextOpacity ?? 0.7) / 0.7, nextCount: c.nextCount ?? 2,
+        prevSize: (c.prevScale ?? 0.7) / 0.7, prevFade: (c.prevOpacity ?? 0.4) / 0.4, prevCount: c.prevCount ?? 1,
+    };
+}
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
 // One image, centred at (cx,cy), at most `size` px on its long side, with the
 // same card-and-ring treatment the conveyor's "Active card and ring" option
 // uses — so a ring always means the same thing everywhere in the app, not a
@@ -7108,8 +7178,13 @@ function introFadeAt(time: number, firstStart: number): number {
 function drawModeTile(
     ctx: CanvasRenderingContext2D, idx: number, cx: number, cy: number,
     maxW: number, maxH: number, opacity: number, ring: boolean, scaffoldLevel: number, k: number,
+    /** The frame's time: given for the tile being sung, so the Extra cues the person chose (Duration fill, Beat pulse) are drawn on it, as on the conveyor. */
+    cueTime?: number,
 ) {
     if (!appState.preview.loadedImages.has(idx) || opacity <= 0) return;
+    const cueSym = cueTime !== undefined ? appState.symbols[idx] : undefined;
+    const pop = cueSym ? beatPop(cueSym, cueTime!) : 1;
+    if (pop !== 1) { maxW *= pop; maxH *= pop; }
     const img = appState.preview.loadedImages.get(idx)!;
     const sym = appState.symbols[idx];
     const ratio = Math.min(maxW / img.width, maxH / img.height);
@@ -7134,6 +7209,7 @@ function drawModeTile(
     }
     ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10 * k; ctx.shadowOffsetY = 5 * k;
     drawTileMaybeMasked(ctx, sym, img, dx, dy, dw, dh, scaffoldLevel);
+    if (cueSym) drawTileCues(ctx, cueSym, cueTime!, cx, dx, dy, dw, dh, opacity, k);
     ctx.restore();
 }
 
@@ -7159,7 +7235,8 @@ function drawSpotlightFrame(ctx: CanvasRenderingContext2D, w: number, h: number,
     // Bound width and height independently, not by a single square side — on
     // a 16:9 frame a symbol whose own aspect ratio is wide should be able to
     // use most of the frame's width rather than being capped by its height.
-    drawModeTile(ctx, cur.idx, w / 2, h / 2, w * 0.82, h * 0.86, cur.opacity, true, currentScaffoldLevel(), k);
+    const look = modeLook();
+    drawModeTile(ctx, cur.idx, w / 2, h / 2, Math.min(w * 0.95, w * 0.82 * look.main), Math.min(h * 0.95, h * 0.86 * look.main), cur.opacity, true, currentScaffoldLevel(), k, time);
 }
 
 // Group the flat symbol list into "lines": maximal runs of consecutive
@@ -7214,11 +7291,16 @@ function drawPhraseLineFrame(ctx: CanvasRenderingContext2D, w: number, h: number
     const tileSize = Math.min(w / (n + 1.4), h * 0.42);
     const gap = tileSize * 1.12 + 20 * k;
     const x0 = w / 2 - (n - 1) * gap / 2 + ease * w * 0.5;
+    const look = modeLook();
+    const activePos = line.indexOf(cur.idx);
     line.forEach((symIdx, pos) => {
         const on = symIdx === cur.idx;
-        const opacity = cur.opacity * (1 - ease * 0.7) * (on ? 1 : 0.55);
-        const s = tileSize * (on ? 1.12 : 0.9);
-        drawModeTile(ctx, symIdx, x0 + pos * gap, h * 0.54, s, s, opacity, on, scaffoldLevel, k);
+        // Tiles already sung follow the Previous tiles settings, tiles to come the Next tiles settings, the one being sung the Main tile size.
+        const sung = activePos >= 0 && pos < activePos;
+        const fade = on ? 1 : clamp01(0.55 * (sung ? look.prevFade : look.nextFade));
+        const opacity = cur.opacity * (1 - ease * 0.7) * fade;
+        const s = tileSize * (on ? 1.12 * look.main : 0.9 * (sung ? look.prevSize : look.nextSize));
+        drawModeTile(ctx, symIdx, x0 + pos * gap, h * 0.54, s, s, opacity, on, scaffoldLevel, k, on ? time : undefined);
     });
 
     // Look-ahead: the FIRST tile of the NEXT row, smaller and dimmer, floating above the LAST tile of this row, so
@@ -7256,10 +7338,13 @@ function drawNowNextFrame(ctx: CanvasRenderingContext2D, w: number, h: number, t
     ctx.restore();
 
     const nowSize = Math.min(w * 0.44, h * 0.62);
-    drawModeTile(ctx, cur.idx, w * 0.34, h * 0.56, nowSize, nowSize, cur.opacity, true, scaffoldLevel, k);
+    const look = modeLook();
+    const nowDrawn = Math.min(w * 0.5, h * 0.8, nowSize * look.main);
+    drawModeTile(ctx, cur.idx, w * 0.34, h * 0.56, nowDrawn, nowDrawn, cur.opacity, true, scaffoldLevel, k, time);
     const nextIdx = cur.idx + 1;
     if (nextIdx < appState.symbols.length) {
-        drawModeTile(ctx, nextIdx, w * 0.76, h * 0.56, nowSize * 0.62, nowSize * 0.62, cur.opacity * 0.8, false, scaffoldLevel, k);
+        const nextDrawn = Math.min(w * 0.36, h * 0.8, nowSize * 0.62 * look.nextSize);
+        drawModeTile(ctx, nextIdx, w * 0.76, h * 0.56, nextDrawn, nextDrawn, cur.opacity * clamp01(0.8 * look.nextFade), false, scaffoldLevel, k);
     }
 }
 
@@ -7287,14 +7372,17 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
     const frac = Math.max(0, Math.min(1, (time - (sym.startTime || 0)) / dur));
     const gap = size * 1.15;
     const off = frac * gap;
-    for (let d = -2; d <= 2; d++) {
+    const look = modeLook();
+    // How many tiles show above and below the one being sung are the Previous and Next tiles counts.
+    for (let d = -look.prevCount; d <= look.nextCount; d++) {
         const j = activeIdx + d;
         if (j < 0 || j >= appState.symbols.length) continue;
         const y = yMark + d * gap - off;
         if (y < -size || y > h + size) continue;
         const on = d === 0 && frac < 0.98;
-        const s = size * (on ? 1.15 : 0.92);
-        drawModeTile(ctx, j, w / 2, y, s, s, on ? 1 : 0.4, on, scaffoldLevel, k);
+        const s = size * (on ? 1.15 * look.main : 0.92 * (d < 0 ? look.prevSize : look.nextSize));
+        const fade = on ? 1 : clamp01(0.4 * (d < 0 ? look.prevFade : look.nextFade));
+        drawModeTile(ctx, j, w / 2, y, s, s, fade, on, scaffoldLevel, k, on ? time : undefined);
     }
 
     ctx.save();

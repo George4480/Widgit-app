@@ -37,6 +37,16 @@ const MODE_TEXTS = [
 const badge = (page: Page, input: string) => page.locator(`.setting-val[data-for="${input}"]`);
 const style = (page: Page) => hook(page, 'getStyle');
 
+/** Which settings each presentation mode uses: the main tile and cues, the next tiles (size and fade), and the counts of tiles ahead and behind. */
+const MODE_USES: Record<PresentationMode, { main: boolean; next: boolean; count: boolean }> = {
+    conveyor: { main: true, next: true, count: true },
+    sheet: { main: false, next: false, count: false },
+    spotlight: { main: true, next: false, count: false },
+    phraseLine: { main: true, next: true, count: false },
+    nowNext: { main: true, next: true, count: false },
+    vertical: { main: true, next: true, count: true },
+};
+
 test.describe('@C10 Result view: presentation modes', () => {
     test('the mode buttons set the presentation mode, mark one button active, hide the conveyor-only settings, and each mode draws a different frame', async ({ page }) => {
         await timedProject(page);
@@ -55,15 +65,15 @@ test.describe('@C10 Result view: presentation modes', () => {
             expect((await style(page)).sheetMode, `${mode}: sheetMode`).toBe(mode === 'sheet');
             await expect(active).toHaveCount(1);
             await expect(active).toHaveAttribute('data-value', String(MODE_VALUES[mode]));
-            // Main tile, Next and Previous tiles and Extra cues are for the conveyor only.
-            if (mode === 'conveyor') {
-                await expect(details).not.toHaveClass(/\bsheet-active\b/);
-                await expect(page.locator('#style-active-scale')).toBeVisible();
-                await expect(page.locator('#style-duration-fill')).toBeVisible();
-            } else {
-                await expect(details).toHaveClass(/\bsheet-active\b/);
-                await expect(page.locator('#style-active-scale')).toBeHidden();
-                await expect(page.locator('#style-duration-fill')).toBeHidden();
+            // Each mode offers the settings it uses: the tile sizes, fades and cues in every mode but Follow the sheet; how many tiles
+            // ahead and behind only where they are drawn (the conveyor, Vertical); the card-and-ring choice on the conveyor alone.
+            if (mode === 'conveyor') await expect(details).not.toHaveClass(/\bsheet-active\b/);
+            else await expect(details).toHaveClass(/\bsheet-active\b/);
+            const uses = MODE_USES[mode];
+            for (const [selector, shown] of [['#style-active-scale', uses.main], ['#style-duration-fill', uses.main], ['#style-active-card', mode === 'conveyor'],
+                ['.seg-group[data-style="nextCount"]', uses.count], ['#style-next-scale', uses.next]] as const) {
+                if (shown) await expect(page.locator(selector), `${mode}: ${selector}`).toBeVisible();
+                else await expect(page.locator(selector), `${mode}: ${selector}`).toBeHidden();
             }
             // Known defect, see known-defects/result-exports.spec.ts: the round and
             // canon sections hide with them, warning and all.
@@ -72,6 +82,37 @@ test.describe('@C10 Result view: presentation modes', () => {
             frames.set(mode, await frame(page, 3.25));
         }
         expect(new Set(frames.values()).size, 'six different frames at 3.25 s').toBe(6);
+    });
+
+    test('in every full-frame mode but Follow the sheet, the tile size, the fade and the cues change the picture; the counts change Vertical', async ({ page }) => {
+        await timedProject(page);
+        await toResult(page);
+        const at = 3.25;                    // tile 2 plays from 2.5 to 4 s, so a duration fill is part-way up it
+        const slide = async (id: string, value: string) => { await page.locator(id).fill(value); await page.locator(id).dispatchEvent('change'); };
+        for (const mode of ['spotlight', 'phraseLine', 'nowNext', 'vertical'] as const) {
+            await setMode(page, mode);
+            const before = await frame(page, at);
+            await slide('#style-active-scale', '1.6');
+            const bigger = await frame(page, at);
+            expect(bigger, `${mode}: the main tile size changes the picture`).not.toBe(before);
+            await slide('#style-active-scale', '1.1');
+            expect(await frame(page, at), `${mode}: back to the default, back to the same picture`).toBe(before);
+            await page.locator('#style-duration-fill').check();
+            expect(await frame(page, at), `${mode}: Duration fill shows`).not.toBe(before);
+            await page.locator('#style-duration-fill').uncheck();
+            if (MODE_USES[mode].next && mode !== 'nowNext') {
+                await slide('#style-next-opacity', '0.2');
+                expect(await frame(page, at), `${mode}: the next tiles' fade changes the picture`).not.toBe(before);
+                await slide('#style-next-opacity', '0.7');
+            }
+        }
+        // Vertical draws as many tiles above and below as the counts say.
+        await setMode(page, 'vertical');
+        const two = await frame(page, at);
+        await segButton(page, 'nextCount', 0).click();
+        expect(await frame(page, at), 'Vertical: no tiles ahead').not.toBe(two);
+        await segButton(page, 'nextCount', 2).click();
+        expect(await frame(page, at)).toBe(two);
     });
 
     test('in a gap between tiles the conveyor draws no tile, and Follow the sheet goes back to the top without a highlight', async ({ page }) => {
@@ -629,7 +670,7 @@ test.describe('@C10 Result view: settings drop-down', () => {
 
     // Undo and redo put a whole snapshot back, the presentation mode included, and a style change takes no step of its own: the
     // step taken by switching Staged scaffold removal on carries the mode it was made in.
-    test('undo and redo that change the presentation mode take a chosen conveyor-only group away, and the list comes back', async ({ page }) => {
+    test('undo and redo that change the presentation mode take away a chosen group the new mode does not use, and the list comes back', async ({ page }) => {
         await timedProject(page);
         await toResultAsOpened(page);
         await page.locator('#btn-toggle-settings').click();
@@ -639,13 +680,14 @@ test.describe('@C10 Result view: settings drop-down', () => {
         await page.locator('#scaffold-result-enabled').check();   // takes a step, with Spotlight in it
         await page.locator('#btn-global-undo').click();            // back to the conveyor, as it was before
         await expect.poll(async () => (await style(page)).presentationMode).toBe('conveyor');
-        await chooseGroup(page, 'drawer-main');
-        await expect(page.locator('#style-active-scale')).toBeVisible();
-        await page.locator('#btn-global-redo').click();            // Spotlight again: Main tile is no longer on offer
+        await chooseGroup(page, 'drawer-next');
+        await expect(page.locator('#style-next-scale')).toBeVisible();
+        await page.locator('#btn-global-redo').click();            // Spotlight again: it draws no next tiles, so that group is no longer on offer
         await expect.poll(async () => (await style(page)).presentationMode).toBe('spotlight');
         await expect(list(page)).toBeVisible();
         await expect(face(page)).toHaveText('Choose a setting');
-        await expect(page.locator('#style-picker-list .style-picker-opt:visible')).toHaveCount(DRAWERS.length - CONVEYOR_ONLY.length);
+        // Spotlight offers every group but the next and previous tiles, Round and Canon.
+        await expect(page.locator('#style-picker-list .style-picker-opt:visible')).toHaveCount(DRAWERS.length - 4);
     });
 
     test('a short window lists the groups in two columns of names and a taller one in one column with their notes; a shut panel leaves the picture the width', async ({ page }) => {
