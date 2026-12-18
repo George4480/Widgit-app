@@ -12,7 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { openApp } from '../support/app';
+import { hook, openApp } from '../support/app';
+import { buildProject } from '../support/project';
+import { contrastRatio, parseColour } from '../support/colour';
 import { ROOT } from '../support/fixtures';
 
 const LOGOS = '.app-bar .brand-logo';
@@ -202,6 +204,89 @@ test.describe('@C18 the logo in the app bar', () => {
             expect(seen.share, 'the share of the mark that differs from the bar').toBeGreaterThan(0.45);
         });
     }
+});
+
+// The logo is the way back to the start menu, on a double-click (asked for on 18 December: from See Song or Create there
+// was no way back but the browser's own; then "double click on the logo", so that a stray click never leaves the work).
+// Leaving the page closes the project, so with work open it asks first, as Start Over does.
+test.describe('@C18 a double-click on the logo goes back to the start menu', () => {
+    const MENU_HEADING = 'What would you like to do?';
+    const logoLink = (page: Page) => page.locator('.app-bar a.brand-home');
+    const dialog = (page: Page) => page.locator('.warning-modal-overlay:visible');
+
+    test('it is a link to the start menu, named for where it goes, and says it takes a double-click', async ({ page }) => {
+        await openApp(page);
+        const link = logoLink(page);
+        await expect(link).toHaveAccessibleName('See Song: back to the start menu');
+        await expect(link).toHaveAttribute('title', 'Double-click to go back to the start menu');
+        expect(await link.evaluate((a) => (a as HTMLAnchorElement).href)).toBe(new URL('/', page.url()).href);
+        await expect(page.getByRole('heading', { level: 1, name: 'See Song: back to the start menu' })).toHaveCount(1);
+        const style = await link.evaluate((a) => ({ cursor: getComputedStyle(a).cursor, touch: getComputedStyle(a).touchAction, select: getComputedStyle(a).userSelect }));
+        // A pointer that says it is a link; a double tap that is not a zoom; a double-click that selects nothing.
+        expect(style).toEqual({ cursor: 'pointer', touch: 'manipulation', select: 'none' });
+    });
+
+    test('a single click does nothing; a double-click, with nothing open, goes straight to the start menu', async ({ page }) => {
+        await openApp(page);
+        const at = page.url();
+        await logoLink(page).click();
+        await page.waitForTimeout(500);
+        expect(page.url(), 'one click stays').toBe(at);
+        await expect(dialog(page)).toHaveCount(0);
+        await logoLink(page).dblclick();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
+        expect(new URL(page.url()).pathname).toBe('/');
+    });
+
+    test('with a project open, a double-click asks first: Stay here keeps the project, Go to the start menu leaves', async ({ page }) => {
+        await buildProject(page, 'micro');
+        const at = page.url();
+        await logoLink(page).click();
+        await page.waitForTimeout(500);
+        await expect(dialog(page), 'one click asks nothing').toHaveCount(0);
+        await logoLink(page).dblclick();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
+        await expect(dialog(page).locator('.warning-modal-body')).toContainText('Anything you have not saved is lost');
+        await expect(dialog(page)).toHaveCount(1);
+        await expect(dialog(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
+        // Its title can be read on the dialog: the neutral dialog's, not the destructive one's red (KD69).
+        const [fg, bg] = await dialog(page).evaluate((o) => [
+            getComputedStyle(o.querySelector('.warning-modal-title')!).color,
+            getComputedStyle(o.querySelector('.warning-modal-content')!).backgroundColor,
+        ]);
+        expect(contrastRatio(parseColour(fg), parseColour(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        await expect(dialog(page)).toHaveCount(0);
+        expect(page.url()).toBe(at);
+        expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Micro' });
+
+        // By the keyboard, which has no double-click: Enter on the logo.
+        await logoLink(page).focus();
+        await page.keyboard.press('Enter');
+        await dialog(page).getByRole('button', { name: 'Go to the start menu' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
+        expect(new URL(page.url()).pathname).toBe('/');
+    });
+
+    test('in Create, with nothing made yet a double-click goes straight back; with a card on the board it asks first', async ({ page }) => {
+        const MAKE = '/resource-creator-rhythm/';
+        const open = async () => {
+            await page.goto(MAKE);
+            await page.waitForFunction(() => !!(window as any).__seesongTest);
+            await page.evaluate(() => (window as any).__seesongTest.ready);
+            await expect(page.locator('#resource-tray')).toBeVisible();
+        };
+        await open();
+        await logoLink(page).dblclick();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
+
+        await open();
+        await page.locator('#resource-tray').getByRole('button', { name: /^Place Beet\b/ }).click();
+        await logoLink(page).dblclick();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
+        await dialog(page).getByRole('button', { name: 'Go to the start menu' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
+    });
 });
 
 test.describe('@C18 the logo as the tab icon and the touch icon', () => {

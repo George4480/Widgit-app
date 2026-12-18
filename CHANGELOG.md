@@ -4,6 +4,23 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A double-click on the See Song logo goes back to the start menu
+
+**Asked for (18 December).** In See Song and in Create, the logo in the middle of the app bar did nothing, and there was
+no way back to the start menu but the browser's own Back. Now a **double-click** on the logo (or a double tap) goes
+back to the start menu; a single click does nothing, so a stray click never takes anyone away from their work. Enter
+on the focused logo goes too, since a keyboard has no double-click. Its tooltip says "Double-click to go back to the
+start menu", and it is a little brighter under the pointer. With nothing open it goes straight there. With work on the
+page (a board with tiles on it, or files chosen on the Upload view), leaving would close it, so it asks first, as Start
+Over does: "Go back to the start menu?", with Stay here (the safe choice, focused) or Go to the start menu. A click
+that opens a new tab is the browser's own.
+
+Tests: `characterisation/c18-brand.spec.ts` (new: the link, its name, tooltip and where it goes; a single click doing
+nothing; a double-click going straight there with nothing open, and asking first with a project open, Stay here
+keeping it; Enter on the logo; the same in Create, with and without a card on the board; the dialog's title readable).
+The page's level-one heading is now named "See Song: back to the start menu" (it was "See Song"); the logo picture
+keeps its name.
+
 ## Unreleased — Save all: the project with its board and songs in one file, which opens anywhere (the package, slice A+)
 
 **New (slice A+, the owner's "Save Package": "first make the same project reopen and export as intended; then make

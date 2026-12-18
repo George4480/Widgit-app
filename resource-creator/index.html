@@ -1862,6 +1862,10 @@
             width: auto;
             height: var(--logo-h);
         }
+        /* The logo is the way back to the start menu, on a double-click: a link that looks like the logo, a little brighter
+           under the pointer. A double-click selects nothing, and a double tap on a touch screen is not a zoom. */
+        .brand-home { display: block; border-radius: 14px; outline-offset: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        .brand-home:hover .brand-logo, .brand-home:focus-visible .brand-logo { filter: brightness(1.1); }
         .app-bar .progress-stepper { grid-area: steps; justify-self: stretch; }
         .global-control-bar {
             grid-area: tools;
@@ -2899,7 +2903,11 @@
     <header class="app-bar">
         <div class="header">
             <h1>
-                <img class="brand-logo" src="/src/assets/brand/seesong-logo-dark.png" alt="See Song" width="320" height="420" decoding="async">
+                <!-- A double-click on the logo goes back to the start menu (the site's root); a single click does nothing, and
+                     with a project open it asks first (index.tsx). -->
+                <a class="brand-home" href="/" aria-label="See Song: back to the start menu" title="Double-click to go back to the start menu">
+                    <img class="brand-logo" src="/src/assets/brand/seesong-logo-dark.png" alt="See Song" width="320" height="420" decoding="async">
+                </a>
             </h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
