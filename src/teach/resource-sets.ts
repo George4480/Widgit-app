@@ -25,8 +25,13 @@ export interface ResourceSet {
     readonly bareLabel?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
     readonly badge?: 'top-left' | 'top-right';
-    /** Another version of the same area that has other cards, offered as a link (and linking back): a board never mixes the two, so it is a different screen. */
-    readonly other?: { readonly id: ResourceSet['id']; readonly name: string };
+    /** What the switch at the foot of the board calls these cards beside the area's other kind: "Fruit characters", "Bells", … */
+    readonly kind: string;
+    /**
+     * Another version of the same area that has other cards. It is a screen of its own (a board never mixes the two),
+     * reached by the switch, which names both kinds in the order RESOURCE_SETS lists them, on both screens.
+     */
+    readonly other?: { readonly id: ResourceSet['id'] };
 }
 
 /** The fruit cards in the order the rhythm teaches them: one sound a beat, two, three, four, then the rest. */
@@ -63,7 +68,8 @@ export const RHYTHM_RESOURCES: ResourceSet = {
     boardTitle: 'My Rhythm board',
     timing: 'division',
     cards: Object.values(FRUIT_CARDS.cards),
-    other: { id: 'syllables', name: 'the syllable cards' },
+    kind: 'Fruit characters',
+    other: { id: 'syllables' },
 };
 
 /** The syllable cards, on a screen of their own: the fruit characters and the syllables are different ways of showing a rhythm, so a board never has both. */
@@ -73,7 +79,8 @@ export const SYLLABLE_RESOURCES: ResourceSet = {
     boardTitle: 'My Syllable board',
     timing: 'division',
     cards: SYLLABLE_CARDS,
-    other: { id: 'rhythm', name: 'the fruit characters' },
+    kind: 'Syllables',
+    other: { id: 'rhythm' },
 };
 
 const BELLS: readonly Card[] = ['1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '1:1'].map((key) => BELL_CARDS.cards[key]);
@@ -85,7 +92,8 @@ export const PITCH_RESOURCES: ResourceSet = {
     boardTitle: 'My Pitch board',
     timing: 'held',
     cards: BELLS,
-    other: { id: 'handsigns', name: 'the hand signs' },
+    kind: 'Bells',
+    other: { id: 'handsigns' },
 };
 
 /** The hand signs, on a screen of their own like the syllables: each is a pitch held for the length chosen, as a bell is. */
@@ -96,7 +104,8 @@ export const HAND_RESOURCES: ResourceSet = {
     timing: 'held',
     bare: true,
     cards: HAND_CARDS,
-    other: { id: 'pitch', name: 'the bells' },
+    kind: 'Hand signs',
+    other: { id: 'pitch' },
 };
 
 /**
@@ -130,7 +139,8 @@ export const NOTATION_RESOURCES: ResourceSet = {
     bareLabel: 'Show the pitch',
     badge: 'top-right',
     cards: STAFF_CARDS,
-    other: { id: 'pitches', name: 'the pitch cards' },
+    kind: 'Stave cards',
+    other: { id: 'pitches' },
 };
 
 /** The pitch cards, middle C to the C above: the pitch alone, drawn by the app (src/notation/stave.ts, drawPitchCard). */
@@ -155,7 +165,8 @@ export const PITCH_CARD_RESOURCES: ResourceSet = {
     boardTitle: 'My Pitch card board',
     timing: 'held',
     cards: PITCH_CARDS,
-    other: { id: 'notation', name: 'the stave cards' },
+    kind: 'Pitch cards',
+    other: { id: 'notation' },
 };
 
 export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES];

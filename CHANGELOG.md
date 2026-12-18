@@ -4,6 +4,19 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Create's "Switch to the … cards" link becomes a switch that names both kinds
+
+**Intentional change (the owner flagged the link as poor, 18 December 2026; the buttons sheet showed this switch).**
+At the foot of each card maker, a small underlined link ("Switch to the syllable cards") led to the area's other kind
+of card. It is now a switch that names both kinds, the one on show filled in and the other a link to its screen:
+Fruit characters | Syllables, Bells | Hand signs, Stave cards | Pitch cards. It sits at the left of the row, in the
+same order on both screens. On a phone it spans the row, like Make my video under it, each name on one line. The other
+kind is still its own screen: a board never mixes the two.
+
+Tests: `make-kinds.spec.ts` (new: all six screens, their order, the marked kind, the link and back, a 44 px target, the
+text's contrast, the phone layout with no name wrapping); the four maker suites follow the switch instead of the link;
+the card sets' names in `test/unit/grid-slots.test.ts` and `test/unit/stave.test.ts`.
+
 ## Unreleased — A short rhythm is counted in "knock, knock, 1, 2"
 
 **Intentional change (the owner, 18 December 2026).** Where the four-beat count-in is longer than the pattern played

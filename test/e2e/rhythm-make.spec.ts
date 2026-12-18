@@ -327,7 +327,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     test('the syllable cards are a screen of their own, reached by a link from this one; a board never has both kinds, and ta-a is held for two beats', async ({ page }) => {
         await startMaking(page);
         await expect(tray(page).locator('[data-card="ta"]')).toHaveCount(0);
-        await page.locator('#make-other').click();
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Syllables' }).click();
         await page.waitForURL('**/resource-creator-syllables/');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
         await page.evaluate(() => (window as any).__seesongTest.ready);

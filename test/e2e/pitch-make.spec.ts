@@ -82,7 +82,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
     test('the hand signs are a screen of their own, reached by a link; a board never has bells and hand signs together; same notes, held for the length chosen', async ({ page }) => {
         await startMaking(page);
         await expect(tray(page).locator('[data-card="hand-do"]')).toHaveCount(0);
-        await page.locator('#make-other').click();
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Hand signs' }).click();
         await page.waitForURL('**/resource-creator-handsigns/');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
         await page.evaluate(() => (window as any).__seesongTest.ready);
