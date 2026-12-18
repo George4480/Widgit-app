@@ -4,6 +4,26 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Security: pdf.js 6.5.438 (boards look the same)
+
+**A dependency upgrade, as #75 proposed.** pdf.js, which reads board PDFs, had two published flaws that let a crafted
+PDF run script in the page when it was opened: CVE-2024-4367, in every version before 4.2.67 (the app used 3.11.174,
+with the published workaround switched on), and GHSA-hq66-cqwq-w95j, in 5.6.83 up to 6.2.108. 6.5.438 has neither.
+- **The legacy build** of pdf.js is used, made by pdf.js for browsers without its newest JavaScript (the modern build
+  needs Safari 17.4, which an older iPad has not got). It loads only when a PDF is opened, as before.
+- **Boards look the same:** every golden frame is byte-identical, and the page reader still draws every page of every
+  board and page-area fixture pixel for pixel as before.
+- **The lint changed with it.** It held every PDF opened with `isEvalSupported: false`; pdf.js 6 has no such option (it
+  compiles nothing). It now holds pdf.js at 6.2.108 or later, as `package.json` asks for it and as installed
+  (`scripts/lib/pdfjs-version.mjs`). `codeOnly`, which the other code checks share, has a module of its own
+  (`scripts/lib/code-only.mjs`).
+- pdf.js 6 releases a document through the task that opened it: the page reader keeps that task.
+
+Tests: `pdf-reader.spec.ts`, `harness.spec.ts` (the module harness's PDF oracle), `golden.spec.ts` (`GOLDEN_EXACT=1`),
+`characterisation/c11-exports-ui.spec.ts` (the board PDF, read with pdf.js), `reopen.spec.ts`, `c02-upload.spec.ts`
+and the upload known-defect tests, all passing; `test/unit/pdf-reader.test.ts` (real pdf.js 6 in Node);
+`test/unit/pdfjs-version.test.ts` and `test/unit/code-only.test.ts` (new), in place of `pdf-eval-check.test.ts`.
+
 ## Unreleased — Pictures: made once and held in a bounded cache; a replaced picture reaches the video; a photo no longer fills the undo history
 
 **Slice B1. Nothing on screen changes, except three fixes.** Each step's picture is made once, from its page or its

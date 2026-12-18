@@ -331,36 +331,35 @@ npm run test:e2e -- golden --update-snapshots=all
 
 ## PDF hardening
 
-pdf.js 3.11.174, the locked version, compiles some font outlines with `eval`
-unless told not to, so opening a crafted PDF could run script in the app's page
-(CVE-2024-4367, fixed in pdf.js 4.2.67). The app opens boards with
-`isEvalSupported: false`, the published workaround for 3.x.
+Two published flaws let a crafted PDF run script in the app's page when it is
+opened: CVE-2024-4367, in every pdf.js before 4.2.67 (it compiled some font
+outlines with `eval`), and GHSA-hq66-cqwq-w95j, in pdf.js 5.6.83 up to 6.2.108.
+The app uses pdf.js 6.5.438, which has neither. While it used 3.11 it opened
+every board with `isEvalSupported: false`, the published workaround, and a lint
+rule held every `getDocument` call to it; pdf.js 5 and 6 have no such option, as
+they compile nothing, so the option and that rule are gone.
+
+The guard now is the version. `scripts/lib/pdfjs-version.mjs`, run by
+`npm run lint` through `scripts/check-repo.mjs`, fails unless both the range
+`package.json` asks for (its lowest version) and the copy installed in
+`node_modules` are at least 6.2.108 (`test/unit/pdfjs-version.test.ts`), so
+neither a downgrade nor a stale install brings a hole back. A flaw found later
+is `npm audit`'s to report; when one is fixed, the floor moves up.
+
+The app loads pdf.js's legacy build (`pdfjs-dist/legacy/build/`), which pdf.js
+makes for browsers without its newest JavaScript: the modern build needs, for
+one, `Promise.withResolvers` (Safari 17.4), and an older iPad has not got it.
 
 The app reads PDF pages through the page reader (`src/runtime/pdf.ts`), which is
-handed the call that opens a document rather than calling `getDocument` itself.
-Each call is therefore written where pdf.js is loaded (the app, the module
-harness, and any test that reads a real PDF), with the flag where the check
-below can see it, and the reader assumes nothing about the pdf.js module.
+handed the call that opens a document rather than calling `getDocument` itself,
+and releases a document through the task that opened it (pdf.js 6 has no other
+way). It draws a page on the context it is given (`canvas: null`, as pdf.js 6
+asks for when a context is given).
 
-`scripts/lib/pdf-eval-check.mjs`, run by `npm run lint` through
-`scripts/check-repo.mjs`, checks every use of the name `getDocument` in app
-code, tests and scripts, including files not yet committed:
-
-- A call must be direct, `getDocument({ ... })`. Its one argument must be an
-  object literal whose last top-level `isEvalSupported` is exactly `false`,
-  with no spread after it that could turn it back on.
-- A binding that keeps the name (`{ getDocument }`) is allowed, and each call
-  made through it is checked. So is `typeof`.
-- Any other use is reported, because the options passed through it can't be
-  seen: an alias, a rename, `.call` or `.bind`, an optional call, or the name
-  in a string (`lib['getDocument']`).
-
-It reads code only, skipping comments, strings and regex literals
-(`test/unit/pdf-eval-check.test.ts`). A name built at run time is beyond any
-check of this kind.
-
-Every golden frame is identical before and after the fix
-(`GOLDEN_EXACT=1`), which shows that boards render as before.
+Every golden frame is identical on pdf.js 6.5.438 (`GOLDEN_EXACT=1`), and the
+page reader still draws every page of every board and page-area fixture pixel
+for pixel as the oracle does (`pdf-reader.spec.ts`), which shows that boards
+render as before.
 
 ## Layers
 
@@ -383,7 +382,7 @@ Song's page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 - Every script file in them is read, whatever its module kind (`.ts`, `.tsx`,
   `.mts`, `.js`, `.mjs` and the like).
 
-Like the `getDocument` check it reads code only, so a word in a comment or a
+It reads code only (`scripts/lib/code-only.mjs`, `test/unit/code-only.test.ts`), so a word in a comment or a
 message is not a use, and a key, a type member or a parameter named `window` is
 not either (`ok ? window : x` is). The one thing it cannot see is a name built at
 run time, as with the `getDocument` check.

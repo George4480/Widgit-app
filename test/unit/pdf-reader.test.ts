@@ -29,7 +29,6 @@ function standIn(pages = 3, calls: string[] = []) {
     const doc: PdfDocumentLike = {
         numPages: pages,
         getPage: async (n) => { calls.push(`getPage ${n}`); return page(n); },
-        destroy: () => { calls.push('destroy'); },
     };
     const open: PdfOpener = (data) => {
         calls.push('open');
@@ -68,7 +67,7 @@ describe('opening a PDF', () => {
         const original = Uint8Array.from([5, 6, 7]);
         const open: PdfOpener = (data) => {
             structuredClone(data, { transfer: [data.buffer] });          // what pdf.js does with a typed array
-            return { promise: Promise.resolve(standIn().doc) };
+            return { promise: Promise.resolve(standIn().doc), destroy: () => undefined };
         };
         await openPdf(open, original);
         expect([...original]).toEqual([5, 6, 7]);
@@ -139,8 +138,8 @@ describe('reading a page', () => {
                     getViewport: () => ({ width: 10, height: 10 }),
                     render: () => ({ promise: Promise.reject(new Error('bad font')) }),
                 }),
-                destroy: () => undefined,
             }),
+            destroy: () => undefined,
         });
         const reader = await openPdf(open, new Uint8Array(1));
         await expect(reader.renderPage(1, { scale: 1, createCanvas: makeCanvas([]) })).rejects.toThrow('bad font');
@@ -155,7 +154,7 @@ describe('closing', () => {
         expect(reader.closed).toBe(false);
         await reader.destroy();
         await reader.destroy();
-        expect(calls.filter((c) => c === 'destroy')).toHaveLength(1);
+        expect(calls.filter((c) => c === 'task.destroy')).toHaveLength(1);
         expect(reader.closed).toBe(true);
     });
 
@@ -203,10 +202,10 @@ describe('page source ids', () => {
 describe('page geometry, read by the real pdf.js', () => {
     let open: PdfOpener;
     beforeAll(async () => {
-        // The build pdf.js ships for Node, opened as the app opens its own: with eval switched off.
-        const mod: any = await import('pdfjs-dist/legacy/build/pdf.js');
+        // The build pdf.js ships for Node and older browsers, opened as the app opens its own.
+        const mod: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
         const lib = mod.default ?? mod;
-        open = (data) => lib.getDocument({ data, isEvalSupported: false });
+        open = (data) => lib.getDocument({ data });
     });
 
     const shown = (view: number[], rotate: number) => {

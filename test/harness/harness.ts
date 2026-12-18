@@ -4,9 +4,9 @@
 // them: PDF pages read by the page reader (src/runtime/pdf.ts) at 2x and
 // round-tripped through PNG (processPdf), image pages decoded as they are
 // (processImageFile).
-import * as pdfjsLib from 'pdfjs-dist';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 // @ts-ignore: Vite's ?url import (the app imports the same worker)
-import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.js?url';
+import pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { detectTiles, type DetectedBox } from '../../src/detect';
 import { hasWebCodecs, pickVideoCodec } from '../../src/render';
 import { openPdf, PDF_PAGE_SCALE } from '../../src/runtime/pdf';
@@ -41,7 +41,7 @@ async function boardPages(files: { name: string; b64: string }[]): Promise<Board
     const pages: BoardPage[] = [];
     for (const f of files) {
         if (f.name.endsWith('.pdf')) {
-            const pdf = await openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), bytes(f.b64));
+            const pdf = await openPdf((data) => pdfjsLib.getDocument({ data }), bytes(f.b64));
             try {
                 for (let i = 1; i <= pdf.pageCount; i++) {
                     const { canvas } = await pdf.renderPage(i, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
@@ -73,7 +73,8 @@ async function legacyPage(pdf: pdfjsLib.PDFDocumentProxy, i: number): Promise<HT
     const context = canvas.getContext('2d');
     canvas.height = viewport.height;
     canvas.width = viewport.width;
-    await page.render({ canvasContext: context!, viewport: viewport }).promise;
+    // pdf.js 5 takes a canvas or a context: canvas null says draw on the context, as pdf.js 3 did.
+    await page.render({ canvas: null, canvasContext: context!, viewport: viewport }).promise;
     return canvas;
 }
 
@@ -101,8 +102,9 @@ const harness = {
         for (const f of files) {
             const data = bytes(f.b64);
             const size = data.byteLength;
-            const reader = await openPdf((copy) => pdfjsLib.getDocument({ data: copy, isEvalSupported: false }), data);
-            const legacy = await pdfjsLib.getDocument({ data: bytes(f.b64), isEvalSupported: false }).promise;
+            const reader = await openPdf((copy) => pdfjsLib.getDocument({ data: copy }), data);
+            const legacyTask = pdfjsLib.getDocument({ data: bytes(f.b64) });
+            const legacy = await legacyTask.promise;
             try {
                 const pages = [];
                 for (let i = 1; i <= reader.pageCount; i++) {
@@ -119,7 +121,7 @@ const harness = {
                 out.push({ name: f.name, pageCount: reader.pageCount, legacyPageCount: legacy.numPages, bytesKept: data.byteLength === size, pages });
             } finally {
                 await reader.destroy();
-                await legacy.destroy();
+                await legacyTask.destroy();   // pdf.js 6 releases a document through the task that opened it
             }
         }
         return out;

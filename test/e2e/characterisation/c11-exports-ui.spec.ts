@@ -39,9 +39,10 @@ test.describe('@C11 board downloads', () => {
         const file = await captureDownload(page, () => page.locator('#btn-download-pdf').click());
         expect(file.name).toBe('symbol-board.pdf');
 
-        const mod = await import('pdfjs-dist/legacy/build/pdf.js');
+        const mod = await import('pdfjs-dist/legacy/build/pdf.mjs');
         const pdfjs = (mod as any).default ?? mod;
-        const doc = await pdfjs.getDocument({ data: new Uint8Array(file.buffer), isEvalSupported: false }).promise;
+        const task = pdfjs.getDocument({ data: new Uint8Array(file.buffer) });
+        const doc = await task.promise;
         try {
             expect(doc.numPages).toBe(1);
             const pdfPage = await doc.getPage(1);
@@ -64,7 +65,7 @@ test.describe('@C11 board downloads', () => {
             expect((ops.argsArray[before] as number[]).map((v) => Math.round(v * 100) / 100))
                 .toEqual([Math.round(w * 100) / 100, 0, 0, Math.round(h * 100) / 100, 0, 0]);
         } finally {
-            await doc.destroy();
+            await task.destroy();   // pdf.js 6 releases a document through the task that opened it
         }
     });
 

@@ -15,10 +15,10 @@
 //
 // None of them imports index.tsx, src/ui/ or src/testing/.
 //
-// Like pdf-eval-check.mjs this reads code only: comments, strings and regex
+// Like the other code checks this reads code only (code-only.mjs): comments, strings and regex
 // literals are blanked first, so a word in a comment or a message is not a use.
 import path from 'node:path';
-import { codeOnly } from './pdf-eval-check.mjs';
+import { codeOnly } from './code-only.mjs';
 
 const PURE = ['src/project/', 'src/assets/', 'src/audio/', 'src/geometry/', 'src/images/', 'src/music/', 'src/teach/'];
 const RUNTIME = ['src/runtime/'];
