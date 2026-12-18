@@ -70,6 +70,7 @@ What is wanted, in order:
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
 - **Done on 17 and 18 December (this stage):**
+  - A video or a save asked for straight after a change on a made board's Audio panel waits for the new audio, under the export overlay ("Making the audio again…"); Cancel drops it. Before, it was made from the project as it was, at the old tempo (the owner's live check, first fix).
   - Pitch heard in any key (#68).
   - Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69).
   - Write the tune keeping the pupil's notes, see-through over the right ones (#70).
@@ -93,6 +94,14 @@ What is wanted, in order:
     - KD52: a tile's own picture keeps its shape at all seven places it is drawn (B2.1), on a white card where it is drawn over the board.
   - B1, the derivative cache (no question for the owner: none of it had been built, and nothing of it differed from what was): each step's picture is a derivative in a bounded cache (`src/images`), under an image key, made once and shared by the steps that show it; the Sync and Result views and the exports hold what they show; undo holds no picture data. Nothing visible changes (golden frames byte-identical). Fixed with it: KD07 (the video picker kept its frames), KD14 (a replaced picture did not reach the video, the Order thumbnail or the mask colour), and KD62, found in this slice (a phone photo on a tile made every undo snapshot about 38 MB). B1.1 to B1.6 are tested; B1.5 measured on `long` by the benchmark: 50 snapshots in 0.88 MB, against 26.8 MB on `main`; the JS heap after them 6.1 MB against 57.9 MB.
   - Reduce animation (1a commits 6 and 6f, as the owner's decisions changed them): one setting for the device, shared by Resources and See Song, and a choice of its own in each video (`styleConfig.reduceAnimation`: device, on or off; the plan's `calmMotion: auto | on | off` under the owner's name). Every See Song mode is calmed (criterion 1a.8, tested frame by frame), the Motion button is fixed (KD44 to KD46), and an export decides it once.
+- **The owner's live check (18 December, Chrome, all four areas).** The main workflows work: all six Create makers (12 Full and Backing videos decoded; held notes, the key, the three card-set switches, the PDF, ZIP and manifest), 58 of 58 Resources routes to a playable round (a scored round in all 10 activity types, Read the note to its summary), See Song from a two-page PDF and separate songs through order, cues, a nudge, reopening and resaving, and every display mode and export decoded. The problems were in editing and reusing finished work, and the owner's order for them is:
+  1. A made board's audio survives reopening and export, two fixes:
+     - a video or a save asked for straight after a change on the Audio panel waits for the new audio (it was made at the old tempo; done, see below);
+     - a reopened board keeps its tempo, sound, beat, count-in and key (it came back at 80 beats a minute and Clap): "boards keep their tune", brought forward.
+  2. The first grid edit can be undone (deleting a detected box before the order was set left Undo disabled): KD38 and KD40, B3's undo coverage, brought forward.
+  3. Four-voice canon cards stay in their lanes (the highlighted card's border crossed the dividers): new. By the lane's own sizes every round and canon has it: 6 to 10 pixels over each divider at the preview's size, the same share in a video. The unison ending is to be checked with it.
+
+  Then the Save Package (A+): "first make the same project reopen and export as intended; then make it portable." Not checked by the owner: importing a lone PNG or MP3, Safari on a real device, a classroom's speaker delay.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
   - **See Song, still wanted:**
@@ -129,14 +138,13 @@ What is wanted, in order:
     - Middle C to the C above.
   - **Buttons:** better everywhere, starting from a before-and-after sheet the owner signs off.
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
-- **Now, in this order, each its own PR from `main`:**
-  1. Buttons (after the owner's sign-off).
-  2. The Notation editor (its first step, jsPDF 4.2.1, is #75).
-  3. Whole PDF pages (KD55), B2's last part, once the owner has chosen how the sheet is found; then B3. In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
-  4. A+ (waits for the owner's reopening check).
-  5. Boards keep their tune.
-  6. The Pitch sets.
-  7. Releases 1b, 2, 3a and 3b, then 6.
+- **Now, in this order, each its own PR from `main` (the owner's order of 18 December first):**
+  1. The owner's live check: a reopened made board keeps its music (boards keep their tune); undo for the first grid edit and every Define-view edit (KD38, KD40); the highlighted card inside its lane in rounds and canons.
+  2. A+, the Save Package (the owner's go-ahead of 18 December, after those).
+  3. The rest of B3: the export lock, recovery from failed exports, one export at a time, and the bounds that keep recorded timings (KD18 to 22, 39, 41, 42, 50, 51). In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
+  4. Waiting for the owner: Buttons (the sign-off of the sheet), the Notation editor (where it goes; its first step, jsPDF 4.2.1, is #75), whole PDF pages (KD55, how the sheet is found).
+  5. The Pitch sets.
+  6. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.

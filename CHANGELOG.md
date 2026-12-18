@@ -4,6 +4,17 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A video or a save asked for straight after an Audio change waits for the new audio (Create)
+
+**Fix (found in the owner's live check, 18 December).** On a board made from cards, a change on the Result view's
+Audio panel (the sound, tempo, count-in, beat or key) makes the audio and the timing again a moment later. A video or a
+save asked for in that moment was made from the project as it was: at the old tempo, or with the project replaced part
+of the way through the video. Now it waits for the new audio, under the export overlay ("Making the audio again…"), and
+goes ahead once the audio is ready; Cancel drops it, and the audio is still made.
+
+Tests: `rhythm-make.spec.ts` (new: a video asked for at once is the video the new tempo makes, its sound byte for byte
+and its frames; Save asked for at once saves the new timings; Cancel while it waits downloads nothing).
+
 ## Unreleased — Videos draw each picture at the size they show it: sharper at 720p and 1080p (slice B2)
 
 **Intentional change ([visual], slice B2, criteria B2.2, B2.3, B2.8, B2.9).** A video drew each tile by cutting it out
