@@ -557,7 +557,7 @@ test('a custom picture keeps its own shape where it is drawn', {
 // ring is checked against the ring's colour in the frame's pixels, so the
 // measuring itself is tested.
 
-interface CardReport { missing: string[]; measuring: string[]; problems: string[] }
+interface CardReport { missing: string[]; measuring: string[]; problems: string[]; sizes: string[] }
 
 /** A rectangle with a stroke of `lw` around it, as pixels cover it. */
 const outer = (r: DrawnRect) => ({ x0: r.x - r.lineWidth / 2, y0: r.y - r.lineWidth / 2, x1: r.x + r.w + r.lineWidth / 2, y1: r.y + r.h + r.lineWidth / 2 });
@@ -626,7 +626,7 @@ async function checkLanes(page: Page, report: CardReport, what: string, voices: 
         ];
         for (const [name, c] of named.slice(1)) {
             if (Math.abs(c.w - hi.w) > 1 || Math.abs(c.h - hi.h) > 1) {
-                report.problems.push(`${lane}: ${name} is ${fmt(c.w)} x ${fmt(c.h)}, the highlighted card ${fmt(hi.w)} x ${fmt(hi.h)}`);
+                report.sizes.push(`${lane}: ${name} is ${fmt(c.w)} x ${fmt(c.h)}, the highlighted card ${fmt(hi.w)} x ${fmt(hi.h)}`);
             }
         }
         const within = `the lane is y ${fmt(top)}-${fmt(bottom)}, so it must stay within ${fmt(top + clear)}-${fmt(bottom - clear)}`;
@@ -642,15 +642,9 @@ async function checkLanes(page: Page, report: CardReport, what: string, voices: 
     }
 }
 
-test.fail('in round and canon lanes every card is one size and stays inside its own lane', {
-    tag: ['@known-defect', '@KD28', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'drawVoiceConveyor (index.tsx 6955-7009) sizes each card from its own picture and scale (the highlighted tile at the active size, its neighbours at 0.7 and smaller), and the highlighted picture alone is about 0.92 of the lane height, with padding of 12 px x frame scale and a 3 px ring that do not shrink with the lane: cards differ in size, a lower voice\'s card is drawn over the one above, and the top one is cut off by the frame edge. Plan: known defect.',
-    },
-}, async ({ page }) => {
-    test.setTimeout(90_000);
-    const report: CardReport = { missing: [], measuring: [], problems: [] };
+/** Every lane of rounds and canons of 2, 3 and 4 voices, at two active sizes, at 360p and 720p. */
+async function laneReport(page: Page): Promise<CardReport> {
+    const report: CardReport = { missing: [], measuring: [], problems: [], sizes: [] };
     const activeSize = page.locator('#style-active-scale');
     // Times when every lane shows a highlighted tile and a neighbour.
     for (const [project, t, counts] of [['round', 16.5, [3, 2]], ['canon', 12.5, [3, 4, 2]]] as const) {
@@ -667,9 +661,32 @@ test.fail('in round and canon lanes every card is one size and stays inside its 
             }
         }
     }
+    return report;
+}
+
+// KD67 (split from KD28), fixed (pending release), as the owner found it in a live check (18 December): a four-voice
+// canon's highlighted card crossed the lane dividers. drawVoiceConveyor now sizes each lane's row to the lane.
+test('in round and canon lanes every card stays inside its own lane', {
+    tag: ['@KD67', '@C10'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    const report = await laneReport(page);
     expect(report.missing, 'lanes without a highlighted card, a neighbour, a ring and a label').toEqual([]);
     expect(report.measuring, 'rings the pixels do not confirm').toEqual([]);
-    expect(report.problems, 'cards that differ in size or leave their lane').toEqual([]);
+    expect(report.problems, 'cards that leave their lane').toEqual([]);
+});
+
+test.fail('in round and canon lanes every card is one size', {
+    tag: ['@known-defect', '@KD28', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'drawVoiceConveyor draws the highlighted tile at the active size and its neighbours at the next and previous sizes (0.7 and smaller), as the conveyor does. Whether a lane\'s cards should be one size is the owner\'s decision, asked on 18 December; until then this stays open.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    const report = await laneReport(page);
+    expect(report.missing, 'lanes without a highlighted card, a neighbour, a ring and a label').toEqual([]);
+    expect(report.sizes, 'cards that differ in size').toEqual([]);
 });
 
 test.fail('the highlighted card is one size whatever the shape of the tile\'s picture, in every presentation mode', {
@@ -705,7 +722,7 @@ test.fail('the highlighted card is one size whatever the shape of the tile\'s pi
         ['conveyor', 'Conveyor with the active card'], ['spotlight', 'Spotlight'], ['phraseLine', 'Phrase line'],
         ['nowNext', 'Now / Next'], ['vertical', 'Vertical'],
     ];
-    const report: CardReport = { missing: [], measuring: [], problems: [] };
+    const report: CardReport = { missing: [], measuring: [], problems: [], sizes: [] };
     for (const [mode, modeName] of MODES) {
         await setMode(page, mode);
         for (const height of [360, 720]) {

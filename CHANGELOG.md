@@ -4,6 +4,34 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Round and canon cards stay inside their lanes, and a canon's ending shows every voice on the tile it sings (KD67, KD68)
+
+**Intentional change, and a fix ([visual]; found in the owner's live check, 18 December).** In a four-voice canon the
+highlighted card's border crossed the dashed lines between lanes. Every round and canon had it: a lane's row of cards
+was scaled to the lane, but its padding and ring were scaled to the frame, and the highlighted picture alone was 0.92 of
+a four-voice lane's height. So at the first sizes each highlighted card ran 6 to 10 px past each divider at 360p (19 px
+at 720p), the card of the voice below was drawn over its lower edge, and the top voice's was cut off by the frame (KD67,
+split from KD28). Now each lane's row is sized to the lane: its tallest card (the largest of the three sizes, with its
+padding and the highlighted card's ring) fills 88% of the lane, whatever the sizes and however many voices, and the
+padding and corners grow with the row. The pictures in round and canon lanes are smaller for it: at 720p, 165 to 137 px
+tall in a four-voice canon, 330 to 280 px in a two-group round.
+
+**Fix (found checking the owner's canon).** In a canon's ending (its repeats of the loop and the unison pass), a voice
+sings the loop's tiles, which need not lie inside its own phrase. Its lane was held to that phrase: it stopped on the
+phrase's last tile while the voice and the other lanes sang on (a unison finish was not in unison on screen), and a
+loop starting before the phrase showed "coming in…" in that lane (KD68). Now, in its ending, a voice's lane runs over
+its phrase and the loop. The golden frames had held this since Release 0: the three-voice canon's last frame showed
+Voice 3 on ship and the others on duck.
+
+Still open: whether the faded cards either side of the highlighted one should be its size, not 0.7 of it (KD28, the
+owner's decision).
+
+Tests: `known-defects/result-exports.spec.ts` (KD28's test is split: the lanes are KD67's normal test, the sizes stay
+KD28's expected failure); `export.spec.ts` (new: a four-voice canon with two loops, the one crossing Voice 3's phrase at
+both ends, where at every moment sampled each lane shows the tile its voice sings, its faded cards stay inside its
+phrase until it is sung, and the four lanes are one through the unison pass). Golden frames: the round's and the canon's
+conveyor frames at 640×360 and 1280×720 (36 of 40; the intro frames, which have no lanes, are unchanged).
+
 ## Unreleased — Every edit can be undone, the first one too, and a new project can be saved at once (KD38, KD40, KD01)
 
 **Fix (found in the owner's live check, 18 December).** Deleting a box the detection found, as the first edit of an

@@ -43,6 +43,7 @@ import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject, type ProjectSpec } from './support/project';
 import { expect, test } from './support/test';
 import { parseWebm, trackBlocks } from './support/webm';
+import type { PictureDraw } from '../../src/testing/hooks';
 
 const FRAME = 1 / FPS;
 const REALTIME_TOLERANCE = 0.2;
@@ -291,6 +292,109 @@ test.describe('export length', () => {
         const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 120 });
         const a = await analyseVideo(page, file.buffer);
         expect(Math.abs(a.video.frames - frameCount(8.5)), `frames: ${a.video.frames}`).toBeLessThanOrEqual(1);
+    });
+
+    // The owner's live check left this unchecked: a four-voice canon's ending, as the video draws it. Voice 3 sings
+    // tiles 3 to 12 (2 to 11 counting from 0). With the loop on tiles 2 to 16, its repeats and the unison pass take it
+    // outside its own phrase at both ends; with the loop on tiles 9 to 16 it has no repeats, and only the unison pass
+    // takes it past the end of its phrase.
+    for (const c of [
+        { loop: [1, 15], repeats: 2, voice3Repeats: true, outside: [1, 12, 13, 14, 15] },
+        { loop: [8, 15], repeats: 1, voice3Repeats: false, outside: [12, 13, 14, 15] },
+    ]) test(`canon: every lane draws the tile its voice is singing, through the loop and a unison finish (loop on tiles ${c.loop[0] + 1} to ${c.loop[1] + 1})`, { tag: ['@export', '@KD68', '@C10'] }, async ({ page }) => {
+        test.setTimeout(240_000);
+        await buildProject(page, 'canon');
+        await segButton(page, 'canonVoices', 4).click();
+        await page.locator('#style-canon-unison').check();
+        await page.locator('#btn-canon-loop-clear').click();
+        await page.locator('#canon-loop-strip .trigger-tile').nth(c.loop[0]).click();
+        await page.locator('#canon-loop-strip .trigger-tile').nth(c.loop[1]).click();
+        await segButton(page, 'canonLoopRepeats', c.repeats).click();
+        expect(await hook(page, 'getCanon')).toMatchObject({ voices: 4, unisonFinish: true, loopStart: c.loop[0], loopEnd: c.loop[1] });
+
+        const probe = (name: string, ...args: number[]) =>
+            page.evaluate(([n, a]) => (window as any).__canonProbe[n as string](...(a as number[])), [name, args] as const);
+        expect([await probe('pStart', 2), await probe('pEnd', 2)], 'Voice 3\'s phrase').toEqual([2, 11]);
+        expect(await probe('loopReps', 2) as number > 0, 'Voice 3 repeats the loop before the unison pass').toBe(c.voice3Repeats);
+        const start = await probe('unisonStart') as number;
+        const timings = await hook(page, 'getTimings');
+        const loopSec = timings.slice(c.loop[0], c.loop[1] + 1).reduce((s: number, t: { start: number; end: number }) => s + (t.end - t.start), 0);
+        const end = start + loopSec + 0.5;
+
+        // Every stretch of the canon in which no voice changes tile, in order: what each voice sings (null before it
+        // comes in), from the canon's own arithmetic.
+        type Stretch = { from: number; to: number; tiles: (number | null)[] };
+        const stretches: Stretch[] = await page.evaluate(([to]) => {
+            const p = (window as any).__canonProbe;
+            const entry = [0, 1, 2, 3].map((v) => p.entryTime(v) as number);
+            const out: Stretch[] = [];
+            for (let t = entry[0]; t <= to; t += 0.01) {
+                const tiles = entry.map((e, v) => (t >= e ? p.voiceTileAt(v, t) as number : null));
+                const last = out[out.length - 1];
+                if (last && last.tiles.every((x, i) => x === tiles[i])) last.to = t;
+                else out.push({ from: t, to: t, tiles });
+            }
+            return out;
+        }, [end] as const);
+        // Thirty stretches spread across the canon; the first in which each voice sings the first and the last tile
+        // of its phrase; and the first in which Voice 3 sings each tile outside its phrase.
+        const phrase: [number, number][] = [];
+        for (let v = 0; v < 4; v++) phrase.push([await probe('pStart', v) as number, v === 0 ? timings.length - 1 : await probe('pEnd', v) as number]);
+        const picks = new Set<number>();
+        for (let i = 0; i < 30; i++) picks.add(Math.round(i * (stretches.length - 1) / 29));
+        const firstOn = (v: number, tile: number) => {
+            const i = stretches.findIndex((x) => x.tiles[v] === tile);
+            expect(i, `Voice ${v + 1} sings tile ${tile}`).toBeGreaterThanOrEqual(0);
+            return i;
+        };
+        for (let v = 0; v < 4; v++) { picks.add(firstOn(v, phrase[v][0])); picks.add(firstOn(v, phrase[v][1])); }
+        for (const tile of c.outside) picks.add(firstOn(2, tile));
+
+        // The tile each lane highlights in a 1280 x 720 frame: the one drawn at the lane's middle (its neighbours are
+        // drawn a spacing or more to either side, whatever the shape of their pictures). null: the lane draws no tile.
+        // Lanes appear as their voices come in, so the frame's own notes say how many share its height.
+        const height = 720, width = 1280;
+        const shown: Record<number, number[][]> = {};
+        async function lanesAt(t: number): Promise<(number | null)[]> {
+            const [{ notes }] = await hook(page, 'frameFingerprints', [t]);
+            const lane = height / Math.max(1, ...[...notes.matchAll(/\b(?:voice|count|waiting) (\d)/g)].map((m) => Number(m[1]) + 1));
+            await hook(page, 'logTileDraws', true);
+            let draws: PictureDraw[] = [];
+            try { await hook(page, 'frameAtSize', t, height); } finally { draws = await hook(page, 'logTileDraws', false); }
+            const best: { tile: number; off: number }[] = [];
+            const all: number[][] = [[], [], [], []];
+            for (const d of draws.filter((x) => x.kind === 'tile' && x.frame[1] === height)) {
+                const v = Math.floor((d.at[1] + d.drawn[1] / 2) / lane);
+                all[v]?.push(d.tile);
+                const off = Math.abs(d.at[0] + d.drawn[0] / 2 - width / 2);
+                if (!best[v] || off < best[v].off) best[v] = { tile: d.tile, off };
+            }
+            shown[t] = all;
+            return Array.from({ length: 4 }, (_, v) => best[v]?.tile ?? null);
+        }
+
+        // In each, every lane highlights the tile its voice is singing, or none before the voice comes in. Until a
+        // voice has sung the last tile of its phrase, its lane shows no tile outside that phrase, faded ones included.
+        for (const i of [...picks].sort((a, b) => a - b)) {
+            const { from, to, tiles } = stretches[i];
+            const t = (from + to) / 2;
+            expect(await lanesAt(t), `the lanes at ${t.toFixed(2)} s`).toEqual(tiles);
+            for (let v = 0; v < 4; v++) {
+                if (stretches.slice(0, i).some((x) => x.tiles[v] === phrase[v][1])) continue;
+                const [lo, hi] = phrase[v];
+                expect(shown[t][v].filter((x) => x < lo || x > hi), `Voice ${v + 1}'s lane at ${t.toFixed(2)} s, singing its phrase (tiles ${lo} to ${hi})`).toEqual([]);
+            }
+        }
+        // Before the unison pass the voices are on different tiles (a canon); through it, all four on the one the
+        // canon is on; after it, all four hold the loop's last tile.
+        const before = await lanesAt(start - 1.5);
+        expect(new Set(before).size, `lanes before the unison pass: ${before.join(', ')}`).toBeGreaterThan(1);
+        for (const share of [0.05, 0.3, 0.55, 0.8, 0.97]) {
+            const t = start + share * loopSec;
+            const sung = await probe('voiceTileAt', 0, t) as number;
+            expect(await lanesAt(t), `the lanes ${(share * 100).toFixed(0)}% into the unison pass (${t.toFixed(2)} s)`).toEqual([sung, sung, sung, sung]);
+        }
+        expect(await lanesAt(end), 'after it, every lane holds the last tile of the loop').toEqual([15, 15, 15, 15]);
     });
 
     test('canon: the leader\'s ending loop doesn\'t count, so the video can cut it short', { tag: ['@export', '@C11'] }, async ({ page }) => {
