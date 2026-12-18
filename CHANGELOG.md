@@ -4,6 +4,21 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Security: jsPDF 4.2.1 (the board PDF unchanged)
+
+**A dependency upgrade, the first step of the Notation editor (its printing uses jsPDF).** jsPDF 2.5.1, which makes the
+board PDF, had published advisories: a critical local-file-inclusion/path-traversal, two denial-of-service issues
+(one a regular-expression DoS), and a cross-site-scripting issue in the DOMPurify it bundled. 4.2.1 has the fixes.
+- What the app uses of it (a page per board page, the page's picture on it, the file saved) works as before: the
+  board PDF is still one page per board page, 4/3 of the board's pixel size in points, holding one picture of the
+  page.
+- Still reported by `npm audit`, and not changed here: pdf.js 3.11 (arbitrary JavaScript on opening a malicious PDF,
+  CVE-2024-4367). The app already opens every PDF with `isEvalSupported: false`, the advised mitigation, and the lint
+  holds every call to it; moving to pdf.js 4.2 or later is proposed for B2, which reworks the PDF reader. The other
+  findings are in the Node-only build tools of pdf.js's optional `canvas` package, which never reach the browser.
+
+Tests: `characterisation/c11-exports-ui.spec.ts` (the board PDF's pages, size and picture, read with pdf.js) and
+`c01-modes.spec.ts`, unchanged and passing; `build.spec.ts`.
 ## Unreleased — Reduce animation: one setting for the device, every See Song mode calmed, the Motion button fixed
 
 **Intentional change, at the owner's request (2026-12-18):** calm motion is "Reduce animation", one setting per device,
