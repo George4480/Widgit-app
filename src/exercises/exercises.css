@@ -66,6 +66,15 @@ img { display: block; }
 .beats { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; height: 16px; }
 .beats li { width: 16px; height: 16px; border-radius: 50%; background: var(--surface-3); transition: background-color 0.08s; }
 .beats li.lit { background: var(--warn); }
+/* A counted count-in beat (before a pattern shorter than the count-in): its number on the status line, big, and its dot,
+   in its colour: 1 yellow, 2 orange (the owner, 18 December 2026). The number is laid over the status line, not in it,
+   so the line keeps its height and nothing below moves when it shows. */
+.beats li.lit.count-2 { background: var(--amber); }
+.status { position: relative; }
+.status::before { content: '\200b'; }   /* a zero-width line of text, so the line is as tall with the number alone as with words */
+.status .count { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 2.4rem; line-height: 1; font-weight: 800; }
+.status .count-1 { color: var(--warn); }
+.status .count-2 { color: var(--amber); }
 .slots { --n: 2; list-style: none; margin: 0; padding: 0; width: 100%; display: flex; justify-content: center; gap: clamp(6px, 1.5vw, 14px); }
 .slot { width: min(200px, 26vh, calc((100vw - 48px - (var(--n) - 1) * 14px) / var(--n))); aspect-ratio: 1; display: grid; place-items: center;
     border-radius: var(--radius); background: var(--surface); border: 3px solid var(--border); padding: 5px; transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s; }

@@ -904,6 +904,11 @@ hook, because a test machine cannot keep real taps steady:
   marked; hearing it first not counted as help;
 - long notes held, or marked short;
 - Echo it back: the cards hidden until it is tapped back;
+- the count-in where it is longer than the pattern (Echo it back's two-beat level, and a listening round's two cards):
+  "1" in yellow and "2" in orange on the status line on its last two beats, each with its dot in that colour, then
+  the line back to what it said (a listening round's message too, when it is heard again after a wrong answer); the
+  line keeping its height, so nothing below moves; a four-beat pattern keeping its count-in with no numbers. What each
+  beat sounds (a woodblock, or the click) is `test/unit/exercises.test.ts`;
 - real pointer and space-bar presses counted once each;
 - the tap-timing check: a delay kept, then real-clock taps that late judged on time;
 - long notes and the rest in the listening activities;

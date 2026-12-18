@@ -4,9 +4,9 @@ import {
     type Area, type Kind, type Level, type Look,
 } from '../../src/exercises/model';
 import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom } from '../../src/exercises/settings';
-import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
+import { clamp, countInOf, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
-import { seededRandom } from '../../src/audio/synth';
+import { click, mixHits, seededRandom, woodblock } from '../../src/audio/synth';
 import { MIDI, STAFF_STEP, STAVE_NOTES, isStaveNote } from '../../src/notation/stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from '../../src/teach/resource-sets';
 
@@ -440,6 +440,36 @@ describe('rhythm: sounds, taps and takes', () => {
         expect(echo.tapFrom).toBe((4 + 4) * beat);
         expect(echo.end).toBe((4 + 8) * beat);
         expect(echo.beatTimes).toHaveLength(4);
+    });
+
+    // The owner, 18 December 2026: where the count-in is longer than the pattern played after it, a woodblock knocks every
+    // beat and the last beats count the pattern's own beats, 1 yellow and 2 orange; elsewhere the clicks stay.
+    it('a count-in longer than the pattern knocks every beat and counts the pattern\'s own beats on its last ones', () => {
+        expect(countInOf(2, 4)).toEqual([
+            { knock: true, shown: null }, { knock: true, shown: null }, { knock: true, shown: 1 }, { knock: true, shown: 2 },
+        ]);
+        expect(countInOf(3, 4).map((c) => c.shown)).toEqual([null, 1, 2, 3]);
+        for (const beats of [4, 8]) expect(countInOf(beats, 4)).toEqual(Array.from({ length: 4 }, () => ({ knock: false, shown: null })));
+        expect(countInOf(2, 0)).toEqual([]);
+    });
+
+    it('Echo it back\'s two-beat pattern is counted in by the woodblock; a four-beat one by the click, as before', () => {
+        const beat = 0.5;
+        const firstBeat = (samples: Float64Array) => Array.from(samples.subarray(0, Math.round(beat * SAMPLE_RATE)));
+        const knock = firstBeat(mixHits([{ at: 0, voice: woodblock(), gain: 0.5 }], beat));
+        const tick = firstBeat(mixHits([{ at: 0, voice: click(true), gain: 0.35 }], beat));
+        const two = echoTrack(['beet', 'cherry'], 4, beat);
+        expect(two.shown).toEqual([null, null, 1, 2]);
+        expect(firstBeat(two.samples)).toEqual(knock);
+        const four = echoTrack(['beet', 'cherry', 'beet', 'cherry'], 4, beat);
+        expect(four.shown).toEqual([null, null, null, null]);
+        expect(firstBeat(four.samples)).toEqual(tick);
+        // A listening round's two cards are counted in the same way; a take to keep the beat, the melodies, never.
+        expect(rhythm(['beet', 'cherry'], 4, beat).shown).toEqual([null, null, 1, 2]);
+        expect(firstBeat(rhythm(['beet', 'cherry'], 4, beat).samples)).toEqual(knock);
+        expect(rhythm(['beet', 'cherry'], 0, beat).shown).toEqual([]);
+        expect(takeTrack(8, 4, beat).shown).toEqual([null, null, null, null]);
+        expect(melody(['do', 're']).shown).toEqual([]);
     });
 
     it('a hummed long note sounds all through its beats, where a clapped one is silent after its start', () => {
