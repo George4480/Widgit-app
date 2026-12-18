@@ -1,6 +1,6 @@
 import { saveAs } from "file-saver";
 // @ts-ignore
-import pdfjsWorker from "pdfjs-dist/build/pdf.worker.js?url";
+import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
 import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import {
@@ -41,10 +41,11 @@ injectVercelAnalytics();
 // one of the two board-export buttons. Fetching them on first use keeps the
 // initial download to the app itself, which matters on a school connection.
 // The worker stays a static `?url` import — that compiles to a string, not code.
-let _pdfjs: typeof import("pdfjs-dist") | null = null;
+// The legacy build: pdf.js's own build for browsers without its newest JavaScript (an older iPad's Safari among them).
+let _pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs") | null = null;
 async function loadPdfjs() {
     if (!_pdfjs) {
-        const lib = await import("pdfjs-dist");
+        const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");
         lib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
         _pdfjs = lib;
     }
@@ -2882,10 +2883,9 @@ function pageCanvas(width: number, height: number): HTMLCanvasElement {
 async function openPdfFile(file: File): Promise<PdfReader> {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = await loadPdfjs();
-    // isEvalSupported: false stops pdf.js 3.x compiling font outlines with eval,
-    // which a crafted PDF could use to run script here (CVE-2024-4367).
-    // scripts/check-repo.mjs fails any getDocument call without it.
-    return openPdf((data) => pdfjsLib.getDocument({ data, isEvalSupported: false }), arrayBuffer);
+    // pdf.js before 6.2.108 let a crafted PDF run script here (CVE-2024-4367, GHSA-hq66-cqwq-w95j);
+    // scripts/check-repo.mjs fails an older pdf.js.
+    return openPdf((data) => pdfjsLib.getDocument({ data }), arrayBuffer);
 }
 
 /**

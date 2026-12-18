@@ -18,7 +18,8 @@
 //   - It never alters or consumes the bytes it is given. pdf.js hands a typed array
 //     to its worker and leaves the caller's copy empty, so the reader opens a copy.
 //   - It never swallows an error. A file pdf.js can't read rejects as pdf.js says.
-//   - destroy() releases the document, and may be called more than once.
+//   - destroy() releases the document (through the task that opened it: pdf.js 6 has
+//     no other way), and may be called more than once.
 
 import { isAssetId } from '../project/ids';
 import type { AssetId } from '../project/model';
@@ -48,28 +49,27 @@ export interface PdfPageLike {
     /** The page area [x0, y0, x1, y1] in the file's own coordinates (y up). */
     readonly view: number[];
     getViewport(options: { scale: number }): PdfViewportLike;
-    render(options: { canvasContext: any; viewport: any }): { readonly promise: Promise<unknown> };
+    /** pdf.js draws on the context given when `canvas` is null (pdf.js 5 asks for one or the other). */
+    render(options: { canvas: null; canvasContext: any; viewport: any }): { readonly promise: Promise<unknown> };
 }
 
 export interface PdfDocumentLike {
     readonly numPages: number;
     getPage(pageNumber: number): Promise<PdfPageLike>;
-    destroy(): Promise<unknown> | void;
 }
 
+/** What opening a document returns. Destroying it releases the document and its worker (pdf.js 3 also let the document do it). */
 export interface PdfLoadingTaskLike {
     readonly promise: Promise<PdfDocumentLike>;
-    destroy?(): Promise<unknown> | void;
+    destroy(): Promise<unknown> | void;
 }
 
 /**
  * How the reader asks pdf.js for a document: the caller's own call, given the
- * bytes to open (a copy the reader made). pdf.js 3.x compiles font outlines with
- * eval unless it is told not to, which a crafted PDF could use to run script here
- * (CVE-2024-4367), so that call must set isEvalSupported: false, and
- * scripts/check-repo.mjs fails any call that doesn't. Writing the call where the
- * module is loaded keeps it where that check can see it, and keeps this file free
- * of any assumption about the pdf.js module's shape.
+ * bytes to open (a copy the reader made). Writing the call where the module is
+ * loaded keeps this file free of any assumption about the pdf.js module's shape.
+ * (pdf.js before 6.2.108 let a crafted PDF run script here: CVE-2024-4367 and
+ * GHSA-hq66-cqwq-w95j; scripts/check-repo.mjs fails an older pdf.js.)
  */
 export type PdfOpener = (data: Uint8Array) => PdfLoadingTaskLike;
 
@@ -145,7 +145,7 @@ export interface RenderedPdfPage<C extends CanvasLike> {
 export class PdfReader {
     private doc: PdfDocumentLike | null;
 
-    constructor(doc: PdfDocumentLike) {
+    constructor(doc: PdfDocumentLike, private readonly task: PdfLoadingTaskLike) {
         this.doc = doc;
         this.pageCount = doc.numPages;
     }
@@ -199,7 +199,7 @@ export class PdfReader {
         const canvas = options.createCanvas(viewport.width, viewport.height);
         const context = canvas.getContext('2d');
         if (!context) throw new Error('The browser could not make a canvas to draw this PDF page on.');
-        await page.render({ canvasContext: context, viewport }).promise;
+        await page.render({ canvas: null, canvasContext: context, viewport }).promise;
         return { canvas, viewport: { width: viewport.width, height: viewport.height } };
     }
 
@@ -207,7 +207,7 @@ export class PdfReader {
     async destroy(): Promise<void> {
         const doc = this.doc;
         this.doc = null;
-        if (doc) await doc.destroy();
+        if (doc) await this.task.destroy();
     }
 }
 
@@ -229,8 +229,8 @@ export async function openPdf(open: PdfOpener, data: ArrayBuffer | ArrayBufferVi
         doc = await task.promise;
     } catch (error) {
         // The task still holds a worker; let it go, and report the original error.
-        try { await task.destroy?.(); } catch { /* the first error is the one to report */ }
+        try { await task.destroy(); } catch { /* the first error is the one to report */ }
         throw error;
     }
-    return new PdfReader(doc);
+    return new PdfReader(doc, task);
 }

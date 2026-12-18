@@ -5,9 +5,9 @@
 // 1. Nothing under test/private/ is tracked. That folder holds real boards and
 //    songs for local runs only; it is git-ignored, and this check catches a file
 //    added with `git add -f` or a changed ignore rule.
-// 2. Every pdf.js getDocument call passes isEvalSupported: false
-//    (scripts/lib/pdf-eval-check.mjs), in app code, tests and scripts alike,
-//    including files not yet committed.
+// 2. pdf.js is at least 6.2.108, where neither published way for a crafted PDF
+//    to run script works any more (CVE-2024-4367, GHSA-hq66-cqwq-w95j), both as
+//    package.json asks for it and as installed (scripts/lib/pdfjs-version.mjs).
 // 3. Every pictogram the app names (href="#pi-NAME" in resource-creator/index.html, pi('NAME') in
 //    the code) is drawn in the SVG sprite at the top of resource-creator/index.html. A missing
 //    one would show as an empty button, with no error anywhere.
@@ -28,7 +28,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { isScript, layerViolations } from './lib/layers.mjs';
 import { mediaMetadataProblems } from './lib/media-metadata.mjs';
-import { unsafeGetDocumentCalls } from './lib/pdf-eval-check.mjs';
+import { pdfjsVersionProblems } from './lib/pdfjs-version.mjs';
 import { awaitingOwner, provenanceProblems, RECORDS } from './lib/provenance.mjs';
 import { rootLoadProblems } from './lib/root-load-check.mjs';
 
@@ -66,15 +66,15 @@ const sources = insideRepo
         ...['src', 'docs', 'seesong', 'public'].filter((d) => fs.existsSync(d))
             .flatMap((d) => fs.readdirSync(d, { recursive: true }).map((f) => `${d}/${String(f).replace(/\\/g, '/')}`)),
     ];
-const unsafe = [];
-for (const file of sources) {
-    if (!/\.(?:[cm]?[jt]sx?)$/.test(file) || file.endsWith('.d.mts') || !fs.existsSync(file)) continue;
-    for (const { line, message } of unsafeGetDocumentCalls(fs.readFileSync(file, 'utf8'))) {
-        unsafe.push(`${file}:${line}: ${message}`);
+{
+    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    const declared = pkg.dependencies?.['pdfjs-dist'] ?? pkg.devDependencies?.['pdfjs-dist'];
+    const installedFile = 'node_modules/pdfjs-dist/package.json';
+    const installed = fs.existsSync(installedFile) ? JSON.parse(fs.readFileSync(installedFile, 'utf8')).version : undefined;
+    const problems = pdfjsVersionProblems({ declared, installed });
+    if (problems.length) {
+        failures.push('pdf.js must be at least 6.2.108 (CVE-2024-4367 and GHSA-hq66-cqwq-w95j: a crafted PDF could run script):\n  ' + problems.join('\n  '));
     }
-}
-if (unsafe.length) {
-    failures.push('pdf.js must open every document with isEvalSupported: false (CVE-2024-4367):\n  ' + unsafe.join('\n  '));
 }
 
 // Layers: what the pure and runtime layers may use and import.

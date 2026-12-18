@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { codeOnly } from '../../scripts/lib/pdf-eval-check.mjs';
+import { codeOnly } from '../../scripts/lib/code-only.mjs';
 import type { LoadOutcome } from '../../src/project';
 import { openMade, type SetDoor } from '../../src/workspace/open-made';
 
