@@ -1,6 +1,6 @@
 // Make your own Notation board: /resource-creator-notation/ is the board maker with the stave cards (src/notation/stave.ts,
-// drawn by the app), from middle C to the C above, each named by its pitch (a note on the stave is a fixed pitch; in
-// movable do it is do only in C, so the notes are black, never in a bell's colour). Each card is a note held for the
+// drawn by the app), from middle C to the C above, each named by its pitch and black (a note on the stave is a fixed
+// pitch; a bell's colour is a scale point, and do is scale point 1 wherever the key puts it). Each card is a note held for the
 // length chosen, as a bell is; the length is drawn in the card's top-right corner, above the stave (its clef is on the
 // left, its pitch at the bottom); "Show the pitch" swaps to the notes alone. The cards' drawing and its files are
 // tested in test/unit/stave.test.ts and test/e2e/resources.spec.ts.
@@ -49,7 +49,7 @@ async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'):
 test.describe('make your own Notation board @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('opens on Define with the eight stave cards from C to high C, named by their pitches, a length for each, and no link to another screen', async ({ page }) => {
+    test('opens on Define with the eight stave cards from C to high C, named by their pitches, a length for each, and a link to the pitch cards', async ({ page }) => {
         await startMaking(page);
         expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(NOTATION_RESOURCES.cards.map((c) => c.id));
         await expect(tray(page).getByRole('button', { name: /^Place C\b/ })).toBeVisible();
@@ -58,7 +58,36 @@ test.describe('make your own Notation board @notation-make', () => {
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-word-field')).toBeVisible();
         await expect(page.locator('#make-word-field')).toHaveText('Show the pitch');
-        await expect(page.locator('#make-other')).toBeHidden();
+        await expect(page.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the notes: do is not C').toHaveCount(0);
+        await expect(page.locator('#make-other')).toHaveText('Switch to the pitch cards');
+        await expect(page.locator('#make-other')).toHaveAttribute('href', '/resource-creator-pitches/');
+    });
+
+    test('quick changes of "Show the pitch" are made in turn: the board ends as the box is, one undo step each', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#make-beats').selectOption('2');
+        await tray(page).locator('[data-card="staff-sol"]').click();
+        const board = async () => (await hook(page, 'getTilePictures'))[0];
+        await expect.poll(async () => (await board()).length).toBe(1);
+        const [withPitch] = await board();
+        const depth0 = (await undoInfo(page)).depth;
+        // Off and on again in one go: the first change is still drawing when the second, with nothing to draw, is asked for.
+        await page.evaluate(() => { const box = document.getElementById('make-word') as HTMLInputElement; box.click(); box.click(); });
+        await expect.poll(async () => (await undoInfo(page)).depth).toBe(depth0 + 2);
+        await expect(page.locator('#resource-live')).toContainText('Showing the notes with their pitches.');
+        expect((await board())[0], 'the card shows its pitch again, as the box does').toBe(withPitch);
+        // A card pressed just before the box changes, while its picture is still drawing, is placed first and then changed
+        // with the others: every card ends without its pitch, the very pictures of cards placed now.
+        await page.evaluate(() => { (document.querySelector('#resource-tray [data-card="staff-do"]') as HTMLButtonElement).click(); (document.getElementById('make-word') as HTMLInputElement).click(); });
+        // A card placed is one undo step and so is a swap.
+        await expect.poll(async () => (await undoInfo(page)).depth).toBe(depth0 + 4);
+        await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches.');
+        for (const id of ['staff-do', 'staff-sol']) await tray(page).locator(`[data-card="${id}"]`).click();
+        await expect.poll(async () => (await board()).length).toBe(4);
+        const now = await board();
+        expect(now[1], 'the card pressed first is changed too').toBe(now[2]);
+        expect(now[0]).toBe(now[3]);
+        expect(now[3]).not.toBe(withPitch);
     });
 
     test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {

@@ -14,7 +14,7 @@ What is wanted, in order:
 3. **Safe editing.** Undo covers every edit, recorded timings survive editing, exports cannot be disturbed and recover from failure.
 4. **A start menu with four equal choices:** Rhythm, Notation, Pitch and See Song (today's app, one selection away), in the order the owner gave. The owner has supplied the three new areas' pictures and their own lines (`docs/design/start-menu`).
 5. **Rhythm:** the owner's cards: four fruit characters that count the sounds in a beat (Beet, ta; Cherry, ta di; Pineapple, ta ki da, the triplet; Avocado, ta ka di mi), which the owner calls the early years (EYFS) version of the syllables, and the syllable cards (ta-a, ta, ta di, ta ki da, ta ki, ta ka di mi, the dotted pair ta ka, and Shh, a rest, with its bell). The owner's materials credit the syllables to a named author and year; the credit's wording is the owner's, and the Rhythm area carries it (decision 11).
-6. **Pitch, then Notation.** Pitch is solfege, pitch names and singing: do to do on a staircase of coloured bell cards (do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink, and a crowned high do), each also named by its letter, C to C. Notation is reading music on the staff: five lines and four spaces, the treble clef, the time signature, the bar line and the stem, and the notes on the lines and in the spaces.
+6. **Pitch, then Notation.** Pitch is solfege, pitch names and singing: do to do on a staircase of coloured bell cards (do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink, and a crowned high do). A bell is a scale point, so it carries no pitch name: do is scale point 1, wherever the key puts it (the owner, 17 December: "Do isn't C, it's scale point 1"). Pitch names (C, D, E …) belong to Notation, where a note on the stave is a fixed pitch. Notation is reading music on the staff: five lines and four spaces, the treble clef, the time signature, the bar line and the stem, and the notes on the lines and in the spaces.
 7. **Everything already approved still lands:** calm motion, timing and alignment, teaching marks, the teaching timeline, practice versions, speed, live mode, observation sheets.
 
 **What removes duplicate work.** A Rhythm, Pitch or Notation set has two parts that are kept apart: a **semantic musical definition** (what the music is) and a **generated See Song project** (pictures, Full and Backing tracks, timings) that presents it. Both go through the same project and asset interfaces See Song itself uses; no workspace drives another's upload screen. The generated project is the presentation and interchange form. It never becomes the only record of the music's meaning, so a set can be regenerated, transposed, re-timed or drawn differently, and the later builders reuse the same generator. Because sets are ordinary projects, exports, word cards, observation sheets, practice versions and alignment work on them with no extra code.
@@ -69,11 +69,12 @@ What is wanted, in order:
   - A stacked PR merges into its base, not `main` (#62).
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
-- **Now (2026-12-17, the owner's choice of the next stage):**
-  - A: Pitch heard in any key. In movable do the intervals are what is taught, wherever do starts.
-  - B: Create's pitch cards and a stave colour choice.
-  - C: calm motion in every mode (G.1, with KD44 to KD46).
-  - D: the canon picker's contrast (KD54) and zoom at desktop widths (KD11).
+- **Now (2026-12-17, the owner's choice of the next stage; each its own PR from `main`):**
+  - Pitch heard in any key (#68). In movable do the intervals are what is taught, wherever do starts.
+  - Create's pitch cards. The stave colour choice first planned with them is dropped on the owner's word ("Do isn't C, it's scale point 1"): a bell's colour is a scale point and moves with the key, a stave note is a fixed pitch, so the stave notes stay black, and the Resources setting that coloured them "with do on C" goes too.
+  - Write the tune (the owner's request, 17 December): a wrong answer shows the pupil's notes over the right ones, see-through, so the two melodic shapes can be compared. Melodic dictation is about the melody's shape.
+  - Calm motion in every mode (G.1, with KD44 to KD46).
+  - The canon picker's contrast (KD54) and zoom at desktop widths (KD11).
 - **Then:** A+, which waits for the owner's reopening check on the live site and a review of `docs/project-format.md`; then S, and B1 to B3.
 
 ## The map
@@ -420,11 +421,11 @@ Commits:
 
 ### E. Pitch: solfege, pitch names and singing (branch `…-pitch`)
 
-You see (at `/?menu`): the Pitch area: do re mi fa sol la ti do as coloured bell cards on a staircase, each also named by its letter (C to C), to hear and sing along with.
+You see (at `/?menu`): the Pitch area: do re mi fa sol la ti do as coloured bell cards on a staircase, to hear and sing along with. (Corrected 17 December: the bells were to be "each also named by its letter (C to C)"; a bell is a scale point, so it carries no pitch name. Do is scale point 1 wherever the key puts it, and the Pitch activities move it each round, #68.)
 
 **The colour question is answered by the owner's bell cards** (supplied; not yet committed): do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink, and a crowned high do (red with a gold crown), each a 2048 px card with its solfege word beneath on a peach plate. They differ from the overview sheet (sol blue, la indigo, ti purple); the cards decide. Hand signs are not on the owner's materials, so they are not built; the owner may add them later as a third label layer.
 1. `src/music/pitch.ts`: the **semantic pitch definition**: pitch, scale degree, tonic, key, octave, duration, accidentals, with stable event ids. Movable do in C major is the first implementation, not a restriction: tonic and key are data. Bell-tone synthesis (equal temperament, do = C4 = 261.63 Hz).
-2. The eight bell cards as the owner supplied them, kept unchanged with a provenance record each, and smaller derivatives for the tiles. Pitch names (C, D, E …; the owner calls them pitches, not letters) are a second label layer, not a second art set (the owner's overview shows both, as "C (do)"). The cards carry the solfege word baked in, so a pitch name cannot be added by overlaying text without covering it: decided at E (a small badge the app draws beside the card, or a letter variant of each card from the owner). Each word is the bell's colour on white, at contrast ratios from 6.6:1 (la) down to 2.5:1 (the yellow mi), measured on the supplied files; the colour is the card's identity, so decide at E whether the tile keeps the owner's card or draws its own darker word.
+2. The eight bell cards as the owner supplied them, kept unchanged with a provenance record each, and smaller derivatives for the tiles. Pitch names (C, D, E …; the owner calls them pitches, not letters) were to be a second label layer, not a second art set (the owner's overview shows both, as "C (do)", which holds only in C). Decided since: the bells carry no pitch names (do is scale point 1, not C); the pitch names are Notation's. The cards carry the solfege word baked in, so a pitch name cannot be added by overlaying text without covering it: decided at E (a small badge the app draws beside the card, or a letter variant of each card from the owner). Each word is the bell's colour on white, at contrast ratios from 6.6:1 (la) down to 2.5:1 (the yellow mi), measured on the supplied files; the colour is the card's identity, so decide at E whether the tile keeps the owner's card or draws its own darker word.
 3. Pitch library page and sets (proposed: the solfege staircase, up and down; pitch names and solfege together; echo three notes). Full track = the tones; Backing = a steady beat, so the class sings over it.
 4. The four-note warm-up becomes the first set the compiler builds, keeping its README and video. Tests and docs.
 

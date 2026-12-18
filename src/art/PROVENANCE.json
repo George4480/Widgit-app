@@ -1052,6 +1052,86 @@
       "licence": "owner to state",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-do.jpg",
+      "sha256": "02eb1e2b43253bd09a334f6ab2cbd3d4d2cb910f4c1067b9c177a4ac89e82a25",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch C (middle C) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-re.jpg",
+      "sha256": "af9f6304b068e68079277fff3a7b935592f059cbc3d6eb00bd11780daacfb40d",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch D (D) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-mi.jpg",
+      "sha256": "4e24e51046df4cf941d04812e14df2763a36b197f36c8247139e01539819ce0c",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch E (E) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-fa.jpg",
+      "sha256": "5170e41d8bdefdb938f67d6df0148f45d778567439a13028f6b004e47c766f69",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch F (F) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-sol.jpg",
+      "sha256": "84f3fff17be4e903e529114c07b5adb1ed58afcce124db632eef0f19657c28ad",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch G (G) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-la.jpg",
+      "sha256": "70386ec4efffabdb3e0b6cb04f0e69d34252c95cd39212c6411a6917248f27d1",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch A (A) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-ti.jpg",
+      "sha256": "9a98ad794cbb580b4cf9b11a71de444cdd913775ebd2b2c455b11ec33070a361",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch B (B) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    },
+    {
+      "path": "src/teach/cards/pitch-do-high.jpg",
+      "sha256": "81f68195f5a0735bf5441328d8104a02f9110394b7c2778db7d4bc98ca184a1e",
+      "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
+      "date": "2026-12-17",
+      "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch C (the C above middle C) written large in Andika bold below the band kept for a card's length, with the word high over it; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
+      "licence": "owner to state",
+      "thirdParty": false,
+      "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     }
   ]
 }

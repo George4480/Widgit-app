@@ -75,7 +75,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
     node.append(...children.filter((c): c is Node | string => c !== null));
     return node;
 }
-const options = (words = settings.words) => ({ words, colour: settings.staveColour });
+const options = (words = settings.words) => ({ words });
 const picture = (look: Look, id: string, words?: boolean) => el('img', { src: pictureOf(look, id, options(words)), alt: '', draggable: 'false' });
 const mark = (text: string, cls = 'q') => el('span', { class: cls, 'aria-hidden': 'true' }, text);
 
@@ -671,8 +671,7 @@ function buildSettings(): HTMLDialogElement {
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
         group('What is seen',
             check('light', 'Light each card as it sounds'),
-            check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
-            check('staveColour', 'Colour the stave notes like the bells, with do on C')),
+            check('words', 'Show the words on the hand signs and the pitches under the stave notes')),
         group('What is heard',
             check('hearAgain', 'Offer "Hear it again" before answering'),
             check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
@@ -774,8 +773,8 @@ if (import.meta.env.MODE === 'test') {
                 clock: play.clockFrom !== null, points: play.results.reduce((s, r) => s + r.points, 0), results: play.results,
             } : null),
             settings: () => settings,
-            staveCard: (note: string, colour: boolean, words: boolean) => pictureOf('stave', note, { colour, words }),
-            pitchCard: (note: string) => pictureOf('pitches', note, { colour: false, words: true }),
+            staveCard: (note: string, words: boolean) => pictureOf('stave', note, { words }),
+            pitchCard: (note: string) => pictureOf('pitches', note, { words: true }),
             ready: () => picturesReady(),
             /** Tap a take at these times (in beats from the first beat to tap) and judge it at once. */
             tap: (taps: Tap[]) => { currentTake?.inject(taps); },
