@@ -87,19 +87,19 @@ test.describe('@C13 Undo and Redo of a project whose tiles carry pictures', () =
         expect(recorded.every(([start, end]) => end > start)).toBe(true);
         expect(await pictureTiles(page), 'one tile has a picture of its own').toEqual([0]);
 
-        // The first snapshot, taken from Define as the sensitivity slider is let go (it takes one, whether or not the value moved), then back on to Sync.
+        // Back to Define and on to Sync again. The history begins with the project (KD40) and holds every edit since,
+        // the recording among them, so there is always a state to go back to.
         await page.locator('#back-to-order-from-sync').click();
         await orderReady(page);
         await backToDefine(page);
-        await page.locator('#grid-sensitivity').dispatchEvent('change');
-        expect(await undoInfo(page)).toMatchObject({ depth: 1 });
         await openOrder(page);
         await finishOrder(page);
         expect(await timings(page), 'the recording survives the round trip').toEqual(recorded);
 
-        // An edit that takes a snapshot (it also writes the order out in full), and Undo: the project is put back from the first.
+        // An edit that takes a snapshot (it also writes the order out in full), and Undo: the project is put back as it was before it.
+        const { depth } = await undoInfo(page);
         await stagesSwitch(page).check();
-        expect(await undoInfo(page)).toMatchObject({ depth: 2 });
+        expect(await undoInfo(page)).toMatchObject({ depth: depth + 1 });
         await undoButton(page).click();
         expect(await settledRead(() => timings(page)), 'the recording after Undo').toEqual(recorded);
         expect(await hook(page, 'getOrder'), 'still no order drawn').toEqual({ steps: [], count: 16 });

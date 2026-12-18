@@ -4,6 +4,29 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Every edit can be undone, the first one too, and a new project can be saved at once (KD38, KD40, KD01)
+
+**Fix (found in the owner's live check, 18 December).** Deleting a box the detection found, as the first edit of an
+imported board, left Undo disabled: a new project's history was empty, so its first edit had nothing to go back to
+(KD40). Edits on the Define view (delete, clear, move, resize, a picture, Add Tile), a recording and Finish took no
+snapshot of their own, so one Undo after them went back two steps and Redo brought back only one (KD38). And Save stayed
+disabled until the first snapshot, in board mode until the board was saved some other way, which never came (KD01).
+
+Now a new project's history begins with the project: a karaoke project once its tiles are found, a board once its page
+exists, a board made from cards once its blank page is ready (a project opened from a file or made from a video already
+did). Each of those edits takes a snapshot before it, so anything not yet recorded is its own step, and after it: a
+move or a resize when it ends, a recording when it ends, and Finish once the Sync list is built. Save is there from the
+start, in board mode too.
+
+Still open, in B3: the sensitivity slider's label after an Undo (KD39), one snapshot per drag of the word-strip slider
+(KD41), and Undo during a recording (KD42).
+
+Tests: `known-defects/project-undo-settings.spec.ts` (the KD38 and KD40 tests and KD01's are normal tests now; new: the
+owner's case, a detected box deleted as the first edit, then Undo and Redo); `known-defects/upload-define.spec.ts`
+(board mode's Save, now also before any tile); `migration.spec.ts` (board mode's round trip is a normal test, and its
+file of 0.2.1 is committed); `undo-pictures.spec.ts` (KD13's test counts its history from where it is, as the history now
+holds every edit since the project began).
+
 ## Unreleased — A board made from cards opens again as it was made: its tempo, sound, count-in, beat and key, and its songs (Create; format 0.2.1)
 
 **Fix (found in the owner's live check, 18 December).** A board made in Create, saved and opened again another day, came
