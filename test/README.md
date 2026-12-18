@@ -905,6 +905,12 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   and box; since slice B1 they key it by the picture's image key, so the check
   holds as written;
 - the fast export path's codec choice (`test/expected/codecs.json`);
+- the whole sheet of a PDF page (slice B2, commit 0; KD55): page 1 of each page-area
+  fixture drawn as today and as its whole MediaBox (`wholeSheet`,
+  `test/e2e/pdf-whole-sheet.spec.ts`, `@whole-sheet`). The artwork the page area cuts
+  off comes back, and nothing in the page area moves; pdf.js does not say what the
+  MediaBox is, so the test takes it from the fixtures. The record is
+  `docs/verification/whole-page-feasibility.md`;
 - the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
   drew a PDF page before the reader existed. The harness keeps a copy of those
   steps (`legacyPage`) as the oracle; the reader's canvas must equal the oracle's,
