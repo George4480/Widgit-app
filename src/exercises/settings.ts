@@ -3,6 +3,8 @@
 //
 // Pure: reading and checking only. What a setting does is in src/exercises/page.ts.
 
+import { isKey } from '../music/pitch';
+
 export type Tempo = 60 | 80 | 100;
 export const TEMPOS: readonly Tempo[] = [60, 80, 100];
 
@@ -21,9 +23,12 @@ export interface Settings {
     readonly readingSound: boolean;
     /**
      * Pitch: hear each round in a new key (do moves; the steps between the notes stay), so the pupil hears the relations
-     * between notes rather than fixed pitches. Off: every round in C. Notation is always in C (a stave note is fixed).
+     * between notes rather than fixed pitches. Off: every round in `key`. Notation is heard at the pitches written (a note
+     * on the stave is a fixed pitch), so neither touches it.
      */
     readonly changeKey: boolean;
+    /** Pitch, when the key does not change: the key every round is in, as the MIDI note do sounds on (KEY_RANGE). */
+    readonly key: number;
     // Time.
     /** Beats (or notes) a minute. */
     readonly tempo: Tempo;
@@ -50,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
     replayAnswer: true,
     readingSound: true,
     changeKey: true,
+    key: 60,
     tempo: 80,
     countIn: true,
     bySpeed: true,
@@ -73,6 +79,7 @@ export function settingsFrom(raw: unknown, reducedMotion = false): Settings {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS, calm: reducedMotion };
     for (const key of SWITCHES) if (typeof kept[key] === 'boolean') out[key] = kept[key];
     if (TEMPOS.includes(kept.tempo as Tempo)) out.tempo = kept.tempo;
+    if (isKey(kept.key)) out.key = kept.key;
     if (typeof kept.tapDelay === 'number' && Number.isFinite(kept.tapDelay)) out.tapDelay = Math.round(Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, kept.tapDelay)));
     return out as unknown as Settings;
 }

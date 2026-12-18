@@ -10,6 +10,7 @@
 // The rules are src/exercises/model.ts, the sounds src/exercises/sound.ts, the pictures src/exercises/pictures.ts.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
+import { KEYS, keyName } from '../music/pitch';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
@@ -190,8 +191,9 @@ function drawPlay(route: Required<Route>): void {
     document.title = `${activity.title}, ${level.name} — See Song`;
     const seed = testSeed ?? Math.floor(Math.random() * 2 ** 31);
     const rounds = roundsOf(level, route.kind, seed);
-    // Pitch is heard in a new key each round, unless the teacher keeps it in C (the setting); Notation is always in C.
-    const keys = route.area === 'pitch' && settings.changeKey ? keysOf(rounds.length, seed) : null;
+    // Pitch is heard in a new key each round, or in the one key the teacher keeps (the settings). Notation takes no key:
+    // a note on the stave is heard at its own pitch.
+    const keys = route.area !== 'pitch' ? null : settings.changeKey ? keysOf(rounds.length, seed) : rounds.map(() => settings.key);
     play = {
         route, activity, level,
         rounds: keys ? rounds.map((r, i) => ({ ...r, tonic: keys[i] })) : rounds,
@@ -694,7 +696,15 @@ function openSettings(): void {
         else input.checked = input.value === String(settings[input.name as 'tempo']);
     }
     showDelay();
+    showKey();
     dialog.showModal();
+}
+/** The kept key, chosen in its list, which only counts while the key stays the same. */
+function showKey(): void {
+    const select = dialog?.querySelector<HTMLSelectElement>('select[name="key"]');
+    if (!select) return;
+    select.value = String(settings.key);
+    select.disabled = settings.changeKey;
 }
 /** The device delay as the settings say it, in words. */
 const delayWords = () => (settings.tapDelay === 0 ? 'Tap delay: not checked' : `Tap delay: ${settings.tapDelay} ms, allowed for`);
@@ -721,7 +731,9 @@ function buildSettings(): HTMLDialogElement {
             check('hearAgain', 'Offer "Hear it again" before answering'),
             check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
             check('readingSound', 'Read the note: play the note as it appears'),
-            check('changeKey', 'Pitch: a new key each round (do moves; the steps between notes stay)')),
+            check('changeKey', 'Pitch: a new key each round (do moves; the steps between notes stay)'),
+            el('label', { class: 'key-choice' }, el('span', {}, 'Pitch, when the key stays the same: every round in'),
+                el('select', { name: 'key' }, ...KEYS.map((t) => el('option', { value: String(t) }, keyName(t)))))),
         group('Time',
             tempo,
             check('countIn', 'Count four beats in before a rhythm'),
@@ -732,10 +744,11 @@ function buildSettings(): HTMLDialogElement {
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;
-        const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' ? Number(input.value) : input.value;
+        const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
         settings = settingsFrom({ ...settings, [input.name]: value }, settings.calm);
         write(SETTINGS_KEY, JSON.stringify(settings));
         applySettings();
+        showKey();
     });
     const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
     // On a phone the groups are drawers, one open at a time; on a wider screen all three are open side by side.

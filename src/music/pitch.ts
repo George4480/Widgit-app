@@ -116,6 +116,31 @@ export function midiOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<PitchEve
     return event.degree === null ? null : def.tonic + MAJOR[event.degree - 1] + 12 * event.octave;
 }
 
+/**
+ * The scale point a MIDI note is in the major key whose do is `tonic` (the inverse of `midiOf`), or null when the note is
+ * not one of that key's or lies below its do.
+ */
+export function scalePointOf(tonic: number, midi: number): { degree: number; octave: number } | null {
+    const above = midi - tonic;
+    if (!Number.isInteger(above) || above < 0) return null;
+    const degree = (MAJOR as readonly number[]).indexOf(above % 12) + 1;
+    return degree === 0 ? null : { degree, octave: Math.floor(above / 12) };
+}
+
+/**
+ * The keys the app offers, by the MIDI note do sounds on: from the B flat below middle C to the F above it (58 to 65), so
+ * the high do stays singable. Pitch's ready-made rounds take a new one each round or keep the one the teacher picks, and a
+ * board of bells or hand signs is made in the one the teacher picks.
+ */
+export const KEY_RANGE = { low: 58, high: 65 } as const;
+/** Every key in KEY_RANGE, lowest first. */
+export const KEYS: readonly number[] = Array.from({ length: KEY_RANGE.high - KEY_RANGE.low + 1 }, (_, i) => KEY_RANGE.low + i);
+const KEY_NAMES = ['C', 'D flat', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'A flat', 'A', 'B flat', 'B'] as const;
+/** A major key's name by its tonic, as a teacher says it ("B flat"; flats for the black keys, as keys are usually written). */
+export const keyName = (tonic: number): string => KEY_NAMES[((tonic % 12) + 12) % 12];
+/** Whether a value is one of the keys the app offers. */
+export const isKey = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= KEY_RANGE.low && v <= KEY_RANGE.high;
+
 /** Hertz, equal temperament with A above middle C at 440. */
 export const frequencyOfMidi = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 

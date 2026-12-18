@@ -4,6 +4,34 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Solfege is tied to no pitch: Notation is filed by pitch, and the teacher chooses the key
+
+**Intentional change, at the owner's request (2026-12-18):** "Solfege shouldn't be assigned to a specific pitch anywhere."
+- **Notation is filed by pitch.** In the code the stave's notes were filed under solfa names in C major (do … do-high
+  for middle C … the C above), and so were the stave and pitch cards and their files (`staff-do.jpg`, `pitch-sol` …).
+  Nothing on screen said so, but it tied do to C.
+  - **Now** they are filed by pitch, c4 (middle C) to c5: the cards are `staff-c4` … `staff-c5` and `pitch-c4` …
+    `pitch-c5`. The 24 files are renamed with their bytes unchanged, and the card script makes them again, byte for
+    byte, under the new names.
+  - They sound at their written pitch, not as a scale point in C. What is heard is the same: middle C is middle C.
+  - Saved projects hold no card names (a project keeps its pictures), so nothing old needs mapping on load.
+- **The teacher chooses the key.**
+  - **Create:** a board of bells or hand signs has a **Key** list in its Audio panel: B flat to F, the keys Pitch's
+    rounds use. It is C at first, then the key last chosen on this device. Do sounds on the key's note; the timing is
+    the same in any key. A board of stave or pitch cards has no Key list: it is heard as written.
+  - **Resources:** with "a new key each round" off, Pitch's rounds stay in one key the teacher picks ("Pitch, when
+    the key stays the same: every round in"), C at first, instead of always C. Notation's rounds are heard at their
+    written pitches whatever key Pitch is in.
+- **Docs:** the delivery plan no longer says "do = C4".
+
+Tests: `test/unit/stave.test.ts` (a guard: no stave note, Notation card, card file or Notation level is named by a solfa
+syllable; the pitch table matches the stave); `test/unit/compile-pitch-board.test.ts` (a bells board in every key
+offered, do on the key's note and sol a fifth above; stave and pitch cards at their written pitch whatever key is given;
+`scalePointOf` undoes `midiOf`; the keys and their names); `test/unit/exercises.test.ts` (Notation's levels ask with the
+same steps as Pitch's; a stave note at its own pitch in any key; the kept key); `test/e2e/pitch-make.spec.ts` (the Key
+list, heard in the made song in C and then in D, kept for the next board; none for stave cards);
+`test/e2e/resources.spec.ts` (the kept key, C and then D, heard; Notation at its written pitches).
+
 ## Unreleased — Accessibility: the canon picker's text can be read (KD54); zooming in enlarges the Define board (KD11)
 
 **Two known defects fixed, as the delivery plan's accessibility batch.**

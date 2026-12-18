@@ -66,7 +66,7 @@ test.describe('make your own Notation board @notation-make', () => {
     test('quick changes of "Show the pitch" are made in turn: the board ends as the box is, one undo step each', async ({ page }) => {
         await startMaking(page);
         await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-sol"]').click();
+        await tray(page).locator('[data-card="staff-g4"]').click();
         const board = async () => (await hook(page, 'getTilePictures'))[0];
         await expect.poll(async () => (await board()).length).toBe(1);
         const [withPitch] = await board();
@@ -78,11 +78,11 @@ test.describe('make your own Notation board @notation-make', () => {
         expect((await board())[0], 'the card shows its pitch again, as the box does').toBe(withPitch);
         // A card pressed just before the box changes, while its picture is still drawing, is placed first and then changed
         // with the others: every card ends without its pitch, the very pictures of cards placed now.
-        await page.evaluate(() => { (document.querySelector('#resource-tray [data-card="staff-do"]') as HTMLButtonElement).click(); (document.getElementById('make-word') as HTMLInputElement).click(); });
+        await page.evaluate(() => { (document.querySelector('#resource-tray [data-card="staff-c4"]') as HTMLButtonElement).click(); (document.getElementById('make-word') as HTMLInputElement).click(); });
         // A card placed is one undo step and so is a swap.
         await expect.poll(async () => (await undoInfo(page)).depth).toBe(depth0 + 4);
         await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches.');
-        for (const id of ['staff-do', 'staff-sol']) await tray(page).locator(`[data-card="${id}"]`).click();
+        for (const id of ['staff-c4', 'staff-g4']) await tray(page).locator(`[data-card="${id}"]`).click();
         await expect.poll(async () => (await board()).length).toBe(4);
         const now = await board();
         expect(now[1], 'the card pressed first is changed too').toBe(now[2]);
@@ -92,11 +92,11 @@ test.describe('make your own Notation board @notation-make', () => {
 
     test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {
         await startMaking(page);
-        await tray(page).locator('[data-card="staff-do"]').click();
+        await tray(page).locator('[data-card="staff-c4"]').click();
         await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-sol"]').click();
+        await tray(page).locator('[data-card="staff-g4"]').click();
         await page.locator('#make-beats').selectOption('4');
-        await tray(page).locator('[data-card="staff-do-high"]').click();
+        await tray(page).locator('[data-card="staff-c5"]').click();
         await expect(page.locator('#resource-live')).toContainText('held for 4 beats');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
@@ -110,7 +110,7 @@ test.describe('make your own Notation board @notation-make', () => {
     test('in the video a held stave card shows its note large and dark in a white badge, top right, clear of the stave', async ({ page }) => {
         await startMaking(page);
         await page.locator('#make-beats').selectOption('3');
-        await tray(page).locator('[data-card="staff-sol"]').click();
+        await tray(page).locator('[data-card="staff-g4"]').click();
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
         const badge = await noteBadge(page, (await hook(page, 'getTilePictures'))[0][0]!, 'right');
@@ -121,9 +121,9 @@ test.describe('make your own Notation board @notation-make', () => {
     test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the pitch are untouched', async ({ page }) => {
         await startMaking(page);
         await page.locator('#make-beats').selectOption('4');                                 // the widest label, "4 beats"
-        await tray(page).locator('[data-card="staff-do"]').click();                          // the lowest note, on its ledger line
+        await tray(page).locator('[data-card="staff-c4"]').click();                          // the lowest note, on its ledger line
         const picture = (await hook(page, 'getTilePictures'))[0][0]!;
-        const file = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards/staff-do.jpg')).toString('base64')}`;
+        const file = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards/staff-c4.jpg')).toString('base64')}`;
         // Mean difference per colour channel between the placed picture and the card's file, region by region.
         const diff = await page.evaluate(async ([a, b]) => {
             const load = async (src: string) => {
@@ -153,16 +153,16 @@ test.describe('make your own Notation board @notation-make', () => {
         await startMaking(page);
         await expect(page.locator('#make-word')).toBeChecked();
         await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-mi"]').click();
-        await tray(page).locator('[data-card="staff-fa"]').click();
+        await tray(page).locator('[data-card="staff-e4"]').click();
+        await tray(page).locator('[data-card="staff-f4"]').click();
         const src = (id: string) => tray(page).locator(`[data-card="${id}"] img`).getAttribute('src');
-        const withWord = await src('staff-mi');
+        const withWord = await src('staff-e4');
         const board = async () => (await hook(page, 'getTilePictures'))[0];
         const before = await board();
         const depth0 = (await undoInfo(page)).depth;
         await page.locator('#make-word').uncheck();
-        await expect.poll(() => src('staff-mi')).not.toBe(withWord);
-        expect(await src('staff-mi')).toContain('staff-mi-bare');
+        await expect.poll(() => src('staff-e4')).not.toBe(withWord);
+        expect(await src('staff-e4')).toContain('staff-e4-bare');
         await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches');
         const after = await board();
         expect(after).toHaveLength(2);

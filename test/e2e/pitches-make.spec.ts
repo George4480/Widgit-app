@@ -62,11 +62,11 @@ test.describe('make your own pitch-card board @notation-make', () => {
 
     test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {
         await startMaking(page);
-        await tray(page).locator('[data-card="pitch-do"]').click();
+        await tray(page).locator('[data-card="pitch-c4"]').click();
         await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="pitch-sol"]').click();
+        await tray(page).locator('[data-card="pitch-g4"]').click();
         await page.locator('#make-beats').selectOption('4');
-        await tray(page).locator('[data-card="pitch-do-high"]').click();
+        await tray(page).locator('[data-card="pitch-c5"]').click();
         await expect(page.locator('#resource-live')).toContainText('held for 4 beats');
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
@@ -79,9 +79,9 @@ test.describe('make your own pitch-card board @notation-make', () => {
     test('the length is drawn in the top-left corner, in the band above the pitch; "high" and the pitch are untouched', async ({ page }) => {
         await startMaking(page);
         await page.locator('#make-beats').selectOption('4');                                 // the widest label, "4 beats"
-        await tray(page).locator('[data-card="pitch-do-high"]').click();                     // the card with the most writing
+        await tray(page).locator('[data-card="pitch-c5"]').click();                     // the card with the most writing
         const picture = (await hook(page, 'getTilePictures'))[0][0]!;
-        const diff = await regionDiffs(page, picture, fileUrl('pitch-do-high.jpg'), {
+        const diff = await regionDiffs(page, picture, fileUrl('pitch-c5.jpg'), {
             badge: [118, 118, 500, 266],
             high: [330, 360, 700, 520],
             pitch: [300, 520, 730, 880],

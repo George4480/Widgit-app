@@ -101,18 +101,18 @@ export const HAND_RESOURCES: ResourceSet = {
 
 /**
  * The notes on the stave, from middle C (on a ledger line) up to the C above: drawn by the app (src/notation/stave.ts).
- * A note on the stave is a fixed pitch, so it is named by its pitch (C, D, E …); its id keeps its name in C major (staff-do is
- * middle C), as the bells' ids do, so it sounds as its bell does in C.
+ * A note on the stave is a fixed pitch, so it is named by its pitch (C, D, E …) and filed by it (staff-c4 is middle C);
+ * it sounds at that pitch (`CARD_PITCHES`).
  */
 const STAFF_CARDS: readonly Card[] = [
-    { id: 'staff-do', name: 'C', says: 'C on the stave' },
-    { id: 'staff-re', name: 'D', says: 'D on the stave' },
-    { id: 'staff-mi', name: 'E', says: 'E on the stave' },
-    { id: 'staff-fa', name: 'F', says: 'F on the stave' },
-    { id: 'staff-sol', name: 'G', says: 'G on the stave' },
-    { id: 'staff-la', name: 'A', says: 'A on the stave' },
-    { id: 'staff-ti', name: 'B', says: 'B on the stave' },
-    { id: 'staff-do-high', name: 'High C', says: 'high C on the stave' },
+    { id: 'staff-c4', name: 'C', says: 'C on the stave' },
+    { id: 'staff-d4', name: 'D', says: 'D on the stave' },
+    { id: 'staff-e4', name: 'E', says: 'E on the stave' },
+    { id: 'staff-f4', name: 'F', says: 'F on the stave' },
+    { id: 'staff-g4', name: 'G', says: 'G on the stave' },
+    { id: 'staff-a4', name: 'A', says: 'A on the stave' },
+    { id: 'staff-b4', name: 'B', says: 'B on the stave' },
+    { id: 'staff-c5', name: 'High C', says: 'high C on the stave' },
 ];
 
 /**
@@ -135,14 +135,14 @@ export const NOTATION_RESOURCES: ResourceSet = {
 
 /** The pitch cards, middle C to the C above: the pitch alone, drawn by the app (src/notation/stave.ts, drawPitchCard). */
 const PITCH_CARDS: readonly Card[] = [
-    { id: 'pitch-do', name: 'C', says: 'the pitch C' },
-    { id: 'pitch-re', name: 'D', says: 'the pitch D' },
-    { id: 'pitch-mi', name: 'E', says: 'the pitch E' },
-    { id: 'pitch-fa', name: 'F', says: 'the pitch F' },
-    { id: 'pitch-sol', name: 'G', says: 'the pitch G' },
-    { id: 'pitch-la', name: 'A', says: 'the pitch A' },
-    { id: 'pitch-ti', name: 'B', says: 'the pitch B' },
-    { id: 'pitch-do-high', name: 'High C', says: 'the pitch high C' },
+    { id: 'pitch-c4', name: 'C', says: 'the pitch C' },
+    { id: 'pitch-d4', name: 'D', says: 'the pitch D' },
+    { id: 'pitch-e4', name: 'E', says: 'the pitch E' },
+    { id: 'pitch-f4', name: 'F', says: 'the pitch F' },
+    { id: 'pitch-g4', name: 'G', says: 'the pitch G' },
+    { id: 'pitch-a4', name: 'A', says: 'the pitch A' },
+    { id: 'pitch-b4', name: 'B', says: 'the pitch B' },
+    { id: 'pitch-c5', name: 'High C', says: 'the pitch high C' },
 ];
 
 /**
@@ -189,7 +189,10 @@ export const CARD_BEATS: Readonly<Record<string, readonly Fraction[]>> = {
 /** How many beats a Rhythm card lasts, where it is not one: ta-a is held for two and ta-a-a-a for four. */
 export const CARD_LENGTH: Readonly<Record<string, number>> = { 'ta-a': 2, 'ta-a-a-a': 4 };
 
-/** Which note of the scale each Pitch card (bell or hand sign) is (the card's id names it for good): the degree, 1 (do) to 7 (ti), and the octave, 0 the tonic's own. */
+/**
+ * Which note of the scale each Pitch card (bell or hand sign) is (the card's id names it for good): the degree, 1 (do) to
+ * 7 (ti), and the octave, 0 the tonic's own. A scale point has no pitch of its own: it sounds where the key puts do.
+ */
 export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; readonly octave: number }>> = {
     do: { degree: 1, octave: 0 },
     re: { degree: 2, octave: 0 },
@@ -207,20 +210,28 @@ export const CARD_NOTES: Readonly<Record<string, { readonly degree: number; read
     'hand-la': { degree: 6, octave: 0 },
     'hand-ti': { degree: 7, octave: 0 },
     'hand-do-high': { degree: 1, octave: 1 },
-    'staff-do': { degree: 1, octave: 0 },
-    'staff-re': { degree: 2, octave: 0 },
-    'staff-mi': { degree: 3, octave: 0 },
-    'staff-fa': { degree: 4, octave: 0 },
-    'staff-sol': { degree: 5, octave: 0 },
-    'staff-la': { degree: 6, octave: 0 },
-    'staff-ti': { degree: 7, octave: 0 },
-    'staff-do-high': { degree: 1, octave: 1 },
-    'pitch-do': { degree: 1, octave: 0 },
-    'pitch-re': { degree: 2, octave: 0 },
-    'pitch-mi': { degree: 3, octave: 0 },
-    'pitch-fa': { degree: 4, octave: 0 },
-    'pitch-sol': { degree: 5, octave: 0 },
-    'pitch-la': { degree: 6, octave: 0 },
-    'pitch-ti': { degree: 7, octave: 0 },
-    'pitch-do-high': { degree: 1, octave: 1 },
+};
+
+/**
+ * The pitch of each Notation card (a stave card or a pitch card), as a MIDI note number (60 is middle C): a note on the
+ * stave is a fixed pitch, in no key, so it sounds the same whatever key a Pitch activity is in. Kept equal to the stave's
+ * own table (`MIDI`, src/notation/stave.ts) by a unit test.
+ */
+export const CARD_PITCHES: Readonly<Record<string, number>> = {
+    'staff-c4': 60,
+    'staff-d4': 62,
+    'staff-e4': 64,
+    'staff-f4': 65,
+    'staff-g4': 67,
+    'staff-a4': 69,
+    'staff-b4': 71,
+    'staff-c5': 72,
+    'pitch-c4': 60,
+    'pitch-d4': 62,
+    'pitch-e4': 64,
+    'pitch-f4': 65,
+    'pitch-g4': 67,
+    'pitch-a4': 69,
+    'pitch-b4': 71,
+    'pitch-c5': 72,
 };

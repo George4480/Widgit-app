@@ -11,13 +11,17 @@ export async function openAudio(page: Page): Promise<void> {
     await expect(page.locator('#audio-settings-details')).toBeVisible();
 }
 
-/** Change the audio and wait until it has been made again. Any of: tempo, sound (an instrument or a pitched sound), countIn (beats), beat (the steady beat on or off). */
-export async function setAudio(page: Page, o: { tempo?: number; sound?: string; countIn?: number; beat?: boolean }): Promise<void> {
+/**
+ * Change the audio and wait until it has been made again. Any of: tempo, sound (an instrument or a pitched sound), countIn
+ * (beats), beat (the steady beat on or off), key (bells and hand signs: the MIDI note do sounds on).
+ */
+export async function setAudio(page: Page, o: { tempo?: number; sound?: string; countIn?: number; beat?: boolean; key?: number }): Promise<void> {
     await openAudio(page);
     await page.locator('#audio-status').evaluate((el) => { el.textContent = ''; });
     if (o.tempo !== undefined) await page.locator('#audio-tempo').fill(String(o.tempo));
     if (o.sound !== undefined) await page.locator('#audio-sound').selectOption(o.sound);
     if (o.countIn !== undefined) await page.locator('#audio-countin').selectOption(String(o.countIn));
     if (o.beat !== undefined) await page.locator('#audio-beat').setChecked(o.beat);
+    if (o.key !== undefined) await page.locator('#audio-key').selectOption(String(o.key));
     await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
 }

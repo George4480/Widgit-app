@@ -1,6 +1,8 @@
 // Timing a board made from cards. The teacher lays an area's cards out on blank pages (src/workspace/make-board.ts).
-// A Rhythm card lasts one beat and says how that beat is divided (src/teach/resource-sets.ts); a Pitch card is one note
-// of the scale, held for the number of beats the teacher chose for it, and sounds as a bell at its pitch. Either way,
+// A Rhythm card lasts one beat and says how that beat is divided (src/teach/resource-sets.ts); a held card is held for
+// the number of beats the teacher chose for it and sounds as a bell: a Pitch card (a bell or a hand sign) is a scale
+// point, heard where the key the teacher chose puts it, and a Notation card (a stave card or a pitch card) is a fixed
+// pitch, heard at that pitch. Either way,
 // given a tempo there is nothing to tap: the order is the reading order of the page, the times follow from the tempo, and
 // the two tracks are made in the browser as the Rhythm sets' were.
 //
@@ -13,13 +15,13 @@
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
-import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
+import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type ProjectDraft, type SaveFile } from '../project';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from './resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from './resource-sets';
 
 export interface BoardTile {
     readonly x: number; readonly y: number; readonly width: number; readonly height: number;
@@ -43,6 +45,11 @@ export interface BoardInput {
     readonly instrument?: string;
     /** An id from src/teach/pitch-sounds.ts (Pitch; a Bell if left out). */
     readonly sound?: string;
+    /**
+     * A board of Pitch cards (bells or hand signs): the key, as the MIDI note do sounds on (C, 60, if left out). A board of
+     * Notation cards is heard at the pitches written, so it takes no key.
+     */
+    readonly tonic?: number;
     /** Whether the Full track has the steady beat under the sounds (it does if left out). The Backing track is the beat either way. */
     readonly beat?: boolean;
     /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
@@ -79,6 +86,8 @@ export function readingOrder(tiles: readonly Pick<BoardTile, 'x' | 'y' | 'width'
 }
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
+/** Middle C as a MIDI note: do of C major. */
+const C_MAJOR = 60;
 const HIT_GAIN = 0.5;
 
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
@@ -89,7 +98,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
 
     const ordered: { page: number; tile: number; card: string; beats: number }[] = [];
     let skipped = 0;
-    const known = pitch ? CARD_NOTES : CARD_BEATS;
+    const known = pitch ? { ...CARD_NOTES, ...CARD_PITCHES } : CARD_BEATS;
     input.pages.forEach((page, p) => {
         for (const t of readingOrder(page.tiles)) {
             const { card, beats } = page.tiles[t];
@@ -104,9 +113,15 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     let clicks: Hit[], sounds: Hit[], seconds: number;
     try {
         if (pitch) {
+            // The pitch model (src/music/pitch.ts) writes a tune as scale points in a key. Notation cards are written
+            // pitches, with no key signature: as a tune they are in C major, the key with no sharps or flats, so each
+            // sounds at the pitch written. Pitch cards are scale points already, in the key the teacher chose.
+            const written = ordered.some((o) => Object.hasOwn(CARD_PITCHES, o.card));
+            const tonic = written ? C_MAJOR : (input.tonic ?? C_MAJOR);
+            const noteOf = (card: string) => (Object.hasOwn(CARD_PITCHES, card) ? scalePointOf(C_MAJOR, CARD_PITCHES[card])! : CARD_NOTES[card]);
             const def: PitchDefinition = parsePitch({
-                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4, tonic: 60,
-                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, degree: CARD_NOTES[o.card].degree, octave: CARD_NOTES[o.card].octave, beats: o.beats })),
+                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4, tonic,
+                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, ...noteOf(o.card), beats: o.beats })),
             });
             sched = schedule(toRhythm(def));
             ({ clicks, bells: sounds, seconds } = pitchHitsOf(def, input.sound));

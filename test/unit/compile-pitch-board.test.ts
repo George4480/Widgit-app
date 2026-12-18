@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
-import { frequencyOf } from '../../src/music/pitch';
+import { KEYS, frequencyOf, frequencyOfMidi, isKey, keyName, midiOf, scalePointOf } from '../../src/music/pitch';
 import { defaultGrid, defaultScaffold, defaultStyle } from '../../src/project';
 import { BoardError, compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { BELL_CARDS, noteKey } from '../../src/teach/pitch-cards';
-import { CARD_NOTES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, PITCH_CARD_RESOURCES } from '../../src/teach/resource-sets';
+import { CARD_NOTES, CARD_PITCHES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, PITCH_CARD_RESOURCES } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/jpeg;base64,/9j/4AAQ';
 const T = (x: number, card: string, beats?: number) => ({ x, y: 0, width: 150, height: 150, picture: `${PIC}${card}${beats ?? ''}`, card, ...(beats === undefined ? {} : { beats }) });
@@ -31,7 +31,9 @@ function strength(x: Float64Array, from: number, to: number, hz: number): number
 describe('the Pitch cards and their notes', () => {
     it('each card is named for the note it is, and the table agrees with the card set', () => {
         expect(PITCH_RESOURCES.cards.map((c) => c.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
-        expect(Object.keys(CARD_NOTES).sort()).toEqual([...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards, ...NOTATION_RESOURCES.cards, ...PITCH_CARD_RESOURCES.cards].map((c) => c.id).sort());
+        // The scale points (bells and hand signs) are in CARD_NOTES; the written pitches (stave and pitch cards) in CARD_PITCHES.
+        expect(Object.keys(CARD_NOTES).sort()).toEqual([...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards].map((c) => c.id).sort());
+        expect(Object.keys(CARD_PITCHES).sort()).toEqual([...NOTATION_RESOURCES.cards, ...PITCH_CARD_RESOURCES.cards].map((c) => c.id).sort());
         for (const card of PITCH_RESOURCES.cards) {
             const note = CARD_NOTES[card.id];
             expect(BELL_CARDS.cards[noteKey(note)]?.id, card.id).toBe(card.id);
@@ -145,5 +147,53 @@ describe('the audio choices of a Pitch board', () => {
         const again = one({ settings });
         expect(JSON.stringify(again.project)).toContain('0.25');
         expect(JSON.stringify(one({}).project)).not.toContain('0.25');
+    });
+});
+
+describe('a board in a key (the owner, 18 December: do sounds where the key puts it, and the teacher chooses the key)', () => {
+    /** The note that sounds strongest in the first card's time (after the four-beat count-in at 60), as a MIDI number. */
+    const loudest = (made: ReturnType<typeof board>) => {
+        const full = samples(made.full);
+        return Array.from({ length: 30 }, (_, i) => 52 + i).map((midi) => ({ midi, s: strength(full, 4.05, 4.95, frequencyOfMidi(midi)) })).sort((a, b) => b.s - a.s)[0].midi;
+    };
+
+    it('a board of bells or hand signs is heard in the key chosen: do on its note, every card keeping its step from do', () => {
+        for (const tonic of KEYS) {
+            expect(loudest(board([page(T(0, 'do', 1))], { tonic })), `do in ${keyName(tonic)}`).toBe(tonic);
+            expect(loudest(board([page(T(0, 'sol', 1))], { tonic })), `sol in ${keyName(tonic)}`).toBe(tonic + 7);
+            expect(loudest(board([page(T(0, 'hand-do-high', 1))], { tonic })), `the high do in ${keyName(tonic)}`).toBe(tonic + 12);
+        }
+        expect(loudest(board([page(T(0, 'do', 1))])), 'C if no key is given').toBe(60);
+        // The timing is the key's to keep: the same board in another key has the same steps and times.
+        const inC = board([page(T(0, 'do', 1), T(200, 'mi', 2))]), inD = board([page(T(0, 'do', 1), T(200, 'mi', 2))], { tonic: 62 });
+        expect(inD.project.timings).toEqual(inC.project.timings);
+        expect(inD.full).not.toEqual(inC.full);
+    });
+
+    it('a board of stave or pitch cards is heard at the pitches written, whatever key is given', () => {
+        for (const card of [...NOTATION_RESOURCES.cards, ...PITCH_CARD_RESOURCES.cards].map((c) => c.id))
+            for (const tonic of [58, 62, 65]) expect(loudest(board([page(T(0, card, 1))], { tonic })), `${card} (key ${tonic} given)`).toBe(CARD_PITCHES[card]);
+    });
+
+    it('a key outside the pitch model\'s range is refused, as any bad tune is', () => {
+        expect(() => board([page(T(0, 'do', 1))], { tonic: 20 })).toThrow(BoardError);
+    });
+});
+
+describe('keys and scale points', () => {
+    it('the keys offered are B flat below middle C to the F above, named as a teacher says them', () => {
+        expect(KEYS).toEqual([58, 59, 60, 61, 62, 63, 64, 65]);
+        expect(KEYS.map(keyName)).toEqual(['B flat', 'B', 'C', 'D flat', 'D', 'E flat', 'E', 'F']);
+        for (const k of KEYS) expect(isKey(k), String(k)).toBe(true);
+        for (const v of [57, 66, 60.5, '60', null, undefined, NaN]) expect(isKey(v), String(v)).toBe(false);
+    });
+
+    it('scalePointOf undoes midiOf in every key, and refuses a note outside the key or below do', () => {
+        for (const tonic of KEYS)
+            for (let degree = 1; degree <= 7; degree++)
+                for (const octave of [0, 1, 2]) expect(scalePointOf(tonic, midiOf({ tonic }, { degree, octave })!), `${degree}:${octave} in ${tonic}`).toEqual({ degree, octave });
+        expect(scalePointOf(60, 61), 'C sharp is not in C major').toBeNull();
+        expect(scalePointOf(60, 59), 'below do').toBeNull();
+        expect(scalePointOf(62, 66), 'F sharp is mi in D').toEqual({ degree: 3, octave: 0 });
     });
 });

@@ -13,11 +13,12 @@
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { Box } from '../geometry/keep-shape';
+import { KEYS, isKey, keyName } from '../music/pitch';
 import { RHYTHM_LIMITS } from '../music/rhythm';
 import { BoardError, compileBoard, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
-import { RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
+import { CARD_NOTES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetDoor, type SetOpenResult } from './open-made';
 
@@ -265,7 +266,21 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
 }
 
 /** What the audio is chosen to be. It is set on the Result view (the Audio button, below Style) and is what the board is made with: these are the first choices. */
-const audio = { tempo: 80, instrument: DEFAULT_INSTRUMENT as string, sound: DEFAULT_PITCH_SOUND as string, beat: true, countIn: 4 };
+const audio = { tempo: 80, instrument: DEFAULT_INSTRUMENT as string, sound: DEFAULT_PITCH_SOUND as string, beat: true, countIn: 4, tonic: 60 };
+
+/**
+ * The key a board of bells or hand signs is made in: the one last chosen on this device, or C. Do sounds where the key
+ * puts it; the cards are the same in any key. (Stave and pitch cards are written pitches: they take no key.)
+ */
+const KEY_KEPT = 'seesong.make.key';
+function keptKey(): number {
+    try { const v = Number(localStorage.getItem(KEY_KEPT)); return isKey(v) ? v : 60; } catch { return 60; }
+}
+function keepKey(tonic: number): void {
+    try { localStorage.setItem(KEY_KEPT, String(tonic)); } catch { /* private browsing: not kept */ }
+}
+/** Whether a set's cards are scale points (bells, hand signs), heard in a key, rather than written pitches. */
+const inAKey = (set: ResourceSet) => set.cards.every((c) => Object.hasOwn(CARD_NOTES, c.id));
 
 /**
  * Make the project from the board as it is and open it: the first time from the board (Make my video), and again,
@@ -297,7 +312,8 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
     try {
         made = compileBoard({
             title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', pages, tempo: audio.tempo,
-            instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(settings ? { settings } : {}),
+            instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
+            ...(settings ? { settings } : {}),
         });
     } catch (e) {
         door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
@@ -311,14 +327,22 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
     return true;
 }
 
-/** The Audio button and its panel on the Result view: what the notes sound like, the tempo, the beat and the count-in. A change makes the audio and the timing again, a moment after the last one. */
+/**
+ * The Audio button and its panel on the Result view: what the notes sound like, the tempo, the beat, the count-in and, for
+ * bells and hand signs, the key. A change makes the audio and the timing again, a moment after the last one.
+ */
 function wireAudio(door: MakeDoor, set: ResourceSet) {
     const button = byId<HTMLButtonElement>('btn-toggle-audio'), panel = byId<HTMLDetailsElement>('audio-settings-details');
     const sound = byId<HTMLSelectElement>('audio-sound'), soundLabel = byId('audio-sound-label'), tempo = byId<HTMLInputElement>('audio-tempo'), tempoOut = byId('audio-tempo-value');
     const countIn = byId<HTMLSelectElement>('audio-countin'), beat = byId<HTMLInputElement>('audio-beat'), status = byId('audio-status');
-    if (!button || !panel || !sound || !soundLabel || !tempo || !tempoOut || !countIn || !beat || !status) return;
+    const key = byId<HTMLSelectElement>('audio-key'), keyField = byId('audio-key-field');
+    if (!button || !panel || !sound || !soundLabel || !tempo || !tempoOut || !countIn || !beat || !status || !key || !keyField) return;
     const pitch = set.timing === 'held';
-    Object.assign(audio, { tempo: 80, instrument: DEFAULT_INSTRUMENT, sound: DEFAULT_PITCH_SOUND, beat: true, countIn: 4 });
+    const keyed = inAKey(set);
+    Object.assign(audio, { tempo: 80, instrument: DEFAULT_INSTRUMENT, sound: DEFAULT_PITCH_SOUND, beat: true, countIn: 4, tonic: keptKey() });
+    keyField.hidden = !keyed;
+    key.replaceChildren(...KEYS.map((t) => { const o = document.createElement('option'); o.value = String(t); o.textContent = keyName(t); return o; }));
+    key.value = String(audio.tonic);
     soundLabel.textContent = pitch ? 'Sound' : 'Instrument';
     sound.replaceChildren(...(pitch ? PITCH_SOUNDS : INSTRUMENTS).map((i) => { const o = document.createElement('option'); o.value = i.id; o.textContent = i.name; return o; }));
     sound.value = pitch ? audio.sound : audio.instrument;
@@ -345,10 +369,11 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
         audio.countIn = Number(countIn.value);
         audio.beat = beat.checked;
         if (pitch) audio.sound = sound.value; else audio.instrument = sound.value;
+        if (keyed && isKey(Number(key.value))) { audio.tonic = Number(key.value); keepKey(audio.tonic); }
         clearTimeout(timer);
         timer = setTimeout(() => void run(), 250);
     };
-    for (const el of [sound, tempo, countIn, beat]) el.onchange = changed;
+    for (const el of [sound, tempo, countIn, beat, key]) el.onchange = changed;
 
     // The button opens and shuts the panel; it and the Style panel take the same place, so opening one shuts the other.
     button.hidden = false;
