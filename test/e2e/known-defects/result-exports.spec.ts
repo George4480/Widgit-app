@@ -588,12 +588,8 @@ const textContrast = (locator: Locator) => locator.evaluateAll((els) => els.map(
     return { text: (el.textContent || '').trim(), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
 }));
 
-test.fail('the canon picker\'s pressed voice button and voice badges have text that can be read', {
-    tag: ['@known-defect', '@KD54', '@C17'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The canon picker paints its pressed voice button and the V2 to V4 badges on its entry strip in the voice\'s row colour (VOICE_COLORS, index.tsx 6771, shared with the video lanes) and leaves the text a fixed colour: the button\'s own dark ink, 4.31:1 on voice 2\'s red (voices 3 and 4: 5.13 and 5.30), and white on the badges at 9.6 px, 3.92, 3.30 and 3.19:1. WCAG AA needs 4.5:1. Found when the style panel was first read in full (the @C17 case for it leaves Canon off).',
-    },
+test('the canon picker\'s pressed voice button and voice badges have text that can be read', {
+    tag: ['@KD54', '@C17'],
 }, async ({ page }) => {
     await buildProject(page, 'basic');
     await resultReady(page);

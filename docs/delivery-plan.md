@@ -69,7 +69,12 @@ What is wanted, in order:
   - A stacked PR merges into its base, not `main` (#62).
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
-- **Done on 17 December (this stage):** Pitch heard in any key (#68); Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69); and Write the tune keeping the pupil's notes, see-through over the right ones (#70).
+- **Done on 17 and 18 December (this stage):**
+  - Pitch heard in any key (#68).
+  - Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69).
+  - Write the tune keeping the pupil's notes, see-through over the right ones (#70).
+  - The staircase for Pitch's aural perception and dictation; a wrong tune keeps the pupil's cards, see-through (#71).
+  - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
   - **See Song, still wanted:**
@@ -107,18 +112,16 @@ What is wanted, in order:
   - **Buttons:** better everywhere, starting from a before-and-after sheet the owner signs off.
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main`:**
-  1. A staircase for Pitch's activities.
-  2. Buttons (after the owner's sign-off).
-  3. Solfege never tied to a pitch.
-  4. Reduce animation (KD44 to KD46).
-  5. KD54 and KD11.
-  6. The Notation editor.
-  7. S (the automated part).
-  8. B1, then B2 (revised as above), then B3.
-  9. A+ (waits for the owner's reopening check).
-  10. Boards keep their tune.
-  11. The Pitch sets.
-  12. Releases 1b, 2, 3a and 3b, then 6.
+  1. Buttons (after the owner's sign-off).
+  2. Solfege never tied to a pitch.
+  3. Reduce animation (KD44 to KD46).
+  4. The Notation editor.
+  5. S (the automated part).
+  6. B1, then B2 (revised as above), then B3.
+  7. A+ (waits for the owner's reopening check).
+  8. Boards keep their tune.
+  9. The Pitch sets.
+  10. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
@@ -503,8 +506,8 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | KD10 re-detect leaves stale selections, next press throws | interferes with preparation, uncaught error | B3 (Define code touched) |
 | KD15, KD16 round loop left past the end or on removed steps | corrupts round state | B3 (ids make it a clamp-or-clear rule) |
 | KD37 Pause without a song throws | breaks the state reopening creates | A |
-| KD11 zoom does not enlarge the board at desktop widths | accessibility, interferes with preparation | accessibility batch after slice 0 |
-| KD54 canon picker text under 4.5:1 | accessibility | accessibility batch after slice 0 |
+| KD11 zoom does not enlarge the board at desktop widths | accessibility, interferes with preparation | accessibility batch: fixed pending release |
+| KD54 canon picker text under 4.5:1 | accessibility | accessibility batch: fixed pending release |
 | KD38 to 42, KD18 to 22, KD50, KD51 | data loss, accessibility | already scheduled: B3 |
 | KD44 to 48 | accessibility | already scheduled: G, first |
 | KD14, KD36, KD33 to 35, KD52, KD53, KD55 | corruption, quality | already scheduled: A, B1, B2 |

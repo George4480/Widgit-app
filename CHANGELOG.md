@@ -4,6 +4,25 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Accessibility: the canon picker's text can be read (KD54); zooming in enlarges the Define board (KD11)
+
+**Two known defects fixed, as the delivery plan's accessibility batch.**
+- **The canon picker (KD54).** Its pressed voice button and the voice badges on its strip are painted in the voice's
+  colour. Their text fell under WCAG AA's 4.5:1: dark text on voice 2's red was 4.3:1, and the white V2, V3 and V4
+  badges 3.9, 3.3 and 3.2:1.
+  - **Now** each voice colour has a pair for buttons and badges (`src/ui/voice-colours.ts`): white on indigo and on a
+    darker red (`#c62828`, 5.6:1); dark ink on green and amber (5.1 and 5.3:1).
+  - The video keeps `VOICE_COLORS` for its lanes, so no video changes; the golden frames are the same.
+- **Zoom in the Define view (KD11).** On a computer screen, Zoom in drew the board sharper but no bigger: the page's
+  `canvas { max-width: 100% }` rule held it to its box.
+  - **Now** the Define board is free of that rule. At zoom 1 it still fits the space, because it is sized to it; above
+    1 it grows, and its box scrolls.
+
+Tests: `test/unit/voice-colours.test.ts` (every pair reaches 4.5:1; the text is whichever of white and ink reads
+better; the lanes keep their colours and only the red is darker; the voices wrap). The expected-fail tests for KD54
+(`known-defects/result-exports.spec.ts`) and KD11 (`known-defects/upload-define.spec.ts`) are now ordinary tests, and
+`test/README.md` marks both "fixed (pending release)".
+
 ## Unreleased — Pitch: the cards stand on a staircase, and a wrong tune keeps the pupil's cards, see-through
 
 **Intentional change, at the owner's request (2026-12-17, as with Write the tune):** melodic dictation is about the
