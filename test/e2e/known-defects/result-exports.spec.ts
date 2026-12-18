@@ -16,9 +16,9 @@ import {
     syncReady, tapTiles, timedProject, timings,
 } from '../characterisation/c06-09-helpers';
 import {
-    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, frame, pixelAt, recorderRefusals,
-    recordingLeft, recordingMark, recordingProbe, renderUnderWay, resultReady, rgb, segButton, setMode, toResult, VOICE_COLOURS,
-    type DrawnRect, type PresentationMode,
+    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, FAST_PATH_MUXER, frame, muxingApp,
+    pixelAt, recorderRefusals, recordingLeft, recordingMark, recordingProbe, renderUnderWay, resultReady, rgb, segButton, setMode,
+    toResult, VOICE_COLOURS, type DrawnRect, type PresentationMode,
 } from '../characterisation/c10-11-helpers';
 
 const fmt = (n: number) => n.toFixed(1);
@@ -220,6 +220,65 @@ test('a progressive video, once ended, lets go of its canvas capture', {
     await page.locator('#btn-cancel-render').click();
     await expect(page.locator('#rendering-overlay')).toBeHidden();
     await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
+});
+
+// ---- Row 11: when the browser cannot record as it plays --------------------
+
+const KD65 = 'A real-time recording is timed by its AudioContext\'s clock (renderJobRealtime and renderProgressiveVideo, '
+    + 'index.tsx), and nothing checks that the clock runs. Firefox on CI kept the export\'s context suspended, its clock at 0 '
+    + '(18 December 2026); a browser that lets sound start only on a click can do the same. The recording then waits for '
+    + 'good: the "Rendering…" screen stays at 0%, with no message.';
+const KD66 = 'When the browser cannot record as it plays (it has no MediaRecorder, as Playwright\'s WebKit on Linux has none; '
+    + 'no format will start; or the sound will not start), a Full, Backing or stage video ends with no video, though the '
+    + 'browser can encode it frame by frame: renderJob takes the real-time way whenever frame by frame is slower than real '
+    + 'time on the machine, and has no way back from it.';
+
+test.fail('a real-time export whose sound will not start does not wait for good: it makes the video frame by frame', {
+    tag: ['@known-defect', '@KD65', '@KD66', '@C11'],
+    annotation: [{ type: 'known-defect', description: KD65 }, { type: 'known-defect', description: KD66 }],
+}, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(recordingProbe({ sound: 'never-starts' }));
+    await buildProject(page, 'micro');
+    const outcome = await exportOutcome(page, '#download-full-mix', { path: 'realtime', timeoutSec: 45 });
+    expect(outcome.alert, 'no alert').toBeUndefined();
+    expect(outcome.file?.name, 'a video').toMatch(/_full\.webm$/);
+    expect(muxingApp(outcome.file!.buffer), 'encoded frame by frame').toMatch(FAST_PATH_MUXER);
+    const a = await analyseVideo(page, outcome.file!.buffer);
+    expect(a.audio?.codec, 'a sound track').toBe('A_OPUS');
+});
+
+test.fail('a progressive video whose sound will not start says so and closes its screen', {
+    tag: ['@known-defect', '@KD65', '@C11'],
+    annotation: { type: 'known-defect', description: KD65 },
+}, async ({ page }) => {
+    await page.addInitScript(recordingProbe({ sound: 'never-starts' }));
+    await buildProject(page, 'micro');
+    const mark = await recordingMark(page);
+    const outcome = await exportOutcome(page, '#btn-export-progressive', { timeoutSec: 30 });
+    expect(outcome.alert, 'the page says why').toBe('The sound would not start, so the video could not be recorded as it plays.');
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+    expect((await hook(page, 'getUi')).exporting, 'no export running').toBe(false);
+    await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
+});
+
+test.fail('in a browser with no MediaRecorder, a real-time export is made frame by frame, and later ones go straight there', {
+    tag: ['@known-defect', '@KD66', '@C11'],
+    annotation: { type: 'known-defect', description: KD66 },
+}, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(recordingProbe({ recorder: 'none' }));
+    await buildProject(page, 'micro');
+    const first = await exportOutcome(page, '#download-full-mix', { path: 'realtime', timeoutSec: 45 });
+    expect(first.alert, 'no alert').toBeUndefined();
+    expect(first.file?.name, 'a video').toMatch(/_full\.webm$/);
+    expect(muxingApp(first.file!.buffer), 'encoded frame by frame').toMatch(FAST_PATH_MUXER);
+    expect((await analyseVideo(page, first.file!.buffer)).audio?.codec, 'a sound track').toBe('A_OPUS');
+    // The next export does not try to record again: it makes no canvas capture.
+    const mark = await recordingMark(page);
+    const again = await exportOutcome(page, '#download-backing', { timeoutSec: 45 });
+    expect(again.file?.name, 'the next video').toMatch(/_backing\.webm$/);
+    expect((await recordingMark(page)).captures, 'canvas captures made by the next export').toBe(mark.captures);
 });
 
 // ---- Row 10: the Result view ---------------------------------------------

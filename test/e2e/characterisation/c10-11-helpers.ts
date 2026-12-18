@@ -306,16 +306,19 @@ export function encoderCounts(page: Page): Promise<{ videoEncoders: number; vide
  *  - 'own-format-only': it offers none of the formats asked about and refuses any format named to it, so it
  *    records only in its own. No browser seen does this; it stands for one that might (src/runtime/recorder.ts).
  *  - 'never-starts': start() always refuses.
+ *  - 'none': there is no MediaRecorder, as in Playwright's WebKit on Linux (CI, 18 December 2026).
  */
-export type RecorderRule = 'names-sound' | 'own-format-only' | 'never-starts';
+export type RecorderRule = 'names-sound' | 'own-format-only' | 'never-starts' | 'none';
 
 /**
  * An init script that keeps, in a test-owned global (window.__c11Recording), every canvas capture stream, every
  * AudioContext and every MediaRecorder the page makes (each recorder with a count of its start, dataavailable, stop and
  * error events), and each refusal it gave. With `recorder`, Chromium's MediaRecorder behaves as another browser's does
- * (RecorderRule). A browser with no MediaRecorder keeps none.
+ * (RecorderRule). A browser with no MediaRecorder keeps none. With `sound: 'never-starts'`, every AudioContext stays
+ * suspended with its clock at 0, whatever is asked of it, as Firefox's did on CI (18 December 2026); it still decodes,
+ * and closes when closed.
  */
-export function recordingProbe(opts: { recorder?: RecorderRule } = {}): string {
+export function recordingProbe(opts: { recorder?: RecorderRule; sound?: 'never-starts' } = {}): string {
     return `(() => {
         const probe = { captures: [], contexts: [], recorders: [], refused: [] };
         Object.defineProperty(window, '__c11Recording', { value: probe });
@@ -328,12 +331,25 @@ export function recordingProbe(opts: { recorder?: RecorderRule } = {}): string {
             };
         }
         const NativeContext = window.AudioContext;
+        const silent = ${JSON.stringify(opts.sound === 'never-starts')};
         window.AudioContext = class extends NativeContext {
-            constructor(...args) { super(...args); probe.contexts.push(this); }
+            constructor(...args) {
+                super(...args);
+                probe.contexts.push(this);
+                if (silent) {
+                    let closed = false;
+                    const close = this.close.bind(this);
+                    Object.defineProperty(this, 'state', { get: () => (closed ? 'closed' : 'suspended') });
+                    Object.defineProperty(this, 'currentTime', { get: () => 0 });
+                    this.resume = () => new Promise(() => {});
+                    this.close = () => { closed = true; return close(); };
+                }
+            }
         };
+        const rule = ${JSON.stringify(opts.recorder ?? null)};
+        if (rule === 'none') { window.MediaRecorder = undefined; return; }
         const Native = window.MediaRecorder;
         if (!Native) return;
-        const rule = ${JSON.stringify(opts.recorder ?? null)};
         const refuse = (message) => { probe.refused.push(message); throw new DOMException(message, 'NotSupportedError'); };
         if (rule === 'names-sound' || rule === 'never-starts') {
             const start = Native.prototype.start;
