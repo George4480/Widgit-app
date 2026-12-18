@@ -271,6 +271,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD59 | fixed (pending release) | C12 | Two project files chosen one after the other opened in the order they finished reading: a file chosen first that was slower opened over the one chosen later, or over a project made with Create meanwhile. | `open-project.spec.ts` |
 | KD60 | fixed (pending release) | C02 | A file dropped on the page anywhere but the places that take one (the app bar, the Upload view away from its drop zone, the page itself) was opened by the browser in this tab, leaving the app and the open project for the file. | `file-drop.spec.ts` |
 | KD61 | fixed (pending release) | C13 | Two presses of Undo or Redo before the first had finished decoding the tiles' pictures emptied and refilled the same lists, so the project ended with both joined: the song twice as long, with twice the recorded times. | `undo-pictures.spec.ts` |
+| KD62 | fixed (pending release) | C13 | Each undo snapshot held every tile's own picture as PNG text, re-encoded at full size: one phone photo (4000 × 3000, a 7 MB JPEG) made every snapshot about 38 MB, so a few dozen edits came to gigabytes. Found in slice B1. | `pictures-cache.spec.ts` |
 
 ## Golden frames
 

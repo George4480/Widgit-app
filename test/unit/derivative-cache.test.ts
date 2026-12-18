@@ -2,7 +2,7 @@
 // 10,000 seeded requests; what it drops is closed), image keys, and the pictures undo keeps (KD62).
 
 import { describe, expect, it } from 'vitest';
-import { DerivativeCache, derivativeKey, PictureRegistry, refsIn, SourceNames, sourceOfKey } from '../../src/images';
+import { DerivativeCache, derivativeKey, PictureNames, PictureRegistry, refsIn, sourceOfKey } from '../../src/images';
 
 /** A derivative that counts how often it is closed. */
 class Thing {
@@ -195,7 +195,7 @@ describe('image keys', () => {
     });
 
     it('give each picture a name of its own, the same for as long as it lives', () => {
-        const names = new SourceNames();
+        const names = new PictureNames();
         const a = {}, b = {};
         expect(names.peek(a)).toBeUndefined();
         const na = names.nameOf(a);

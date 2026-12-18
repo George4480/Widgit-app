@@ -13,6 +13,7 @@ import { assetIdOf, type AssetStore, type HashOptions } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickVideoCodec, renderFast } from '../render';
 import type { SetDoor } from '../workspace/open-made';
+import type { CacheStats } from '../images';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -20,6 +21,29 @@ export interface TestInternals {
     appState: AppState;
     /** The originals the project may refer to, held as imported. */
     assets: AssetStore;
+    /** The steps' pictures (slice B1): derivatives in the bounded image cache, under each step's image key. */
+    tilePictures: {
+        /** Make every step's picture that is not made yet. */
+        prepareAll(): Promise<void>;
+        /** The pictures made, of the steps that have one ready. */
+        images(): HTMLImageElement[];
+        /** How many steps have their picture ready. */
+        ready(): number;
+        /** Each step's image key (null: nothing to cut it from). */
+        keys(): (string | null)[];
+        /** The keys the cache holds, least recently used first. */
+        held(): string[];
+        /** The keys the Sync or Result view shows, and an export draws. */
+        shown(): string[];
+        exporting(): string[];
+        stats(): CacheStats;
+        /** The picture held under a key, if it is held. */
+        imageOf(key: string): HTMLImageElement | undefined;
+        /** Let go of every picture made, as a new project does (they are made again when they are next needed). */
+        forget(): void;
+        /** Pictures the undo history holds (KD62: by reference, once each). */
+        undoPictures(): number;
+    };
     undoStack: string[];
     redoStack: string[];
     resultCanvas(): HTMLCanvasElement;
@@ -64,8 +88,9 @@ export function installTestHooks(I: TestInternals) {
 
     /** Wait until every picture the preview and the sheet mode draw has decoded. */
     async function imagesReady(): Promise<void> {
+        await I.tilePictures.prepareAll();
         const images: HTMLImageElement[] = [
-            ...S.preview.loadedImages.values(),
+            ...I.tilePictures.images(),
             ...S.pages.map((p) => p.image).filter(Boolean),
             ...S.symbols.map((s) => s.customImage).filter((im): im is HTMLImageElement => !!im),
         ];
@@ -426,10 +451,41 @@ export function installTestHooks(I: TestInternals) {
                 currentPageIndex: S.currentPageIndex,
             };
         },
+        /** Whether each original held still hashes to its id: nothing has changed a byte of it. */
+        verifyAssets: async (): Promise<{ id: string; ok: boolean }[]> =>
+            Promise.all(I.assets.list().map(async (a) => ({ id: a.id, ok: await I.assets.verify(a.id) }))),
+        /** Let go of every step's picture made; they are made again when they are next needed. */
+        forgetTileCache: () => I.tilePictures.forget(),
+        /** For each step's picture, made if need be: SHA-256 of its pixels (RGBA), by image key. */
+        async tileHashes(): Promise<Record<string, string>> {
+            await I.tilePictures.prepareAll();
+            const out: Record<string, string> = {};
+            for (const key of I.tilePictures.keys()) {
+                if (!key || out[key]) continue;
+                const image = I.tilePictures.imageOf(key);
+                if (!image) continue;
+                const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+                const ctx = canvas.getContext('2d')!;
+                ctx.drawImage(image, 0, 0);
+                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', pixels));
+                out[key] = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+            }
+            return out;
+        },
+        /** The steps' pictures: each step's image key, what the cache holds and shows, its counts, and undo's pictures. */
+        getTileCache: () => ({
+            keys: I.tilePictures.keys(),
+            held: I.tilePictures.held(),
+            shown: I.tilePictures.shown(),
+            exporting: I.tilePictures.exporting(),
+            stats: I.tilePictures.stats(),
+            undoPictures: I.tilePictures.undoPictures(),
+        }),
         getPreview: () => ({
             playing: S.preview.isPlaying,
             time: I.previewTime(),
-            loadedImages: S.preview.loadedImages.size,
+            loadedImages: I.tilePictures.ready(),
             tiles: S.symbols.length,
             canvas: { w: I.resultCanvas().width, h: I.resultCanvas().height },
         }),

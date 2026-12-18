@@ -17,9 +17,6 @@ export interface SymbolTile {
      * carried by undo and redo.
      */
     keepShape?: boolean;
-    /** Rendered crop of this tile as a data URL. Populated on the flat
-     *  AppState.symbols entries; not stored on the per-page source tiles. */
-    imageSrc?: string;
     /** Runtime-only decoded image for a user-supplied tile. Persisted to
      *  saves as ProjectSaveData…symbols[].customImageBase64, not this field. */
     customImage?: HTMLImageElement | null;
@@ -349,13 +346,8 @@ export interface AppState {
         isPlaying: boolean;
         animationId: number;
         startTime: number;
-        /**
-         * Decoded per-tile images for rendering the preview/export, keyed by
-         * flat AppState.symbols index (NOT page images — the page backgrounds
-         * live on ProjectPage.image). Each value is a decode of that tile's
-         * imageSrc crop.
-         */
-        loadedImages: Map<number, HTMLImageElement>;
+        // The tiles' pictures the preview and the exports draw are not here: they are derivatives, held in the
+        // bounded image cache under each step's image key (index.tsx, "Tile pictures"; src/images).
     };
 }
 

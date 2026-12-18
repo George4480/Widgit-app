@@ -29,6 +29,7 @@ import {
     levelMaskMode, resolveMaskMode, clampWordBand,
     WORD_BAND_MIN, WORD_BAND_MAX, WORD_BAND_DEFAULT,
 } from "./src/scaffold";
+import { DerivativeCache, derivativeKey, PictureNames, PictureRegistry, refsIn, sourceOfKey } from "./src/images";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -218,7 +219,6 @@ const appState: AppState = {
         isPlaying: false,
         animationId: 0,
         startTime: 0,
-        loadedImages: new Map<number, HTMLImageElement>()
     }
 };
 
@@ -345,6 +345,19 @@ if (import.meta.env.MODE === 'test') {
     const ready = new Promise<void>((resolve) => { markTestReady = resolve; });
     import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
         ready, appState, assets: assetStore, undoStack, redoStack,
+        tilePictures: {
+            prepareAll: async () => { await Promise.all(appState.symbols.map(prepareTile)); },
+            images: () => appState.symbols.map((_, i) => tileImage(i)).filter((im): im is HTMLImageElement => !!im),
+            ready: () => appState.symbols.filter((s) => { const k = tileKeyOf(s); return k !== null && tileRasters.has(k); }).length,
+            keys: () => appState.symbols.map(tileKeyOf),
+            held: () => tileRasters.keys(),
+            shown: () => [...shownTileKeys],
+            exporting: () => [...exportTileKeys],
+            stats: () => tileRasters.stats(),
+            imageOf: (key) => tileRasters.getSync(key)?.image,
+            forget: () => forgetTilePictures(),
+            undoPictures: () => undoPictures.size,
+        },
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
@@ -1557,6 +1570,7 @@ function resetUploads() {
 function startBoardMode() {
     makeActive = false;
     projectGeneration++;
+    forgetTilePictures();
     latestOpened = ++projectsBegun;
     appState.mode = 'board';
     appState.pages = [];
@@ -1716,6 +1730,7 @@ async function loadSongForSync() {
 async function startProject() {
     makeActive = false;
     projectGeneration++;
+    forgetTilePictures();
     latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
     switchView('loading-view');
@@ -2685,6 +2700,7 @@ async function reconstructFullPageProject(
 
     appState.mode = 'karaoke';
     resetIds();
+    forgetTilePictures();
     appState.pages = [{ image: bgImg, width, height, symbols: pageSymbols as SymbolTile[], sequence: [] }];
     appState.currentPageIndex = 0;
     appState.globalSequence = steps.map(s => ({ page: 0, sym: s.region }));
@@ -2802,6 +2818,7 @@ async function createProjectFromVideoFrames() {
 
     appState.mode = 'karaoke';
     resetIds();
+    forgetTilePictures();
     appState.globalSequence = [];
     appState.pages = [{ image: bgImg, width, height, symbols, sequence: [] }];
     appState.currentPageIndex = 0;
@@ -2916,6 +2933,7 @@ function switchView(viewId: string) {
               viewId === 'order-view' ? 'order' :
               viewId === 'sync-view' ? 'sync' : 'result'].style.display = 'block';
     appState.currentView = viewId;
+    if (viewId !== 'sync-view' && viewId !== 'result-view') stopShowingSongTiles();
     
     // Toggle Mode-Specific UI elements
     if (viewId === 'define-symbols-view') {
@@ -3242,6 +3260,7 @@ function announceMake(text: string) {
 /** The blank project a made board begins as: one blank A4 page on the Define view, with any song already added. */
 async function startMakeProject() {
     projectGeneration++;
+    forgetTilePictures();
     latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
     makeActive = true;
@@ -4546,22 +4565,119 @@ function effectiveSequence(): SequenceStep[] {
     return seq;
 }
 
-// Build one flat Sync/Result entry (tile crop + metadata) for a sequence step.
+// --- Tile pictures (slice B1) ---
+// The pictures of the song's steps, as the Sync and Result views, the preview and the exports show them. Each is a
+// derivative, cut from its page or drawn from its own picture at the step's size, held in a bounded cache
+// (src/images) under an image key, and shared by every step that shows the same one. A flat entry holds no picture
+// of its own: its picture follows from its page or picture, its box and its size, so it is always the one it is cut
+// from now (a page whose pictures are put back, a picture replaced).
+interface TileRaster { image: HTMLImageElement; url: string; width: number; height: number; close(): void }
+/** What the pictures nobody is showing may hold, in decoded bytes. The ones on show are held whatever their size. */
+const TILE_PICTURE_BUDGET = 128 * 1024 * 1024;
+const tileRasters = new DerivativeCache<TileRaster>(TILE_PICTURE_BUDGET, (r) => r.width * r.height * 4);
+const pictureNames = new PictureNames();
+/** The keys the Sync or Result view shows, and the ones an export draws: both pinned. */
+let shownTileKeys: string[] = [];
+let exportTileKeys: string[] = [];
+
+/** The image key of a step's picture: its own picture at its size, or its box cut from its page (null: nothing to cut it from). */
+function tileKeyOf(s: SymbolTile): string | null {
+    if (s.customImage) return derivativeKey(pictureNames.nameOf(s.customImage), null, s.width, s.height);
+    const page = appState.pages[s.pageIndex ?? 0];
+    if (!page?.image) return null;
+    return derivativeKey(pictureNames.nameOf(page.image), { x: s.x, y: s.y, width: s.width, height: s.height }, s.width, s.height);
+}
+
+/** Draw a step's picture as it has always been drawn (its box cut from its page, or its own picture at its size), and decode it once. */
+async function makeTileRaster(from: CanvasImageSource, box: Box | null, width: number, height: number): Promise<TileRaster> {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        if (box) ctx.drawImage(from, box.x, box.y, box.width, box.height, 0, 0, width, height);
+        else ctx.drawImage(from, 0, 0, width, height);
+    }
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+        (b) => b ? resolve(b) : reject(new Error('A tile picture could not be drawn.')), 'image/png'));
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.src = url;
+    try {
+        await image.decode();
+    } catch (e) {
+        URL.revokeObjectURL(url);
+        throw e;
+    }
+    return { image, url, width: canvas.width, height: canvas.height, close: () => URL.revokeObjectURL(url) };
+}
+
+/** A step's picture, made if it is not held yet (null when it has none, or it could not be made). */
+function prepareTile(s: SymbolTile): Promise<TileRaster | null> {
+    const key = tileKeyOf(s);
+    if (!key) return Promise.resolve(null);
+    // What the key names, taken now: the step may change before the picture is made.
+    const from: CanvasImageSource = s.customImage ?? appState.pages[s.pageIndex ?? 0].image;
+    const box = s.customImage ? null : { x: s.x, y: s.y, width: s.width, height: s.height };
+    const { width, height } = s;
+    return tileRasters.prepare(key, () => makeTileRaster(from, box, width, height)).catch((e) => {
+        console.warn('A tile picture could not be made; the tile is left out.', e);
+        return null;
+    });
+}
+
+/** Step `i`'s picture, if it is ready: what the preview and the exports draw. */
+function tileImage(i: number): HTMLImageElement | undefined {
+    const s = appState.symbols[i];
+    const key = s ? tileKeyOf(s) : null;
+    return key ? tileRasters.getSync(key)?.image : undefined;
+}
+
+/** The keys of every step's picture. */
+function songTileKeys(): string[] {
+    return appState.symbols.map(tileKeyOf).filter((k): k is string => k !== null);
+}
+
+/** Hold the pictures the Sync or Result view shows (letting go of the ones it showed before), and make any not made yet. */
+async function showSongTiles(): Promise<void> {
+    const keys = songTileKeys();
+    for (const k of keys) tileRasters.pin(k);
+    for (const k of shownTileKeys) tileRasters.unpin(k);
+    shownTileKeys = keys;
+    await Promise.all(appState.symbols.map(prepareTile));
+}
+
+/** Out of the Sync and Result views: their pictures are no longer held, and stay cached while the budget allows. */
+function stopShowingSongTiles(): void {
+    for (const k of shownTileKeys) tileRasters.unpin(k);
+    shownTileKeys = [];
+}
+
+/** Put a step's picture in an <img> (a strip, the Sync view's now and next): now if it is ready, else once it is made. */
+function showTilePicture(img: HTMLImageElement, s: SymbolTile | undefined): void {
+    const key = s ? tileKeyOf(s) : null;
+    img.dataset.tileKey = key ?? '';
+    const ready = key ? tileRasters.getSync(key) : undefined;
+    if (ready) { img.src = ready.url; return; }
+    img.removeAttribute('src');
+    if (!s || !key) return;
+    void prepareTile(s).then((r) => { if (r && img.dataset.tileKey === key) img.src = r.url; });
+}
+
+/** A new project: the last one's tile pictures go. */
+function forgetTilePictures(): void {
+    tileRasters.clear();
+    shownTileKeys = [];
+    exportTileKeys = [];
+}
+
+// Build one flat Sync/Result entry (the step's tile and its metadata) for a sequence step.
 function buildFlatSymbolFor(step: SequenceStep, pages: ProjectPage[] = appState.pages): SymbolTile | null {
     const page = pages[step.page];
     const sym = page?.symbols[step.sym];
     if (!sym) return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = sym.width; canvas.height = sym.height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-        if (sym.customImage) ctx.drawImage(sym.customImage, 0, 0, sym.width, sym.height);
-        else ctx.drawImage(page.image, sym.x, sym.y, sym.width, sym.height, 0, 0, sym.width, sym.height);
-    }
     return {
         globalIndex: 0,
         pageIndex: step.page,
-        imageSrc: canvas.toDataURL(),
         startTime: 0,
         endTime: 0,
         direction: '',
@@ -4677,6 +4793,7 @@ function setupSyncView() {
     dom.sync.visualCue.style.display = hasTimings ? 'none' : 'flex';
     dom.sync.containerFineTuning.style.display = hasTimings ? 'block' : 'none';
     updateNavStripVisibility();
+    void showSongTiles();   // the strip and the now-and-next pictures fill in as they are made
 
     dom.sync.audio.playbackRate = syncPlaybackRate; // keep chosen speed on re-entry
     updateSyncButtonUI();
@@ -4734,7 +4851,7 @@ function renderSymbolNavStrip() {
         div.className = 'nav-symbol-item';
         
         const img = document.createElement('img');
-        img.src = sym.imageSrc;
+        showTilePicture(img, sym);
         
         const badge = document.createElement('div');
         badge.className = 'number-badge';
@@ -5352,7 +5469,7 @@ function updateSyncButtonUI() {
     const currentIdx = appState.currentSyncIndex;
     if (currentIdx >= 0 && appState.symbols[currentIdx]) {
         dom.sync.labelProgress.textContent = `Symbol ${currentIdx + 1} / ${appState.symbols.length}`;
-        dom.sync.imgCurrent.src = appState.symbols[currentIdx].imageSrc;
+        showTilePicture(dom.sync.imgCurrent, appState.symbols[currentIdx]);
         dom.sync.imgCurrent.style.opacity = "1";
     } else {
         // Intro or End
@@ -5363,7 +5480,7 @@ function updateSyncButtonUI() {
     // Show Next
     const nextIdx = currentIdx + 1;
     if (appState.symbols[nextIdx]) {
-        dom.sync.imgNext.src = appState.symbols[nextIdx].imageSrc;
+        showTilePicture(dom.sync.imgNext, appState.symbols[nextIdx]);
         dom.sync.imgNext.style.opacity = "1";
     } else {
         dom.sync.imgNext.style.opacity = "0.2"; 
@@ -6183,7 +6300,7 @@ function renderTriggerStrips() {
             b.title = label(i);
             b.setAttribute('aria-label', label(i));
             const img = document.createElement('img');
-            img.src = sym.imageSrc;
+            showTilePicture(img, sym);
             img.alt = '';
             b.appendChild(img);
             const num = document.createElement('span');
@@ -6540,13 +6657,7 @@ async function setupResultView() {
     _bboxCache.clear(); // sheet-mode crop boxes recomputed for current tiles
     syncStyleControls();
     updatePlayButton();
-    appState.preview.loadedImages.clear();
-    const promises = appState.symbols.map((sym, idx) => new Promise<void>((resolve) => {
-        const img = new Image();
-        img.onload = () => { appState.preview.loadedImages.set(idx, img); resolve(); };
-        img.onerror = () => resolve(); img.src = sym.imageSrc;
-    }));
-    await Promise.all(promises);
+    await showSongTiles();
     renderScaffoldControls();
     renderTriggerStrips();
     drawPreviewFrame(0);
@@ -6965,8 +7076,8 @@ function drawPreviewFrame(rawTime: number) {
 
     const scaffoldLevel = currentScaffoldLevel();
     const drawSym = (idx: number, cx: number, scale: number, opacity: number, active: boolean = false) => {
-        if (!appState.preview.loadedImages.has(idx)) return;
-        const img = appState.preview.loadedImages.get(idx);
+        const img = tileImage(idx);
+        if (!img) return;
         const sym = appState.symbols[idx];
         note(`tile ${idx}${active ? ' now' : ''}`);
         const baseSize = 220 * k;
@@ -7273,12 +7384,12 @@ function drawModeTile(
     /** The frame's time: given for the tile being sung, so the Extra cues the person chose (Duration fill, Beat pulse) are drawn on it, as on the conveyor. */
     cueTime?: number,
 ) {
-    if (!appState.preview.loadedImages.has(idx) || opacity <= 0) return;
+    const img = tileImage(idx);
+    if (!img || opacity <= 0) return;
     note(`tile ${idx}${ring ? ' now' : ''}`);
     const cueSym = cueTime !== undefined ? appState.symbols[idx] : undefined;
     const pop = cueSym ? beatPop(cueSym, cueTime!) : 1;
     if (pop !== 1) { maxW *= pop; maxH *= pop; }
-    const img = appState.preview.loadedImages.get(idx)!;
     const sym = appState.symbols[idx];
     const ratio = Math.min(maxW / img.width, maxH / img.height);
     const dw = img.width * ratio, dh = img.height * ratio;
@@ -7593,7 +7704,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             const mw = s.width * scale;
             const mh = s.height * scale;
             if (my + mh < 0 || my > h) return; // outside the visible window
-            drawContentMask(ctx, tileMaskColor(appState.preview.loadedImages.get(i), tileSourceKey(s)), mx, my, mw, mh,
+            drawContentMask(ctx, tileMaskColor(tileImage(i), tileSourceKey(s)), mx, my, mw, mh,
                 scaffoldMaskModeAt(sheetLevel, i), appState.scaffold.wordBand);
         });
     }
@@ -7868,8 +7979,8 @@ function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w
     const cx = w / 2;
 
     const drawTile = (idx: number, x: number, scale: number, opacity: number, active: boolean) => {
-        if (!appState.preview.loadedImages.has(idx)) return;
-        const img = appState.preview.loadedImages.get(idx)!;
+        const img = tileImage(idx);
+        if (!img) return;
         const size = baseSize * scale;
         const ratio = Math.min(size / img.width, size / img.height);
         const dw = img.width * ratio, dh = img.height * ratio;
@@ -7923,6 +8034,9 @@ function beginRenderUI(title: string) {
     // Reduce animation is decided once for the whole export, so a video is either calm or not throughout.
     exportReduce = null;
     exportReduce = reduceAnimation();
+    // The pictures it draws are held until it ends, whatever else happens meanwhile.
+    exportTileKeys = songTileKeys();
+    for (const k of exportTileKeys) tileRasters.pin(k);
     dom.rendering.overlay.style.display = 'flex';
     if (dom.rendering.title) dom.rendering.title.textContent = title;
     dom.rendering.progressText.textContent = 'Initializing…';
@@ -7931,6 +8045,8 @@ function beginRenderUI(title: string) {
 }
 function endRenderUI() {
     exportReduce = null;
+    for (const k of exportTileKeys) tileRasters.unpin(k);
+    exportTileKeys = [];
     dom.rendering.overlay.style.display = 'none';
     renderAbort = null;
 }
@@ -8048,6 +8164,7 @@ async function runRenderBatch(
     const started = Date.now();
     const progress = (frac: number) => setRenderProgress(frac, etaText(Date.now() - started, frac));
     try {
+        await Promise.all(appState.symbols.map(prepareTile));   // every picture it draws, made before the first frame
         await work({ signal, progress });
     } catch (e: any) {
         if (!(e instanceof RenderCancelled)) {
@@ -8403,6 +8520,7 @@ async function renderProgressiveVideo() {
     const signal = beginRenderUI('Rendering the progressive practice video…');
     pausePreview();
     dom.sync.audio.currentTime = 0;
+    await Promise.all(appState.symbols.map(prepareTile));   // every picture it draws, made before the first frame
 
     const audioCtx = new AudioContext();
     let done = false;
@@ -9089,6 +9207,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
     commit(c) {
         makeActive = makeVariant !== null;   // a project that opens replaces a board being made, except in a version of the app that is for making boards
         projectGeneration++;
+        forgetTilePictures();
         dom.errorBox.style.display = 'none';      // a message about something that did not open is not about this project
         appState.songTitle = c.songTitle;
         if (dom.upload.titleInput) {
@@ -9192,11 +9311,6 @@ let projectGeneration = 0;
  */
 let projectsBegun = 0;
 let latestOpened = 0;
-/**
- * Moves on whenever page pictures are swapped in. A history snapshot records it:
- * one taken before holds the grey crops it saw, which Undo must not bring back.
- */
-let boardRevision = 0;
 
 interface OfferedBoard extends BoardFile {
     file: File;
@@ -9319,19 +9433,6 @@ async function fitDrawnPage(drawn: DrawnPage, page: ProjectPage): Promise<HTMLIm
  * preview and the exports show) from the page's picture as it is now. A tile with
  * a picture of its own keeps it.
  */
-function redrawTileCrops(pageIdx: number) {
-    const page = appState.pages[pageIdx];
-    if (!page) return;
-    for (const s of appState.symbols) {
-        if (s.pageIndex !== pageIdx || s.customImage) continue;
-        const canvas = document.createElement('canvas');
-        canvas.width = s.width;
-        canvas.height = s.height;
-        canvas.getContext('2d')?.drawImage(page.image, s.x, s.y, s.width, s.height, 0, 0, s.width, s.height);
-        s.imageSrc = canvas.toDataURL();
-    }
-}
-
 /** Redraw whatever the open stage shows from the app's state. */
 function refreshActiveView() {
     if (appState.currentView === 'define-symbols-view') {
@@ -9400,14 +9501,16 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
     const imageNames = Array.from({ length: appState.pages.length }, (_, i) => names.imageNames[i] ?? '');
     let pdfName: string | null = null;
     let usedImages = false;
+    const replacedPictures = new Set<string>();   // the grey pages' names: their tiles' pictures are cut from the real ones now
     for (const step of plan) {
         const image = fitted.get(step.page);
         const page = appState.pages[step.page];
         if (!image || !page) continue;
+        const was = pictureNames.peek(page.image);
+        if (was) replacedPictures.add(was);
         page.image = image;
         page.source = { asset: step.asset, page: step.sourcePage };
         if (backgrounds && backgrounds[step.page]) backgrounds[step.page].image = image;
-        redrawTileCrops(step.page);
         restored.push(step.page);
         const board = used.get(step.asset);
         if (board?.kind === 'pdf') pdfName = board.name;
@@ -9417,11 +9520,11 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
         // The file names the project lists follow what it was last made from.
         if (pdfName !== null) appState.origin.names = { ...names, pdfName, imageNames: [] };
         else if (usedImages) appState.origin.names = { ...names, pdfName: '', imageNames };
-        boardRevision++;
         _thumbCache.clear();
         _bboxCache.clear();
         clearMaskColorCache();
         refreshActiveView();
+        tileRasters.dropWhere((k) => replacedPictures.has(sourceOfKey(k)));
     }
     return { restored, unfit };
 }
@@ -9674,6 +9777,26 @@ function exportProjectManifest() {
 
 // --- Snapshot Undo/Redo Engine ---
 
+// The pictures undo keeps (KD62). A snapshot names each tile's own picture by a short reference, and this registry
+// holds the picture itself once, for as long as a snapshot names it. Snapshots used to hold each one as PNG text: a
+// phone photo came to about 38 MB in every snapshot.
+const undoPictures = new PictureRegistry<HTMLImageElement>();
+const UNDO_PICTURE_FIELD = 'customImageRef';
+function pictureRefOf(img: HTMLImageElement | null | undefined): string {
+    return img ? undoPictures.refOf(img) : '';
+}
+/** Let go of the pictures no snapshot names any more; looked for only once the registry holds more than the project shows. */
+function pruneUndoPictures(): void {
+    const shown = new Set<HTMLImageElement>();
+    for (const p of appState.pages) for (const s of p.symbols) if (s.customImage) shown.add(s.customImage);
+    for (const s of appState.symbols) if (s.customImage) shown.add(s.customImage);
+    if (undoPictures.size <= shown.size + 8) return;
+    const keep = new Set<string>();
+    for (const snapshot of undoStack) refsIn(snapshot, UNDO_PICTURE_FIELD, keep);
+    for (const snapshot of redoStack) refsIn(snapshot, UNDO_PICTURE_FIELD, keep);
+    undoPictures.retain(keep);
+}
+
 function saveHistoryState() {
     ensureIds();   // a snapshot is how an id comes back after undo, so it must hold every id
     const pagesData = appState.pages.map(p => {
@@ -9690,7 +9813,7 @@ function saveHistoryState() {
                     startTime: s.startTime || 0,
                     endTime: s.endTime || 0,
                     direction: s.direction || "",
-                    customImageBase64: s.customImage ? getBase64Image(s.customImage) : "",
+                    [UNDO_PICTURE_FIELD]: pictureRefOf(s.customImage),
                     ...(s.keepShape === false ? { keepShape: false } : {})   // only when off, so other snapshots read as they always did
                 };
             }),
@@ -9704,7 +9827,6 @@ function saveHistoryState() {
             occurrenceId: s.occurrenceId,
             globalIndex: s.globalIndex,
             pageIndex: s.pageIndex,
-            imageSrc: s.imageSrc,
             startTime: s.startTime || 0,
             endTime: s.endTime || 0,
             direction: s.direction || "",
@@ -9712,7 +9834,7 @@ function saveHistoryState() {
             y: s.y,
             width: s.width,
             height: s.height,
-            customImageBase64: s.customImage ? getBase64Image(s.customImage) : ""
+            [UNDO_PICTURE_FIELD]: pictureRefOf(s.customImage),
         };
     });
 
@@ -9727,7 +9849,6 @@ function saveHistoryState() {
         gridConfig: appState.gridConfig,
         scaffold: appState.scaffold,
         latencyOffset: appState.interaction.latencyOffset,
-        boards: boardRevision
     });
 
     if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== snapshot) {
@@ -9736,6 +9857,7 @@ function saveHistoryState() {
             undoStack.shift();
         }
         redoStack.length = 0; // Clear redo
+        pruneUndoPictures();
         updateUndoRedoUI();
     }
 }
@@ -9805,24 +9927,11 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // Likewise which board each page came from: not part of what undo edits.
         const liveSources = appState.pages.map(p => p.source);
 
-        // A snapshot holds a picture twice: on the tile, and on the song's entry made from it.
-        // Each is decoded once and shared, as when the entry was made (buildFlatSymbolFor), so
-        // the two are the same picture again: Finish tells whether the song is current by
-        // comparing them, and a project must not ask about discarding a recording after Undo
-        // for pictures that have not changed.
-        const pictures = new Map<string, Promise<HTMLImageElement | null>>();
-        const pictureFor = (src: string): Promise<HTMLImageElement | null> => {
-            if (!src) return Promise.resolve(null);
-            let picture = pictures.get(src);
-            if (!picture) {
-                picture = decodeImage(src).catch((e) => {
-                    console.warn('Undo/Redo: a picture could not be read and is left out.', e);
-                    return null;
-                });
-                pictures.set(src, picture);
-            }
-            return picture;
-        };
+        // A snapshot names each picture (KD62); each tile, and the song's entry made from it, gets back the very
+        // picture it had, so the two are the same picture again: Finish tells whether the song is current by
+        // comparing them, and a project must not ask about discarding a recording after Undo for pictures that have
+        // not changed.
+        const pictureFor = (ref: string | undefined): HTMLImageElement | null => (ref ? undoPictures.get(ref) ?? null : null);
 
         // Apply pages
         appState.pages = [];
@@ -9857,7 +9966,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
 
             const symbols = [];
             for (const s of p.symbols) {
-                const customImageObj = await pictureFor(s.customImageBase64);
+                const customImageObj = pictureFor(s[UNDO_PICTURE_FIELD]);
                 symbols.push({
                     ...(s.id ? { id: s.id } : {}),
                     x: s.x,
@@ -9885,13 +9994,12 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // Apply flat symbols
         appState.symbols = [];
         for (const s of data.symbols) {
-            const customImageObj = await pictureFor(s.customImageBase64);
+            const customImageObj = pictureFor(s[UNDO_PICTURE_FIELD]);
             appState.symbols.push({
                 ...(s.id ? { id: s.id } : {}),
                 ...(s.occurrenceId ? { occurrenceId: s.occurrenceId } : {}),
                 globalIndex: s.globalIndex,
                 pageIndex: s.pageIndex,
-                imageSrc: s.imageSrc,
                 startTime: s.startTime || 0,
                 endTime: s.endTime || 0,
                 direction: s.direction || '',
@@ -9904,10 +10012,6 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // occurrence's scaffold assignment from the restored globalSequence.
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
-
-        // A snapshot taken before pictures were put back holds the grey crops it
-        // saw; the pages hold the real pictures now, so the crops follow them.
-        if ((data.boards ?? 0) !== boardRevision) appState.pages.forEach((_, i) => redrawTileCrops(i));
 
         refreshActiveView();
     } catch (e) {

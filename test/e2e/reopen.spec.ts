@@ -214,7 +214,19 @@ async function picturesOn(page: Page, view: string): Promise<string> {
             .map((b) => b.toString(16).padStart(2, '0')).join('');
         if (view === 'define-symbols-view') return sha((document.getElementById('define-canvas') as HTMLCanvasElement).toDataURL());
         if (view === 'order-view') return sha((document.getElementById('order-canvas') as HTMLCanvasElement).toDataURL());
-        if (view === 'sync-view') return sha([...document.querySelectorAll('#symbol-nav-strip img')].map((i) => (i as HTMLImageElement).src).join('|'));
+        // The strip's pictures by their pixels: their addresses are object URLs (slice B1), new each time one is made.
+        if (view === 'sync-view') {
+            const parts = await Promise.all([...document.querySelectorAll<HTMLImageElement>('#symbol-nav-strip img')].map(async (img) => {
+                if (!img.getAttribute('src')) return 'none yet';
+                try { await img.decode(); } catch { return 'unreadable'; }
+                const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+                const g = c.getContext('2d')!;
+                g.drawImage(img, 0, 0);
+                const pixels = g.getImageData(0, 0, c.width, c.height).data;
+                return [...new Uint8Array(await crypto.subtle.digest('SHA-256', pixels))].map((b) => b.toString(16).padStart(2, '0')).join('');
+            }));
+            return sha(parts.join('|'));
+        }
         throw new Error(`no probe for ${view}`);
     }, view);
 }

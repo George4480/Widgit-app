@@ -12,7 +12,7 @@ export interface KeyBox {
 }
 
 /**
- * The key of a derivative made from `source` (a name from `SourceNames`): the part `box` of it (all of it when null),
+ * The key of a derivative made from `source` (a name from `PictureNames`): the part `box` of it (all of it when null),
  * drawn at `width` by `height`.
  */
 export function derivativeKey(source: string, box: KeyBox | null, width: number, height: number): string {
@@ -31,7 +31,7 @@ export function sourceOfKey(key: string): string {
  * as long as it lives, and another picture, even one with the same pixels, gets a name of its own. A picture that is
  * replaced therefore never shares a key with the one it replaced.
  */
-export class SourceNames {
+export class PictureNames {
     private readonly names = new WeakMap<object, string>();
     private next = 0;
 
