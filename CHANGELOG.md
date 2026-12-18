@@ -4,6 +4,51 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Videos draw each picture at the size they show it: sharper at 720p and 1080p (slice B2)
+
+**Intentional change ([visual], slice B2, criteria B2.2, B2.3, B2.8, B2.9).** A video drew each tile by cutting it out
+of its page, which is kept at twice the board's size in points, and enlarging it: up to three times at 1080p (Spotlight;
+the conveyor's tile being sung over twice). So boards came out soft in every 720p and 1080p video. Now, while a video
+is made, each tile is drawn from a picture made at the size the video shows it:
+- a board from a PDF: the tile is drawn again from the PDF at that size. On the test board, the tile being sung at 1080p
+  has 5.9 times the edge detail it had (the variance of the Laplacian inside it);
+- Follow the sheet: the page is drawn again from the PDF at the frame's width;
+- a tile's own picture (a photo, say): it is made smaller from its original, as the browser's image decoder scales a
+  picture. Drawing it on a canvas had scaled it more plainly and broken up its thin lines; the preview, the strips and
+  the Define and Order views' pictures of a step get the same;
+- a picture made at exactly the size it is drawn is copied to the frame pixel for pixel, on whole pixels (half a pixel
+  from where it was at most), so nothing blurs it on the way.
+
+Before a video's first frame, its frames are drawn once with nothing painted, to learn the largest size each tile is
+drawn at (about half a second for a three-minute song); those pictures are made and held until the video is made, then
+let go, and the board's PDF is closed again. Together they may hold 128 MB; past that the largest are made smaller
+first. The preview draws as it did (every 640×360 golden frame is byte for byte unchanged). A board made of pictures
+(PNG or JPEG pages) has nothing sharper to draw from, and a tile's own picture no larger than its tile is not enlarged
+into another: both are drawn as before.
+
+Also at 720p and 1080p: the lines that did not grow with the frame now do, as every other size in a frame does, so a
+video looks like the preview: Follow the sheet's glow and the caption of a musical direction, the rings and dividers of
+rounds and canons, and a hidden tile's mask margin.
+
+pdf.js 6.5 kept the even-odd fill rule of a shape it did not draw because the shape was wholly off the canvas, and
+filled the next shape with it: drawn one tile at a time, the test boards' plus signs came out with holes in them. The
+build now fixes pdf.js (`vite.config.ts`, `pdfjsEvenOddFix`) and stops if pdf.js no longer has the code it fixes. The
+same fix covers a page area that hides part of a page, which leaves that part off the canvas too.
+
+Two known defects of video import no longer show, as a side effect: with micro's video, the capture now keeps a frame
+for every step (KD03) and Apply crops every frame to the chosen tile (KD04). The capture and the matching did not
+change, so a video whose highlight is as faint as micro's was could still lose steps.
+
+Tests: `pictures-sharp.spec.ts` (new: B2.2 against the frame before this change, kept in `test/fixtures/reference/`,
+and the same picture where it was; B2.3, every tile and page drawn from its PDF at 95% of its size or more in every mode
+and in rounds, canons and a real export, nothing downsized, and everything let go after); `pictures-sharp-own.spec.ts`
+(new: B2.8, six pictures, including a turned JPEG and a 6000 × 4000 photo, at 720p and 1080p, with a contact sheet;
+B2.9, each tile keeps its file byte for byte); `pdf-reader.spec.ts` (each tile of every board and page-area fixture,
+drawn on its own, is that part of the whole page); `harness.spec.ts` (the mask's margin); unit tests for the picture
+sizes and `PdfReader.renderArea`; KD03's and KD04's tests are normal tests now. Golden frames updated: every
+1920×1080 frame, `basic`'s 1280×720 frames, and `round`'s and `canon`'s at 1280×720; new: a hidden tile's mask at
+1280×720 (`multipage-repeats`).
+
 ## Unreleased — Create's "Switch to the … cards" link becomes a switch that names both kinds
 
 **Intentional change (the owner flagged the link as poor, 18 December 2026; the buttons sheet showed this switch).**

@@ -146,6 +146,65 @@ describe('reading a page', () => {
     });
 });
 
+describe('drawing one part of a page', () => {
+    /** A page that writes down what it is asked to draw with. */
+    function pageDrawing(calls: string[]) {
+        const seen: { offset?: number[]; viewport?: unknown; context?: unknown } = {};
+        const open: PdfOpener = () => ({
+            promise: Promise.resolve({
+                numPages: 2,
+                getPage: async (n: number) => {
+                    calls.push(`getPage ${n}`);
+                    const page: PdfPageLike = {
+                        rotate: 90, view: [0, 0, 100, 200],
+                        getViewport: ({ scale, offsetX, offsetY }) => {
+                            calls.push(`getViewport ${n} @${scale}`);
+                            seen.offset = [offsetX ?? 0, offsetY ?? 0];
+                            return { width: 200 * scale, height: 100 * scale };
+                        },
+                        render: (o) => { calls.push(`render ${n}`); seen.viewport = o.viewport; seen.context = o.canvasContext; return { promise: Promise.resolve() }; },
+                    };
+                    return page;
+                },
+            }),
+            destroy: () => undefined,
+        });
+        return { open, seen };
+    }
+
+    it('draws the part on a canvas its own size, the page shifted so the part is at the canvas\'s corner', async () => {
+        const calls: string[] = [];
+        const { open, seen } = pageDrawing(calls);
+        const reader = await openPdf(open, new Uint8Array(1));
+        const { canvas, viewport } = await reader.renderArea(2, {
+            scale: 5, area: { x: 120.5, y: 40, width: 246.4, height: 318.6 }, createCanvas: makeCanvas(calls),
+        });
+        expect(calls).toEqual(['getPage 2', 'getViewport 2 @5', 'createCanvas 246 x 319', 'getContext 2d', 'render 2']);
+        // The page shifted on the canvas by the part's corner, so the part's own pixels are the canvas's.
+        expect(seen.offset).toEqual([-120.5, -40]);
+        // The page's own viewport at that scale, turned as the page is: the part is in the coordinates renderPage gives.
+        expect(seen.viewport).toEqual({ width: 1000, height: 500 });
+        expect(viewport).toEqual({ width: 1000, height: 500 });
+        expect((canvas as any).made).toEqual([246, 319]);
+    });
+
+    it('refuses parts that are not boxes, and pages, boxes and scales it would refuse to draw whole', async () => {
+        const { open } = pageDrawing([]);
+        const reader = await openPdf(open, new Uint8Array(1));
+        const ok = { scale: 2, area: { x: 0, y: 0, width: 10, height: 10 }, createCanvas: makeCanvas([]) };
+        for (const area of [{ x: 0, y: 0, width: 0.5, height: 10 }, { x: NaN, y: 0, width: 10, height: 10 }, { x: 0, y: 0, width: 10, height: Infinity }]) {
+            await expect(reader.renderArea(1, { ...ok, area }), JSON.stringify(area)).rejects.toThrow(RangeError);
+        }
+        await expect(reader.renderArea(3, ok)).rejects.toThrow(RangeError);
+        await expect(reader.renderArea(1, { ...ok, scale: 0 })).rejects.toThrow(RangeError);
+        await expect(reader.renderArea(1, { ...ok, box: 'media' as any })).rejects.toThrow(/Unknown PDF page box/);
+        await expect(reader.renderArea(1, { ...ok, createCanvas: () => ({ width: 0, height: 0, getContext: () => null }) }))
+            .rejects.toThrow(/could not make a canvas/);
+        await reader.destroy();
+        await expect(reader.renderArea(1, ok)).rejects.toThrow(/closed/);
+    });
+});
+
 describe('closing', () => {
     it('destroys the document once, however often it is asked', async () => {
         const calls: string[] = [];

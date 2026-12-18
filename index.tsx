@@ -7,7 +7,7 @@ import {
     hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
-import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
+import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
@@ -30,7 +30,10 @@ import {
     levelMaskMode, resolveMaskMode, clampWordBand,
     WORD_BAND_MIN, WORD_BAND_MAX, WORD_BAND_DEFAULT,
 } from "./src/scaffold";
-import { DerivativeCache, derivativeKey, PictureNames, PictureRegistry, refsIn, sourceOfKey } from "./src/images";
+import {
+    capScale, DerivativeCache, derivativeKey, MAX_PAGE_SIDE, PictureNames, PictureRegistry, planWithin, refsIn, sizeAtScale,
+    sourceOfKey,
+} from "./src/images";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -359,6 +362,25 @@ if (import.meta.env.MODE === 'test') {
             imageOf: (key) => tileRasters.getSync(key)?.image,
             forget: () => forgetTilePictures(),
             undoPictures: () => undoPictures.size,
+        },
+        sharpPictures: {
+            measure: (draw) => measureSharpPictures(draw),
+            hold: async (needs) => {
+                const held = await holdSharpPictures(needs as Map<string, { src: SharpSource; scale: number }>);
+                heldSharpKeys.push(...held);
+                return () => {
+                    releaseSharpPictures(held);
+                    heldSharpKeys = heldSharpKeys.filter((h) => !held.includes(h));
+                    // As an export lets go of its pictures and PDFs when it ends, so a frame drawn here leaves nothing behind.
+                    if (!heldSharpKeys.length) forgetSharpPictures();
+                };
+            },
+            stats: () => ({ ...sharpPictures.stats(), held: heldSharpKeys.map((h) => h.key), downsized: sharpDownsized, pdfsOpen: sourcePdfs.size }),
+            log: (on) => {
+                const notes = sharpDrawLog ?? [];
+                sharpDrawLog = on ? [] : null;
+                return notes;
+            },
         },
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
@@ -3062,6 +3084,31 @@ function drawPictureFitted(
     const r = fitInside({ x, y, width, height }, pictureShape(img));
     ctx.drawImage(img, r.x, r.y, r.width, r.height);
 }
+/**
+ * drawPictureFitted, at the quality the browser's own image decoder scales a picture down at (slice B2). Drawing a
+ * decoded picture on a canvas scales it with a plainer filter, whatever smoothing the canvas is asked for (Chromium
+ * draws the same pixels at every setting), and a phone photo drawn a tenth of its size breaks up its thin lines. Drawn
+ * on whole pixels (the picture moves by half a pixel at most), so it is not scaled twice. A picture no larger than its
+ * place, or a browser that cannot scale it this way, is drawn by drawPictureFitted.
+ */
+async function drawPictureFittedFine(
+    ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, width: number, height: number,
+): Promise<void> {
+    const r = fitInside({ x, y, width, height }, pictureShape(img));
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (img.naturalWidth > w && img.naturalHeight > h && typeof createImageBitmap === 'function') {
+        try {
+            const scaled = await createImageBitmap(img, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+            ctx.drawImage(scaled, Math.round(r.x), Math.round(r.y));
+            scaled.close();
+            return;
+        } catch {
+            // Drawn on the canvas instead, below.
+        }
+    }
+    ctx.imageSmoothingQuality = smoothingFor(img, r.width, r.height);
+    drawPictureFitted(ctx, img, x, y, width, height);
+}
 const keepsShape = (s: SymbolTile) => !!s.customImage && s.keepShape !== false;
 const boxOf = (s: SymbolTile): Box => ({ x: s.x, y: s.y, width: s.width, height: s.height });
 /** Where the selected tiles were, and where the pointer was, when a resize began (for the tiles that keep their shape). */
@@ -4620,7 +4667,9 @@ async function makeTileRaster(from: CanvasImageSource, box: Box | null, width: n
     const ctx = canvas.getContext('2d');
     if (ctx) {
         if (box) ctx.drawImage(from, box.x, box.y, box.width, box.height, 0, 0, width, height);
-        else drawPictureFitted(ctx, from as HTMLImageElement, 0, 0, width, height);
+        // A tile's own picture is often far larger than its tile (a phone photo): made smaller as the image decoder
+        // would, it keeps its thin lines instead of breaking them up (slice B2).
+        else await drawPictureFittedFine(ctx, from as HTMLImageElement, 0, 0, width, height);
     }
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
         (b) => b ? resolve(b) : reject(new Error('A tile picture could not be drawn.')), 'image/png'));
@@ -4693,6 +4742,321 @@ function forgetTilePictures(): void {
     tileRasters.clear();
     shownTileKeys = [];
     exportTileKeys = [];
+    forgetSharpPictures();
+}
+
+// --- Sharp tile pictures (slice B2, sharper drawing) ---
+// At 1080p a video draws a tile up to three times the size it has on its page (Spotlight; the conveyor's tile being
+// sung over twice). Cut from the page, a tile was enlarged on the way, and soft. While an export draws, each tile is
+// drawn instead from a picture made at the size it is drawn (src/images/steps.ts): from the board's PDF, drawn again at
+// that size, or from the tile's own picture, its original, made smaller. Before the first frame the export's frames
+// are drawn once with nothing painted, to learn the largest size each tile is drawn at; those pictures are made and held
+// until the export ends, then let go. Drawn at the size it was made, a picture is copied to the frame pixel for pixel.
+// A tile with nothing sharper to draw from (a board made of pictures, whose page holds all the detail there is; a tile's
+// own picture no larger than its tile) is drawn from its own picture, as before. The preview draws as it always has,
+// from the steps' own pictures (a tile's own picture larger than its tile is now made smaller as the image decoder
+// would: drawPictureFittedFine).
+
+/** A picture made at the size it is drawn: a canvas, and what it was made from. */
+interface SharpPicture { image: HTMLCanvasElement; width: number; height: number; from: 'pdf' | 'picture'; close(): void }
+/**
+ * What the pictures an export holds may hold together, in decoded bytes: the same as the steps' own pictures may
+ * (TILE_PICTURE_BUDGET). `long` (40 pictures) fits in every mode at 1080p, the largest Spotlight's 106 MB. The plan
+ * said 256 MB; the benchmark showed the renderer's memory climbing by about that much.
+ */
+const SHARP_PICTURE_BUDGET = 128 * 1024 * 1024;
+const sharpPictures = new DerivativeCache<SharpPicture>(SHARP_PICTURE_BUDGET, (p) => p.width * p.height * 4);
+/** The board PDFs sharp pictures are drawn from, open while an export (or a hook drawing a frame) holds pictures. */
+const sourcePdfs = new Map<string, Promise<PdfReader>>();
+/** The sharp pictures held for the export being made (and by hooks drawing frames), and the frame size the export's were measured at. */
+let heldSharpKeys: HeldSharp[] = [];
+let sharpHeldFor: string | null = null;
+/** How many pictures the last plan made smaller than they are drawn, to keep within the budget. */
+let sharpDownsized = 0;
+
+/** Where a tile's sharp pictures come from. */
+interface SharpSource {
+    /** The picture, whatever its size: the key of its derivatives without the size. */
+    source: string;
+    box: { x: number; y: number; width: number; height: number } | null;
+    /** The tile's box: its picture at scale 1. */
+    width: number;
+    height: number;
+    /** The largest scale its source has detail for. */
+    limit: number;
+    from: 'pdf' | 'picture';
+    make(scale: number): Promise<SharpPicture>;
+}
+
+function sharpCanvas(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+}
+
+function sharpPicture(canvas: HTMLCanvasElement, from: SharpPicture['from']): SharpPicture {
+    const { width, height } = canvas;
+    return { image: canvas, width, height, from, close: () => { canvas.width = 0; canvas.height = 0; } };
+}
+
+/** A board PDF, opened from its original bytes (the asset store) the first time a sharp picture is drawn from it. */
+function sourcePdf(asset: StoredAsset): Promise<PdfReader> {
+    let reader = sourcePdfs.get(asset.id);
+    if (!reader) {
+        reader = (async () => {
+            const pdfjsLib = await loadPdfjs();
+            return openPdf((data) => pdfjsLib.getDocument({ data }), await asset.data.arrayBuffer());
+        })();
+        sourcePdfs.set(asset.id, reader);
+        reader.catch(() => sourcePdfs.delete(asset.id));
+    }
+    return reader;
+}
+
+/** What step `s`'s sharp pictures are made from, or null when nothing has more detail than its own picture. */
+function sharpSourceOf(s: SymbolTile): SharpSource | null {
+    if (!(s.width >= 1) || !(s.height >= 1)) return null;
+    if (s.customImage) {
+        const img = s.customImage;
+        const fitted = fitInside({ x: 0, y: 0, width: s.width, height: s.height }, pictureShape(img));
+        const limit = fitted.width > 0 ? img.naturalWidth / fitted.width : 0;
+        if (!(limit > 1.01)) return null;
+        const { width, height } = s;
+        return {
+            source: pictureNames.nameOf(img), box: null, width, height, limit, from: 'picture',
+            make: async (scale) => {
+                const size = sizeAtScale(width, height, scale);
+                const canvas = sharpCanvas(size.width, size.height);
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('A tile picture could not be drawn.');
+                await drawPictureFittedFine(ctx, img, 0, 0, size.width, size.height);
+                return sharpPicture(canvas, 'picture');
+            },
+        };
+    }
+    const page = appState.pages[s.pageIndex ?? 0];
+    return page ? pdfAreaSource(page, { x: s.x, y: s.y, width: s.width, height: s.height }) : null;
+}
+
+/** A part of a page (`box`, in its pixels), drawn again from the board's PDF; null when the page is not from a PDF held. */
+function pdfAreaSource(page: ProjectPage, box: { x: number; y: number; width: number; height: number }): SharpSource | null {
+    const asset = page.source ? assetStore.get(page.source.asset) : undefined;
+    if (!page.source || !asset || asset.kind !== 'pdf' || !(box.width >= 1) || !(box.height >= 1)) return null;
+    const pageNumber = page.source.page;
+    const pageSize = { width: page.width, height: page.height };
+    return {
+        source: pdfSourceId(asset.id, pageNumber), box, width: box.width, height: box.height, limit: Infinity, from: 'pdf',
+        make: async (scale) => {
+            const reader = await sourcePdf(asset);
+            // The tile's box is in pixels of the page as the app drew it from this PDF: if the page is not that size,
+            // the box is not in its coordinates, and the tile keeps the picture cut from the page.
+            const g = await reader.geometry(pageNumber);
+            if (Math.trunc(g.width * PDF_PAGE_SCALE) !== pageSize.width || Math.trunc(g.height * PDF_PAGE_SCALE) !== pageSize.height) {
+                throw new Error(`page ${pageNumber} of the board is not the size the project's page is`);
+            }
+            const size = sizeAtScale(box.width, box.height, scale);
+            const { canvas } = await reader.renderArea(pageNumber, {
+                scale: PDF_PAGE_SCALE * scale,
+                area: { x: box.x * scale, y: box.y * scale, width: size.width, height: size.height },
+                createCanvas: sharpCanvas,
+            });
+            return sharpPicture(canvas, 'pdf');
+        },
+    };
+}
+
+const sharpKey = (src: SharpSource, scale: number) => {
+    const size = sizeAtScale(src.width, src.height, scale);
+    return derivativeKey(src.source, src.box, size.width, size.height);
+};
+/** The picture a sharp source makes, whatever its size. */
+const sharpId = (src: SharpSource) => derivativeKey(src.source, src.box, src.width, src.height);
+
+/** While frames are drawn only to learn sizes (measureSharpPictures): each sharp picture's source and largest scale. */
+let measuringSharp: Map<string, { src: SharpSource; scale: number }> | null = null;
+/** The scales the held pictures were made at, by picture (an export, or a hook drawing a frame, holds them). */
+const heldScales = new Map<string, number[]>();
+
+/**
+ * The sharp picture to draw step `i` from at `dw` × `dh` pixels: the smallest held that is at least that size (or, if
+ * none is, the largest held). Undefined when it needs none, nothing is held, or it has nothing sharper. While frames are
+ * only being measured, it notes the size and gives nothing.
+ */
+function sharpTileFor(i: number, dw: number, dh: number): SharpPicture | undefined {
+    if (!measuringSharp && heldSharpKeys.length === 0) return undefined;
+    const s = appState.symbols[i];
+    const src = s ? sharpSourceOf(s) : null;
+    if (!s || !src) return undefined;
+    return sharpPictureFor(src, Math.max(dw / s.width, dh / s.height));
+}
+
+/** The same, for the part of a page Follow the sheet draws at `scale` frame pixels to a page pixel: a page may be longer than a tile. */
+function sharpPageFor(page: ProjectPage, region: { x: number; y: number; width: number; height: number }, scale: number): SharpPicture | undefined {
+    if (!measuringSharp && heldSharpKeys.length === 0) return undefined;
+    const src = pdfAreaSource(page, region);
+    return src ? sharpPictureFor(src, scale, MAX_PAGE_SIDE) : undefined;
+}
+
+/** The held picture made from `src` for drawing it at `scale` times its box, as sharpTileFor says. */
+function sharpPictureFor(src: SharpSource, scale: number, maxSide?: number): SharpPicture | undefined {
+    const need = capScale(scale, src.width, src.height, src.limit, maxSide);
+    if (need <= 1 + 1e-6) return undefined;
+    const id = sharpId(src);
+    if (measuringSharp) {
+        const seen = measuringSharp.get(id);
+        if (!seen || need > seen.scale) measuringSharp.set(id, { src, scale: need });
+        return undefined;
+    }
+    const scales = heldScales.get(id);
+    if (!scales?.length) return undefined;
+    const covering = scales.filter((sc) => sc >= need - 1e-6);
+    const chosen = covering.length ? Math.min(...covering) : Math.max(...scales);
+    const key = sharpKey(src, chosen);
+    return sharpPictures.has(key) ? sharpPictures.getSync(key) : undefined;
+}
+
+/** The canvas frames are drawn on while they are only measured: the result canvas is never drawn on twice for one frame. */
+let measuringCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Draw frames with nothing painted, to learn the size each tile's sharp picture is needed at, as the result canvas is
+ * sized now. They are drawn on a canvas of their own that size, put in the result canvas's place while they are, with
+ * a clip that lets nothing through, and without frame notes.
+ */
+function measureSharpPictures(draw: () => void): Map<string, { src: SharpSource; scale: number }> {
+    const needs = new Map<string, { src: SharpSource; scale: number }>();
+    const shown = dom.result.canvas;
+    measuringCanvas ??= document.createElement('canvas');
+    measuringCanvas.width = shown.width;
+    measuringCanvas.height = shown.height;
+    const ctx = measuringCanvas.getContext('2d');
+    if (!ctx) return needs;
+    const notes = frameNotes;
+    frameNotes = null;
+    measuringSharp = needs;
+    dom.result.canvas = measuringCanvas;
+    ctx.save();
+    try {
+        ctx.beginPath();
+        ctx.rect(0, 0, 0, 0);
+        ctx.clip();
+        draw();
+    } finally {
+        ctx.restore();
+        dom.result.canvas = shown;
+        measuringSharp = null;
+        frameNotes = notes;
+        // Its pixels are let go of (the canvas is kept, empty, for the next time).
+        measuringCanvas.width = 0;
+        measuringCanvas.height = 0;
+    }
+    return needs;
+}
+
+/** A sharp picture held: its key, and the picture and scale it was made at (to let go of it). */
+interface HeldSharp { key: string; id: string; scale: number }
+
+/** Make the pictures measured, within the budget, and hold them; resolves with what is held. One that cannot be made is left out. */
+async function holdSharpPictures(needs: Map<string, { src: SharpSource; scale: number }>): Promise<HeldSharp[]> {
+    const plan = planWithin([...needs].map(([id, n]) => ({ id, width: n.src.width, height: n.src.height, scale: n.scale })), SHARP_PICTURE_BUDGET);
+    sharpDownsized = plan.downsized;
+    const held: HeldSharp[] = [];
+    await Promise.all([...plan.scales].map(async ([id, scale]) => {
+        const { src } = needs.get(id)!;
+        if (scale <= 1 + 1e-6) return;
+        const key = sharpKey(src, scale);
+        sharpPictures.pin(key);
+        held.push({ key, id, scale });
+        heldScales.set(id, [...(heldScales.get(id) ?? []), scale]);
+        await sharpPictures.prepare(key, () => src.make(scale)).catch((e) => {
+            console.warn('A sharp tile picture could not be made; the tile is drawn from its own picture.', e);
+        });
+    }));
+    return held;
+}
+
+function releaseSharpPictures(held: HeldSharp[]): void {
+    for (const h of held) {
+        sharpPictures.unpin(h.key);
+        const scales = heldScales.get(h.id);
+        const at = scales ? scales.indexOf(h.scale) : -1;
+        if (scales && at >= 0) scales.splice(at, 1);
+        if (scales && !scales.length) heldScales.delete(h.id);
+    }
+}
+
+/**
+ * Before an export's first frame (the result canvas at its size): learn each tile's largest size from every frame the
+ * export draws and each tile's first moment (the beat pulse at its largest), and hold those pictures until the export
+ * ends. Once per export at a size: a batch of videos measures once.
+ */
+async function holdExportPictures(durationSec: number): Promise<void> {
+    const size = `${dom.result.canvas.width}x${dom.result.canvas.height}`;
+    if (sharpHeldFor === size) return;
+    sharpHeldFor = size;
+    try {
+        const frames = Math.ceil(durationSec * 30);
+        const needs = measureSharpPictures(() => {
+            for (let f = 0; f < frames; f++) drawPreviewFrame(f / 30);
+            for (const s of appState.symbols) drawPreviewFrame((s.startTime || 0) - appState.interaction.latencyOffset);
+        });
+        heldSharpKeys.push(...await holdSharpPictures(needs));
+    } catch (e) {
+        // A video is still made without them: each tile is drawn from its own picture, as before.
+        console.warn('The tile pictures could not be made at the size the video draws them.', e);
+    }
+}
+
+/**
+ * An export has ended: its sharp pictures go, and so do the board PDFs they were drawn from (pdf.js keeps each page's
+ * drawing instructions and pictures while a file is open). A classroom computer should not keep memory it is not
+ * using; the next export opens the PDF again.
+ */
+function endExportPictures(): void {
+    forgetSharpPictures();
+}
+
+/** Nothing is being exported (or a new project): the sharp pictures and the board PDFs they came from go. */
+function forgetSharpPictures(): void {
+    heldSharpKeys = [];
+    heldScales.clear();
+    sharpHeldFor = null;
+    sharpPictures.clear();
+    for (const reader of sourcePdfs.values()) reader.then((r) => r.destroy()).catch(() => undefined);
+    sourcePdfs.clear();
+}
+
+/**
+ * For tests (B2.3): each tile drawn (and each page Follow the sheet draws), what it was drawn from, where, at what size,
+ * and the size of the picture it was drawn from (for a page, the part of it the frame shows). Off (null) unless a test
+ * turns it on.
+ */
+interface PictureDraw {
+    kind: 'tile' | 'sheet';
+    /** The frame's size. */
+    frame: [number, number];
+    tile: number;
+    from: 'pdf' | 'picture' | 'page' | 'own';
+    at: [number, number];
+    drawn: [number, number];
+    source: [number, number];
+}
+let sharpDrawLog: PictureDraw[] | null = null;
+
+/** Draw step `idx`'s picture at (dx, dy, dw, dh): from its sharp picture when one is held for that size, else its own (`own`). */
+function drawTilePicture(
+    ctx: CanvasRenderingContext2D, idx: number, own: HTMLImageElement, dx: number, dy: number, dw: number, dh: number, level: number,
+) {
+    const sym = appState.symbols[idx];
+    const sharp = sharpTileFor(idx, dw, dh);
+    if (measuringSharp) return;
+    sharpDrawLog?.push({
+        kind: 'tile', frame: [ctx.canvas.width, ctx.canvas.height], tile: idx,
+        from: sharp?.from ?? (sym?.customImage ? 'own' : 'page'), at: [dx, dy], drawn: [dw, dh],
+        source: sharp ? [sharp.width, sharp.height] : [own.naturalWidth, own.naturalHeight],
+    });
+    drawTileMaybeMasked(ctx, sym, own, dx, dy, dw, dh, level, sharp?.image);
 }
 
 // Build one flat Sync/Result entry (the step's tile and its metadata) for a sequence step.
@@ -4752,6 +5116,19 @@ function scaffoldMaskModeAt(level: number, ordinal: number) {
 // blitted at the caller's fade. Reused across frames.
 let _maskScratch: HTMLCanvasElement | null = null;
 
+/**
+ * How smoothly to scale a picture drawn at `dw` × `dh` (slice B2): high quality where it is drawn at less than half its
+ * size, where the browser's default skips pixels and thin lines break up; otherwise the default. The default is the
+ * sharper at enlarging (high quality enlarges more softly), true to the picture down to half its size, and quicker:
+ * high quality makes smaller copies of the picture each time it is drawn (a sharp picture, never drawn below 80% of
+ * its size, took half as long again to draw with it).
+ */
+function smoothingFor(pic: HTMLImageElement | HTMLCanvasElement, dw: number, dh: number): ImageSmoothingQuality {
+    const w = pic instanceof HTMLImageElement ? pic.naturalWidth : pic.width;
+    const h = pic instanceof HTMLImageElement ? pic.naturalHeight : pic.height;
+    return w > 0 && h > 0 && Math.max(dw / w, dh / h) < 0.5 ? 'high' : 'low';
+}
+
 // Draw a tile crop, covering its content when the occurrence is masked at the
 // active scaffold stage. The cover is composed OFFSCREEN at full opacity and
 // the result blitted once, because masking after a faded draw can never fully
@@ -4766,10 +5143,23 @@ function drawTileMaybeMasked(
     img: HTMLImageElement | null | undefined,
     dx: number, dy: number, dw: number, dh: number,
     level: number,
+    /** The same picture made larger (slice B2, sharper drawing), drawn in place of `img`; its mask colour is still `img`'s. */
+    sharp?: HTMLCanvasElement,
 ) {
     if (!img) return;
+    const pic: HTMLImageElement | HTMLCanvasElement = sharp ?? img;
+    const quality = smoothingFor(pic, dw, dh);
     if (!sym || !isMasked(sym.removalLevel, level)) {
-        ctx.drawImage(img, dx, dy, dw, dh);
+        if (sharp && Math.abs(sharp.width - dw) <= 1 && Math.abs(sharp.height - dh) <= 1) {
+            // Made at the size it is drawn: copied pixel for pixel, on whole pixels (half a pixel off at most), so
+            // nothing blurs it on the way.
+            ctx.drawImage(sharp, Math.round(dx + (dw - sharp.width) / 2), Math.round(dy + (dh - sharp.height) / 2));
+            return;
+        }
+        const kept = ctx.imageSmoothingQuality;
+        ctx.imageSmoothingQuality = quality;
+        ctx.drawImage(pic, dx, dy, dw, dh);
+        ctx.imageSmoothingQuality = kept;
         return;
     }
     const w = Math.max(1, Math.ceil(dw)), h = Math.max(1, Math.ceil(dh));
@@ -4777,11 +5167,12 @@ function drawTileMaybeMasked(
     if (_maskScratch.width < w) _maskScratch.width = w;
     if (_maskScratch.height < h) _maskScratch.height = h;
     const oc = _maskScratch.getContext('2d');
-    if (!oc) { ctx.drawImage(img, dx, dy, dw, dh); return; }
+    if (!oc) { ctx.drawImage(pic, dx, dy, dw, dh); return; }
     oc.clearRect(0, 0, w, h);
-    oc.drawImage(img, 0, 0, w, h);
+    oc.imageSmoothingQuality = quality;
+    oc.drawImage(pic, 0, 0, w, h);
     drawContentMask(oc, tileMaskColor(img, tileKeyOf(sym) ?? tileSourceKey(sym)), 0, 0, w, h,
-        scaffoldMaskModeAt(level, sym.globalIndex ?? 0), appState.scaffold.wordBand);
+        scaffoldMaskModeAt(level, sym.globalIndex ?? 0), appState.scaffold.wordBand, frameScale(ctx));
     ctx.drawImage(_maskScratch, 0, 0, w, h, dx, dy, dw, dh);
 }
 
@@ -7164,7 +7555,7 @@ function drawPreviewFrame(rawTime: number) {
 
         ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10 * k; ctx.shadowOffsetY = 5 * k;
         // Staged scaffold removal: cover the content, keep the footprint/fade.
-        drawTileMaybeMasked(ctx, sym, img, dx, dy, dw, dh, scaffoldLevel);
+        drawTilePicture(ctx, idx, img, dx, dy, dw, dh, scaffoldLevel);
 
         // Duration fill: a translucent wash rises up over the active tile as its
         // recorded window elapses — the video shows how long to hold it, not
@@ -7454,7 +7845,7 @@ function drawModeTile(
         ctx.restore();
     }
     ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10 * k; ctx.shadowOffsetY = 5 * k;
-    drawTileMaybeMasked(ctx, sym, img, dx, dy, dw, dh, scaffoldLevel);
+    drawTilePicture(ctx, idx, img, dx, dy, dw, dh, scaffoldLevel);
     if (cueSym) drawTileCues(ctx, cueSym, cueTime!, cx, dx, dy, dw, dh, opacity, k);
     ctx.restore();
 }
@@ -7661,6 +8052,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     const box = pageContentBox(pageIdx);
     const scale = w / box.w;                 // fit the sheet content to canvas width
     const sheetPxH = box.h * scale;          // full cropped sheet height in canvas px
+    const k = frameScale(ctx);
 
     // Target scroll places a tile's centre ~38% down the viewport.
     const anchor = h * 0.38;
@@ -7698,17 +8090,39 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     if (!preStart) {
         const tileTop = (sym.y - box.y) * scale;
         const tileBot = tileTop + sym.height * scale;
-        const margin = 14;
+        const margin = 14 * k;
         const lo = tileBot - h + margin;   // scroll at least this to show its bottom
         const hi = tileTop - margin;       // scroll at most this to show its top
         scroll = lo <= hi ? Math.max(lo, Math.min(hi, scroll)) : tileTop - margin;
     }
     scroll = Math.max(0, Math.min(maxScroll, scroll));
 
-    // Draw the visible window of the sheet.
+    // Draw the visible window of the sheet: while an export holds it (slice B2), from the page drawn again from the
+    // board's PDF at the size the frame shows it, as tall as the window can reach.
     const srcY = box.y + scroll / scale;
     const srcH = h / scale;
-    ctx.drawImage(page.image, box.x, srcY, box.w, srcH, 0, 0, w, h);
+    const region = { x: box.x, y: box.y, width: box.w, height: Math.min(page.height - box.y, Math.max(box.h, srcH)) };
+    const sharpSheet = sharpPageFor(page, region, scale);
+    if (!measuringSharp) {
+        const r = sharpSheet ? sharpSheet.width / region.width : 1;
+        sharpDrawLog?.push({
+            kind: 'sheet', frame: [w, h], tile: idx, from: sharpSheet ? 'pdf' : 'page', at: [0, 0], drawn: [w, h],
+            source: [box.w * r, srcH * r],
+        });
+    }
+    if (sharpSheet && Math.abs(sharpSheet.width - w) <= 1) {
+        // Made at the frame's width: the window is copied pixel for pixel, scrolled by whole pixels.
+        const r = sharpSheet.width / region.width;
+        ctx.drawImage(sharpSheet.image, 0, Math.round((srcY - region.y) * r), sharpSheet.width, h, 0, 0, sharpSheet.width, h);
+    } else if (sharpSheet) {
+        const r = sharpSheet.width / region.width;
+        const kept = ctx.imageSmoothingQuality;
+        ctx.imageSmoothingQuality = smoothingFor(sharpSheet.image, w, sharpSheet.height * (scale / r));
+        ctx.drawImage(sharpSheet.image, 0, (srcY - region.y) * r, region.width * r, srcH * r, 0, 0, w, h);
+        ctx.imageSmoothingQuality = kept;
+    } else {
+        ctx.drawImage(page.image, box.x, srcY, box.w, srcH, 0, 0, w, h);
+    }
 
     // Tiles whose picture is a custom image live on the tile, not on the page
     // bitmap — a video-imported project's page is a blank canvas and EVERY tile
@@ -7720,7 +8134,11 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         const ty = (s.y - box.y) * scale - scroll;
         const tw = s.width * scale, th = s.height * scale;
         if (ty + th < 0 || ty > h) return;
+        const kept = ctx.imageSmoothingQuality;
+        const fitted = fitInside({ x: tx, y: ty, width: tw, height: th }, pictureShape(s.customImage));
+        ctx.imageSmoothingQuality = smoothingFor(s.customImage, fitted.width, fitted.height);
         drawPictureFitted(ctx, s.customImage, tx, ty, tw, th, true);
+        ctx.imageSmoothingQuality = kept;
     });
 
     // Staged scaffold removal in sheet mode. A physical tile appears once on the
@@ -7747,7 +8165,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             const mh = s.height * scale;
             if (my + mh < 0 || my > h) return; // outside the visible window
             drawContentMask(ctx, tileMaskColor(tileImage(i), tileKeyOf(s) ?? tileSourceKey(s)), mx, my, mw, mh,
-                scaffoldMaskModeAt(sheetLevel, i), appState.scaffold.wordBand);
+                scaffoldMaskModeAt(sheetLevel, i), appState.scaffold.wordBand, k);
         });
     }
 
@@ -7761,13 +8179,13 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
         ctx.save();
         ctx.strokeStyle = '#ffd21e';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4 * k;
         ctx.shadowColor = 'rgba(255, 210, 30, ' + pulse.toFixed(2) + ')';
-        ctx.shadowBlur = 26 * pulse;
-        roundRect(ctx, hx - 4, hy - 4, hw + 8, hh + 8, 10);
+        ctx.shadowBlur = 26 * pulse * k;
+        roundRect(ctx, hx - 4 * k, hy - 4 * k, hw + 8 * k, hh + 8 * k, 10 * k);
         ctx.stroke();
         // A second pass thickens the glow without a hard edge.
-        ctx.shadowBlur = 44 * pulse;
+        ctx.shadowBlur = 44 * pulse * k;
         ctx.globalAlpha = 0.5;
         ctx.stroke();
         ctx.restore();
@@ -7776,12 +8194,12 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     // Musical direction caption for the active tile, if any.
     if (!preStart && sym.direction) {
         ctx.save();
-        ctx.font = 'italic 20px Georgia, serif';
+        ctx.font = `italic ${20 * k}px Georgia, serif`;
         ctx.fillStyle = '#333';
         ctx.textAlign = 'center';
         ctx.shadowColor = 'rgba(255,255,255,0.9)';
-        ctx.shadowBlur = 6;
-        ctx.fillText(sym.direction, w / 2, h - 22);
+        ctx.shadowBlur = 6 * k;
+        ctx.fillText(sym.direction, w / 2, h - 22 * k);
         ctx.restore();
     }
 }
@@ -7885,8 +8303,8 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         if (v > 0) {
             ctx.save();
             ctx.strokeStyle = 'rgba(120,120,140,0.55)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([8, 6]);
+            ctx.lineWidth = 2 * k;
+            ctx.setLineDash([8 * k, 6 * k]);
             ctx.beginPath();
             ctx.moveTo(0, bandH * v);
             ctx.lineTo(w, bandH * v);
@@ -7991,8 +8409,8 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         if (v > 0) {
             ctx.save();
             ctx.strokeStyle = 'rgba(120,120,140,0.55)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([8, 6]);
+            ctx.lineWidth = 2 * k;
+            ctx.setLineDash([8 * k, 6 * k]);
             ctx.beginPath();
             ctx.moveTo(0, bandH * v);
             ctx.lineTo(w, bandH * v);
@@ -8037,14 +8455,14 @@ function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w
         if (active) {
             ctx.globalAlpha = opacity;
             ctx.strokeStyle = tint;
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 3 * k;
             roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, 12 * k);
             ctx.stroke();
         }
         ctx.globalAlpha = opacity;
         const dx = x - dw / 2, dy = cy - dh / 2;
         // Staged scaffold removal (rounds/canons share the assignment per voice).
-        drawTileMaybeMasked(ctx, appState.symbols[idx], img, dx, dy, dw, dh, scaffoldLevel);
+        drawTilePicture(ctx, idx, img, dx, dy, dw, dh, scaffoldLevel);
         ctx.restore();
     };
 
@@ -8089,6 +8507,7 @@ function endRenderUI() {
     exportReduce = null;
     for (const k of exportTileKeys) tileRasters.unpin(k);
     exportTileKeys = [];
+    endExportPictures();
     dom.rendering.overlay.style.display = 'none';
     renderAbort = null;
 }
@@ -8249,6 +8668,9 @@ async function renderJobRealtime(opts: {
         audioCtx.close();
         throw new RecorderUnavailable([`the sound would not start: its AudioContext stayed ${stayed}`], NO_SOUND);
     }
+    // Every tile's picture at the size this video draws it (slice B2), made before the recording starts.
+    beginHiResRender();
+    await holdExportPictures(opts.dur);
     return new Promise((resolve, reject) => {
         const dest = audioCtx.createMediaStreamDestination();
 
@@ -8366,6 +8788,8 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
     // so the measurement draws exactly the frames the render will draw.
     beginHiResRender();
     scaffoldRenderLevelOverride = opts.stage;
+    // Every tile's picture at the size this video draws it (slice B2), made before anything is drawn or timed.
+    await holdExportPictures(opts.dur);
     let codec = await chooseFastCodec(size, bitrate, opts.dur);
     if (!codec) {
         scaffoldRenderLevelOverride = restoreLevel;
@@ -8653,6 +9077,8 @@ async function renderProgressiveVideo() {
         alert(NO_SOUND);
         return;
     }
+    // Every tile's picture at the size this video draws it (slice B2): each stage draws the tiles at the same sizes.
+    await holdExportPictures(perfDur);
     const canvasStream = dom.result.canvas.captureStream(30);
     const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
     // However the video ends, made, cancelled or never started, the capture ends with it (KD64).

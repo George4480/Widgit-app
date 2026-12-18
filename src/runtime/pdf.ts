@@ -48,7 +48,8 @@ export interface PdfPageLike {
     readonly rotate: number;
     /** The page area [x0, y0, x1, y1] in the file's own coordinates (y up). */
     readonly view: number[];
-    getViewport(options: { scale: number }): PdfViewportLike;
+    /** The page at a scale; `offsetX` and `offsetY` shift it on the canvas, in pixels (one part of it drawn on its own). */
+    getViewport(options: { scale: number; offsetX?: number; offsetY?: number }): PdfViewportLike;
     /** pdf.js draws on the context given when `canvas` is null (pdf.js 5 asks for one or the other). */
     render(options: { canvas: null; canvasContext: any; viewport: any }): { readonly promise: Promise<unknown> };
 }
@@ -135,6 +136,25 @@ export interface PdfRenderOptions<C extends CanvasLike> {
     createCanvas(width: number, height: number): C;
 }
 
+/** A part of a page, in pixels of the page drawn at some scale (what renderPage at that scale would draw there). */
+export interface PdfArea {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface PdfAreaOptions<C extends CanvasLike> {
+    /** Pixels per PDF point. */
+    scale: number;
+    /** The part of the page to draw, in pixels of the page drawn at `scale`. */
+    area: PdfArea;
+    /** Which part of the page the area is in. Default 'view'. */
+    box?: PdfBox;
+    /** Make a canvas for the area: it is given the area's size in whole pixels. */
+    createCanvas(width: number, height: number): C;
+}
+
 export interface RenderedPdfPage<C extends CanvasLike> {
     /** The canvas the page was drawn on. The caller owns it. */
     canvas: C;
@@ -197,6 +217,29 @@ export class PdfReader {
             throw new Error(`PDF page ${pageNumber} has no size (${viewport.width} x ${viewport.height} pixels).`);
         }
         const canvas = options.createCanvas(viewport.width, viewport.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('The browser could not make a canvas to draw this PDF page on.');
+        await page.render({ canvas: null, canvasContext: context, viewport }).promise;
+        return { canvas, viewport: { width: viewport.width, height: viewport.height } };
+    }
+
+    /**
+     * Draw one part of a page on a canvas of its own: the pixels renderPage at the same scale would draw there, without
+     * drawing the rest. A tile is drawn this way at the size a video shows it (slice B2), however large that is.
+     */
+    async renderArea<C extends CanvasLike>(pageNumber: number, options: PdfAreaOptions<C>): Promise<RenderedPdfPage<C>> {
+        const box = options.box ?? 'view';
+        const doc = this.open(pageNumber, box);
+        if (!(options.scale > 0) || !Number.isFinite(options.scale)) {
+            throw new RangeError(`PDF render scale ${options.scale} is not a positive number.`);
+        }
+        const { x, y, width, height } = options.area;
+        if (![x, y, width, height].every(Number.isFinite) || !(width >= 1) || !(height >= 1)) {
+            throw new RangeError(`A part of a page must be a box at least a pixel across, not ${JSON.stringify(options.area)}.`);
+        }
+        const page = await doc.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: options.scale, offsetX: -x, offsetY: -y });
+        const canvas = options.createCanvas(Math.round(width), Math.round(height));
         const context = canvas.getContext('2d');
         if (!context) throw new Error('The browser could not make a canvas to draw this PDF page on.');
         await page.render({ canvas: null, canvasContext: context, viewport }).promise;

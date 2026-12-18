@@ -35,6 +35,41 @@ function appVersions(): Plugin {
     };
 }
 
+/**
+ * pdf.js 6.5 keeps the even-odd fill rule a path was to be filled with when that path is not drawn because it is wholly
+ * off the canvas, and fills the next path with it instead: a shape drawn with the usual rule after it can come out with
+ * a hole in it. Most of a page is off the canvas when one tile of it is drawn at the size a video shows it (slice B2,
+ * sharper drawing; PdfReader.renderArea), and a page area that hides part of a page leaves that part off the canvas too.
+ * This makes pdf.js forget the rule once the fill it was for is done, drawn or not, on the same line, so the file's
+ * lines do not move. The build stops if pdf.js no longer has the code this changes: the fix must then be looked at again
+ * (test/e2e/pdf-reader.spec.ts, "PDF tile parts", shows whether it is still needed).
+ */
+const PDFJS_FILL = [
+    '    if (this.contentVisible && intersect !== null) {',
+    '      if (this.pendingEOFill) {',
+    '        ctx.fill(path, "evenodd");',
+    '        this.pendingEOFill = false;',
+    '      } else {',
+    '        ctx.fill(path);',
+    '      }',
+    '    }',
+    '    if (needRestore) {',
+].join('\n');
+const PDFJS_FILL_FIXED = PDFJS_FILL.replace(/\n {4}\}\n {4}if \(needRestore\) \{$/, '\n    } this.pendingEOFill = false;\n    if (needRestore) {');
+function pdfjsEvenOddFix(): Plugin {
+    return {
+        name: 'see-song-pdfjs-even-odd-fix',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!/[\\/]pdfjs-dist[\\/](legacy[\\/])?build[\\/]pdf\.mjs$/.test(id.split('?')[0])) return null;
+            if (code.split(PDFJS_FILL).length !== 2) {
+                this.error('pdf.js no longer has the fill code vite.config.ts fixes (pdfjsEvenOddFix): look at the fix again.');
+            }
+            return { code: code.replace(PDFJS_FILL, PDFJS_FILL_FIXED), map: null };
+        },
+    };
+}
+
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 export default defineConfig(({ mode }) => ({
@@ -43,7 +78,9 @@ export default defineConfig(({ mode }) => ({
     // index.html and answer an unknown address with 404, where the default ('spa') would
     // answer it with the first page.
     appType: 'mpa',
-    plugins: [appVersions()],
+    plugins: [pdfjsEvenOddFix(), appVersions()],
+    // pdf.js is served as it is, not bundled ahead by the dev server, so the fix above reaches it there too.
+    optimizeDeps: { exclude: ['pdfjs-dist'] },
     server: {
         port: 3000,
         host: '0.0.0.0',

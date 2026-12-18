@@ -44,6 +44,21 @@ export interface TestInternals {
         /** Pictures the undo history holds (KD62: by reference, once each). */
         undoPictures(): number;
     };
+    /**
+     * Sharp tile pictures (slice B2, sharper drawing): made at the step above the size a frame draws each tile, while
+     * held. An export holds them from before its first frame to its end; a hook drawing a frame at an export size does
+     * the same for its frames, so a frame here is drawn as the export draws it.
+     */
+    sharpPictures: {
+        /** Draw with nothing painted (on the result canvas as it is sized now), to learn the step each tile needs. */
+        measure(draw: () => void): unknown;
+        /** Make what `measure` found and hold it; resolves with a function that lets go. */
+        hold(needs: unknown): Promise<() => void>;
+        /** The cache's counts, the keys held, how many the last plan downsized and how many board PDFs are open. */
+        stats(): CacheStats & { held: string[]; downsized: number; pdfsOpen: number };
+        /** Start (true) or stop (false) noting each tile drawn (and each page Follow the sheet draws); stopping returns the notes. */
+        log(on: boolean): PictureDraw[];
+    };
     undoStack: string[];
     redoStack: string[];
     resultCanvas(): HTMLCanvasElement;
@@ -73,6 +88,23 @@ export interface TestInternals {
         /** Frames the video picker still holds: captured, and cropped (KD07: none once a project is made from them). */
         videoFramesHeld: number;
     };
+}
+
+/**
+ * A tile drawn (kind 'tile') or a page drawn by Follow the sheet ('sheet'): from a sharp picture ('pdf': drawn again from
+ * the board's PDF; 'picture': from the tile's own picture's original), cut from its page ('page'), or its own picture at
+ * its box's size ('own'); where (frame pixels), at what size, and the size of the picture drawn from (for a page, the
+ * part of it the frame shows).
+ */
+export interface PictureDraw {
+    kind: 'tile' | 'sheet';
+    /** The frame's size. */
+    frame: [number, number];
+    tile: number;
+    from: 'pdf' | 'picture' | 'page' | 'own';
+    at: [number, number];
+    drawn: [number, number];
+    source: [number, number];
 }
 
 export type ExportKind = 'single' | 'stage' | 'progressive';
@@ -119,6 +151,19 @@ export function installTestHooks(I: TestInternals) {
             style.exportRes = previousRes;
             I.endHiResRender();
         }
+    }
+
+    /**
+     * Hold the sharp pictures the frames `draw` draws at this height need (slice B2), as an export does before its
+     * first frame. Resolves with a function that lets them go.
+     */
+    async function holdSharp(height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): Promise<() => void> {
+        // Measured on the canvas the app measures on (it stands in for the result canvas meanwhile), never the result canvas.
+        const needs = atHeight(height, () => I.sharpPictures.measure(() => {
+            const c = I.resultCanvas();
+            draw(c.getContext('2d')!, c.width, c.height);
+        }));
+        return I.sharpPictures.hold(needs);
     }
 
     function withOverride<T>(level: number | null, fn: () => T): T {
@@ -182,10 +227,15 @@ export function installTestHooks(I: TestInternals) {
         /** The preview frame at time t (before the latency offset), drawn at an export height. */
         async frameAtSize(t: number, height: number): Promise<string> {
             await imagesReady();
-            return atHeight(height, () => {
-                I.drawPreviewFrame(t);
-                return png();
-            });
+            const release = await holdSharp(height, () => I.drawPreviewFrame(t));
+            try {
+                return atHeight(height, () => {
+                    I.drawPreviewFrame(t);
+                    return png();
+                });
+            } finally {
+                release();
+            }
         },
 
         /**
@@ -195,27 +245,32 @@ export function installTestHooks(I: TestInternals) {
          */
         async exportFrameAt(kind: ExportKind, t: number, height: number, opts: { stage?: number } = {}): Promise<string> {
             await imagesReady();
+            let draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
             if (kind === 'single' || (kind === 'progressive' && !S.scaffold.enabled)) {
-                return atHeight(height, () => withOverride(null, () => { I.drawPreviewFrame(t); return png(); }));
-            }
-            if (kind === 'stage') {
+                draw = () => withOverride(null, () => I.drawPreviewFrame(t));
+            } else if (kind === 'stage') {
                 if (opts.stage === undefined) throw new Error('exportFrameAt("stage") needs opts.stage');
-                return atHeight(height, () => withOverride(opts.stage!, () => { I.drawPreviewFrame(t); return png(); }));
+                draw = () => withOverride(opts.stage!, () => I.drawPreviewFrame(t));
+            } else {
+                const perfSec = await progressivePerformanceSec();
+                const levels = S.scaffold.levelCount + 1;
+                const sectionSec = PROGRESSIVE_TITLE_SEC + perfSec;
+                const section = Math.min(levels - 1, Math.floor(t / sectionSec));
+                const local = t - section * sectionSec;
+                draw = (ctx, w, h) => {
+                    if (local < PROGRESSIVE_TITLE_SEC) {
+                        withOverride(null, () => I.drawScaffoldTitleCard(ctx, w, h, section, local / PROGRESSIVE_TITLE_SEC));
+                    } else {
+                        withOverride(section, () => I.drawPreviewFrame(local - PROGRESSIVE_TITLE_SEC));
+                    }
+                };
             }
-            const perfSec = await progressivePerformanceSec();
-            const levels = S.scaffold.levelCount + 1;
-            const sectionSec = PROGRESSIVE_TITLE_SEC + perfSec;
-            const section = Math.min(levels - 1, Math.floor(t / sectionSec));
-            const local = t - section * sectionSec;
-            return atHeight(height, (ctx, w, h) => {
-                if (local < PROGRESSIVE_TITLE_SEC) {
-                    return withOverride(null, () => {
-                        I.drawScaffoldTitleCard(ctx, w, h, section, local / PROGRESSIVE_TITLE_SEC);
-                        return png();
-                    });
-                }
-                return withOverride(section, () => { I.drawPreviewFrame(local - PROGRESSIVE_TITLE_SEC); return png(); });
-            });
+            const release = await holdSharp(height, draw);
+            try {
+                return atHeight(height, (ctx, w, h) => { draw(ctx, w, h); return png(); });
+            } finally {
+                release();
+            }
         },
 
         /**
@@ -244,12 +299,18 @@ export function installTestHooks(I: TestInternals) {
          */
         async benchDraw(height: number, times: number[]): Promise<number[]> {
             await imagesReady();
-            return atHeight(height, (ctx) => times.map((t) => {
-                const t0 = performance.now();
-                I.drawPreviewFrame(t);
-                ctx.getImageData(0, 0, 1, 1);
-                return performance.now() - t0;
-            }));
+            // As an export draws: from the sharp pictures it holds (slice B2).
+            const release = await holdSharp(height, () => { for (const t of times) I.drawPreviewFrame(t); });
+            try {
+                return atHeight(height, (ctx) => times.map((t) => {
+                    const t0 = performance.now();
+                    I.drawPreviewFrame(t);
+                    ctx.getImageData(0, 0, 1, 1);
+                    return performance.now() - t0;
+                }));
+            } finally {
+                release();
+            }
         },
 
         /**
@@ -261,6 +322,9 @@ export function installTestHooks(I: TestInternals) {
          */
         async benchFastExport(seconds: number, height: number, opts: { keepFile?: boolean } = {}): Promise<{ frames: number; ms: number; bytes: number; file?: string }> {
             await imagesReady();
+            // As an export draws: from the sharp pictures it holds (slice B2), made before the clock starts.
+            const frames = Math.ceil(seconds * 30);
+            const release = await holdSharp(height, () => { for (let f = 0; f < frames; f++) I.drawPreviewFrame(f / 30); });
             const style = S.styleConfig;
             const previousRes = style.exportRes;
             style.exportRes = String(height);
@@ -287,6 +351,7 @@ export function installTestHooks(I: TestInternals) {
             } finally {
                 style.exportRes = previousRes;
                 I.endHiResRender();
+                release();
             }
         },
 
@@ -482,6 +547,17 @@ export function installTestHooks(I: TestInternals) {
             stats: I.tilePictures.stats(),
             undoPictures: I.tilePictures.undoPictures(),
         }),
+        /**
+         * The sharp tile pictures (slice B2): the cache's counts, the keys held now, how many pictures the last plan made
+         * smaller than drawn (to keep within the budget), and how many board PDFs are open to draw them from.
+         */
+        getSharpPictures: () => I.sharpPictures.stats(),
+        /**
+         * Note every tile drawn from now on (true), or stop and return the notes (false): which step, what it was drawn
+         * from ('pdf' or 'picture': a sharp picture; 'page': cut from its page; 'own': its own picture at its box's
+         * size), the size drawn and the size of the picture drawn from.
+         */
+        logTileDraws: (on: boolean) => I.sharpPictures.log(on),
         getPreview: () => ({
             playing: S.preview.isPlaying,
             time: I.previewTime(),

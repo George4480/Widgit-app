@@ -56,3 +56,58 @@ test.describe('PDF page reader @harness', () => {
         });
     }
 });
+
+// Slice B2, sharper drawing: a tile is drawn again from the board's PDF at the size a video shows it, one tile of the
+// page at a time (PdfReader.renderArea). Each must be exactly that part of the whole page at the same scale: the same
+// pixels, at the app's scale and at 2.5 times it, on every board and on the turned and shifted page areas. A tile's part
+// is its box grown into the gap around it, so nothing drawn crosses the part's edge (where a shape is cut, pdf.js draws
+// its soft edge a little differently, as the whole-sheet check found). Where a line of text sits exactly between two
+// pixels, pdf.js can put it on either: on the shifted page areas a tile's word comes out a pixel higher, the same word.
+// pdf.js 6.5 also filled the shape after a wholly hidden even-odd one with the even-odd rule: the alternative board's
+// plus sign came out with a hole in it, until the build fixed pdf.js (vite.config.ts, pdfjsEvenOddFix).
+test.describe('PDF tile parts @harness', () => {
+    type Box = { x: number; y: number; w: number; h: number };
+    type Part = { page: number; step: number; area: { x: number; y: number; width: number; height: number }; size: number[]; differing: number; largest: number; unexplained: number; nonWhite: number };
+    /** Points into the gap between tiles (14 pt on the boards, 12 on the page areas). */
+    const PAD = 5;
+    const grow = (t: Box): Box => ({ x: t.x - PAD, y: t.y - PAD, w: t.w + 2 * PAD, h: t.h + 2 * PAD });
+    /** A tile of a page-area fixture, from the board's own frame (top left of the MediaBox, y down, unturned) to the page as shown. */
+    function shownBox(t: Box, area: number[], rotate: number): Box {
+        const aw = area[2] - area[0], ah = area[3] - area[1];
+        const x = t.x - area[0], y = t.y - area[1];
+        switch (rotate) {
+            case 90: return { x: ah - (y + t.h), y: x, w: t.h, h: t.w };
+            case 180: return { x: aw - (x + t.w), y: ah - (y + t.h), w: t.w, h: t.h };
+            case 270: return { x: y, y: aw - (x + t.w), w: t.h, h: t.w };
+            default: return { x, y, w: t.w, h: t.h };
+        }
+    }
+    const cases: { file: string; pages: Box[][] }[] = [
+        ...Object.entries(manifest().boards).filter(([, b]) => b.kind === 'pdf').map(([name, b]) => ({
+            file: boardFiles(name)[0],
+            pages: (b.pages as { tiles: Box[] }[]).map((p) => p.tiles.map(grow)),
+        })),
+        ...Object.entries(manifest().pageAreas).map(([name, a]) => ({
+            file: pageAreaFile(name),
+            pages: (a.pages as { area: number[]; rotate: number; tiles: (Box & { shown: string })[] }[])
+                .map((p) => p.tiles.filter((t) => t.shown === 'all').map((t) => grow(shownBox(t, p.area, p.rotate)))),
+        })),
+    ];
+    for (const c of cases) {
+        test(`${path.basename(c.file)}: each tile drawn on its own is that part of the whole page`, async ({ page }) => {
+            await openHarness(page);
+            const parts: Part[] = await page.evaluate((f) => (window as any).__harness.tilePartsVsPage(f),
+                [{ name: path.basename(c.file), b64: b64(c.file), pages: c.pages }]);
+            expect(parts.length).toBe(c.pages.flat().length * 2);
+            for (const p of parts) {
+                const label = `page ${p.page} at step ${p.step}, ${JSON.stringify(p.area)}`;
+                expect(p.size, `${label}: size`).toEqual([p.area.width, p.area.height]);
+                // The same pixels, but for a line of text pdf.js may put a pixel higher or lower (see differences() in
+                // the harness): never a shape missing, added or filled otherwise, and never much of the part.
+                expect(p.unexplained, `${label}: pixels that differ from the whole page, and not by a pixel's shift`).toBe(0);
+                expect(p.differing / (p.area.width * p.area.height), `${label}: share of pixels that differ`).toBeLessThan(0.005);
+                expect(p.nonWhite, `${label}: pixels drawn`).toBeGreaterThan(500);
+            }
+        });
+    }
+});
