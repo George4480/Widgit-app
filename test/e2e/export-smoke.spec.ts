@@ -157,6 +157,14 @@ test.describe('export smoke test (S.1)', () => {
                 const pictures: Float32Array[] = [];
                 for (const t of times) {
                     await new Promise<void>((resolve) => { video.onseeked = () => resolve(); video.currentTime = t; });
+                    // 'seeked' can come before the picture at t is shown: on CI a file was once judged frozen, its last
+                    // picture drawn as its first, and the same file judged fine before and after (18 December 2026). So
+                    // wait for the picture itself, or a second if it was shown before the wait began.
+                    await new Promise<void>((resolve) => {
+                        const v = video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
+                        v.requestVideoFrameCallback?.(() => resolve());
+                        setTimeout(resolve, 1000);
+                    });
                     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                     const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                     const luma = new Float32Array(d.length / 4);
