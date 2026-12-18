@@ -402,6 +402,11 @@
             max-width: 100%;
             height: auto;
         }
+        /* The Define board follows the zoom at every width: fitted to the space at 1 (resizeCanvas), larger above it,
+           and its container scrolls (KD11). */
+        #define-canvas {
+            max-width: none;
+        }
 
         /* Sync View */
         .sync-area {

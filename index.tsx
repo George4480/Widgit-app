@@ -22,6 +22,7 @@ import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-sha
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
 import type { MakeDoor } from "./src/workspace/make-board";
 import { installOverlayLock } from "./src/ui/overlay-lock";
+import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
     levelMaskMode, resolveMaskMode, clampWordBand,
@@ -6118,7 +6119,7 @@ function renderCanonVoiceButtons() {
         const on = canonPickVoice === v;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', String(on));
-        if (on) b.style.background = VOICE_COLORS[v % VOICE_COLORS.length];
+        if (on) { b.style.background = voiceUi(v).bg; b.style.color = voiceUi(v).fg; }
         b.addEventListener('click', () => {
             canonPickVoice = v;
             canonPhrasePicking = false;   // don't let a pending end-tap land on the new voice
@@ -6282,7 +6283,8 @@ function refreshTriggerBadges() {
                     const b = document.createElement('span');
                     b.className = 'trigger-badge';
                     b.textContent = 'V' + (v + 1);
-                    b.style.background = VOICE_COLORS[v % VOICE_COLORS.length];
+                    b.style.background = voiceUi(v).bg;
+                    b.style.color = voiceUi(v).fg;
                     el.appendChild(b);
                 }
             }
@@ -6312,7 +6314,7 @@ function refreshTriggerBadges() {
     // phrase would be unreadable, and you can only edit one at a time anyway.
     const phraseStrip = dom.result.canonPhraseStrip as HTMLElement | null;
     if (phraseStrip) {
-        const tint = VOICE_COLORS[canonPickVoice % VOICE_COLORS.length];
+        const tint = voiceUi(canonPickVoice);
         const s = canonPhraseStart(canonPickVoice);
         const e = canonPhraseEnd(canonPickVoice);
         const openEnded = (appState.styleConfig.canonEnds?.[canonPickVoice - 1] ?? -1) < 0;
@@ -6326,7 +6328,8 @@ function refreshTriggerBadges() {
                 const b = document.createElement('span');
                 b.className = 'trigger-badge';
                 b.textContent = isStart ? `V${canonPickVoice + 1} sings` : 'to here';
-                b.style.background = tint;
+                b.style.background = tint.bg;
+                b.style.color = tint.fg;
                 el.appendChild(b);
             } else {
                 if (i > s && i <= e) el.classList.add('loop-in');
@@ -6342,7 +6345,8 @@ function refreshTriggerBadges() {
                     o.className = 'trigger-badge trigger-badge-ghost';
                     o.textContent = 'V' + (v + 1);
                     o.title = `Voice ${v + 1} starts singing here`;
-                    o.style.background = VOICE_COLORS[v % VOICE_COLORS.length];
+                    o.style.background = voiceUi(v).bg;
+                    o.style.color = voiceUi(v).fg;
                     el.appendChild(o);
                 }
             }
@@ -7536,7 +7540,6 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 }
 
 // Colours used to distinguish the voices/groups of a round or canon.
-const VOICE_COLORS = ['#4f46e5', '#ea4335', '#16a34a', '#d97706'];
 const VOICE_NAMES = ['Group 1', 'Group 2', 'Group 3', 'Group 4'];
 
 // Render the round: each voice is the same sequence shifted later by roundGap,

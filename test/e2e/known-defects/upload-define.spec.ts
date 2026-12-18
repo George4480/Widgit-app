@@ -297,15 +297,8 @@ test.describe('re-detection and the selection', () => {
     });
 });
 
-test.fail('zooming in enlarges the board on screen at a 1280 px viewport', {
-    tag: ['@known-defect', '@KD11', '@C05'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Zoom raises the Define canvas\'s resolution, but the CSS rule canvas { max-width: 100%; height: auto } '
-            + '(index.html 389-402) holds it to the container\'s width (only the 600 px narrow-screen rule, 758-760, lifts '
-            + 'that), so the board does not get bigger on screen, though the comment on defineScale (index.tsx 3006-3007) '
-            + 'says zoom enlarges and the container scrolls. Found in Release 0.',
-    },
+test('zooming in enlarges the board on screen at a 1280 px viewport', {
+    tag: ['@KD11', '@C05'],
 }, async ({ page }) => {
     await startKaraoke(page);
     const canvas = page.locator('#define-canvas');
