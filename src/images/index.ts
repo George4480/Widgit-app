@@ -1,4 +1,4 @@
 export { DerivativeCache, type CacheStats, type Derivative } from './cache';
 export { derivativeKey, PictureNames, sourceOfKey, type KeyBox } from './keys';
 export { PictureRegistry, refsIn } from './pictures';
-export { bytesAtStep, capStep, MAX_PICTURE_SIDE, PICTURE_STEPS, planWithin, sizeAtStep, stepBelow, stepFor, type PictureNeed } from './steps';
+export { bytesAtScale, capScale, MAX_PAGE_SIDE, MAX_PICTURE_SIDE, PICTURE_STEPS, planWithin, sizeAtScale, stepBelow, type PictureNeed } from './steps';

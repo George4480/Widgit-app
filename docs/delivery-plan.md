@@ -87,6 +87,7 @@ What is wanted, in order:
 
     The smoke test now takes each way on purpose. CI cannot record in either browser: Firefox's sound never starts there, and Playwright's WebKit has no recorder. So Firefox's recorded video, the way its users take on a slow machine and always for the progressive video, stays unverified until a Firefox computer with sound is tried. The progressive video has no frame-by-frame way yet.
   - Security: pdf.js 3.11 → 6.5.438 (the legacy build, for older tablets), proposed with jsPDF (#75). On the way, npm's audit showed a second flaw that lets a crafted PDF run script, in pdf.js 5.6.83 up to 6.2.108, so 5.x was skipped. The lint now holds pdf.js at 6.2.108 or later, in place of the rule that held every PDF opened with eval switched off (an option pdf.js 6 no longer has). Boards render as before (golden frames byte-identical).
+  - B2, second part: sharper drawing (#85; B2.2, B2.3, B2.8 and B2.9 tested). While a video is made, each tile is drawn from a picture made at the size the video shows it: a PDF board's tile drawn again from the PDF (5.9 times the edge detail of before at 1080p), Follow the sheet's page likewise, a tile's own picture made smaller from its original as the browser's image decoder scales it, then copied to the frame pixel for pixel. Built differently from the plan in one way, and recorded here: the plan's size steps became exact sizes, because a picture made at the next step up and scaled down again came out visibly soft; steps remain only for making pictures smaller when they would hold more than the budget (256 MB). The thin lines that did not grow with the frame now do. pdf.js 6.5 needed a one-line fix in the build (an even-odd fill rule kept from a shape it did not draw). The preview is unchanged, byte for byte.
   - B2, first part (checked against what is built: none of B2 existed; "Keep picture shape", which the owner kept, already had the fit arithmetic, `fitInside`, and B2 uses it):
     - commit 0, the feasibility check for whole PDF pages (`docs/verification/whole-page-feasibility.md`): pdf.js draws the whole sheet, and nothing in the page area moves, but it does not say how big the sheet is. How the app should find it was put to the owner (recommended: look for artwork just beyond the page area);
     - KD52: a tile's own picture keeps its shape at all seven places it is drawn (B2.1), on a white card where it is drawn over the board.
@@ -131,7 +132,7 @@ What is wanted, in order:
 - **Now, in this order, each its own PR from `main`:**
   1. Buttons (after the owner's sign-off).
   2. The Notation editor (its first step, jsPDF 4.2.1, is #75).
-  3. B2's second part: sharper drawing (B2.2, B2.3, B2.8, B2.9), then whole PDF pages (KD55) once the owner has chosen how the sheet is found; then B3. In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
+  3. Whole PDF pages (KD55), B2's last part, once the owner has chosen how the sheet is found; then B3. In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
   4. A+ (waits for the owner's reopening check).
   5. Boards keep their tune.
   6. The Pitch sets.
@@ -525,7 +526,7 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | KD38 to 42, KD18 to 22, KD50, KD51 | data loss, accessibility | already scheduled: B3 |
 | KD44 to 48 | accessibility | KD44 to 46 fixed pending release (Reduce animation); KD47 and 48 retired with the Contrast and theme buttons |
 | KD14, KD36, KD33 to 35, KD52, KD53, KD55 | corruption, quality | already scheduled: A, B1, B2 |
-| KD03, 04, 05, 09 (video import and reconstruct accuracy) | data loss on a secondary path | leave; the package (A+) is the lossless route; revisit if video import is used in classrooms |
+| KD03, 04, 05, 09 (video import and reconstruct accuracy) | data loss on a secondary path | leave; the package (A+) is the lossless route; revisit if video import is used in classrooms. KD03 and KD04 no longer show with micro's video since B2's sharper drawing (the capture itself is unchanged) |
 | KD06, KD08, KD17 | cosmetic or a control without effect; no data, export or accessibility consequence | leave recorded |
 | KD12, KD43 | fixed pending release | none |
 

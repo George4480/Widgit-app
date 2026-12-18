@@ -149,6 +149,17 @@ test.describe('golden frames', () => {
         }
     });
 
+    test('multipage-repeats: a hidden tile\'s mask at 1280×720, conveyor and sheet', { tag: '@golden' }, async ({ page }, testInfo) => {
+        // The mask's margin and corners grow with the frame, as every other size in it does (slice B2): at 720 they
+        // are twice what the 640×360 stage goldens show.
+        const spec = await buildProject(page, 'multipage-repeats');
+        const tl = await timeline(page);
+        const [stage, steps] = Object.entries(spec.stages!.assign!).sort()[0];
+        const level = Number(stage.replace(/\D/g, '')) || 1;
+        await shoot(page, testInfo, 'multipage-repeats', `stage${level}-720`, 720, ['conveyor', 'sheet'], [at(`step${steps[0]}`, midStep(tl, steps[0] - 1))],
+            (t) => hook(page, 'exportFrameAt', 'stage', t, 720, { stage: level }));
+    });
+
     for (const project of ['round', 'canon']) {
         test(`${project}: conveyor, 640×360 and 1280×720`, { tag: '@golden' }, async ({ page }, testInfo) => {
             // The other modes don't draw rounds or canons.

@@ -212,8 +212,8 @@ expected-fail test, and a fixed one only normal tests.
 |---|---|---|---|---|
 | KD01 | open | C01 | Save stays disabled after a project is created, until the first undo snapshot; in board mode no action takes one, so a new board can't be saved. | `known-defects/upload-define.spec.ts`, `migration.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
 | KD02 | open | C02 | After the audio cards are swapped, the file lists still name the old files, so the × beside a name removes the other file. | `known-defects/upload-define.spec.ts` |
-| KD03 | open | C03 | The video capture misses tile changes: micro's video keeps no frame for its first and last steps. | `known-defects/upload-define.spec.ts` |
-| KD04 | open | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. | `known-defects/upload-define.spec.ts` |
+| KD03 | fixed (pending release) for the app's own videos, by slice B2's drawing; the capture is unchanged | C03 | The video capture misses tile changes: micro's video kept no frame for its first and last steps. Since slice B2 a 720p video draws Follow the sheet's page at the frame's size and its highlight as thick as the preview does, and micro's video keeps a frame for every step. The capture's sampling (sampleSceneFrames) did not change: a video whose highlight is as faint as before could still lose steps. | `known-defects/upload-define.spec.ts` |
+| KD04 | fixed (pending release) for the app's own videos, by slice B2's drawing; the matching is unchanged | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. Since slice B2 micro's video is drawn sharper, its tile is detected at its own size on every frame, and every crop shows it. The matching (matchFrameBox) did not change. | `known-defects/upload-define.spec.ts` |
 | KD05 | open | C03 | Apply and Use whole frames tick again every frame the teacher unticked. | `known-defects/upload-define.spec.ts` |
 | KD06 | open | C03 | After Create from a video, the Define view's sensitivity slider shows its old value, not the detection setting in use. | `known-defects/upload-define.spec.ts` |
 | KD07 | fixed (pending release) | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
@@ -280,7 +280,7 @@ expected-fail test, and a fixed one only normal tests.
 ## Golden frames
 
 `test/e2e/golden.spec.ts` compares the pictures the preview and the exports draw
-with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (267 files, about 8 MB). Every frame is drawn
+with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (269 files, about 8 MB). Every frame is drawn
 through the test hook at a video-frame time (*i* / 30 s), after every picture has
 decoded and `document.fonts.ready` has resolved, at device pixel ratio 1. None is
 a screenshot of playback.
@@ -293,6 +293,7 @@ a screenshot of playback.
 | key moments, beat pulse on | `basic` | conveyor (its pop and hop dot) | 640×360 |
 | key moments, beat pulse on, reduced motion emulated (Reduce animation following the device: no pop or hop, no slide, and the intro a cut) | `basic` | conveyor, phrase line | 640×360 |
 | each stage, at the first step each stage hides and at the end | `multipage-repeats` | conveyor, sheet | 640×360 |
+| stage 1, mid-way through the first step it hides (its mask at twice the preview's margins) | `multipage-repeats` | conveyor, sheet | 1280×720 |
 | key moments and quarter points | `round`, `canon` | conveyor (the other modes don't draw them) | 640×360, 1280×720 |
 
 Key moments: half a second before the first tile (mid-way through the intro
@@ -427,6 +428,43 @@ strip's thumbnail, a frame of each of the six modes at 1280 x 720, and, in board
 board PDF (its one picture read back with pdf.js). Each must keep the picture's width:height within 1%, or 1 px of
 rounding on each side where that allows more. One `drawPictureFitted` serves all seven places; putting the stretched
 drawing back at any one of them fails the test.
+
+## Sharper pictures in videos (slice B2)
+
+While a video is made, each tile is drawn from a picture made at the size the video shows it (index.tsx, "Sharp tile
+pictures"; `src/images/steps.ts`): a PDF board's tile drawn again from the PDF (`PdfReader.renderArea`), a tile's own
+picture made smaller from its original with the browser's image resize, Follow the sheet's page drawn again at the
+frame's width. The export first draws its frames with nothing painted to learn each tile's largest size, then holds those
+pictures until it ends. The hooks that draw a frame at an export size (`frameAtSize`, `exportFrameAt`, `benchDraw`,
+`benchFastExport`) do the same for their frames, so a frame they draw is what the export draws. `logTileDraws` notes each
+tile and page drawn (what from, where, at what size, and the size of the picture drawn from); `getSharpPictures` gives
+the cache's counts, what is held, how many pictures the last plan made smaller to keep within the budget, and how many
+board PDFs are open.
+
+- `test/e2e/pictures-sharp.spec.ts` (`@pictures-sharp`): B2.2, the tile being sung in `basic` at 1920×1080 (conveyor,
+  mid-way through tile 3) against the same frame before this slice (`test/fixtures/reference/`, `main`'s golden then):
+  the variance of the Laplacian inside the tile at least 1.5 times, and the same picture where it was (8 × 8 averages
+  within 3 levels); B2.3, every tile and page of `basic` and `long` in all six modes, and of `round` and `canon`, at
+  1920×1080, drawn from its PDF from a picture at least 95% of the size it is drawn, with nothing made smaller to keep
+  within the budget; a real 1080p export of `micro` (the frame-by-frame path) draws every frame's tiles that way, and
+  holds nothing once the video is made; a new project closes the board's PDF; a board of pictures, and a tile's own
+  picture no larger than its tile, are drawn from their own pictures, as before.
+- `test/e2e/pictures-sharp-own.spec.ts` (`@pictures-sharp`): B2.8 and B2.9. Six pictures made in the page (wide, tall,
+  fine lines a 720p frame can show, transparent, a JPEG turned by its EXIF orientation, a 6000 × 4000 photo) on six tiles,
+  in Spotlight at 1280×720 and 1920×1080, compared with the file scaled by the browser's image decoder at high quality
+  where the picture is opaque: the mean difference (at most 3.5) and SSIM (at least 0.97) at half size, and the sharpness
+  (the drawn picture's Laplacian variance over the reference's, 0.8 to 1.25). Both are taken on whole pixels, the best of
+  the nine places a pixel apart and of the whole sizes either side of the size drawn (the app puts its picture on whole
+  pixels twice). The contact sheet (drawn, then the reference) is kept as `contact-sheet.png` with the test's results.
+  The app makes these pictures with the same resize as the reference, from the decoded picture, so all twelve agree to
+  the pixel; made smaller twice, or by canvas drawing, they did not (sharpness from 0.74 to 1.48). Then each tile still
+  holds the very file it was given (SHA-256 of the bytes behind its picture) and nothing is held.
+- `test/e2e/pdf-reader.spec.ts` ("PDF tile parts", `@harness`): every tile of every board and page-area fixture, drawn
+  on its own at the app's scale and at 2.5 times it, is that part of the whole page drawn at that scale: the same pixels,
+  but for a line of text pdf.js may put a pixel higher where it sits between two pixels. Without the build's pdf.js fix
+  (`vite.config.ts`, `pdfjsEvenOddFix`), four boards fail: a plus sign drawn after a hidden even-odd shape gets a hole.
+- `test/e2e/harness.spec.ts`: a mask's margin grows with the frame (14 px on the preview, 42 at 1080p, on a large tile).
+- `test/unit/picture-steps.test.ts` and `test/unit/pdf-reader.test.ts` ("drawing one part of a page").
 
 ## Provenance
 

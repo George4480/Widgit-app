@@ -99,14 +99,12 @@ test.describe('video import of micro', () => {
     // One export of micro's video per worker, shared in order.
     test.describe.configure({ mode: 'default' });
 
-    test.fail('the capture keeps a frame for each of micro\'s 4 steps', {
-        tag: ['@known-defect', '@KD03', '@C03'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Importing micro\'s sheet-mode video (4 steps, one per card of the top row) keeps 3 frames: '
-                + 'the opening one and the 2nd and 3rd steps. The 1st and 4th steps get no frame of their own '
-                + '(sampleSceneFrames, index.tsx 1726; NEW_TILE 1790). Found in Release 0.',
-        },
+    // KD03 and KD04 no longer show with micro's video since slice B2: a 720p video now draws Follow the sheet's page
+    // from the PDF at the frame's size and its highlight as thick as the preview does, and the capture finds every step
+    // and the chosen tile in it. The capture itself (sampleSceneFrames, matchFrameBox) is unchanged: a video whose
+    // highlight is as faint as micro's was could still lose steps or crop a neighbour (test/README.md, KD03 and KD04).
+    test('the capture keeps a frame for each of micro\'s 4 steps', {
+        tag: ['@KD03', '@C03'],
     }, async ({ page }) => {
         await openManualPicker(page, await sheetVideo(page, 'micro'));
         const frames = await topRowHighlights(page);
@@ -114,14 +112,8 @@ test.describe('video import of micro', () => {
         expect([0, 1, 2, 3].map((card) => frames.some((lit) => lit[card]))).toEqual([true, true, true, true]);
     });
 
-    test.fail('Apply crops every frame to the tile chosen on the first', {
-        tag: ['@known-defect', '@KD04', '@C03'],
-        annotation: {
-            type: 'known-defect',
-            description: 'On micro\'s later frames the chosen tile is detected as a taller box, so the shape-first match '
-                + '(matchFrameBox, index.tsx 2044) takes the neighbouring tile and those crops show it, while applyVideoCrop '
-                + '(2362) reports the tile found on every frame. Found in Release 0.',
-        },
+    test('Apply crops every frame to the tile chosen on the first', {
+        tag: ['@KD04', '@C03'],
     }, async ({ page }) => {
         const { frames } = await openManualPicker(page, await sheetVideo(page, 'micro'));
         await page.locator('#btn-crop-apply').click();

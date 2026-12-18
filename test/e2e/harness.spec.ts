@@ -60,6 +60,17 @@ test.describe('module harness @harness', () => {
         compareGolden(testInfo, result.png, ['masks', 'custom-1.png']);
     });
 
+    test('a mask\'s margin grows with the frame, as every other size in it does (slice B2)', async ({ page }) => {
+        await openHarness(page);
+        const inset = (w: number, h: number, k: number) => page.evaluate(({ w, h, k }) => (window as any).__harness.maskInset(w, h, k), { w, h, k });
+        // A large tile: 14 px in from its edge on the preview, 42 at 1080p (three times the preview's height).
+        expect(await inset(600, 800, 1)).toBe(14);
+        expect(await inset(600, 800, 3)).toBe(42);
+        // A small one keeps a tenth of its size either way.
+        expect(await inset(100, 100, 1)).toBe(10);
+        expect(await inset(100, 100, 3)).toBe(10);
+    });
+
     test('codec choice for the fast export path', async ({ page }) => {
         await openHarness(page);
         const result = await page.evaluate(() => (window as any).__harness.codecs());

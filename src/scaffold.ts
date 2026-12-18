@@ -139,10 +139,12 @@ export function drawContentMask(
     dh: number,
     mode: ResolvedMaskMode = 'blank',
     wordBand: number = WORD_BAND_DEFAULT,
+    /** The frame's scale (its height over 360): the margin's and the corners' pixel bounds grow with it, as every other size in a frame does. */
+    k = 1,
 ) {
     // Margin scales with tile size but stays within sensible pixel bounds, so the
     // border ring reads on both a tiny conveyor thumbnail and a large sheet tile.
-    const margin = Math.max(3, Math.min(14, Math.min(dw, dh) * 0.1));
+    const margin = Math.max(3 * k, Math.min(14 * k, Math.min(dw, dh) * 0.1));
     const ix = dx + margin, iy = dy + margin;
     const iw = Math.max(0, dw - margin * 2), ih = Math.max(0, dh - margin * 2);
     if (iw <= 0 || ih <= 0) return;
@@ -161,7 +163,7 @@ export function drawContentMask(
     }
     if (mh < 1) return;
 
-    const r = Math.min(10, iw / 2, mh / 2);
+    const r = Math.min(10 * k, iw / 2, mh / 2);
     const rr = corners.map(c => (c ? r : 0)) as [number, number, number, number];
     ctx.save();
     // Inherit the caller's globalAlpha so a faded conveyor neighbour keeps its

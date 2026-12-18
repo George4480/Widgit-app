@@ -312,6 +312,24 @@ const harness = {
         };
     },
 
+    /**
+     * Slice B2: how far a blank mask sits in from its tile's edge (drawContentMask's margin), in pixels, on a tile
+     * w x h in a frame of scale k (its height over 360): the first inked pixel along the tile's middle row.
+     */
+    maskInset(w: number, h: number, k: number): number {
+        const canvas = document.createElement('canvas');
+        canvas.width = w + 20;
+        canvas.height = h + 20;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawContentMask(ctx, MASK_INK, 10, 10, w, h, 'blank', 0.3, k);
+        const y = 10 + Math.floor(h / 2);
+        const d = ctx.getImageData(0, y, canvas.width, 1).data;
+        for (let x = 0; x < canvas.width; x++) if (d[x * 4] < 128) return x - 10;
+        return -1;
+    },
+
     /** The codec the fast export path picks at each export size and the app's bitrate. */
     async codecs() {
         const sizes = [{ w: 640, h: 360 }, { w: 1280, h: 720 }, { w: 1920, h: 1080 }];
