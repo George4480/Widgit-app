@@ -4,6 +4,27 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pictures: made once and held in a bounded cache; a replaced picture reaches the video; a photo no longer fills the undo history
+
+**Slice B1. Nothing on screen changes, except three fixes.** Each step's picture is made once, from its page or its
+own picture, and held in a bounded cache (`src/images`) under an image key; steps that show the same tile share it.
+The Sync and Result views and the exports hold the pictures they show, and let go when they are done.
+- **A picture replaced in the Define view reaches the song (KD14).** Before, after Finish the conveyor and every mode
+  but Follow the sheet kept drawing the old picture, the Order strip kept the old thumbnail (and a moved or resized
+  tile its old crop), and a masked card kept the old picture's colour.
+- **A photo on a tile no longer fills the undo history (KD62, found in this slice).** Each undo step held every tile's
+  own picture as PNG text: one phone photo (4000 × 3000, a 7 MB JPEG) made every step about 38 MB, so a few dozen
+  edits came to gigabytes. Undo now names each picture and holds it once, and gives each tile back the very picture
+  it had.
+- **After a video import, the picker lets go of its frames (KD07),** after Create and after Reconstruct
+  automatically.
+- Unchanged: the golden frames are byte-identical. The project file is unchanged (it never held these pictures).
+
+Tests: `pictures-cache.spec.ts` (new: B1.3 to B1.6 and KD62), `test/unit/derivative-cache.test.ts` (new: B1.2);
+the KD07 and KD14 tests in `known-defects/upload-define.spec.ts`, `known-defects/order-sync-stages.spec.ts` and
+`known-defects/result-exports.spec.ts` are normal tests now, with a second KD07 test for Reconstruct;
+`reopen.spec.ts` compares the Sync strip's pictures by their pixels, as their addresses are object URLs now;
+`hooks.spec.ts` (the hook's `getUi` gains `videoFramesHeld`).
 ## Unreleased — Security: jsPDF 4.2.1 (the board PDF unchanged)
 
 **A dependency upgrade, the first step of the Notation editor (its printing uses jsPDF).** jsPDF 2.5.1, which makes the

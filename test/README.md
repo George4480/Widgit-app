@@ -366,13 +366,14 @@ Every golden frame is identical before and after the fix
 
 The project model and loader (`src/project/`), the asset store (`src/assets/`),
 the sounds (`src/audio/`), the musical definitions (`src/music/`), the set compiler
-(`src/teach/`) and the PDF page reader (`src/runtime/pdf.ts`) are shared: the Rhythm,
+(`src/teach/`), the derivative cache and image keys (`src/images/`) and the PDF page
+reader (`src/runtime/pdf.ts`) are shared: the Rhythm,
 Pitch and Notation areas call the same interfaces as See Song, without loading See
 Song's page. `scripts/lib/layers.mjs`, run by `npm run lint` through
 `scripts/check-repo.mjs`, keeps them so (`test/unit/layers.test.ts`):
 
-- `src/project/`, `src/assets/`, `src/audio/`, `src/music/` and `src/teach/` name no
-  browser global (`document`,
+- `src/project/`, `src/assets/`, `src/audio/`, `src/geometry/`, `src/images/`, `src/music/`
+  and `src/teach/` name no browser global (`document`,
   `window`, `navigator`, `location`, `Image`, `Audio`, `OffscreenCanvas`,
   `createImageBitmap`, `alert`, `AudioContext` and the like), whether bare or
   reached through the global object (`globalThis.document`, `self?.window`), and
@@ -386,6 +387,33 @@ Like the `getDocument` check it reads code only, so a word in a comment or a
 message is not a use, and a key, a type member or a parameter named `window` is
 not either (`ok ? window : x` is). The one thing it cannot see is a name built at
 run time, as with the `getDocument` check.
+
+## The steps' pictures (slice B1)
+
+Each step's picture is a derivative in a bounded cache (`src/images/cache.ts`; budget
+128 MB of decoded pixels for what nobody shows), under an image key: the picture it is
+made from (named by the picture object itself, `PictureNames`), the part cut out, and
+the size (`src/images/keys.ts`). The Sync and Result views pin what they show and an
+export pins what it draws; undo snapshots name each tile's own picture by a reference
+(`src/images/pictures.ts`), never its data.
+
+- `test/unit/derivative-cache.test.ts`: the cache (made once however many ask; LRU
+  eviction that closes what it drops; counted pins, also before an entry is made;
+  clear; a failed make is not kept), and criterion B1.2: within the budget after every
+  step of 10,000 seeded requests, every derivative closed exactly once.
+- `test/e2e/pictures-cache.spec.ts` (`@pictures-cache`): B1.3 (`long`'s 60 steps show
+  40 pictures cut from 3 pages, each made once; three seconds of export make none
+  again), B1.4 (an export's pins are let go of; nothing is pinned outside the Sync and
+  Result views; nothing of a project is held once another opens), B1.5 (50 snapshots of
+  `long` within 5 MB, none holding picture data), B1.6 (after a seeded run of frames,
+  exports, Undo, Redo and the cache let go of, every original still hashes to its id
+  and every picture made again has the same pixels), and KD62 (a phone photo on a tile
+  keeps each snapshot under 100,000 characters, and Undo gives the very photo back).
+- B1.1, nothing visible changes: `golden.spec.ts` with `GOLDEN_EXACT=1`.
+
+The hooks it reads: `getTileCache` (each step's key, what is held, shown and exported,
+the cache's counts, and how many pictures undo holds), `tileHashes`, `forgetTileCache`
+and `verifyAssets`.
 
 ## Provenance
 
@@ -874,8 +902,9 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   white, like the picture's background, and would hide their corners, edges and
   insets. Recorded as it is: the mask-colour cache is keyed by the caller's key,
   so a different picture asked for under the same key gets the first picture's
-  colour. That is the cause of KD14, so the commit that fixes KD14 updates this
-  check too;
+  colour. That was the cause of KD14 while the callers keyed it by the tile's page
+  and box; since slice B1 they key it by the picture's image key, so the check
+  holds as written;
 - the fast export path's codec choice (`test/expected/codecs.json`);
 - the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
   drew a PDF page before the reader existed. The harness keeps a copy of those
