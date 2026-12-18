@@ -178,6 +178,12 @@ export interface StyleConfig {
      */
     canonUnisonFinish: boolean;
     canonCountdown: boolean;    // show a beat countdown before each voice enters
+    /**
+     * Reduce animation for this video alone: "on" always, "off" never, "device" (or absent, as in every project saved
+     * before it existed) as the device it plays on is set (src/ui/reduce-animation.ts). With it on nothing grows,
+     * slides, fades or glides: the picture changes only at a tile change, a count-in beat or a duration-fill step.
+     */
+    reduceAnimation?: 'device' | 'on' | 'off';
     canonCountInBeats: number;  // beats to count (from the song's time signature)
     /**
      * Resolution of the EXPORTED video, as a key into EXPORT_SIZES ('720' |

@@ -47,8 +47,10 @@ test.describe('@C15 theme', () => {
 test.describe('@C15 motion', () => {
     test('the button turns body.reduced-motion on and off: CSS animations and transitions take 0.001 s and CSS smooth scrolling stops', async ({ page }) => {
         await openApp(page);
-        await expect(motionButton(page)).toHaveAttribute('title', 'Toggle animations on/off');
-        await expect(motionButton(page)).toHaveAccessibleName('Toggle Reduced Motion Mode');
+        // Reduce animation (18 December): one fixed name that says what pressing it does, and its state in aria-pressed.
+        await expect(motionButton(page)).toHaveAttribute('title', 'Reduce animation on this device (Resources too)');
+        await expect(motionButton(page)).toHaveAccessibleName('Reduce animation');
+        await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'false');
         const normal = {
             view: await computed(page, '#upload-view', 'animation-duration'),
             transition: await computed(page, '#btn-global-load', 'transition-duration'),
@@ -67,9 +69,10 @@ test.describe('@C15 motion', () => {
             nav: await computed(page, '#symbol-nav-strip', 'scroll-behavior'),
             order: await computed(page, '#order-sequence-strip', 'scroll-behavior'),
         }).toEqual({ view: '0.001s', iterations: '1', transition: '0.001s', nav: 'auto', order: 'auto' });
-        // Known defect: see known-defects/project-undo-settings.spec.ts (the
-        // canvas and scripted scrolling still move; the label switches between
-        // "Motion" and "Normal" with no state for screen readers; not kept after a reload).
+        await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(motionButton(page)).toHaveAccessibleName('Reduce animation');
+        // The canvas, scripted scrolling and the choice kept after a reload: known-defects/project-undo-settings.spec.ts
+        // (KD44 to KD46, fixed) and reduce-animation.spec.ts.
 
         await motionButton(page).click();
         expect(await bodyClasses(page)).toEqual([]);

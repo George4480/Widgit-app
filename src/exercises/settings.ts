@@ -36,7 +36,10 @@ export interface Settings {
     readonly countIn: boolean;
     /** Quicker right answers score more (otherwise a right card scores 100, however long it took). */
     readonly bySpeed: boolean;
-    /** Calm motion: nothing grows or slides; a lit card only changes colour. */
+    /**
+     * Reduce animation: nothing grows or slides; a lit card only changes colour. It is this device's setting, shared
+     * with See Song (src/ui/reduce-animation.ts), not a part of this record: it is passed in, never read from it.
+     */
     readonly calm: boolean;
     /**
      * Tapping: the device's delay, in milliseconds, from "Check the tap timing": how much later taps reach the page than
@@ -63,20 +66,21 @@ export const DEFAULT_SETTINGS: Settings = {
     tapDelay: 0,
 };
 
-export const SETTINGS_KEY = 'seesong.exercise.settings';
+export { TEACHING_SETTINGS_KEY as SETTINGS_KEY } from '../ui/reduce-animation';
 
 // A stave note is always black. A record kept before 17 December 2026 may still say "staveColour" (the bells' colours on
 // the stave, with do on C), or "colour" before that: neither is read. A bell's colour is a scale point, and do is scale
 // point 1 wherever the key puts it, so it is no colour of a note on the stave, which is a pitch.
-const SWITCHES = ['light', 'words', 'hearAgain', 'replayAnswer', 'readingSound', 'changeKey', 'countIn', 'bySpeed', 'calm'] as const;
+const SWITCHES = ['light', 'words', 'hearAgain', 'replayAnswer', 'readingSound', 'changeKey', 'countIn', 'bySpeed'] as const;
 
 /**
  * Settings from what was kept (any value at all: a missing, broken or old record gives the defaults for what it lacks).
- * Calm motion starts as the device asks (`reducedMotion`) until the teacher chooses.
+ * `reduce` is this device's Reduce animation (src/ui/reduce-animation.ts): a "calm" in the record is not read (an old one
+ * was carried over to the device's setting, once).
  */
-export function settingsFrom(raw: unknown, reducedMotion = false): Settings {
+export function settingsFrom(raw: unknown, reduce = false): Settings {
     const kept = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-    const out: Record<string, unknown> = { ...DEFAULT_SETTINGS, calm: reducedMotion };
+    const out: Record<string, unknown> = { ...DEFAULT_SETTINGS, calm: reduce };
     for (const key of SWITCHES) if (typeof kept[key] === 'boolean') out[key] = kept[key];
     if (TEMPOS.includes(kept.tempo as Tempo)) out.tempo = kept.tempo;
     if (isKey(kept.key)) out.key = kept.key;
@@ -85,9 +89,16 @@ export function settingsFrom(raw: unknown, reducedMotion = false): Settings {
 }
 
 /** Settings from the text kept on the device (JSON), never throwing. */
-export function parseSettings(text: string | null, reducedMotion = false): Settings {
-    if (text === null) return settingsFrom(undefined, reducedMotion);
-    try { return settingsFrom(JSON.parse(text), reducedMotion); } catch { return settingsFrom(undefined, reducedMotion); }
+export function parseSettings(text: string | null, reduce = false): Settings {
+    if (text === null) return settingsFrom(undefined, reduce);
+    try { return settingsFrom(JSON.parse(text), reduce); } catch { return settingsFrom(undefined, reduce); }
+}
+
+/** The record kept on the device: every setting but Reduce animation, which is the device's own (shared with See Song). */
+export function recordOf(settings: Settings): Omit<Settings, 'calm'> {
+    const { calm: _shared, ...record } = settings;
+    void _shared;
+    return record;
 }
 
 /** Seconds a beat (or a note of a tune) lasts at a tempo. */

@@ -263,9 +263,12 @@ test.describe('@C10 Result view: visual settings', () => {
         expect((await style(page)).beatPulse).toBe(true);
         expect((await frame(page, 4.05)) === early, 'the pulse changes the frame 0.05 s into the tile').toBe(false);
         expect((await frame(page, T)) === late, 'no pulse 0.75 s into the tile').toBe(true);
-        // Skipped under reduced motion.
+        // Under Reduce animation (here following the computer's reduced motion) there is no pulse, and the fill moves
+        // in steps of a third of a second: the frame holds through the tile's first step, with nothing filled yet.
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        expect((await frame(page, 4.05)) === early, 'no pulse with reduced motion').toBe(true);
+        const stepOne = await frame(page, 4.05);
+        expect(stepOne === (await frame(page, 4.3)), 'no pulse, and the fill holds still through its first step, with reduced motion').toBe(true);
+        expect(stepOne === (await frame(page, 4.4)), 'the fill takes its next step a third of a second in').toBe(false);
         await page.emulateMedia({ reducedMotion: null });
 
         // Export resolution: 720p by default; 1080p changes only what an export renders.

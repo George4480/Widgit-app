@@ -499,7 +499,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot img.yours')).toHaveCount(0);
     });
 
-    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, calm motion', async ({ page }) => {
+    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, reduce animation', async ({ page }) => {
         await open(page, '#pitch');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
@@ -507,11 +507,13 @@ test.describe('ready-made activities @resources', () => {
         await expect(dialog.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the stave notes: do is not C').toHaveCount(0);
         for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the pitches under the stave notes'])
             await dialog.getByRole('checkbox', { name }).uncheck();
-        await dialog.getByRole('checkbox', { name: 'Calm motion: nothing grows or slides' }).check();
+        await dialog.getByRole('checkbox', { name: 'Reduce animation: nothing grows or slides (on this device, in See Song too)' }).check();
         await dialog.getByRole('radio', { name: 'Slow' }).check();
         await dialog.getByRole('button', { name: 'Done' }).click();
         await expect(dialog).toBeHidden();
         expect(await page.evaluate(() => document.documentElement.hasAttribute('data-calm'))).toBe(true);
+        // Reduce animation is this device's setting, shared with See Song, not a part of the teaching settings' record.
+        expect(await page.evaluate(() => [localStorage.getItem('seesong.reduceAnimation'), JSON.parse(localStorage.getItem('seesong.exercise.settings')!).calm])).toEqual(['on', undefined]);
 
         // Kept through a reload.
         await enter(page, 'pitch', 'perception', 'hands', 1);
