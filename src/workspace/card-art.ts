@@ -38,30 +38,30 @@ import handSolBare from '../teach/cards/hand-sol-bare.jpg?url';
 import handLaBare from '../teach/cards/hand-la-bare.jpg?url';
 import handTiBare from '../teach/cards/hand-ti-bare.jpg?url';
 import handDoHighBare from '../teach/cards/hand-do-high-bare.jpg?url';
-import staffDo from '../teach/cards/staff-do.jpg?url';
-import staffDoBare from '../teach/cards/staff-do-bare.jpg?url';
-import staffRe from '../teach/cards/staff-re.jpg?url';
-import staffReBare from '../teach/cards/staff-re-bare.jpg?url';
-import staffMi from '../teach/cards/staff-mi.jpg?url';
-import staffMiBare from '../teach/cards/staff-mi-bare.jpg?url';
-import staffFa from '../teach/cards/staff-fa.jpg?url';
-import staffFaBare from '../teach/cards/staff-fa-bare.jpg?url';
-import staffSol from '../teach/cards/staff-sol.jpg?url';
-import staffSolBare from '../teach/cards/staff-sol-bare.jpg?url';
-import staffLa from '../teach/cards/staff-la.jpg?url';
-import staffLaBare from '../teach/cards/staff-la-bare.jpg?url';
-import staffTi from '../teach/cards/staff-ti.jpg?url';
-import staffTiBare from '../teach/cards/staff-ti-bare.jpg?url';
-import staffDoHigh from '../teach/cards/staff-do-high.jpg?url';
-import staffDoHighBare from '../teach/cards/staff-do-high-bare.jpg?url';
-import pitchDo from '../teach/cards/pitch-do.jpg?url';
-import pitchRe from '../teach/cards/pitch-re.jpg?url';
-import pitchMi from '../teach/cards/pitch-mi.jpg?url';
-import pitchFa from '../teach/cards/pitch-fa.jpg?url';
-import pitchSol from '../teach/cards/pitch-sol.jpg?url';
-import pitchLa from '../teach/cards/pitch-la.jpg?url';
-import pitchTi from '../teach/cards/pitch-ti.jpg?url';
-import pitchDoHigh from '../teach/cards/pitch-do-high.jpg?url';
+import staffC4 from '../teach/cards/staff-c4.jpg?url';
+import staffC4Bare from '../teach/cards/staff-c4-bare.jpg?url';
+import staffD4 from '../teach/cards/staff-d4.jpg?url';
+import staffD4Bare from '../teach/cards/staff-d4-bare.jpg?url';
+import staffE4 from '../teach/cards/staff-e4.jpg?url';
+import staffE4Bare from '../teach/cards/staff-e4-bare.jpg?url';
+import staffF4 from '../teach/cards/staff-f4.jpg?url';
+import staffF4Bare from '../teach/cards/staff-f4-bare.jpg?url';
+import staffG4 from '../teach/cards/staff-g4.jpg?url';
+import staffG4Bare from '../teach/cards/staff-g4-bare.jpg?url';
+import staffA4 from '../teach/cards/staff-a4.jpg?url';
+import staffA4Bare from '../teach/cards/staff-a4-bare.jpg?url';
+import staffB4 from '../teach/cards/staff-b4.jpg?url';
+import staffB4Bare from '../teach/cards/staff-b4-bare.jpg?url';
+import staffC5 from '../teach/cards/staff-c5.jpg?url';
+import staffC5Bare from '../teach/cards/staff-c5-bare.jpg?url';
+import pitchC4 from '../teach/cards/pitch-c4.jpg?url';
+import pitchD4 from '../teach/cards/pitch-d4.jpg?url';
+import pitchE4 from '../teach/cards/pitch-e4.jpg?url';
+import pitchF4 from '../teach/cards/pitch-f4.jpg?url';
+import pitchG4 from '../teach/cards/pitch-g4.jpg?url';
+import pitchA4 from '../teach/cards/pitch-a4.jpg?url';
+import pitchB4 from '../teach/cards/pitch-b4.jpg?url';
+import pitchC5 from '../teach/cards/pitch-c5.jpg?url';
 import avocado from '../teach/cards/avocado.jpg?url';
 import beet from '../teach/cards/beet.jpg?url';
 import cherry from '../teach/cards/cherry.jpg?url';
@@ -75,14 +75,14 @@ export interface CardFile {
 
 /** The picture file of each card, by card id. */
 export const CARD_FILES: Readonly<Record<string, CardFile>> = {
-    'pitch-do': { url: pitchDo, mime: 'image/jpeg' },
-    'pitch-re': { url: pitchRe, mime: 'image/jpeg' },
-    'pitch-mi': { url: pitchMi, mime: 'image/jpeg' },
-    'pitch-fa': { url: pitchFa, mime: 'image/jpeg' },
-    'pitch-sol': { url: pitchSol, mime: 'image/jpeg' },
-    'pitch-la': { url: pitchLa, mime: 'image/jpeg' },
-    'pitch-ti': { url: pitchTi, mime: 'image/jpeg' },
-    'pitch-do-high': { url: pitchDoHigh, mime: 'image/jpeg' },
+    'pitch-c4': { url: pitchC4, mime: 'image/jpeg' },
+    'pitch-d4': { url: pitchD4, mime: 'image/jpeg' },
+    'pitch-e4': { url: pitchE4, mime: 'image/jpeg' },
+    'pitch-f4': { url: pitchF4, mime: 'image/jpeg' },
+    'pitch-g4': { url: pitchG4, mime: 'image/jpeg' },
+    'pitch-a4': { url: pitchA4, mime: 'image/jpeg' },
+    'pitch-b4': { url: pitchB4, mime: 'image/jpeg' },
+    'pitch-c5': { url: pitchC5, mime: 'image/jpeg' },
     beet: { url: beet, mime: 'image/jpeg' },
     cherry: { url: cherry, mime: 'image/jpeg' },
     pineapple: { url: pineapple, mime: 'image/jpeg' },
@@ -120,20 +120,20 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     la: { url: bellLa, mime: 'image/jpeg' },
     ti: { url: bellTi, mime: 'image/jpeg' },
     'do-high': { url: doHigh, mime: 'image/jpeg' },
-    'staff-do': { url: staffDo, mime: 'image/jpeg' },
-    'staff-do-bare': { url: staffDoBare, mime: 'image/jpeg' },
-    'staff-re': { url: staffRe, mime: 'image/jpeg' },
-    'staff-re-bare': { url: staffReBare, mime: 'image/jpeg' },
-    'staff-mi': { url: staffMi, mime: 'image/jpeg' },
-    'staff-mi-bare': { url: staffMiBare, mime: 'image/jpeg' },
-    'staff-fa': { url: staffFa, mime: 'image/jpeg' },
-    'staff-fa-bare': { url: staffFaBare, mime: 'image/jpeg' },
-    'staff-sol': { url: staffSol, mime: 'image/jpeg' },
-    'staff-sol-bare': { url: staffSolBare, mime: 'image/jpeg' },
-    'staff-la': { url: staffLa, mime: 'image/jpeg' },
-    'staff-la-bare': { url: staffLaBare, mime: 'image/jpeg' },
-    'staff-ti': { url: staffTi, mime: 'image/jpeg' },
-    'staff-ti-bare': { url: staffTiBare, mime: 'image/jpeg' },
-    'staff-do-high': { url: staffDoHigh, mime: 'image/jpeg' },
-    'staff-do-high-bare': { url: staffDoHighBare, mime: 'image/jpeg' },
+    'staff-c4': { url: staffC4, mime: 'image/jpeg' },
+    'staff-c4-bare': { url: staffC4Bare, mime: 'image/jpeg' },
+    'staff-d4': { url: staffD4, mime: 'image/jpeg' },
+    'staff-d4-bare': { url: staffD4Bare, mime: 'image/jpeg' },
+    'staff-e4': { url: staffE4, mime: 'image/jpeg' },
+    'staff-e4-bare': { url: staffE4Bare, mime: 'image/jpeg' },
+    'staff-f4': { url: staffF4, mime: 'image/jpeg' },
+    'staff-f4-bare': { url: staffF4Bare, mime: 'image/jpeg' },
+    'staff-g4': { url: staffG4, mime: 'image/jpeg' },
+    'staff-g4-bare': { url: staffG4Bare, mime: 'image/jpeg' },
+    'staff-a4': { url: staffA4, mime: 'image/jpeg' },
+    'staff-a4-bare': { url: staffA4Bare, mime: 'image/jpeg' },
+    'staff-b4': { url: staffB4, mime: 'image/jpeg' },
+    'staff-b4-bare': { url: staffB4Bare, mime: 'image/jpeg' },
+    'staff-c5': { url: staffC5, mime: 'image/jpeg' },
+    'staff-c5-bare': { url: staffC5Bare, mime: 'image/jpeg' },
 };

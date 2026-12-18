@@ -288,6 +288,18 @@ export function installTestHooks(I: TestInternals) {
             return out;
         },
 
+        /**
+         * The full song's samples from `from` to `to` seconds, as the browser decodes it (the first channel), with the
+         * rate: for a test that listens to the song a board of cards was made with. It reads; nothing changes.
+         */
+        async fullSongSamples(from: number, to: number): Promise<{ rate: number; samples: number[] } | null> {
+            const file = S.files.audioVocal;
+            if (!file) return null;
+            const audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
+            const rate = audio.sampleRate;
+            return { rate, samples: Array.from(audio.getChannelData(0).subarray(Math.floor(from * rate), Math.floor(to * rate))) };
+        },
+
         /** Length of a progressive video, as renderProgressiveVideo works it out. */
         async progressiveDurationSec(): Promise<number> {
             const perfSec = await progressivePerformanceSec();

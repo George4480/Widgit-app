@@ -75,6 +75,7 @@ What is wanted, in order:
   - Write the tune keeping the pupil's notes, see-through over the right ones (#70).
   - The staircase for Pitch's aural perception and dictation; a wrong tune keeps the pupil's cards, see-through (#71).
   - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
+  - Solfege tied to no pitch: the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
   - **See Song, still wanted:**
@@ -113,15 +114,14 @@ What is wanted, in order:
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main`:**
   1. Buttons (after the owner's sign-off).
-  2. Solfege never tied to a pitch.
-  3. Reduce animation (KD44 to KD46).
-  4. The Notation editor.
-  5. S (the automated part).
-  6. B1, then B2 (revised as above), then B3.
-  7. A+ (waits for the owner's reopening check).
-  8. Boards keep their tune.
-  9. The Pitch sets.
-  10. Releases 1b, 2, 3a and 3b, then 6.
+  2. Reduce animation (KD44 to KD46).
+  3. The Notation editor.
+  4. S (the automated part).
+  5. B1, then B2 (revised as above), then B3.
+  6. A+ (waits for the owner's reopening check).
+  7. Boards keep their tune.
+  8. The Pitch sets.
+  9. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
@@ -476,7 +476,7 @@ Commits:
 You see (at `/?menu`): the Pitch area: do re mi fa sol la ti do as coloured bell cards on a staircase, to hear and sing along with. (Corrected 17 December: the bells were to be "each also named by its letter (C to C)"; a bell is a scale point, so it carries no pitch name. Do is scale point 1 wherever the key puts it, and the Pitch activities move it each round, #68.)
 
 **The colour question is answered by the owner's bell cards** (supplied; not yet committed): do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink, and a crowned high do (red with a gold crown), each a 2048 px card with its solfege word beneath on a peach plate. They differ from the overview sheet (sol blue, la indigo, ti purple); the cards decide. Hand signs are not on the owner's materials, so they are not built; the owner may add them later as a third label layer.
-1. `src/music/pitch.ts`: the **semantic pitch definition**: pitch, scale degree, tonic, key, octave, duration, accidentals, with stable event ids. Movable do in C major is the first implementation, not a restriction: tonic and key are data. Bell-tone synthesis (equal temperament, do = C4 = 261.63 Hz).
+1. `src/music/pitch.ts`: the **semantic pitch definition**: pitch, scale degree, tonic, key, octave, duration, accidentals, with stable event ids. Movable do in C major is the first implementation, not a restriction: tonic and key are data. Bell-tone synthesis (equal temperament, A4 = 440 Hz; do sounds on the tonic the key gives, chosen by the teacher. Corrected 18 December: this said do = C4, which ties do to a pitch; the owner: "Solfege shouldn't be assigned to a specific pitch anywhere").
 2. The eight bell cards as the owner supplied them, kept unchanged with a provenance record each, and smaller derivatives for the tiles. Pitch names (C, D, E …; the owner calls them pitches, not letters) were to be a second label layer, not a second art set (the owner's overview shows both, as "C (do)", which holds only in C). Decided since: the bells carry no pitch names (do is scale point 1, not C); the pitch names are Notation's. The cards carry the solfege word baked in, so a pitch name cannot be added by overlaying text without covering it: decided at E (a small badge the app draws beside the card, or a letter variant of each card from the owner). Each word is the bell's colour on white, at contrast ratios from 6.6:1 (la) down to 2.5:1 (the yellow mi), measured on the supplied files; the colour is the card's identity, so decide at E whether the tile keeps the owner's card or draws its own darker word.
 3. Pitch library page and sets (proposed: the solfege staircase, up and down; pitch names and solfege together; echo three notes). Full track = the tones; Backing = a steady beat, so the class sings over it.
 4. The four-note warm-up becomes the first set the compiler builds, keeping its README and video. Tests and docs.

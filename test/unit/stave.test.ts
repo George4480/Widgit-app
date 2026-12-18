@@ -1,20 +1,21 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLEF_PATH, INK, LAYOUT, PANEL, PITCH, PITCH_NAME, PITCH_PLATE, PLATE, STAFF_STEP, STAVE_NOTES, contrast, ledgersOf, noteY, strokeOutline } from '../../src/notation/stave';
-import { CARD_NOTES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES, RESOURCE_SETS, resourceSetFor } from '../../src/teach/resource-sets';
+import { CLEF_PATH, INK, LAYOUT, MIDI, PANEL, PITCH, PITCH_NAME, PITCH_PLATE, PLATE, STAFF_STEP, STAVE_NOTES, contrast, isStaveNote, ledgersOf, noteY, strokeOutline } from '../../src/notation/stave';
+import { CARD_NOTES, CARD_PITCHES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES, RESOURCE_SETS, resourceSetFor } from '../../src/teach/resource-sets';
+import { levelsOf } from '../../src/exercises/model';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
 describe('the stave cards', () => {
-    it('put each note a half-space above the one before, do on its own ledger line below the stave', () => {
+    it('put each note a half-space above the one before, middle C on its own ledger line below the stave', () => {
         const ys = STAVE_NOTES.map(noteY);
         for (let i = 1; i < ys.length; i++) expect(ys[i - 1] - ys[i]).toBeCloseTo(LAYOUT.space / 2);
         const bottomLine = LAYOUT.top + 4 * LAYOUT.space;
-        expect(noteY('mi')).toBe(bottomLine);
-        expect(noteY('sol')).toBe(bottomLine - LAYOUT.space);
-        expect(noteY('do-high')).toBe(LAYOUT.top + 1.5 * LAYOUT.space);
-        expect(ledgersOf('do')).toEqual([bottomLine + LAYOUT.space]);
-        for (const note of STAVE_NOTES.filter((n) => n !== 'do')) expect(ledgersOf(note), note).toEqual([]);
-        expect(STAFF_STEP.do).toBe(-2);
+        expect(noteY('e4')).toBe(bottomLine);
+        expect(noteY('g4')).toBe(bottomLine - LAYOUT.space);
+        expect(noteY('c5')).toBe(LAYOUT.top + 1.5 * LAYOUT.space);
+        expect(ledgersOf('c4')).toEqual([bottomLine + LAYOUT.space]);
+        for (const note of STAVE_NOTES.filter((n) => n !== 'c4')) expect(ledgersOf(note), note).toEqual([]);
+        expect(STAFF_STEP.c4).toBe(-2);
     });
 
     it('keep the clef, the note and the word inside the panel, and the band above the stave free for the length', () => {
@@ -35,14 +36,14 @@ describe('the stave cards', () => {
             for (const note of STAVE_NOTES) expect(noteY(note) - LAYOUT.note.ry * S, note).toBeGreaterThan(badge.bottom);
         }
         // The lowest note and its ledger line stay clear of the word.
-        expect(noteY('do') + LAYOUT.note.ry * S).toBeLessThan(LAYOUT.word.y - LAYOUT.word.size * 0.75);
+        expect(noteY('c4') + LAYOUT.note.ry * S).toBeLessThan(LAYOUT.word.y - LAYOUT.word.size * 0.75);
     });
 
     it('name each note by its pitch (a note on the stave is a fixed pitch), written in ink', () => {
         expect(STAVE_NOTES.map((n) => PITCH[n]).join('')).toBe('CDEFGABC');
         // Both Cs are "C" on their cards; their names tell them apart (for a screen reader, and in "Not yet: it is High C").
-        expect(PITCH_NAME.do).toBe('C');
-        expect(PITCH_NAME['do-high']).toBe('High C');
+        expect(PITCH_NAME.c4).toBe('C');
+        expect(PITCH_NAME.c5).toBe('High C');
         expect(new Set(Object.values(PITCH_NAME)).size).toBe(STAVE_NOTES.length);
         expect(contrast('#000000', '#ffffff')).toBeCloseTo(21);
         expect(contrast(INK, PANEL)).toBeGreaterThan(15);
@@ -73,7 +74,9 @@ describe('the stave cards', () => {
         for (const card of NOTATION_RESOURCES.cards) expect(`${card.name} ${card.says}`, card.id).not.toMatch(/\b(do|re|mi|fa|sol|la|ti)\b/i);
         for (const { id } of NOTATION_RESOURCES.cards) {
             const note = id.replace(/^staff-/, '');
-            expect(CARD_NOTES[id], id).toEqual(CARD_NOTES[note]);
+            expect(isStaveNote(note), id).toBe(true);
+            expect(CARD_PITCHES[id], `${id} sounds at its pitch`).toBe(MIDI[note as keyof typeof MIDI]);
+            expect(Object.hasOwn(CARD_NOTES, id), `${id} is no scale point`).toBe(false);
             const others = Object.keys(CARD_FILES).filter((k) => k.startsWith(`${id}-`) && !NOTATION_RESOURCES.cards.some((c) => k === c.id || k === `${c.id}-bare`));
             expect(others, `${id}: no other picture, a coloured one least of all`).toEqual([]);
             for (const variant of ['', '-bare']) {
@@ -93,9 +96,41 @@ describe('the stave cards', () => {
         expect(NOTATION_RESOURCES.other).toEqual({ id: 'pitches', name: 'the pitch cards' });
         expect(PITCH_CARD_RESOURCES.other).toEqual({ id: 'notation', name: 'the stave cards' });
         for (const { id } of PITCH_CARD_RESOURCES.cards) {
-            expect(CARD_NOTES[id], id).toEqual(CARD_NOTES[id.replace(/^pitch-/, '')]);
+            expect(CARD_PITCHES[id], `${id} sounds at its pitch`).toBe(MIDI[id.replace(/^pitch-/, '') as keyof typeof MIDI]);
+            expect(Object.hasOwn(CARD_NOTES, id), `${id} is no scale point`).toBe(false);
             expect(CARD_FILES[id], id).toBeTruthy();
             expect(fs.existsSync(`src/teach/cards/${id}.jpg`), id).toBe(true);
         }
+    });
+});
+
+describe('Notation is filed by pitch, never by solfa (the owner, 18 December: "Solfege shouldn\'t be assigned to a specific pitch anywhere")', () => {
+    const SOLFA = /(^|[^a-z])(do|re|mi|fa|sol|la|ti)([^a-z]|$)/i;
+
+    it('the stave\'s notes are c4 (middle C) to c5, each with its pitch as a MIDI note, a semitone or a tone apart as the C major scale is', () => {
+        expect(STAVE_NOTES).toEqual(['c4', 'd4', 'e4', 'f4', 'g4', 'a4', 'b4', 'c5']);
+        expect(STAVE_NOTES.map((n) => MIDI[n])).toEqual([60, 62, 64, 65, 67, 69, 71, 72]);
+        for (const n of STAVE_NOTES) expect(isStaveNote(n), n).toBe(true);
+        for (const id of ['do', 'sol', 'do-high', 'staff-c4', '']) expect(isStaveNote(id), id).toBe(false);
+    });
+
+    it('no stave note, Notation card, card file or Notation level is named by a solfa syllable', () => {
+        const ids = [
+            ...STAVE_NOTES,
+            ...NOTATION_RESOURCES.cards.map((c) => c.id), ...PITCH_CARD_RESOURCES.cards.map((c) => c.id),
+            ...Object.keys(CARD_PITCHES),
+            ...Object.keys(CARD_FILES).filter((k) => /^(staff|pitch)-/.test(k)),
+            ...fs.readdirSync('src/teach/cards').filter((f) => /^(staff|pitch)-/.test(f)),
+            ...(['perception', 'dictation', 'reading'] as const).flatMap((kind) => levelsOf('notation', kind, 'stave').flatMap((l) => l.cards)),
+            ...(['perception', 'dictation', 'reading'] as const).flatMap((kind) => levelsOf('notation', kind, 'pitches').flatMap((l) => l.cards)),
+        ];
+        expect(ids.length).toBeGreaterThan(80);
+        for (const id of ids) expect(id, id).not.toMatch(SOLFA);
+    });
+
+    it('the stave and pitch cards are the Notation cards in the pitch table, and nothing else is', () => {
+        expect(Object.keys(CARD_PITCHES).sort()).toEqual([...NOTATION_RESOURCES.cards, ...PITCH_CARD_RESOURCES.cards].map((c) => c.id).sort());
+        // The scale points (bells, hand signs) are another table: a card is one or the other, never both.
+        for (const id of Object.keys(CARD_PITCHES)) expect(Object.hasOwn(CARD_NOTES, id), id).toBe(false);
     });
 });

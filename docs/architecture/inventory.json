@@ -2229,112 +2229,112 @@
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-do-bare.jpg": {
+  "src/teach/cards/staff-c4-bare.jpg": {
    "class": "source-asset",
    "bytes": 77162,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-do-high-bare.jpg": {
+  "src/teach/cards/staff-c5-bare.jpg": {
    "class": "source-asset",
    "bytes": 76193,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-do-high.jpg": {
+  "src/teach/cards/staff-c5.jpg": {
    "class": "source-asset",
    "bytes": 77786,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-do.jpg": {
+  "src/teach/cards/staff-c4.jpg": {
    "class": "source-asset",
    "bytes": 78736,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-fa-bare.jpg": {
+  "src/teach/cards/staff-f4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76085,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-fa.jpg": {
+  "src/teach/cards/staff-f4.jpg": {
    "class": "source-asset",
    "bytes": 77094,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-la-bare.jpg": {
+  "src/teach/cards/staff-a4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76076,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-la.jpg": {
+  "src/teach/cards/staff-a4.jpg": {
    "class": "source-asset",
    "bytes": 78003,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-mi-bare.jpg": {
+  "src/teach/cards/staff-e4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76328,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-mi.jpg": {
+  "src/teach/cards/staff-e4.jpg": {
    "class": "source-asset",
    "bytes": 77554,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-re-bare.jpg": {
+  "src/teach/cards/staff-d4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76554,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-re.jpg": {
+  "src/teach/cards/staff-d4.jpg": {
    "class": "source-asset",
    "bytes": 78156,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-sol-bare.jpg": {
+  "src/teach/cards/staff-g4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76341,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-sol.jpg": {
+  "src/teach/cards/staff-g4.jpg": {
    "class": "source-asset",
    "bytes": 78487,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-ti-bare.jpg": {
+  "src/teach/cards/staff-b4-bare.jpg": {
    "class": "source-asset",
    "bytes": 76327,
    "importedBy": [
     "src/workspace/card-art.ts"
    ]
   },
-  "src/teach/cards/staff-ti.jpg": {
+  "src/teach/cards/staff-b4.jpg": {
    "class": "source-asset",
    "bytes": 78243,
    "importedBy": [
@@ -2733,22 +2733,22 @@
     "src/teach/cards/re.jpg",
     "src/teach/cards/shh.jpg",
     "src/teach/cards/sol.jpg",
-    "src/teach/cards/staff-do-bare.jpg",
-    "src/teach/cards/staff-do-high-bare.jpg",
-    "src/teach/cards/staff-do-high.jpg",
-    "src/teach/cards/staff-do.jpg",
-    "src/teach/cards/staff-fa-bare.jpg",
-    "src/teach/cards/staff-fa.jpg",
-    "src/teach/cards/staff-la-bare.jpg",
-    "src/teach/cards/staff-la.jpg",
-    "src/teach/cards/staff-mi-bare.jpg",
-    "src/teach/cards/staff-mi.jpg",
-    "src/teach/cards/staff-re-bare.jpg",
-    "src/teach/cards/staff-re.jpg",
-    "src/teach/cards/staff-sol-bare.jpg",
-    "src/teach/cards/staff-sol.jpg",
-    "src/teach/cards/staff-ti-bare.jpg",
-    "src/teach/cards/staff-ti.jpg",
+    "src/teach/cards/staff-c4-bare.jpg",
+    "src/teach/cards/staff-c5-bare.jpg",
+    "src/teach/cards/staff-c5.jpg",
+    "src/teach/cards/staff-c4.jpg",
+    "src/teach/cards/staff-f4-bare.jpg",
+    "src/teach/cards/staff-f4.jpg",
+    "src/teach/cards/staff-a4-bare.jpg",
+    "src/teach/cards/staff-a4.jpg",
+    "src/teach/cards/staff-e4-bare.jpg",
+    "src/teach/cards/staff-e4.jpg",
+    "src/teach/cards/staff-d4-bare.jpg",
+    "src/teach/cards/staff-d4.jpg",
+    "src/teach/cards/staff-g4-bare.jpg",
+    "src/teach/cards/staff-g4.jpg",
+    "src/teach/cards/staff-b4-bare.jpg",
+    "src/teach/cards/staff-b4.jpg",
     "src/teach/cards/ta-a-a-a.jpg",
     "src/teach/cards/ta-a.jpg",
     "src/teach/cards/ta-di-mi.jpg",

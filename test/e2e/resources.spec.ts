@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { keysOf, levelsOf } from '../../src/exercises/model';
-import { LAYOUT, PITCH_NAME, noteY, type StaveNote } from '../../src/notation/stave';
-import { frequencyOf } from '../../src/music/pitch';
+import { LAYOUT, MIDI, PITCH_NAME, isStaveNote, noteY, type StaveNote } from '../../src/notation/stave';
+import { frequencyOf, frequencyOfMidi } from '../../src/music/pitch';
 import { CARD_NOTES } from '../../src/teach/resource-sets';
 import { ROOT } from './support/fixtures';
 import { expect, test } from './support/test';
@@ -69,8 +69,8 @@ async function firstPitch(page: Page): Promise<number> {
     const rough = best(150, 800, 2);
     return best(rough - 3, rough + 3, 0.05);
 }
-/** The pitch a card should sound at in a key (do's MIDI note). */
-const pitchOfCard = (id: string, tonic = 60) => frequencyOf({ tonic }, CARD_NOTES[id])!;
+/** The pitch a card should sound at: a scale point in a key (do's MIDI note); a stave note at its own pitch, in any key. */
+const pitchOfCard = (id: string, tonic = 60) => (isStaveNote(id) ? frequencyOfMidi(MIDI[id]) : frequencyOf({ tonic }, CARD_NOTES[id])!);
 /** Teaching settings kept on the device before the page loads (not on the blank page a test opens first, which has no storage). */
 const keep = (page: Page, settings: object) => page.addInitScript(([key, value]) => { if (location.protocol.startsWith('http')) localStorage.setItem(key, value); }, [SETTINGS, JSON.stringify(settings)] as const);
 
@@ -215,7 +215,7 @@ test.describe('ready-made activities @resources', () => {
         expect(await page.locator('.choice').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C']);
         const pitch = await page.evaluate((note) => (window as any).__seesongTest.exercises.pitchCard(note), r.sequence[1]);
         await expect(choice(page, r.sequence[1]).locator('img')).toHaveAttribute('src', pitch);
-        const [low, high] = await page.evaluate(() => ['do', 'do-high'].map((n) => (window as any).__seesongTest.exercises.pitchCard(n) as string));
+        const [low, high] = await page.evaluate(() => ['c4', 'c5'].map((n) => (window as any).__seesongTest.exercises.pitchCard(n) as string));
         expect(high, 'the C above middle C is drawn as its own card ("high" over its C)').not.toBe(low);
         await choice(page, r.sequence[1]).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
@@ -267,33 +267,52 @@ test.describe('ready-made activities @resources', () => {
         expect(width).toBeGreaterThan(0.9);
     });
 
-    test('Pitch is heard in a new key each round (do moves, the steps stay); kept in C when the teacher chooses; Notation always in C', async ({ page }) => {
+    test('Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key the teacher picks; Notation at its written pitches', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 1);
         const r = (await round(page))!;
         expect(r.tonic, 'the round\'s key, from the seed').toBe(keysOf(8, 42)[0]);
         const heard = await firstPitch(page);
         expect(Math.abs(heard / pitchOfCard(r.sequence[0], r.tonic) - 1), `${r.sequence[0]} in key ${r.tonic}: ${heard.toFixed(1)} Hz`).toBeLessThan(0.01);
 
-        // The teacher keeps Pitch in C.
+        // The teacher keeps one key: C at first, then D, chosen in the list, which counts only while the key stays.
         await page.getByRole('link', { name: 'Stop' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const settings = page.getByRole('dialog', { name: 'Teaching settings' });
         const changeKey = settings.getByRole('checkbox', { name: 'Pitch: a new key each round (do moves; the steps between notes stay)' });
+        const kept = settings.getByRole('combobox', { name: 'Pitch, when the key stays the same: every round in' });
         await expect(changeKey).toBeChecked();
+        await expect(kept).toBeDisabled();
+        await expect(kept).toHaveValue('60');
+        expect(await kept.locator('option').allTextContents()).toEqual(['B flat', 'B', 'C', 'D flat', 'D', 'E flat', 'E', 'F']);
         await changeKey.uncheck();
+        await expect(kept).toBeEnabled();
         await settings.getByRole('button', { name: 'Done' }).click();
         await page.locator('.levels [data-level="1"]').click();
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
         const inC = (await round(page))!;
-        expect(inC.tonic).toBeUndefined();
+        expect(inC.tonic, 'every round in C').toBe(60);
         expect(Math.abs((await firstPitch(page)) / pitchOfCard(inC.sequence[0]) - 1), 'in C').toBeLessThan(0.01);
 
-        // Notation is fixed pitch: always in C, whatever the setting.
-        await keep(page, { changeKey: true });
-        await enter(page, 'notation', 'dictation', 'stave', 1);
-        const stave = (await round(page))!;
-        expect(stave.tonic).toBeUndefined();
-        expect(Math.abs((await firstPitch(page)) / pitchOfCard(stave.sequence[0]) - 1), 'Notation in C').toBeLessThan(0.01);
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        await kept.selectOption({ label: 'D' });
+        await settings.getByRole('button', { name: 'Done' }).click();
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+        const inD = (await round(page))!;
+        expect(inD.tonic, 'every round in D').toBe(62);
+        expect(Math.abs((await firstPitch(page)) / pitchOfCard(inD.sequence[0], 62) - 1), `${inD.sequence[0]} in D`).toBeLessThan(0.01);
+        expect(await page.evaluate(() => (window as any).__seesongTest.exercises.settings()), 'kept on the device').toMatchObject({ changeKey: false, key: 62 });
+
+        // Notation is fixed pitch: heard at the pitches written, whatever key Pitch is in.
+        for (const record of [{ changeKey: true }, { changeKey: false, key: 65 }]) {
+            await keep(page, record);
+            await enter(page, 'notation', 'dictation', 'stave', 1);
+            const stave = (await round(page))!;
+            expect(stave.tonic, JSON.stringify(record)).toBeUndefined();
+            expect(isStaveNote(stave.sequence[0]), stave.sequence[0]).toBe(true);
+            expect(Math.abs((await firstPitch(page)) / frequencyOfMidi(MIDI[stave.sequence[0] as StaveNote]) - 1), `${stave.sequence[0]} as written`).toBeLessThan(0.01);
+        }
     });
 
     test('every card to choose has a name of its own, the high do too; a button that goes hands the focus to the cards', async ({ page }) => {
@@ -314,14 +333,14 @@ test.describe('ready-made activities @resources', () => {
         await page.locator('button.play').click();
         const r = await heardAll(page);
         await expect(choice(page, r.choices[0]).locator('img')).toHaveAttribute('src', await drawn(r.choices[0]));
-        await expect(choice(page, 'do')).toHaveAttribute('aria-label', 'C on the stave');
+        await expect(choice(page, 'c4')).toHaveAttribute('aria-label', 'C on the stave');
         for (const id of r.sequence.slice(1)) await choice(page, id).click();
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
         // A record kept while the stave could be coloured, with do on C, still says so. It is not read: a bell's colour is
         // a scale point, and do is scale point 1 wherever the key puts it, so the notes on the stave stay black.
         await keep(page, { staveColour: true, light: false });
         await enter(page, 'notation', 'dictation', 'stave', 1);
-        await expect(choice(page, 'sol').locator('img')).toHaveAttribute('src', await drawn('sol'));
+        await expect(choice(page, 'g4').locator('img')).toHaveAttribute('src', await drawn('g4'));
         const kept = await page.evaluate(() => (window as any).__seesongTest.exercises.settings());
         expect(kept, 'the rest of the record is kept').toMatchObject({ light: false });
         expect(kept).not.toHaveProperty('staveColour');
@@ -358,14 +377,14 @@ test.describe('ready-made activities @resources', () => {
     test('the pupil\'s note over the right one: the right note solid, the pupil\'s see-through, the stave showing through it', async ({ page }) => {
         await open(page, '#notation');
         // The right note C (on its ledger line), the pupil's G (on the second line up).
-        const src = await page.evaluate(() => (window as any).__seesongTest.exercises.answerCard('do', 'sol', true) as string);
+        const src = await page.evaluate(() => (window as any).__seesongTest.exercises.answerCard('c4', 'g4', true) as string);
         const k = 400 / LAYOUT.side;
         const at = (y: number) => [Math.round(LAYOUT.noteX * k), Math.round(y * k)] as const;
         const points = {
-            right: at(noteY('do')),
-            yoursOnTheLine: at(noteY('sol')),
-            yoursOffTheLine: at(noteY('sol') - 0.28 * LAYOUT.space),
-            panel: at(noteY('sol') - 1.5 * LAYOUT.space),
+            right: at(noteY('c4')),
+            yoursOnTheLine: at(noteY('g4')),
+            yoursOffTheLine: at(noteY('g4') - 0.28 * LAYOUT.space),
+            panel: at(noteY('g4') - 1.5 * LAYOUT.space),
         };
         const light = await page.evaluate(async ([s, pts]) => {
             const im = new Image(); im.src = s; await im.decode();
@@ -511,9 +530,9 @@ test.describe('ready-made activities @resources', () => {
     test('the stave cards and pitch cards drawn on the page are the committed card files', async ({ page }) => {
         await open(page, '#notation');
         for (const [note, words, file] of [
-            ['sol', true, 'staff-sol.jpg'], ['do-high', true, 'staff-do-high.jpg'], ['do', false, 'staff-do-bare.jpg'],
+            ['g4', true, 'staff-g4.jpg'], ['c5', true, 'staff-c5.jpg'], ['c4', false, 'staff-c4-bare.jpg'],
             // a pitch card: the same drawing the activities answer with
-            ['do-high', null, 'pitch-do-high.jpg'], ['fa', null, 'pitch-fa.jpg'],
+            ['c5', null, 'pitch-c5.jpg'], ['f4', null, 'pitch-f4.jpg'],
         ] as const) {
             const drawn = await page.evaluate(([n, w]) => (w === null ? (window as any).__seesongTest.exercises.pitchCard(n) : (window as any).__seesongTest.exercises.staveCard(n, w)), [note, words] as const);
             const saved = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards', file)).toString('base64')}`;

@@ -7,8 +7,11 @@ import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } fr
 import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
 import { seededRandom } from '../../src/audio/synth';
-import { STAVE_NOTES } from '../../src/notation/stave';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from '../../src/teach/resource-sets';
+import { MIDI, STAFF_STEP, STAVE_NOTES, isStaveNote } from '../../src/notation/stave';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from '../../src/teach/resource-sets';
+
+/** A note's place in steps of the scale: a scale point from do, a stave note by its line or space. Only differences count. */
+const placeOf = (id: string) => (isStaveNote(id) ? STAFF_STEP[id] : CARD_NOTES[id].octave * 7 + CARD_NOTES[id].degree);
 import { CARD_FILES } from '../../src/workspace/card-art';
 
 /** Every activity, look and level, with a label for messages. */
@@ -40,7 +43,11 @@ describe('the activities and their levels', () => {
                     expect(CARD_BEATS[id], id).toBeTruthy();
                     if ((CARD_LENGTH[id] ?? 1) > 1) expect(look, `${label}: ${id}`).toBe('syllables');
                     if (id === REST) expect(look, `${label}: ${id}`).toBe('characters');
-                } else expect(CARD_NOTES[drawn ? id : pictureId(look, id)], id).toBeTruthy();
+                } else if (look === 'stave' || look === 'pitches') {
+                    // A Notation card is a note on the stave: filed by its pitch, heard at that pitch.
+                    expect(isStaveNote(id), `${label}: ${id}`).toBe(true);
+                    expect(CARD_PITCHES[pictureId(look, id)], `${label}: ${id}`).toBe(MIDI[id as keyof typeof MIDI]);
+                } else expect(CARD_NOTES[pictureId(look, id)], `${label}: ${id}`).toBeTruthy();
             }
         // Keep the beat has no cards: each level is the beat, with less support.
         for (const level of levelsOf('rhythm', 'pulse', 'beat')) {
@@ -71,10 +78,13 @@ describe('the activities and their levels', () => {
                 }
     });
 
-    it('Pitch and Notation share the notes\' steps, Notation naming them by pitch; a picture is found by look', () => {
+    it('Pitch and Notation ask with the same steps between the notes, Notation filing and naming them by pitch; a picture is found by look', () => {
         expect(levelsOf('pitch', 'perception', 'bells')).toBe(levelsOf('pitch', 'perception', 'hands'));
-        const steps = (levels: readonly Level[]) => levels.map((l) => ({ ...l, about: '' }));
-        for (const kind of ['perception', 'dictation'] as const) expect(steps(levelsOf('notation', kind, 'stave')), kind).toEqual(steps(levelsOf('pitch', kind, 'bells')));
+        // The same sizes of step from the level's first note, the same lengths and leaps; Notation's notes are pitches.
+        const shape = (levels: readonly Level[]) => levels.map((l) => ({ length: l.length, leap: l.leap, steps: l.cards.map((c) => placeOf(c) - placeOf(l.cards[0])) }));
+        for (const kind of ['perception', 'dictation'] as const) expect(shape(levelsOf('notation', kind, 'stave')), kind).toEqual(shape(levelsOf('pitch', kind, 'bells')));
+        for (const kind of ['perception', 'dictation', 'reading'] as const)
+            for (const level of levelsOf('notation', kind, 'stave')) for (const id of level.cards) expect(isStaveNote(id), `${kind} ${level.name}: ${id}`).toBe(true);
         // Notation never names a note by its solfa: a note on the stave is a fixed pitch, and do moves with the key.
         expect(ACTIVITIES.notation.find((a) => a.kind === 'reading')).toMatchObject({ looks: ['pitches'], about: 'A note on the stave: which pitch is it?' });
         for (const a of ACTIVITIES.notation) {
@@ -84,8 +94,8 @@ describe('the activities and their levels', () => {
         expect(levelsOf('notation', 'reading', 'pitches')[0].about).toBe('C (below the stave), G (the second line) or high C (the third space)');
         expect(levelsOf('notation', 'reading', 'bells')).toEqual([]);
         expect(pictureId('hands', 'do-high')).toBe('hand-do-high');
-        expect(pictureId('stave', 'sol')).toBe('staff-sol');
-        expect(pictureId('pitches', 'sol')).toBe('pitch-sol');
+        expect(pictureId('stave', 'g4')).toBe('staff-g4');
+        expect(pictureId('pitches', 'g4')).toBe('pitch-g4');
         expect(pictureId('bells', 'sol')).toBe('sol');
         expect(pictureId('syllables', 'ta-di')).toBe('ta-di');
     });
@@ -142,8 +152,7 @@ describe('rounds: every answer needs listening (or reading)', () => {
                     expect(r.sequence[0], label).not.toBe(REST);
                     if (level.leap !== undefined)
                         for (let i = 1; i < r.sequence.length; i++) {
-                            const step = (id: string) => CARD_NOTES[id].octave * 7 + CARD_NOTES[id].degree;
-                            expect(Math.abs(step(r.sequence[i]) - step(r.sequence[i - 1])), `${label}: ${r.sequence}`).toBeLessThanOrEqual(level.leap);
+                            expect(Math.abs(placeOf(r.sequence[i]) - placeOf(r.sequence[i - 1])), `${label}: ${r.sequence}`).toBeLessThanOrEqual(level.leap);
                         }
                 }
     });
@@ -251,6 +260,13 @@ describe('teaching settings', () => {
         expect(TEMPOS.map(beatSeconds)).toEqual([1, 0.75, 0.6]);
     });
 
+    it('keep one key for Pitch when the key does not change: C at first, any key offered, nothing else', () => {
+        expect(DEFAULT_SETTINGS.key).toBe(60);
+        for (const key of [58, 62, 65]) expect(settingsFrom({ changeKey: false, key }).key, String(key)).toBe(key);
+        for (const key of [57, 66, 61.5, '62', null]) expect(settingsFrom({ key }).key, String(key)).toBe(60);
+        expect(settingsFrom({ key: 62 })).toEqual({ ...DEFAULT_SETTINGS, key: 62 });
+    });
+
     it('never colour the stave notes: do is scale point 1, not C; an old record that chose the colour keeps its other choices', () => {
         expect(Object.keys(DEFAULT_SETTINGS).filter((k) => /colou?r/i.test(k))).toEqual([]);
         for (const old of [{ staveColour: true, light: false }, { colour: true, light: false }]) {
@@ -279,9 +295,14 @@ describe('sounds', () => {
         expect(melody(['do', 'mi'], 1).starts).toEqual([0, 1]);
     });
 
-    it('a hand sign and a stave card sound as their bell', () => {
+    it('a hand sign sounds as its bell, in any key; a note on the stave sounds at its own pitch, whatever the key', () => {
         expect(Array.from(melody(['hand-do', 'hand-sol']).samples)).toEqual(Array.from(melody(['do', 'sol']).samples));
-        expect(Array.from(melody(['staff-do', 'staff-do-high']).samples)).toEqual(Array.from(melody(['do', 'do-high']).samples));
+        expect(Array.from(melody(['hand-do', 'hand-sol'], NOTE_SECONDS, 62).samples)).toEqual(Array.from(melody(['do', 'sol'], NOTE_SECONDS, 62).samples));
+        for (const note of STAVE_NOTES)
+            for (const tonic of [58, 60, 62, 65]) {
+                const hz = pitchOf(melody([note], NOTE_SECONDS, tonic).samples);
+                expect(Math.abs(hz / equalTempered(MIDI[note]) - 1), `${note} with do on ${tonic}: ${hz.toFixed(1)} Hz`).toBeLessThan(0.005);
+            }
     });
 
     it('a rhythm counts in, then claps where the syllables fall; a silent beat has only the click', () => {

@@ -42,6 +42,22 @@ async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'):
     }, [picture, corner] as const);
 }
 
+/** The MIDI note that sounds strongest in the made board's full song between two times (the Goertzel algorithm, notes 52 to 81). */
+async function loudestNote(page: Page, from: number, to: number): Promise<number> {
+    const got = await hook(page, 'fullSongSamples', from, to);
+    expect(got, 'the full song').not.toBeNull();
+    const { rate, samples } = got!;
+    const strength = (hz: number) => {
+        const coeff = 2 * Math.cos((2 * Math.PI * hz) / rate);
+        let s1 = 0, s2 = 0;
+        for (const v of samples) { const s = v + coeff * s1 - s2; s2 = s1; s1 = s; }
+        return s1 * s1 + s2 * s2 - coeff * s1 * s2;
+    };
+    let best = 0, most = -1;
+    for (let midi = 52; midi <= 81; midi++) { const v = strength(440 * 2 ** ((midi - 69) / 12)); if (v > most) { most = v; best = midi; } }
+    return best;
+}
+
 test.describe('make your own Pitch board @pitch-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -165,6 +181,58 @@ test.describe('make your own Pitch board @pitch-make', () => {
         const badge = await noteBadge(page, (await hook(page, 'getTilePictures'))[0][0]!, 'left');
         expect(badge.white, 'a white badge (it was a dark one with thin white notes)').toBeGreaterThan(0.6);
         expect(badge.dark, 'a dark note and edge in it').toBeGreaterThan(0.05);
+    });
+
+    test('the key: a board of bells is made in the key chosen in Audio, do sounding on its note; the next board starts in it; stave cards take none', async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await card(page, 'Sol').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        const key = page.getByRole('combobox', { name: 'Key' });
+        await expect(key, 'C at first').toHaveValue('60');
+        // With the Key added, every control of the panel is still in view at 1280 x 720 without scrolling (its note and
+        // status, below them, may need the panel scrolled, as they did before).
+        const inView = await page.evaluate(() => {
+            const panel = document.querySelector('#audio-settings-details')!.getBoundingClientRect();
+            return ['#audio-sound', '#audio-key', '#audio-tempo', '#audio-countin', '#audio-beat'].map((sel) => {
+                const b = document.querySelector(sel)!.getBoundingClientRect();
+                return { sel, shown: b.height > 0 && b.top >= panel.top && b.bottom <= Math.min(panel.bottom, innerHeight) };
+            });
+        });
+        for (const { sel, shown } of inView) expect(shown, `${sel} in view`).toBe(true);
+        expect(await key.locator('option').allTextContents()).toEqual(['B flat', 'B', 'C', 'D flat', 'D', 'E flat', 'E', 'F']);
+        await setAudio(page, { tempo: 60 });
+        // At 60 beats a minute after a four-beat count-in: do from 4 s, sol from 5 s.
+        expect(await loudestNote(page, 4.05, 4.9), 'do in C').toBe(60);
+        expect(await loudestNote(page, 5.05, 5.9), 'sol in C').toBe(67);
+        await setAudio(page, { key: 62 });
+        expect(await loudestNote(page, 4.05, 4.9), 'do in D').toBe(62);
+        expect(await loudestNote(page, 5.05, 5.9), 'sol in D: the step from do kept').toBe(69);
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]), 'the timing is the same').toEqual([[4, 5], [5, 6]]);
+
+        // The next board on this device starts in D.
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await expect(key).toHaveValue('62');
+        await setAudio(page, { tempo: 60 });
+        expect(await loudestNote(page, 4.05, 4.9), 'do in D').toBe(62);
+
+        // Stave cards are written pitches: no key to choose, and middle C sounds as middle C.
+        await page.goto('/resource-creator-notation/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await tray(page).getByRole('button', { name: /^Place C\b/ }).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await expect(page.locator('#audio-key-field')).toBeHidden();
+        await setAudio(page, { tempo: 60 });
+        expect(await loudestNote(page, 4.05, 4.9), 'middle C, whatever key the bells were in').toBe(60);
     });
 
     test('Back from the video returns to the board of cards, with the lengths kept, and the video can be made again', async ({ page }) => {

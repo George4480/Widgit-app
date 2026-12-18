@@ -1,11 +1,12 @@
-// The sounds of the exercises, as samples (pure): a bell for each note at its pitch in the round's key (do is middle C
-// unless the round has another key), and a beat of a rhythm card as clicks on the beat and claps where its syllables
+// The sounds of the exercises, as samples (pure): a bell for each note (a scale point where the round's key puts it; a
+// note on the stave at its own pitch), and a beat of a rhythm card as clicks on the beat and claps where its syllables
 // fall. The page plays them (src/exercises/page.ts).
 
 import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../audio/synth';
 import { soundsOf } from './rhythm-time';
-import { frequencyOf } from '../music/pitch';
+import { frequencyOf, frequencyOfMidi } from '../music/pitch';
 import { CARD_NOTES } from '../teach/resource-sets';
+import { MIDI, isStaveNote } from '../notation/stave';
 
 export { SAMPLE_RATE };
 
@@ -13,10 +14,11 @@ export { SAMPLE_RATE };
 export const NOTE_SECONDS = 0.75;
 export const BEAT_SECONDS = 0.75;
 
-/** Middle C as a MIDI note: do in C, and the key of every Notation round (a note on the stave is a fixed pitch). */
+/** Middle C as a MIDI note: the key a Pitch round is heard in unless the teacher or the round chooses another. */
 export const MIDDLE_C = 60;
 
-const hz = (id: string, tonic: number) => frequencyOf({ tonic }, CARD_NOTES[id])!;
+/** A note's frequency: a stave note at its pitch, whatever the key; a scale point (a bell or a hand sign) in the key whose do is `tonic`. */
+const hz = (id: string, tonic: number) => (isStaveNote(id) ? frequencyOfMidi(MIDI[id]) : frequencyOf({ tonic }, CARD_NOTES[id])!);
 
 /** What the page needs to play a pattern and light its cards in time: the samples, when each card starts, when each count-in beat sounds, and when the last card's time is over. */
 export interface Timed {
@@ -27,8 +29,8 @@ export interface Timed {
 }
 
 /**
- * Bell notes one after another, `gap` seconds apart (any note in CARD_NOTES: a bell, a hand sign or a stave card), in the
- * key whose do is the MIDI note `tonic`: the notes keep their steps from do in any key.
+ * Bell notes one after another, `gap` seconds apart: scale points (a bell or a hand sign, CARD_NOTES) in the key whose do
+ * is the MIDI note `tonic`, so they keep their steps from do in any key; stave notes (c4 … c5) at their own pitches.
  */
 export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDLE_C): Timed {
     const starts = ids.map((_, i) => i * gap);

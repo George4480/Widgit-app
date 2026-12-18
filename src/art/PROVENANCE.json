@@ -894,7 +894,7 @@
       "derivedFrom": "docs/brand/pitch-cards/hand-do-high-bare.jpg"
     },
     {
-      "path": "src/teach/cards/staff-do.jpg",
+      "path": "src/teach/cards/staff-c4.jpg",
       "sha256": "0a0003fa0368e4dace3e5e9e347d519c5469d4575904f804627c2f06ebf7aa26",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -904,7 +904,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-do-bare.jpg",
+      "path": "src/teach/cards/staff-c4-bare.jpg",
       "sha256": "db4a03dd28d4c308ec49d71cbc9a89449604cf1546d68b7ab7a1889e61f92eca",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -914,7 +914,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-re.jpg",
+      "path": "src/teach/cards/staff-d4.jpg",
       "sha256": "e49a8f631154865b1a3f935656a498b2ef19108583cce8acb64c6ac5035407cf",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -924,7 +924,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-re-bare.jpg",
+      "path": "src/teach/cards/staff-d4-bare.jpg",
       "sha256": "0b49cec515c6609b19a6112841e3de2f9ba3b85325c8347eef16ece453251c05",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -934,7 +934,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-mi.jpg",
+      "path": "src/teach/cards/staff-e4.jpg",
       "sha256": "04aba50ff92004a5675821a05d4d40bff3dd3dda7fcea577321277532b9b0b4d",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -944,7 +944,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-mi-bare.jpg",
+      "path": "src/teach/cards/staff-e4-bare.jpg",
       "sha256": "2b8084dffb1dd454873d3170b8d14366295ae44096194cf1fe3b0535aba978a7",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -954,7 +954,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-fa.jpg",
+      "path": "src/teach/cards/staff-f4.jpg",
       "sha256": "6263422213766661607b9d41fd0d7272962892ae2caef72d99902438240f5982",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -964,7 +964,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-fa-bare.jpg",
+      "path": "src/teach/cards/staff-f4-bare.jpg",
       "sha256": "6dc0521277c83c87109673d729dee189642d71970f21a4dab65ab66e345fdde9",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -974,7 +974,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-sol.jpg",
+      "path": "src/teach/cards/staff-g4.jpg",
       "sha256": "d25142e9207d9a5b14dd27ca26d9a37db34eb03cac7a965cf3b2e4660c68bcb2",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -984,7 +984,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-sol-bare.jpg",
+      "path": "src/teach/cards/staff-g4-bare.jpg",
       "sha256": "c650b237b555e861b4452b7d5f6b8b09e3b68174c989cd22a7313a64837ca40a",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -994,7 +994,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-la.jpg",
+      "path": "src/teach/cards/staff-a4.jpg",
       "sha256": "9d9f71bc61b32356d09f8c64a2212de225a7c26f8720241e4b538bbea6d8e37a",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1004,7 +1004,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-la-bare.jpg",
+      "path": "src/teach/cards/staff-a4-bare.jpg",
       "sha256": "9714bfeb35495a5b3b7412874429b4ff203d4540b1e0ca53ca15e0da7c55cea9",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1014,7 +1014,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-ti.jpg",
+      "path": "src/teach/cards/staff-b4.jpg",
       "sha256": "bc233e5ff55fae7e434616688b839a08922a2faba17d5abfc55e1fa3aba3b4db",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1024,7 +1024,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-ti-bare.jpg",
+      "path": "src/teach/cards/staff-b4-bare.jpg",
       "sha256": "7b5374169885479af918171292c823719465129b59669d95c7d655016a7f1111",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1034,7 +1034,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-do-high.jpg",
+      "path": "src/teach/cards/staff-c5.jpg",
       "sha256": "7ecf7478c827afb48869542c6511973fce64d7cc3231fca2a2469ae4789f7a33",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1044,7 +1044,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/staff-do-high-bare.jpg",
+      "path": "src/teach/cards/staff-c5-bare.jpg",
       "sha256": "50d534c90110ed3716241e7d5203c2ede9e4d34645c47720d52da70637d85fc2",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-16",
@@ -1054,7 +1054,7 @@
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-do.jpg",
+      "path": "src/teach/cards/pitch-c4.jpg",
       "sha256": "02eb1e2b43253bd09a334f6ab2cbd3d4d2cb910f4c1067b9c177a4ac89e82a25",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1064,7 +1064,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-re.jpg",
+      "path": "src/teach/cards/pitch-d4.jpg",
       "sha256": "af9f6304b068e68079277fff3a7b935592f059cbc3d6eb00bd11780daacfb40d",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1074,7 +1074,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-mi.jpg",
+      "path": "src/teach/cards/pitch-e4.jpg",
       "sha256": "4e24e51046df4cf941d04812e14df2763a36b197f36c8247139e01539819ce0c",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1084,7 +1084,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-fa.jpg",
+      "path": "src/teach/cards/pitch-f4.jpg",
       "sha256": "5170e41d8bdefdb938f67d6df0148f45d778567439a13028f6b004e47c766f69",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1094,7 +1094,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-sol.jpg",
+      "path": "src/teach/cards/pitch-g4.jpg",
       "sha256": "84f3fff17be4e903e529114c07b5adb1ed58afcce124db632eef0f19657c28ad",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1104,7 +1104,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-la.jpg",
+      "path": "src/teach/cards/pitch-a4.jpg",
       "sha256": "70386ec4efffabdb3e0b6cb04f0e69d34252c95cd39212c6411a6917248f27d1",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1114,7 +1114,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-ti.jpg",
+      "path": "src/teach/cards/pitch-b4.jpg",
       "sha256": "9a98ad794cbb580b4cf9b11a71de444cdd913775ebd2b2c455b11ec33070a361",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",
@@ -1124,7 +1124,7 @@
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
     {
-      "path": "src/teach/cards/pitch-do-high.jpg",
+      "path": "src/teach/cards/pitch-c5.jpg",
       "sha256": "81f68195f5a0735bf5441328d8104a02f9110394b7c2778db7d4bc98ca184a1e",
       "creator": "drawn in this repository by code: src/notation/stave.ts, saved by docs/brand/make-stave-cards.mjs",
       "date": "2026-12-17",

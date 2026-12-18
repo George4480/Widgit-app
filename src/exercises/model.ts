@@ -19,7 +19,9 @@
 // Pure: no page and no sound. The rounds come from a seeded generator, so a test can say exactly what a level asks.
 
 import { seededRandom } from '../audio/synth';
+import { KEY_RANGE } from '../music/pitch';
 import { CARD_LENGTH, CARD_NOTES } from '../teach/resource-sets';
+import { STAFF_STEP, STAVE_NOTES, isStaveNote } from '../notation/stave';
 
 export type Area = 'rhythm' | 'pitch' | 'notation';
 export type Kind = 'perception' | 'dictation' | 'reading' | 'pulse' | 'tap' | 'echo';
@@ -37,8 +39,9 @@ export interface Level {
     /** What the level asks, in a line. */
     readonly about: string;
     /**
-     * The cards in play: rhythm cards by their id; notes by their names in C major (do … do-high: middle C to the C
-     * above), drawn in whichever look is chosen (`pictureId`).
+     * The cards in play, drawn in whichever look is chosen (`pictureId`): rhythm cards by their id; Pitch's notes by their
+     * scale points (do … ti, and do-high, the high do), heard in the round's key; Notation's by their pitches (c4, middle
+     * C, … c5, the C above), heard at those pitches.
      */
     readonly cards: readonly string[];
     /** Dictation of a tune: how many notes long a pattern is. */
@@ -115,29 +118,29 @@ const NOTE_LEVELS: Record<'perception' | 'dictation', readonly Level[]> = {
     ],
 };
 
-/** Levels with the same cards and steps, said another way. */
-const sayAgain = (levels: readonly Level[], abouts: readonly string[]): readonly Level[] => levels.map((l, i) => ({ ...l, about: abouts[i] }));
 /**
- * Notation's levels: the same steps as Pitch's, from middle C (do in C) to the C above, named by their pitches, since a note on
- * the stave is a fixed pitch.
+ * Notation's levels: the notes on the stave from middle C to the C above, filed and named by their pitches, since a note
+ * on the stave is a fixed pitch. They ask what Pitch's levels ask, with the same sizes of step between the notes.
  */
+const STAVE = STAVE_NOTES;
+const WIDE = ['c4', 'g4', 'c5'];
 const NOTATION_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly Level[]> = {
-    perception: sayAgain(NOTE_LEVELS.perception, [
-        'C, G or high C: higher, lower or the same',
-        'C, E, G or high C',
-        'C to G, step by step',
-        'Every note from C to high C',
-    ]),
-    dictation: sayAgain(NOTE_LEVELS.dictation, [
-        'Three notes from C, E and G',
-        'Four notes from C to G, by steps and skips',
-        'Five notes from C to high C',
-    ]),
+    perception: [
+        lv('Level 1', 'C, G or high C: higher, lower or the same', WIDE),
+        lv('Level 2', 'C, E, G or high C', ['c4', 'e4', 'g4', 'c5']),
+        lv('Level 3', 'C to G, step by step', STAVE.slice(0, 5)),
+        lv('Level 4', 'Every note from C to high C', STAVE),
+    ],
+    dictation: [
+        lv('Level 1', 'Three notes from C, E and G', ['c4', 'e4', 'g4'], 3, 4),
+        lv('Level 2', 'Four notes from C to G, by steps and skips', STAVE.slice(0, 5), 4, 2),
+        lv('Level 3', 'Five notes from C to high C', STAVE, 5, 4),
+    ],
     reading: [
-        lv('Level 1', 'C (below the stave), G (the second line) or high C (the third space)', FAR),
-        lv('Level 2', 'Add E, on the bottom line', ['do', 'mi', 'sol', 'do-high']),
-        lv('Level 3', 'C to G: lines and spaces', SCALE.slice(0, 5)),
-        lv('Level 4', 'Every note from C to high C', SCALE),
+        lv('Level 1', 'C (below the stave), G (the second line) or high C (the third space)', WIDE),
+        lv('Level 2', 'Add E, on the bottom line', ['c4', 'e4', 'g4', 'c5']),
+        lv('Level 3', 'C to G: lines and spaces', STAVE.slice(0, 5)),
+        lv('Level 4', 'Every note from C to high C', STAVE),
     ],
 };
 
@@ -242,11 +245,11 @@ export interface Round {
 }
 
 /**
- * The keys Pitch rounds are heard in. In movable do the steps between the notes are what is taught (a fifth is a fifth
- * wherever it starts), so do moves: from the B flat below middle C to the F above it (MIDI 58 to 65), keeping the high
- * do singable.
+ * The keys Pitch rounds are heard in (src/music/pitch.ts). In movable do the steps between the notes are what is taught
+ * (a fifth is a fifth wherever it starts), so do moves: from the B flat below middle C to the F above it (MIDI 58 to
+ * 65), keeping the high do singable.
  */
-export const KEY_RANGE = { low: 58, high: 65 } as const;
+export { KEY_RANGE };
 
 /**
  * A key for each of `count` rounds, from the seed and never the same twice running. It draws on a stream of its own, so
@@ -291,8 +294,12 @@ export function balanced<T>(items: readonly T[], count: number, random: () => nu
     return bag;
 }
 
-/** A note's place in the scale, counting up from do (do 1 … ti 7, the high do 8). */
+/**
+ * A note's place, counting in steps of the scale: a scale point from do (do 1 … ti 7, the high do 8); a stave note by its
+ * line or space (middle C -2, D -1 … the C above 5). Only the distance between two notes is used.
+ */
 const stepOf = (id: string): number | undefined => {
+    if (isStaveNote(id)) return STAFF_STEP[id];
     const note = Object.hasOwn(CARD_NOTES, id) ? CARD_NOTES[id] : undefined;
     return note ? note.octave * 7 + note.degree : undefined;
 };

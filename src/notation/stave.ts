@@ -4,9 +4,8 @@
 // solfa name of its own. A card writes its pitch beneath, or shows the note alone. Its note is always black: a bell's
 // colour is a scale point (do is scale point 1, wherever the key puts it), not a pitch.
 //
-// In the code the notes are filed under their scale points in C major (do … do-high: middle C to the C above), as the
-// bells' cards are, so a stave note sounds through the same pitch model as a bell with do on C. That is filing only:
-// nothing shown says so, and what is shown is always the pitch.
+// In the code, too, each note is filed by its pitch, c4 (middle C) to c5 (the C above), and sounds at that pitch (MIDI);
+// no stave note is filed under a solfa name, because solfa belongs to a key and the stave here has none.
 //
 // Pitch cards (drawPitchCard) answer a note on the stave: one pitch on a card of its own.
 //
@@ -17,16 +16,20 @@
 // it. Everything else is lines, an oval and a word.
 
 /** The notes a stave card shows. */
-export const STAVE_NOTES = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'] as const;
+export const STAVE_NOTES = ['c4', 'd4', 'e4', 'f4', 'g4', 'a4', 'b4', 'c5'] as const;
 export type StaveNote = (typeof STAVE_NOTES)[number];
 
-/** Where each note sits, in half-spaces up from the bottom line (E above middle C): do on the first ledger line below. */
-export const STAFF_STEP: Readonly<Record<StaveNote, number>> = { do: -2, re: -1, mi: 0, fa: 1, sol: 2, la: 3, ti: 4, 'do-high': 5 };
+/** Where each note sits, in half-spaces up from the bottom line (E above middle C): middle C on the first ledger line below. */
+export const STAFF_STEP: Readonly<Record<StaveNote, number>> = { c4: -2, d4: -1, e4: 0, f4: 1, g4: 2, a4: 3, b4: 4, c5: 5 };
 
 /** The pitch of each note, as it is written: middle C to the C above. */
-export const PITCH: Readonly<Record<StaveNote, string>> = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', ti: 'B', 'do-high': 'C' };
+export const PITCH: Readonly<Record<StaveNote, string>> = { c4: 'C', d4: 'D', e4: 'E', f4: 'F', g4: 'G', a4: 'A', b4: 'B', c5: 'C' };
 /** What each note is called, the C above middle C told from middle C. */
-export const PITCH_NAME: Readonly<Record<StaveNote, string>> = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', ti: 'B', 'do-high': 'High C' };
+export const PITCH_NAME: Readonly<Record<StaveNote, string>> = { c4: 'C', d4: 'D', e4: 'E', f4: 'F', g4: 'G', a4: 'A', b4: 'B', c5: 'High C' };
+/** The pitch each note sounds at, as a MIDI note number (60 is middle C). */
+export const MIDI: Readonly<Record<StaveNote, number>> = { c4: 60, d4: 62, e4: 64, f4: 65, g4: 67, a4: 69, b4: 71, c5: 72 };
+/** Whether an id is one of the stave's notes. */
+export const isStaveNote = (id: string): id is StaveNote => Object.hasOwn(STAFF_STEP, id);
 
 export const INK = '#1d1a2c';
 export const PANEL = '#ffffff';
@@ -121,7 +124,7 @@ export const LAYOUT = {
 /** The height of a note's centre on the card, in card units. */
 export const noteY = (note: StaveNote): number => LAYOUT.top + 4 * LAYOUT.space - STAFF_STEP[note] * LAYOUT.space / 2;
 
-/** The ledger lines a note needs (their heights, in card units): one for do, none for the others here. */
+/** The ledger lines a note needs (their heights, in card units): one for middle C, none for the others here. */
 export function ledgersOf(note: StaveNote): number[] {
     const out: number[] = [];
     for (let step = -2; step >= STAFF_STEP[note]; step -= 2) out.push(LAYOUT.top + 4 * LAYOUT.space - step * LAYOUT.space / 2);
@@ -258,8 +261,8 @@ export function drawPitchCard(ctx: Context, note: StaveNote, size: number = LAYO
     ctx.textBaseline = 'alphabetic';
     const P = PITCH_LAYOUT;
     ctx.font = `700 ${P.size}px Andika, sans-serif`;
-    ctx.fillText(PITCH[note], L.side / 2, note === 'do-high' ? P.highY : P.y);
-    if (note === 'do-high') {
+    ctx.fillText(PITCH[note], L.side / 2, note === 'c5' ? P.highY : P.y);
+    if (note === 'c5') {
         ctx.font = `700 ${P.high.size}px Andika, sans-serif`;
         ctx.fillText('high', L.side / 2, P.high.y);
     }

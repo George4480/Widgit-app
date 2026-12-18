@@ -735,7 +735,7 @@ The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the me
 
 The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds); the sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept. The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and the stave cards taking none (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
 `test/e2e/phrase-next.spec.ts` (`@phrase-next`) tests the Phrase line look-ahead on a Rhythm board: with another row after it, the band above the row holds the next row's first tile; on the last row, and on a one-row board, it is empty.
 
@@ -783,8 +783,9 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
   tune with stave cards (each with its pitch and black, even where an old record chose the bells' colours: do is
   scale point 1, not C);
-- Pitch heard in a new key each round (the first note's pitch measured against the round's key), in C when the teacher
-  turns the key change off, and Notation always in C;
+- Pitch heard in a new key each round (the first note's pitch measured against the round's key), or in the one key the
+  teacher keeps when the key change is off (C at first, then D, chosen in the settings and kept on the device), and
+  Notation at its written pitches whatever key Pitch is in;
 - the teaching settings, each switch on its own (none colours the stave notes), kept through a reload;
 - the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without), and the
   pitch cards too;

@@ -3353,14 +3353,16 @@
              the nine groups below are drawers, shown one at a time, and the drop-down's list is built from their rows
              (setupStylePicker in index.tsx), so a group's picture, name and note are written once. The panel's own row and the
              drawers' rows are not shown. Everything starts shut, with the list of groups ready (data-picking). -->
-        <!-- The audio of a board made from cards: what the notes sound like, the tempo, whether the beat is heard and how long the
-             count-in is. Changing any of them makes the audio again and times the video again, in place (src/workspace/make-board.ts
+        <!-- The audio of a board made from cards: what the notes sound like, the tempo, whether the beat is heard, how long the
+             count-in is and, for bells and hand signs, the key (where do sounds). Changing any of them makes the audio again and
+             times the video again, in place (src/workspace/make-board.ts
              fills the lists and does the rebuilding). Only boards made from cards have it (the Audio button is hidden otherwise). -->
         <details id="audio-settings-details">
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</summary>
             <div class="audio-panel">
                 <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
                 <label class="make-field" for="audio-sound"><span id="audio-sound-label">Sound</span><select id="audio-sound"></select></label>
+                <label class="make-field" id="audio-key-field" for="audio-key" hidden><span>Key</span><select id="audio-key"></select></label>
                 <label class="make-field" for="audio-tempo"><span>Tempo</span>
                     <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
                     <output id="audio-tempo-value" for="audio-tempo">80 beats a minute</output></label>
