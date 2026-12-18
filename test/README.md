@@ -741,8 +741,11 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 with everything else, Firefox and WebKit in the non-blocking job, which uploads its report with each browser's file.
 It judges the file as the browser made it (WebM, or MP4 where a browser records that): a video and a sound track, the
 song's length worked out from the fixture (within a frame when encoded frame by frame, within 0.2 s when recorded as it
-plays), and first and last pictures that are not blank as that browser draws them. What is and is not verified, Safari
-included (unverified: no device), is `docs/verification/export-devices.md`.
+plays), and first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium
+decodes them, whichever browser made the file: Playwright's WebKit drew a flat picture from its own file (18 December),
+and a browser that cannot play its own file back must not pass for a failed export. The job installs Chromium's
+headless shell for this. What is and is not verified, Safari included (unverified: no device), is
+`docs/verification/export-devices.md`.
 
 `test/e2e/reduce-animation.spec.ts` (`@reduce-animation`) tests Reduce animation, one setting for this device shared by
 Resources and See Song, with a choice of its own in each video (src/ui/reduce-animation.ts; plan criterion 1a.8):

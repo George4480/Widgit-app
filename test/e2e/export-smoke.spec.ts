@@ -5,7 +5,9 @@
 // The file is judged as that browser made it, whichever container it chose (WebM, or MP4 where a browser records
 // that): it has a video and a sound track, it lasts as long as the song (within a frame when the browser encodes frame
 // by frame, within the real-time recorder's 0.2 s when it records the canvas as it plays), and its first and last
-// pictures are not blank, as the browser itself decodes and draws them.
+// pictures are not blank and not the same picture (a video that froze on its first frame is not an export). Chromium decodes the pictures, whichever browser made the file: Playwright's WebKit on Linux
+// drew a flat picture from its own file (CI, 18 December 2026), though Chromium found pictures at both ends of it, and
+// a browser that cannot play its own file back must not pass for one whose export failed.
 
 import type { Buffer } from 'node:buffer';
 import { hook } from './support/app';
@@ -20,6 +22,9 @@ const FRAME = 1 / FPS;
 const REALTIME_TOLERANCE = 0.2;
 /** Below this spread of brightness a picture is one flat colour: blank. As export.spec.ts measures it. */
 const MIN_LUMA_STD = 2;
+/** Below this mean difference in brightness, pixel by pixel, the first and last pictures are the same: the video froze.
+ *  The micro project's two differ by about 13 (CI's Firefox and WebKit files, 18 December 2026). */
+const MIN_CHANGE = 2;
 
 interface Facts { kind: 'webm' | 'mp4'; seconds: number; video: boolean; audio: boolean; frameByFrame: boolean }
 
@@ -70,7 +75,7 @@ function factsOf(buf: Buffer): Facts {
 test.describe('export smoke test (S.1)', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('the micro project exports in this browser: a file the length of the song, with sound, and pictures at both ends @smoke', async ({ page }, testInfo) => {
+    test('the micro project exports in this browser: a file the length of the song, with sound, and pictures at both ends that differ @smoke', async ({ page, playwright }, testInfo) => {
         test.setTimeout(240_000);
         const spec = await buildProject(page, 'micro');
         // The song's length, worked out from the fixture rather than asked of the app: the longer of the song's audio
@@ -90,30 +95,37 @@ test.describe('export smoke test (S.1)', () => {
         const tolerance = facts.frameByFrame ? FRAME : REALTIME_TOLERANCE;
         expect(Math.abs(facts.seconds - song), `length ${facts.seconds.toFixed(3)} s against ${song.toFixed(3)} s`).toBeLessThanOrEqual(tolerance + 1e-6);
 
-        // The first and last pictures, as this browser decodes and draws the file.
-        const spread = await page.evaluate(async ({ b64, type, times }) => {
+        // The first and last pictures, as Chromium decodes and draws the file.
+        const reference = await playwright.chromium.launch();
+        const seen = await reference.newPage().then((decoder) => decoder.evaluate(async ({ b64, type, times }) => {
             const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
             const video = document.createElement('video');
             video.muted = true;
             video.preload = 'auto';
             video.src = URL.createObjectURL(new Blob([bytes], { type }));
-            await new Promise<void>((resolve, reject) => { video.onloadeddata = () => resolve(); video.onerror = () => reject(new Error(`this browser cannot play its own ${type}`)); });
+            await new Promise<void>((resolve, reject) => { video.onloadeddata = () => resolve(); video.onerror = () => reject(new Error(`Chromium cannot play this ${type}`)); });
             const canvas = document.createElement('canvas');
             canvas.width = 320; canvas.height = 180;
             const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-            const out: number[] = [];
+            const spread: number[] = [];
+            const pictures: Float32Array[] = [];
             for (const t of times) {
                 await new Promise<void>((resolve) => { video.onseeked = () => resolve(); video.currentTime = t; });
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const luma = new Float32Array(d.length / 4);
                 let sum = 0, sq = 0;
-                for (let i = 0; i < d.length; i += 4) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += l; sq += l * l; }
-                const n = d.length / 4;
-                out.push(Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)));
+                for (let i = 0; i < luma.length; i++) { const l = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]; luma[i] = l; sum += l; sq += l * l; }
+                spread.push(Math.sqrt(Math.max(0, sq / luma.length - (sum / luma.length) ** 2)));
+                pictures.push(luma);
             }
-            return out;
-        }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] });
-        expect(spread[0], 'the first picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
-        expect(spread[1], 'the last picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
+            let change = 0;
+            for (let i = 0; i < pictures[0].length; i++) change += Math.abs(pictures[1][i] - pictures[0][i]);
+            return { spread, change: change / pictures[0].length };
+        }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] }))
+            .finally(() => reference.close());
+        expect(seen.spread[0], 'the first picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
+        expect(seen.spread[1], 'the last picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
+        expect(seen.change, 'the last picture differs from the first: the video did not freeze').toBeGreaterThan(MIN_CHANGE);
     });
 });

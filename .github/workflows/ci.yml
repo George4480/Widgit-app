@@ -122,7 +122,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps firefox webkit
+      # Chromium's headless shell too: export-smoke.spec.ts decodes each browser's exported file in it.
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npx playwright test --project firefox --project webkit --trace off
         env:
           SEESONG_BROWSERS: firefox,webkit
