@@ -8355,10 +8355,20 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         const cy = bandH * v + bandH / 2;
         // The leader sings the whole line; a follower sings the phrase it was
         // given, a whole number of tiles behind.
-        const pStart = v === 0 ? 0 : canonPhraseStart(v);
-        const pEnd = v === 0 ? Math.max(0, syms.length - 1) : canonPhraseEnd(v);
+        let pStart = v === 0 ? 0 : canonPhraseStart(v);
+        let pEnd = v === 0 ? Math.max(0, syms.length - 1) : canonPhraseEnd(v);
         // Locked to the leader while it sings, then on its own recorded rhythm.
         const target = canonVoiceTileAt(v, time);
+        // Once its phrase is done, a voice with an ending to sing (its repeats of the loop, or the unison pass) sings
+        // the loop's tiles, which need not lie inside its own phrase: its lane runs over both (KD68: it stopped on the
+        // last tile of its phrase while the other lanes sang on).
+        const loop = canonLoopBounds();
+        const ending = !!loop && time >= canonPhraseEndTime(v)
+            && (canonLoopRepeatsFor(v) > 0 || (canonUnisonOn() && canonUnisonTileAt(time) >= 0));
+        if (ending && loop) {
+            pStart = Math.min(pStart, loop.start);
+            pEnd = Math.max(pEnd, loop.end);
+        }
         // Count-ins are a genuine time quantity, so they still work in seconds —
         // measured to the real moment this voice enters.
         const enterT = v === 0 ? firstStart : canonEntryTime(v);
@@ -8420,12 +8430,11 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             }
             ctx.restore();
         } else {
-            // Clamp into this voice's phrase: it holds the last tile once done
-            // rather than running on through the rest of the line.
+            // Clamp into this voice's phrase (and its ending): it holds the last tile once done rather than running on
+            // through the rest of the line.
             const activeIdx = Math.max(pStart, Math.min(pEnd, target));
             if (activeIdx >= 0 && activeIdx < syms.length) {
-                // Bound the context tiles to this voice's phrase too, not just
-                // the active one.
+                // Bound the context tiles to the same tiles, not just the active one.
                 note(`voice ${v} ${activeIdx}`);
                 drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd);
             }
@@ -8446,20 +8455,29 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     }
 }
 
+/** What a round's or canon's lane leaves clear above and below its tallest card, as a share of the lane's height. */
+const LANE_CLEAR = 0.06;
+
 // One voice's conveyor (prev / active / next) in a band centred at cy, with the
 // tiles sat on colour-coded cards so each group can follow its own colour.
 // `minIndex`/`maxIndex` bound the tiles this voice may show at all. A canon
-// follower sings only its own phrase, so the faded prev/next context tiles must
-// stay inside it — otherwise a voice whose phrase starts at tile 10 shows tile 9
+// follower sings only its own phrase (and, in its ending, the loop), so the faded
+// prev/next context tiles must stay inside it — otherwise a voice whose phrase starts at tile 10 shows tile 9
 // beside it, a tile that voice never sings. Defaults span the whole line, which
 // is what the round (every voice sings everything) wants.
 function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w: number, cy: number, bandH: number, tint: string, minIndex: number = 0, maxIndex: number = Number.MAX_SAFE_INTEGER) {
     const cfg = appState.styleConfig;
     const scaffoldLevel = currentScaffoldLevel();
     const k = frameScale(ctx);
-    // Cap against k, not 1, so the row grows with the frame instead of staying
-    // authored-size and shrinking relative to a larger export.
-    const rowScale = Math.min(k, bandH / 240);
+    // A lane's row is sized to the lane: its tallest card (a tile at the largest of the three sizes, its padding, which
+    // grows with the row, and the highlighted card's ring, which grows with the frame) fits inside the lane with a clear
+    // margin above and below, whatever the sizes chosen and however many voices (KD67: at the first sizes the
+    // highlighted card was taller than its lane and crossed the dividers: at 360p, about 10 px into each lane beside a
+    // four-voice canon's lane of 90 px).
+    // Capped at k, so the row grows with the frame and is never larger than the conveyor's own.
+    const ring = 3 * k;
+    const tallest = 200 * Math.max(cfg.activeScale, cfg.nextScale, cfg.prevScale) + 2 * 12;
+    const rowScale = Math.max(0, Math.min(k, (bandH * (1 - 2 * LANE_CLEAR) - ring) / tallest));
     const baseSize = 200 * rowScale;
     const spacing = cfg.spacing * rowScale;
     const cx = w / 2;
@@ -8470,19 +8488,20 @@ function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w
         const size = baseSize * scale;
         const ratio = Math.min(size / img.width, size / img.height);
         const dw = img.width * ratio, dh = img.height * ratio;
-        const pad = (active ? 12 : 8) * k;
+        const pad = (active ? 12 : 8) * rowScale;
+        const corner = 12 * rowScale;
         ctx.save();
         ctx.globalAlpha = opacity;
         // Colour-coded card behind the tile.
         ctx.fillStyle = tint;
         ctx.globalAlpha = opacity * (active ? 0.22 : 0.14);
-        roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, 12 * k);
+        roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
         ctx.fill();
         if (active) {
             ctx.globalAlpha = opacity;
             ctx.strokeStyle = tint;
-            ctx.lineWidth = 3 * k;
-            roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, 12 * k);
+            ctx.lineWidth = ring;
+            roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
             ctx.stroke();
         }
         ctx.globalAlpha = opacity;

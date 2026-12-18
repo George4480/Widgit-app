@@ -1,6 +1,6 @@
 # See Song: delivery plan (amended)
 
-> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. See "Where things stand" for what is merged (updated 2026-12-17).
+> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. See "Where things stand" for what is merged (updated 2026-12-18).
 
 ## Context
 
@@ -70,6 +70,7 @@ What is wanted, in order:
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
 - **Done on 17 and 18 December (this stage):**
+  - Round and canon cards stay inside their lanes (#89; the owner's live check, item 3; KD67, split from KD28): each lane's row is sized to the lane, its tallest card filling 88% of it, so the pictures in lanes are about 15% smaller. Checking the unison ending with it found KD68 (a voice whose phrase did not cover the loop stayed on its own last tile through its ending), fixed with it. KD28's other part, the faded cards' size, is the owner's to decide.
   - Undo for every edit, the first one too (#88; the owner's live check, item 2; B3's undo coverage, brought forward; KD38, KD40, and KD01 with them). A new project's history begins with the project; Define-view edits, a recording and Finish each take their own snapshot; Save is there from the start, in board mode too, whose format file is now committed. Still open in B3: KD39, KD41, KD42.
   - Boards keep their tune (#87; the owner's live check, second fix; format 0.2.1). A board's project keeps the music it was made with, under `resources`: the tune as a rhythm or pitch definition (tempo, count-in, key, each card in reading order) and how it was played (instrument or pitched sound, the beat). Opened again where its cards are made, its Audio panel shows that and its songs are made again, byte for byte; from there it can be re-timed or moved to another key, as this plan asked. Built differently from the plan in one way, and recorded here: there is no `occurrence.music` yet. A made board's tiles in reading order are its events in order, which is all reopening needs; a link from each step to its event waits for the first feature that needs one (the Notation editor, or practice versions). Older builds: a 0.2.0 build opens a 0.2.1 file and drops `resources` if it saves again (`npm run compat-check`, now with that build).
   - A video or a save asked for straight after a change on a made board's Audio panel waits for the new audio, under the export overlay ("Making the audio again…"); Cancel drops it. Before, it was made from the project as it was, at the old tempo (#86; the owner's live check, first fix).
@@ -101,7 +102,7 @@ What is wanted, in order:
      - a video or a save asked for straight after a change on the Audio panel waits for the new audio (it was made at the old tempo; done in #86);
      - a reopened board keeps its tempo, sound, beat, count-in and key (it came back at 80 beats a minute and Clap): "boards keep their tune", brought forward (done in #87).
   2. The first grid edit can be undone (deleting a detected box before the order was set left Undo disabled): KD38 and KD40, B3's undo coverage, brought forward (done in #88; KD01 with it).
-  3. Four-voice canon cards stay in their lanes (the highlighted card's border crossed the dividers): new. By the lane's own sizes every round and canon has it: 6 to 10 pixels over each divider at the preview's size, the same share in a video. The unison ending is to be checked with it.
+  3. Four-voice canon cards stay in their lanes (the highlighted card's border crossed the dividers): new. By the lane's own sizes every round and canon had it: 6 to 10 pixels over each divider at the preview's size, the same share in a video (KD67, split from KD28; done). The unison ending was checked with it, and one lane was not in unison: a voice whose phrase did not cover the loop stayed on its own last tile (KD68; done). Whether a lane's faded cards should be the highlighted card's size is the owner's decision (KD28).
 
   Then the Save Package (A+): "first make the same project reopen and export as intended; then make it portable." Not checked by the owner: importing a lone PNG or MP3, Safari on a real device, a classroom's speaker delay.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
@@ -141,16 +142,15 @@ What is wanted, in order:
   - **Buttons:** better everywhere, starting from a before-and-after sheet the owner signs off.
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main` (the owner's order of 18 December first):**
-  1. The owner's live check: the highlighted card inside its lane in rounds and canons.
-  2. A+, the Save Package (the owner's go-ahead of 18 December, after those).
-  3. The rest of B3: the export lock, recovery from failed exports, one export at a time, the bounds that keep recorded timings, and the undo cases left (KD18 to 22, 39, 41, 42, 50, 51). In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
-  4. Waiting for the owner: Buttons (the sign-off of the sheet), the Notation editor (where it goes; its first step, jsPDF 4.2.1, is #75), whole PDF pages (KD55, how the sheet is found).
-  5. The Pitch sets.
-  6. Releases 1b, 2, 3a and 3b, then 6.
+  1. A+, the Save Package (the owner's go-ahead of 18 December, after the live check's three fixes, now done).
+  2. The rest of B3: the export lock, recovery from failed exports, one export at a time, the bounds that keep recorded timings, and the undo cases left (KD18 to 22, 39, 41, 42, 50, 51). In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
+  3. Waiting for the owner: Buttons (the sign-off of the sheet), the Notation editor (where it goes; its first step, jsPDF 4.2.1, is #75), whole PDF pages (KD55, how the sheet is found).
+  4. The Pitch sets.
+  5. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
-  - KD28 and KD29 to KD31 go with the B slices that touch their code (KD07 was fixed in B1, KD01 with the undo coverage).
+  - KD29 to KD31 go with the B slices that touch their code (KD07 was fixed in B1, KD01 with the undo coverage). KD28 waits for the owner's decision on the size of a lane's faded cards.
 
 ## The map
 
