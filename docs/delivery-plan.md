@@ -76,6 +76,7 @@ What is wanted, in order:
   - The staircase for Pitch's aural perception and dictation; a wrong tune keeps the pupil's cards, see-through (#71).
   - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
   - Solfege tied to no pitch (#73): the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
+  - S, the automated part: an export smoke test in Firefox and WebKit (non-blocking, its report uploaded with each browser's file), and `docs/verification/export-devices.md`, which records what is verified and that Safari is not (no device).
   - Reduce animation (1a commits 6 and 6f, as the owner's decisions changed them): one setting for the device, shared by Resources and See Song, and a choice of its own in each video (`styleConfig.reduceAnimation`: device, on or off; the plan's `calmMotion: auto | on | off` under the owner's name). Every See Song mode is calmed (criterion 1a.8, tested frame by frame), the Motion button is fixed (KD44 to KD46), and an export decides it once.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
@@ -115,13 +116,12 @@ What is wanted, in order:
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main`:**
   1. Buttons (after the owner's sign-off).
-  2. The Notation editor.
-  3. S (the automated part).
-  4. B1, then B2 (revised as above), then B3.
-  5. A+ (waits for the owner's reopening check).
-  6. Boards keep their tune.
-  7. The Pitch sets.
-  8. Releases 1b, 2, 3a and 3b, then 6.
+  2. The Notation editor (its first step, jsPDF 4.2.1, is #75).
+  3. B1, then B2 (revised as above; with pdf.js 4.2 or later, as #75 proposes), then B3.
+  4. A+ (waits for the owner's reopening check).
+  5. Boards keep their tune.
+  6. The Pitch sets.
+  7. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
