@@ -8,7 +8,7 @@ import { deflateSync } from 'node:zlib';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
-import { analyseVideo } from '../support/exports';
+import { analyseVideo, exportOutcome } from '../support/exports';
 import { buildProject } from '../support/project';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
@@ -16,8 +16,9 @@ import {
     syncReady, tapTiles, timedProject, timings,
 } from '../characterisation/c06-09-helpers';
 import {
-    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, frame, pixelAt, rgb,
-    renderUnderWay, resultReady, segButton, setMode, toResult, VOICE_COLOURS, type DrawnRect, type PresentationMode,
+    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, frame, pixelAt, recorderRefusals,
+    recordingLeft, recordingMark, recordingProbe, renderUnderWay, resultReady, rgb, segButton, setMode, toResult, VOICE_COLOURS,
+    type DrawnRect, type PresentationMode,
 } from '../characterisation/c10-11-helpers';
 
 const fmt = (n: number) => n.toFixed(1);
@@ -129,6 +130,102 @@ test.fail('a video\'s file name tags the stage that was previewed when its expor
         await page.keyboard.press('Enter');
     });
     expect(file.name).toBe('Micro_stage1_full.webm');
+});
+
+// ---- Row 11: the real-time recording ---------------------------------------
+// The real-time export records the canvas and the song with MediaRecorder (renderJobRealtime and
+// renderProgressiveVideo in index.tsx). Chromium's recorder accepts what the app asks for, so these tests make it
+// behave as another browser's does (recordingProbe): the blocking suite then runs what the Firefox and WebKit smoke
+// tests found on CI.
+
+const KD63 = 'The real-time export asks MediaRecorder for the first of "video/webm;codecs=vp9", "video/webm;codecs=vp8", '
+    + '"video/webm" and "video/mp4" that isTypeSupported accepts, and for "video/webm" when it accepts none '
+    + '(pickRecorderMime, index.tsx). Firefox refuses at start() a list of codecs that names no sound codec when the stream '
+    + 'has sound ("An audio track cannot be recorded: video/webm;codecs=vp8 indicates an unsupported codec"). A browser that '
+    + 'offers none of the four is asked for "video/webm" anyway: Playwright\'s WebKit on Linux refused it, and the browser\'s '
+    + 'own format is never tried. Either way the export fails with an alert and no file. In Firefox that happens whenever the '
+    + 'machine is too slow for the frame-by-frame encoder (CI, 18 December 2026), and always for the progressive video, '
+    + 'which records in real time. Found by the export smoke test (S.1).';
+
+test.fail('a real-time export keeps its sound in a browser that wants the sound\'s codec named, as Firefox does', {
+    tag: ['@known-defect', '@KD63', '@C11'],
+    annotation: { type: 'known-defect', description: KD63 },
+}, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(recordingProbe({ recorder: 'names-sound' }));
+    await buildProject(page, 'micro');
+    const outcome = await exportOutcome(page, '#download-full-mix', { path: 'realtime', timeoutSec: 90 });
+    expect(outcome.alert, 'no alert').toBeUndefined();
+    expect(outcome.file?.name, 'a WebM file').toMatch(/_full\.webm$/);
+    const a = await analyseVideo(page, outcome.file!.buffer);
+    expect(['V_VP9', 'V_VP8'], 'a video track').toContain(a.video.codec);
+    expect(a.audio?.codec, 'a sound track').toBe('A_OPUS');
+});
+
+test.fail('a real-time export records in the browser\'s own format when the browser offers none of the app\'s', {
+    tag: ['@known-defect', '@KD63', '@C11'],
+    annotation: { type: 'known-defect', description: KD63 },
+}, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(recordingProbe({ recorder: 'own-format-only' }));
+    await buildProject(page, 'micro');
+    const outcome = await exportOutcome(page, '#download-full-mix', { path: 'realtime', timeoutSec: 90 });
+    expect(outcome.alert, 'no alert').toBeUndefined();
+    expect(outcome.file?.name, 'a WebM file, Chromium\'s own format').toMatch(/_full\.webm$/);
+    const a = await analyseVideo(page, outcome.file!.buffer);
+    expect(['V_VP9', 'V_VP8'], 'a video track').toContain(a.video.codec);
+    expect(a.audio?.codec, 'a sound track').toBe('A_OPUS');
+});
+
+const KD64 = 'When MediaRecorder will not start, the progressive video\'s start() call sits outside the try that catches a '
+    + 'refused recorder (renderProgressiveVideo, index.tsx), so the error escapes the async function: there is no alert, and '
+    + 'the "Rendering…" screen stays up for good, its canvas capture and AudioContext with it. The other exports report '
+    + 'the refusal but leave the canvas capture running and their AudioContext open: renderJobRealtime lets them go only '
+    + 'when the recorder stops. A progressive video that ends, made or cancelled, also leaves its canvas capture running: '
+    + 'finish() stops no track. Found with KD63.';
+
+test.fail('a progressive video whose recording cannot start closes its screen and says why', {
+    tag: ['@known-defect', '@KD64', '@C11'],
+    annotation: { type: 'known-defect', description: KD64 },
+}, async ({ page }) => {
+    await page.addInitScript(recordingProbe({ recorder: 'never-starts' }));
+    await buildProject(page, 'micro');
+    const mark = await recordingMark(page);
+    const outcome = await exportOutcome(page, '#btn-export-progressive', { timeoutSec: 20 });
+    expect(await recorderRefusals(page), 'the recorder refused').not.toEqual([]);
+    expect(outcome.alert, 'the page says it cannot record').toBe('Recording not supported or codec missing.');
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+    expect((await hook(page, 'getUi')).exporting, 'no export running').toBe(false);
+    await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
+});
+
+test.fail('an export whose recording cannot start lets go of its canvas capture and its sound', {
+    tag: ['@known-defect', '@KD64', '@C11'],
+    annotation: { type: 'known-defect', description: KD64 },
+}, async ({ page }) => {
+    await page.addInitScript(recordingProbe({ recorder: 'never-starts' }));
+    await buildProject(page, 'micro');
+    const mark = await recordingMark(page);
+    const outcome = await exportOutcome(page, '#download-full-mix', { path: 'realtime', timeoutSec: 20 });
+    expect(await recorderRefusals(page), 'the recorder refused').not.toEqual([]);
+    expect(outcome.alert, 'the page says why').toBeDefined();
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+    await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
+    expect(outcome.alert, 'in the words the progressive video uses').toBe('Recording not supported or codec missing.');
+});
+
+test.fail('a progressive video, once ended, lets go of its canvas capture', {
+    tag: ['@known-defect', '@KD64', '@C11'],
+    annotation: { type: 'known-defect', description: KD64 },
+}, async ({ page }) => {
+    await page.addInitScript(recordingProbe());
+    await buildProject(page, 'micro');
+    const mark = await recordingMark(page);
+    await page.locator('#btn-export-progressive').click();
+    await renderUnderWay(page, 1);
+    await page.locator('#btn-cancel-render').click();
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+    await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
 });
 
 // ---- Row 10: the Result view ---------------------------------------------
