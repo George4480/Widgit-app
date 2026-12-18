@@ -11,6 +11,7 @@ export * from './draft';
 export * from './board';
 export * from './notes';
 export * from './state';
+export * from './resources';
 export * from './load';
 export { parseSave, compareVersions, type ParseResult } from './parse';
 export { serialize, type SerializeOptions } from './serialize';

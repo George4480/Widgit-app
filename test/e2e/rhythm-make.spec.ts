@@ -14,6 +14,8 @@ import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } fro
 import { openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
+import { loadAndWait } from './migration/helpers';
+import { differences } from '../../src/project';
 import { expect, test } from './support/test';
 
 const MAKE = '/resource-creator-rhythm/';
@@ -298,6 +300,56 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#rendering-overlay')).toBeHidden();
         expect(await download).toBe('none');
         expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 2.5], [2.5, 3]]);
+    });
+
+    // A board's project keeps the music it was made with (format 0.2.1). Opened again another day, in a page that holds
+    // nothing of it, the board came back at the first choices (80 beats a minute, Clap) and with no songs.
+    test('a board saved and opened again in a new page comes back as it was made: its tempo, sound, count-in and beat, and the same songs', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 40, sound: 'woodblock', countIn: 2, beat: false });
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const saved = JSON.parse(text);
+        expect(saved.version).toBe('0.2.1');
+        expect(saved.resources).toHaveLength(1);
+        expect(saved.resources[0]).toMatchObject({ id: 'board', kind: 'rhythm', set: 'rhythm', sound: { instrument: 'woodblock', beat: false } });
+        expect(saved.resources[0].definition).toMatchObject({ tempo: 40, countIn: 2, events: [{ beats: 1 }, { beats: 1 }, { beats: 1 }] });
+
+        // A new page, as on another day: nothing of the board is held.
+        await startMaking(page);
+        const messages = await loadAndWait(page, text, { name: 'board.json' });
+        expect(messages.join('\n')).toContain('Its audio is being made again, as it was made: at its tempo, with its sound.');
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        await expect(page.locator('#audio-tempo')).toHaveValue('40');
+        await expect(page.locator('#audio-tempo-value')).toHaveText('40 beats a minute');
+        await expect(page.locator('#audio-sound')).toHaveValue('woodblock');
+        await expect(page.locator('#audio-countin')).toHaveValue('2');
+        await expect(page.locator('#audio-beat')).not.toBeChecked();
+        expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'my-board-full.wav', backing: 'my-board-backing.wav' });
+        // Saved again, it is the same project: the same songs (named by their content), timings, music and look.
+        const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(differences(again, saved)).toEqual([]);
+    });
+
+    test('a board opened where other cards are made says where it was made, and leaves its audio alone', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+
+        await page.goto('/resource-creator-syllables/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        const messages = await loadAndWait(page, text, { name: 'board.json' });
+        expect(messages.join('\n')).toContain('This board was made from cards in Create. Open it there, from the same cards, to make its audio again.');
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
+        expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
     });
 
     test('with the beat off the Full video has the sounds alone; the Backing video is still the beat', async ({ page }) => {

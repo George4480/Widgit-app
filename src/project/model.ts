@@ -17,10 +17,11 @@
 //    musical definition.
 
 import type { GridConfig, ScaffoldConfig, StyleConfig } from '../types';
+import type { BoardResource } from './resources';
 
 export const APP_NAME = 'See Song';
-/** The format this build writes. */
-export const FORMAT_VERSION = '0.2.0';
+/** The format this build writes. 0.2.1 adds `resources`: the music a board made from cards was made with. */
+export const FORMAT_VERSION = '0.2.1';
 /** `app` values a file may carry: the current name and the one it had before. */
 export const ACCEPTED_APP_NAMES: readonly string[] = ['See Song', 'Widget Machine'];
 
@@ -139,6 +140,8 @@ export interface ProjectModel {
     assets: AssetRecord[];
     audio: ModelAudio;
     ids: IdCounters;
+    /** The music a board made from cards was made with (src/project/resources.ts). Absent for every other project. */
+    resources?: BoardResource[];
 }
 
 export const emptyNames = (): SourceNames => ({ pdfName: '', imageNames: [], audioVocalName: '', audioBackingName: '' });

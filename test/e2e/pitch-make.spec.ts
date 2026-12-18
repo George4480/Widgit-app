@@ -7,6 +7,9 @@ import type { Page } from '@playwright/test';
 import { hook, undoInfo } from './support/app';
 import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 import { openAudio, setAudio } from './support/audio';
+import { captureDownload } from './support/app';
+import { loadAndWait } from './migration/helpers';
+import { differences } from '../../src/project';
 import { expect, test } from './support/test';
 
 const PITCH = '/resource-creator-pitch/';
@@ -233,6 +236,32 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await expect(page.locator('#audio-key-field')).toBeHidden();
         await setAudio(page, { tempo: 60 });
         expect(await loudestNote(page, 4.05, 4.9), 'middle C, whatever key the bells were in').toBe(60);
+    });
+
+    test('a board of bells saved and opened again in a new page keeps its key, sound and tempo, whatever key this device last chose', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await card(page, 'Sol').click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { key: 62, sound: 'xylophone', tempo: 50 });
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const saved = JSON.parse(text);
+        expect(saved.resources[0]).toMatchObject({ id: 'board', kind: 'pitch', set: 'pitch', sound: { sound: 'xylophone', beat: true } });
+        expect(saved.resources[0].definition).toMatchObject({ tempo: 50, tonic: 62, events: [{ degree: 1 }, { degree: 5 }] });
+
+        await startMaking(page);
+        // The device's key is C again: what comes back is the board's own.
+        await page.evaluate(() => localStorage.setItem('seesong.make.key', '60'));
+        await loadAndWait(page, text, { name: 'bells.json' });
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        await expect(page.locator('#audio-key')).toHaveValue('62');
+        await expect(page.locator('#audio-sound')).toHaveValue('xylophone');
+        await expect(page.locator('#audio-tempo')).toHaveValue('50');
+        const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(differences(again, saved)).toEqual([]);
     });
 
     test('Back from the video returns to the board of cards, with the lengths kept, and the video can be made again', async ({ page }) => {

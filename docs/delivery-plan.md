@@ -70,6 +70,7 @@ What is wanted, in order:
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
 - **Done on 17 and 18 December (this stage):**
+  - Boards keep their tune (the owner's live check, second fix; format 0.2.1). A board's project keeps the music it was made with, under `resources`: the tune as a rhythm or pitch definition (tempo, count-in, key, each card in reading order) and how it was played (instrument or pitched sound, the beat). Opened again where its cards are made, its Audio panel shows that and its songs are made again, byte for byte; from there it can be re-timed or moved to another key, as this plan asked. Built differently from the plan in one way, and recorded here: there is no `occurrence.music` yet. A made board's tiles in reading order are its events in order, which is all reopening needs; a link from each step to its event waits for the first feature that needs one (the Notation editor, or practice versions). Older builds: a 0.2.0 build opens a 0.2.1 file and drops `resources` if it saves again (`npm run compat-check`, now with that build).
   - A video or a save asked for straight after a change on a made board's Audio panel waits for the new audio, under the export overlay ("Making the audio again…"); Cancel drops it. Before, it was made from the project as it was, at the old tempo (#86; the owner's live check, first fix).
   - Pitch heard in any key (#68).
   - Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69).
@@ -97,7 +98,7 @@ What is wanted, in order:
 - **The owner's live check (18 December, Chrome, all four areas).** The main workflows work: all six Create makers (12 Full and Backing videos decoded; held notes, the key, the three card-set switches, the PDF, ZIP and manifest), 58 of 58 Resources routes to a playable round (a scored round in all 10 activity types, Read the note to its summary), See Song from a two-page PDF and separate songs through order, cues, a nudge, reopening and resaving, and every display mode and export decoded. The problems were in editing and reusing finished work, and the owner's order for them is:
   1. A made board's audio survives reopening and export, two fixes:
      - a video or a save asked for straight after a change on the Audio panel waits for the new audio (it was made at the old tempo; done in #86);
-     - a reopened board keeps its tempo, sound, beat, count-in and key (it came back at 80 beats a minute and Clap): "boards keep their tune", brought forward.
+     - a reopened board keeps its tempo, sound, beat, count-in and key (it came back at 80 beats a minute and Clap): "boards keep their tune", brought forward (done, see below).
   2. The first grid edit can be undone (deleting a detected box before the order was set left Undo disabled): KD38 and KD40, B3's undo coverage, brought forward.
   3. Four-voice canon cards stay in their lanes (the highlighted card's border crossed the dividers): new. By the lane's own sizes every round and canon has it: 6 to 10 pixels over each divider at the preview's size, the same share in a video. The unison ending is to be checked with it.
 
@@ -139,7 +140,7 @@ What is wanted, in order:
   - **Buttons:** better everywhere, starting from a before-and-after sheet the owner signs off.
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main` (the owner's order of 18 December first):**
-  1. The owner's live check: a reopened made board keeps its music (boards keep their tune); undo for the first grid edit and every Define-view edit (KD38, KD40); the highlighted card inside its lane in rounds and canons.
+  1. The owner's live check: undo for the first grid edit and every Define-view edit (KD38, KD40); the highlighted card inside its lane in rounds and canons.
   2. A+, the Save Package (the owner's go-ahead of 18 December, after those).
   3. The rest of B3: the export lock, recovery from failed exports, one export at a time, and the bounds that keep recorded timings (KD18 to 22, 39, 41, 42, 50, 51). In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
   4. Waiting for the owner: Buttons (the sign-off of the sheet), the Notation editor (where it goes; its first step, jsPDF 4.2.1, is #75), whole PDF pages (KD55, how the sheet is found).

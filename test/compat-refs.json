@@ -12,10 +12,16 @@
       "ref": "f148897a412030620bdc62dc2c8331295d4c44a1",
       "writes": "0.1.0",
       "note": "The build in use when format 0.2.0 was introduced: the merge of the picture-card redesign."
+    },
+    {
+      "name": "before 0.2.1",
+      "ref": "6e2b5638f7cb6cf6a6d14b568d306de683ce35b7",
+      "writes": "0.2.0",
+      "note": "The build in use when format 0.2.1 was introduced: the merge of the export wait for a made board's audio (#86)."
     }
   ],
   "resaveChanges": {
-    "_about": "What an older build changes when it opens a file and saves it again, as `-` a field it drops, `+` a field it adds and `~` a value it changes (array positions written as []; the date is never counted). `everyBuild` is what these builds do to any file they open and save, their own format included: they write the names of the files they hold, and a project opened from a file holds none, so the names under `sourceFiles` (hints only, never read back) come out empty. `newerFile` is the rest, for a file of a format newer than the build's: the additions it does not know are dropped and the version is its own. A hand-written file (the four-note warm-up) carries fewer fields than a build writes; the fields a build fills in for it are not losses and are not checked. A change not listed fails the check, and so does a listed change that no file shows (the list would be out of date).",
+    "_about": "What an older build changes when it opens a file and saves it again, as `-` a field it drops, `+` a field it adds and `~` a value it changes (array positions written as []; the date is never counted). `everyBuild` is what these builds do to any file they open and save, their own format included: they write the names of the files they hold, and a project opened from a file holds none, so the names under `sourceFiles` (hints only, never read back) come out empty. `newerFile` is the rest, for a file of a format newer than the build's: the additions it does not know are dropped and the version is its own. A hand-written file (the four-note warm-up) carries fewer fields than a build writes; the fields a build fills in for it are not losses and are not checked. Nor are the fields a build adds to a file of a format older than its own, and the version it gives it: it brings the file up to its own format. A change not listed fails the check, and so does a listed change that no file shows (the list would be out of date).",
     "everyBuild": [
       "~ sourceFiles.audioBackingName",
       "~ sourceFiles.audioVocalName",
@@ -29,6 +35,7 @@
       "- ids",
       "- pages[].source",
       "- pages[].symbols[].id",
+      "- resources",
       "- timings[].id",
       "~ version"
     ]

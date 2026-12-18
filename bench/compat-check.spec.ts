@@ -93,7 +93,10 @@ if (!ref) {
 for (const s of ref ? subjects : []) {
     // A file the build wrote itself is a control: if it fails, the driver is wrong, not the file.
     const newer = compareVersions(s.version, ref.writes) > 0;
-    test(`${ref.name} opens ${s.name} (${newer ? `format ${s.version}, newer than it` : `its own format ${s.version}`})`, async ({ page }) => {
+    // A file older than the build's format is brought up to it: what the build adds, and its version, are its own format's.
+    const older = compareVersions(s.version, ref.writes) < 0;
+    const about = newer ? `format ${s.version}, newer than it` : older ? `format ${s.version}, older than it` : `its own format ${s.version}`;
+    test(`${ref.name} opens ${s.name} (${about})`, async ({ page }) => {
         const file = JSON.parse(s.text);
         await openApp(page);
         const messages = await loadAndWait(page, s.text, { name: 'project.json' });
@@ -109,8 +112,8 @@ for (const s of ref ? subjects : []) {
         expect(saved.version, 'saved as a file of its own format').toBe(ref.writes);
         const seen = [...changes(file, saved)].sort();
         const allowed = new Set([...EVERY_BUILD, ...(newer ? NEWER_FILE : [])]);
-        const unlisted = seen.filter((c) => !allowed.has(c) && !(s.handWritten && c.startsWith('+ ')));
+        const unlisted = seen.filter((c) => !allowed.has(c) && !((s.handWritten || older) && c.startsWith('+ ')) && !(older && c === '~ version'));
         expect(unlisted, 'what the build changed that test/compat-refs.json does not list').toEqual([]);
-        record({ file: s.name, version: s.version, newer, changes: seen });
+        record({ file: s.name, version: s.version, newer, older, changes: seen });
     });
 }

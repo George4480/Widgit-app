@@ -26,6 +26,7 @@
 
 import { effectiveOrder, isUntimed, tidyTiming, type DraftStep, type ProjectDraft } from './draft';
 import type { AssetRecord, IdCounters, ModelAudio, ModelSettings, PageSource, SourceNames } from './model';
+import type { BoardResource } from './resources';
 
 export interface StateTile {
     id?: string;
@@ -79,6 +80,8 @@ export interface AppSnapshot {
     ids: IdCounters;
     assets?: AssetRecord[];
     audio?: ModelAudio;
+    /** The music a board made from cards was made with (src/project/resources.ts). */
+    resources?: BoardResource[];
 }
 
 /**
@@ -153,5 +156,6 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
     };
     if (s.assets) draft.assets = s.assets.map((a) => ({ ...a }));
     if (s.audio) draft.audio = { ...s.audio };
+    if (s.resources && s.resources.length > 0) draft.resources = JSON.parse(JSON.stringify(s.resources));
     return draft;
 }
