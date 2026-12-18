@@ -272,8 +272,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD60 | fixed (pending release) | C02 | A file dropped on the page anywhere but the places that take one (the app bar, the Upload view away from its drop zone, the page itself) was opened by the browser in this tab, leaving the app and the open project for the file. | `file-drop.spec.ts` |
 | KD61 | fixed (pending release) | C13 | Two presses of Undo or Redo before the first had finished decoding the tiles' pictures emptied and refilled the same lists, so the project ended with both joined: the song twice as long, with twice the recorded times. | `undo-pictures.spec.ts` |
 | KD62 | fixed (pending release) | C13 | Each undo snapshot held every tile's own picture as PNG text, re-encoded at full size: one phone photo (4000 × 3000, a 7 MB JPEG) made every snapshot about 38 MB, so a few dozen edits came to gigabytes. Found in slice B1. | `pictures-cache.spec.ts` |
-| KD63 | open | C11 | The real-time export asked MediaRecorder for a format the browser would not record in. A list of codecs naming no sound codec ("video/webm;codecs=vp8") is refused by Firefox when the video has sound, and a browser offering none of the app's four formats was still asked for "video/webm" (Playwright's WebKit on Linux refused it), never for its own. So Firefox could not export on a machine too slow for the frame-by-frame encoder, nor ever make the progressive video. Found by the export smoke test on CI. | `known-defects/result-exports.spec.ts` |
-| KD64 | open | C11 | When the recorder would not start, the progressive video's error escaped: no message, and the "Rendering…" screen stayed up for good. The other exports said why but left their canvas capture running and their sound context open, and a progressive video that ended, made or cancelled, left its canvas capture running. Found with KD63. | `known-defects/result-exports.spec.ts` |
+| KD63 | fixed (pending release) | C11 | The real-time export asked MediaRecorder for a format the browser would not record in. A list of codecs naming no sound codec ("video/webm;codecs=vp8") is refused by Firefox when the video has sound, and a browser offering none of the app's four formats was still asked for "video/webm" (Playwright's WebKit on Linux refused it), never for its own. So Firefox could not export on a machine too slow for the frame-by-frame encoder, nor ever make the progressive video. Found by the export smoke test on CI. | `known-defects/result-exports.spec.ts` |
+| KD64 | fixed (pending release) | C11 | When the recorder would not start, the progressive video's error escaped: no message, and the "Rendering…" screen stayed up for good. The other exports said why but left their canvas capture running and their sound context open, and a progressive video that ended, made or cancelled, left its canvas capture running. Found with KD63. | `known-defects/result-exports.spec.ts` |
 
 ## Golden frames
 
@@ -779,9 +779,13 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 `test/e2e/export-smoke.spec.ts` (`@smoke`, slice S.1) exports the `micro` project in whichever browser runs it: Chromium
 with everything else, Firefox and WebKit in the non-blocking job, which uploads its report with each browser's file.
-It judges the file as the browser made it (WebM, or MP4 where a browser records that): a video and a sound track, the
-song's length worked out from the fixture (within a frame when encoded frame by frame, within 0.2 s when recorded as it
-plays), and first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium
+It takes each way the app makes a video on purpose: the Full video encoded frame by frame and recorded as it plays,
+each pinned with `forceExportPath`, and the progressive video, which always records. Left to choose, the app times the
+machine, so a run took whichever way the runner's speed decided that day, and the recording way went untested until
+CI's runners slowed and it failed in both browsers (KD63). It judges the file as the browser made it (WebM, or MP4 where
+a browser records that): a video and a sound track, the length worked out from the fixture (within a frame when encoded
+frame by frame, within 0.2 s when recorded as it plays; the progressive video's title cards and stages included), and
+first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium
 decodes them, whichever browser made the file: Playwright's WebKit drew a flat picture from its own file (18 December),
 and a browser that cannot play its own file back must not pass for a failed export. The job installs Chromium's
 headless shell for this. What is and is not verified, Safari included (unverified: no device), is

@@ -8,6 +8,7 @@ import {
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
+import { RecorderUnavailable, startRecorder } from "./src/runtime/recorder";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
 import {
@@ -8244,21 +8245,22 @@ function renderJobRealtime(opts: {
         beginHiResRender();
         const canvasStream = dom.result.canvas.captureStream(30);
         const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-
-        let recorder: MediaRecorder;
-        try {
-            const { mime, bitrate } = pickRecorderMime();
-            recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: bitrate });
-        } catch (e) {
-            audioCtx.close();
-            reject(new Error('Recording not supported or codec missing.'));
-            return;
-        }
-
         const cleanup = () => {
             canvasStream.getTracks().forEach(t => t.stop());
             audioCtx.close();
         };
+
+        scaffoldRenderLevelOverride = opts.stage;
+        let recorder: MediaRecorder;
+        try {
+            recorder = openRecorder(combined);
+        } catch (e) {
+            // Nothing is recording: let go of the capture and the sound now, as a stopped recorder would (KD64).
+            cleanup();
+            reject(e);
+            return;
+        }
+
         const chunks: BlobPart[] = [];
         recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
         // A mid-render encoder failure used to produce a silently truncated file.
@@ -8273,12 +8275,11 @@ function renderJobRealtime(opts: {
             resolve({ blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm' });
         };
 
-        scaffoldRenderLevelOverride = opts.stage;
-        recorder.start();
         const startT = audioCtx.currentTime;
-        // Start the audio only now. Starting it before the recorder existed left
-        // it running through the canvas resize, captureStream and the (~40 ms)
-        // MediaRecorder constructor, so the finished video lagged its own audio.
+        // Start the audio only now, with the recorder running. Starting it before
+        // the recorder existed left it running through the canvas resize,
+        // captureStream and the (~40 ms) MediaRecorder constructor, so the
+        // finished video lagged its own audio.
         if (opts.audioBuffer) {
             const s = audioCtx.createBufferSource();
             s.buffer = opts.audioBuffer; s.connect(dest); s.start(0);
@@ -8496,7 +8497,6 @@ function projectFileBase(): string {
         || 'see-song';
 }
 
-// Pick a supported MediaRecorder mime + a bitrate for this content.
 // Bitrate for the chosen export size. The old flat 1.6/2.5 Mbps was tuned for a
 // 640x360 frame; spending the same bits on 4x (720p) or 9x (1080p) the pixels
 // would make a bigger export look WORSE than the small one. Scaled by pixel
@@ -8509,11 +8509,28 @@ function exportBitrate(isMp4: boolean): number {
     return Math.round(base * Math.pow(ratio, 0.75));
 }
 
-function pickRecorderMime(): { mime: string; bitrate: number } {
-    const preferredTypes = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
-    let mime = "video/webm";
-    for (const t of preferredTypes) { if (MediaRecorder.isTypeSupported(t)) { mime = t; break; } }
-    return { mime, bitrate: exportBitrate(mime.includes("mp4")) };
+/**
+ * A MediaRecorder for the export's stream, already started, in the first format
+ * this browser will record it in: codec lists that name the sound's codec too,
+ * then plain WebM and MP4, then the browser's own format (src/runtime/recorder.ts,
+ * KD63). Throws RecorderUnavailable, whose message the person sees, when none
+ * starts; what each format's refusal said goes to the console.
+ */
+function openRecorder(stream: MediaStream): MediaRecorder {
+    try {
+        if (typeof MediaRecorder === 'undefined') throw new RecorderUnavailable(['this browser has no MediaRecorder']);
+        return startRecorder(stream, {
+            withSound: stream.getAudioTracks().length > 0,
+            bitrateFor: (format) => exportBitrate(format.includes('mp4')),
+            api: {
+                isTypeSupported: (format) => MediaRecorder.isTypeSupported(format),
+                create: (s, options) => new MediaRecorder(s, options),
+            },
+        }).recorder;
+    } catch (e) {
+        if (e instanceof RecorderUnavailable) console.warn('[render] no recorder would start:', e.refused.join('; '));
+        throw e;
+    }
 }
 
 // A between-sections title card for the progressive practice video.
@@ -8603,12 +8620,16 @@ async function renderProgressiveVideo() {
     }
     const canvasStream = dom.result.canvas.captureStream(30);
     const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    // However the video ends, made, cancelled or never started, the capture ends with it (KD64).
+    const stopCapture = () => canvasStream.getTracks().forEach(t => t.stop());
 
     let recorder: MediaRecorder;
     try {
-        const { mime, bitrate } = pickRecorderMime();
-        recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: bitrate });
+        // Started here, inside the try: a recorder that refuses to start must
+        // close this screen and say so, not escape and leave it up (KD64).
+        recorder = openRecorder(combined);
     } catch (e) {
+        stopCapture();
         finish();
         alert("Recording not supported or codec missing.");
         return;
@@ -8617,6 +8638,7 @@ async function renderProgressiveVideo() {
     const chunks: BlobPart[] = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     recorder.onerror = (e: any) => {
+        stopCapture();
         finish();
         alert('The video encoder stopped partway through: ' + (e?.error?.message || 'unknown error'));
     };
@@ -8627,10 +8649,10 @@ async function renderProgressiveVideo() {
             const ext = type.includes("mp4") ? "mp4" : "webm";
             downloadBlob(new Blob(chunks, { type }), `${projectFileBase()}_progressive.${ext}`);
         }
+        stopCapture();
         finish();
     };
 
-    recorder.start();
     const startT = audioCtx.currentTime;
     const started = Date.now();
 

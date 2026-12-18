@@ -1,0 +1,78 @@
+// Starting a MediaRecorder on an export's stream. This is how the real-time export makes a video: in browsers without
+// the frame-by-frame encoder, on machines where that encoder is slower than the song, and always for the progressive
+// practice video (index.tsx: renderJobRealtime and renderProgressiveVideo).
+//
+// Which format to ask for. MediaRecorder.isTypeSupported says which formats a browser records in, but a yes there is
+// not the whole answer:
+//   - A list of codecs must name one for every kind of track the stream carries. Firefox accepts
+//     "video/webm;codecs=vp8", then at start() refuses to record a sound track under it ("An audio track cannot be
+//     recorded: video/webm;codecs=vp8 indicates an unsupported codec"; CI, 18 December 2026). So a stream with sound
+//     asks for "vp9,opus" and "vp8,opus". Chromium records Opus sound in WebM either way, so its files do not change.
+//   - A browser may offer none of the listed formats and still record in its own. Playwright's WebKit on Linux
+//     offered none and refused "video/webm", which was the app's fallback. So the last try names no format.
+// Each format is tried until one starts. The constructor and start() can each refuse, and either refusal moves on
+// to the next format. A recorder that did not start is dropped.
+//
+// It reaches for no global: the browser's MediaRecorder is handed in, so the unit tests can stand in for any browser.
+
+/** What this module needs of a MediaRecorder. */
+export interface RecorderLike {
+    start(): void;
+}
+
+/** The browser's MediaRecorder, as this module uses it. */
+export interface RecorderApi<R extends RecorderLike> {
+    isTypeSupported(format: string): boolean;
+    create(stream: MediaStream, options: MediaRecorderOptions): R;
+}
+
+/** The format to try last: none named, so the browser records in its own. */
+export const OWN_FORMAT = '';
+
+/** The formats to ask for, best first, ending with the browser's own. */
+export function recorderFormats(withSound: boolean): string[] {
+    const codecs = withSound ? ['vp9,opus', 'vp8,opus'] : ['vp9', 'vp8'];
+    return [...codecs.map((c) => `video/webm;codecs=${c}`), 'video/webm', 'video/mp4', OWN_FORMAT];
+}
+
+/** No format would start. `refused` says, format by format, what the browser said. */
+export class RecorderUnavailable extends Error {
+    readonly refused: string[];
+    constructor(refused: string[]) {
+        super('Recording not supported or codec missing.');
+        this.name = 'RecorderUnavailable';
+        this.refused = refused;
+    }
+}
+
+const nameOf = (format: string) => format || 'its own format';
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Make a recorder for the stream and start it, in the first format the browser will record it in. Returns the
+ * recorder, already started, and the format asked for (OWN_FORMAT when none was named). Throws RecorderUnavailable when
+ * no format starts.
+ */
+export function startRecorder<R extends RecorderLike>(stream: MediaStream, opts: {
+    withSound: boolean;
+    /** The video bitrate to ask for in this format. */
+    bitrateFor(format: string): number;
+    api: RecorderApi<R>;
+}): { recorder: R; format: string } {
+    const refused: string[] = [];
+    for (const format of recorderFormats(opts.withSound)) {
+        try {
+            if (format !== OWN_FORMAT && !opts.api.isTypeSupported(format)) {
+                refused.push(`${nameOf(format)}: not offered`);
+                continue;
+            }
+            const videoBitsPerSecond = opts.bitrateFor(format);
+            const recorder = opts.api.create(stream, format === OWN_FORMAT ? { videoBitsPerSecond } : { mimeType: format, videoBitsPerSecond });
+            recorder.start();
+            return { recorder, format };
+        } catch (e) {
+            refused.push(`${nameOf(format)}: ${reasonOf(e)}`);
+        }
+    }
+    throw new RecorderUnavailable(refused);
+}
