@@ -2,12 +2,12 @@
 
 How a See Song project is stored: the JSON file the app saves today (format 0.2.1), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
 
-**Status.** Sections 2 to 6 describe what the app does now (slice A, merged). Section 7 describes the package, which is **not built yet**: it is written first so it can be reviewed before any code depends on it. Rules marked *Proposed* are decisions for the reviewer; they are collected in section 9.
+**Status.** Sections 2 to 7 describe what the app does now: the JSON file (slice A) and the package (slice A+, built on 18 December). The decisions behind both are collected in section 9.
 
 ## In short
 
 - **Save project** writes a small `.json` file: the arrangement, the recorded timings and the settings, plus a fingerprint of the board and songs the project was made from. It does not contain the board or the songs. Open it again with the board and songs to hand, and the pictures come back and the songs are checked against the ones the timings were recorded with.
-- **Save package** (A+) will write one `.seesong` file that holds everything: the project, the board (a PDF or pictures) and both songs, exactly as they were added. Open it on another computer with nothing else and it plays the same.
+- **Save all** writes one `.seesong` file, a package, that holds everything: the project, the board (a PDF or pictures) and both songs, exactly as they were added. Open it on another computer with nothing else and it plays the same.
 - One Open button takes either, whatever the file is called: the app looks at what is inside, not at the ending.
 
 ## 1. Words used
@@ -251,7 +251,7 @@ Everything else is part of the project, including the ids and the version. The s
 | 0.1.0 | Release 0 and before | pages, tiles, the per-page order, `globalSequence`, positional `timings`, `round` | (the reference) |
 | 0.2.0 | slice A | adds ids on tiles, steps and timings, `ids`, `assets`, `audio`, `pages[].source` | opens it; if it saves again it drops those additions and rewrites `version`; the names under `sourceFiles` come out empty because it holds no files |
 | 0.2.1 | the owner's live check (boards keep their tune) | adds `resources`: the music a board made from cards was made with (section 2.8) | a 0.2.0 build opens it, says it has a section it does not know, and, if it saves again, drops `resources` and rewrites `version`; a 0.1.0 build as for 0.2.0, and `resources` goes too |
-| package 1 | slice A+ (proposed) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1 now) | shows its ordinary "not a project file" message and changes nothing |
+| package 1 | slice A+ (18 December 2026) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1 now) | shows its ordinary "not a project file" message and changes nothing |
 
 The rules that keep this safe:
 
@@ -259,7 +259,7 @@ The rules that keep this safe:
 2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
 3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
 
-## 7. The package (`.seesong`), proposed for slice A+
+## 7. The package (`.seesong`), slice A+
 
 ### 7.1 What it is for
 
@@ -267,9 +267,9 @@ The JSON file is light and is what most people will keep sending around, but it 
 
 ### 7.2 Container
 
-A ZIP file, written with the JSZip library the app already uses for stage videos. Every entry is **stored** (compression method 0): the media is already compressed or does not compress, and a reader that refuses any other method cannot be fed a compression bomb, because every size in the file is then a real size. No encryption, no ZIP64, no data descriptors, no multi-part archives. Entries carry a fixed date, sorted by path, so one project saved twice gives the same bytes apart from the volatile fields.
+A ZIP file, written and read by the app's own small ZIP code (`src/project/zip.ts`), not by the JSZip library the app uses for stage videos. Every entry is **stored** (compression method 0): the media is already compressed or does not compress, and a reader that refuses any other method cannot be fed a compression bomb, because every size in the file is then a real size. No encryption, no ZIP64, no data descriptors, no multi-part archives, no comments or extra fields. Entries carry one fixed date (1 January 1980, the earliest a ZIP can hold) and are sorted by path, so one project saved twice gives the same bytes apart from the volatile fields.
 
-The reader checks the ZIP's central directory itself before reading any entry. JSZip cannot make these checks on its own: given two entries with one name it quietly keeps the later one, and it does not say how an entry was compressed (both tested against the version in `package.json`).
+The reader checks the ZIP's central directory itself before reading any entry: every record where the directory says and inside the file, no two entries sharing bytes, every name once (ignoring case), and every entry's CRC-32. JSZip cannot make these checks on its own: given two entries with one name it quietly keeps the later one, and it does not say how an entry was compressed (both tested against the version in `package.json`). So the writer is the reader's other half, and the unit tests check both against JSZip.
 
 ### 7.3 Layout
 
@@ -278,12 +278,14 @@ The reader checks the ZIP's central directory itself before reading any entry. J
 | `manifest.json` | what the package contains, with a size and SHA-256 for every other entry | exactly 1 |
 | `project.json` | the project, byte for byte what Save project would write (format 0.2.1 today) | exactly 1 |
 | `assets/<64 hex>` | the original bytes of one asset; the name is the asset id without `sha256:`, and has no ending | one for each asset the project refers to |
-| `definitions/<path>` | musical definitions (slices D and E) | reserved |
+| `definitions/<path>` | musical definitions. The music of a board made from cards is in `project.json` (`resources`, section 2.8), so today's projects have none here | reserved |
 | `teaching/<path>` | teaching marks and notes (release 2) | reserved |
 
 Nothing else is allowed. A package never holds videos, resized pictures, page renders or caches: only originals, and the project that refers to them.
 
-**A custom picture is not a separate entry in A+.** Format 0.2.0 keeps it inside the project as an embedded PNG, so in a package it travels inside `project.json`. Keeping the uploaded bytes as an asset needs a new optional project field, and A+.4 holds the JSON unchanged; slice B2, which keeps originals of pictures, adds it, and the layout above already has room (`assets/`).
+**A custom picture is not a separate entry in A+.** Format 0.2.0 keeps it inside the project as an embedded PNG, so in a package it travels inside `project.json`. Keeping the uploaded bytes as an asset needs a new optional project field, and A+.4 holds the JSON unchanged; a later slice that keeps originals of pictures adds it, and the layout above already has room (`assets/`).
+
+**A board made from cards** (format 0.2.1) has no board file: its page is drawn from the cards, whose pictures are in `project.json`. Its songs were made, not added, but the project records them as audio assets like any other (section 2.8), so a package carries them, and the project plays and exports wherever it is opened, in Create or in See Song.
 
 ### 7.4 `manifest.json`
 
@@ -291,7 +293,7 @@ Nothing else is allowed. A package never holds videos, resized pictures, page re
 {
   "package": { "format": 1, "created": "2026-12-11T16:00:00.000Z" },
   "app": "See Song",
-  "projectFormat": "0.2.0",
+  "projectFormat": "0.2.1",
   "entries": [
     { "path": "assets/4a699798...", "kind": "pdf",     "size": 7883,   "sha256": "4a699798...", "name": "a4p-4x4.pdf" },
     { "path": "assets/6428c58a...", "kind": "audio",   "size": 705644, "sha256": "6428c58a...", "name": "song8-backing-44k.wav" },
@@ -326,7 +328,7 @@ For `pdf`, `image` and `audio` the path must be `assets/` and the `sha256`, and 
 
 Every refusal names the entry at fault, for example: "The package was not opened because `assets/6428c58a...` has been changed or damaged: its contents do not match the manifest. Nothing in your open project changed."
 
-### 7.6 Limits (proposed)
+### 7.6 Limits
 
 | What | Limit |
 |---|---|
@@ -338,6 +340,8 @@ Every refusal names the entry at fault, for example: "The package was not opened
 
 One byte over a limit is refused with a message that says the limit; at the limit it succeeds. The reader takes the limits as a parameter so the tests can check the boundary with small packages.
 
+Measured on 18 December (criterion A+.5, `npm run bench`) on the largest synthetic project, `long` (a 30 MB package: a three-minute song and a three-page board): Save all 0.52 s; opening the package in a fresh browser 1.06 s, against 0.81 s for its project file with the board and songs already held; the page's renderer at its highest 330 MB, against 292 MB. So opening costs about the package's size again in memory, not twice it: each original is copied once, into the file the app then holds, and not hashed a second time. The limits stay as below until a device that cannot open a package near them is found.
+
 These numbers are a starting point, to be recalibrated from measurements before they are frozen. What is known: a three-minute stereo WAV at 44.1 kHz is about 30 MB, so a board and two such songs come to well under 100 MB. Hashing is not the cost: slice A's benchmark hashed the two 15 MB songs of its largest project in 46 ms with `crypto.subtle` and 199 ms with the plain implementation (about 150 MB/s), so even a package at the limit hashes in a couple of seconds. Memory is the constraint. Opening holds the package once and again while each entry is copied into the asset store, so peak memory is expected to be about twice the package, which is about 512 MiB at the limit and more than a phone may have. A+.5 records the time and peak memory of the largest synthetic project and guards them, and the limit is lowered if a real device cannot open a package near it.
 
 ### 7.7 Opening
@@ -347,10 +351,9 @@ These numbers are a starting point, to be recalibrated from measurements before 
 | The file begins with | Treated as |
 |---|---|
 | `PK` and the ZIP signature | a package |
-| (optional byte order mark and spaces) then `{` | a JSON project |
-| anything else | refused: "This is not a See Song project or package." |
+| anything else | a JSON project, read as every file was before packages; one that is not a project is refused with the message it always had ("Failed to parse project file…") |
 
-So a package renamed `.json` opens, and a JSON file renamed `.seesong` opens.
+So a package renamed `.json` opens, and a JSON file renamed `.seesong` opens. A ZIP that is not a package (the stage videos, say) is refused: "It has no manifest.json, so it is not a See Song package." (`sniffProjectFile` in `src/project/package.ts` also tells a JSON project, optional byte order mark and white space then `{`, from neither; the app reads anything that is not a package as a project file, so that the messages people already know stay as they are.)
 
 **Steps for a package**, all before anything in the open project changes:
 
@@ -359,16 +362,17 @@ So a package renamed `.json` opens, and a JSON file renamed `.seesong` opens.
 3. Read and check `manifest.json`.
 4. Read each entry and apply rule 4, showing progress ("Checking the package: 3 of 5 files") and offering Cancel until the commit.
 5. Load `project.json` through `loadProject` into a **staging** asset store (a separate store, not the app's). The usual validation, limits and repairs apply.
-6. Cross-check (*proposed*): each `pdf`, `image` and `audio` entry must have the same kind and size as the project's record of it, or the package is refused. An asset the project lists that the package does not hold is reported and the package still opens (the pictures stay grey until the board is added, as with a JSON file). A package asset the project does not use is left out, with a note.
+6. Cross-check: each `pdf`, `image` and `audio` entry must have the same kind and size as the project's record of it, or the package is refused. An asset the project lists that the package does not hold is reported and the package still opens (the pictures stay grey until the board is added, as with a JSON file). A package asset the project does not use is left out, with a note.
 7. Commit through the host in the one synchronous step. Only then do the staged assets move into the app's store.
 
 After the commit the board and both songs are held as if they had been dropped on the Upload view: the pictures are back (the hash matches, so nothing is asked), the Full and Backing songs are the project's songs, and Play works with no further step. If any step fails, the person is told which entry or rule failed and nothing has changed.
 
 ### 7.8 Saving
 
-- **Save package** builds `project.json` with `serialize`, then one `assets/<hex>` entry for each asset the project refers to, with the bytes from the asset store, each first re-hashed (`verify`) so a package can never carry bytes that do not match their name. It then writes `manifest.json`, the ZIP, and downloads `<name>.seesong`.
-- *Proposed:* Save package is offered whenever a project is open, but it never writes a package that is not self-contained. If the project refers to an asset the app does not hold (for example it was opened from a JSON file and the board was never added), the app says which, and offers Save project instead.
-- *Proposed:* **Save project** keeps writing exactly the JSON it writes today. After the download starts it says what the file does not contain ("This file holds the project, not the board or the songs (a4p-4x4.pdf, song8-full-44k.wav). Keep those files, or use Save package to put everything in one file."), shown only when the project refers to assets.
+- **Save all** (the app bar, beside Save) builds `project.json` with `serialize`, then one `assets/<hex>` entry for each asset the project refers to, with the bytes from the asset store, each hashed again first so a package can never carry bytes that do not match their name. It then writes `manifest.json`, the ZIP, and downloads `<name>.seesong`. Entries under `definitions/` and `teaching/` of the package the project was opened from go back in unchanged.
+- Save all is offered whenever a project is open, but it never writes a package that is not self-contained. If the project refers to an asset the app does not hold (for example it was opened from a JSON file and the board was never added), the app names it and offers Save project instead.
+- **Save project** keeps writing exactly the JSON it writes today. The first time in a page that it saves a project that refers to assets, a note at the foot of the window (not a dialog: it goes after 12 seconds, or when closed) says what the file does not hold: "This file holds the project, not its board or songs ("a4p-4x4.pdf", "song8-full-44k.wav"). Keep those files with it, or use Save all to put everything in one file."
+
 
 ### 7.9 What a package never does
 
@@ -406,17 +410,19 @@ Package, open, package again must be the same in that sense.
 | A+.7 older builds | 7.10 |
 | A+.8 reserved slots round-trip unchanged | 7.3, 7.5 rule 6 |
 
-## 9. Decisions for the reviewer
+## 9. Decisions
 
-Everything above that is marked *Proposed*, and the points below, can be changed before any code is written. The first is already decided.
+Settled on 18 December 2026, when slice A+ was built (the first on 11 December).
 
 1. **The file ending is `.seesong`.** Decided 2026-12-11. Opening is by content, so renaming never breaks a file.
-2. **Everything stored, read strictly (7.2).** The cost is a larger file when a project has WAV songs (a deflated WAV is smaller); the gain is that a package cannot be a compression bomb and every size can be checked up front. Reviewers who would rather have smaller packages can ask for deflate on the two JSON entries only.
-3. **Limits: 256 MiB and 4,096 entries (7.6)**, to be recalibrated from the A+.5 measurements. Memory, not hashing time, is the constraint, so the limit comes down if a phone cannot open a package near it.
-4. **Save package only when self-contained (7.8).** The alternative is a package with a stated gap, which would no longer be what "self-contained" promises.
-5. **Custom pictures stay inside `project.json` in A+ (7.3).** This differs from the earlier plan's wording, which listed custom pictures among the assets; the reason is that doing so needs a new project field and would change the JSON. Their originals arrive with B2.
-6. **A newer package format is refused, while a newer project JSON opens with a warning (7.4, 4.3).** A package is an integrity-checked container, so guessing at an unknown structure is less safe than asking for an update.
-7. **The Open picker.** It lists `.json` and `.seesong`. Some systems hide files a picker does not recognise (iOS is the one to check), so the real-device check in slice S includes selecting a `.seesong`; if it cannot be selected, the picker takes any file and the content decides.
-8. **File names travel in the package as hints (7.9).** The alternative is to leave `name` out of the manifest and the asset records, at the cost of hash-only names for anyone who unzips a package.
-9. **The note Save project shows about what it does not contain (7.8)** and its wording.
-10. **A package that lacks an asset its project lists still opens, with a report (7.7, step 6).** The alternative is to refuse it, which is stricter; the cost of strictness is that a package from another writer, or one made by a later build, is harder to open.
+2. **Everything stored, read strictly (7.2).** A larger file when a project has WAV songs, against a package that can never be a compression bomb and whose every size is checked up front.
+3. **Limits: 256 MiB and 4,096 entries (7.6).** The starting values. A+.5 records the time and memory to save and open the largest synthetic project and guards them; the limit comes down if a real device cannot open a package near it.
+4. **Save all only when self-contained (7.8).** A package with a gap would not be what one file with everything promises; the app names what is missing and offers Save project.
+5. **Custom pictures stay inside `project.json` (7.3).** Keeping their uploaded bytes needs a new project field, which waits for the slice that keeps originals of pictures.
+6. **A newer package format is refused; a newer project inside a package opens with a warning (7.4, 4.3).** A package is an integrity-checked container, so guessing at an unknown structure is less safe than asking for an update.
+7. **The Open picker lists `.json` and `.seesong`, and the content decides (7.7).** Whether iOS lets a `.seesong` be chosen is unverified: there is no device to check it on (slice S).
+8. **File names travel in the package as hints (7.4, 7.9),** so a package unzipped by hand shows the files' own names.
+9. **After Save project, a note once a page, not a dialog (7.8).** A dialog after every save would come to be dismissed unread.
+10. **A package that lacks an asset its project lists still opens, with a report (7.7, step 6),** as a JSON file does, so a package from another writer is not refused for less than damage.
+11. **The ZIP is the app's own code, not JSZip (7.2):** the reader must make checks JSZip cannot, and the writer is its other half.
+12. **The button is called Save all.** What it writes is a package; "Save all" says what a person gets.

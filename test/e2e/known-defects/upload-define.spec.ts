@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook, openApp } from '../support/app';
+import { contrastRatio, parseColour } from '../support/colour';
 import { manifest, pageAreaFile } from '../support/fixtures';
 import {
     centreOf, chooseFiles, clickCanvas, clickTile, cropBox, defineReady, dragBy, fixtureFile, gradedBoard,
@@ -334,4 +335,26 @@ test.fail('a PDF whose page area cuts the artwork can be read whole', {
     // The whole sheet at two pixels a point, with every tile whole.
     expect([pg.width, pg.height]).toEqual([Math.trunc(sheet.width * 2), Math.trunc(sheet.height * 2)]);
     expect(pg.tiles).toHaveLength(sheet.tiles.length);
+});
+
+// KD69, found building the package's dialogs (18 December): a destructive confirmation's title is the stylesheet's red,
+// #c5221f, on the themed dialog (#363280): about 1.9:1, below even the 3:1 that large text needs. A neutral
+// confirmation's title, dark blue and 1.4:1 before, now takes the theme's title colour (package.spec.ts checks it).
+test.fail('a destructive confirmation\'s title can be read on the dialog: at least 3:1, as large text needs', {
+    tag: ['@known-defect', '@KD69', '@C02'],
+    annotation: {
+        type: 'known-defect',
+        description: 'showConfirm (index.tsx) gives a destructive confirmation the stylesheet\'s .warning-modal-title colour, #c5221f, which the theme never re-tints: 1.9:1 on the dialog\'s surface. To be fixed with the buttons and dialogs the owner is to see on one sheet first.',
+    },
+}, async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, [fixtureFile('boards/a4p-4x4.pdf')]);
+    await page.locator('#btn-clear-uploads').click();
+    const modal = page.locator('.warning-modal-overlay:visible');
+    await expect(modal.locator('.warning-modal-title')).toHaveText('🗑️ Clear all uploads?');
+    const [fg, bg] = await modal.evaluate((o) => [
+        getComputedStyle(o.querySelector('.warning-modal-title')!).color,
+        getComputedStyle(o.querySelector('.warning-modal-content')!).backgroundColor,
+    ]);
+    expect(contrastRatio(parseColour(fg), parseColour(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
 });

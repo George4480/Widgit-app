@@ -249,6 +249,27 @@ const refuse = (code: PackageProblemCode, message: string, entry?: string): Pack
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const KINDS: readonly EntryKind[] = ['project', 'pdf', 'image', 'audio', 'definition', 'teaching'];
 
+/** An entry as a person can tell it: the name its file had when it was added, if the manifest gives one, and a short path. */
+function shown(path: string, name?: string): string {
+    const short = path.startsWith('assets/') ? `${path.slice(0, 15)}…` : path;
+    return name ? `"${name}" (${short})` : short;
+}
+
+/** The name the manifest gives an entry, read loosely: for a message about a package already refused. */
+function nameInManifest(bytes: Uint8Array, path: string, limits: PackageLimits): string | undefined {
+    try {
+        const zip = readZip(bytes, { entries: limits.entries }, { checkCrc: false });
+        if (zip.ok === false) return undefined;
+        const manifest = zip.entries.find((e) => e.path === 'manifest.json');
+        if (!manifest || manifest.data.length > limits.manifestBytes) return undefined;
+        const raw = JSON.parse(decoder.decode(manifest.data)) as { entries?: { path?: unknown; name?: unknown }[] };
+        const entry = Array.isArray(raw.entries) ? raw.entries.find((e) => e?.path === path) : undefined;
+        return typeof entry?.name === 'string' ? entry.name : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 function megabytes(n: number): string {
     return `${Math.round((n / 1_048_576) * 10) / 10} MB`;
 }
@@ -326,6 +347,10 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
             : p.code === 'zip.too-many' ? 'package.too-large'
                 : p.code === 'zip.damaged' && p.entry !== undefined ? 'package.changed'
                     : 'package.not-zip';
+        if (code === 'package.changed' && p.entry !== undefined) {
+            const name = nameInManifest(bytes, p.entry, limits);
+            return refuse(code, `${shown(p.entry, name)} has been changed or damaged: its contents do not match the check stored with them.`, p.entry);
+        }
         return refuse(code, p.message, p.entry);
     }
     const files = new Map(zip.entries.map((e) => [e.path, e.data]));
@@ -372,7 +397,7 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
         if (opts.signal?.aborted) return refuse('package.cancelled', 'It was stopped while it was being checked.');
         const data = files.get(e.path)!;
         if (data.length !== e.size || (await sha256Hex(data, opts.hashing)) !== e.sha256) {
-            return refuse('package.changed', `${e.path} has been changed or damaged: its contents do not match the manifest.`, e.path);
+            return refuse('package.changed', `${shown(e.path, e.name)} has been changed or damaged: its contents do not match the manifest.`, e.path);
         }
         opts.onProgress?.(++done, total);
     }

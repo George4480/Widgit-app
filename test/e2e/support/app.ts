@@ -149,3 +149,46 @@ export async function loadProject(page: Page, json: unknown, name = 'project.jso
     const buffer = Buffer.from(typeof json === 'string' ? json : JSON.stringify(json));
     await page.locator('#input-global-load').setInputFiles({ name, mimeType: 'application/json', buffer });
 }
+
+/** Press Save all (the package, slice A+) and take the `.seesong` file it downloads. */
+export async function saveAll(page: Page): Promise<Downloaded> {
+    return captureDownload(page, async () => {
+        await page.locator('#btn-global-save-package').click();
+        // confirmExport appends its warning synchronously in the click handler.
+        const proceed = page.locator('.warning-modal-overlay .warning-modal-buttons button', { hasText: 'Export Anyway' });
+        if (await proceed.isVisible()) await proceed.click();
+    });
+}
+
+/**
+ * Choose a file with Load, as a teacher would, and collect what the page says until it says the file opened or was
+ * not opened: a project file or a package, whatever its name.
+ */
+export async function openFile(
+    page: Page, file: { name: string; mimeType: string; buffer: Buffer } | string, timeout = 60_000, onChosen?: () => void,
+): Promise<string[]> {
+    const messages: string[] = [];
+    let ended!: () => void;
+    const end = new Promise<void>((resolve) => (ended = resolve));
+    const onDialog = async (d: import('@playwright/test').Dialog) => {
+        messages.push(d.message());
+        await d.accept().catch(() => undefined);
+        if (/loaded successfully!|was not opened|^Failed to parse project file|^Invalid project file/.test(d.message())) ended();
+    };
+    page.on('dialog', onDialog);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        const chooser = page.waitForEvent('filechooser');
+        await page.locator('#btn-global-load').click();
+        await (await chooser).setFiles(file);
+        // The file is in the page now (a large one takes a while to get there from the test); the page has it from here.
+        onChosen?.();
+        await Promise.race([end, new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`the open did not finish within ${timeout / 1000} s: ${JSON.stringify(messages)}`)), timeout);
+        })]);
+    } finally {
+        if (timer) clearTimeout(timer);
+        page.off('dialog', onDialog);
+    }
+    return messages;
+}

@@ -257,7 +257,9 @@ describe('a package is refused, whole, naming the entry at fault (A+.3)', () => 
         const files = await filesOf(await writePackage(c, { created: CREATED }));
         const path = `assets/${c.assets[1].id.slice(7)}`;
         const changed = files.map((f) => (f.path === path ? { path, data: (() => { const d = new Uint8Array(f.data); d[100] ^= 0xff; return d; })() } : f));
-        expect(await refusal(writeZip(changed))).toMatchObject({ code: 'package.changed', entry: path });
+        const p = await refusal(writeZip(changed));
+        expect(p).toMatchObject({ code: 'package.changed', entry: path });
+        expect(p.message, 'named as a person knows it, then by a short path').toBe(`"song-full.wav" (${path.slice(0, 15)}…) has been changed or damaged: its contents do not match the manifest.`);
     });
 
     it('when a byte of the ZIP has been changed: its CRC-32 no longer matches', async () => {
@@ -266,6 +268,7 @@ describe('a package is refused, whole, naming the entry at fault (A+.3)', () => 
         const p = await refusal(pkg);
         expect(p.code).toBe('package.changed');
         expect(p.entry).toMatch(/^assets\//);
+        expect(p.message, 'the file it was, from the manifest').toMatch(/^"(a4p-4x4\.pdf|song-full\.wav|song-backing\.wav)" \(assets\/[0-9a-f]{8}…\) has been changed or damaged/);
     });
 
     it('when a file the manifest lists is missing', async () => {

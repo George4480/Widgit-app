@@ -149,7 +149,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, and its pictures coming back from the board | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, and the package (Save all) | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C15 | The one theme, and the Motion toggle (Reduce animation) | `characterisation/c15-theme-contrast-motion.spec.ts`, `reduce-animation.spec.ts` |
@@ -278,6 +278,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD66 | fixed (pending release) | C11 | When the browser could not record as it plays (no MediaRecorder, as in Playwright's WebKit on Linux; no format that starts; or no sound), a Full, Backing or stage video ended with no video, though the browser could encode it frame by frame, more slowly. Found with KD65. | `known-defects/result-exports.spec.ts` |
 | KD67 | fixed (pending release) | C10 | In rounds and canons the highlighted card was taller than its lane: its picture, padding and ring crossed the dashed line into the lanes either side, by 6 to 10 px of a 360p frame, and the top lane's off the frame. Split from KD28 on 18 December, when the owner's live check found it in a four-voice canon. | `known-defects/result-exports.spec.ts` |
 | KD68 | fixed (pending release) | C10 | In a canon's ending (its repeats of the loop and the unison pass), the lane of a voice whose own phrase did not cover the loop stopped on the last tile of that phrase, or showed "coming in…" before its first, while the voice sang the loop's other tiles: a unison finish was not in unison on screen. Found checking the owner's four-voice canon, 18 December. | `export.spec.ts` |
+| KD69 | open | C02 | A destructive confirmation's title ("Clear all uploads?", "Clear all tiles on this page?", the export warning) is the stylesheet's red on the themed dialog: about 1.9:1, below the 3:1 large text needs. Found building the package's dialogs, 18 December; the neutral confirmation's title, 1.4:1, was fixed then. | `known-defects/upload-define.spec.ts` |
 
 ## Golden frames
 
@@ -745,6 +746,27 @@ loads, and that saving loses nothing.
   nothing, all four tiles hold their own picture, the video draws four different
   cards that are not what the same project shows with its pictures taken out, and a
   save of it carries the pictures and shows the same cards when it is opened.
+- **The package** (`test/e2e/package.spec.ts`, `test/unit/project-package.test.ts`;
+  slice A+, `docs/project-format.md` section 7). Save all writes one `.seesong` file
+  with the project and every file it was made from. The governing test (A+.1, tagged
+  `@slow`): `multipage-repeats`, `image-board` and the four-note warm-up are made, their
+  frames drawn at four moments and their Full and Backing videos exported; then they
+  are saved with Save all and opened from the package alone in a fresh browser context,
+  which must draw the same pixels at those moments and export videos with the same
+  frame count and the same sound (the decoded PCM's SHA-256), and saved again must give
+  the same package (section 7.11). The package's assets are byte for byte the fixture
+  files (A+.2). Then: one changed byte refuses the package, naming the entry, and the
+  open project is unchanged (A+.3); the `project.json` inside is canonically the Save
+  project file, and Save project's note says what its file does not hold (A+.4); a
+  package renamed `.json` opens, a project file renamed `.seesong` opens, and a ZIP
+  that is not a package is refused (A+.6); entries a later build adds under
+  `definitions/` and `teaching/` come back unchanged in the next Save all (A+.8); a
+  project whose board is not open is not packaged with a gap (Save all offers Save
+  project); and Save all's place, name and the picker's file types. The unit tests
+  check the ZIP the app writes and reads itself against JSZip both ways, every refusal
+  section 7.5 lists, each limit at its value and one byte over (A+.5), and the reserved
+  entries kept as they came. `npm run compat-check` offers each older build a package
+  (A+.7), and `npm run bench` times Save all and the opening (A+.5).
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today
@@ -1053,6 +1075,7 @@ What is measured (`bench/bench.spec.ts`):
 | `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
 | `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
 | `hash-songs`, `hash-songs-plain` | `long` | naming both songs by their contents (SHA-256, as the loader does): the median of 5 runs over bytes read once, summed over the two songs (about 31.7 MB), with the browser's own implementation and with the plain one a page that isn't secure has to use. Builds that don't name files by content have no such measure, so a comparison shows it as new. The board's time is recorded in the details, not compared (a synthetic board is a few kilobytes) |
+| `package-save`, `package-open`, `package-open-renderer-peak` | `long` | Save all, from the click to the download, and opening the package it wrote (about 30 MB) in a fresh browser, from when the page has the file to "loaded successfully"; and the peak resident memory (`VmHWM`) of that fresh page's own renderer once it has opened. The package is chosen by its path: a buffer handed to the page crosses the browser protocol, and that alone took the renderer to about 1 GB. On 18 December: 0.52 s, 1.06 s and 330 MB, against 0.81 s and 292 MB for opening the project file with its board and songs already held. Builds without the package have no such measures, so a comparison shows them as new |
 
 Deviations from the plan's list: the real-time path is measured on `basic` (a
 30 s song), not a 20 s clip, because a real-time export always records the
@@ -1174,6 +1197,10 @@ format (`test/fixtures/formats/`) and the four-note warm-up, the older build mus
    the file's own fields, which every format keeps, not by either build's loader;
 3. save it again as a file of its own format, changing only what `resaveChanges`
    in `test/compat-refs.json` lists.
+
+And offered a package (`.seesong`, slice A+), which none of them knows, each older build
+must read it as a project file, say it could not parse it, and leave the project it has
+open as it was (criterion A+.7).
 
 What an older build loses is a documented list, not a surprise. Every one of them
 writes empty names under `sourceFiles`, because a project opened from a file holds

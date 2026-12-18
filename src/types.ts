@@ -291,6 +291,11 @@ export interface ProjectOrigin {
     names: SourceNames;
     /** The music a board made from cards was made with (format 0.2.1): its Audio panel and its tracks come back from it. */
     resources?: BoardResource[];
+    /**
+     * The entries under `definitions/` and `teaching/` of the package this project was opened from: kept as they came
+     * and written back unchanged when it is saved as a package again (docs/project-format.md section 7.5, rule 6).
+     */
+    extras?: { path: string; kind: 'definition' | 'teaching'; data: Uint8Array }[];
 }
 
 export interface AppState {

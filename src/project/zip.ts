@@ -179,10 +179,11 @@ const problem = (code: ZipProblemCode, message: string, entry?: string): ZipRead
 /**
  * The files in a ZIP, read strictly. Only what `writeZip` makes is accepted: one disk, no ZIP64, every entry stored,
  * unencrypted and without a data descriptor; every record where the central directory says, inside the file, not
- * overlapping another; every name once (ignoring case); every entry's CRC-32 right. Entries whose name ends in `/`
+ * overlapping another; every name once (ignoring case); every entry's CRC-32 right (unless `checkCrc` is false, for a
+ * second look at a ZIP already refused, to say which file is damaged). Entries whose name ends in `/`
  * and that hold nothing are directories, and are left out. Anything else is refused with the entry at fault.
  */
-export function readZip(bytes: Uint8Array, limits: { entries: number }): ZipRead {
+export function readZip(bytes: Uint8Array, limits: { entries: number }, opts: { checkCrc?: boolean } = {}): ZipRead {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const n = bytes.length;
     if (n < END_SIZE) return problem('zip.not-zip', 'The file is too short to be a ZIP.');
@@ -252,7 +253,7 @@ export function readZip(bytes: Uint8Array, limits: { entries: number }): ZipRead
         spans.push([local, dataEnd, path]);
 
         const data = bytes.subarray(dataStart, dataEnd);
-        if (crc32(data) !== crc) return problem('zip.damaged', `${path} has been changed or damaged: its CRC-32 does not match.`, path);
+        if (opts.checkCrc !== false && crc32(data) !== crc) return problem('zip.damaged', `${path} has been changed or damaged: its contents do not match the check stored with them.`, path);
         if (path.endsWith('/') && size === 0) continue;   // a directory
         entries.push({ path, data });
     }

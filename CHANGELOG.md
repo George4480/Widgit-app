@@ -4,6 +4,43 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Save all: the project with its board and songs in one file, which opens anywhere (the package, slice A+)
+
+**New (slice A+, the owner's "Save Package": "first make the same project reopen and export as intended; then make
+it portable").** Save project writes the project alone; its board and songs stay separate files, so a project opened
+on another computer comes back with grey pages and no song until they are found and dropped in. **Save all**, in the
+app bar beside Save, writes one `.seesong` file that holds the project and every file it was made from, byte for byte
+as they were added: the board (its PDF or its pictures) and the songs. Opened anywhere with nothing else to hand, the
+project comes back with its pictures and songs, and makes the same video and sound. A board made from cards carries
+the songs it made, so it plays and exports in See Song too, not only in Create. (`docs/project-format.md` section 7;
+its open decisions are settled in section 9.)
+- **Load** opens a project file or a package, by what the file holds, not its name: a package renamed `.json` opens,
+  and so does a project file renamed `.seesong`. Its picker lists both.
+- **A package is checked whole before anything opens.** One changed byte, a missing or extra file, a file in the wrong
+  place, two files with one name, or a file that is not what the project says it is refuses it, naming the file, and
+  nothing in the open project changes. While a large package is checked: "Checking the package: 3 of 5 files", with
+  Cancel until the project opens.
+- **Save all never writes a package with a gap.** If the project names a board or a song the app does not hold (a
+  project opened from its file without them), it says which, and offers Save project instead.
+- **Save project writes exactly what it wrote before.** The first time in a page that it saves a project with a board
+  or songs, a note at the foot of the window (not a dialog) says the file does not hold them, and that Save all does.
+- Entries a later version adds to a package, under `definitions/` and `teaching/`, are kept and written back unchanged.
+- Older versions, offered a package, say they could not parse it and change nothing.
+- Limits: a package of up to 256 MB and 4,096 files. On the largest test project (a 30 MB package: a three-minute
+  song and a three-page board), Save all takes 0.5 s and opening it 1.1 s, against 0.8 s for its project file with
+  the board and songs already held; the page's peak memory is 330 MB against 292 MB.
+
+Changed with it: the Load button's description ("Load a project file (.json) or a package (.seesong)") and the file
+types its picker lists.
+
+Tests: `package.spec.ts` (new: the governing test, A+.1, on `multipage-repeats`, `image-board` and the four-note
+warm-up, each opened from its package alone in a fresh browser, drawing the same pixels and exporting videos with the
+same sound and frame count, and saved again to the same package; then integrity, the project file, opening by content,
+reserved entries, no package with a gap, and Save all's place and name); `test/unit/project-package.test.ts` (new: the
+ZIP against JSZip both ways, every refusal, each limit at its value and one byte over, reserved entries);
+`characterisation/c12-save-load.spec.ts` (Load's description and picker); `npm run compat-check` (each older build
+offered a package); `npm run bench` (Save all and opening a package, on `long`).
+
 ## Unreleased — Round and canon cards stay inside their lanes, and a canon's ending shows every voice on the tile it sings (KD67, KD68)
 
 **Intentional change, and a fix ([visual]; found in the owner's live check, 18 December).** In a four-voice canon the

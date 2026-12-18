@@ -55,6 +55,18 @@ export class AssetStore {
         return asset;
     }
 
+    /**
+     * Keep an asset another store has already identified: a package's originals are checked in a store of their own
+     * before the project they belong to opens, then moved here as it opens. Synchronous, so it can happen inside a
+     * load's commit, which cannot wait. An id already held keeps the asset held.
+     */
+    adopt(asset: StoredAsset): StoredAsset {
+        const held = this.items.get(asset.id);
+        if (held) return held;
+        this.items.set(asset.id, asset);
+        return asset;
+    }
+
     has(id: AssetId): boolean {
         return this.items.has(id);
     }

@@ -42,10 +42,11 @@ test.describe('@C12 the Save button', () => {
         await expect(saveButton(page)).toHaveAccessibleName('Save current project to a JSON file');
         const load = page.locator('#btn-global-load');
         await expect(load).toBeEnabled();
-        await expect(load).toHaveAttribute('title', 'Load project from JSON file');
-        await expect(load).toHaveAccessibleName('Load project from a JSON file');
+        // Since the package (slice A+) Load opens a project file or a package, and its picker lists both.
+        await expect(load).toHaveAttribute('title', 'Load a project file (.json) or a package (.seesong)');
+        await expect(load).toHaveAccessibleName('Load a project file or a package');
         await expect(page.locator('#input-global-load')).toBeHidden();
-        await expect(page.locator('#input-global-load')).toHaveAttribute('accept', '.json');
+        await expect(page.locator('#input-global-load')).toHaveAttribute('accept', '.json,.seesong');
 
         // A new project: Save is enabled once the first edit has taken an undo snapshot.
         // Known defect: see known-defects/project-undo-settings.spec.ts (disabled right after Start Project).

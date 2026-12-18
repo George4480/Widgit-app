@@ -17,6 +17,7 @@ import {
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
+    PACKAGE_EXTENSION, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage, type LoadContext, type PackageAsset, type PackageRead,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
@@ -430,6 +431,7 @@ function init() {
             btnUndo: document.getElementById('btn-global-undo'),
             btnRedo: document.getElementById('btn-global-redo'),
             btnSave: document.getElementById('btn-global-save'),
+            btnSavePackage: document.getElementById('btn-global-save-package'),
             btnLoad: document.getElementById('btn-global-load'),
             inputLoad: document.getElementById('input-global-load'),
             btnToggleMotion: document.getElementById('btn-toggle-reduced-motion'),
@@ -667,6 +669,7 @@ function setupEventListeners() {
         dom.global.btnUndo.addEventListener('click', historyUndo);
         dom.global.btnRedo.addEventListener('click', historyRedo);
         dom.global.btnSave.addEventListener('click', () => confirmExport(saveProjectJson));
+        dom.global.btnSavePackage?.addEventListener('click', () => confirmExport(savePackage));
         dom.global.btnLoad.addEventListener('click', triggerProjectLoad);
         dom.global.inputLoad.addEventListener('change', handleProjectLoadFile);
         
@@ -9431,7 +9434,9 @@ function showConfirm(opts: {
 
     const title = document.createElement('h3');
     title.className = 'warning-modal-title';
-    if (opts.danger === false) title.style.color = '#174ea6';
+    // A neutral confirmation's title in the theme's own title colour, as the newer dialogs have (the dark blue it had was
+    // 1.4:1 on the dialog, unreadable); a destructive one keeps the stylesheet's red (KD69).
+    if (opts.danger === false) title.style.color = 'var(--primary-text)';
     title.innerHTML = opts.title;
 
     const body = document.createElement('div');
@@ -9595,10 +9600,285 @@ async function saveProjectJson() {
         return;
     }
 
-    const file = serialize(modelOfApp(await collectSources()), { date: new Date().toISOString() });
+    const sources = await collectSources();
+    const file = serialize(modelOfApp(sources), { date: new Date().toISOString() });
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
     const fileName = `${projectFileBase()}_project.json`;
     saveAs(blob, fileName);
+    // What the file does not hold, once a page: a project file names its board and songs but does not carry them.
+    if (sources.assets.length > 0 && !savedJsonNoted) {
+        savedJsonNoted = true;
+        const names = sources.assets.map(a => a.name).filter((n): n is string => !!n);
+        showSaveNote(`This file holds the project, not its board or songs${names.length > 0 ? ` (${nameList(names)})` : ''}. `
+            + 'Keep those files with it, or use Save all to put everything in one file.');
+    }
+}
+
+// --- Packages (.seesong): the project with its board and songs, in one file ---
+//
+// docs/project-format.md section 7; slice A+. A package holds `project.json` (what Save project writes) and every
+// original the project refers to, exactly as it was added, so the project opens on another computer with nothing else.
+// src/project/package.ts writes and checks it; this is the See Song end: Save all, and opening one through the same
+// loader and host as a project file, with the package's board and songs held as if they had been dropped on the
+// Upload view.
+
+/** Whether this page has already said, after a Save project, what a project file does not hold. */
+let savedJsonNoted = false;
+let saveNoteTimer = 0;
+
+/** A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. */
+function showSaveNote(text: string) {
+    let note = document.getElementById('save-note');
+    if (!note) {
+        note = document.createElement('div');
+        note.id = 'save-note';
+        note.className = 'save-note';
+        note.setAttribute('role', 'status');
+        document.body.appendChild(note);
+    }
+    const el = note;
+    el.replaceChildren();
+    const p = document.createElement('p');
+    p.textContent = text;
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'button secondary small';
+    ok.textContent = 'OK';
+    ok.addEventListener('click', () => { el.hidden = true; });
+    el.append(p, ok);
+    // Just under the app bar, below the Save buttons it is about and their labels, and clear of the view's own buttons
+    // along the foot of the window.
+    const bar = document.querySelector('.app-bar')?.getBoundingClientRect();
+    el.style.top = `${Math.round((bar?.bottom ?? 0) + 8)}px`;
+    el.hidden = false;
+    window.clearTimeout(saveNoteTimer);
+    saveNoteTimer = window.setTimeout(() => { el.hidden = true; }, 12_000);
+}
+
+/** The originals these records name, with their bytes, and the records of any the app does not hold. */
+async function heldOriginals(records: readonly AssetRecord[]): Promise<{ assets: PackageAsset[]; missing: AssetRecord[] }> {
+    const assets: PackageAsset[] = [];
+    const missing: AssetRecord[] = [];
+    for (const r of records) {
+        const held = assetStore.get(r.id);
+        if (!held) { missing.push(r); continue; }
+        const name = held.name ?? r.name;
+        assets.push({ id: r.id, kind: r.kind, data: new Uint8Array(await held.data.arrayBuffer()), ...(name !== undefined ? { name } : {}) });
+    }
+    return { assets, missing };
+}
+
+/**
+ * Save all: the project and every original it refers to, in one `.seesong` file. Never a package with a gap: if the
+ * app does not hold one of them (the project was opened from a file and its board was never added), it says which,
+ * and offers Save project instead.
+ */
+async function savePackage() {
+    if (appState.pages.length === 0) {
+        alert("No active project to save.");
+        return;
+    }
+    const sources = await collectSources();
+    const { assets, missing } = await heldOriginals(sources.assets);
+    if (missing.length > 0) {
+        const names = missing.map(r => r.name ?? `${r.kind} ${r.id.slice(7, 15)}…`);
+        const are = missing.length === 1 ? 'is' : 'are';
+        showConfirm({
+            title: 'Not everything is here to save in one file',
+            message: `${escapeHtml(capital(nameList(names)))} ${are} part of this project but ${are} not open in See Song, `
+                + `so a package would not hold everything. Drop ${missing.length === 1 ? 'it' : 'them'} on the page first, or save the project on its own.`,
+            confirmText: 'Save project only',
+            cancelText: 'Cancel',
+            danger: false,
+            onConfirm: () => { void saveProjectJson(); },
+        });
+        return;
+    }
+    const date = new Date().toISOString();
+    const project = new TextEncoder().encode(JSON.stringify(serialize(modelOfApp(sources), { date }), null, 2));
+    let bytes: Uint8Array;
+    try {
+        bytes = await writePackage({ project, assets, extras: appState.origin.extras ?? [] }, { created: date });
+    } catch (err) {
+        console.error('Save all failed:', err);
+        alert(`The project could not be saved in one file: ${err instanceof Error ? err.message : String(err)}`);
+        return;
+    }
+    saveAs(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), `${projectFileBase()}${PACKAGE_EXTENSION}`);
+}
+
+/** While a package is checked and opened: what is happening, and a Cancel that works until the project opens. */
+function showPackageProgress(name: string, onCancel: () => void) {
+    const overlay = document.createElement('div');
+    overlay.className = 'warning-modal-overlay';
+    overlay.id = 'package-progress';
+    const content = document.createElement('div');
+    content.className = 'warning-modal-content';
+    content.style.borderTopColor = '#4285f4';
+    const title = document.createElement('h3');
+    title.className = 'warning-modal-title';
+    title.style.color = 'var(--primary-text)';
+    title.textContent = `Opening ${name}`;
+    const status = document.createElement('p');
+    status.className = 'warning-modal-body';
+    status.setAttribute('role', 'status');
+    status.textContent = 'Checking the package…';
+    const buttons = document.createElement('div');
+    buttons.className = 'warning-modal-buttons';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'button secondary';
+    cancel.style.margin = '0';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => {
+        cancel.disabled = true;
+        status.textContent = 'Stopping…';
+        onCancel();
+    });
+    buttons.appendChild(cancel);
+    content.append(title, status, buttons);
+    overlay.appendChild(content);
+    document.body.appendChild(overlay);
+    cancel.focus();
+    return {
+        checking(done: number, total: number) { status.textContent = `Checking the package: ${done} of ${total} files`; },
+        opening() { status.textContent = 'Opening the project…'; },
+        close() { overlay.remove(); },
+    };
+}
+
+/** The MIME type a package's original is given back as a file: from its name, else from what it is. */
+function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
+    const ext = (name ?? '').toLowerCase().split('.').pop() ?? '';
+    const byExt: Record<string, string> = {
+        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+        wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac',
+    };
+    return byExt[ext] ?? (kind === 'pdf' ? 'application/pdf' : kind === 'image' ? 'image/png' : 'audio/wav');
+}
+
+/** Open a package: check it whole, then load its project with its board and songs. Nothing changes unless all of it opens. */
+async function openPackageFile(file: File, mine: number) {
+    const refuse = (message: string) =>
+        alert(`The package ${file.name} was not opened. ${message} Nothing in your open project changed.`);
+    if (file.size > PACKAGE_LIMITS.fileBytes) {
+        refuse(`It is ${Math.round(file.size / 1_048_576)} MB; a package may be at most ${Math.round(PACKAGE_LIMITS.fileBytes / 1_048_576)} MB.`);
+        return;
+    }
+    const stop = new AbortController();
+    const progress = showPackageProgress(file.name, () => stop.abort());
+    let progressOpen = true;
+    const endProgress = () => { if (progressOpen) { progressOpen = false; progress.close(); } };
+    try {
+        let read: PackageRead;
+        try {
+            read = await readPackage(new Uint8Array(await file.arrayBuffer()), {
+                signal: stop.signal,
+                onProgress: (done, total) => progress.checking(done, total),
+            });
+        } catch (err) {
+            endProgress();
+            refuse(`It could not be read (${err instanceof Error ? err.message : String(err)}).`);
+            return;
+        }
+        if (read.ok === false) {
+            endProgress();
+            if (read.problem.code !== 'package.cancelled') refuse(read.problem.message);
+            return;
+        }
+        progress.opening();
+
+        // Its originals, checked in a store of their own, and given back as files: the board and the songs as the Upload
+        // view holds them.
+        // Each is copied once, into a file, which is also what the store holds: readPackage has already checked that
+        // its bytes hash to its id, so they are not hashed again.
+        const staging = new AssetStore();
+        const filesById = new Map<string, { file: File; asset: StoredAsset }>();
+        for (const a of read.contents.assets) {
+            const name = a.name ?? `${a.id.slice(7, 19)}.${a.kind === 'pdf' ? 'pdf' : a.kind === 'image' ? 'png' : 'wav'}`;
+            const file = new File([a.data as BlobPart], name, { type: mimeOfOriginal(a.kind, a.name) });
+            const asset = staging.adopt({ id: a.id, kind: a.kind, size: file.size, data: file, mime: file.type, ...(a.name !== undefined ? { name: a.name } : {}) });
+            filesById.set(a.id, { file, asset });
+        }
+        const extras = read.contents.extras;
+
+        let slots: { pdf: File | null; images: File[]; audioVocal: File | null; audioBacking: File | null } | null = null;
+        let cancelled = false;
+        let dropped = false;
+        const host: ProjectHost<PreparedProject> = {
+            async prepare(model, loading) {
+                const fileOf = (id: string | undefined) => (id ? filesById.get(id)?.file ?? null : null);
+                // The board: its PDF, or its pictures in the order of the pages that first use them.
+                const boards: File[] = [];
+                for (const page of model.pages) {
+                    const f = fileOf(page.source?.asset);
+                    if (f && !boards.includes(f)) boards.push(f);
+                }
+                const pdf = boards.find(isPdfFile) ?? null;
+                slots = {
+                    pdf,
+                    images: pdf ? [] : boards.filter(isImageFile),
+                    audioVocal: fileOf(model.audio?.full),
+                    audioBacking: fileOf(model.audio?.backing),
+                };
+                const c = await prepareProject(model, loading, slots.audioVocal || slots.audioBacking);
+                if (extras.length > 0) c.origin.extras = extras.map(x => ({ ...x }));
+                return c;
+            },
+            commit(candidate, loading) {
+                if (stop.signal.aborted) { cancelled = true; return; }
+                if (mine < latestOpened) { dropped = true; return; }
+                latestOpened = mine;
+                // The package's board and songs are held as if they had been dropped on the Upload view, and its
+                // originals become the app's, already identified.
+                const s = slots!;
+                appState.files.pdf = s.pdf;
+                appState.files.images = s.images;
+                appState.files.audioVocal = s.audioVocal;
+                appState.files.audioBacking = s.audioBacking;
+                for (const { file: f, asset } of filesById.values()) {
+                    const kept = assetStore.adopt(asset);
+                    _fileAssets.set(f, Promise.resolve(kept));
+                }
+                seeSongHost.commit(candidate, loading);
+            },
+        };
+        const outcome = await loadProject(read.contents.project, staging, host);
+        endProgress();
+        if (cancelled) return;
+        if (dropped) {
+            console.warn(`${file.name} was not opened: a project chosen after it is already open.`);
+            return;
+        }
+        if (outcome.ok === false) {
+            console.warn('Package refused:', outcome.stage, outcome.issues.map(i => i.message));
+            alert(loadFailureMessage(outcome));
+            return;
+        }
+
+        renderUploadedFilesList();
+        checkReadyToStart();
+        const held = appState.mode === 'board' ? [] : heldBoardFiles();
+        const board = held.length > 0 ? await tryBoard(held) : null;
+        const songs = [appState.files.audioVocal, appState.files.audioBacking].filter((f): f is File => !!f);
+        const came: string[] = [];
+        if (board && board.restored.length > 0) came.push(`its board (${nameList(board.names)})`);
+        if (songs.length > 0) came.push(`its ${songs.length === 1 ? 'song' : 'songs'} (${nameList(songs.map(f => f.name))})`);
+        const notes: string[] = [];
+        if (read.notes.missing.length > 0) {
+            const names = read.notes.missing.map(m => m.name ?? `${m.kind} ${m.id.slice(7, 15)}…`);
+            notes.push(`The package does not hold ${nameList(names)}, which the project names. Drop ${read.notes.missing.length === 1 ? 'it' : 'them'} on the page to bring ${read.notes.missing.length === 1 ? 'it' : 'them'} back.`);
+        }
+        if (read.notes.unused.length > 0) {
+            notes.push(`${read.notes.unused.length === 1 ? 'One file' : `${read.notes.unused.length} files`} in the package that the project does not use ${read.notes.unused.length === 1 ? 'was' : 'were'} left out.`);
+        }
+        const picturesNote = lostPicturesNote(outcome.issues);
+        const lead = `Project "${appState.songTitle}" loaded successfully!` + (came.length > 0 ? ` ${capital(came.join(' and '))} came with it, from the package.` : '');
+        alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...notes].join('\n\n'));
+        board?.ask?.();
+    } finally {
+        endProgress();
+    }
 }
 
 function triggerProjectLoad() {
@@ -9680,132 +9960,135 @@ function missingPicture(width: number, height: number): Promise<HTMLImageElement
     return decodeImage(canvas.toDataURL());
 }
 
-const seeSongHost: ProjectHost<PreparedProject> = {
-    async prepare(model, loading) {
-        const draft = toDraft(model);
+/**
+ * Build a project from its model without touching the open one: pages with a plain backdrop and each tile's own
+ * picture, the flat list with its timings, and the song wired to the players. `syncFile` is that song: for a project
+ * file, the one the Upload view holds; for a package, the package's own.
+ */
+async function prepareProject(model: ProjectModel, loading: LoadContext, syncFile: File | null): Promise<PreparedProject> {
+    const draft = toDraft(model);
 
-        // Pages: a plain backdrop, so work can continue without the original
-        // board, and each tile's own picture, decoded.
-        const pages: ProjectPage[] = [];
-        for (let pi = 0; pi < draft.pages.length; pi++) {
-            const pageData = draft.pages[pi];
-            const canvas = document.createElement('canvas');
-            canvas.width = pageData.width;
-            canvas.height = pageData.height;
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-                ctx.fillStyle = "#f5f5f5";
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.fillStyle = "#ccc";
-                ctx.font = "16px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText(`Drop original background PDF or images`, canvas.width / 2, canvas.height / 2 - 20);
-                ctx.fillText(`to recover the background visualization.`, canvas.width / 2, canvas.height / 2);
-            }
-            // A canvas the browser cannot hold (it differs: a phone's is far smaller than a
-            // desktop's) gives nothing to draw, so a project saved elsewhere with a page that
-            // size is refused here with the reason, and nothing is changed.
-            const img = await decodeImage(canvas.toDataURL()).catch(() => {
-                throw new Error(`page ${pi + 1} is ${pageData.width} × ${pageData.height} pixels, which this browser cannot draw`);
-            });
-
-            const symbols: SymbolTile[] = [];
-            for (let si = 0; si < pageData.tiles.length; si++) {
-                const t = pageData.tiles[si];
-                let customImage: HTMLImageElement | null = null;
-                if (t.picture) {
-                    try {
-                        customImage = await decodeImage(t.picture);
-                    } catch {
-                        // The tile keeps its place, its timing and its marks; a placeholder shows where its
-                        // picture was, and the load says so (KD33).
-                        customImage = await missingPicture(t.width, t.height);
-                        loading.report(issueWarning(UNREADABLE_PICTURE, `pages[${pi}].symbols[${si}]`,
-                            `The picture on tile ${si + 1} of page ${pi + 1} could not be read, so a placeholder was put there.`));
-                    }
-                }
-                symbols.push({
-                    ...(t.id ? { id: t.id } : {}),
-                    x: t.x, y: t.y, width: t.width, height: t.height,
-                    direction: "", startTime: 0, endTime: 0,
-                    customImage,
-                });
-            }
-            pages.push({
-                image: img,
-                width: canvas.width,
-                height: canvas.height,
-                ...(pageData.source ? { source: { ...pageData.source } } : {}),
-                symbols,
-                sequence: [...(pageData.legacySequence ?? [])],
-            });
+    // Pages: a plain backdrop, so work can continue without the original
+    // board, and each tile's own picture, decoded.
+    const pages: ProjectPage[] = [];
+    for (let pi = 0; pi < draft.pages.length; pi++) {
+        const pageData = draft.pages[pi];
+        const canvas = document.createElement('canvas');
+        canvas.width = pageData.width;
+        canvas.height = pageData.height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = "#f5f5f5";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#ccc";
+            ctx.font = "16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`Drop original background PDF or images`, canvas.width / 2, canvas.height / 2 - 20);
+            ctx.fillText(`to recover the background visualization.`, canvas.width / 2, canvas.height / 2);
         }
-
-        // The reading order, and the flat list built from it: one entry per step,
-        // each carrying its own recorded timing. An order nobody set plays every
-        // tile, page by page.
-        const globalSequence: SequenceStep[] = draft.steps.map(st => ({
-            ...(st.id ? { id: st.id } : {}),
-            page: st.page,
-            sym: st.sym,
-            ...(st.removalLevel !== undefined ? { removalLevel: st.removalLevel } : {}),
-        }));
-        const order: SequenceStep[] = globalSequence.length > 0
-            ? globalSequence
-            : pages.flatMap((p, page) => p.symbols.map((_, sym) => ({ page, sym })));
-        const symbols: SymbolTile[] = [];
-        order.forEach((step, i) => {
-            const entry = buildFlatSymbolFor(step, pages);
-            if (!entry) return;
-            entry.globalIndex = symbols.length;
-            const timing = globalSequence.length > 0 ? draft.steps[i].timing : undefined;
-            entry.startTime = timing?.start ?? 0;
-            entry.endTime = timing?.end ?? 0;
-            entry.direction = timing?.direction ?? '';
-            symbols.push(entry);
+        // A canvas the browser cannot hold (it differs: a phone's is far smaller than a
+        // desktop's) gives nothing to draw, so a project saved elsewhere with a page that
+        // size is refused here with the reason, and nothing is changed.
+        const img = await decodeImage(canvas.toDataURL()).catch(() => {
+            throw new Error(`page ${pi + 1} is ${pageData.width} × ${pageData.height} pixels, which this browser cannot draw`);
         });
 
-        // The song the Upload view already holds goes into the players, as the
-        // normal Create flow does; without it a resumed Sync or Result view
-        // opens with a dead player and no waveform. A song that will not decode
-        // is not fatal: the project still opens.
-        let audio: PreparedProject['audio'] = null;
-        const syncFile = appState.files.audioVocal || appState.files.audioBacking;
-        if (syncFile) {
-            let buffer: AudioBuffer | null = null;
-            try {
-                const ctx = new AudioContext();
-                buffer = await ctx.decodeAudioData(await syncFile.arrayBuffer());
-                ctx.close();
-            } catch (audioErr) {
-                console.warn('Could not wire audio on project load:', audioErr);
+        const symbols: SymbolTile[] = [];
+        for (let si = 0; si < pageData.tiles.length; si++) {
+            const t = pageData.tiles[si];
+            let customImage: HTMLImageElement | null = null;
+            if (t.picture) {
+                try {
+                    customImage = await decodeImage(t.picture);
+                } catch {
+                    // The tile keeps its place, its timing and its marks; a placeholder shows where its
+                    // picture was, and the load says so (KD33).
+                    customImage = await missingPicture(t.width, t.height);
+                    loading.report(issueWarning(UNREADABLE_PICTURE, `pages[${pi}].symbols[${si}]`,
+                        `The picture on tile ${si + 1} of page ${pi + 1} could not be read, so a placeholder was put there.`));
+                }
             }
-            audio = { file: syncFile, buffer };
+            symbols.push({
+                ...(t.id ? { id: t.id } : {}),
+                x: t.x, y: t.y, width: t.width, height: t.height,
+                direction: "", startTime: 0, endTime: 0,
+                customImage,
+            });
         }
-
-        return {
-            songTitle: draft.title,
-            mode: draft.mode,
-            styleConfig: draft.settings.style,
-            gridConfig: draft.settings.grid,
-            scaffold: draft.settings.scaffold,
-            latencyOffset: draft.settings.latencyOffset,
-            pages,
-            globalSequence,
-            round: { start: draft.round.start, end: draft.round.end },
+        pages.push({
+            image: img,
+            width: canvas.width,
+            height: canvas.height,
+            ...(pageData.source ? { source: { ...pageData.source } } : {}),
             symbols,
-            ids: { tile: draft.ids!.tile, occurrence: draft.ids!.occurrence },
-            view: draft.settings.view ?? '',
-            origin: {
-                assets: (draft.assets ?? []).map(a => ({ ...a })),
-                audio: { ...(draft.audio ?? {}) },
-                names: { ...draft.names, imageNames: [...draft.names.imageNames] },
-                ...(draft.resources?.length ? { resources: JSON.parse(JSON.stringify(draft.resources)) } : {}),
-            },
-            audio,
-        };
-    },
+            sequence: [...(pageData.legacySequence ?? [])],
+        });
+    }
 
+    // The reading order, and the flat list built from it: one entry per step,
+    // each carrying its own recorded timing. An order nobody set plays every
+    // tile, page by page.
+    const globalSequence: SequenceStep[] = draft.steps.map(st => ({
+        ...(st.id ? { id: st.id } : {}),
+        page: st.page,
+        sym: st.sym,
+        ...(st.removalLevel !== undefined ? { removalLevel: st.removalLevel } : {}),
+    }));
+    const order: SequenceStep[] = globalSequence.length > 0
+        ? globalSequence
+        : pages.flatMap((p, page) => p.symbols.map((_, sym) => ({ page, sym })));
+    const symbols: SymbolTile[] = [];
+    order.forEach((step, i) => {
+        const entry = buildFlatSymbolFor(step, pages);
+        if (!entry) return;
+        entry.globalIndex = symbols.length;
+        const timing = globalSequence.length > 0 ? draft.steps[i].timing : undefined;
+        entry.startTime = timing?.start ?? 0;
+        entry.endTime = timing?.end ?? 0;
+        entry.direction = timing?.direction ?? '';
+        symbols.push(entry);
+    });
+
+    // The song goes into the players, as the normal Create flow does; without it a resumed Sync or Result view
+    // opens with a dead player and no waveform. A song that will not decode is not fatal: the project still opens.
+    let audio: PreparedProject['audio'] = null;
+    if (syncFile) {
+        let buffer: AudioBuffer | null = null;
+        try {
+            const ctx = new AudioContext();
+            buffer = await ctx.decodeAudioData(await syncFile.arrayBuffer());
+            ctx.close();
+        } catch (audioErr) {
+            console.warn('Could not wire audio on project load:', audioErr);
+        }
+        audio = { file: syncFile, buffer };
+    }
+
+    return {
+        songTitle: draft.title,
+        mode: draft.mode,
+        styleConfig: draft.settings.style,
+        gridConfig: draft.settings.grid,
+        scaffold: draft.settings.scaffold,
+        latencyOffset: draft.settings.latencyOffset,
+        pages,
+        globalSequence,
+        round: { start: draft.round.start, end: draft.round.end },
+        symbols,
+        ids: { tile: draft.ids!.tile, occurrence: draft.ids!.occurrence },
+        view: draft.settings.view ?? '',
+        origin: {
+            assets: (draft.assets ?? []).map(a => ({ ...a })),
+            audio: { ...(draft.audio ?? {}) },
+            names: { ...draft.names, imageNames: [...draft.names.imageNames] },
+            ...(draft.resources?.length ? { resources: JSON.parse(JSON.stringify(draft.resources)) } : {}),
+        },
+        audio,
+    };
+}
+
+const seeSongHost: ProjectHost<PreparedProject> = {
+    prepare: (model, loading) => prepareProject(model, loading, appState.files.audioVocal || appState.files.audioBacking),
     commit(c) {
         makeActive = makeVariant !== null;   // a project that opens replaces a board being made, except in a version of the app that is for making boards
         projectGeneration++;
@@ -10264,6 +10547,15 @@ async function handleProjectLoadFile(e: Event) {
     // Numbered as it is chosen. It takes over at its commit, and not if a project asked for
     // after it has taken over already (a file that failed to open has taken over nothing).
     const mine = ++projectsBegun;
+
+    // A package or a project file is told by what it holds, not by its name: a package renamed .json opens, and so does
+    // a project file renamed .seesong. Anything that is not a package is read as a project file, as it always was.
+    let head = new Uint8Array(0);
+    try { head = new Uint8Array(await file.slice(0, 64).arrayBuffer()); } catch { /* unreadable: the project-file path says so */ }
+    if (sniffProjectFile(head) === 'package') {
+        await openPackageFile(file, mine);
+        return;
+    }
     let dropped = false;
     const host: ProjectHost<PreparedProject> = {
         prepare: (model, loading) => seeSongHost.prepare(model, loading),
@@ -10488,6 +10780,7 @@ function updateUndoRedoUI() {
         if (dom.global.btnUndo) dom.global.btnUndo.disabled = undoStack.length <= 1;
         if (dom.global.btnRedo) dom.global.btnRedo.disabled = redoStack.length === 0;
         if (dom.global.btnSave) dom.global.btnSave.disabled = appState.pages.length === 0;
+        if (dom.global.btnSavePackage) dom.global.btnSavePackage.disabled = appState.pages.length === 0;
     }
 }
 

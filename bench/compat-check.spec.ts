@@ -14,6 +14,9 @@
 //      are not changes to check; what it drops or alters still is.
 // What it saw is written to SEESONG_BENCH_OUT, which the script reads to check that
 // everything the list names was seen.
+//
+// And offered a package (`.seesong`, slice A+), which it does not know, the older build must read it as a project
+// file, say it could not parse it, and change nothing in the project it has open (criterion A+.7).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +24,8 @@ import { openApp } from '../test/e2e/support/app';
 import { ROOT } from '../test/e2e/support/fixtures';
 import { expect, test } from '../test/e2e/support/test';
 import { formatFiles, jsonDiff, loadAndWait, pickLike, readState, saveAnyway, settle } from '../test/e2e/migration/helpers';
-import { compareVersions } from '../src/project';
+import { compareVersions, writePackage } from '../src/project';
+import type { Dialog, Page } from '@playwright/test';
 
 const OUT = process.env.SEESONG_BENCH_OUT!;
 const refs = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/compat-refs.json'), 'utf8'));
@@ -115,5 +119,39 @@ for (const s of ref ? subjects : []) {
         const unlisted = seen.filter((c) => !allowed.has(c) && !((s.handWritten || older) && c.startsWith('+ ')) && !(older && c === '~ version'));
         expect(unlisted, 'what the build changed that test/compat-refs.json does not list').toEqual([]);
         record({ file: s.name, version: s.version, newer, older, changes: seen });
+    });
+}
+
+/** Choose a file of these bytes with Load, and collect what the build says until it says the file opened or did not. */
+async function offer(page: Page, buffer: Buffer, name: string): Promise<string[]> {
+    const messages: string[] = [];
+    let ended!: () => void;
+    const end = new Promise<void>((resolve) => (ended = resolve));
+    const onDialog = async (d: Dialog) => {
+        messages.push(d.message());
+        await d.accept().catch(() => undefined);
+        if (/loaded successfully!|^Failed to parse project file|^Invalid project file/.test(d.message())) ended();
+    };
+    page.on('dialog', onDialog);
+    try {
+        await page.locator('#input-global-load').setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
+        await Promise.race([end, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer: ${JSON.stringify(messages)}`)), 15_000))]);
+    } finally {
+        page.off('dialog', onDialog);
+    }
+    return messages;
+}
+
+if (ref) {
+    test(`${ref.name}, offered a package, says it is not a project file it can read and changes nothing`, async ({ page }) => {
+        const text = fs.readFileSync(warmup, 'utf8');
+        const pkg = await writePackage({ project: new TextEncoder().encode(text), assets: [], extras: [] }, { created: '2026-12-18T00:00:00.000Z' });
+        await openApp(page);
+        expect((await loadAndWait(page, text, { name: 'warm-up.json' })).join('\n')).toMatch(/loaded successfully!/);
+        await settle(page);
+        const before = await readState(page, ['getView', 'getOrder', 'getTimings', 'getPages']);
+        const messages = await offer(page, Buffer.from(pkg), 'warm-up.seesong');
+        expect(messages, 'the build says it could not read it').toEqual([expect.stringMatching(/^Failed to parse project file/)]);
+        expect(await readState(page, ['getView', 'getOrder', 'getTimings', 'getPages']), 'and the open project is as it was').toEqual(before);
     });
 }
