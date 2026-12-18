@@ -23,6 +23,7 @@ import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots"
 import type { MakeDoor } from "./src/workspace/make-board";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
+import { carryOverCalm, keepReduce, keptReduce, reduceOnDevice, resolveReduce } from "./src/ui/reduce-animation";
 import {
     isMasked, tileMaskColor, drawContentMask, clearMaskColorCache,
     levelMaskMode, resolveMaskMode, clampWordBand,
@@ -352,11 +353,14 @@ if (import.meta.env.MODE === 'test') {
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
         setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        setFrameNotes: (list) => { frameNotes = list; },
         setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
             canonPickVoice, canonPhrasePicking, canonLoopPicking,
             defineScale: defineScale(), exporting: renderAbort !== null,
+            /** An export's Reduce animation, decided at its start (null when nothing is being exported). */
+            reduceFixed: exportReduce,
         }),
     }));
 }
@@ -561,6 +565,7 @@ function init() {
             styleDurationFill: document.getElementById('style-duration-fill'),
             styleActiveCard: document.getElementById('style-active-card'),
             styleBeatPulse: document.getElementById('style-beat-pulse'),
+            styleReduceAnimation: document.getElementById('style-reduce-animation'),
             // Round feature (equal spacing, loops to a unison finish).
             styleRoundEnabled: document.getElementById('style-round-enabled'),
             styleRoundGap: document.getElementById('style-round-gap'),
@@ -627,13 +632,23 @@ function setupEventListeners() {
         dom.global.btnLoad.addEventListener('click', triggerProjectLoad);
         dom.global.inputLoad.addEventListener('change', handleProjectLoadFile);
         
+        // Reduce animation, this device's setting (shared with Resources): the button switches it and says so; it is
+        // kept in this browser, calms the page and every video that follows the device, and stops scripted smooth scrolls.
         dom.global.btnToggleMotion.addEventListener('click', () => {
-            document.body.classList.toggle('reduced-motion');
-            const active = document.body.classList.contains('reduced-motion');
-            dom.global.btnToggleMotion.innerHTML = active
-                ? pi('motion') + '<span class="ctl-label">Normal</span>'
-                : pi('motion') + '<span class="ctl-label">Motion</span>';
+            keepReduce(!reduceOnDevice());
+            showReduceAnimation();
+            if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime || 0);
         });
+        carryOverCalm();   // an old "Calm motion" chosen in Resources becomes this device's choice, once
+        showReduceAnimation();
+        // Until it is chosen here, the device's own setting decides, and it can change while the page is open.
+        try {
+            matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+                if (keptReduce() !== null) return;
+                showReduceAnimation();
+                if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime || 0);
+            });
+        } catch { /* no media queries: the choice kept here decides */ }
         
         dom.global.btnHelp.addEventListener('click', () => {
             const panel = dom.global.helpPanel;
@@ -858,8 +873,8 @@ function setupEventListeners() {
     // Re-detection replaces the page's tiles and drops their ordering and any
     // scaffold stages with them; snapshot once per drag so Undo can recover.
     dom.define.inputSensitivity.addEventListener('change', () => saveHistoryState());
-    dom.define.btnPanUp.addEventListener('click', () => dom.define.canvasContainer.scrollBy({top: -100, behavior: 'smooth'}));
-    dom.define.btnPanDown.addEventListener('click', () => dom.define.canvasContainer.scrollBy({top: 100, behavior: 'smooth'}));
+    dom.define.btnPanUp.addEventListener('click', () => dom.define.canvasContainer.scrollBy({top: -100, behavior: pageScroll()}));
+    dom.define.btnPanDown.addEventListener('click', () => dom.define.canvasContainer.scrollBy({top: 100, behavior: pageScroll()}));
     
     // Board Mode Buttons
     dom.define.btnAddTile.addEventListener('click', addEmptyTile);
@@ -902,8 +917,8 @@ function setupEventListeners() {
             onConfirm: finishOrderingSymbols,
         });
     });
-    dom.order.btnPanUp.addEventListener('click', () => dom.order.canvasContainer.scrollBy({top: -100, behavior: 'smooth'}));
-    dom.order.btnPanDown.addEventListener('click', () => dom.order.canvasContainer.scrollBy({top: 100, behavior: 'smooth'}));
+    dom.order.btnPanUp.addEventListener('click', () => dom.order.canvasContainer.scrollBy({top: -100, behavior: pageScroll()}));
+    dom.order.btnPanDown.addEventListener('click', () => dom.order.canvasContainer.scrollBy({top: 100, behavior: pageScroll()}));
     dom.order.btnLoopToggle.addEventListener('click', toggleOrderLoopMode);
     dom.order.btnLoopClear.addEventListener('click', clearRoundLoop);
 
@@ -1053,6 +1068,11 @@ function setupEventListeners() {
         appState.styleConfig.durationFill = (dom.result.styleDurationFill as HTMLInputElement).checked;
         appState.styleConfig.activeCard = (dom.result.styleActiveCard as HTMLInputElement).checked;
         appState.styleConfig.beatPulse = (dom.result.styleBeatPulse as HTMLInputElement).checked;
+        // This video's Reduce animation: kept only when it is not "as this device is set", so a project that never
+        // chooses saves as it always did.
+        const reduceChoice = (dom.result.styleReduceAnimation as HTMLSelectElement | null)?.value;
+        if (reduceChoice === 'on' || reduceChoice === 'off') appState.styleConfig.reduceAnimation = reduceChoice;
+        else delete appState.styleConfig.reduceAnimation;
         // Round feature.
         appState.styleConfig.roundEnabled = (dom.result.styleRoundEnabled as HTMLInputElement).checked;
         appState.styleConfig.roundVoices = segGet('roundVoices') || 2;
@@ -1132,6 +1152,7 @@ function setupEventListeners() {
     dom.result.styleDurationFill.addEventListener('change', updateStyle);
     dom.result.styleActiveCard.addEventListener('change', updateStyle);
     dom.result.styleBeatPulse.addEventListener('change', updateStyle);
+    dom.result.styleReduceAnimation?.addEventListener('change', updateStyle);
     // Round and Canon are two different forms; only one can drive the video at a
     // time, so turning one on turns the other off.
     dom.result.styleRoundEnabled.addEventListener('change', () => {
@@ -4763,7 +4784,7 @@ function updateNavStripHighlight() {
     items.forEach((item: HTMLElement, i: number) => {
         if (i === idx) {
              item.classList.add('active');
-             item.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+             item.scrollIntoView({ behavior: pageScroll(), block: 'nearest', inline: 'center' });
         } else {
              item.classList.remove('active');
         }
@@ -5968,6 +5989,7 @@ function syncStyleControls() {
     (dom.result.styleDurationFill as HTMLInputElement).checked = !!c.durationFill;
     (dom.result.styleActiveCard as HTMLInputElement).checked = !!c.activeCard;
     (dom.result.styleBeatPulse as HTMLInputElement).checked = !!c.beatPulse;
+    if (dom.result.styleReduceAnimation) (dom.result.styleReduceAnimation as HTMLSelectElement).value = c.reduceAnimation ?? 'device';
     set(dom.result.styleRoundGap as HTMLInputElement, c.roundGap);
     // Round feature controls.
     (dom.result.styleRoundEnabled as HTMLInputElement).checked = !!c.roundEnabled;
@@ -6828,6 +6850,8 @@ function drawPreviewFrame(rawTime: number) {
     const h = dom.result.canvas.height;
     const k = frameScale(ctx);
     const cfg = appState.styleConfig;
+    // Reduce animation, decided once for the frame (an export decides it once for the whole video).
+    const calm = reduceAnimation();
     
     // Apply Latency (Global Correction)
     const time = Math.max(0, rawTime + appState.interaction.latencyOffset);
@@ -6895,12 +6919,13 @@ function drawPreviewFrame(rawTime: number) {
     if (appState.songTitle && time < firstStart) {
         // Draw Title Card
         ctx.save();
-        // Fade out in last 1 second before first symbol
+        // Fade out in last 1 second before first symbol (under Reduce animation it stays, then cuts to the first tile)
         const timeUntilStart = firstStart - time;
         let opacity = 1;
-        if (timeUntilStart < 1.0) opacity = timeUntilStart; 
+        if (!calm && timeUntilStart < 1.0) opacity = timeUntilStart; 
         
         ctx.globalAlpha = Math.max(0, opacity);
+        note('title');
         ctx.fillStyle = '#333';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -6921,21 +6946,19 @@ function drawPreviewFrame(rawTime: number) {
     let activeIndex = activeIndexAt(time);
 
     const scaffoldLevel = currentScaffoldLevel();
-    // Checked once per frame, not per tile — cheap, and both the pop and the
-    // hopping dot key off it the same way.
-    const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const drawSym = (idx: number, cx: number, scale: number, opacity: number, active: boolean = false) => {
         if (!appState.preview.loadedImages.has(idx)) return;
         const img = appState.preview.loadedImages.get(idx);
         const sym = appState.symbols[idx];
+        note(`tile ${idx}${active ? ' now' : ''}`);
         const baseSize = 220 * k;
 
         // Beat pulse: a brief pop on the active tile that decays over the first
         // 150ms of its window, so a change reads as a beat rather than a plain
-        // swap. Active-tile-only, and skipped under reduced-motion — the tile
+        // swap. Active-tile-only, and skipped under Reduce animation — the tile
         // just holds its normal size instead of animating.
         let pop = 1;
-        if (active && cfg.beatPulse && !reduceMotion && sym) {
+        if (active && cfg.beatPulse && !calm && sym) {
             const elapsed = time - (sym.startTime || 0);
             if (elapsed >= 0 && elapsed < 0.15) pop = 1 + 0.12 * (1 - elapsed / 0.15);
         }
@@ -6977,8 +7000,8 @@ function drawPreviewFrame(rawTime: number) {
         // just which one, free from timings already recorded. A wash rather
         // than an opaque wipe so the symbol stays legible underneath.
         if (active && cfg.durationFill && sym && (sym.endTime || 0) > (sym.startTime || 0)) {
-            const frac = Math.max(0, Math.min(1,
-                (time - (sym.startTime || 0)) / ((sym.endTime || 0) - (sym.startTime || 0))));
+            const frac = fillFraction(sym, time, calm);
+            note(`fill ${idx} ${fillStep(sym, time)}`);
             if (frac > 0) {
                 ctx.save();
                 ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
@@ -6992,7 +7015,7 @@ function drawPreviewFrame(rawTime: number) {
         // Beat pulse's other half: a small marker that hops up and back down
         // above the tile across the same window as the pop — a rhythm cue for
         // a class that cannot yet read the timing off the words.
-        if (active && cfg.beatPulse && !reduceMotion && sym) {
+        if (active && cfg.beatPulse && !calm && sym) {
             const elapsed = time - (sym.startTime || 0);
             if (elapsed >= 0 && elapsed < 0.3) {
                 const hop = Math.sin((elapsed / 0.3) * Math.PI);
@@ -7021,7 +7044,7 @@ function drawPreviewFrame(rawTime: number) {
         let introFadeIn = 1.0;
         if (time < firstStart) {
             const timeUntilStart = firstStart - time;
-            if (timeUntilStart > 1.0) introFadeIn = 0; // Hidden until last second
+            if (calm || timeUntilStart > 1.0) introFadeIn = 0; // Hidden until last second (until the first tile, under Reduce animation)
             else introFadeIn = 1.0 - timeUntilStart; // Fade in
         }
 
@@ -7111,20 +7134,65 @@ function pageContentBox(pageIdx: number) {
 // sharing one drawing primitive and one intro-fade curve so they read as
 // variations on the same app rather than four disconnected demos.
 
+/**
+ * During an export, the video's Reduce animation, resolved once at its start, so a whole video is either calm or not
+ * (null when nothing is being exported).
+ */
+let exportReduce: boolean | null = null;
+/**
+ * Whether the video being drawn reduces its animation: its own choice (styleConfig.reduceAnimation), else this device's
+ * setting (src/ui/reduce-animation.ts). With it on, nothing grows, slides, fades or glides: a frame changes only at a
+ * tile change, a count-in beat or a duration-fill step.
+ */
+function reduceAnimation(): boolean {
+    return exportReduce ?? resolveReduce(appState.styleConfig.reduceAnimation, reduceOnDevice());
+}
+/**
+ * Test instrumentation: while a test holds a list here, each frame notes the discrete things it draws (which tiles,
+ * which count-in numbers, which duration-fill steps, a title card). Under Reduce animation two frames with the same
+ * notes must be the same picture; that is how the test proves nothing moves between tile changes, beats and steps.
+ */
+let frameNotes: string[] | null = null;
+const note = (s: string) => { if (frameNotes) frameNotes.push(s); };
+/** The duration-fill step a time falls in (thirds of a second into the tile's window), as the notes name it. */
+const fillStep = (sym: SymbolTile, time: number) => Math.floor((time - (sym.startTime || 0)) * FILL_STEPS_PER_SECOND + 1e-9);
+
+/** How the page itself scrolls when a button moves it: at once under this device's Reduce animation, else smoothly. */
+const pageScroll = (): ScrollBehavior => (reduceOnDevice() ? 'auto' : 'smooth');
+/** Show this device's Reduce animation on the page: the Motion button's state, and the page's own calm (the reduced-motion class). */
+function showReduceAnimation(): void {
+    const on = reduceOnDevice();
+    document.body.classList.toggle('reduced-motion', on);
+    dom.global?.btnToggleMotion?.setAttribute('aria-pressed', String(on));
+}
+/** Under Reduce animation the Duration fill moves in steps of a third of a second: at most three changes a second. */
+const FILL_STEPS_PER_SECOND = 3;
+/** How far through its window a tile is, for the Duration fill (0 to 1): smoothly, or in steps under Reduce animation. */
+function fillFraction(sym: SymbolTile, time: number, calm: boolean): number {
+    const start = sym.startTime || 0;
+    const dur = (sym.endTime || 0) - start;
+    if (dur <= 0) return 0;
+    const elapsed = time - start;
+    const shown = calm ? Math.floor(elapsed * FILL_STEPS_PER_SECOND + 1e-9) / FILL_STEPS_PER_SECOND : elapsed;
+    return Math.max(0, Math.min(1, shown / dur));
+}
+
 // Same fade every conveyor-family mode uses for the moment before the song
 // starts: hidden until the last second, then rising to full opacity right as
 // the first tile begins. Shared so "how the video opens" feels consistent
-// across modes even though what it opens ONTO differs.
+// across modes even though what it opens ONTO differs. Under Reduce animation
+// it is a cut: nothing until the first tile, then the first tile.
 function introFadeAt(time: number, firstStart: number): number {
     if (time >= firstStart) return 1;
+    if (reduceAnimation()) return 0;
     const timeUntilStart = firstStart - time;
     return timeUntilStart > 1.0 ? 0 : 1.0 - timeUntilStart;
 }
 
-/** The Beat pulse's pop: a little bigger for the first 150 ms of a tile's window, if Beat pulse is on (and motion is not reduced). The same in every presentation mode. */
+/** The Beat pulse's pop: a little bigger for the first 150 ms of a tile's window, if Beat pulse is on (and animation is not reduced). The same in every presentation mode. */
 function beatPop(sym: SymbolTile, time: number): number {
     if (!appState.styleConfig.beatPulse) return 1;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1;
+    if (reduceAnimation()) return 1;
     const elapsed = time - (sym.startTime || 0);
     return elapsed >= 0 && elapsed < 0.15 ? 1 + 0.12 * (1 - elapsed / 0.15) : 1;
 }
@@ -7132,8 +7200,10 @@ function beatPop(sym: SymbolTile, time: number): number {
 /** The Extra cues on the tile being sung, as the conveyor draws them: Duration fill (a wash rising over its window) and the Beat pulse's hopping marker. */
 function drawTileCues(ctx: CanvasRenderingContext2D, sym: SymbolTile, time: number, cx: number, dx: number, dy: number, dw: number, dh: number, opacity: number, k: number) {
     const cfg = appState.styleConfig;
+    const calm = reduceAnimation();
     if (cfg.durationFill && (sym.endTime || 0) > (sym.startTime || 0)) {
-        const frac = Math.max(0, Math.min(1, (time - (sym.startTime || 0)) / ((sym.endTime || 0) - (sym.startTime || 0))));
+        const frac = fillFraction(sym, time, calm);
+        note(`fill ${appState.symbols.indexOf(sym)} ${fillStep(sym, time)}`);
         if (frac > 0) {
             ctx.save();
             ctx.shadowColor = 'transparent';
@@ -7144,7 +7214,7 @@ function drawTileCues(ctx: CanvasRenderingContext2D, sym: SymbolTile, time: numb
             ctx.restore();
         }
     }
-    if (cfg.beatPulse && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (cfg.beatPulse && !calm) {
         const elapsed = time - (sym.startTime || 0);
         if (elapsed >= 0 && elapsed < 0.3) {
             const hop = Math.sin((elapsed / 0.3) * Math.PI);
@@ -7186,6 +7256,7 @@ function drawModeTile(
     cueTime?: number,
 ) {
     if (!appState.preview.loadedImages.has(idx) || opacity <= 0) return;
+    note(`tile ${idx}${ring ? ' now' : ''}`);
     const cueSym = cueTime !== undefined ? appState.symbols[idx] : undefined;
     const pop = cueSym ? beatPop(cueSym, cueTime!) : 1;
     if (pop !== 1) { maxW *= pop; maxH *= pop; }
@@ -7280,11 +7351,10 @@ function drawPhraseLineFrame(ctx: CanvasRenderingContext2D, w: number, h: number
     const line = lines.find(l => l.includes(cur.idx)) || lines[0] || [cur.idx];
 
     // Slide the whole line in from the right the moment it becomes current.
-    // Skipped under reduced motion — the line simply appears in place.
-    const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // Skipped under Reduce animation — the line simply appears in place.
     const lineStartTime = appState.symbols[line[0]]?.startTime || 0;
     const sinceLineStart = Math.max(0, time - lineStartTime);
-    const slideIn = reduceMotion ? 0 : Math.max(0, 1 - Math.min(1, sinceLineStart / 0.4));
+    const slideIn = reduceAnimation() ? 0 : Math.max(0, 1 - Math.min(1, sinceLineStart / 0.4));
     const ease = slideIn * slideIn;   // ease-out feel, not a linear slide
 
     const n = line.length;
@@ -7375,7 +7445,10 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
     const dur = Math.max(0.05, (sym.endTime || 0) - (sym.startTime || 0));
     const frac = Math.max(0, Math.min(1, (time - (sym.startTime || 0)) / dur));
     const gap = size * 1.15;
-    const off = frac * gap;
+    // Under Reduce animation the column steps to the next tile at each change instead of rising through the window
+    // (and an untimed tile no longer lurches up in its 50 ms).
+    const calm = reduceAnimation();
+    const off = calm ? 0 : frac * gap;
     const look = modeLook();
     // How many tiles show above and below the one being sung are the Previous and Next tiles counts.
     for (let d = -look.prevCount; d <= look.nextCount; d++) {
@@ -7383,7 +7456,7 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
         if (j < 0 || j >= appState.symbols.length) continue;
         const y = yMark + d * gap - off;
         if (y < -size || y > h + size) continue;
-        const on = d === 0 && frac < 0.98;
+        const on = d === 0 && (calm || frac < 0.98);
         const s = size * (on ? 1.15 * look.main : 0.92 * (d < 0 ? look.prevSize : look.nextSize));
         const fade = on ? 1 : clamp01(0.4 * (d < 0 ? look.prevFade : look.nextFade));
         drawModeTile(ctx, j, w / 2, y, s, s, fade, on, scaffoldLevel, k, on ? time : undefined);
@@ -7408,6 +7481,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     let idx = activeIndexAt(time);
     const preStart = idx === -1;
     if (idx === -1) idx = 0;
+    note(preStart ? 'sheet before' : `sheet ${idx}`);
     const sym = syms[idx];
     const pageIdx = sym.pageIndex ?? 0;
     const page = appState.pages[pageIdx];
@@ -7432,7 +7506,9 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     const activeScroll = scrollForSym(idx);
     let scroll = activeScroll;
     const next = syms[idx + 1];
-    if (!preStart && next && (next.pageIndex ?? 0) === pageIdx) {
+    // Under Reduce animation the sheet jumps at the change instead of gliding, and the glow holds steady.
+    const calm = reduceAnimation();
+    if (!calm && !preStart && next && (next.pageIndex ?? 0) === pageIdx) {
         const curStart = sym.startTime || 0;
         const nextStart = next.startTime || 0;
         const dur = nextStart - curStart;
@@ -7510,8 +7586,8 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         const hy = (sym.y - box.y) * scale - scroll;
         const hw = sym.width * scale;
         const hh = sym.height * scale;
-        // Gentle breathing glow.
-        const pulse = 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
+        // Gentle breathing glow (steady under Reduce animation).
+        const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
         ctx.save();
         ctx.strokeStyle = '#ffd21e';
         ctx.lineWidth = 4;
@@ -7591,12 +7667,17 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
                 const beatDur = gap / beats;
                 const elapsed = gap - secondsUntil;              // 0 → gap through the count-in
                 const beatIdx = Math.min(beats - 1, Math.max(0, Math.floor(elapsed / beatDur)));
-                const n = beats - beatIdx;                       // counts beats → 1
+                // Under Reduce animation the number holds still and changes on the beat; above three beats a second
+                // it counts every other beat.
+                const calm = reduceAnimation();
+                const every = calm && beatDur < 1 / 3 ? 2 : 1;
+                const n = beats - (beatIdx - (beatIdx % every)); // counts beats → 1
                 const f = (elapsed - beatIdx * beatDur) / beatDur; // 0→1 within the beat
-                const pop = 1 + 0.28 * (1 - f);                  // pops as each beat lands
+                const pop = calm ? 1 : 1 + 0.28 * (1 - f);       // pops as each beat lands
+                note(`count ${v} ${n}`);
                 ctx.fillStyle = tint;
                 ctx.font = `bold ${Math.round(Math.min(bandH * 0.6, 92 * k) * pop)}px sans-serif`;
-                ctx.globalAlpha = 0.4 + 0.6 * (1 - f);
+                ctx.globalAlpha = calm ? 1 : 0.4 + 0.6 * (1 - f);
                 ctx.fillText(String(n), w / 2, cy);
                 ctx.globalAlpha = 0.85;
                 ctx.fillStyle = tint;
@@ -7607,6 +7688,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
                 ctx.fillStyle = tint;
                 ctx.font = `italic ${15 * k}px sans-serif`;
                 ctx.fillText(v === 0 ? '♪ singing…' : 'coming in…', w / 2, cy);
+                note(`waiting ${v}`);
             }
             ctx.restore();
         } else {
@@ -7623,6 +7705,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             }
             const activeIdx = activeIndexAt(sampleTime);
             if (activeIdx !== -1) {
+                note(`voice ${v} ${activeIdx}`);
                 drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint);
             }
         }
@@ -7697,12 +7780,17 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
                 const beatDur = preroll / beats;
                 const elapsed = preroll - secondsUntil;          // 0 → preroll through the count-in
                 const beatIdx = Math.min(beats - 1, Math.max(0, Math.floor(elapsed / beatDur)));
-                const n = beats - beatIdx;                       // counts beats → 1
+                // Under Reduce animation the number holds still and changes on the beat; above three beats a second
+                // it counts every other beat.
+                const calm = reduceAnimation();
+                const every = calm && beatDur < 1 / 3 ? 2 : 1;
+                const n = beats - (beatIdx - (beatIdx % every)); // counts beats → 1
                 const f = (elapsed - beatIdx * beatDur) / beatDur; // 0→1 within the beat
-                const pop = 1 + 0.28 * (1 - f);                  // pops as each beat lands
+                const pop = calm ? 1 : 1 + 0.28 * (1 - f);       // pops as each beat lands
+                note(`count ${v} ${n}`);
                 ctx.fillStyle = tint;
                 ctx.font = `bold ${Math.round(Math.min(bandH * 0.6, 92 * k) * pop)}px sans-serif`;
-                ctx.globalAlpha = 0.4 + 0.6 * (1 - f);
+                ctx.globalAlpha = calm ? 1 : 0.4 + 0.6 * (1 - f);
                 ctx.fillText(String(n), w / 2, cy);
                 ctx.globalAlpha = 0.85;
                 ctx.fillStyle = tint;
@@ -7713,6 +7801,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
                 ctx.fillStyle = tint;
                 ctx.font = `italic ${15 * k}px sans-serif`;
                 ctx.fillText(v === 0 ? '♪ singing…' : 'coming in…', w / 2, cy);
+                note(`waiting ${v}`);
             }
             ctx.restore();
         } else {
@@ -7722,6 +7811,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             if (activeIdx >= 0 && activeIdx < syms.length) {
                 // Bound the context tiles to this voice's phrase too, not just
                 // the active one.
+                note(`voice ${v} ${activeIdx}`);
                 drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd);
             }
         }
@@ -7812,6 +7902,9 @@ function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w
 let renderAbort: AbortController | null = null;
 function beginRenderUI(title: string) {
     renderAbort = new AbortController();
+    // Reduce animation is decided once for the whole export, so a video is either calm or not throughout.
+    exportReduce = null;
+    exportReduce = reduceAnimation();
     dom.rendering.overlay.style.display = 'flex';
     if (dom.rendering.title) dom.rendering.title.textContent = title;
     dom.rendering.progressText.textContent = 'Initializing…';
@@ -7819,6 +7912,7 @@ function beginRenderUI(title: string) {
     return renderAbort.signal;
 }
 function endRenderUI() {
+    exportReduce = null;
     dom.rendering.overlay.style.display = 'none';
     renderAbort = null;
 }
@@ -8252,8 +8346,9 @@ function drawScaffoldTitleCard(ctx: CanvasRenderingContext2D, w: number, h: numb
     ctx.save();
     ctx.fillStyle = cfg.backgroundColor;
     ctx.fillRect(0, 0, w, h);
-    // Ease in, hold, ease out across the card's lifetime.
-    const fade = Math.min(1, Math.min(progress, 1 - progress) * 6 + 0.15);
+    // Ease in, hold, ease out across the card's lifetime (a plain card under Reduce animation).
+    const fade = reduceAnimation() ? 1 : Math.min(1, Math.min(progress, 1 - progress) * 6 + 0.15);
+    note(`stage card ${level}`);
     ctx.globalAlpha = Math.max(0, Math.min(1, fade));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

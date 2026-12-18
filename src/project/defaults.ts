@@ -129,6 +129,11 @@ export function normalizeStyle(saved: unknown, issues: Issue[] = [], path = 'sty
     if (had && !hasOwn(had, 'canonUnisonFinish')) c.canonUnisonFinish = false;
     else if (typeof c.canonUnisonFinish !== 'boolean') c.canonUnisonFinish = false;
 
+    // Reduce animation for this video: only its three values are kept; anything else is as if it were not there (the
+    // device decides), as it is in every file from before it existed.
+    const reduce: unknown = c.reduceAnimation;
+    if (reduce !== undefined && reduce !== 'device' && reduce !== 'on' && reduce !== 'off') delete c.reduceAnimation;
+
     if (!(PRESENTATION_MODES as readonly string[]).includes(c.presentationMode)) {
         c.presentationMode = c.sheetMode ? 'sheet' : 'conveyor';
     }

@@ -75,7 +75,8 @@ What is wanted, in order:
   - Write the tune keeping the pupil's notes, see-through over the right ones (#70).
   - The staircase for Pitch's aural perception and dictation; a wrong tune keeps the pupil's cards, see-through (#71).
   - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
-  - Solfege tied to no pitch: the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
+  - Solfege tied to no pitch (#73): the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
+  - Reduce animation (1a commits 6 and 6f, as the owner's decisions changed them): one setting for the device, shared by Resources and See Song, and a choice of its own in each video (`styleConfig.reduceAnimation`: device, on or off; the plan's `calmMotion: auto | on | off` under the owner's name). Every See Song mode is calmed (criterion 1a.8, tested frame by frame), the Motion button is fixed (KD44 to KD46), and an export decides it once.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
   - **See Song, still wanted:**
@@ -114,14 +115,13 @@ What is wanted, in order:
   - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
 - **Now, in this order, each its own PR from `main`:**
   1. Buttons (after the owner's sign-off).
-  2. Reduce animation (KD44 to KD46).
-  3. The Notation editor.
-  4. S (the automated part).
-  5. B1, then B2 (revised as above), then B3.
-  6. A+ (waits for the owner's reopening check).
-  7. Boards keep their tune.
-  8. The Pitch sets.
-  9. Releases 1b, 2, 3a and 3b, then 6.
+  2. The Notation editor.
+  3. S (the automated part).
+  4. B1, then B2 (revised as above), then B3.
+  5. A+ (waits for the owner's reopening check).
+  6. Boards keep their tune.
+  7. The Pitch sets.
+  8. Releases 1b, 2, 3a and 3b, then 6.
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
@@ -509,7 +509,7 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | KD11 zoom does not enlarge the board at desktop widths | accessibility, interferes with preparation | accessibility batch: fixed pending release |
 | KD54 canon picker text under 4.5:1 | accessibility | accessibility batch: fixed pending release |
 | KD38 to 42, KD18 to 22, KD50, KD51 | data loss, accessibility | already scheduled: B3 |
-| KD44 to 48 | accessibility | already scheduled: G, first |
+| KD44 to 48 | accessibility | KD44 to 46 fixed pending release (Reduce animation); KD47 and 48 retired with the Contrast and theme buttons |
 | KD14, KD36, KD33 to 35, KD52, KD53, KD55 | corruption, quality | already scheduled: A, B1, B2 |
 | KD03, 04, 05, 09 (video import and reconstruct accuracy) | data loss on a secondary path | leave; the package (A+) is the lossless route; revisit if video import is used in classrooms |
 | KD06, KD08, KD17 | cosmetic or a control without effect; no data, export or accessibility consequence | leave recorded |

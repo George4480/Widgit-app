@@ -255,12 +255,8 @@ async function sameFrames(page: import('@playwright/test').Page, a: number, b: n
     return (await hook(page, 'frameAtSize', a, 360)) === (await hook(page, 'frameAtSize', b, 360));
 }
 
-test.fail('the Motion button stills the beat pulse on the canvas, as the computer\'s reduced-motion setting does', {
-    tag: ['@known-defect', '@KD44', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The Motion button only toggles the reduced-motion class, which reaches CSS (index.tsx 633-637); the canvas asks the computer\'s setting alone (matchMedia, index.tsx 6213 and 6510), so the conveyor\'s beat pulse (6225) and the phrase line\'s slide still animate. Plan: known defect.',
-    },
+test('the Motion button stills the beat pulse on the canvas, as the computer\'s reduced-motion setting does', {
+    tag: ['@KD44', '@C15'],
 }, async ({ page }) => {
     await openSaved(page, 'micro');
     await page.locator('#style-beat-pulse').check();
@@ -273,12 +269,8 @@ test.fail('the Motion button stills the beat pulse on the canvas, as the compute
     expect(await sameFrames(page, 1.02, 1.1), 'still with the Motion button').toBe(true);
 });
 
-test.fail('with the Motion button on, the pan buttons scroll at once', {
-    tag: ['@known-defect', '@KD44', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The pan buttons ask for smooth scrolling in script (scrollBy with behavior "smooth", index.tsx 820-821 and 864-865; the nav strip\'s scrollIntoView at 4271), which the reduced-motion CSS rule (scroll-behavior: auto) cannot override. Plan: known defect.',
-    },
+test('with the Motion button on, the pan buttons scroll at once', {
+    tag: ['@KD44', '@C15'],
 }, async ({ page }) => {
     await freshProject(page);
     const container = page.locator('#define-canvas-container');
@@ -291,12 +283,8 @@ test.fail('with the Motion button on, the pan buttons scroll at once', {
     expect(await firstScroll.evaluate((h) => h.top), 'the first scroll step lands on the new position').toBe(100);
 });
 
-test.fail('the Motion setting is remembered after a reload', {
-    tag: ['@known-defect', '@KD45', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The Motion button\'s choice is kept only as a class on <body> (index.tsx 633-637), so a reload brings the animations back; the theme, by contrast, is saved in localStorage and applied before the first paint. Plan: known defect.',
-    },
+test('the Motion setting is remembered after a reload', {
+    tag: ['@KD45', '@C15'],
 }, async ({ page }) => {
     await openApp(page);
     await page.locator('#btn-toggle-reduced-motion').click();
@@ -306,12 +294,8 @@ test.fail('the Motion setting is remembered after a reload', {
     await expect(page.locator('body')).toHaveClass(/\breduced-motion\b/, { timeout: 2_000 });
 });
 
-test.fail('the Motion button reports its state to screen readers', {
-    tag: ['@known-defect', '@KD46', '@C15'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The Motion button has no aria-pressed: screen readers hear only its fixed label "Toggle Reduced Motion Mode", while the visible text switches between "Motion" and "Normal" (index.tsx 633-637; index.html 1998). Plan: known defect.',
-    },
+test('the Motion button reports its state to screen readers', {
+    tag: ['@KD46', '@C15'],
 }, async ({ page }) => {
     await openApp(page);
     const button = page.locator('#btn-toggle-reduced-motion');

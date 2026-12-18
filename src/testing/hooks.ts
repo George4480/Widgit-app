@@ -35,6 +35,8 @@ export interface TestInternals {
     getRenderLevelOverride(): number | null;
     setRenderLevelOverride(level: number | null): void;
     setFastPathChoice(choice: { key: string; codec: string | null } | null): void;
+    /** While a list is given, each frame notes the discrete things it draws into it (null: no notes). */
+    setFrameNotes(list: string[] | null): void;
     /** The door a built-in Rhythm set goes through, for the test that a refused set puts everything back. */
     setDoor(): SetDoor;
     /** UI state that index.tsx keeps in module-level variables, not in appState. */
@@ -42,6 +44,8 @@ export interface TestInternals {
         syncPlaybackRate: number; orderLoopMode: boolean; orderInsertAt: number; scaffoldLastTile: number;
         canonPickVoice: number; canonPhrasePicking: boolean; canonLoopPicking: boolean;
         defineScale: number; exporting: boolean;
+        /** An export's Reduce animation, decided at its start (null when nothing is being exported). */
+        reduceFixed: boolean | null;
     };
 }
 
@@ -298,6 +302,28 @@ export function installTestHooks(I: TestInternals) {
             const audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
             const rate = audio.sampleRate;
             return { rate, samples: Array.from(audio.getChannelData(0).subarray(Math.floor(from * rate), Math.floor(to * rate))) };
+        },
+
+        /**
+         * For each time, a fingerprint of the preview frame's pixels (two 32-bit FNV-1a hashes) and the notes it drew:
+         * the discrete things on it (tiles, count-in numbers, duration-fill steps, a title card). Under Reduce animation
+         * a test checks that the same notes always make the same picture. It draws; nothing the project holds changes.
+         */
+        async frameFingerprints(times: number[]): Promise<{ print: string; notes: string }[]> {
+            await imagesReady();
+            const c = I.resultCanvas();
+            const ctx = c.getContext('2d')!;
+            const out: { print: string; notes: string }[] = [];
+            for (const t of times) {
+                const notes: string[] = [];
+                I.setFrameNotes(notes);
+                try { I.drawPreviewFrame(t); } finally { I.setFrameNotes(null); }
+                const px = new Uint32Array(ctx.getImageData(0, 0, c.width, c.height).data.buffer);
+                let a = 0x811c9dc5, b = 0x9747b28c;
+                for (let i = 0; i < px.length; i++) { a = Math.imul(a ^ px[i], 16777619); b = Math.imul(b ^ px[i] ^ i, 2246822519); }
+                out.push({ print: (a >>> 0).toString(16) + ':' + (b >>> 0).toString(16), notes: notes.join('|') });
+            }
+            return out;
         },
 
         /** Length of a progressive video, as renderProgressiveVideo works it out. */
