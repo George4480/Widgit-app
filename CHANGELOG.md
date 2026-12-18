@@ -25,7 +25,9 @@ Tests: `known-defects/project-undo-settings.spec.ts` (the KD38 and KD40 tests an
 owner's case, a detected box deleted as the first edit, then Undo and Redo); `known-defects/upload-define.spec.ts`
 (board mode's Save, now also before any tile); `migration.spec.ts` (board mode's round trip is a normal test, and its
 file of 0.2.1 is committed); `undo-pictures.spec.ts` (KD13's test counts its history from where it is, as the history now
-holds every edit since the project began).
+holds every edit since the project began); `pictures-cache.spec.ts` (KD62's test took the photo back with one Undo
+because the picture put over it was no step of its own; it is now, so it takes two, and the first is checked to take
+back the step alone).
 
 ## Unreleased — A board made from cards opens again as it was made: its tempo, sound, count-in, beat and key, and its songs (Create; format 0.2.1)
 
