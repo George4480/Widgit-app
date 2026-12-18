@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A short rhythm is counted in "knock, knock, 1, 2"
+
+**Intentional change (the owner, 18 December 2026).** Where the four-beat count-in is longer than the pattern played
+after it, it was four clicks. It is now four woodblock knocks, with a big 1 in yellow on the third and a big 2 in
+orange on the fourth, then the pattern. That is Echo it back's two-beat level, for both the fruit characters and the
+syllables, and the rhythm listening rounds, which play two cards. A pattern as long as the count-in or longer keeps its
+four clicks, and its sound is unchanged to the sample. The number shows on the status line, where "Listen…" is, without
+moving anything on the screen. Its dot lights in its colour, and the line says what it said before once the pattern
+starts.
+- In the few listening rounds whose two cards take three beats (syllables, Level 4, with a long note), the count is 1,
+  2, 3 over the last three knocks.
+
+Tests: `test/unit/exercises.test.ts` (the count-in for each pattern length; a woodblock or the click on the first
+beat; every other sound unchanged); `rhythm-activities.spec.ts` (Echo it back Levels 1 and 2, a listening round, and its
+replay after a wrong answer, with each number's colour, its dot's and the line's height).
+
 ## Unreleased — A video that cannot be recorded as it plays is made frame by frame, or the app says why (KD63 to KD66)
 
 **A fix, found by the export smoke test (slice S).** See Song makes a video one of two ways. It encodes frame by frame

@@ -79,6 +79,21 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
     node.append(...children.filter((c): c is Node | string => c !== null));
     return node;
 }
+
+/** A count-in beat's dot, classed by the number it counts (count-1, count-2), so it lights in that number's colour. */
+const countDot = (n: number | null) => el('li', n === null ? {} : { class: `count-${n}` });
+
+/**
+ * Show a count-in's number on the status line, big and in its colour: 1 yellow, 2 orange. Returns what the line said
+ * before the first number, to be put back when the pattern starts; `kept` carries it from beat to beat (null: no
+ * number shown yet). A beat that shows no number changes nothing.
+ */
+function showCount(status: HTMLElement, n: number | null, kept: Node[] | null): Node[] | null {
+    if (n === null) return kept;
+    const before = kept ?? [...status.childNodes];
+    status.replaceChildren(el('span', { class: `count count-${n}` }, String(n)));
+    return before;
+}
 const options = (words = settings.words) => ({ words });
 const picture = (look: Look, id: string, words?: boolean) => el('img', { src: pictureOf(look, id, options(words)), alt: '', draggable: 'false' });
 const mark = (text: string, cls = 'q') => el('span', { class: cls, 'aria-hidden': 'true' }, text);
@@ -251,7 +266,7 @@ function drawRound(startAtOnce: boolean): void {
         slots.style.setProperty('--range', String(Math.max(1, Math.max(...round.choices.map(stepOf)) - low)));
     }
     const rise = (cell: HTMLElement, id: string | null) => { if (stairs) cell.style.setProperty('--rise', String(id === null ? 0 : stepOf(id) - low)); };
-    const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map(() => el('li', {}))) : null;
+    const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map((_, k) => countDot(timed.shown[k]))) : null;
     const speed = settings.bySpeed ? el('div', { class: 'speed', 'aria-hidden': 'true' }, el('span', { class: 'fill' })) : null;
     const status = el('p', { class: 'status', role: 'status' }, reading ? 'Press Show me.' : 'Press Play to listen.');
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((s, r) => s + r.points, 0)}`);
@@ -335,9 +350,11 @@ function drawRound(startAtOnce: boolean): void {
     /** Play the round's sound with its cues: the count-in, then each card shown (the first) and lit as it sounds. */
     const sound = (withCards: boolean) => {
         const cues: Cue[] = [];
-        timed.countIn.forEach((t, k) => cues.push({ at: t, run: () => lightBeat(k) }));
+        let kept: Node[] | null = null;
+        timed.countIn.forEach((t, k) => cues.push({ at: t, run: () => { lightBeat(k); kept = showCount(status, timed.shown[k], kept); } }));
         timed.starts.forEach((t, i) => cues.push({ at: t, run: () => {
             lightBeat(null);
+            if (i === 0 && kept) { status.replaceChildren(...kept); kept = null; }
             if (i === 0 && reading) light(0);
             if (reading) return;
             if (i === 0) show(0, round.sequence[0]);
@@ -495,7 +512,7 @@ function drawTake(startAtOnce: boolean): void {
     p.clockFrom = null;
     p.answered = false;
 
-    const beats = el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...take.countIn.map(() => el('li', {})));
+    const beats = el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...take.countIn.map((_, k) => countDot(take.shown[k])));
     const slots = kind === 'pulse'
         ? el('ol', { class: 'lamps', 'aria-label': 'The beats to tap' }, ...Array.from({ length: tapBeats }, (_, b) => el('li', { class: 'lamp', 'aria-label': `Beat ${b + 1}` })))
         : el('ol', { class: 'slots', 'aria-label': kind === 'echo' ? 'The rhythm, shown when you have tapped it' : 'The rhythm to tap' },
@@ -553,7 +570,12 @@ function drawTake(startAtOnce: boolean): void {
         status.textContent = kind === 'pulse' ? 'Get ready…' : 'Listen…';
         pad.focus({ preventScroll: true });
         const cues: Cue[] = [];
-        take.countIn.forEach((t, k) => cues.push({ at: t, run: () => { lightBeat(k); if (kind === 'pulse') status.textContent = `${k + 1}…`; } }));
+        let kept: Node[] | null = null;
+        take.countIn.forEach((t, k) => cues.push({ at: t, run: () => {
+            lightBeat(k);
+            if (kind === 'pulse') status.textContent = `${k + 1}…`;
+            kept = showCount(status, take.shown[k], kept);
+        } }));
         if (kind === 'pulse') {
             take.beatTimes.forEach((t, b) => cues.push({ at: t, run: () => {
                 lightBeat(null);
@@ -565,7 +587,11 @@ function drawTake(startAtOnce: boolean): void {
         } else {
             // Heard first, each card lit as it sounds (hidden ones too, in an echo); then the pupil's turn, each card lit on its beat.
             const lead = take.countIn.length * beat;
-            pattern!.cardStarts.forEach((cb, i) => cues.push({ at: lead + cb * beat, run: () => { lightBeat(null); lightCell(i); } }));
+            pattern!.cardStarts.forEach((cb, i) => cues.push({ at: lead + cb * beat, run: () => {
+                lightBeat(null);
+                if (i === 0 && kept) { status.replaceChildren(...kept); kept = null; }
+                lightCell(i);
+            } }));
             cues.push({ at: take.tapFrom, run: () => { lightCell(null); status.textContent = kind === 'echo' ? 'Your turn: tap it back' : 'Your turn: tap it'; } });
             pattern!.cardStarts.forEach((cb, i) => cues.push({ at: take.tapFrom + cb * beat, run: () => lightCell(i) }));
         }

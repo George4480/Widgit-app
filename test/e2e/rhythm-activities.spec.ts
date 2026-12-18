@@ -26,6 +26,36 @@ async function enter(page: Page, kind: string, look: string, level: number, seed
     await page.locator(`.levels [data-level="${level}"]`).click();
     await expect(page.locator('.progress .round')).toHaveText('Round 1 of 4');
 }
+/**
+ * Start recording what the status line says, once each in turn: a count-in's number with its colour and its lit dot's,
+ * or the line's text; and the line's height each time, which must not change (nothing below may move). Returns a reader
+ * of the record.
+ */
+async function watchStatus(page: Page): Promise<() => Promise<string[]>> {
+    // A lit dot takes 0.08 s to change colour; with reduced motion it changes at once, so the colour read is the one it takes.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => {
+        const seen: string[] = [];
+        const heights = new Set<number>();
+        (window as any).__statusSeen = seen;
+        (window as any).__statusHeights = heights;
+        const status = document.querySelector('.status')!;
+        new MutationObserver(() => {
+            heights.add(Math.round(status.getBoundingClientRect().height * 100) / 100);
+            const n = status.querySelector('.count');
+            const dot = document.querySelector('.beats li.lit');
+            const said = n ? `${n.textContent} in ${getComputedStyle(n).color}, its dot ${dot ? getComputedStyle(dot).backgroundColor : 'unlit'}` : status.textContent ?? '';
+            if (seen[seen.length - 1] !== said) seen.push(said);
+        }).observe(status, { childList: true, subtree: true, characterData: true });
+    });
+    return () => page.evaluate(() => [...(window as any).__statusSeen] as string[]);
+}
+/** The heights the status line has had since watchStatus began: one, if nothing below it moved. */
+const statusHeights = (page: Page) => page.evaluate(() => [...(window as any).__statusHeights] as number[]);
+/** The count-in's numbers as watchStatus records them: 1 yellow (--warn), 2 orange (--amber), each with its dot. */
+const ONE = '1 in rgb(244, 220, 60), its dot rgb(244, 220, 60)';
+const TWO = '2 in rgb(255, 165, 61), its dot rgb(255, 165, 61)';
+
 /** Taps on every sound of a pattern, on time, holding each long note to its end. */
 const onTime = (cards: string[]) => soundsOf(cards).sounds.map((s) => ({ at: s.at, ...(s.held ? { up: s.at + s.length - 0.1 } : {}) }));
 
@@ -114,6 +144,51 @@ test.describe('rhythm: tapping activities @resources', () => {
         await tap(page, onTime(r.sequence));
         await expect(page.locator('.slot .m.short')).toHaveCount(0);
         await expect(page.locator('.status')).toHaveText(/^Yes! (\d+) of \1 on time/);
+    });
+
+    // The owner, 18 December 2026: where the count-in is longer than the pattern played after it, it is "knock, knock,
+    // 1, 2", the 1 yellow and the 2 orange, then the pattern; a pattern as long as the count-in keeps the clicks. The
+    // sounds themselves are test/unit/exercises.test.ts (a woodblock, or the click, on the first beat).
+    test('Echo it back, Level 1: a two-beat pattern is counted in with 1 (yellow) and 2 (orange) on the last two beats, then Listen… again', async ({ page }) => {
+        await enter(page, 'echo', 'characters', 1);
+        expect(soundsOf((await round(page))!.sequence).beats).toBe(2);
+        expect(await page.locator('.beats li').evaluateAll((ls) => ls.map((l) => l.className))).toEqual(['', '', 'count-1', 'count-2']);
+        const said = await watchStatus(page);
+        await page.locator('button.play').click();
+        // Each number is seen: a box of its own, not a zero-width one its digit spills out of.
+        await expect(page.locator('.status .count-1'), 'the 1 is seen').toBeVisible({ timeout: 5_000 });
+        await expect(page.locator('.status .count-2'), 'the 2 is seen').toBeVisible({ timeout: 5_000 });
+        await expect(page.locator('.status')).toHaveText('Your turn: tap it back', { timeout: 15_000 });
+        expect((await said()).slice(0, 5)).toEqual(['Listen…', ONE, TWO, 'Listen…', 'Your turn: tap it back']);
+        expect(await statusHeights(page), 'the status line keeps its height: nothing below it moves').toHaveLength(1);
+    });
+
+    test('Echo it back, Level 2: a four-beat pattern keeps its count-in as it was, with no numbers', async ({ page }) => {
+        await enter(page, 'echo', 'characters', 2);
+        expect(soundsOf((await round(page))!.sequence).beats).toBe(4);
+        expect(await page.locator('.beats li').evaluateAll((ls) => ls.map((l) => l.className))).toEqual(['', '', '', '']);
+        const said = await watchStatus(page);
+        await page.locator('button.play').click();
+        await expect(page.locator('.status')).toHaveText('Your turn: tap it back', { timeout: 15_000 });
+        expect((await said()).slice(0, 2)).toEqual(['Listen…', 'Your turn: tap it back']);
+    });
+
+    test('a rhythm listening round plays two cards: counted in with 1 and 2; heard again after a wrong answer, its message comes back after the count', async ({ page }) => {
+        await open(page, '#rhythm/perception/characters');
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('.progress .round')).toHaveText(/^Round 1 of \d+$/);
+        const r = (await round(page))!;
+        expect(soundsOf(r.sequence).beats).toBe(2);
+        const said = await watchStatus(page);
+        await page.locator('button.play').click();
+        await expect(page.locator('.status')).toHaveText('Which card was the second one?', { timeout: 15_000 });
+        expect(await said()).toEqual(['Listen…', ONE, TWO, 'Listen…', 'Which card was the second one?']);
+        // A wrong card: the answer is played again, counted in the same way, and the message is put back as it was.
+        const wrong = (await page.locator('.choice').evaluateAll((cs) => cs.map((c) => c.getAttribute('data-card')))).find((id) => id !== r.sequence[1])!;
+        await page.locator(`.choice[data-card="${wrong}"]`).click();
+        await expect(page.locator('.status')).toContainText('Listen to how it goes.');
+        const message = (await page.locator('.status').textContent())!;
+        await expect.poll(async () => (await said()).slice(-3), { timeout: 15_000 }).toEqual([ONE, TWO, message]);
     });
 
     test('Echo it back: the rhythm is heard with its cards hidden; the cards are shown once it is tapped back', async ({ page }) => {

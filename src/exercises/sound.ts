@@ -20,12 +20,44 @@ export const MIDDLE_C = 60;
 /** A note's frequency: a stave note at its pitch, whatever the key; a scale point (a bell or a hand sign) in the key whose do is `tonic`. */
 const hz = (id: string, tonic: number) => (isStaveNote(id) ? frequencyOfMidi(MIDI[id]) : frequencyOf({ tonic }, CARD_NOTES[id])!);
 
-/** What the page needs to play a pattern and light its cards in time: the samples, when each card starts, when each count-in beat sounds, and when the last card's time is over. */
+/**
+ * What the page needs to play a pattern and light its cards in time: the samples, when each card starts, when each
+ * count-in beat sounds and the number shown on it (null: none), and when the last card's time is over.
+ */
 export interface Timed {
     readonly samples: Float64Array;
     readonly starts: readonly number[];
     readonly countIn: readonly number[];
+    readonly shown: readonly (number | null)[];
     readonly end: number;
+}
+
+/** One beat of a count-in: whether it is a woodblock's knock (else the click), and the number shown on it (null: none). */
+export interface CountBeat {
+    readonly knock: boolean;
+    readonly shown: number | null;
+}
+
+/**
+ * The count-in before a pattern `patternBeats` long. Clicks, the first of each four accented, as before; but where the
+ * count-in is longer than the pattern played after it, a woodblock knocks every beat and the last beats count the
+ * pattern's own beats on screen. A two-beat pattern is counted in "knock, knock, 1, 2", the 1 yellow and the 2 orange
+ * (the owner, 18 December 2026): Echo it back's first level, and the rhythm listening rounds, which play two cards.
+ */
+export function countInOf(patternBeats: number, countIn: number): CountBeat[] {
+    const short = patternBeats < countIn;
+    const from = countIn - patternBeats;
+    return Array.from({ length: countIn }, (_, b) => ({ knock: short, shown: short && b >= from ? b - from + 1 : null }));
+}
+
+/** How loud a count-in's knock is: as loud as the pupil's own tap (tapSound). */
+const KNOCK_GAIN = 0.5;
+
+/** A count-in's sounds, from beat 0: a knock, or a click (the first of each four accented). */
+function countInHits(plan: readonly CountBeat[], beat: number): Hit[] {
+    return plan.map((c, b) => (c.knock
+        ? { at: b * beat, voice: woodblock(), gain: KNOCK_GAIN }
+        : { at: b * beat, voice: click(b % 4 === 0), gain: 0.35 }));
 }
 
 /**
@@ -35,7 +67,7 @@ export interface Timed {
 export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDLE_C): Timed {
     const starts = ids.map((_, i) => i * gap);
     const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id, tonic)), gain: 0.55 }));
-    return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], end: starts[starts.length - 1] + gap };
+    return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], shown: [], end: starts[starts.length - 1] + gap };
 }
 
 /**
@@ -66,15 +98,19 @@ function clicks(from: number, to: number, beat: number, keep: (b: number) => boo
 }
 
 /**
- * Rhythm cards (any card in CARD_BEATS: a long note fills its two or four beats), with a click on every beat, after
- * `countIn` beats of clicks alone. Returns the samples and when each card starts.
+ * Rhythm cards (any card in CARD_BEATS: a long note fills its two or four beats), with a click on every beat, after a
+ * count-in of `countIn` beats alone (countInOf). Returns the samples and when each card starts.
  */
 export function rhythm(ids: readonly string[], countIn = 0, beat = BEAT_SECONDS, voice: RhythmVoice = 'clap'): Timed {
     const lead = countIn * beat;
     const { hits, starts, beats } = rhythmHits(ids, lead, beat, voice);
     const total = countIn + beats;
-    hits.push(...clicks(0, total, beat));
-    return { samples: mixHits(hits, total * beat + 0.6), starts, countIn: Array.from({ length: countIn }, (_, b) => b * beat), end: total * beat };
+    const plan = countInOf(beats, countIn);
+    hits.push(...countInHits(plan, beat), ...clicks(countIn, total, beat));
+    return {
+        samples: mixHits(hits, total * beat + 0.6), starts, countIn: plan.map((_, b) => b * beat), shown: plan.map((c) => c.shown),
+        end: total * beat,
+    };
 }
 
 /** A take to tap along to: what is heard, when the tapping starts, and each beat of it. */
@@ -93,21 +129,29 @@ export function takeTrack(beats: number, countIn: number, beat: number, clickOn:
     const lead = countIn * beat;
     const hits = [...clicks(0, countIn, beat), ...clicks(countIn, countIn + beats, beat, (b) => clickOn(b - countIn))];
     const beatTimes = Array.from({ length: beats }, (_, b) => lead + b * beat);
-    return { samples: mixHits(hits, (countIn + beats) * beat + 0.6), starts: beatTimes, countIn: Array.from({ length: countIn }, (_, b) => b * beat), end: (countIn + beats) * beat, tapFrom: lead, beatTimes };
+    return {
+        samples: mixHits(hits, (countIn + beats) * beat + 0.6), starts: beatTimes, countIn: Array.from({ length: countIn }, (_, b) => b * beat),
+        shown: Array.from({ length: countIn }, () => null), end: (countIn + beats) * beat, tapFrom: lead, beatTimes,
+    };
 }
 
 /**
- * Echo it back: `countIn` beats of clicks, the rhythm heard with its clicks (the call), then as many beats again with the
- * clicks alone for the pupil to tap it back (the response), so the beat runs on through both.
+ * Echo it back (and Tap the rhythm): a count-in of `countIn` beats (countInOf), the rhythm heard with its clicks (the
+ * call), then as many beats again with the clicks alone for the pupil to tap it back (the response), so the beat runs on
+ * through both.
  */
 export function echoTrack(ids: readonly string[], countIn: number, beat: number, voice: RhythmVoice = 'clap'): Take {
     const lead = countIn * beat;
     const { hits, starts, beats } = rhythmHits(ids, lead, beat, voice);
     const total = countIn + 2 * beats;
-    hits.push(...clicks(0, total, beat));
+    const plan = countInOf(beats, countIn);
+    hits.push(...countInHits(plan, beat), ...clicks(countIn, total, beat));
     const tapFrom = (countIn + beats) * beat;
     const beatTimes = Array.from({ length: beats }, (_, b) => tapFrom + b * beat);
-    return { samples: mixHits(hits, total * beat + 0.6), starts, countIn: Array.from({ length: countIn }, (_, b) => b * beat), end: total * beat, tapFrom, beatTimes };
+    return {
+        samples: mixHits(hits, total * beat + 0.6), starts, countIn: plan.map((_, b) => b * beat), shown: plan.map((c) => c.shown),
+        end: total * beat, tapFrom, beatTimes,
+    };
 }
 
 /** Samples kept in range for a sound card. */
