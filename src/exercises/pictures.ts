@@ -1,6 +1,6 @@
 // The picture of a card in an activity: the card's file (src/workspace/card-art.ts), the hand sign without its word when
-// the words are off, or a card drawn as it is needed (src/notation/stave.ts): a stave card, with or without its pitch
-// and colour, or a pitch card.
+// the words are off, or a card drawn as it is needed (src/notation/stave.ts): a stave card, with or without its pitch,
+// or a pitch card.
 
 import { CARD_FILES } from '../workspace/card-art';
 import { drawGhostNote, drawPitchCard, drawStaveCard, type StaveNote } from '../notation/stave';
@@ -9,8 +9,6 @@ import { pictureId, type Look } from './model';
 export interface PictureOptions {
     /** The hand signs' words and the stave notes' pitches. */
     readonly words: boolean;
-    /** The stave notes in their bells' colours, with do on C. */
-    readonly colour: boolean;
 }
 
 /** The drawn cards are drawn at this size: about twice the largest they are shown, so they are sharp on any screen. */
@@ -26,7 +24,7 @@ export function picturesReady(): Promise<unknown> {
 
 /** The address of a card's picture in a look. */
 export function pictureOf(look: Look, id: string, options: PictureOptions): string {
-    if (look === 'stave') return drawnCard(`stave:${id}:${options.colour}:${options.words}`, (ctx) => drawStaveCard(ctx, id as StaveNote, options, DRAWN));
+    if (look === 'stave') return drawnCard(`stave:${id}:${options.words}`, (ctx) => drawStaveCard(ctx, id as StaveNote, options, DRAWN));
     if (look === 'pitches') return drawnCard(`pitch:${id}`, (ctx) => drawPitchCard(ctx, id as StaveNote, DRAWN));
     const file = pictureId(look, id);
     const bare = `${file}-bare`;

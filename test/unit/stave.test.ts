@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLEF_PATH, INK, LAYOUT, PANEL, PITCH, PITCH_NAME, PITCH_PLATE, PLATE, STAFF_STEP, STAVE_NOTES, contrast, ledgersOf, noteY, strokeOutline } from '../../src/notation/stave';
-import { CARD_NOTES, NOTATION_RESOURCES, RESOURCE_SETS, resourceSetFor } from '../../src/teach/resource-sets';
+import { CARD_NOTES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES, RESOURCE_SETS, resourceSetFor } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
 describe('the stave cards', () => {
@@ -68,15 +68,34 @@ describe('the stave cards', () => {
         expect(NOTATION_RESOURCES.badge).toBe('top-right');
         expect(NOTATION_RESOURCES.bareLabel).toBe('Show the pitch');
         expect(NOTATION_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `staff-${n}`));
-        // Named by their pitches, never by solfa: in movable do a note on the stave is do only in C.
+        // Named by their pitches, never by solfa, and black: do is scale point 1 wherever the key puts it, not C.
         expect(NOTATION_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => PITCH_NAME[n]));
         for (const card of NOTATION_RESOURCES.cards) expect(`${card.name} ${card.says}`, card.id).not.toMatch(/\b(do|re|mi|fa|sol|la|ti)\b/i);
         for (const { id } of NOTATION_RESOURCES.cards) {
             const note = id.replace(/^staff-/, '');
-            expect(CARD_FILES[id], id).toBeTruthy();
-            expect(CARD_FILES[`${id}-bare`], id).toBeTruthy();
             expect(CARD_NOTES[id], id).toEqual(CARD_NOTES[note]);
-            for (const file of [`src/teach/cards/${id}.jpg`, `src/teach/cards/${id}-bare.jpg`]) expect(fs.existsSync(file), file).toBe(true);
+            const others = Object.keys(CARD_FILES).filter((k) => k.startsWith(`${id}-`) && !NOTATION_RESOURCES.cards.some((c) => k === c.id || k === `${c.id}-bare`));
+            expect(others, `${id}: no other picture, a coloured one least of all`).toEqual([]);
+            for (const variant of ['', '-bare']) {
+                expect(CARD_FILES[`${id}${variant}`], `${id}${variant}`).toBeTruthy();
+                expect(fs.existsSync(`src/teach/cards/${id}${variant}.jpg`), `${id}${variant}`).toBe(true);
+            }
+        }
+    });
+
+    it('the pitch cards are a board maker of their own, paired with the stave cards: C to High C, held, each with its picture', () => {
+        expect(resourceSetFor('pitches')).toBe(PITCH_CARD_RESOURCES);
+        expect(RESOURCE_SETS).toContain(PITCH_CARD_RESOURCES);
+        expect(PITCH_CARD_RESOURCES.timing).toBe('held');
+        expect(PITCH_CARD_RESOURCES.title).toBe('Pitch cards');
+        expect(PITCH_CARD_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `pitch-${n}`));
+        expect(PITCH_CARD_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => PITCH_NAME[n]));
+        expect(NOTATION_RESOURCES.other).toEqual({ id: 'pitches', name: 'the pitch cards' });
+        expect(PITCH_CARD_RESOURCES.other).toEqual({ id: 'notation', name: 'the stave cards' });
+        for (const { id } of PITCH_CARD_RESOURCES.cards) {
+            expect(CARD_NOTES[id], id).toEqual(CARD_NOTES[id.replace(/^pitch-/, '')]);
+            expect(CARD_FILES[id], id).toBeTruthy();
+            expect(fs.existsSync(`src/teach/cards/${id}.jpg`), id).toBe(true);
         }
     });
 });

@@ -203,6 +203,19 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
     }
 }
 
+/**
+ * What changes the board's pictures (a card placed, the pictures swapped by the word box, the board read to make the
+ * video) is done one at a time, in the order asked. A picture takes a moment to draw, and a swap replaces the pictures on
+ * the board as it finds them: two that overlapped started from the same board, and the one finishing last found nothing it
+ * knew, so the board kept pictures the box no longer asked for (the box turned off and on again left the words hidden).
+ */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const run = turn.then(work);
+    turn = run.catch(() => undefined);
+    return run;
+}
+
 /** The controls under the tray (a card's length, the word on the hands, the other screen) and the button that makes the video; and the audio's own panel on the Result view. */
 function wireControls(door: MakeDoor, set: ResourceSet) {
     const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
@@ -214,24 +227,27 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
         const wordLabel = wordField.querySelector('span');
         if (wordLabel) wordLabel.textContent = set.bareLabel ?? 'Show the word';
         const [what, words] = set.id === 'notation' ? ['notes', 'pitches'] : ['hands', 'words'];
-        // One kind of picture at a time: the box changes the tray, the pictures of the cards already on the board (one undo step) and the next ones placed.
-        wordBox.onchange = async () => {
+        // One kind of picture at a time: the box changes the tray at once, then, in turn, the pictures of the cards already on the board (one undo step) and the next ones placed.
+        wordBox.onchange = () => {
             bareWord = !wordBox.checked;
+            const bare = bareWord;
             const tray = byId('resource-tray');
             tray?.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
                 const id = (img.closest('[data-card]') as HTMLElement | null)?.dataset.card;
                 if (id !== undefined && Object.hasOwn(CARD_FILES, cardFileId(id, set))) img.src = CARD_FILES[cardFileId(id, set)].url;
             });
-            const swaps = new Map<string, HTMLImageElement>();
-            for (const page of door.snapshot()) {
-                for (const t of page.tiles) {
-                    const known = cardBySrc.get(t.picture);
-                    if (known?.beats === undefined || (known.bare ?? false) === bareWord || !set.cards.some((c) => c.id === known.card)) continue;
-                    try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bareWord, known.note ?? false)); } catch (e) { door.say((e as Error).message); return; }
+            return inTurn(async () => {
+                const swaps = new Map<string, HTMLImageElement>();
+                for (const page of door.snapshot()) {
+                    for (const t of page.tiles) {
+                        const known = cardBySrc.get(t.picture);
+                        if (known?.beats === undefined || (known.bare ?? false) === bare || !set.cards.some((c) => c.id === known.card)) continue;
+                        try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bare, known.note ?? false)); } catch (e) { door.say((e as Error).message); return; }
+                    }
                 }
-            }
-            if (swaps.size > 0) door.repicture(swaps);
-            door.say(bareWord ? `Showing the ${what} without their ${words}.` : `Showing the ${what} with their ${words}.`);
+                if (swaps.size > 0) door.repicture(swaps);
+                door.say(bare ? `Showing the ${what} without their ${words}.` : `Showing the ${what} with their ${words}.`);
+            });
         };
     }
     if (!controls || !go) return;
@@ -244,7 +260,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     wireAudio(door, set);
     go.onclick = async () => {
         go.disabled = true;
-        try { await build(door, set, false); } finally { go.disabled = false; }
+        try { await inTurn(() => build(door, set, false)); } finally { go.disabled = false; }
     };
 }
 
@@ -356,17 +372,21 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     if (!tray) return { ok: false, message: 'This page cannot make a board.' };
 
     const cells = gridCells(BOARD_GRID);
-    const place = async (cardId: string) => {
-        let picture: HTMLImageElement;
+    const place = (cardId: string) => {
+        // The card as the controls are when it is pressed: its length, and its picture with or without the word.
         const beatsChoice = byId<HTMLSelectElement>('make-beats');
         const beats = set.timing === 'held' ? Number(beatsChoice?.value ?? 1) : 0;
-        try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, set.bare === true && bareWord) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
-        // Everything from here is synchronous, so two quick presses cannot take the same slot.
-        const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
-        const card = set.cards.find((c) => c.id === cardId)!;
-        if (!slot) { door.say('Every slot is full. Add a page to keep going.'); return; }
-        door.placeTile(slot.page, cells[slot.cell], picture);
-        door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
+        const bare = set.bare === true && bareWord;
+        return inTurn(async () => {
+            let picture: HTMLImageElement;
+            try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
+            // Everything from here is synchronous, so two quick presses cannot take the same slot.
+            const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
+            const card = set.cards.find((c) => c.id === cardId)!;
+            if (!slot) { door.say('Every slot is full. Add a page to keep going.'); return; }
+            door.placeTile(slot.page, cells[slot.cell], picture);
+            door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
+        });
     };
 
     bareWord = false;

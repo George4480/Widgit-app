@@ -777,11 +777,13 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
   saying both notes; answered rightly, the notes alone;
 - reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
-  tune with stave cards (each with its pitch, the notes black unless "Colour the stave notes" is chosen);
+  tune with stave cards (each with its pitch and black, even where an old record chose the bells' colours: do is
+  scale point 1, not C);
 - Pitch heard in a new key each round (the first note's pitch measured against the round's key), in C when the teacher
   turns the key change off, and Notation always in C;
-- the teaching settings, each switch on its own (the stave colour off at first), kept through a reload;
-- the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without);
+- the teaching settings, each switch on its own (none colours the stave notes), kept through a reload;
+- the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without), and the
+  pitch cards too;
 - every screen, the settings included, fitting without scrolling at 1280 x 720, 768 x 1024 and 390 x 800.
 
 The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card or a
@@ -789,8 +791,14 @@ pitch card as drawn, a note of a tune as a slot shows it after the answer) is in
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
 eight stave cards in order, named C to High C, held for the length chosen and timed from the tempo; the length ("4
-beats", the widest) drawn in the top-right corner with the clef, the stave, the note and the pitch untouched; and "Show
-the pitch" swapping to the notes alone in one undo step.
+beats", the widest) drawn in the top-right corner with the clef, the stave, the note and the pitch untouched; "Show
+the pitch" swapping to the notes alone in one undo step, and quick changes of it made in turn (off and on in one go;
+a card pressed just before it changes); no box that colours the notes; and the link to the pitch cards.
+
+`test/e2e/pitches-make.spec.ts` (`@notation-make`) tests the pitch-card board maker at `/resource-creator-pitches/`: the
+eight pitch cards C to High C in order, no box to hide anything, links both ways with the stave cards; held for the
+length chosen and timed from the tempo; the length ("4 beats") drawn in the top-left corner without touching "high" or
+the pitch; and every pitch card's file keeping the band at its top free.
 
 ## Rhythm: the tapping activities
 

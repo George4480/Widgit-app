@@ -2,10 +2,13 @@
 //
 //     node docs/brand/make-stave-cards.mjs
 //
-// Draws every note of src/notation/stave.ts twice, at 1024 px, the note black: with its pitch beneath
-// (src/teach/cards/staff-<note>.jpg) and with no pitch written (staff-<note>-bare.jpg, for the board maker's "Show the pitch"
-// box, as the hand signs have a "Show the word" box). The notes are never in their bells' colours here: in movable do a
-// note on the stave is do only in C. The drawing is the app's own: the module is bundled with esbuild and run in
+// Draws every note of src/notation/stave.ts at 1024 px, as the Notation board makers use them:
+//  - stave cards, the note black: with its pitch beneath (src/teach/cards/staff-<note>.jpg) and with no pitch written
+//    (staff-<note>-bare.jpg, for the board maker's "Show the pitch" box, as the hand signs have a "Show the word" box).
+//    Never in a bell's colour: that colour is a scale point (do is scale point 1, wherever the key puts it), and a note
+//    on the stave is a pitch;
+//  - the pitch cards (pitch-<note>.jpg): the note's pitch, C to high C, for the pitch-card board maker.
+// The drawing is the app's own: the module is bundled with esbuild and run in
 // Chromium (Playwright), with the app's Andika font for the pitch, and each card is read back as a
 // lossless PNG. Pillow then saves it as the other cards are saved (docs/brand/make-card-art.py): JPEG at quality 88 with
 // full-resolution colour, and nothing but the picture's own segments (`npm run lint` checks every byte). With the
@@ -41,13 +44,17 @@ const cards = await page.evaluate(async () => {
     if (!document.fonts.check('700 112px Andika')) throw new Error('The Andika font did not load.');
     const S = globalThis.Stave;
     const made = {};
+    const draw = (paint) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = S.LAYOUT.side;
+        paint(canvas.getContext('2d'));
+        return canvas.toDataURL('image/png').split(',')[1];
+    };
     for (const note of S.STAVE_NOTES) {
         for (const bare of [false, true]) {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = S.LAYOUT.side;
-            S.drawStaveCard(canvas.getContext('2d'), note, { colour: false, words: !bare });
-            made[`staff-${note}${bare ? '-bare' : ''}`] = canvas.toDataURL('image/png').split(',')[1];
+            made[`staff-${note}${bare ? '-bare' : ''}`] = draw((ctx) => S.drawStaveCard(ctx, note, { words: !bare }));
         }
+        made[`pitch-${note}`] = draw((ctx) => S.drawPitchCard(ctx, note));
     }
     return made;
 });
