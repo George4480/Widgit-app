@@ -70,7 +70,7 @@ What is wanted, in order:
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
 - **Done on 17 and 18 December (this stage):**
-  - A video or a save asked for straight after a change on a made board's Audio panel waits for the new audio, under the export overlay ("Making the audio again…"); Cancel drops it. Before, it was made from the project as it was, at the old tempo (the owner's live check, first fix).
+  - A video or a save asked for straight after a change on a made board's Audio panel waits for the new audio, under the export overlay ("Making the audio again…"); Cancel drops it. Before, it was made from the project as it was, at the old tempo (#86; the owner's live check, first fix).
   - Pitch heard in any key (#68).
   - Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69).
   - Write the tune keeping the pupil's notes, see-through over the right ones (#70).
@@ -96,7 +96,7 @@ What is wanted, in order:
   - Reduce animation (1a commits 6 and 6f, as the owner's decisions changed them): one setting for the device, shared by Resources and See Song, and a choice of its own in each video (`styleConfig.reduceAnimation`: device, on or off; the plan's `calmMotion: auto | on | off` under the owner's name). Every See Song mode is calmed (criterion 1a.8, tested frame by frame), the Motion button is fixed (KD44 to KD46), and an export decides it once.
 - **The owner's live check (18 December, Chrome, all four areas).** The main workflows work: all six Create makers (12 Full and Backing videos decoded; held notes, the key, the three card-set switches, the PDF, ZIP and manifest), 58 of 58 Resources routes to a playable round (a scored round in all 10 activity types, Read the note to its summary), See Song from a two-page PDF and separate songs through order, cues, a nudge, reopening and resaving, and every display mode and export decoded. The problems were in editing and reusing finished work, and the owner's order for them is:
   1. A made board's audio survives reopening and export, two fixes:
-     - a video or a save asked for straight after a change on the Audio panel waits for the new audio (it was made at the old tempo; done, see below);
+     - a video or a save asked for straight after a change on the Audio panel waits for the new audio (it was made at the old tempo; done in #86);
      - a reopened board keeps its tempo, sound, beat, count-in and key (it came back at 80 beats a minute and Clap): "boards keep their tune", brought forward.
   2. The first grid edit can be undone (deleting a detected box before the order was set left Undo disabled): KD38 and KD40, B3's undo coverage, brought forward.
   3. Four-voice canon cards stay in their lanes (the highlighted card's border crossed the dividers): new. By the lane's own sizes every round and canon has it: 6 to 10 pixels over each divider at the preview's size, the same share in a video. The unison ending is to be checked with it.
