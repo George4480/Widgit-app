@@ -83,7 +83,19 @@ test.describe('export smoke test (S.1)', () => {
         const timings = await hook(page, 'getTimings');
         const last = timings[timings.length - 1];
         const song = Math.max(manifest().audio[spec.audio!.full!].seconds, (last.end || last.start) + 1.5);
-        const file = await exportFile(page, '#download-full-mix', { timeoutSec: 200 });
+        // What the page says while it exports: a failed render tells the person in an alert (which Playwright would
+        // otherwise dismiss without a word) and the console. Kept, so a failed export in this browser says why.
+        const said: string[] = [];
+        page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); void d.dismiss(); });
+        page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') said.push(`console.${m.type()}: ${m.text()}`); });
+        let file: Awaited<ReturnType<typeof exportFile>>;
+        try {
+            file = await exportFile(page, '#download-full-mix', { timeoutSec: 200 });
+        } catch (e) {
+            throw new Error(`${(e as Error).message}\nWhat the page said while exporting in ${testInfo.project.name}:\n  ${said.join('\n  ') || '(nothing)'}`);
+        } finally {
+            if (said.length) testInfo.annotations.push({ type: 'page said', description: said.join(' | ') });
+        }
         const facts = factsOf(file.buffer);
         const note = `${testInfo.project.name}: ${file.name}, ${facts.kind}, ${file.buffer.length} bytes, ${facts.seconds.toFixed(3)} s `
             + `for a ${song.toFixed(3)} s song, ${facts.frameByFrame ? 'encoded frame by frame' : 'recorded as it played'}, ${facts.audio ? 'with' : 'without'} sound`;
