@@ -775,6 +775,10 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
 - a tune on the stave answered wrongly (Write the tune, and Hear and find): each right note with the pupil's drawn over
   it, see-through (in the picture: the right note solid, the pupil's grey, a stave line showing through it), each slot
   saying both notes; answered rightly, the notes alone;
+- Pitch's staircase (bells and hand signs): each card at its step from do (measured as each slot's rise against one
+  step: the slot's width × `--lift` ÷ the range), a slot still to find at the foot and back there after Undo; answered
+  wrongly, the right cards at their steps and the pupil's see-through at theirs, kept through the replay; answered
+  rightly, the cards alone;
 - reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
   tune with stave cards (each with its pitch and black, even where an old record chose the bells' colours: do is

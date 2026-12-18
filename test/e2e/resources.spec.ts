@@ -39,6 +39,23 @@ async function heardAll(page: Page): Promise<Round> {
     return (await round(page))!;
 }
 const choice = (page: Page, id: string) => page.locator(`.choice[data-card="${id}"]`);
+/** A Pitch card's step from do: do 0 … ti 6, the high do 7. */
+const stepOf = (id: string) => CARD_NOTES[id].degree - 1 + 7 * CARD_NOTES[id].octave;
+/**
+ * The staircase of a Pitch round: its foot (the lowest step among the cards to choose), the height of one step in pixels
+ * (the slot's width × --lift ÷ the range of steps, as exercises.css sets it), and each slot's rise (its margin below).
+ */
+async function stairsOf(page: Page, r: Round) {
+    const steps = r.choices.map(stepOf);
+    const low = Math.min(...steps), range = Math.max(1, Math.max(...steps) - low);
+    await expect(page.locator('.slots.stairs'), 'the slots stand on a staircase').toHaveCount(1);
+    const { width, lift } = await page.locator('.slots.stairs').evaluate((s) => ({
+        width: (s.querySelector('.slot') as HTMLElement).offsetWidth, lift: Number(getComputedStyle(s).getPropertyValue('--lift')),
+    }));
+    const unit = (width * lift) / range;
+    const rises = () => page.locator('.slots.stairs .slot').evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).marginBottom)));
+    return { low, unit, rises };
+}
 /** The pitch of the first note the round plays, in hertz: its loudest pitch from 150 to 800 Hz (a coarse sweep, then a fine one). */
 async function firstPitch(page: Page): Promise<number> {
     const { rate, head } = await page.evaluate(() => (window as any).__seesongTest.exercises.sound(0.45) as { rate: number; head: number[] });
@@ -131,7 +148,8 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.status')).toHaveText(/^Not yet: it was /);
         expect((await round(page))!.points).toBe(before);
         await expect(page.locator('.slot').nth(1)).toHaveClass(/\bwrong\b/);
-        await expect(page.locator('.slot').nth(1).locator('img')).toHaveAttribute('src', new RegExp(`/${r.sequence[1]}[.-]`));
+        await expect(page.locator('.slot').nth(1).locator('img:not(.yours)')).toHaveAttribute('src', new RegExp(`/${r.sequence[1]}[.-]`));
+        await expect(page.locator('.slot').nth(1).locator('img.yours'), 'and the pupil\'s card, see-through at its own step').toHaveAttribute('src', new RegExp(`/${wrong}[.-]`));
         await expect(page.locator('.status')).toContainText('Listen to how it goes.', { timeout: 5_000 });
 
         // Heard again before answering: right, but prompted.
@@ -389,6 +407,77 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.status')).toHaveText(new RegExp(`^Not yet: it was .*; yours is shown over it\\.`));
         const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[1], wrong] as const);
         await expect(page.locator('.slot').nth(1).locator('img')).toHaveAttribute('src', want);
+    });
+
+    test('Pitch: each card stands on a staircase at its step from do; a slot still to find waits at the foot, so the shape is never given away', async ({ page }) => {
+        await enter(page, 'pitch', 'dictation', 'bells', 3);
+        await page.locator('button.play').click();
+        const r = await heardAll(page);
+        const { low, unit, rises } = await stairsOf(page, r);
+        let m = await rises();
+        expect(m[0], 'the given card at its step').toBeCloseTo((stepOf(r.sequence[0]) - low) * unit, 0);
+        for (const [i, x] of m.slice(1).entries()) expect(x, `slot ${i + 2}, still to find, waits at the foot`).toBe(0);
+        // Each card placed stands at its own step: the pupil builds the shape as they answer.
+        const picks = r.sequence.slice(1).map((id) => r.choices.find((c) => c !== id && c !== 'do')!);
+        for (const [i, id] of picks.slice(0, -1).entries()) {
+            await choice(page, id).click();
+            await expect.poll(async () => (await rises())[i + 1], { message: `${id} at its step` }).toBeCloseTo((stepOf(id) - low) * unit, 0);
+        }
+        m = await rises();
+        expect(m[m.length - 1], 'the last slot still at the foot').toBe(0);
+        // Undo takes the last card back, and its slot back to the foot.
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(async () => (await rises())[picks.length - 1]).toBe(0);
+    });
+
+    test('Pitch, answered wrongly: the right cards at their steps, and the pupil\'s see-through at theirs, so both shapes show; kept through the replay', async ({ page }) => {
+        await enter(page, 'pitch', 'dictation', 'bells', 3);
+        await page.locator('button.play').click();
+        const r = await heardAll(page);
+        const { low, unit, rises } = await stairsOf(page, r);
+        // Every other card wrong, the rest right.
+        const picks = r.sequence.slice(1).map((id, i) => (i % 2 === 0 ? r.choices.find((c) => c !== id && Math.abs(stepOf(c) - stepOf(id)) >= 2)! : id));
+        for (const id of picks) await choice(page, id).click();
+        await expect(page.locator('.status')).toContainText('The right notes are shown, with yours over them.');
+        const check = async (when: string) => {
+            const m = await rises();
+            for (const [k, right] of r.sequence.slice(1).entries()) {
+                const i = k + 1, yours = picks[k], slot = page.locator('.slot').nth(i);
+                await expect.poll(async () => (await rises())[i], { message: `${when}: slot ${i + 1} at the right card's step` }).toBeCloseTo((stepOf(right) - low) * unit, 0);
+                await expect(slot.locator('img:not(.yours)')).toHaveAttribute('src', new RegExp(`/${right}[.-]`));
+                if (yours === right) {
+                    await expect(slot.locator('img.yours'), `${when}: no see-through card where it was right`).toHaveCount(0);
+                    await expect(slot).toHaveAttribute('aria-label', /, as you chose$/);
+                    continue;
+                }
+                const ghost = slot.locator('img.yours');
+                await expect(ghost).toHaveAttribute('src', new RegExp(`/${yours}[.-]`));
+                const { opacity, shift } = await ghost.evaluate((g) => { const t = new DOMMatrixReadOnly(getComputedStyle(g).transform); return { opacity: Number(getComputedStyle(g).opacity), shift: -t.f }; });
+                expect(opacity, `${when}: see-through`).toBeGreaterThan(0.3);
+                expect(opacity).toBeLessThan(0.6);
+                expect(shift, `${when}: the pupil's card at its own step`).toBeCloseTo((stepOf(yours) - stepOf(right)) * unit, 0);
+                await expect(slot).toHaveAttribute('aria-label', new RegExp(`; you chose ${yours.split('-')[0]}`, 'i'));
+            }
+            void m;
+        };
+        await check('answered');
+        await expect(page.locator('.status')).toContainText('Listen to how it goes.', { timeout: 5_000 });
+        await expect(page.locator('.slot.lit')).toHaveCount(1, { timeout: 10_000 });
+        await expect(page.locator('.slot.lit')).toHaveCount(0, { timeout: 20_000 });
+        await check('after the replay');
+    });
+
+    test('Pitch with the hand signs: the same staircase; answered rightly, the cards alone', async ({ page }) => {
+        await enter(page, 'pitch', 'dictation', 'hands', 2);
+        await page.locator('button.play').click();
+        const r = await heardAll(page);
+        const { low, unit, rises } = await stairsOf(page, r);
+        await expect(page.locator('.slots.stairs')).toHaveCount(1);
+        for (const id of r.sequence.slice(1)) await choice(page, id).click();
+        await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
+        // A placed card glides to its step (a quarter of a second): wait for each to settle.
+        for (const [i, id] of r.sequence.entries()) await expect.poll(async () => (await rises())[i], { message: `${id} at its step` }).toBeCloseTo((stepOf(id) - low) * unit, 0);
+        await expect(page.locator('.slot img.yours')).toHaveCount(0);
     });
 
     test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, calm motion', async ({ page }) => {

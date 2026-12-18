@@ -106,6 +106,16 @@ main[data-result="right"] .status { color: var(--success); }
 .lamp.late::after { content: '›'; }
 .lamp.missed { background: transparent; border-style: dashed; }
 .slot { position: relative; }
+/* Pitch: a staircase. Each slot stands as high as the step from do of the card it shows (--rise, set by the page); an
+   empty slot waits at the foot. The row keeps the room for the highest step from the start (--lift slots high), so nothing
+   below it moves. */
+.slots.stairs { --range: 4; --lift: 0.8; --slot: min(150px, 17vh, calc((100vw - 48px - (var(--n) - 1) * 14px) / var(--n)));
+    --step: calc(var(--slot) * var(--lift) / var(--range)); align-items: flex-end; min-height: calc(var(--slot) * (1 + var(--lift))); }
+.slots.stairs .slot { --rise: 0; width: var(--slot); margin-bottom: calc(var(--rise) * var(--step));
+    transition: margin-bottom 0.25s ease, transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
+/* After a wrong answer, the pupil's own card at its own step, see-through, over the right one: both shapes show. */
+.slots.stairs .slot img.yours { position: absolute; left: 5px; top: 5px; width: calc(100% - 10px); height: calc(100% - 10px); opacity: 0.45;
+    transform: translateY(calc(-1 * var(--shift) * var(--step))); pointer-events: none; }
 .dots { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; justify-content: center; gap: 4px; }
 .m { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 0.8rem; line-height: 1; color: var(--on-primary); }
 .m.on-time { background: var(--success); }
@@ -169,8 +179,10 @@ main[data-result="right"] .status { color: var(--success); }
     .level { padding: 8px 12px; }
     .level .cards { flex-wrap: nowrap; gap: 4px; }
     .level .cards img { width: 30px; }
-    /* At most four cards to a row: a longer pattern takes two rows. */
+    /* At most four cards to a row: a longer pattern takes two rows. A staircase stays one row: broken over two, it shows no shape. */
     .slots { flex-wrap: wrap; row-gap: 22px; }
+    .slots.stairs { flex-wrap: nowrap; --lift: 1.5; --slot: min(130px, 14vh, calc((100vw - 28px - (var(--n) - 1) * 8px) / var(--n))); }
+    .slots.stairs .slot img.yours { left: 3px; top: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
     .slot { padding: 3px; border-width: 2px; width: min(130px, 16vh, calc((100vw - 28px - (min(var(--n), 4) - 1) * 8px) / min(var(--n), 4))); }
     .pad { width: min(140px, 18vh); }
     /* Up to four across, so eight cards take two rows and stay in view. */
@@ -181,10 +193,10 @@ main[data-result="right"] .status { color: var(--success); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .slot, .choice, .beats li, .pad, .lamp { transition: none; }
+    .slot, .choice, .beats li, .pad, .lamp, .slots.stairs .slot { transition: none; }
     .slot.lit, .choice.picked, .pad.down, .lamp.lit { transform: none; }
 }
-html[data-calm] .slot, html[data-calm] .choice, html[data-calm] .beats li, html[data-calm] .pad, html[data-calm] .lamp { transition: none; }
+html[data-calm] .slot, html[data-calm] .choice, html[data-calm] .beats li, html[data-calm] .pad, html[data-calm] .lamp, html[data-calm] .slots.stairs .slot { transition: none; }
 html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.down, html[data-calm] .lamp.lit { transform: none; }
 
 @media (prefers-contrast: more) {

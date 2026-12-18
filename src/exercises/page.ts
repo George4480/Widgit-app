@@ -11,7 +11,7 @@
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
-import { RESOURCE_SETS } from '../teach/resource-sets';
+import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
     ACTIVITIES, TAPPING, activityOf, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
     type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
@@ -235,6 +235,17 @@ function drawRound(startAtOnce: boolean): void {
     round.sequence.forEach((_, i) => slots.append(el('li', { class: i === 0 ? 'slot given waiting' : 'slot', 'aria-label': i === 0 ? (reading ? 'The note, shown when you press Show me' : 'The first card, shown as it sounds') : 'To find' },
         i === 0 ? mark(reading ? '?' : '♪', 'q wait') : mark('?'))));
     const cells = () => [...slots.children] as HTMLElement[];
+    // Pitch: the cards stand on a staircase, each as high as its step from do, so a tune's shape shows. A slot stands at
+    // the step of the card it shows: the given card, the pupil's, or after the answer the right one. An empty slot waits
+    // at the foot, so the shape of the tune is never given away before it is answered.
+    const stairs = p.route.area === 'pitch';
+    const stepOf = (id: string) => { const n = Object.hasOwn(CARD_NOTES, id) ? CARD_NOTES[id] : undefined; return n ? n.degree - 1 + 7 * n.octave : 0; };
+    const low = Math.min(...round.choices.map(stepOf));
+    if (stairs) {
+        slots.classList.add('stairs');
+        slots.style.setProperty('--range', String(Math.max(1, Math.max(...round.choices.map(stepOf)) - low)));
+    }
+    const rise = (cell: HTMLElement, id: string | null) => { if (stairs) cell.style.setProperty('--rise', String(id === null ? 0 : stepOf(id) - low)); };
     const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map(() => el('li', {}))) : null;
     const speed = settings.bySpeed ? el('div', { class: 'speed', 'aria-hidden': 'true' }, el('span', { class: 'fill' })) : null;
     const status = el('p', { class: 'status', role: 'status' }, reading ? 'Press Show me.' : 'Press Play to listen.');
@@ -257,6 +268,7 @@ function drawRound(startAtOnce: boolean): void {
     const show = (i: number, id: string) => {
         const cell = cells()[i];
         cell.classList.remove('waiting');
+        rise(cell, id);
         cell.replaceChildren(picture(slotLook(kind, i, look), id, reading && i === 0 ? false : undefined));
         cell.setAttribute('aria-label', reading && i === 0 ? 'A note on the stave' : nameOf(slotLook(kind, i, look), id));
     };
@@ -270,6 +282,23 @@ function drawRound(startAtOnce: boolean): void {
         cell.dataset.yours = yours;
         cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${PITCH_NAME[yours as StaveNote] ?? yours}`);
     };
+    /** A card of a Pitch tune answered wrongly: the right card at its step, and the pupil's see-through at its own, so both shapes show. */
+    const showStairBoth = (i: number, right: string, yours: string) => {
+        const cell = cells()[i];
+        cell.classList.remove('waiting');
+        rise(cell, right);
+        const shown: Node[] = [picture(look, right)];
+        if (yours !== right) {
+            const ghost = picture(look, yours);
+            ghost.classList.add('yours');
+            ghost.style.setProperty('--shift', String(stepOf(yours) - stepOf(right)));
+            shown.push(ghost);
+        }
+        cell.replaceChildren(...shown);
+        cell.dataset.yours = yours;
+        cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${nameOf(look, yours)}`);
+    };
+    const answerWithYours = (i: number) => (stairs ? showStairBoth : showBoth)(i, round.sequence[i], p.answer[i]);
     const light = (i: number | null) => {
         if (!settings.light) return;
         cells().forEach((c, k) => c.classList.toggle('lit', k === i));
@@ -307,7 +336,7 @@ function drawRound(startAtOnce: boolean): void {
             if (i === 0 && reading) light(0);
             if (reading) return;
             if (i === 0) show(0, round.sequence[0]);
-            if (withCards && i > 0) { if (both) showBoth(i, round.sequence[i], p.answer[i]); else show(i, round.sequence[i]); }
+            if (withCards && i > 0) { if (both) answerWithYours(i); else show(i, round.sequence[i]); }
             light(i);
             p.heard = Math.max(p.heard, i);
             if (i === last) { startClock(); prompt(); }
@@ -359,7 +388,7 @@ function drawRound(startAtOnce: boolean): void {
             if (i === 0) return;
             const id = p.answer[i];
             if (id) show(i, id);
-            else { cell.replaceChildren(mark('?')); cell.setAttribute('aria-label', 'To find'); }
+            else { rise(cell, null); cell.replaceChildren(mark('?')); cell.setAttribute('aria-label', 'To find'); }
         });
         if (p.answered || p.answer.length < 2) hide(undo);
         else undo.hidden = false;
@@ -382,14 +411,14 @@ function drawRound(startAtOnce: boolean): void {
         p.answered = true;
         p.results.push({ right: result.right, replays: p.replays, points: result.points });
         if (speed) (speed.firstElementChild as HTMLElement).style.width = `${Math.round((100 * result.points) / mostFor(round))}%`;
-        // A tune on the stave answered wrongly keeps the pupil's notes, drawn see-through over the right ones: melodic
-        // dictation is about the melody's shape, so the two shapes are seen together. Otherwise a wrong card is replaced
-        // by the right one.
-        both = !result.right && look === 'stave';
+        // A tune on the stave, or a Pitch tune on its staircase, answered wrongly keeps the pupil's notes, drawn
+        // see-through over the right ones: melodic dictation is about the melody's shape, so the two shapes are seen
+        // together. Otherwise a wrong card is replaced by the right one.
+        both = !result.right && (look === 'stave' || stairs);
         cells().forEach((cell, i) => {
             if (i === 0) return;
             cell.classList.add(result.marks[i] ? 'right' : 'wrong');
-            if (both) showBoth(i, round.sequence[i], p.answer[i]);
+            if (both) answerWithYours(i);
             else if (!result.marks[i]) show(i, round.sequence[i]);
         });
         const found = result.marks.slice(1).filter(Boolean).length;

@@ -38,7 +38,7 @@ What is wanted, in order:
 
 ## Where things stand
 
-*Updated 2026-12-17. Earlier updates: 2026-12-11 (slices 0 and A) and 2026-12-12 (the start menu, the project-format document, the first Rhythm sets, the Result drop-down).*
+*Updated 2026-12-18. Earlier updates: 2026-12-11 (slices 0 and A), 2026-12-12 (the start menu, the project-format document, the first Rhythm sets, the Result drop-down) and 2026-12-17.*
 
 - **Done, on `main`:**
   - Release 0, slice 0 (#41, #42, #40) and slice A: reopening projects with one model, one loader and pictures that come back (#43).
@@ -69,13 +69,60 @@ What is wanted, in order:
   - A stacked PR merges into its base, not `main` (#62).
   - A commit pushed after its PR has merged is left behind (#58's note badge, #64's CI fix).
   - So every PR is now based on `main` and never stacked, and a PR is checked to be still open right before anything is pushed to it.
-- **Now (2026-12-17, the owner's choice of the next stage; each its own PR from `main`):**
-  - Pitch heard in any key (#68). In movable do the intervals are what is taught, wherever do starts.
-  - Create's pitch cards. The stave colour choice first planned with them is dropped on the owner's word ("Do isn't C, it's scale point 1"): a bell's colour is a scale point and moves with the key, a stave note is a fixed pitch, so the stave notes stay black, and the Resources setting that coloured them "with do on C" goes too.
-  - Write the tune (the owner's request, 17 December): a wrong answer shows the pupil's notes over the right ones, see-through, so the two melodic shapes can be compared. Melodic dictation is about the melody's shape.
-  - Calm motion in every mode (G.1, with KD44 to KD46).
-  - The canon picker's contrast (KD54) and zoom at desktop widths (KD11).
-- **Then:** A+, which waits for the owner's reopening check on the live site and a review of `docs/project-format.md`; then S, and B1 to B3.
+- **Done on 17 December (this stage):** Pitch heard in any key (#68); Create's pitch cards, with the stave notes always black, because do is scale point 1, not C (#69); and Write the tune keeping the pupil's notes, see-through over the right ones (#70).
+- **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
+  - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
+  - **See Song, still wanted:**
+    - reduce animation (the owner's name for calm motion);
+    - timing and alignment;
+    - teaching marks;
+    - practice versions;
+    - the ostinato row.
+  - **See Song, dropped:**
+    - printable observation sheets and word cards;
+    - slower speeds and the second songboard;
+    - live teaching mode.
+  - **Reduce animation:** one setting per device, shared by Resources and See Song. A single See Song video can still be set to reduce animation on its own.
+  - **The device's sound delay:** one check, "Check the tap timing", as a large standout button in the start menu's bottom corner. See Song's timing uses the same measurement; there is no click-and-flash clip.
+  - **Solfege is never tied to a pitch, anywhere.**
+    - The "pitch names with solfege" set is dropped.
+    - Do sounds where the key puts it, and the teacher chooses the key.
+    - The code and file names stop filing stave notes under solfege names.
+  - **Pictures:** "Keep picture shape" stays, and tiles take their picture's shape.
+    - Planned: no stretching anywhere (KD52), sharper drawing, and whole PDF pages (KD55) if the feasibility check allows.
+    - Dropped: the equal-tile rule and the Fit/Fill dialog.
+  - **Still wanted from the old plans:**
+    - the Pitch sets: the solfege staircase up and down, and echo three notes, inside Pitch → Resources;
+    - boards keep their tune as music, so they can be re-timed or moved to another key later.
+  - **Dropped from the old plans:**
+    - the two starting stages: new projects keep Picture only, Word only and Blank;
+    - `/seesong/` opening the menu: it keeps opening See Song;
+    - the library sets (D5 to D7);
+    - the real-device matrix: there is no device, so Safari stays unverified.
+  - **Notation, like a stripped-back Sibelius:** write a tune, play it back, make a video, print it.
+    - Treble clef and the key of C.
+    - 2/4, 3/4 and 4/4.
+    - Semibreve to quaver, with rests and dots.
+    - Middle C to the C above.
+  - **Buttons:** better everywhere, starting from a before-and-after sheet the owner signs off.
+  - **Merging:** on green, once a PR's checks pass and its storyboard has been sent. The owner can say "hold" at any time.
+- **Now, in this order, each its own PR from `main`:**
+  1. A staircase for Pitch's activities.
+  2. Buttons (after the owner's sign-off).
+  3. Solfege never tied to a pitch.
+  4. Reduce animation (KD44 to KD46).
+  5. KD54 and KD11.
+  6. The Notation editor.
+  7. S (the automated part).
+  8. B1, then B2 (revised as above), then B3.
+  9. A+ (waits for the owner's reopening check).
+  10. Boards keep their tune.
+  11. The Pitch sets.
+  12. Releases 1b, 2, 3a and 3b, then 6.
+- **Open defects no slice covered:**
+  - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
+  - KD23, KD26 and KD27 go with Release 2.
+  - KD01, KD07, KD28 and KD29 to KD31 go with the B slices that touch their code.
 
 ## The map
 
@@ -204,6 +251,8 @@ A block is built in the first PR that needs it, and no earlier. Later PRs only c
 | **H** Notation: the staff, builders | L | Needs the timeline compiler (3a) and teaching marks (Release 2). |
 
 ## Slice details
+
+*The slices below are the plan of 11 December. Where they differ from the owner's decisions under "Where things stand" (17 and 18 December), the decisions stand.*
 
 ### 0. Merge the interface PRs
 #41 → #42 → #40; shared-file conflicts resolved by merging `main` into the later branch. No code change. Done when all three are merged and `main` is green.

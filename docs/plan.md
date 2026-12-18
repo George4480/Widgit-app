@@ -1,6 +1,17 @@
 # See Song: revised coding plan
 
 > **Delivery sequence.** What is built when, and which items below ship earlier, is decided in [delivery-plan.md](delivery-plan.md). This document stays the specification.
+>
+> **Changed on 18 December by the owner's decisions** (the list is under "Where things stand" in [delivery-plan.md](delivery-plan.md)):
+> - **Dropped:**
+>   - Release 1a commits 10 to 12 (sheets, word cards, default stages);
+>   - Release 3b's sheets per version and Meet the words;
+>   - Releases 4 and 5;
+>   - 1a commit 6f's Contrast and theme buttons (removed on 14 December);
+>   - the equal-tile rule and the Fit/Fill dialog (B2).
+> - **Calm motion** is "Reduce animation", one setting per device shared with Resources.
+> - **Release 1b** measures the device's delay with the existing "Check the tap timing" rather than a timing clip.
+> - **Do** is never fixed at C (scale point 1 sounds where the key puts it).
 
 ## Context
 This plan revises the approved coding plan before any feature code is written. The teaching aims stay the same:
