@@ -61,7 +61,7 @@ test.describe('@C12 the Save button', () => {
         expect(saved.name).toBe('Micro_project.json');
         expect(Object.keys(saved.json)).toEqual(KEYS);
         expect(saved.json).toMatchObject({
-            app: 'See Song', version: '0.2.0', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
+            app: 'See Song', version: '0.2.1', songTitle: 'Micro', mode: 'karaoke', sourceFiles: MICRO_SOURCES,
             latencyOffset: 0, currentView: 'result-view', round: { start: -1, end: -1 },
         });
         expect(Date.now() - Date.parse(saved.json.date)).toBeLessThan(120_000);

@@ -16,6 +16,7 @@ import type {
     ModelTiming, PageSource, ProjectModel, SourceNames, TileId,
 } from './model';
 import { isFiniteNumber, isInteger, isRecord } from './guards';
+import type { BoardResource } from './resources';
 
 export interface DraftTile {
     id?: string;
@@ -55,6 +56,8 @@ export interface ProjectDraft {
     assets?: AssetRecord[];
     audio?: ModelAudio;
     ids?: IdCounters;
+    /** The music a board made from cards was made with, already checked (src/project/resources.ts). */
+    resources?: BoardResource[];
 }
 
 export interface BuildResult {
@@ -192,6 +195,7 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         audio,
         ids: counters,
     };
+    if (draft.resources && draft.resources.length > 0) model.resources = clone(draft.resources);
     return { model, issues };
 }
 
@@ -227,5 +231,6 @@ export function toDraft(model: ProjectModel): ProjectDraft {
         audio: { ...model.audio },
         ids: { ...model.ids },
     };
+    if (model.resources && model.resources.length > 0) draft.resources = clone(model.resources);
     return draft;
 }

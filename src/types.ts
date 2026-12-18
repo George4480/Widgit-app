@@ -1,4 +1,5 @@
 import type { AssetRecord, ModelAudio, PageSource, SourceNames } from './project/model';
+import type { BoardResource } from './project/resources';
 
 export interface SymbolTile {
     /**
@@ -288,6 +289,8 @@ export interface ProjectOrigin {
     assets: AssetRecord[];
     audio: ModelAudio;
     names: SourceNames;
+    /** The music a board made from cards was made with (format 0.2.1): its Audio panel and its tracks come back from it. */
+    resources?: BoardResource[];
 }
 
 export interface AppState {

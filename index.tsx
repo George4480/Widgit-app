@@ -16,7 +16,7 @@ import {
     nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
-    type ProjectModel, type SourceNames,
+    type ProjectModel, type SourceNames, boardResourceOf,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
@@ -3260,6 +3260,8 @@ function changePage(delta: number) {
 
 /** True while a board is being made from an area's cards (a project begun some other way turns it off). */
 let makeActive = false;
+/** The board maker hears each project that opens (src/workspace/make-board.ts): a board made from cards comes back as it was made. */
+let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
 /**
  * Which version of the app this address is: /resource-creator-rhythm/ is the Rhythm version (the board maker, with the
  * tray of Rhythm cards), /resource-creator/ is the main app (null). The version is the address, so Back and Start over
@@ -3407,6 +3409,7 @@ const makeDoor: MakeDoor = {
     },
     say: announceMake,
     holdExports: (work) => holdExportsUntil(work),
+    onOpened: (listener) => { madeOpened = listener; },
 };
 
 function openRequestedMake() {
@@ -9537,6 +9540,7 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         ids: { ...appState.ids },
         assets: sources.assets,
         audio: sources.audio,
+        ...(appState.origin.resources?.length ? { resources: appState.origin.resources } : {}),
     };
 }
 
@@ -9756,6 +9760,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
                 assets: (draft.assets ?? []).map(a => ({ ...a })),
                 audio: { ...(draft.audio ?? {}) },
                 names: { ...draft.names, imageNames: [...draft.names.imageNames] },
+                ...(draft.resources?.length ? { resources: JSON.parse(JSON.stringify(draft.resources)) } : {}),
             },
             audio,
         };
@@ -9824,6 +9829,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             ? c.view
             : 'define-symbols-view';
         switchView(targetView);
+        madeOpened?.({ music: boardResourceOf(c.origin.resources), songs: c.audio !== null, view: targetView });
     },
 };
 
@@ -10253,7 +10259,15 @@ async function handleProjectLoadFile(e: Event) {
     const board = held.length > 0 ? await tryBoard(held) : null;
     const song = appState.files.audioVocal || appState.files.audioBacking;
     const songId = song ? (await assetOfFile(song, 'audio'))?.id : null;
-    const songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
+    let songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
+    // A board made from cards has no song file to add: its tracks are made from its music (format 0.2.1). Where it was
+    // made, the maker makes them again at once; anywhere else, the place to do that is named.
+    const madeMusic = boardResourceOf(appState.origin.resources);
+    if (madeMusic && !song) {
+        songNote = makeVariant === madeMusic.set
+            ? 'Its audio is being made again, as it was made: at its tempo, with its sound.'
+            : 'This board was made from cards in Create. Open it there, from the same cards, to make its audio again.';
+    }
 
     const picturesNote = lostPicturesNote(outcome.issues);
 

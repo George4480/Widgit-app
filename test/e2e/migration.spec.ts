@@ -312,7 +312,10 @@ test.describe('@migration committed formats', () => {
             test.skip(WRITE_FORMATS, 'the round trips are rewriting these files');
             const text = fs.readFileSync(file, 'utf8');
             await openApp(page);
-            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(titleOf(text))]);
+            // A board made from cards (format 0.2.1) has no song to add: the message says where its audio is made again.
+            const made = JSON.parse(text).resources?.length > 0
+                ? '\n\nThis board was made from cards in Create. Open it there, from the same cards, to make its audio again.' : '';
+            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(titleOf(text)) + made]);
             await settle(page);
             await expectState(page, readJson(expected), `${version}/${name}`);
         });

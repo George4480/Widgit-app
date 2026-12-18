@@ -4,6 +4,32 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A board made from cards opens again as it was made: its tempo, sound, count-in, beat and key, and its songs (Create; format 0.2.1)
+
+**Fix (found in the owner's live check, 18 December).** A board made in Create, saved and opened again another day, came
+back at the Audio panel's first choices (80 beats a minute and Clap, after being made at 40 on the wood block) and with
+no songs: they are made from the cards, never added as files, and the project kept nothing of what they were made from.
+Now a board's project keeps the music it was made with (format 0.2.1, `resources`, `docs/project-format.md` section 2.8):
+the tune as a rhythm or pitch definition (its tempo, count-in, key and every card in reading order) and how it was played
+(the instrument or pitched sound, and the steady beat). Opened where its cards are made, its Audio panel shows what it
+was made with and its songs are made again: byte for byte the songs it was saved with. Opened in See Song, the message
+says where to open it; opened where other cards are made, the panel says which cards it was made from and nothing is
+made.
+
+A board of held cards (bells, hand signs, stave and pitch cards) is known again from its music, not its pictures: a held
+card's picture in the video carries its note and was drawn on the page that made it.
+
+A file of 0.2.1 opens in a 0.2.0 build, which says it has a section it does not know and drops it if it saves again.
+
+Tests: `rhythm-make.spec.ts` and `pitch-make.spec.ts` (new: a board saved, opened in a new page, comes back as it was
+made, and saved again is the same project; a board opened where other cards are made says where it was made and makes
+nothing); `project-resources.test.ts` (new: what a file may hold under `resources`, what is left out and why, and the
+music from the compiler to the file and back); the format files of 0.2.1 (`test/fixtures/formats/0.2.1/`, with a board
+made from cards whose card pictures are a one-pixel picture each, to keep the file small); `npm run compat-check` with the
+0.2.0 build added (its expected loss is `resources`; a file older than a build's own format is brought up to it).
+Expectations of the saved version (0.2.0 to 0.2.1): `c12-save-load.spec.ts`, `project-ids.spec.ts`, and the historical
+fixture `f01-base`'s.
+
 ## Unreleased — A video or a save asked for straight after an Audio change waits for the new audio (Create)
 
 **Fix (found in the owner's live check, 18 December).** On a board made from cards, a change on the Result view's

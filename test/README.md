@@ -763,6 +763,14 @@ loads, and that saving loses nothing.
   SEESONG_WRITE_FORMATS=1 npm run test:e2e -- migration
   ```
 
+  The files of 0.2.1 also hold `made-rhythm`, a board made from cards in Create
+  (four fruit cards at 40 beats a minute on the wood block, a two-beat count-in,
+  the beat off), the one kind of project that carries `resources`. It is the
+  maker's own save with each card's picture replaced by a one-pixel picture, so
+  the file is 6 KB, not 600: the pictures are not what it tests. Its expected state
+  was read as the committed-formats test reads it. Opened in See Song, its message
+  ends by saying where its audio can be made again, which that test expects.
+
 Recorded as they are, not treated as defects:
 
 - A fresh page's `canonEntries` are `[1, 1, 1]`: init() clamps the default
@@ -810,11 +818,11 @@ chunks.
 ## Rhythm: the board maker
 
 The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:
-`test/unit/audio.test.ts` (the shared WAV writer; each sound silent before its onset, within -1 to 1, dies away, has no jumps; every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with the path and the reason; a sound lands within a sample of k/n of a beat; one event ends exactly where the next begins), `instruments.test.ts` (the five percussion voices: bounded, deterministic, each its own pitch or noise, none alike), `compile-board.test.ts` (the reading order of the tiles; each card one beat after a four-beat count-in, the time from the tempo; another tempo changes times only; another instrument changes the Full track and not the Backing track; the project opens through the loader with nothing repaired; the same bytes every run; and what is said for no cards, too many, a bad tempo or an unknown instrument), `grid-slots.test.ts` (the grid and the next empty slot), and `open-made.test.ts` (opening a made project through the page's door, and that it names no file input or page global).
+`test/unit/audio.test.ts` (the shared WAV writer; each sound silent before its onset, within -1 to 1, dies away, has no jumps; every sound starts on the nearest sample), `rhythm.test.ts` (what is a valid rhythm, with the path and the reason; a sound lands within a sample of k/n of a beat; one event ends exactly where the next begins), `instruments.test.ts` (the five percussion voices: bounded, deterministic, each its own pitch or noise, none alike), `compile-board.test.ts` (the reading order of the tiles; each card one beat after a four-beat count-in, the time from the tempo; another tempo changes times only; another instrument changes the Full track and not the Backing track; the project opens through the loader with nothing repaired; the same bytes every run; and what is said for no cards, too many, a bad tempo or an unknown instrument), `project-resources.test.ts` (format 0.2.1: the music a board was made with, as a file may hold it under `resources`; what is left out, with the reason; and the music from the compiler to the file and back, the same project), `grid-slots.test.ts` (the grid and the next empty slot), and `open-made.test.ts` (opening a made project through the page's door, and that it names no file input or page global).
 
 `test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu, then Create, opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
-The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds; and, in `rhythm-make.spec.ts`, that a video or a save asked for straight after a change waits for the new audio, and that Cancel drops it); the sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
+The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds; and, in `rhythm-make.spec.ts`, that a video or a save asked for straight after a change waits for the new audio, and that Cancel drops it). Both also save a board and open it in a new page, as on another day: it comes back with its tempo, sound, count-in, beat and key on the panel (a bells board in its own key whatever key the device last chose) and its songs made again, and saved again it is the same project; opened where other cards are made, it says which cards it was made from and makes nothing; the sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
 
 `test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and the stave cards taking none (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
@@ -1151,7 +1159,8 @@ A saved project has to open in the builds teachers already have: a page left ope
 a copy kept offline, a colleague who has not refreshed. `test/compat-refs.json`
 lists the older builds that must open what this build saves. Each is a git commit
 and the format that build writes itself; today they are the merge of Release 0 and
-the build just before format 0.2.0, both writing 0.1.0. The script builds each in a
+the build just before format 0.2.0, both writing 0.1.0, and the build just before
+format 0.2.1, writing 0.2.0. The script builds each in a
 temporary worktree outside the repository, as `npm run bench -- --compare` does
 (a build whose lockfile differs gets its own `npm ci`), serves its test build and
 runs `bench/compat-check.spec.ts` against it. For every committed file of every
@@ -1167,7 +1176,11 @@ What an older build loses is a documented list, not a surprise. Every one of the
 writes empty names under `sourceFiles`, because a project opened from a file holds
 no files to name (the names are only hints; this build keeps them). For a 0.2.0
 file a build older than 0.2.0 also drops the ids, the asset list and each page's
-source, and writes its own version number. Nothing else may change, and over a full
+source, and writes its own version number; for a 0.2.1 file a build older than 0.2.1
+also drops `resources`, the music a board made from cards was made with (the format
+files of 0.2.1 include such a board, `made-rhythm`, so the loss is seen). A file older
+than a build's own format is brought up to it: the fields the build adds and the
+version it writes are its format's, not losses. Nothing else may change, and over a full
 run a listed change that no file shows is an error too, so the list cannot go
 stale. The four-note warm-up is written by hand with fewer fields than a build
 writes, so the fields a build fills in for it are not losses and are not checked;

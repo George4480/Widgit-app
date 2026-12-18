@@ -12,13 +12,14 @@
 // bigger for a teacher who never makes a board this way.
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
+import type { BoardResource } from '../project/resources';
 import type { Box } from '../geometry/keep-shape';
-import { KEYS, isKey, keyName } from '../music/pitch';
-import { RHYTHM_LIMITS } from '../music/rhythm';
-import { BoardError, compileBoard, type BoardPage } from '../teach/compile-board';
+import { KEYS, isKey, keyName, scalePointOf, type PitchEvent } from '../music/pitch';
+import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
+import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
-import { CARD_NOTES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetDoor, type SetOpenResult } from './open-made';
 
@@ -43,6 +44,11 @@ export interface MakeDoor {
     say(text: string): void;
     /** Saving and exporting wait until `work` settles: the audio being made again after a change on the Result view. */
     holdExports(work: Promise<unknown>): void;
+    /**
+     * Hear each project that opens: the music a board made from cards was made with (its file's, format 0.2.1), whether
+     * its tracks came with it (they are held already), and the view it opened on.
+     */
+    onOpened(listener: (opened: { music?: BoardResource; songs: boolean; view: string }) => void): void;
 }
 
 export type MakeResult = { ok: true } | { ok: false; message: string };
@@ -301,6 +307,38 @@ function keepKey(tonic: number): void {
 /** Whether a set's cards are scale points (bells, hand signs), heard in a key, rather than written pitches. */
 const inAKey = (set: ResourceSet) => set.cards.every((c) => Object.hasOwn(CARD_NOTES, c.id));
 
+/** The card of `set` an event of a board's music is: the one that sounds that way (src/teach/compile-board.ts, read backwards). */
+function cardOfEvent(set: ResourceSet, event: RhythmEvent | PitchEvent): string | undefined {
+    if (set.timing === 'held') {
+        const e = event as PitchEvent;
+        return set.cards.find((c) => {
+            const point = Object.hasOwn(CARD_PITCHES, c.id) ? scalePointOf(60, CARD_PITCHES[c.id]) : CARD_NOTES[c.id];
+            return !!point && point.degree === e.degree && point.octave === e.octave;
+        })?.id;
+    }
+    const shape = shapeOf(event as RhythmEvent);
+    return set.cards.find((c) => Object.hasOwn(CARD_BEATS, c.id) && shapeOf({ beats: CARD_LENGTH[c.id] ?? 1, onsets: CARD_BEATS[c.id] }) === shape)?.id;
+}
+
+/**
+ * Learn which card each tile of a reopened board is, from the music it was made with: its tiles in reading order are its
+ * events in order, one for one. A held card's picture in a video carries its note and was drawn on the page that made the
+ * board, so this page cannot know it by its picture. False when the board no longer matches its music (it was changed
+ * somewhere else), and then nothing is learnt.
+ */
+function learnCards(door: MakeDoor, set: ResourceSet, music: BoardResource): boolean {
+    const tiles = door.snapshot().flatMap((p) => readingOrder(p.tiles).map((i) => p.tiles[i]));
+    const events = music.definition.events;
+    if (tiles.length !== events.length) return false;
+    const cards = events.map((e) => cardOfEvent(set, e));
+    if (cards.some((c) => c === undefined)) return false;
+    tiles.forEach((t, i) => {
+        if (cardBySrc.has(t.picture)) return;
+        cardBySrc.set(t.picture, set.timing === 'held' ? { card: cards[i]!, beats: events[i].beats, note: true } : { card: cards[i]! });
+    });
+    return true;
+}
+
 /**
  * Make the project from the board as it is and open it: the first time from the board (Make my video), and again,
  * in place, each time the audio is changed on the Result view (`again`), which keeps what the person chose for
@@ -330,7 +368,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
     let made;
     try {
         made = compileBoard({
-            title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', pages, tempo: audio.tempo,
+            title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, pages, tempo: audio.tempo,
             instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
             ...(settings ? { settings } : {}),
         });
@@ -404,6 +442,54 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
         timer = setTimeout(() => { timer = undefined; void run(); }, 250);
     };
     for (const el of [sound, tempo, countIn, beat, key]) el.onchange = changed;
+
+    /** The panel as `audio` is. A count-in the list does not offer is added to it, so the panel says what the board has. */
+    const showAudio = () => {
+        sound.value = pitch ? audio.sound : audio.instrument;
+        tempo.value = String(audio.tempo);
+        showTempo();
+        if (![...countIn.options].some((o) => o.value === String(audio.countIn))) {
+            const o = document.createElement('option');
+            o.value = String(audio.countIn);
+            o.textContent = `${audio.countIn} beats`;
+            countIn.append(o);
+        }
+        countIn.value = String(audio.countIn);
+        beat.checked = audio.beat;
+        key.value = String(audio.tonic);
+    };
+    // A board opened from a file comes back as it was made: its tempo, sound, count-in, beat and key on the panel (it
+    // came back at the first choices, 80 beats a minute and Clap, before), and, where its tracks did not come with it,
+    // the tracks made again from them. What this panel makes itself opens the same way and is left alone.
+    door.onOpened(({ music, songs, view }) => {
+        if (!music || running) return;
+        if (music.set !== set.id) {
+            const other = RESOURCE_SETS.find((s) => s.id === music.set);
+            status.textContent = `This board was made from ${other ? `the ${other.kind} cards` : 'other cards'}. Open it from those cards in Create to change its audio.`;
+            door.say(status.textContent);
+            return;
+        }
+        const def = music.definition;
+        audio.tempo = def.tempo;
+        audio.countIn = def.countIn;
+        audio.beat = music.sound.beat;
+        if (pitch) audio.sound = PITCH_SOUNDS.some((s) => s.id === music.sound.sound) ? music.sound.sound! : DEFAULT_PITCH_SOUND;
+        else audio.instrument = INSTRUMENTS.some((i) => i.id === music.sound.instrument) ? music.sound.instrument! : DEFAULT_INSTRUMENT;
+        if (keyed && 'tonic' in def && isKey(def.tonic)) audio.tonic = def.tonic;
+        showAudio();
+        status.textContent = '';
+        if (!songs && view === 'result-view') {
+            if (!learnCards(door, set, music)) {
+                status.textContent = 'This board no longer matches the music it was made with, so its audio was not made again.';
+                door.say(status.textContent);
+                return;
+            }
+            hold();
+            clearTimeout(timer);
+            timer = undefined;
+            void run();
+        }
+    });
 
     // The button opens and shuts the panel; it and the Style panel take the same place, so opening one shuts the other.
     button.hidden = false;

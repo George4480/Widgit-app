@@ -67,5 +67,6 @@ export function serialize(model: ProjectModel, opts: SerializeOptions): SaveFile
     };
     if (d.assets && d.assets.length > 0) file.assets = d.assets.map((a) => ({ ...a }));
     if (d.audio && (d.audio.full !== undefined || d.audio.backing !== undefined)) file.audio = { ...d.audio };
+    if (d.resources && d.resources.length > 0) file.resources = JSON.parse(JSON.stringify(d.resources));
     return file;
 }

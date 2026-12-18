@@ -1,0 +1,276 @@
+{
+  "app": "See Song",
+  "version": "0.2.1",
+  "date": "2026-12-18T17:00:28.449Z",
+  "songTitle": "My Rhythm board",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "",
+    "imageNames": [],
+    "audioVocalName": "my-board-full.wav",
+    "audioBackingName": "my-board-backing.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 150,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "roundEnabled": false,
+    "roundVoices": 2,
+    "roundGap": 4,
+    "roundCountdown": true,
+    "roundCountInBeats": 4,
+    "canonEnabled": false,
+    "canonVoices": 2,
+    "canonEntries": [
+      2,
+      3,
+      3
+    ],
+    "canonPhrasesEnabled": false,
+    "canonStarts": [
+      0,
+      0,
+      0
+    ],
+    "canonEnds": [
+      -1,
+      -1,
+      -1
+    ],
+    "canonLoopStart": -1,
+    "canonLoopEnd": -1,
+    "canonLoopRepeats": 0,
+    "canonUnisonFinish": false,
+    "canonCountdown": true,
+    "exportRes": "720",
+    "canonCountInBeats": 4,
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "gridConfig": {
+    "contentThreshold": 245
+  },
+  "scaffold": {
+    "enabled": false,
+    "levelCount": 3,
+    "levelModes": [
+      "symbol",
+      "word",
+      "blank",
+      "blank",
+      "blank",
+      "blank"
+    ],
+    "wordBand": 0.3,
+    "selectedAssignmentLevel": 0,
+    "previewLevel": 0,
+    "exportMode": "single"
+  },
+  "latencyOffset": 0,
+  "currentView": "result-view",
+  "globalSequence": [
+    {
+      "id": "o1",
+      "page": 0,
+      "sym": 0
+    },
+    {
+      "id": "o2",
+      "page": 0,
+      "sym": 1
+    },
+    {
+      "id": "o3",
+      "page": 0,
+      "sym": 2
+    },
+    {
+      "id": "o4",
+      "page": 0,
+      "sym": 3
+    }
+  ],
+  "timings": [
+    {
+      "id": "o1",
+      "st": 3,
+      "et": 4.5,
+      "dir": ""
+    },
+    {
+      "id": "o2",
+      "st": 4.5,
+      "et": 6,
+      "dir": ""
+    },
+    {
+      "id": "o3",
+      "st": 6,
+      "et": 7.5,
+      "dir": ""
+    },
+    {
+      "id": "o4",
+      "st": 7.5,
+      "et": 9,
+      "dir": ""
+    }
+  ],
+  "round": {
+    "start": -1,
+    "end": -1
+  },
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 794,
+      "height": 1123,
+      "symbols": [
+        {
+          "id": "t1",
+          "x": 55,
+          "y": 43,
+          "width": 153,
+          "height": 153,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        },
+        {
+          "id": "t2",
+          "x": 232,
+          "y": 43,
+          "width": 153,
+          "height": 153,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        },
+        {
+          "id": "t3",
+          "x": 409,
+          "y": 43,
+          "width": 153,
+          "height": 153,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        },
+        {
+          "id": "t4",
+          "x": 586,
+          "y": 43,
+          "width": 153,
+          "height": 153,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        }
+      ],
+      "sequence": []
+    }
+  ],
+  "ids": {
+    "tile": 5,
+    "occurrence": 5
+  },
+  "assets": [
+    {
+      "id": "sha256:510f97d9335b62f6669cc5502a6a9b88e34d940811d3ad93b6bd4a8691012247",
+      "kind": "audio",
+      "bytes": 846764,
+      "name": "my-board-full.wav"
+    },
+    {
+      "id": "sha256:c1fdad2e39c1f667ccc3c1fd1f42093bbe4fccd4aa785db510ae6230d9f74cad",
+      "kind": "audio",
+      "bytes": 846764,
+      "name": "my-board-backing.wav"
+    }
+  ],
+  "audio": {
+    "full": "sha256:510f97d9335b62f6669cc5502a6a9b88e34d940811d3ad93b6bd4a8691012247",
+    "backing": "sha256:c1fdad2e39c1f667ccc3c1fd1f42093bbe4fccd4aa785db510ae6230d9f74cad"
+  },
+  "resources": [
+    {
+      "id": "board",
+      "kind": "rhythm",
+      "set": "rhythm",
+      "definition": {
+        "version": 1,
+        "id": "my-board",
+        "title": "My Rhythm board",
+        "tempo": 40,
+        "beatsPerBar": 4,
+        "countIn": 2,
+        "events": [
+          {
+            "id": "card-1",
+            "beats": 1,
+            "onsets": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "card-2",
+            "beats": 1,
+            "onsets": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          },
+          {
+            "id": "card-3",
+            "beats": 1,
+            "onsets": []
+          },
+          {
+            "id": "card-4",
+            "beats": 1,
+            "onsets": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "sound": {
+        "instrument": "woodblock",
+        "beat": false
+      }
+    }
+  ]
+}

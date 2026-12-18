@@ -62,7 +62,7 @@
   "save": {
     "_about": "Saving the loaded file writes today's format.",
     "app": "See Song",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "currentView": "define-symbols-view",
     "round": {"start":-1,"end":-1},
     "gridConfig": {

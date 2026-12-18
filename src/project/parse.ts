@@ -15,6 +15,7 @@ import { isFiniteNumber, isInteger, isRecord } from './guards';
 import { idsUsable, isAssetId, readCounters } from './ids';
 import { issueError, issueWarning, type Issue } from './issues';
 import { FALLBACK_PAGE, LIMITS } from './limits';
+import { readResources } from './resources';
 import { ACCEPTED_APP_NAMES, FORMAT_VERSION, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
 
 export interface ParseResult {
@@ -28,7 +29,7 @@ export interface ParseResult {
 /** Top-level keys this build reads. Others are reported, and not kept. */
 const KNOWN_KEYS = new Set([
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio', 'resources',
 ]);
 
 /** -1, 0 or 1 as the first version is before, equal to or after the second. Parts that are not numbers count as 0. */
@@ -298,5 +299,7 @@ export function parseSave(raw: unknown): ParseResult {
         audio,
     };
     if (isRecord(raw.ids)) draft.ids = readCounters(raw.ids);
+    const resources = readResources(raw.resources, issues);
+    if (resources && resources.length > 0) draft.resources = resources;
     return { draft, issues, from };
 }

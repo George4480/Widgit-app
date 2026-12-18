@@ -17,10 +17,11 @@ import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
-import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type ProjectDraft, type SaveFile } from '../project';
+import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type SaveFile } from '../project';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
+import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from './resource-sets';
 
 export interface BoardTile {
@@ -56,6 +57,8 @@ export interface BoardInput {
     readonly settings?: ProjectDraft['settings'];
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
+    /** The cards the board is made from (a resource set's id), recorded with its music; the area's name if left out. */
+    readonly set?: string;
     readonly date?: string;
 }
 
@@ -111,6 +114,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
 
     let sched: ReturnType<typeof schedule>;
     let clicks: Hit[], sounds: Hit[], seconds: number;
+    let definition: BoardResource['definition'];
     try {
         if (pitch) {
             // The pitch model (src/music/pitch.ts) writes a tune as scale points in a key. Notation cards are written
@@ -123,6 +127,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
                 version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4, tonic,
                 events: ordered.map((o, i) => ({ id: `card-${i + 1}`, ...noteOf(o.card), beats: o.beats })),
             });
+            definition = def;
             sched = schedule(toRhythm(def));
             ({ clicks, bells: sounds, seconds } = pitchHitsOf(def, input.sound));
         } else {
@@ -130,6 +135,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
                 version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
                 events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: o.beats, onsets: CARD_BEATS[o.card] })),
             });
+            definition = def;
             sched = schedule(def);
             seconds = tracksSeconds(sched);
             const voices = instrument!.voices();
@@ -160,6 +166,14 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
         audio: { full: fullId, backing: backingId },
+        // What it was made from and how it was played, so the board can be opened and made again as it was (format 0.2.1).
+        resources: [{
+            id: 'board', kind: pitch ? 'pitch' : 'rhythm', set: input.set ?? (pitch ? 'pitch' : 'rhythm'),
+            definition: JSON.parse(JSON.stringify(definition)),
+            sound: pitch
+                ? { sound: pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND, beat: input.beat !== false }
+                : { instrument: instrument!.id, beat: input.beat !== false },
+        }],
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);

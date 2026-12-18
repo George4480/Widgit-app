@@ -1,11 +1,13 @@
-// The saved file, as this build writes it (format 0.2.0).
+// The saved file, as this build writes it (format 0.2.1).
 //
 // Every field the previous build reads is still written, in the shape it reads
-// it, so a build from before this one opens the file. The new fields (ids, the
-// asset records and the page sources) are additions an older build ignores.
+// it, so a build from before this one opens the file. The newer fields (ids, the
+// asset records and the page sources in 0.2.0; the music a board made from cards
+// was made with in 0.2.1) are additions an older build leaves out.
 
 import type { GridConfig, ScaffoldConfig, StyleConfig } from '../types';
 import type { AssetRecord, IdCounters, ModelAudio, PageSource, SourceNames } from './model';
+import type { BoardResource } from './resources';
 
 export interface SaveFileTile {
     id: string;
@@ -64,4 +66,6 @@ export interface SaveFile {
     ids: IdCounters;
     assets?: AssetRecord[];
     audio?: ModelAudio;
+    /** Format 0.2.1: the music a board made from cards was made with. */
+    resources?: BoardResource[];
 }

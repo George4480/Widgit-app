@@ -1,6 +1,6 @@
 # See Song project format
 
-How a See Song project is stored: the JSON file the app saves today (format 0.2.0), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
+How a See Song project is stored: the JSON file the app saves today (format 0.2.1), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
 
 **Status.** Sections 2 to 6 describe what the app does now (slice A, merged). Section 7 describes the package, which is **not built yet**: it is written first so it can be reviewed before any code depends on it. Rules marked *Proposed* are decisions for the reviewer; they are collected in section 9.
 
@@ -24,20 +24,20 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | Derivative | anything built from an original (a resized picture, a page render). Rebuilt on demand and never the only copy of anything a person supplied |
 | Canonical form | a project with the parts that mean nothing removed and the rest put in a fixed order, so two files can be compared as text (section 5) |
 
-## 2. The JSON file (format 0.2.0)
+## 2. The JSON file (format 0.2.1)
 
 ### 2.1 What it is
 
 - UTF-8 JSON, written with two-space indentation, named `<name>_project.json`.
 - Written by one function, `serialize` (`src/project/serialize.ts`). Save, the tests and (from A+) the package all go through it, so a file is the same whichever way it was reached.
-- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The new fields (ids, `ids`, `assets`, `audio`, `pages[].source`) are additions an older build ignores. So an older build opens a 0.2.0 file. If that build saves it again, it drops the additions (section 6).
+- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The newer fields (ids, `ids`, `assets`, `audio` and `pages[].source` in 0.2.0; `resources` in 0.2.1) are additions an older build ignores. So an older build opens a 0.2.1 file. If that build saves it again, it drops the additions (section 6).
 
 ### 2.2 Top-level fields
 
 | Field | Type | Meaning |
 |---|---|---|
 | `app` | text | `"See Song"`. The earlier name `"Widget Machine"` is also accepted. Required: any other value is refused |
-| `version` | text | the format, `"0.2.0"`. A file with no version is read as `0.1.0` |
+| `version` | text | the format, `"0.2.1"`. A file with no version is read as `0.1.0` |
 | `date` | text | when the file was written (ISO 8601). Differs between two saves of one project, so it is *volatile* (section 5) |
 | `songTitle` | text | the title |
 | `mode` | text | `"karaoke"` (the default) or `"board"` (a printable board) |
@@ -54,6 +54,7 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | `ids` | object | the next number each kind of id will be given (section 2.6) |
 | `assets` | list | one record for each board and song the project refers to (section 2.7) |
 | `audio` | object | which assets are the Full and Backing songs (section 2.7) |
+| `resources` | list | 0.2.1, a board made from cards only: the music it was made with (section 2.8) |
 
 Keys that start with an underscore are ignored (a person may keep a note under one) and are not kept on save. Any other key the build does not know is reported and not kept.
 
@@ -110,7 +111,27 @@ audio     = { full?, backing? }           // asset ids of the Full and Backing s
 - A page's `source.asset` and the two `audio` ids must be in `assets`; one that is not is left out with a warning.
 - `audio.full` and `audio.backing` name the songs the timings were recorded against. A different song held later does not change them; opening a project with a different song says so instead of accepting it silently.
 
-### 2.8 Example
+### 2.8 The music a board made from cards was made with (0.2.1)
+
+A board made in Create is timed from a tempo, not tapped to a song: its two songs are made from its cards. So its project keeps what they were made from, and a board opened again another day comes back as it was made, without its songs to hand.
+
+```
+resources[n] = {
+  id,            // "board" for a board made from cards; lower-case words joined by hyphens, unique in the project
+  kind,          // "rhythm" (Fruit characters, Syllables) or "pitch" (Bells, Hand signs, Stave and Pitch cards)
+  set,           // the cards it was made from: "rhythm", "syllables", "pitch", "handsigns", "notation" or "pitches"
+  definition,    // the tune it was timed from: a rhythm or pitch definition (src/music), version 1, with its tempo,
+                 // count-in, key (a tune, as the MIDI note do sounds on) and every card as an event, in reading order
+  sound          // how it was played: { instrument, beat } for a rhythm, { sound, beat } for a tune;
+                 // beat says whether the steady beat plays with the sounds in the Full song
+}
+```
+
+- A resource is checked whole (`src/project/resources.ts`): its definition as `src/music` checks a rhythm or a tune, its names as lower-case words joined by hyphens. One that cannot be used is left out with a warning, and the board still opens; at most 16 are read, and of two with one id the first is kept. Inside a resource, a key the build does not know is not kept.
+- Opened where its cards are made (`/resource-creator-<set>/`), the board's Audio panel shows its tempo, sound, count-in, beat and key, and, where its songs were not held, they are made again from it: byte for byte the songs it was saved with, so they match the asset ids in `audio`. The board's tiles in reading order are its events in order, which is how a card is known whose picture in the video carries its note. Opened anywhere else, the message says where to open it. Opened where other cards are made, the Audio panel says which cards it was made from and nothing is made.
+- The music is the board's as it was made. A project changed afterwards in See Song keeps it as it was; where the tiles no longer match the events one for one, the songs are not made again, and the panel says so.
+
+### 2.9 Example
 
 Trimmed from a committed fixture (`test/fixtures/formats/0.2.0/micro.json`): hashes are shortened, numbers are rounded and `...` stands for what is left out, so this is not valid JSON as shown.
 
@@ -229,7 +250,8 @@ Everything else is part of the project, including the ids and the version. The s
 |---|---|---|---|
 | 0.1.0 | Release 0 and before | pages, tiles, the per-page order, `globalSequence`, positional `timings`, `round` | (the reference) |
 | 0.2.0 | slice A | adds ids on tiles, steps and timings, `ids`, `assets`, `audio`, `pages[].source` | opens it; if it saves again it drops those additions and rewrites `version`; the names under `sourceFiles` come out empty because it holds no files |
-| package 1 | slice A+ (proposed) | the `.seesong` container (section 7); the project inside it is the 0.2.0 JSON | shows its ordinary "not a project file" message and changes nothing |
+| 0.2.1 | the owner's live check (boards keep their tune) | adds `resources`: the music a board made from cards was made with (section 2.8) | a 0.2.0 build opens it, says it has a section it does not know, and, if it saves again, drops `resources` and rewrites `version`; a 0.1.0 build as for 0.2.0, and `resources` goes too |
+| package 1 | slice A+ (proposed) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1 now) | shows its ordinary "not a project file" message and changes nothing |
 
 The rules that keep this safe:
 
@@ -254,7 +276,7 @@ The reader checks the ZIP's central directory itself before reading any entry. J
 | Path | Holds | Count |
 |---|---|---|
 | `manifest.json` | what the package contains, with a size and SHA-256 for every other entry | exactly 1 |
-| `project.json` | the project, byte for byte what Save project would write (format 0.2.0 today) | exactly 1 |
+| `project.json` | the project, byte for byte what Save project would write (format 0.2.1 today) | exactly 1 |
 | `assets/<64 hex>` | the original bytes of one asset; the name is the asset id without `sha256:`, and has no ending | one for each asset the project refers to |
 | `definitions/<path>` | musical definitions (slices D and E) | reserved |
 | `teaching/<path>` | teaching marks and notes (release 2) | reserved |

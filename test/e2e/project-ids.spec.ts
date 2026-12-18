@@ -151,7 +151,7 @@ test.describe('@C12 ids stay with their tile or occurrence', () => {
         // Saved, then loaded in a fresh page: the same ids, marks and times, the same tile ids.
         const before = await hook(page, 'getIds');
         const saved = await saveAnyway(page);
-        expect(saved.version).toBe('0.2.0');
+        expect(saved.version).toBe('0.2.1');
         expect(saved.globalSequence.map((s: { id: string }) => s.id)).toEqual(moved.map((o) => o.id));
         await openApp(page);
         expect(await loadAndWait(page, JSON.stringify(saved), { name: 'multipage-repeats.json' })).toEqual([loadedMessage('Multipage repeats')]);
