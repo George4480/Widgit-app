@@ -18,6 +18,12 @@
 //   to hash its board and its songs (SHA-256), with the browser's own
 //   implementation and with the plain one a page that is not secure uses. An
 //   older build has nothing to time, so these measures are new in a comparison.
+// On `long`, for a build with the package (slice A+, criterion A+.5): the time to
+//   Save all, from the click to the download, and to open the package in a fresh
+//   browser, from when the page has the file to "loaded successfully"; and the
+//   peak resident memory of the fresh page's own renderer once it has opened (the
+//   file's way into the page included). An older build has no package, so these
+//   measures too are new in a comparison.
 //
 // SEESONG_BENCH_PROJECT replaces all three projects, for private runs.
 
@@ -25,7 +31,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser, CDPSession, Page } from '@playwright/test';
-import { hook, undoInfo } from '../test/e2e/support/app';
+import { hook, openApp, openFile, saveAll, undoInfo } from '../test/e2e/support/app';
 import { exportFile, frameCount, songSec } from '../test/e2e/support/exports';
 import { buildProject } from '../test/e2e/support/project';
 import { expect, test } from '../test/e2e/support/test';
@@ -298,4 +304,43 @@ test(`${PROJECT.long}: naming the board and the songs by their contents (SHA-256
         project: PROJECT.long, reps,
         files: files.map((f) => ({ ...f, subtleMs: round(f.subtleMs), plainMs: round(f.plainMs), megabytes: round(f.bytes / MB, 2) })),
     });
+});
+
+test(`${PROJECT.long}: Save all, and opening the package in a fresh browser`, async ({ page, browser }) => {
+    await buildProject(page, PROJECT.long);
+    test.skip(await page.locator('#btn-global-save-package').count() === 0, 'This build has no package, so there is nothing to time.');
+    const saving = performance.now();
+    const pkg = await saveAll(page);
+    const saveMs = performance.now() - saving;
+    const origin = new URL(page.url()).origin;
+    // The project's page goes, so the renderer measured next is the fresh page's alone.
+    await page.close();
+
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    try {
+        const fresh = await context.newPage();
+        await openApp(fresh);
+        const before = await rendererMemory(browser);
+        // Chosen by its path, as a person chooses a file: a buffer would cross the protocol, and that costs the renderer
+        // far more memory than the package does (about 1 GB for a 30 MB package, against about 40 MB). Timed from when
+        // the page has the file.
+        const file = test.info().outputPath(pkg.name);
+        fs.writeFileSync(file, pkg.buffer);
+        let opening = 0;
+        const messages = await openFile(fresh, file, 300_000, () => { opening = performance.now(); });
+        const openMs = performance.now() - opening;
+        expect(messages.join('\n'), 'the package opened').toMatch(/loaded successfully!/);
+        const after = await rendererMemory(browser);
+        const metrics: Record<string, Metric> = {
+            'package-save': ms(saveMs),
+            'package-open': ms(openMs),
+        };
+        if (after) metrics['package-open-renderer-peak'] = mb(after.peakMB);
+        record('package', metrics, {
+            project: PROJECT.long, megabytes: round(pkg.buffer.length / MB, 2),
+            rendererBeforeMB: before ? round(before.rssMB) : null, rendererAfterMB: after ? round(after.rssMB) : null,
+        });
+    } finally {
+        await context.close();
+    }
 });

@@ -19,6 +19,7 @@ Features
 - Visualise: Generate conveyor-style animations, follow-the-sheet highlighting and colour-coded musical rounds.
 - Export: Produce synchronised video resources for subsequent educational use.
 - Reconstruct: Import existing videos and recover audio and frames into an editable project.
+- Save and share: Save a project file, or Save all to put the project, its board and its songs in one `.seesong` file that opens on any computer with nothing else.
 
 Educational purpose
 
