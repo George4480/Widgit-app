@@ -4,25 +4,38 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — A video recorded as it plays works in Firefox, and a recording that cannot start says so (KD63, KD64)
+## Unreleased — A video that cannot be recorded as it plays is made frame by frame, or the app says why (KD63 to KD66)
 
-**A fix, found by the export smoke test (slice S).** When a machine is too slow to encode a video frame by frame, See
-Song records it as it plays; the progressive practice video is always made that way. The recorder was asked for
-"video/webm;codecs=vp8" or "vp9", lists that name no sound codec, and Firefox will not record a video with sound
-under them: in Firefox such an export ended in an error and no video, and the progressive video could never be made.
-The app now asks for VP9 with Opus, VP8 with Opus, plain WebM, MP4 and last the browser's own format, each in turn
-until one starts (src/runtime/recorder.ts). Before, a browser offering none of the four was asked for "video/webm"
-anyway; none has been seen, so the last try is a safeguard. Chromium's files are as before: VP9 video, Opus sound.
-- A recorder that will not start no longer leaves the progressive video's "Rendering…" screen up for good: it closes
-  and says "Recording not supported or codec missing.", as the other exports already did.
-- Every recording now lets go of its canvas capture and its sound when it ends, made, cancelled or refused. Before,
-  a refused one kept both, and a progressive video kept its capture running after it ended.
+**A fix, found by the export smoke test (slice S).** See Song makes a video one of two ways. It encodes frame by frame
+where the machine can do that faster than real time, and otherwise records the canvas as it plays. The progressive
+practice video is always recorded. Recording failed in three ways, each found on CI in Firefox or WebKit:
+- **The format (KD63).** The recorder was asked for "video/webm;codecs=vp8" or "vp9", lists that name no sound codec,
+  and Firefox will not record a video with sound under them. The app now asks for VP9 with Opus, VP8 with Opus, plain
+  WebM, MP4, and last the browser's own format, each in turn until one starts (src/runtime/recorder.ts). Before, a
+  browser offering none of the four was asked for "video/webm" anyway. None has been seen, so the last try is a
+  safeguard. Chromium's files are as before: VP9 video, Opus sound.
+- **The sound (KD65).** A recording is timed by its sound's clock, and nothing checked that the clock ran. Firefox on CI
+  kept its sound suspended, and so can a browser that lets sound start only on a click, as a locked-down computer
+  may. The export then waited for good, "Rendering…" at 0% with no message. Now the sound is asked to start, and if it
+  has not within two seconds, the recording stops.
+- **No way back (KD66).** When a Full, Backing or stage video could not be recorded (no MediaRecorder, as in Playwright's
+  WebKit on Linux; no format that starts; or no sound), the export ended with no video, though the browser could encode
+  it frame by frame. Now it does, more slowly than real time on that machine, and later exports at that size go
+  straight there. The progressive video has no frame-by-frame way yet, so where it cannot be recorded the app says why:
+  "The sound would not start, so the video could not be recorded as it plays." or "Recording not supported or codec
+  missing.".
+- **What a failed recording left behind (KD64).** A recorder that would not start left the progressive video's
+  "Rendering…" screen up for good, with no message. Now the screen closes and says why. Every recording also lets go of
+  its canvas capture and its sound when it ends, made, cancelled or refused. Before, a refused one kept both, and a
+  progressive video kept its capture running after it ended.
 
-Tests: five in `known-defects/result-exports.spec.ts` are normal tests now (KD63, KD64: Chromium's recorder made to
-refuse as Firefox's does, to offer no format, or never to start, with every canvas capture and AudioContext the page
-makes kept and checked); `test/unit/recorder.test.ts` (new: the formats, in order, for a recorder like each browser's);
-`export-smoke.spec.ts` makes the Full video both ways, each pinned, and the progressive video, in every browser it runs
-in, rather than whichever way the machine's speed chose; `environment.spec.ts` pins the two new formats in Chromium.
+Tests: nine in `known-defects/result-exports.spec.ts` (KD63 to KD66). Chromium's recorder is made to refuse as Firefox's
+does, to offer no format, never to start, or not to exist, and its sound is made never to start. Every canvas capture,
+AudioContext and recorder the page makes is kept and checked. A stage video made frame by frame because the sound will
+not start draws its own stage. `test/unit/recorder.test.ts` (new) covers the formats, in order, for a recorder like each
+browser's, and the sound check. `export-smoke.spec.ts` makes the Full video both ways, each pinned, and the progressive
+video, in every browser it runs in, rather than whichever way the machine's speed chose. It says where a failed export
+stood, and its judge waits for the picture it draws. `environment.spec.ts` pins the two new formats in Chromium.
 
 ## Unreleased — Security: the build tools' patched versions (the app is unchanged)
 

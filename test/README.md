@@ -274,8 +274,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD62 | fixed (pending release) | C13 | Each undo snapshot held every tile's own picture as PNG text, re-encoded at full size: one phone photo (4000 × 3000, a 7 MB JPEG) made every snapshot about 38 MB, so a few dozen edits came to gigabytes. Found in slice B1. | `pictures-cache.spec.ts` |
 | KD63 | fixed (pending release) | C11 | The real-time export asked MediaRecorder for a format the browser would not record in. A list of codecs naming no sound codec ("video/webm;codecs=vp8") is refused by Firefox when the video has sound, so Firefox could not export on a machine too slow for the frame-by-frame encoder, nor ever make the progressive video. A browser offering none of the app's four formats would have been asked for "video/webm" anyway, never for its own (none seen). Found by the export smoke test on CI. | `known-defects/result-exports.spec.ts` |
 | KD64 | fixed (pending release) | C11 | When the recorder would not start, the progressive video's error escaped: no message, and the "Rendering…" screen stayed up for good. The other exports said why but left their canvas capture running and their sound context open, and a progressive video that ended, made or cancelled, left its canvas capture running. Found with KD63. | `known-defects/result-exports.spec.ts` |
-| KD65 | open | C11 | A video recorded as it plays is timed by its sound's clock, and nothing checked that the clock ran. Firefox on CI kept the export's sound suspended, its clock at 0, and a browser that lets sound start only on a click can do the same: the recording then waited for good, the "Rendering…" screen at 0% with no message. Found by the export smoke test on CI. | `known-defects/result-exports.spec.ts` |
-| KD66 | open | C11 | When the browser could not record as it plays (no MediaRecorder, as in Playwright's WebKit on Linux; no format that starts; or no sound), a Full, Backing or stage video ended with no video, though the browser could encode it frame by frame, more slowly. Found with KD65. | `known-defects/result-exports.spec.ts` |
+| KD65 | fixed (pending release) | C11 | A video recorded as it plays is timed by its sound's clock, and nothing checked that the clock ran. Firefox on CI kept the export's sound suspended, its clock at 0, and a browser that lets sound start only on a click can do the same: the recording then waited for good, the "Rendering…" screen at 0% with no message. Found by the export smoke test on CI. | `known-defects/result-exports.spec.ts` |
+| KD66 | fixed (pending release) | C11 | When the browser could not record as it plays (no MediaRecorder, as in Playwright's WebKit on Linux; no format that starts; or no sound), a Full, Backing or stage video ended with no video, though the browser could encode it frame by frame, more slowly. Found with KD65. | `known-defects/result-exports.spec.ts` |
 
 ## Golden frames
 
@@ -784,7 +784,12 @@ with everything else, Firefox and WebKit in the non-blocking job, which uploads 
 It takes each way the app makes a video on purpose: the Full video encoded frame by frame and recorded as it plays,
 each pinned with `forceExportPath`, and the progressive video, which always records. Left to choose, the app times the
 machine, so a run took whichever way the runner's speed decided that day, and the recording way went untested until
-CI's runners slowed and it failed in both browsers (KD63). It judges the file as the browser made it (WebM, or MP4 where
+CI's runners slowed and it failed in both browsers (KD63, KD65, KD66). Where a browser cannot record as it plays
+(Firefox on CI keeps its sound suspended; Playwright's WebKit on Linux has no MediaRecorder), the pinned recording way
+goes on frame by frame and its note says so. The progressive video cannot be made there, and outside Chromium the test
+accepts that only as the app's own message with its reason in the console, and the render screen closed. The recording
+probe (`recordingProbe`, `characterisation/c10-11-helpers.ts`) keeps every recorder, AudioContext and canvas capture,
+so a failed export says where it stood: the progress, each recorder's state and events, each sound clock. It judges the file as the browser made it (WebM, or MP4 where
 a browser records that): a video and a sound track, the length worked out from the fixture (within a frame when encoded
 frame by frame, within 0.2 s when recorded as it plays; the progressive video's title cards and stages included), and
 first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium

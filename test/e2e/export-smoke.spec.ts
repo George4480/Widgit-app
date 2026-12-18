@@ -5,8 +5,10 @@
 // Each way the app can make a video is taken on purpose. The app chooses between encoding frame by frame and recording
 // the canvas as it plays by timing the machine (chooseFastCodec, index.tsx), so a run left to choose takes whichever
 // way the machine's speed that day decides: CI's runners took the frame-by-frame way until 18 December 2026, then the
-// recording way, which failed in both browsers (KD63). So the Full video is made both ways, each pinned, and the
-// progressive video, which always records as it plays.
+// recording way, which failed in both browsers (Firefox refused the format asked for, KD63, then its sound never
+// started, KD65; WebKit has no MediaRecorder). So the Full video is made both ways, each pinned, and the progressive
+// video, which always records as it plays. Where a browser cannot record as it plays, the pinned recording way goes on
+// frame by frame (KD66) and its note says so; the progressive video cannot be made there, and the app must say why.
 //
 // The file is judged as that browser made it, whichever container it chose (WebM, or MP4 where a browser records
 // that): it has a video and a sound track, it lasts as long as it should (within a frame when encoded frame by frame,
@@ -84,6 +86,17 @@ function factsOf(buf: Buffer): Facts {
     };
 }
 
+/**
+ * Where a browser cannot record as it plays, the progressive video, which has no frame-by-frame way, cannot be made,
+ * and the app must say so: each message, with what the page's console says when it is the reason. Firefox on CI keeps
+ * its sound suspended and Playwright's WebKit on Linux has no MediaRecorder (18 December 2026). Chromium records, so
+ * there the progressive video must be made.
+ */
+const CANNOT_RECORD_HERE: Record<string, RegExp> = {
+    'The sound would not start, so the video could not be recorded as it plays.': /\[render\] the sound would not start/,
+    'Recording not supported or codec missing.': /\[render\] no recorder would start/,
+};
+
 /** The ways the app makes a video, each taken on purpose. */
 const EXPORTS = [
     { what: 'the Full video, encoded frame by frame', button: '#download-full-mix', path: 'fast', progressive: false },
@@ -111,9 +124,10 @@ test.describe('export smoke test (S.1)', () => {
             // otherwise dismiss without a word) and the console. Kept, so a failed export in this browser says why.
             const said: string[] = [];
             // An alert ends the wait: a failed export says so at once, rather than after the download's time runs out.
+            let alertText: string | undefined;
             let alerted: (message: string) => void = () => {};
             const alert = new Promise<never>((_, reject) => { alerted = (m) => reject(new Error(`The page alerted: ${m}`)); });
-            page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); alerted(d.message()); void d.dismiss(); });
+            page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); alertText ??= d.message(); alerted(d.message()); void d.dismiss(); });
             page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') said.push(`console.${m.type()}: ${m.text()}`); });
             let file: Awaited<ReturnType<typeof exportFile>>;
             try {
@@ -121,6 +135,12 @@ test.describe('export smoke test (S.1)', () => {
                 exported.catch(() => {}); // when the alert wins, the download's wait ends with the page
                 file = await Promise.race([exported, alert]);
             } catch (e) {
+                const why = alertText ? CANNOT_RECORD_HERE[alertText] : undefined;
+                if (ex.progressive && testInfo.project.name !== 'chromium' && why?.test(said.join('\n'))) {
+                    await expect(page.locator('#rendering-overlay'), 'the render screen closes').toBeHidden();
+                    testInfo.annotations.push({ type: 'cannot be made here', description: `${testInfo.project.name}: "${alertText}" (${said.filter((l) => l.includes('[render]')).join('; ')})` });
+                    return;
+                }
                 const stood = await recordingStatus(page);
                 throw new Error(`${(e as Error).message}\nWhat the page said while exporting ${ex.what} in ${testInfo.project.name}:\n  ${said.join('\n  ') || '(nothing)'}`
                     + `\nWhere the export stood: ${JSON.stringify(stood)}`);

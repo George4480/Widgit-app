@@ -3,8 +3,10 @@
 // Chromium's recorder made to refuse the same way (known-defects/result-exports.spec.ts), and the smoke test runs it
 // in Firefox and WebKit themselves.
 
-import { describe, expect, it } from 'vitest';
-import { OWN_FORMAT, RecorderUnavailable, recorderFormats, startRecorder, type RecorderApi } from '../../src/runtime/recorder';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    NO_RECORDER, NO_SOUND, OWN_FORMAT, RecorderUnavailable, recorderFormats, soundRuns, startRecorder, type RecorderApi, type SoundClock,
+} from '../../src/runtime/recorder';
 
 const stream = {} as MediaStream;
 
@@ -138,5 +140,54 @@ describe('startRecorder', () => {
     it('without sound, asks for the video codec alone', () => {
         const b = browser({ offered: () => true });
         expect(startRecorder(stream, { withSound: false, bitrateFor, api: b.api }).format).toBe('video/webm;codecs=vp9');
+    });
+});
+
+describe('RecorderUnavailable', () => {
+    it('says no recorder will start, unless told what else went wrong', () => {
+        expect(new RecorderUnavailable(['x']).message).toBe(NO_RECORDER);
+        expect(new RecorderUnavailable(['y'], NO_SOUND).message).toBe(NO_SOUND);
+    });
+});
+
+// The sound's clock times a recording: a context that stays suspended leaves it waiting for good (KD65).
+describe('soundRuns', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('a clock already running: yes, without asking it to run', async () => {
+        let asked = 0;
+        const ctx: SoundClock = { state: 'running', resume: async () => { asked++; } };
+        expect(await soundRuns(ctx)).toBe(true);
+        expect(asked).toBe(0);
+    });
+
+    it('a suspended clock that runs when asked: yes', async () => {
+        const ctx = { state: 'suspended', async resume() { ctx.state = 'running'; } };
+        expect(await soundRuns(ctx)).toBe(true);
+    });
+
+    it('Firefox on CI: a clock that never starts and a resume() that never settles: no, once the wait is over', async () => {
+        vi.useFakeTimers();
+        const ctx: SoundClock = { state: 'suspended', resume: () => new Promise<void>(() => {}) };
+        let answer: boolean | undefined;
+        void soundRuns(ctx, 2000).then((a) => { answer = a; });
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(answer, 'still waiting just before the time').toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(answer).toBe(false);
+    });
+
+    it('a resume() the browser refuses: no, at once', async () => {
+        vi.useFakeTimers();
+        const ctx: SoundClock = { state: 'suspended', resume: () => Promise.reject(new DOMException('not allowed', 'NotAllowedError')) };
+        let answer: boolean | undefined;
+        void soundRuns(ctx, 2000).then((a) => { answer = a; });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(answer).toBe(false);
+    });
+
+    it('a resume() that settles with the clock still stopped: no', async () => {
+        const ctx: SoundClock = { state: 'suspended', resume: async () => {} };
+        expect(await soundRuns(ctx, 2000)).toBe(false);
     });
 });

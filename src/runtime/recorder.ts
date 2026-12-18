@@ -16,7 +16,13 @@
 // Each format is tried until one starts. The constructor and start() can each refuse, and either refusal moves on
 // to the next format. A recorder that did not start is dropped.
 //
-// It reaches for no global: the browser's MediaRecorder is handed in, so the unit tests can stand in for any browser.
+// The sound must run too. A recording is timed by its AudioContext's clock, so a context that stays suspended leaves
+// it waiting for good. Firefox on CI kept the export's context suspended, its clock at 0 (18 December 2026), and a
+// browser that lets sound start only on a click can do the same. soundRuns asks the context to run and says whether it
+// does, so the caller can stop rather than wait (KD65).
+//
+// It reaches for no global but the timer: the browser's MediaRecorder and AudioContext are handed in, so the unit
+// tests can stand in for any browser.
 
 /** What this module needs of a MediaRecorder. */
 export interface RecorderLike {
@@ -38,14 +44,43 @@ export function recorderFormats(withSound: boolean): string[] {
     return [...codecs.map((c) => `video/webm;codecs=${c}`), 'video/webm', 'video/mp4', OWN_FORMAT];
 }
 
-/** No format would start. `refused` says, format by format, what the browser said. */
+/** What the person is told when no recorder will start. */
+export const NO_RECORDER = 'Recording not supported or codec missing.';
+/** What the person is told when the sound will not start. */
+export const NO_SOUND = 'The sound would not start, so the video could not be recorded as it plays.';
+
+/**
+ * This browser cannot record the video as it plays: no format would start, or the sound would not. `refused` says
+ * what the browser said, format by format, or why the sound did not start. The message is the person's.
+ */
 export class RecorderUnavailable extends Error {
     readonly refused: string[];
-    constructor(refused: string[]) {
-        super('Recording not supported or codec missing.');
+    constructor(refused: string[], message: string = NO_RECORDER) {
+        super(message);
         this.name = 'RecorderUnavailable';
         this.refused = refused;
     }
+}
+
+/** What soundRuns needs of an AudioContext. */
+export interface SoundClock {
+    readonly state: string;
+    resume(): Promise<void>;
+}
+
+/**
+ * Whether the context's clock runs, asking it to run when it does not. Waits up to `waitMs` for it to start. A
+ * resume() that never settles, or that is refused, counts as not running.
+ */
+export async function soundRuns(ctx: SoundClock, waitMs = 2000): Promise<boolean> {
+    if (ctx.state === 'running') return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+        ctx.resume().catch(() => {}),
+        new Promise<void>((resolve) => { timer = setTimeout(resolve, waitMs); }),
+    ]);
+    clearTimeout(timer);
+    return ctx.state === 'running';
 }
 
 const nameOf = (format: string) => format || 'its own format';

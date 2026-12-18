@@ -8,7 +8,7 @@ import {
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, type PdfReader } from "./src/runtime/pdf";
-import { RecorderUnavailable, startRecorder } from "./src/runtime/recorder";
+import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
 import {
@@ -8228,9 +8228,12 @@ async function runRenderBatch(
  *
  * Real-time by construction: MediaRecorder samples a canvas stream as it is
  * painted, and the loop's clock is the audio hardware clock, so this can only
- * ever run at 1x. It stays as the fallback for browsers without WebCodecs.
+ * ever run at 1x. It is the way for browsers without WebCodecs, and for
+ * machines where encoding frame by frame is slower than real time. Throws
+ * RecorderUnavailable when this browser cannot record as it plays: no recorder
+ * will start, or the sound will not.
  */
-function renderJobRealtime(opts: {
+async function renderJobRealtime(opts: {
     mode: 'full' | 'backing';
     stage: number | null;          // scaffold stage to draw; null = whatever is previewed
     dur: number;
@@ -8238,8 +8241,15 @@ function renderJobRealtime(opts: {
     signal: AbortSignal;
     onProgress: (frac: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
+    // The recording is timed by this context's clock: one that never starts
+    // would leave it waiting for good (KD65). Firefox on CI kept it suspended.
+    const audioCtx = new AudioContext();
+    if (!(await soundRuns(audioCtx))) {
+        const stayed = audioCtx.state;
+        audioCtx.close();
+        throw new RecorderUnavailable([`the sound would not start: its AudioContext stayed ${stayed}`], NO_SOUND);
+    }
     return new Promise((resolve, reject) => {
-        const audioCtx = new AudioContext();
         const dest = audioCtx.createMediaStreamDestination();
 
         beginHiResRender();
@@ -8356,8 +8366,25 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
     // so the measurement draws exactly the frames the render will draw.
     beginHiResRender();
     scaffoldRenderLevelOverride = opts.stage;
-    const codec = await chooseFastCodec(size, bitrate, opts.dur);
-    if (!codec) { scaffoldRenderLevelOverride = restoreLevel; return renderJobRealtime(opts); }
+    let codec = await chooseFastCodec(size, bitrate, opts.dur);
+    if (!codec) {
+        scaffoldRenderLevelOverride = restoreLevel;
+        try {
+            return await renderJobRealtime(opts);
+        } catch (e) {
+            // This browser cannot record as it plays: no recorder, no format it
+            // will start, or no sound (KD66). It may still encode frame by frame:
+            // slower than real time here, which is why that was not chosen, but a
+            // video. Later exports at this size go straight there.
+            if (!(e instanceof RecorderUnavailable)) throw e;
+            codec = await pickVideoCodec(size, bitrate);
+            if (!codec) throw e;
+            console.warn(`[render] cannot record as it plays (${e.refused.join('; ')}); encoding frame by frame instead`);
+            _fastPathChoice = { key: `${size.w}x${size.h}`, codec };
+            beginHiResRender();
+            scaffoldRenderLevelOverride = opts.stage;
+        }
+    }
 
     try {
         const blob = await renderFast({
@@ -8617,6 +8644,14 @@ async function renderProgressiveVideo() {
     const size = beginHiResRender();
     if (dom.rendering.title) {
         dom.rendering.title.textContent = `Rendering the progressive practice video at ${size.w}x${size.h}…`;
+    }
+    // The video is timed by this context's clock: one that never starts would
+    // leave it waiting for good (KD65). It has no other way to be made, so say so.
+    if (!(await soundRuns(audioCtx))) {
+        console.warn('[render] the sound would not start: its AudioContext stayed', audioCtx.state);
+        finish();
+        alert(NO_SOUND);
+        return;
     }
     const canvasStream = dom.result.canvas.captureStream(30);
     const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
