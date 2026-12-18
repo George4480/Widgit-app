@@ -382,10 +382,11 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         expect(await tiles(page)).toEqual(pg.tiles);
         expect(await selected(page)).toEqual([16]);
         expect(meanDifference(await defineTileColours(page, 16), shown), 'tile 16 shows another picture').toBeGreaterThan(40);
-        // Unselected, tile 16 looks like tile 2, which also shows custom-1.
+        // Unselected, tile 16 looks like tile 2, which also shows custom-1. Tile 2 is portrait and custom-1 square, so
+        // since slice B2 (KD52) the picture is fitted in the middle of tile 2, not stretched to it: compare where it is.
         await clickCanvas(page, EMPTY);
         expect(await selected(page)).toEqual([]);
-        expect(meanDifference(await defineTileColours(page, 16), await defineTileColours(page, 2))).toBeLessThan(3);
+        expect(meanDifference(await defineTileColours(page, 16, 1), await defineTileColours(page, 2, 1))).toBeLessThan(3);
         // Known defect: see known-defects/project-undo-settings.spec.ts, "one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back".
     });
 

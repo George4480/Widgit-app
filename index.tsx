@@ -1629,7 +1629,7 @@ function boardPageCanvas(page: ProjectPage): HTMLCanvasElement | null {
     ctx.drawImage(page.image, 0, 0);
     page.symbols.forEach((sym: any) => {
         if (sym.customImage) {
-            ctx.drawImage(sym.customImage, sym.x, sym.y, sym.width, sym.height);
+            drawPictureFitted(ctx, sym.customImage, sym.x, sym.y, sym.width, sym.height, true);
         } else {
             // Draw placeholder outline if empty
             ctx.strokeStyle = '#ccc';
@@ -1677,7 +1677,7 @@ async function downloadBoardImages() {
 
             if (ctx) {
                 if (sym.customImage) {
-                    ctx.drawImage(sym.customImage, 0, 0, sym.width, sym.height);
+                    drawPictureFitted(ctx, sym.customImage, 0, 0, sym.width, sym.height);
                 } else {
                     // If it's a cropped symbol from the background
                     ctx.drawImage(page.image, sym.x, sym.y, sym.width, sym.height, 0, 0, sym.width, sym.height);
@@ -3040,6 +3040,27 @@ async function handleSymbolUpload(fileList: FileList | null) {
 function pictureShape(img: HTMLImageElement): number {
     return img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
 }
+
+/**
+ * Draw a tile's own picture in a box with the picture's own shape, as large as fits and centred: never stretched
+ * (KD52). Every place a tile's own picture is drawn goes through here: the Define and Order views, the Order strip's
+ * thumbnails, the steps' pictures (every presentation mode but Follow the sheet), Follow the sheet, the board PDF and
+ * the board's images. Where the picture is drawn over the board (`overBoard`), the tile is first made a white card,
+ * so what the board had there does not show around a picture of another shape, as a stretched picture used to cover it.
+ */
+function drawPictureFitted(
+    ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, width: number, height: number,
+    overBoard = false,
+) {
+    if (overBoard) {
+        const fill = ctx.fillStyle;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = fill;
+    }
+    const r = fitInside({ x, y, width, height }, pictureShape(img));
+    ctx.drawImage(img, r.x, r.y, r.width, r.height);
+}
 const keepsShape = (s: SymbolTile) => !!s.customImage && s.keepShape !== false;
 const boxOf = (s: SymbolTile): Box => ({ x: s.x, y: s.y, width: s.width, height: s.height });
 /** Where the selected tiles were, and where the pointer was, when a resize began (for the tiles that keep their shape). */
@@ -3500,7 +3521,7 @@ function drawCanvas() {
     page.symbols.forEach((s: any, idx: number) => {
         // Render custom image if present
         if (s.customImage) {
-            ctx.drawImage(s.customImage, s.x, s.y, s.width, s.height);
+            drawPictureFitted(ctx, s.customImage, s.x, s.y, s.width, s.height, true);
         }
 
         if (appState.interaction.selectedIndices.has(idx)) {
@@ -3903,7 +3924,7 @@ function drawOrderCanvas() {
 
     page.symbols.forEach((sym, idx) => {
         const x = sym.x * scale, y = sym.y * scale, w = sym.width * scale, h = sym.height * scale;
-        if (sym.customImage) ctx.drawImage(sym.customImage, x, y, w, h);
+        if (sym.customImage) drawPictureFitted(ctx, sym.customImage, x, y, w, h, true);
 
         const positions = globalPositionsFor(pageIdx, idx);
 
@@ -4007,7 +4028,7 @@ function stepThumb(pageIdx: number, symIdx: number): string {
     off.width = 80; off.height = 80;
     const c = off.getContext('2d');
     if (c) {
-        if (sym.customImage) c.drawImage(sym.customImage, 0, 0, 80, 80);
+        if (sym.customImage) drawPictureFitted(c, sym.customImage, 0, 0, 80, 80);
         else c.drawImage(page.image, sym.x, sym.y, sym.width, sym.height, 0, 0, 80, 80);
     }
     const url = off.toDataURL();
@@ -4598,7 +4619,7 @@ async function makeTileRaster(from: CanvasImageSource, box: Box | null, width: n
     const ctx = canvas.getContext('2d');
     if (ctx) {
         if (box) ctx.drawImage(from, box.x, box.y, box.width, box.height, 0, 0, width, height);
-        else ctx.drawImage(from, 0, 0, width, height);
+        else drawPictureFitted(ctx, from as HTMLImageElement, 0, 0, width, height);
     }
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
         (b) => b ? resolve(b) : reject(new Error('A tile picture could not be drawn.')), 'image/png'));
@@ -7698,7 +7719,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         const ty = (s.y - box.y) * scale - scroll;
         const tw = s.width * scale, th = s.height * scale;
         if (ty + th < 0 || ty > h) return;
-        ctx.drawImage(s.customImage, tx, ty, tw, th);
+        drawPictureFitted(ctx, s.customImage, tx, ty, tw, th, true);
     });
 
     // Staged scaffold removal in sheet mode. A physical tile appears once on the

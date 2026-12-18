@@ -4,6 +4,24 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A tile's own picture keeps its shape (KD52) [visual]
+
+**Intentional change (slice B2, as the owner decided on 18 December: "stop the remaining stretching").** A picture
+given to a tile was stretched to fill the tile's box wherever it was drawn, so a square picture on a tall tile came out
+tall, and a wide one on a tall tile came out squashed. It is now drawn as large as fits, with its own shape, centred, at
+all seven places a tile's own picture is drawn: the Define and Order views, the Order strip's thumbnails, the video in
+every mode (Follow the sheet included), the board PDF and the board's images. "Keep picture shape" is unchanged: it
+still reshapes the tile's box to its picture when the box is resized.
+- Where the picture is drawn over the board (Define, Order, Follow the sheet, the board PDF), the tile is first made a
+  white card, so the board's own art for that tile does not show around a picture of another shape.
+
+Tests: `pictures-fit.spec.ts` (new, criterion B2.1: a wide picture on a portrait tile keeps its width:height within 1%
+in the Define and Order views, the strip, all six modes, the board's images and the board PDF; undoing the fit at any
+one of the seven places fails it); the KD52 test in `known-defects/result-exports.spec.ts` is a normal test now;
+`characterisation/c05-define.spec.ts` compares two tiles showing the same picture where the picture is drawn, as the
+picture no longer fills a tile of another shape. Golden frames updated: `multipage-repeats` only (its tile 3 holds a
+square picture on a portrait tile), 51 frames.
+
 ## Unreleased — Security: pdf.js 6.5.438 (boards look the same)
 
 **A dependency upgrade, as #75 proposed.** pdf.js, which reads board PDFs, had two published flaws that let a crafted
