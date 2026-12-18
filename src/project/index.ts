@@ -13,6 +13,7 @@ export * from './notes';
 export * from './state';
 export * from './resources';
 export * from './load';
+export * from './package';
 export { parseSave, compareVersions, type ParseResult } from './parse';
 export { serialize, type SerializeOptions } from './serialize';
 export { migrate, upgrade, type MigrateResult } from './migrate';
