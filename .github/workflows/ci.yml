@@ -122,10 +122,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps firefox webkit
+      # Chromium's headless shell too: export-smoke.spec.ts decodes each browser's exported file in it.
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npx playwright test --project firefox --project webkit --trace off
         env:
           SEESONG_BROWSERS: firefox,webkit
+      # The result, passed or not, with each browser's exported video (export-smoke.spec.ts attaches it): the
+      # cross-browser export check reports here and never blocks (delivery plan S.1).
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-firefox-webkit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
 
   compat:
     # Do older builds open what this build saves? It builds each of them, so it

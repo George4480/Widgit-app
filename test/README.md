@@ -737,6 +737,16 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 `test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and the stave cards taking none (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the link in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
+`test/e2e/export-smoke.spec.ts` (`@smoke`, slice S.1) exports the `micro` project in whichever browser runs it: Chromium
+with everything else, Firefox and WebKit in the non-blocking job, which uploads its report with each browser's file.
+It judges the file as the browser made it (WebM, or MP4 where a browser records that): a video and a sound track, the
+song's length worked out from the fixture (within a frame when encoded frame by frame, within 0.2 s when recorded as it
+plays), and first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium
+decodes them, whichever browser made the file: Playwright's WebKit drew a flat picture from its own file (18 December),
+and a browser that cannot play its own file back must not pass for a failed export. The job installs Chromium's
+headless shell for this. What is and is not verified, Safari included (unverified: no device), is
+`docs/verification/export-devices.md`.
+
 `test/e2e/reduce-animation.spec.ts` (`@reduce-animation`) tests Reduce animation, one setting for this device shared by
 Resources and See Song, with a choice of its own in each video (src/ui/reduce-animation.ts; plan criterion 1a.8):
 - **stillness**, every frame a thirtieth of a second apart, drawn through the hook `frameFingerprints`, which returns a
