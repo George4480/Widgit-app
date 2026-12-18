@@ -212,12 +212,11 @@ test.fail('with a round on, a presentation mode that cannot show it says so wher
     await expect(status, 'the warning').toBeVisible({ timeout: 2_000 });
 });
 
-test.fail('a picture replaced in the Define view reaches the conveyor video', {
-    tag: ['@known-defect', '@KD14', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'After a tile\'s picture is replaced in the Define view, the conveyor (and every mode but Follow the sheet) still draws the old picture: finishOrderingSymbols (index.tsx 4113) keeps the flat tiles when they still match the order, so their pictures (buildFlatSymbolFor, index.tsx 4020) are never rebuilt. Follow the sheet draws the page\'s own custom pictures (index.tsx 6674) and shows the new one. Plan: known defect.',
-    },
+// KD14, fixed in slice B1: Finish keeps the song's list when it still matches the order (so its times survive), and the
+// list's entries kept the pictures they were made with, so every mode but Follow the sheet drew the old picture. Each
+// entry takes its tile's picture as it is now (refreshFlatPictures), and its picture is made from that.
+test('a picture replaced in the Define view reaches the conveyor video', {
+    tag: ['@KD14', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await page.locator('#back-to-order-from-sync').click();
@@ -235,12 +234,10 @@ test.fail('a picture replaced in the Define view reaches the conveyor video', {
     expect(await pink(1.75), 'pink pixels in the conveyor on tile 1').toBeGreaterThan(1000);
 });
 
-test.fail('after a picture is replaced, its masked card takes the new picture\'s colour', {
-    tag: ['@known-defect', '@KD14', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'tileMaskColor (src/scaffold.ts 63) returns the colour cached under tileSourceKey (index.tsx 4059: page and box), which only a project load clears (index.tsx 7967), so after a picture is replaced its mask keeps the old picture\'s colour. Today the flat tile also keeps the old picture (\'a picture replaced in the Define view reaches the conveyor video\'), so this test passes only once both are fixed. Found in Release 0.',
-    },
+// KD14, fixed in slice B1: a masked card's colour was cached by the tile's page and box (tileSourceKey), so a replaced
+// picture kept the old picture's colour. It is cached by the picture's image key now.
+test('after a picture is replaced, its masked card takes the new picture\'s colour', {
+    tag: ['@KD14', '@C10'],
 }, async ({ page }) => {
     const BLUE = [40, 90, 200];
     await timedProject(page);

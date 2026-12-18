@@ -77,6 +77,7 @@ What is wanted, in order:
   - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
   - Solfege tied to no pitch (#73): the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
   - S, the automated part: an export smoke test in Firefox and WebKit (non-blocking, its report uploaded with each browser's file), and `docs/verification/export-devices.md`, which records what is verified and that Safari is not (no device). Both export correctly: frame by frame, WebM, the song's length, with sound and moving pictures (judged by Chromium, as Playwright's WebKit cannot play its own file back). Whether Apple's own players open WebM is a risk only a device can settle.
+  - B1, the derivative cache (no question for the owner: none of it had been built, and nothing of it differed from what was): each step's picture is a derivative in a bounded cache (`src/images`), under an image key, made once and shared by the steps that show it; the Sync and Result views and the exports hold what they show; undo holds no picture data. Nothing visible changes (golden frames byte-identical). Fixed with it: KD07 (the video picker kept its frames), KD14 (a replaced picture did not reach the video, the Order thumbnail or the mask colour), and KD62, found in this slice (a phone photo on a tile made every undo snapshot about 38 MB). B1.1 to B1.6 are tested; B1.5 measured on `long` by the benchmark: 50 snapshots in 0.88 MB, against 26.8 MB on `main`; the JS heap after them 6.1 MB against 57.9 MB.
   - Reduce animation (1a commits 6 and 6f, as the owner's decisions changed them): one setting for the device, shared by Resources and See Song, and a choice of its own in each video (`styleConfig.reduceAnimation`: device, on or off; the plan's `calmMotion: auto | on | off` under the owner's name). Every See Song mode is calmed (criterion 1a.8, tested frame by frame), the Motion button is fixed (KD44 to KD46), and an export decides it once.
 - **The owner's decisions (17 and 18 December), from checking every remaining item of this plan against what is built.** The owner's rule: if this plan has something already done, or different from what was built, ask first.
   - **Keep** the two tiers: start menu → area (Rhythm, Notation, Pitch, See Song) → Resources / Create. Anything new goes inside them.
@@ -117,7 +118,7 @@ What is wanted, in order:
 - **Now, in this order, each its own PR from `main`:**
   1. Buttons (after the owner's sign-off).
   2. The Notation editor (its first step, jsPDF 4.2.1, is #75).
-  3. B1, then B2 (revised as above; with pdf.js 4.2 or later, as #75 proposes), then B3.
+  3. B2 (revised as above; with pdf.js 4.2 or later, as #75 proposes), then B3. In B3: with no order drawn, replacing a picture after recording still makes Finish ask to discard the times (it compares the pictures); since B1 the pictures follow their tiles, so it need not.
   4. A+ (waits for the owner's reopening check).
   5. Boards keep their tune.
   6. The Pitch sets.
@@ -125,7 +126,7 @@ What is wanted, in order:
 - **Open defects no slice covered:**
   - KD02 (the audio-card swap) and KD24 and KD25 (the latency slider) go with Release 1b.
   - KD23, KD26 and KD27 go with Release 2.
-  - KD01, KD07, KD28 and KD29 to KD31 go with the B slices that touch their code.
+  - KD01, KD28 and KD29 to KD31 go with the B slices that touch their code (KD07 was fixed in B1).
 
 ## The map
 

@@ -8,6 +8,8 @@
 //                               pure too: the sounds, the musical definitions and the
 //                               compiler that makes a Rhythm set from them.
 //   src/geometry/               pure too: box arithmetic the Define view uses.
+//   src/images/                 pure too: the bounded cache of derivatives, their keys, and the
+//                               pictures undo keeps (what a picture is, is the caller's).
 //   src/runtime/                reaches the page only through what it is given
 //                               (a canvas, an opener), never document or window.
 //
@@ -18,7 +20,7 @@
 import path from 'node:path';
 import { codeOnly } from './pdf-eval-check.mjs';
 
-const PURE = ['src/project/', 'src/assets/', 'src/audio/', 'src/geometry/', 'src/music/', 'src/teach/'];
+const PURE = ['src/project/', 'src/assets/', 'src/audio/', 'src/geometry/', 'src/images/', 'src/music/', 'src/teach/'];
 const RUNTIME = ['src/runtime/'];
 
 /** What a pure layer may not name: the page, its elements, dialogs, storage, decoding and playback. */
