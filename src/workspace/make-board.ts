@@ -253,9 +253,26 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     }
     if (!controls || !go) return;
     if (beatsField) beatsField.hidden = set.timing !== 'held';
-    // The other cards of the area are another screen, not a group on this one: a link, and a board never mixes the two.
-    const other = byId<HTMLAnchorElement>('make-other');
-    if (other && set.other) { other.href = `/resource-creator-${set.other.id}/`; other.textContent = `Switch to ${set.other.name}`; other.hidden = false; }
+    // The other cards of the area are another screen, not a group on this one: a board never mixes the two. The switch
+    // names both kinds, in the same order on both screens; the one on show is marked, the other is a link to its screen.
+    const kinds = byId<HTMLElement>('make-kinds');
+    const other = set.other ? resourceSetFor(set.other.id) : undefined;
+    if (kinds && other) {
+        const pair = [set, other].sort((a, b) => RESOURCE_SETS.indexOf(a) - RESOURCE_SETS.indexOf(b));
+        kinds.replaceChildren(...pair.map((s) => {
+            if (s === set) {
+                const here = document.createElement('span');
+                here.setAttribute('aria-current', 'page');
+                here.textContent = s.kind;
+                return here;
+            }
+            const there = document.createElement('a');
+            there.href = `/resource-creator-${s.id}/`;
+            there.textContent = s.kind;
+            return there;
+        }));
+        kinds.hidden = false;
+    }
     controls.hidden = false;
 
     wireAudio(door, set);

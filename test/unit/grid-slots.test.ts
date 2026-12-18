@@ -96,6 +96,8 @@ describe('resource sets', () => {
             expect(other!.timing, `${set.id} and ${other!.id} time cards the same way`).toBe(set.timing);
             expect(other!.other?.id, `${other!.id} points back`).toBe(set.id);
         }
+        // The switch between an area's two kinds names each in a word or two, and every name is its own.
+        expect(RESOURCE_SETS.map((s) => s.kind)).toEqual(['Fruit characters', 'Syllables', 'Bells', 'Hand signs', 'Stave cards', 'Pitch cards']);
     });
     it('a set with a wordless picture for each card has a file for each of them', () => {
         expect(HAND_RESOURCES.bare).toBe(true);

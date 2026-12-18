@@ -1753,9 +1753,18 @@
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
-        .make-other { color: var(--text-muted); font-weight: 700; text-decoration: underline; margin-left: auto; align-self: center; }
-        .make-other[hidden] { display: none; }
-        .make-other + #btn-make-video { margin-left: 0; }
+        /* Which cards: the area's two kinds, both named, the one on show marked, the other a link to its screen. */
+        .make-kinds { display: inline-flex; flex: none; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+        .make-kinds[hidden] { display: none; }
+        .make-kinds > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 700; color: var(--text); text-decoration: none; }
+        .make-kinds [aria-current] { background: var(--btn-primary); color: var(--on-primary); }
+        .make-kinds a:hover { background: var(--surface-3); }
+        .make-kinds a:focus-visible { outline-offset: -5px !important; }
+        /* On a phone the switch spans the row, as Make my video below it does, each name on one line. */
+        @media (max-width: 600px) {
+            .make-kinds { width: 100%; }
+            .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+        }
         #btn-make-video { margin-left: auto; min-height: 44px; }
 
         /* ---- Define stage: always-visible grid sensitivity bar ---- */
@@ -3067,12 +3076,13 @@
                 <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" hidden></div>
                 <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
                 <div id="make-controls" class="make-controls" hidden>
+                    <!-- Which cards: this area's two kinds, each its own screen; a board never mixes the two. -->
+                    <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
                     <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
                     <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
                     <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time. -->
                     <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
-                    <a id="make-other" class="make-other" href="#" hidden></a>
                     <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
                 </div>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>

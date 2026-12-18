@@ -59,8 +59,9 @@ test.describe('make your own Notation board @notation-make', () => {
         await expect(page.locator('#make-word-field')).toBeVisible();
         await expect(page.locator('#make-word-field')).toHaveText('Show the pitch');
         await expect(page.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the notes: do is not C').toHaveCount(0);
-        await expect(page.locator('#make-other')).toHaveText('Switch to the pitch cards');
-        await expect(page.locator('#make-other')).toHaveAttribute('href', '/resource-creator-pitches/');
+        const kinds = page.getByRole('navigation', { name: 'Cards' });
+        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Stave cards');
+        await expect(kinds.getByRole('link', { name: 'Pitch cards' })).toHaveAttribute('href', '/resource-creator-pitches/');
     });
 
     test('quick changes of "Show the pitch" are made in turn: the board ends as the box is, one undo step each', async ({ page }) => {

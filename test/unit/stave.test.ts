@@ -93,8 +93,9 @@ describe('the stave cards', () => {
         expect(PITCH_CARD_RESOURCES.title).toBe('Pitch cards');
         expect(PITCH_CARD_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `pitch-${n}`));
         expect(PITCH_CARD_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => PITCH_NAME[n]));
-        expect(NOTATION_RESOURCES.other).toEqual({ id: 'pitches', name: 'the pitch cards' });
-        expect(PITCH_CARD_RESOURCES.other).toEqual({ id: 'notation', name: 'the stave cards' });
+        expect(NOTATION_RESOURCES.other).toEqual({ id: 'pitches' });
+        expect(PITCH_CARD_RESOURCES.other).toEqual({ id: 'notation' });
+        expect([NOTATION_RESOURCES.kind, PITCH_CARD_RESOURCES.kind]).toEqual(['Stave cards', 'Pitch cards']);
         for (const { id } of PITCH_CARD_RESOURCES.cards) {
             expect(CARD_PITCHES[id], `${id} sounds at its pitch`).toBe(MIDI[id.replace(/^pitch-/, '') as keyof typeof MIDI]);
             expect(Object.hasOwn(CARD_NOTES, id), `${id} is no scale point`).toBe(false);

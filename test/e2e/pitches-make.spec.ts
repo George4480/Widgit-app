@@ -54,10 +54,12 @@ test.describe('make your own pitch-card board @notation-make', () => {
         await expect(tray(page).getByRole('button', { name: /^Place High C\b/ })).toBeVisible();
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-word-field'), 'a pitch card is its pitch: nothing to hide').toBeHidden();
-        await expect(page.locator('#make-other')).toHaveText('Switch to the stave cards');
-        await page.locator('#make-other').click();
+        const kinds = page.getByRole('navigation', { name: 'Cards' });
+        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Pitch cards');
+        await kinds.getByRole('link', { name: 'Stave cards' }).click();
         await page.waitForURL('**/resource-creator-notation/');
-        await expect(page.locator('#make-other')).toHaveText('Switch to the pitch cards');
+        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Stave cards');
+        await expect(kinds.getByRole('link', { name: 'Pitch cards' })).toBeVisible();
     });
 
     test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {
