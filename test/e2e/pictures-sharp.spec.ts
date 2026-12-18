@@ -180,15 +180,16 @@ test.describe('sharper drawing (slice B2) @pictures-sharp', () => {
         expect({ held: after.held, entries: after.entries, pins: after.pins, downsized: after.downsized }, 'nothing held once the video is made')
             .toEqual({ held: [], entries: 0, pins: 0, downsized: 0 });
         expect(after.builds, 'pictures were made for it').toBeGreaterThan(0);
-        expect(after.pdfsOpen, 'the board\'s PDF stays open while the project is').toBe(1);
+        expect(after.pdfsOpen, 'the board\'s PDF is closed once the video is made').toBe(0);
         // The preview is drawn as it always was: from the tiles' own pictures.
         const preview = await drawsOf(page, 360, () => hook(page, 'frameAtSize', steps[1].start + 0.5, 360));
         expect(preview.length).toBeGreaterThan(0);
         expect(preview.filter((d) => d.from === 'pdf'), 'the preview draws no picture made for a video').toEqual([]);
-        // A new project closes the PDFs the last one's pictures were drawn from: every way of starting one lets go of
-        // the last one's tile pictures (forgetTilePictures), which this hook calls, in the same page.
-        await hook(page, 'forgetTileCache');
-        expect((await hook(page, 'getSharpPictures')).pdfsOpen, 'board PDFs open after a new project').toBe(0);
+        // A frame drawn by a hook at 1080p opens the PDF to draw its tiles and leaves nothing behind either.
+        await hook(page, 'frameAtSize', steps[1].start + 0.5, 1080);
+        const afterFrame = await hook(page, 'getSharpPictures');
+        expect({ held: afterFrame.held, entries: afterFrame.entries, pdfsOpen: afterFrame.pdfsOpen }).toEqual({ held: [], entries: 0, pdfsOpen: 0 });
+        expect(afterFrame.builds, 'the frame made its pictures').toBeGreaterThan(after.builds);
     });
 
     test('a tile\'s own picture no larger than its tile has nothing sharper to give: it is drawn from its own picture, not enlarged into another', async ({ page }) => {

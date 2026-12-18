@@ -371,6 +371,8 @@ if (import.meta.env.MODE === 'test') {
                 return () => {
                     releaseSharpPictures(held);
                     heldSharpKeys = heldSharpKeys.filter((h) => !held.includes(h));
+                    // As an export lets go of its pictures and PDFs when it ends, so a frame drawn here leaves nothing behind.
+                    if (!heldSharpKeys.length) forgetSharpPictures();
                 };
             },
             stats: () => ({ ...sharpPictures.stats(), held: heldSharpKeys.map((h) => h.key), downsized: sharpDownsized, pdfsOpen: sourcePdfs.size }),
@@ -4757,10 +4759,14 @@ function forgetTilePictures(): void {
 
 /** A picture made at the size it is drawn: a canvas, and what it was made from. */
 interface SharpPicture { image: HTMLCanvasElement; width: number; height: number; from: 'pdf' | 'picture'; close(): void }
-/** What the pictures an export holds may hold together, in decoded bytes. */
-const SHARP_PICTURE_BUDGET = 256 * 1024 * 1024;
+/**
+ * What the pictures an export holds may hold together, in decoded bytes: the same as the steps' own pictures may
+ * (TILE_PICTURE_BUDGET). `long` (40 pictures) fits in every mode at 1080p, the largest Spotlight's 106 MB. The plan
+ * said 256 MB; the benchmark showed the renderer's memory climbing by about that much.
+ */
+const SHARP_PICTURE_BUDGET = 128 * 1024 * 1024;
 const sharpPictures = new DerivativeCache<SharpPicture>(SHARP_PICTURE_BUDGET, (p) => p.width * p.height * 4);
-/** The board PDFs sharp pictures are drawn from, opened once while the project is open. */
+/** The board PDFs sharp pictures are drawn from, open while an export (or a hook drawing a frame) holds pictures. */
 const sourcePdfs = new Map<string, Promise<PdfReader>>();
 /** The sharp pictures held for the export being made (and by hooks drawing frames), and the frame size the export's were measured at. */
 let heldSharpKeys: HeldSharp[] = [];
@@ -5002,15 +5008,16 @@ async function holdExportPictures(durationSec: number): Promise<void> {
     }
 }
 
-/** An export has ended: its sharp pictures go (a classroom computer should not keep hundreds of megabytes it is not using). */
+/**
+ * An export has ended: its sharp pictures go, and so do the board PDFs they were drawn from (pdf.js keeps each page's
+ * drawing instructions and pictures while a file is open). A classroom computer should not keep memory it is not
+ * using; the next export opens the PDF again.
+ */
 function endExportPictures(): void {
-    releaseSharpPictures(heldSharpKeys);
-    heldSharpKeys = [];
-    sharpHeldFor = null;
-    sharpPictures.clear();
+    forgetSharpPictures();
 }
 
-/** A new project: its sharp pictures and the board PDFs they came from go. */
+/** Nothing is being exported (or a new project): the sharp pictures and the board PDFs they came from go. */
 function forgetSharpPictures(): void {
     heldSharpKeys = [];
     heldScales.clear();

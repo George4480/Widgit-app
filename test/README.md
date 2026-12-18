@@ -435,8 +435,9 @@ While a video is made, each tile is drawn from a picture made at the size the vi
 pictures"; `src/images/steps.ts`): a PDF board's tile drawn again from the PDF (`PdfReader.renderArea`), a tile's own
 picture made smaller from its original with the browser's image resize, Follow the sheet's page drawn again at the
 frame's width. The export first draws its frames with nothing painted to learn each tile's largest size, then holds those
-pictures until it ends. The hooks that draw a frame at an export size (`frameAtSize`, `exportFrameAt`, `benchDraw`,
-`benchFastExport`) do the same for their frames, so a frame they draw is what the export draws. `logTileDraws` notes each
+pictures (128 MB at most) until it ends, when they go and the board's PDF is closed. The hooks that draw a frame at an
+export size (`frameAtSize`, `exportFrameAt`, `benchDraw`, `benchFastExport`) do the same for their frames, so a frame
+they draw is what the export draws, and they too leave nothing behind. `logTileDraws` notes each
 tile and page drawn (what from, where, at what size, and the size of the picture drawn from); `getSharpPictures` gives
 the cache's counts, what is held, how many pictures the last plan made smaller to keep within the budget, and how many
 board PDFs are open.
@@ -447,8 +448,8 @@ board PDFs are open.
   within 3 levels); B2.3, every tile and page of `basic` and `long` in all six modes, and of `round` and `canon`, at
   1920×1080, drawn from its PDF from a picture at least 95% of the size it is drawn, with nothing made smaller to keep
   within the budget; a real 1080p export of `micro` (the frame-by-frame path) draws every frame's tiles that way, and
-  holds nothing once the video is made; a new project closes the board's PDF; a board of pictures, and a tile's own
-  picture no larger than its tile, are drawn from their own pictures, as before.
+  holds nothing once the video is made, with the board's PDF closed again, as after a frame drawn by a hook; a board of
+  pictures, and a tile's own picture no larger than its tile, are drawn from their own pictures, as before.
 - `test/e2e/pictures-sharp-own.spec.ts` (`@pictures-sharp`): B2.8 and B2.9. Six pictures made in the page (wide, tall,
   fine lines a 720p frame can show, transparent, a JPEG turned by its EXIF orientation, a 6000 × 4000 photo) on six tiles,
   in Spotlight at 1280×720 and 1920×1080, compared with the file scaled by the browser's image decoder at high quality

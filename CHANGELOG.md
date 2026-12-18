@@ -21,8 +21,8 @@ is made, each tile is drawn from a picture made at the size the video shows it:
 
 Before a video's first frame, its frames are drawn once with nothing painted, to learn the largest size each tile is
 drawn at (about half a second for a three-minute song); those pictures are made and held until the video is made, then
-let go. Together they may hold 256 MB; past that the largest are made smaller first. A new project closes the board's
-PDF. The preview draws as it did (every 640×360 golden frame is byte for byte unchanged). A board made of pictures
+let go, and the board's PDF is closed again. Together they may hold 128 MB; past that the largest are made smaller
+first. The preview draws as it did (every 640×360 golden frame is byte for byte unchanged). A board made of pictures
 (PNG or JPEG pages) has nothing sharper to draw from, and a tile's own picture no larger than its tile is not enlarged
 into another: both are drawn as before.
 
