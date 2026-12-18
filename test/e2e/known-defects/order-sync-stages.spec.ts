@@ -59,12 +59,11 @@ test('a tile moved or resized in the Define view gets a fresh Order thumbnail', 
 
 // ---- Row 7: round loop ---------------------------------------------------
 
-test.fail('after Auto, the round loop stays inside the order', {
-    tag: ['@known-defect', '@KD15', '@C07'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Auto keeps the round loop but moves it past the end of the order. autoOrderPage (index.tsx 3979) removes the page\'s steps with pruneGlobalSequence (index.tsx 3300), which leaves the loop alone, then appends them with insertSequenceSteps, which shifts both bounds by the number of new steps (index.tsx 3583-3585): a loop on steps 2-4 of 4 ends up on steps 18-20 of 16. Found in Release 0.',
-    },
+// KD15, fixed (pending release) in B3: Auto removed the page's steps without moving the round loop, then shifted it by
+// the steps it added, so the loop ended past the end of the order. pruneGlobalSequence now moves the loop with its
+// steps, and clears it when its first or last step goes.
+test('after Auto, the round loop stays inside the order', {
+    tag: ['@KD15', '@C07'],
 }, async ({ page }) => {
     await freshProject(page);
     await openOrder(page);
@@ -77,12 +76,10 @@ test.fail('after Auto, the round loop stays inside the order', {
     expect(Math.max(...(await loopBounds(page))), 'last loop position').toBeLessThan(steps);
 });
 
-test.fail('Clear (page) clears a round loop whose steps it removed', {
-    tag: ['@known-defect', '@KD16', '@C07'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Clear (page) removes the page\'s steps but keeps the round loop, which then points at steps that no longer exist. resetOrderPage (index.tsx 3995) calls pruneGlobalSequence (index.tsx 3300), which leaves the loop alone. Found in Release 0.',
-    },
+// KD16, fixed (pending release) in B3: Clear (page) removed the page's steps and kept a loop on them.
+// pruneGlobalSequence clears a loop whose first or last step it removes.
+test('Clear (page) clears a round loop whose steps it removed', {
+    tag: ['@KD16', '@C07'],
 }, async ({ page }) => {
     await freshProject(page);
     await openOrder(page);
@@ -123,12 +120,11 @@ test.fail('the Sync nav-strip loop marks follow a start-only mark and Clear', {
 
 // ---- Row 8: Sync -----------------------------------------------------------
 
-test.fail('Enter and Space in the Reset Recording confirmation leave the timings untouched', {
-    tag: ['@known-defect', '@KD18', '@C08'],
-    annotation: {
-        type: 'known-defect',
-        description: 'With the Reset Recording confirmation open, Enter or Space also reaches the Sync view\'s key handler, which starts a new recording behind the dialog and clears every timing, and cancels the key, so Cancel, which has the focus, is not pressed and the dialog stays open. The window keydown handler (index.tsx 1133; Enter and Space at 1148) does not check for an open dialog, and showConfirm\'s own key handler (index.tsx 7822) handles only Escape. The same handler is behind \'Enter or Space on a focused nav-strip tile only does the tile\'s own action\' (this file) and \'Enter and Space on a focused button in the Sync view press that button\' (project-undo-settings.spec.ts). Found in Release 0.',
-    },
+// KD18, fixed (pending release) in B3: Enter and Space reached the Sync view's key handler behind an open dialog, which
+// started a recording that wiped the timings. The window key handler now leaves every key to an open dialog, and Enter
+// and Space to a focused control.
+test('Enter and Space in the Reset Recording confirmation leave the timings untouched', {
+    tag: ['@KD18', '@C08'],
 }, async ({ page }) => {
     await timedProject(page);
     const modal = confirmModal(page);
@@ -151,12 +147,10 @@ test.fail('Enter and Space in the Reset Recording confirmation leave the timings
     expect({ enter, space }).toEqual({ enter: kept, space: kept });
 });
 
-test.fail('a press after a finished recording asks before wiping the timings', {
-    tag: ['@known-defect', '@KD19', '@C08'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Once a recording is finished, one press of the record button (or Space or Enter) starts a new recording and clears every timing with no question, while Reset Recording asks first (index.tsx 872). handleSyncTapAction, index.tsx 4753 (the timings are cleared at 4769). Found in Release 0.',
-    },
+// KD19, fixed (pending release) in B3: a press after a finished recording started a new one and cleared every timing
+// without asking. It now asks, and once a new recording has ended, Undo brings the old timings back.
+test('a press after a finished recording asks before wiping the timings', {
+    tag: ['@KD19', '@C08'],
 }, async ({ page }) => {
     await timedProject(page);
     await expect(page.locator('#record-tap-button')).toHaveText('RE-RECORD SYNC');
@@ -166,12 +160,10 @@ test.fail('a press after a finished recording asks before wiping the timings', {
         .toEqual({ asked: 1, recording: false, timings: SONG8_TIMINGS });
 });
 
-test.fail('with every tile timed and tile 1 at 0 s, the record button does not say START RECORDING', {
-    tag: ['@known-defect', '@KD20', '@C08'],
-    annotation: {
-        type: 'known-defect',
-        description: 'When tile 1 starts at 0 s, the record button says START RECORDING although every tile is timed. updateSyncButtonUI (index.tsx 4803) decides from tile 1\'s start alone (index.tsx 4837). Found in Release 0.',
-    },
+// KD20, fixed (pending release) in B3: the record button decided from tile 1's start alone. It says RE-RECORD SYNC when
+// any tile is timed (hasRecordedTimings).
+test('with every tile timed and tile 1 at 0 s, the record button does not say START RECORDING', {
+    tag: ['@KD20', '@C08'],
 }, async ({ page }) => {
     await untimedSync(page);
     await startRecording(page);
@@ -181,12 +173,10 @@ test.fail('with every tile timed and tile 1 at 0 s, the record button does not s
     expect(await page.locator('#record-tap-button').textContent()).not.toContain('START RECORDING');
 });
 
-test.fail('nudges and timeline drags stop a tile\'s start before its own end', {
-    tag: ['@known-defect', '@KD21', '@C08'],
-    annotation: {
-        type: 'known-defect',
-        description: 'A tile\'s start can be nudged or dragged past its own end, which leaves the tile with a negative length. nudgeSelectedTile (index.tsx 5268) only keeps the start at 0 or later and after the previous tile\'s start; handleTimelineMouseMove (index.tsx 5374) only keeps it at 0 or later. Plan: known defect.',
-    },
+// KD21, fixed (pending release) in B3: a nudge or a timeline drag could move a tile's start past its own end. Both now
+// stop 0.01 s before it (syncStartBounds).
+test('nudges and timeline drags stop a tile\'s start before its own end', {
+    tag: ['@KD21', '@C08'],
 }, async ({ page }) => {
     await timedProject(page);
     await expect(page.locator('#tl-selected-info')).toHaveText('Tile 1 @ 1.00s');
@@ -200,12 +190,10 @@ test.fail('nudges and timeline drags stop a tile\'s start before its own end', {
     expect({ nudged: nudged.start < nudged.end, dragged: dragged.start < dragged.end }).toEqual({ nudged: true, dragged: true });
 });
 
-test.fail('a timeline drag keeps a tile\'s start at least 0.01 s after the previous start and before its own end', {
-    tag: ['@known-defect', '@KD22', '@C08'],
-    annotation: {
-        type: 'known-defect',
-        description: 'A timeline drag can put a tile\'s start before the previous tile\'s start, which leaves the previous tile ending before it starts. handleTimelineMouseMove (index.tsx 5374) sets the start to the pointer\'s time and the previous tile\'s end with it; nudges stop 0.01 s after the previous start (index.tsx 5278), drags do not. Found in Release 0.',
-    },
+// KD22, fixed (pending release) in B3: a timeline drag could move a tile's start before the previous tile's start.
+// Drags keep the bounds nudges keep.
+test('a timeline drag keeps a tile\'s start at least 0.01 s after the previous start and before its own end', {
+    tag: ['@KD22', '@C08'],
 }, async ({ page }) => {
     await timedProject(page);
     // Tile 3 runs from 4.0 to 5.5 s and tile 2 starts at 2.5 s: drop tile 3's start at 2.0 s.
@@ -218,12 +206,10 @@ test.fail('a timeline drag keeps a tile\'s start at least 0.01 s after the previ
 
 // ---- Row 9: Stages ---------------------------------------------------------
 
-test.fail('Enter or Space on a focused nav-strip tile only does the tile\'s own action', {
-    tag: ['@known-defect', '@KD18', '@C09'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Enter or Space on a focused nav-strip tile does the tile\'s own action (index.tsx 4217-4219), then also reaches the Sync view\'s key handler (index.tsx 1148), which starts a new recording and clears every timing, or takes a tap if one is running. The tile\'s handler does not stop the key from going on. The same handler is behind \'Enter and Space in the Reset Recording confirmation leave the timings untouched\' (this file) and \'Enter and Space on a focused button in the Sync view press that button\' (project-undo-settings.spec.ts). Found in Release 0.',
-    },
+// KD18, fixed (pending release) in B3: Enter or Space on a focused nav-strip tile did the tile's action, then reached
+// the Sync view's key handler. The handler now leaves Enter and Space to a focused control.
+test('Enter or Space on a focused nav-strip tile only does the tile\'s own action', {
+    tag: ['@KD18', '@C09'],
 }, async ({ page }) => {
     await timedProject(page);
     await stagesSwitch(page).check();

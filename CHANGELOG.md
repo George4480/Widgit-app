@@ -4,6 +4,49 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Editing keeps what was recorded: every Sync and Result edit can be undone, and no key or press wipes the timings by mistake (B3, first part)
+
+**Slice B3, first part: "recorded timings survive editing".** Fixes KD10, KD15, KD16, KD18 to KD22, KD39, KD41, KD42 and
+KD50, and KD70, found while building it.
+- **Undo covers the Sync and Result views (KD70).** A nudge, a timeline drag, a loop mark and its Clear, a tile's
+  direction (as Enter is pressed or the field is left), every setting in the Result view and every pick in its round
+  and canon pickers are undo steps. Before, they took none, so one Undo
+  after one of them went back past it and past the edit before it, and Redo brought back only the earlier edit. A run
+  of nudges (arrow keys or buttons, each less than 0.4 s after the last) is one step; a timeline drag and a slider are
+  one step each, taken as they are let go, the word-strip slider too (KD41: it took one for every position a drag
+  passed). In the Sync view, Undo and Redo keep the selected tile, so an undone nudge can be tried again with the same
+  keys.
+- **Undo and Redo are off while a recording runs (KD42).** Before, Undo ended the recording and left the song playing.
+  A recording left for another view ends there with what was tapped, as one step that Undo takes back.
+- **Recording again asks first (KD19):** "Record the song again?", with Cancel or Record again. When the new
+  recording has ended, Undo brings the old timings back. The record button says RE-RECORD SYNC whenever any tile is
+  timed (KD20: it looked at tile 1 alone, so a first tile at 0 s made it say START RECORDING).
+- **Keys go where the focus is (KD18, KD50).** An open dialog has every key, so Enter or Space presses its focused
+  button (before, they also started a recording behind it that wiped the timings). Enter and Space on a focused button
+  or nav-strip tile press that, not the record button; the record button still takes them when nothing else has the
+  focus, and always during a recording. Ctrl+Z and Ctrl+Y work while a slider or a switch has the focus; only a text
+  field keeps them. The control's other keys stay its own, as before: Delete on a focused slider deletes no tile.
+- **A tile's start stays inside its bounds (KD21, KD22):** at least 0.01 s after the previous tile's start and 0.01 s
+  before its own end, under nudges and timeline drags alike.
+- **The round loop follows its steps (KD15, KD16).** When Auto or Clear (page) removes steps from the order, the loop
+  moves with the steps it was on, and is cleared when its first or last step is removed. (Before, Auto left it past the
+  end of the order, and Clear left it on steps that no longer existed.)
+- **The Define view:** Undo puts the sensitivity slider and its words back with the tiles it restores (KD39), and
+  re-detecting drops the selection, so the next press on the board cannot throw (KD10).
+- **Finish with nothing ordered** no longer offers to rebuild the tile list and discard the timings because a tile has
+  another picture. The list still matches the order, and since slice B1 the Sync view takes each tile's picture into it.
+
+Tests: the expected-fail tests for KD10, KD15, KD16, KD18 (three), KD19 to KD22, KD39, KD41, KD42 and KD50 are normal
+tests now; KD42's asks more (Undo and Redo off, the recording and the song still running after Ctrl+Z). New in
+`known-defects/project-undo-settings.spec.ts`: one Undo and one Redo after each Sync and Result edit (KD70), and a
+recording left for another view. `characterisation/c06-order.spec.ts`: Finish with nothing ordered keeps the timings
+when a tile has another picture (new); the test without timings is renamed "Finish with nothing ordered shows a tile's
+new picture in the Sync view", as the list is now kept rather than rebuilt. Two tests that counted on an edit taking
+no undo step now take one: `characterisation/c10-result.spec.ts` (Spotlight is a step of its own, so one Undo goes back
+to the conveyor) and `characterisation/c16-keyboard.spec.ts` (Enter in the direction field commits it as one step). In
+`reopen.spec.ts`, the recording started while pictures are drawn answers "Record the song again?" first, as its project
+has timings.
+
 ## Unreleased — A double-click on the See Song logo goes back to the start menu
 
 **Asked for (18 December).** In See Song and in Create, the logo in the middle of the app bar did nothing, and there was

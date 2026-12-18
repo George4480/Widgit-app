@@ -124,10 +124,14 @@ test.describe('@C16 typing and focused controls', () => {
         expect(await syncState(page)).toEqual({ recording: false, timings: SONG8_TIMINGS });
         expect((await hook(page, 'getTimings'))[0].direction).toBe('Soft [1] x');
         expect((await hook(page, 'getUi')).selectedSyncIndex).toBe(0);
+        // Enter commits the new direction, as one undo step (KD70); the loop and the order are as they were.
+        const typed = { undo: await undoInfo(page), round: await hook(page, 'getRound'), order: (await hook(page, 'getOrder')).steps };
+        expect({ depth: typed.undo.depth, round: typed.round, order: typed.order })
+            .toEqual({ depth: before.undo.depth + 1, round: before.round, order: before.order });
         // Ctrl+Z here is the field's own undo, not the app's.
         await page.keyboard.press('Control+z');
         await page.keyboard.press('Control+y');
-        expect({ undo: await undoInfo(page), round: await hook(page, 'getRound'), order: (await hook(page, 'getOrder')).steps }).toEqual(before);
+        expect({ undo: await undoInfo(page), round: await hook(page, 'getRound'), order: (await hook(page, 'getOrder')).steps }).toEqual(typed);
         expect((await hook(page, 'getUi')).isRecordingSync).toBe(false);
     });
 
@@ -140,8 +144,8 @@ test.describe('@C16 typing and focused controls', () => {
         expect(await syncState(page)).toEqual({ recording: false, timings: SONG8_TIMINGS });
         await expect(stagesSwitch(page)).toBeChecked();
         expect((await hook(page, 'getStages')).config.enabled).toBe(true);
-        // Known defect: see known-defects/project-undo-settings.spec.ts (with a
-        // slider or checkbox focused, Ctrl+Z, Ctrl+Y and Delete do nothing).
+        // With a slider or a checkbox focused, Ctrl+Z and Ctrl+Y undo and redo (KD50, fixed in B3), and Delete and
+        // the other keys stay the control's own.
 
         await startKaraoke(page);
         await clickTile(page, 0);

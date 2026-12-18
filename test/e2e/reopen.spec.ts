@@ -508,6 +508,10 @@ test.describe('@C12 putting pictures back does not disturb what else is going on
         // The person starts recording and places the first symbol while the pictures are still being drawn.
         const record = page.locator('#record-tap-button');
         await record.click();
+        // The project has its timings, so recording again asks first (KD19).
+        const ask = confirmDialog(page);
+        await expect(ask.title).toHaveText('Record the song again?');
+        await ask.confirm.click();
         await page.waitForFunction(() => {
             const a = document.getElementById('sync-audio-player') as HTMLAudioElement;
             return !a.paused && a.currentTime > 0.3;
