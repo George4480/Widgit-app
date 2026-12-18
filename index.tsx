@@ -1029,6 +1029,7 @@ function setupEventListeners() {
     if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', () => confirmExport(() => renderStageVideos()));
     if (dom.rendering.btnCancel) dom.rendering.btnCancel.addEventListener('click', () => {
         if (renderAbort) renderAbort.abort();
+        else exportWaiting?.abort();
         if (dom.rendering.title) dom.rendering.title.textContent = 'Cancelling…';
     });
 
@@ -3405,6 +3406,7 @@ const makeDoor: MakeDoor = {
         };
     },
     say: announceMake,
+    holdExports: (work) => holdExportsUntil(work),
 };
 
 function openRequestedMake() {
@@ -9247,7 +9249,38 @@ function updateNavStripWarnings() {
     });
 }
 
+/**
+ * Work that changes the project and has to finish before it is saved or exported: a made board's audio being made again
+ * after a change on the Result view (src/workspace/make-board.ts). A video asked for meanwhile would be made from the
+ * project as it was, or have it replaced part of the way through.
+ */
+const projectWork = new Set<Promise<unknown>>();
+function holdExportsUntil(work: Promise<unknown>) {
+    projectWork.add(work);
+    work.catch(() => undefined).finally(() => projectWork.delete(work));
+}
+/** A save or export waiting for that work; Cancel drops it. */
+let exportWaiting: AbortController | null = null;
+
+/** Wait for the work under the export overlay, then go on with the save or export (asked again: there may be more by then). */
+function exportWhenSettled(onConfirm: () => void) {
+    if (exportWaiting) return;   // the overlay covers the buttons; a second click in the same moment starts nothing
+    const waiting = exportWaiting = new AbortController();
+    const { overlay, title, progressText, progressBar, eta } = dom.rendering;
+    if (title) title.textContent = 'Making the audio again…';
+    progressText.textContent = 'Your download starts as soon as it is ready.';
+    if (progressBar) (progressBar as HTMLElement).style.width = '0%';
+    if (eta) eta.textContent = '';
+    overlay.style.display = 'flex';
+    void Promise.allSettled([...projectWork]).then(() => {
+        exportWaiting = null;
+        overlay.style.display = 'none';
+        if (!waiting.signal.aborted) confirmExport(onConfirm);
+    });
+}
+
 function confirmExport(onConfirm: () => void) {
+    if (projectWork.size > 0) { exportWhenSettled(onConfirm); return; }
     const issues = getSyncIssues();
     if (issues.length === 0) {
         onConfirm();

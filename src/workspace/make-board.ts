@@ -41,6 +41,8 @@ export interface MakeDoor {
     openDoor(): SetDoor;
     /** What a person using a screen reader should hear. */
     say(text: string): void;
+    /** Saving and exporting wait until `work` settles: the audio being made again after a change on the Result view. */
+    holdExports(work: Promise<unknown>): void;
 }
 
 export type MakeResult = { ok: true } | { ok: false; message: string };
@@ -373,13 +375,23 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
     tempo.oninput = showTempo;
 
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
+    // From a change until the audio is made from the last one, saving and exporting wait: a video asked for in between
+    // would be made from the project as it was, at the old tempo, or have it replaced while it is being made.
+    let settled: (() => void) | null = null;
+    const hold = () => {
+        if (settled) return;
+        door.holdExports(new Promise<void>((resolve) => { settled = resolve; }));
+    };
     const run = async () => {
         if (running) { queued = true; return; }
         running = true;
         status.textContent = 'Making the audio again...';
-        try { status.textContent = (await build(door, set, true)) ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.'; }
-        finally { running = false; }
-        if (queued) { queued = false; void run(); }
+        let made = false;
+        try { made = await build(door, set, true); } catch (e) { console.error('The audio could not be made again:', e); } finally { running = false; }
+        status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
+        if (queued) { queued = false; void run(); return; }
+        // A change made meanwhile is still to come: what waits, waits for that one too.
+        if (timer === undefined && settled) { const done = settled; settled = null; done(); }
     };
     const changed = () => {
         audio.tempo = Number(tempo.value);
@@ -387,8 +399,9 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
         audio.beat = beat.checked;
         if (pitch) audio.sound = sound.value; else audio.instrument = sound.value;
         if (keyed && isKey(Number(key.value))) { audio.tonic = Number(key.value); keepKey(audio.tonic); }
+        hold();
         clearTimeout(timer);
-        timer = setTimeout(() => void run(), 250);
+        timer = setTimeout(() => { timer = undefined; void run(); }, 250);
     };
     for (const el of [sound, tempo, countIn, beat, key]) el.onchange = changed;
 

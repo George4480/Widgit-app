@@ -245,6 +245,61 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
     });
 
+    // A change on the Audio panel makes the audio again a moment later. A video or a save asked for in that moment waits for it
+    // (the export overlay says so), so it is made from the new audio and timings, not the old ones.
+    test('a video asked for straight after a tempo change waits for the new audio: it is the video the new tempo makes', async ({ page }) => {
+        test.setTimeout(300_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setExportSize(page, 720);
+        await openAudio(page);
+        await page.locator('#audio-tempo').fill('120');
+        // At once, before "The audio is ready."
+        const asked = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.');
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 2.5], [2.5, 3]]);
+        const settled = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
+        const [a, b] = [await analyseVideo(page, asked.buffer, [], {}), await analyseVideo(page, settled.buffer, [], {})];
+        expect(a.pcm!.duration, 'as long as the video made at 120 beats a minute').toBeCloseTo(b.pcm!.duration, 2);
+        expect(a.pcm!.sha256, 'the same sound as the video made at 120 beats a minute').toBe(b.pcm!.sha256);
+        expect(a.video.frames, 'as many frames').toBe(b.video.frames);
+    });
+
+    test('Save straight after a tempo change waits for the new audio: the file has the new timings', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await page.locator('#audio-tempo').fill('120');
+        const saved = await captureDownload(page, async () => {
+            await page.locator('#btn-global-save').click();
+            await expect(page.locator('#rendering-overlay'), 'the overlay says what it is waiting for').toBeVisible();
+            await expect(page.locator('#rendering-title')).toHaveText('Making the audio again…');
+        });
+        const project = JSON.parse(saved.buffer.toString('utf8'));
+        expect(project.timings.map((t: { st: number; et: number }) => [t.st, t.et]), '120 beats a minute').toEqual([[2, 2.5], [2.5, 3]]);
+        await expect(page.locator('#rendering-overlay')).toBeHidden();
+    });
+
+    test('Cancel while a video waits for the new audio: nothing is downloaded, and the audio is still made', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await openAudio(page);
+        await page.locator('#audio-tempo').fill('120');
+        const download = page.waitForEvent('download', { timeout: 8_000 }).then(() => 'downloaded', () => 'none');
+        await page.locator('#download-full-mix').click();
+        await page.locator('#btn-cancel-render').click();
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        await expect(page.locator('#rendering-overlay')).toBeHidden();
+        expect(await download).toBe('none');
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[2, 2.5], [2.5, 3]]);
+    });
+
     test('with the beat off the Full video has the sounds alone; the Backing video is still the beat', async ({ page }) => {
         test.setTimeout(300_000);
         await startMaking(page);
