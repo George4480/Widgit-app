@@ -22,6 +22,7 @@ import { animationsDone, stagesSwitch } from './characterisation/c06-09-helpers'
 import { renderUnderWay } from './characterisation/c10-11-helpers';
 import { acceptDialog } from './characterisation/upload-define-helpers';
 import { acceptAllDialogs, holdFileRead } from './support/hold';
+import { FORMAT_VERSION } from '../../src/project';
 import {
     boardTileColours, defineTileColours, meanDifference, openSaved, savedJson, savedText, sourceFilesOf, spread, stepButton, undoButton,
 } from './characterisation/c12-16-helpers';
@@ -121,7 +122,8 @@ test.describe('@C12 a project says what it was made from', () => {
         expect(sources.pages).toEqual(JSON.parse(text).pages.map((p: { source: unknown }) => p.source));
 
         const saved = (await saveProject(page)).json;
-        expect(jsonDiff(JSON.parse(text), saved, { ignore: ['date'] })).toEqual([]);
+        // The file is 0.2.0 and this build writes 0.2.1, which adds nothing to a project that is not a board made from cards.
+        expect(jsonDiff({ ...JSON.parse(text), version: FORMAT_VERSION }, saved, { ignore: ['date'] })).toEqual([]);
     });
 
     test('a different song held when a project is opened does not change the song it was timed against', async ({ page }) => {
