@@ -69,7 +69,8 @@ test.describe('test environment @env', () => {
                 codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
             })).supported;
             const recorder: Record<string, boolean> = {};
-            for (const t of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
+            // The formats the real-time export asks for (src/runtime/recorder.ts), and the two it asked for before KD63.
+            for (const t of ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
                 recorder[t] = MediaRecorder.isTypeSupported(t);
             }
             const canvas = document.createElement('canvas');
@@ -88,6 +89,7 @@ test.describe('test environment @env', () => {
             },
             opus: true,
             recorder: {
+                'video/webm;codecs=vp9,opus': true, 'video/webm;codecs=vp8,opus': true,
                 'video/webm;codecs=vp9': true, 'video/webm;codecs=vp8': true,
                 'video/webm': true, 'video/mp4': true,
             },

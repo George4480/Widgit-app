@@ -64,6 +64,27 @@ export async function exportFile(
     return file;
 }
 
+/**
+ * Click an export button and wait for whichever comes first: the file it downloads, or the alert the page shows
+ * instead (dismissed here). Neither, within the time, gives neither. `path` pins the export engine first, as
+ * exportFile's does. For an export that is meant to fail, and one that may.
+ */
+export async function exportOutcome(
+    page: Page, button: string, opts: { path?: 'fast' | 'realtime'; timeoutSec: number },
+): Promise<{ file?: Downloaded; alert?: string }> {
+    if (opts.path) await hook(page, 'forceExportPath', opts.path);
+    const timeout = opts.timeoutSec * 1000;
+    const download = page.waitForEvent('download', { timeout })
+        .then(async (d): Promise<{ file: Downloaded }> => ({ file: { name: d.suggestedFilename(), buffer: fs.readFileSync((await d.path())!) } }));
+    const dialog = page.waitForEvent('dialog', { timeout })
+        .then(async (d): Promise<{ alert: string }> => { const alert = d.message(); await d.dismiss(); return { alert }; });
+    // The one that loses waits on, then times out or ends with the page: nothing is listening by then.
+    download.catch(() => {});
+    dialog.catch(() => {});
+    await page.locator(button).click();
+    return Promise.race([download, dialog]).catch(() => ({}));
+}
+
 export interface FrameStats { width: number; height: number; lumaMean: number; lumaStd: number }
 export interface Pcm {
     sampleRate: number; channels: number; duration: number; peak: number; sha256: string;

@@ -298,3 +298,126 @@ export function encoderProbe(opts: { failFirstAudioConfigure?: boolean } = {}): 
 export function encoderCounts(page: Page): Promise<{ videoEncoders: number; videoClosed: number; audioConfigures: number }> {
     return page.evaluate(() => ({ ...(window as any).__c11Encoders }));
 }
+
+/**
+ * How MediaRecorder behaves under recordingProbe:
+ *  - 'names-sound': as Firefox's does. A list of codecs that names no sound codec is refused at start() when the
+ *    stream carries sound ("An audio track cannot be recorded: … indicates an unsupported codec").
+ *  - 'own-format-only': it offers none of the formats asked about and refuses any format named to it, so it
+ *    records only in its own. No browser seen does this; it stands for one that might (src/runtime/recorder.ts).
+ *  - 'never-starts': start() always refuses.
+ *  - 'none': there is no MediaRecorder, as in Playwright's WebKit on Linux (CI, 18 December 2026).
+ */
+export type RecorderRule = 'names-sound' | 'own-format-only' | 'never-starts' | 'none';
+
+/**
+ * An init script that keeps, in a test-owned global (window.__c11Recording), every canvas capture stream, every
+ * AudioContext and every MediaRecorder the page makes (each recorder with a count of its start, dataavailable, stop and
+ * error events), and each refusal it gave. With `recorder`, Chromium's MediaRecorder behaves as another browser's does
+ * (RecorderRule). A browser with no MediaRecorder keeps none. With `sound: 'never-starts'`, every AudioContext stays
+ * suspended with its clock at 0, whatever is asked of it, as Firefox's did on CI (18 December 2026); it still decodes,
+ * and closes when closed.
+ */
+export function recordingProbe(opts: { recorder?: RecorderRule; sound?: 'never-starts' } = {}): string {
+    return `(() => {
+        const probe = { captures: [], contexts: [], recorders: [], refused: [] };
+        Object.defineProperty(window, '__c11Recording', { value: probe });
+        const capture = HTMLCanvasElement.prototype.captureStream;
+        if (capture) {
+            HTMLCanvasElement.prototype.captureStream = function (...args) {
+                const stream = capture.apply(this, args);
+                probe.captures.push(stream);
+                return stream;
+            };
+        }
+        const NativeContext = window.AudioContext;
+        const silent = ${JSON.stringify(opts.sound === 'never-starts')};
+        window.AudioContext = class extends NativeContext {
+            constructor(...args) {
+                super(...args);
+                probe.contexts.push(this);
+                if (silent) {
+                    let closed = false;
+                    const close = this.close.bind(this);
+                    Object.defineProperty(this, 'state', { get: () => (closed ? 'closed' : 'suspended') });
+                    Object.defineProperty(this, 'currentTime', { get: () => 0 });
+                    this.resume = () => new Promise(() => {});
+                    this.close = () => { closed = true; return close(); };
+                }
+            }
+        };
+        const rule = ${JSON.stringify(opts.recorder ?? null)};
+        if (rule === 'none') { window.MediaRecorder = undefined; return; }
+        const Native = window.MediaRecorder;
+        if (!Native) return;
+        const refuse = (message) => { probe.refused.push(message); throw new DOMException(message, 'NotSupportedError'); };
+        if (rule === 'names-sound' || rule === 'never-starts') {
+            const start = Native.prototype.start;
+            Native.prototype.start = function (...args) {
+                if (rule === 'never-starts') refuse('MediaRecorder.start: test: this recorder never starts');
+                const codecs = /codecs=([^;]+)/i.exec(this.mimeType);
+                if (codecs && this.stream.getAudioTracks().length > 0 && !/opus|vorbis/i.test(codecs[1])) {
+                    refuse('MediaRecorder.start: An audio track cannot be recorded: ' + this.mimeType + ' indicates an unsupported codec');
+                }
+                return start.apply(this, args);
+            };
+        }
+        class Kept extends Native {
+            constructor(stream, options) {
+                if (rule === 'own-format-only' && options && options.mimeType) refuse('test: this recorder records only in its own format, not ' + options.mimeType);
+                super(stream, options);
+                const seen = { start: 0, dataavailable: 0, stop: 0, error: 0 };
+                for (const type of Object.keys(seen)) this.addEventListener(type, () => { seen[type]++; });
+                probe.recorders.push({ recorder: this, seen });
+            }
+            static isTypeSupported(type) { return rule === 'own-format-only' ? false : Native.isTypeSupported(type); }
+        }
+        window.MediaRecorder = Kept;
+    })();`;
+}
+
+/**
+ * Where an export's recording stands, as the recording probe sees it: the render screen's progress, each recorder's
+ * state, format and events, each AudioContext's state and clock, and each capture track's state. For a test to say
+ * where an export stopped.
+ */
+export function recordingStatus(page: Page): Promise<Record<string, unknown>> {
+    return page.evaluate(() => {
+        const p = (window as any).__c11Recording;
+        return {
+            progress: document.querySelector('#rendering-progress-text')?.textContent?.trim() ?? null,
+            recorders: p.recorders.map((r: { recorder: MediaRecorder; seen: Record<string, number> }) =>
+                `${r.recorder.state} "${r.recorder.mimeType}" ${JSON.stringify(r.seen)}`),
+            contexts: p.contexts.map((c: AudioContext) => `${c.state} at ${c.currentTime.toFixed(2)} s, ${c.sampleRate} Hz`),
+            captures: p.captures.flatMap((s: MediaStream) => s.getTracks().map((t) => `${t.kind} ${t.readyState}`)),
+        };
+    }).catch((e) => ({ unreadable: String(e) }));
+}
+
+/** Where the recording probe's lists stand now: pass it to recordingLeft after an export. */
+export function recordingMark(page: Page): Promise<{ captures: number; contexts: number }> {
+    return page.evaluate(() => {
+        const p = (window as any).__c11Recording;
+        return { captures: p.captures.length, contexts: p.contexts.length };
+    });
+}
+
+/**
+ * What the page still holds of everything it took since the mark: canvas capture tracks still live, and
+ * AudioContexts not closed.
+ */
+export function recordingLeft(page: Page, mark: { captures: number; contexts: number }): Promise<{ liveCaptures: number; openContexts: number }> {
+    return page.evaluate((mark) => {
+        const p = (window as any).__c11Recording;
+        return {
+            liveCaptures: p.captures.slice(mark.captures).flatMap((s: MediaStream) => s.getTracks())
+                .filter((t: MediaStreamTrack) => t.readyState === 'live').length,
+            openContexts: p.contexts.slice(mark.contexts).filter((c: AudioContext) => c.state !== 'closed').length,
+        };
+    }, mark);
+}
+
+/** The refusals the probe's recorder gave, in order. */
+export function recorderRefusals(page: Page): Promise<string[]> {
+    return page.evaluate(() => [...(window as any).__c11Recording.refused]);
+}

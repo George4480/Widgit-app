@@ -59,7 +59,7 @@ What is wanted, in order:
   - The tapping rule (#65): within a tenth of a beat is green and full points; further off is amber and half.
   - CI on Node 24 actions (#67).
   - Every presentation mode offering the settings it uses (#59).
-- **Still expected-fail:** KD52 (stretched pictures) and KD55 (a PDF's page area cuts the artwork), both for B2 after its feasibility check.
+- **Still expected-fail, of B2's:** KD55 (a PDF's page area cuts the artwork), until the owner chooses how the app should find the sheet. KD52 (stretched pictures) was fixed in B2's first part.
 - **Recorded in the changelog and not fixed:**
   - Some load repairs that drop data are not all named in the load message.
   - Matching an old save to a board reads every file offered, with no progress or cancel.
@@ -76,7 +76,14 @@ What is wanted, in order:
   - The staircase for Pitch's aural perception and dictation; a wrong tune keeps the pupil's cards, see-through (#71).
   - The accessibility batch: the canon picker's text can be read (KD54), and zooming in enlarges the Define board at desktop widths (KD11). It ran beside #71 and the buttons sheet, as it shares no code with either.
   - Solfege tied to no pitch (#73): the stave notes, the stave and pitch cards and their files are filed by pitch (c4 to c5) and heard at their written pitches; a board of bells or hand signs is made in the key the teacher picks in its Audio panel; Pitch's rounds keep one key the teacher picks when the key does not change. No saved file or link named the old ids (a project keeps its pictures, not card names), so there was nothing to map on load.
-  - S, the automated part: an export smoke test in Firefox and WebKit (non-blocking, its report uploaded with each browser's file), and `docs/verification/export-devices.md`, which records what is verified and that Safari is not (no device). Both export correctly: frame by frame, WebM, the song's length, with sound and moving pictures (judged by Chromium, as Playwright's WebKit cannot play its own file back). Whether Apple's own players open WebM is a risk only a device can settle.
+  - S, the automated part: an export smoke test in Firefox and WebKit (non-blocking, its report uploaded with each browser's file), and `docs/verification/export-devices.md`, which records what is verified and that Safari is not (no device). Both export correctly frame by frame: WebM, the song's length, with sound and moving pictures (judged by Chromium, as Playwright's WebKit cannot play its own file back). Whether Apple's own players open WebM is a risk only a device can settle.
+  - S, what it then found (#81, #82). CI's runners became too slow for the frame-by-frame encoder, so the app recorded as it plays, and that failed in both browsers. The fixes:
+    - the recorder is asked for formats that name the sound's codec, which Firefox needs (KD63);
+    - a recording that cannot start says so and lets go of what it took (KD64);
+    - a recording whose sound will not start stops rather than waiting for good (KD65);
+    - a video that cannot be recorded is made frame by frame (KD66).
+
+    The smoke test now takes each way on purpose. CI cannot record in either browser: Firefox's sound never starts there, and Playwright's WebKit has no recorder. So Firefox's recorded video, the way its users take on a slow machine and always for the progressive video, stays unverified until a Firefox computer with sound is tried. The progressive video has no frame-by-frame way yet.
   - Security: pdf.js 3.11 → 6.5.438 (the legacy build, for older tablets), proposed with jsPDF (#75). On the way, npm's audit showed a second flaw that lets a crafted PDF run script, in pdf.js 5.6.83 up to 6.2.108, so 5.x was skipped. The lint now holds pdf.js at 6.2.108 or later, in place of the rule that held every PDF opened with eval switched off (an option pdf.js 6 no longer has). Boards render as before (golden frames byte-identical).
   - B2, first part (checked against what is built: none of B2 existed; "Keep picture shape", which the owner kept, already had the fit arithmetic, `fitInside`, and B2 uses it):
     - commit 0, the feasibility check for whole PDF pages (`docs/verification/whole-page-feasibility.md`): pdf.js draws the whole sheet, and nothing in the page area moves, but it does not say how big the sheet is. How the app should find it was put to the owner (recommended: look for artwork just beyond the page area);
