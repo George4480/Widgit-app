@@ -3,7 +3,7 @@
 // or a pitch card.
 
 import { CARD_FILES } from '../workspace/card-art';
-import { drawPitchCard, drawStaveCard, type StaveNote } from '../notation/stave';
+import { drawGhostNote, drawPitchCard, drawStaveCard, type StaveNote } from '../notation/stave';
 import { pictureId, type Look } from './model';
 
 export interface PictureOptions {
@@ -42,4 +42,15 @@ function drawnCard(key: string, draw: (ctx: CanvasRenderingContext2D) => void): 
         drawn.set(key, url);
     }
     return url;
+}
+
+/**
+ * One card of a tune answered wrongly: the right stave card with the pupil's own note drawn over it, see-through
+ * (drawGhostNote), so the right melody and the pupil's can be seen together, each in its shape.
+ */
+export function answerOf(right: string, yours: string, options: PictureOptions): string {
+    return drawnCard(`answer:${right}:${yours}:${JSON.stringify(options)}`, (ctx) => {
+        drawStaveCard(ctx, right as StaveNote, options, DRAWN);
+        drawGhostNote(ctx, yours as StaveNote, DRAWN);
+    });
 }

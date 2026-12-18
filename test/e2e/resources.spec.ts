@@ -1,6 +1,7 @@
 // The ready-made activities (/resources/, an area's Resources card). A round shows its cards in step with the sound:
 // the first card appears as it sounds, each card lights as it sounds, and no card can be answered before it is heard.
-// A quicker right answer scores more; a wrong one shows the right cards and plays the pattern again with them; each
+// A quicker right answer scores more; a wrong one shows the right cards and plays the pattern again with them (a tune
+// on the stave keeps the pupil's notes too, see-through over the right ones, so the two shapes are seen together); each
 // round is right without help, right after hearing it again, or not yet. The teacher's settings are separate switches.
 // The rules and the sounds are tested without a browser in test/unit/exercises.test.ts; this tests the page.
 
@@ -8,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { keysOf, levelsOf } from '../../src/exercises/model';
+import { LAYOUT, PITCH_NAME, noteY, type StaveNote } from '../../src/notation/stave';
 import { frequencyOf } from '../../src/music/pitch';
 import { CARD_NOTES } from '../../src/teach/resource-sets';
 import { ROOT } from './support/fixtures';
@@ -305,6 +307,88 @@ test.describe('ready-made activities @resources', () => {
         const kept = await page.evaluate(() => (window as any).__seesongTest.exercises.settings());
         expect(kept, 'the rest of the record is kept').toMatchObject({ light: false });
         expect(kept).not.toHaveProperty('staveColour');
+    });
+
+    test('write the tune, answered wrongly: each right note with the pupil\'s drawn over it, see-through, so both shapes are seen', async ({ page }) => {
+        await enter(page, 'notation', 'dictation', 'stave', 1);
+        await page.locator('button.play').click();
+        const r = await heardAll(page);
+        // Every note after the first a wrong one.
+        const chosen = r.sequence.map((id, i) => (i === 0 ? id : r.choices.find((c) => c !== id)!));
+        for (const id of chosen.slice(1)) await choice(page, id).click();
+        await expect(page.locator('.status')).toContainText('The right notes are shown, with yours over them.');
+        const slots = page.locator('.slot');
+        for (let i = 1; i < r.sequence.length; i++) {
+            const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[i], chosen[i]] as const);
+            await expect(slots.nth(i).locator('img'), `note ${i + 1}: the right one with yours over it`).toHaveAttribute('src', want);
+            await expect(slots.nth(i)).toHaveClass(/\bwrong\b/);
+            await expect(slots.nth(i)).toHaveAttribute('aria-label', `${PITCH_NAME[r.sequence[i] as StaveNote]}; you chose ${PITCH_NAME[chosen[i] as StaveNote]}`);
+        }
+        // Played again with the right cards lit, the pupil's notes stay.
+        await expect(page.locator('.status')).toContainText('Listen to how it goes.', { timeout: 5_000 });
+        await expect(slots.nth(1)).toHaveClass(/\blit\b/, { timeout: 10_000 });
+        await expect(page.locator('.slot.lit')).toHaveCount(0, { timeout: 15_000 });
+        for (let i = 1; i < r.sequence.length; i++) {
+            const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[i], chosen[i]] as const);
+            await expect(slots.nth(i).locator('img'), `note ${i + 1} after the replay`).toHaveAttribute('src', want);
+            await expect(slots.nth(i)).toHaveAttribute('aria-label', `${PITCH_NAME[r.sequence[i] as StaveNote]}; you chose ${PITCH_NAME[chosen[i] as StaveNote]}`);
+        }
+        // The first note was given: shown as it is, nothing over it.
+        expect(await slots.nth(0).locator('img').getAttribute('src')).toBe(await page.evaluate((a) => (window as any).__seesongTest.exercises.answerCard(a, null, true) as string, r.sequence[0]));
+    });
+
+    test('the pupil\'s note over the right one: the right note solid, the pupil\'s see-through, the stave showing through it', async ({ page }) => {
+        await open(page, '#notation');
+        // The right note C (on its ledger line), the pupil's G (on the second line up).
+        const src = await page.evaluate(() => (window as any).__seesongTest.exercises.answerCard('do', 'sol', true) as string);
+        const k = 400 / LAYOUT.side;
+        const at = (y: number) => [Math.round(LAYOUT.noteX * k), Math.round(y * k)] as const;
+        const points = {
+            right: at(noteY('do')),
+            yoursOnTheLine: at(noteY('sol')),
+            yoursOffTheLine: at(noteY('sol') - 0.28 * LAYOUT.space),
+            panel: at(noteY('sol') - 1.5 * LAYOUT.space),
+        };
+        const light = await page.evaluate(async ([s, pts]) => {
+            const im = new Image(); im.src = s; await im.decode();
+            const c = document.createElement('canvas'); c.width = c.height = 400;
+            const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0);
+            const out: Record<string, number> = {};
+            // The darkest of the 3 x 3 pixels round each point (a stave line is under 3 px thick here).
+            for (const [name, [x, y]] of Object.entries(pts)) {
+                const d = ctx.getImageData(x - 1, y - 1, 3, 3).data;
+                let min = 255;
+                for (let i = 0; i < d.length; i += 4) min = Math.min(min, (d[i] + d[i + 1] + d[i + 2]) / 3);
+                out[name] = min;
+            }
+            return out;
+        }, [src, points] as const);
+        expect(light.right, 'the right note, solid').toBeLessThan(80);
+        expect(light.panel, 'the white panel').toBeGreaterThan(235);
+        expect(light.yoursOffTheLine, 'the pupil\'s note: grey, not black, not white').toBeGreaterThan(110);
+        expect(light.yoursOffTheLine).toBeLessThan(225);
+        expect(light.yoursOnTheLine, 'the stave line shows through the pupil\'s note').toBeLessThan(light.yoursOffTheLine - 50);
+    });
+
+    test('write the tune, answered rightly: the notes alone; hear and find, answered wrongly: the right note with the pupil\'s over it', async ({ page }) => {
+        await enter(page, 'notation', 'dictation', 'stave', 1);
+        await page.locator('button.play').click();
+        let r = await heardAll(page);
+        for (const id of r.sequence.slice(1)) await choice(page, id).click();
+        await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
+        for (let i = 1; i < r.sequence.length; i++) {
+            const alone = await page.evaluate((a) => (window as any).__seesongTest.exercises.answerCard(a, null, true) as string, r.sequence[i]);
+            await expect(page.locator('.slot').nth(i).locator('img')).toHaveAttribute('src', alone);
+        }
+
+        await enter(page, 'notation', 'perception', 'stave', 1);
+        await page.locator('button.play').click();
+        r = await heardAll(page);
+        const wrong = r.choices.find((id) => id !== r.sequence[1])!;
+        await choice(page, wrong).click();
+        await expect(page.locator('.status')).toHaveText(new RegExp(`^Not yet: it was .*; yours is shown over it\\.`));
+        const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[1], wrong] as const);
+        await expect(page.locator('.slot').nth(1).locator('img')).toHaveAttribute('src', want);
     });
 
     test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, calm motion', async ({ page }) => {
