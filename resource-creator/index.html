@@ -2921,8 +2921,9 @@
             </div>
 
             <div class="ctl-group">
-                <!-- Accessibility toggle (Motion; the theme and contrast toggles were removed on 2026-12-14) -->
-                <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" title="Toggle animations on/off" aria-label="Toggle Reduced Motion Mode"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-motion"/></svg><span class="ctl-label">Motion</span></button>
+                <!-- Reduce animation: this device's setting, shared with Resources (src/ui/reduce-animation.ts); aria-pressed says
+                     whether it is on. (The theme and contrast toggles were removed on 2026-12-14.) -->
+                <button id="btn-toggle-reduced-motion" class="button secondary small ctl-btn" type="button" aria-pressed="false" title="Reduce animation on this device (Resources too)"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-motion"/></svg><span class="ctl-label">Reduce<span class="vh"> animation</span></span></button>
                 <button id="btn-global-help" class="button secondary small ctl-btn ctl-help" title="View Help Guide" aria-label="View Help Guide for this page"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-help"/></svg><span class="ctl-label">Help<span class="vh"> Guide</span></span></button>
             </div>
         </div>
@@ -3447,6 +3448,16 @@
                     <div class="setting-item">
                         <label>Background colour</label>
                         <input type="color" id="style-bg-color" value="#f0f8ff" style="width: 100%; height: 40px;">
+                    </div>
+                    <div class="setting-item">
+                        <label for="style-reduce-animation">Animation in this video</label>
+                        <!-- This video's own Reduce animation; "As this device is set" follows the Motion button (src/ui/reduce-animation.ts). -->
+                        <select id="style-reduce-animation" class="text-input" style="margin-bottom:0;" aria-describedby="style-reduce-animation-note">
+                            <option value="device">As this device is set</option>
+                            <option value="on">Reduced</option>
+                            <option value="off">Full</option>
+                        </select>
+                        <p class="section-note" id="style-reduce-animation-note">Reduced: nothing grows, slides or fades; the picture changes only when the tile does.</p>
                     </div>
                     <div class="setting-item">
                         <label>Gap between tiles <span class="setting-val" data-for="style-spacing" data-format="px"></span></label>

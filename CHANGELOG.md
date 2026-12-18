@@ -4,6 +4,44 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Reduce animation: one setting for the device, every See Song mode calmed, the Motion button fixed
+
+**Intentional change, at the owner's request (2026-12-18):** calm motion is "Reduce animation", one setting per device,
+shared by Resources and See Song; a single See Song video can still be set to reduce animation on its own.
+- **One setting for the device** (`src/ui/reduce-animation.ts`). It follows the device's own reduced-motion setting until
+  someone chooses it, then is kept in this browser.
+  - In See Song it is the app bar's button, now **Reduce** (its full name, read aloud, "Reduce animation"). It says
+    whether it is on (`aria-pressed`, KD46), it is kept after a reload (KD45), and it now calms the video and stops the
+    app's scripted smooth scrolling, not only the page's CSS (KD44).
+  - In Resources it is the teaching settings' switch, renamed from "Calm motion" to "Reduce animation: nothing grows or
+    slides (on this device, in See Song too)". It is no longer a part of the teaching settings' record.
+  - An old "Calm motion" chosen in Resources is carried over once, by whichever page opens first.
+- **A video's own choice:** Style → General → "Animation in this video": As this device is set (the default), Reduced,
+  or Full. It is saved with the project only when chosen, so a project that never chooses saves as it always did.
+- **With it on, nothing in a video grows, slides, fades or glides.** A frame changes only at a tile change, a count-in
+  beat or a duration-fill step (plan criterion 1a.8):
+  - the conveyor's pop and hop dot are gone (as with reduced motion before), and the Duration fill rises in steps of a
+    third of a second;
+  - the title card, the intro fades and the stage title cards are cuts;
+  - the phrase line does not slide (as before), the vertical mode steps to the next tile at each change, and Follow
+    the sheet jumps at a change, with a steady glow;
+  - count-in numbers hold still and change on the beat, counting every other beat above three beats a second.
+- An export decides it once, at its start, so a whole video is either calm or not.
+- **For devices with reduced motion switched on, the output changes:** every motion is calmed, not only the three that
+  were (the pop, the hop dot and the phrase line's slide). Two golden frames show it: the reduced-motion intro of the
+  conveyor (now the title card alone, instead of fading into the tiles) and of the phrase line (now empty until the
+  first tile).
+- With it off, every frame is as it was: the other golden frames are unchanged, byte for byte.
+
+Tests: `test/e2e/reduce-animation.spec.ts` (new: stillness in every mode, the round and the canon, by fingerprints and
+notes of every frame; the shared setting and the carried-over choice; the video's own choice and its saving; an export
+deciding once); KD44 to KD46 in `known-defects/project-undo-settings.spec.ts` are now ordinary tests;
+`characterisation/c15-theme-contrast-motion.spec.ts` (the button's fixed name and pressed state);
+`characterisation/c10-result.spec.ts` (under reduced motion the fill holds through its first step); `resources.spec.ts`
+(the switch's new name, kept as the device's setting); `test/unit/reduce-animation.test.ts` and
+`test/unit/exercises.test.ts`; the golden frames `basic/reduced-conveyor-intro.png` and
+`basic/reduced-phraseLine-intro.png`.
+
 ## Unreleased — Solfege is tied to no pitch: Notation is filed by pitch, and the teacher chooses the key
 
 **Intentional change, at the owner's request (2026-12-18):** "Solfege shouldn't be assigned to a specific pitch anywhere."

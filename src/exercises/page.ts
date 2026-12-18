@@ -18,7 +18,8 @@ import {
     type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
 } from './model';
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
-import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, settingsFrom, type Settings } from './settings';
+import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
+import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
 import { answerOf, pictureOf, picturesReady } from './pictures';
@@ -48,7 +49,9 @@ const bestKey = (r: Required<Route>) => `seesong.exercise.best.${r.area}.${r.kin
 
 const root = document.getElementById('ex') as HTMLElement;
 const player = new Player();
-let settings: Settings = parseSettings(read(SETTINGS_KEY), matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Reduce animation is this device's own setting, shared with See Song; an old "Calm motion" in this record is carried over to it once.
+carryOverCalm(read(SETTINGS_KEY));
+let settings: Settings = parseSettings(read(SETTINGS_KEY), reduceOnDevice());
 let testSeed: number | null = null;
 /** Set by a press that leads into a level (Next level, Play again): its first round starts at once. */
 let startNow = false;
@@ -738,15 +741,16 @@ function buildSettings(): HTMLDialogElement {
             tempo,
             check('countIn', 'Count four beats in before a rhythm'),
             check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
-            check('calm', 'Calm motion: nothing grows or slides'),
+            check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)'),
             el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
             el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton)),
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;
         const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
-        settings = settingsFrom({ ...settings, [input.name]: value }, settings.calm);
-        write(SETTINGS_KEY, JSON.stringify(settings));
+        if (input.name === 'calm') keepReduce(Boolean(value));
+        settings = settingsFrom({ ...settings, [input.name]: value }, reduceOnDevice());
+        write(SETTINGS_KEY, JSON.stringify(recordOf(settings)));
         applySettings();
         showKey();
     });
@@ -781,8 +785,8 @@ function openTimingCheck(): void {
         running = false;
         const delay = delayFrom(clicks, taps);
         if (delay === null) { status.textContent = 'Not enough taps near the clicks to tell. Try again.'; return; }
-        settings = settingsFrom({ ...settings, tapDelay: Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, delay)) }, settings.calm);
-        write(SETTINGS_KEY, JSON.stringify(settings));
+        settings = settingsFrom({ ...settings, tapDelay: Math.max(TAP_DELAY.min, Math.min(TAP_DELAY.max, delay)) }, reduceOnDevice());
+        write(SETTINGS_KEY, JSON.stringify(recordOf(settings)));
         showDelay();
         status.textContent = delay >= 0 ? `Taps reach this device ${delay} ms after the click: that is now allowed for.` : `Taps come ${-delay} ms ahead of the click: that is now allowed for.`;
     };

@@ -117,10 +117,12 @@ test.describe('golden frames', () => {
     });
 
     test('basic: beat pulse, then reduced motion, 640×360', { tag: '@golden' }, async ({ page }, testInfo) => {
-        // Today only the conveyor's pop and hop dot and the phrase line's slide
-        // follow the computer's reduced-motion setting. The pop and the hop dot
-        // are the beat pulse, which is off by default, so it is turned on here:
-        // the 'pulse' set draws them, and the 'reduced' set must not.
+        // The computer's reduced-motion setting is followed by Reduce animation
+        // (src/ui/reduce-animation.ts) until a person chooses it here: the pop and
+        // the hop dot (the beat pulse, off by default, so it is turned on here),
+        // the phrase line's slide and the intro fades all stop. The 'pulse' set
+        // draws them; the 'reduced' set must not (its intro frames are a cut: the
+        // title card alone, and an empty phrase line, until the first tile).
         await buildProject(page, 'basic');
         await page.locator('#style-beat-pulse').check();
         await expect.poll(async () => (await hook(page, 'getStyle')).beatPulse).toBe(true);

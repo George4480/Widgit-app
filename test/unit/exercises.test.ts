@@ -3,7 +3,7 @@ import {
     ACTIVITIES, KEY_RANGE, REST, ROUNDS, TAP_ROUNDS, balanced, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
     type Area, type Kind, type Level, type Look,
 } from '../../src/exercises/model';
-import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, settingsFrom } from '../../src/exercises/settings';
+import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom } from '../../src/exercises/settings';
 import { clamp, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
 import { seededRandom } from '../../src/audio/synth';
@@ -252,11 +252,15 @@ describe('teaching settings', () => {
         expect(parseSettings('[1,2]')).toEqual(DEFAULT_SETTINGS);
     });
 
-    it('keep each choice on its own, and ignore what is not a choice', () => {
+    it('keep each choice on its own, and ignore what is not a choice; Reduce animation is the device\'s, not the record\'s', () => {
         const s = settingsFrom({ light: false, words: false, bySpeed: false, tempo: 60, calm: true, colour: 'no', countIn: 1, extra: true }, false);
-        expect(s).toEqual({ ...DEFAULT_SETTINGS, light: false, words: false, bySpeed: false, tempo: 60, calm: true });
+        expect(s).toEqual({ ...DEFAULT_SETTINGS, light: false, words: false, bySpeed: false, tempo: 60, calm: false });
         expect(settingsFrom({ tempo: 70 }).tempo).toBe(DEFAULT_SETTINGS.tempo);
-        expect(settingsFrom({ calm: false }, true).calm).toBe(false);
+        // Reduce animation is this device's setting, shared with See Song: a "calm" in the record is not read.
+        expect(settingsFrom({ calm: false }, true).calm).toBe(true);
+        expect(settingsFrom({ calm: true }, false).calm).toBe(false);
+        // ...and not written: the record keeps every setting but that one.
+        expect(recordOf(settingsFrom({ light: false }, true))).toEqual(Object.fromEntries(Object.entries({ ...DEFAULT_SETTINGS, light: false }).filter(([k]) => k !== 'calm')));
         expect(TEMPOS.map(beatSeconds)).toEqual([1, 0.75, 0.6]);
     });
 
