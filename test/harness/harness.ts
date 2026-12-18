@@ -91,6 +91,42 @@ function comparePixels(a: HTMLCanvasElement, b: HTMLCanvasElement) {
     return { differing, nonWhite };
 }
 
+/**
+ * Two canvases of the same size compared pixel by pixel: how many pixels differ, by how much at most (the largest
+ * difference in any channel, 0 to 255), how many pixels of the first are inked, and how many differ in a way a shift of
+ * one pixel does not explain: in either canvas, a pixel that no pixel of the other within one pixel of it comes within
+ * 32 levels of. pdf.js puts a line of text on whole pixels, and where its exact place is on the boundary between two it
+ * can land on either: the same text, a pixel higher. A shape missing, added or filled differently is not explained so.
+ */
+function differences(a: HTMLCanvasElement, b: HTMLCanvasElement) {
+    const w = a.width, h = a.height;
+    const pa = a.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const pb = b.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const gap = (p: Uint8ClampedArray, i: number, q: Uint8ClampedArray, j: number) =>
+        Math.max(Math.abs(p[i] - q[j]), Math.abs(p[i + 1] - q[j + 1]), Math.abs(p[i + 2] - q[j + 2]), Math.abs(p[i + 3] - q[j + 3]));
+    const nearby = (p: Uint8ClampedArray, q: Uint8ClampedArray, x: number, y: number) => {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const nx = x + dx, ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                if (gap(p, (y * w + x) * 4, q, (ny * w + nx) * 4) <= 32) return true;
+            }
+        }
+        return false;
+    };
+    let differing = 0, largest = 0, unexplained = 0, nonWhite = 0;
+    for (let i = 0; i < pa.length; i += 4) {
+        if (pa[i] !== 255 || pa[i + 1] !== 255 || pa[i + 2] !== 255) nonWhite++;
+        const d = gap(pa, i, pb, i);
+        if (d === 0) continue;
+        differing++;
+        largest = Math.max(largest, d);
+        const p = i / 4, x = p % w, y = Math.floor(p / w);
+        if (!nearby(pa, pb, x, y) || !nearby(pb, pa, x, y)) unexplained++;
+    }
+    return { differing, largest, unexplained, nonWhite };
+}
+
 const harness = {
     /**
      * Every page of each PDF, read by the page reader and by the oracle above,
@@ -122,6 +158,44 @@ const harness = {
             } finally {
                 await reader.destroy();
                 await legacyTask.destroy();   // pdf.js 6 releases a document through the task that opened it
+            }
+        }
+        return out;
+    },
+
+    /**
+     * Slice B2, sharper drawing: each tile of a page drawn on its own (PdfReader.renderArea), at the app's scale and at
+     * 2.5 times it, as the app draws a tile at the size a video shows it, and compared pixel for pixel with the same part
+     * of the whole page drawn at that scale. A tile's part is the box the caller gives (points of the page as shown, top
+     * left, y down), out to whole pixels and within the page. Reported per part: its box, and what differences() says.
+     */
+    async tilePartsVsPage(files: { name: string; b64: string; pages: { x: number; y: number; w: number; h: number }[][] }[]) {
+        const out = [];
+        for (const f of files) {
+            const reader = await openPdf((data) => pdfjsLib.getDocument({ data }), bytes(f.b64));
+            try {
+                for (let i = 1; i <= reader.pageCount; i++) {
+                    for (const step of [1, 2.5]) {
+                        const scale = PDF_PAGE_SCALE * step;
+                        const whole = (await reader.renderPage(i, { scale, createCanvas: pageCanvas })).canvas;
+                        for (const t of f.pages[i - 1] ?? []) {
+                            const x0 = Math.max(0, Math.floor(t.x * scale)), y0 = Math.max(0, Math.floor(t.y * scale));
+                            const x1 = Math.min(whole.width, Math.ceil((t.x + t.w) * scale));
+                            const y1 = Math.min(whole.height, Math.ceil((t.y + t.h) * scale));
+                            const area = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+                            const part = (await reader.renderArea(i, { scale, area, createCanvas: pageCanvas })).canvas;
+                            const cut = pageCanvas(area.width, area.height);
+                            cut.getContext('2d')!.drawImage(whole, area.x, area.y, area.width, area.height, 0, 0, area.width, area.height);
+                            const same = part.width === area.width && part.height === area.height;
+                            out.push({
+                                name: f.name, page: i, step, area, size: [part.width, part.height],
+                                ...(same ? differences(part, cut) : { differing: -1, largest: 255, unexplained: -1, nonWhite: 0 }),
+                            });
+                        }
+                    }
+                }
+            } finally {
+                await reader.destroy();
             }
         }
         return out;
