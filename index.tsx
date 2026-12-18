@@ -664,6 +664,36 @@ function setupEventListeners() {
         });
     });
 
+    // --- The logo: back to the start menu, on a double-click ---
+    // A link to the site's root, followed on a double-click (or double tap) so that a stray click on the logo never takes
+    // anyone away from their work; a single click does nothing. Enter on the focused logo follows it too, since a
+    // keyboard has no double-click. Leaving the page closes the project, so with work open (a board with tiles, or files
+    // chosen on the Upload view) it asks first, as Start Over does. A click that opens a new tab or window is the
+    // browser's own: it leaves this page as it is.
+    const brandHome = document.querySelector<HTMLAnchorElement>('.app-bar .brand-home');
+    const goHome = () => {
+        if (!brandHome) return;
+        if (!workOnPage()) { window.location.assign(brandHome.href); return; }
+        showConfirm({
+            title: '🏠 Go back to the start menu?',
+            message: 'This closes the project open here. Anything you have not saved is lost: save it first with Save, or with Save all to keep its board and songs with it.',
+            confirmText: 'Go to the start menu',
+            cancelText: 'Stay here',
+            danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
+            onConfirm: () => { window.location.assign(brandHome.href); },
+        });
+    };
+    brandHome?.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (e.detail === 0) goHome();   // Enter on the focused logo: a keyboard's way to follow it
+    });
+    brandHome?.addEventListener('dblclick', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        goHome();
+    });
+
     // --- Global Controls ---
     if (dom.global) {
         dom.global.btnUndo.addEventListener('click', historyUndo);
@@ -10515,6 +10545,12 @@ function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boar
             });
         },
     });
+}
+
+/** Whether leaving the page would lose anything: a board with tiles on it, or files chosen on the Upload view. */
+function workOnPage(): boolean {
+    const f = appState.files;
+    return appState.pages.some(p => p.symbols.length > 0) || !!(f.pdf || f.images.length > 0 || f.audioVocal || f.audioBacking);
 }
 
 /** Files dropped on a project view: the board of the open project, offered again. */
