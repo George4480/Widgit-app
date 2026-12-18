@@ -1,0 +1,80 @@
+{
+  "getView": {"view":"define-symbols-view","mode":"board","page":0,"title":"Board mode"},
+  "getOrder": {"steps":[],"count":3},
+  "getTimings": [{"start":0,"end":0,"direction":""},{"start":0,"end":0,"direction":""},{"start":0,"end":0,"direction":""}],
+  "getPages": [
+    {
+      "width": 794,
+      "height": 1123,
+      "sequence": [],
+      "tiles": [
+        {"x":40,"y":56,"width":220,"height":220,"direction":"","custom":true},
+        {"x":40,"y":309,"width":220,"height":220,"direction":"","custom":true},
+        {"x":322,"y":486.5,"width":150,"height":150,"direction":"","custom":false}
+      ]
+    }
+  ],
+  "getStyle": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 150,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "roundEnabled": false,
+    "roundVoices": 2,
+    "roundGap": 4,
+    "roundCountdown": true,
+    "roundCountInBeats": 4,
+    "canonEnabled": false,
+    "canonVoices": 2,
+    "canonEntries": [1,1,1],
+    "canonPhrasesEnabled": false,
+    "canonStarts": [0,0,0],
+    "canonEnds": [-1,-1,-1],
+    "canonLoopStart": -1,
+    "canonLoopEnd": -1,
+    "canonLoopRepeats": 0,
+    "canonUnisonFinish": false,
+    "canonCountdown": true,
+    "exportRes": "720",
+    "canonCountInBeats": 4,
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "getStages": {
+    "config": {
+      "enabled": false,
+      "levelCount": 3,
+      "levelModes": ["symbol","word","blank","blank","blank","blank"],
+      "wordBand": 0.3,
+      "selectedAssignmentLevel": 0,
+      "previewLevel": 0,
+      "exportMode": "single"
+    },
+    "steps": [],
+    "tiles": [0,0,0]
+  },
+  "getRound": {"start":-1,"end":-1,"enabled":false,"voices":2,"gap":4,"countdown":true,"countInBeats":4},
+  "getCanon": {
+    "enabled": false,
+    "voices": 2,
+    "entries": [1,1,1],
+    "phrasesEnabled": false,
+    "starts": [0,0,0],
+    "ends": [-1,-1,-1],
+    "loopStart": -1,
+    "loopEnd": -1,
+    "loopRepeats": 0,
+    "unisonFinish": false,
+    "countdown": true,
+    "countInBeats": 4
+  },
+  "getTiming": {"latencyOffset":0}
+}

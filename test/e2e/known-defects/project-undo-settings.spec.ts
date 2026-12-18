@@ -20,12 +20,9 @@ const SONG30 = 'audio/song30-full-44k.wav';
 
 // ---- Row 12: save and load ---------------------------------------------------
 
-test.fail('Save is enabled as soon as a karaoke project has been created', {
-    tag: ['@known-defect', '@KD01', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'After Start Project the Save button stays disabled until the first edit that takes an undo snapshot (usually the first Order tap). Only updateUndoRedoUI (index.tsx 8203) enables it, and startProject (1577) takes no snapshot. Board mode has the same defect (known-defects/upload-define.spec.ts). Found in Release 0.',
-    },
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('Save is enabled as soon as a karaoke project has been created', {
+    tag: ['@KD01', '@C12'],
 }, async ({ page }) => {
     await freshProject(page);
     expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(16);
@@ -34,12 +31,9 @@ test.fail('Save is enabled as soon as a karaoke project has been created', {
 
 // ---- Row 13: undo and redo ---------------------------------------------------
 
-test.fail('one Undo after recording puts back the timings from before the recording, and Redo brings the recording back', {
-    tag: ['@known-defect', '@KD38', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Recording timings takes no undo snapshot, and Undo restores the snapshot before the newest one (historyUndo, index.tsx 8211-8219). So one Undo after a recording drops the recording and also the last order tap, and Redo brings the tap back but not the recording. Plan: known defect.',
-    },
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('one Undo after recording puts back the timings from before the recording, and Redo brings the recording back', {
+    tag: ['@KD38', '@C13'],
 }, async ({ page }) => {
     await timedProject(page);
     expect(await syncState(page)).toEqual({ recording: false, timings: SONG8_TIMINGS });
@@ -56,12 +50,9 @@ test.fail('one Undo after recording puts back the timings from before the record
     });
 });
 
-test.fail('after Finish, one Undo in the Sync view keeps the tile list', {
-    tag: ['@known-defect', '@KD38', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Finish (finishOrderingSymbols, index.tsx 4113) builds the tile list the Sync view works on without taking a snapshot, so an Undo of the first edit made in Sync applies the last snapshot from the Order view, taken while that list was still empty: Sync is left with no tiles. Another case of the plan\'s known defect (an edit that took no snapshot is lost with the edit before it).',
-    },
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('after Finish, one Undo in the Sync view keeps the tile list', {
+    tag: ['@KD38', '@C13'],
 }, async ({ page }) => {
     await untimedSync(page);
     expect(await hook(page, 'getTimings')).toHaveLength(4);
@@ -72,16 +63,9 @@ test.fail('after Finish, one Undo in the Sync view keeps the tile list', {
         .toEqual({ stages: false, tiles: 4 });
 });
 
-test.fail('one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back', {
-    tag: ['@known-defect', '@KD38', '@C05'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Define-view edits take no undo snapshot: Delete (deleteSelectedSymbols, index.tsx 2929), Clear '
-            + '(clearCurrentPageSymbols, 2916), moves and resizes (handleDefineCanvasMove, 3215), custom pictures '
-            + '(handleSymbolUpload, 2798) and Add Tile (addEmptyTile, 1486). historyUndo (8211-8219) applies the '
-            + 'snapshot under the newest, so one Undo drops the edit and the one before it, and Redo brings back only '
-            + 'the one before; in board mode, where no tool takes a snapshot, Undo stays disabled. Plan: known defect.',
-    },
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('one Undo after a Define-view edit puts back the tiles from before it, and Redo brings the edit back', {
+    tag: ['@KD38', '@C05'],
 }, async ({ page }) => {
     const tiles = async () => (await hook(page, 'getPages'))[0].tiles;
     const count = async () => (await tiles()).length;
@@ -141,8 +125,7 @@ test.fail('one Undo after a Define-view edit puts back the tiles from before it,
         await confirmModal(page).button('Clear tiles').click();
     });
 
-    // Board mode starts with no snapshot. The first Add Tile is set-up, so the result does not
-    // depend on whether the first edit after creating a project can be undone (a separate defect).
+    // Board mode: the first Add Tile is set-up, the second the edit under test.
     await startBoard(page);
     await page.locator('#btn-add-tile').click();
     await undoRedo('board-mode Add Tile', count, () => page.locator('#btn-add-tile').click());
@@ -169,12 +152,28 @@ test.fail('Undo moves the sensitivity slider and its label back with the tiles i
     expect({ slider: await slider.inputValue(), label: await label.textContent() }).toEqual({ slider: '200', label: 'Low' });
 });
 
-test.fail('the first edit after creating a project can be undone', {
-    tag: ['@known-defect', '@KD40', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Start Project leaves the undo history empty (startProject, index.tsx 1577, takes no snapshot), so the first edit\'s snapshot is the oldest one and Undo stays disabled (updateUndoRedoUI, 8203; historyUndo needs two snapshots, 8212). Plan: known defect.',
-    },
+// The owner's live check (18 December): a box the detection found, deleted before the reading order was set, as the first
+// edit of an imported board. Undo stayed disabled.
+test('deleting a detected box as the first edit of a new project can be undone, and redone', {
+    tag: ['@KD38', '@KD40', '@C05'],
+}, async ({ page }) => {
+    await freshProject(page);
+    const count = async () => (await hook(page, 'getPages'))[0].tiles.length;
+    expect(await count()).toBe(16);
+    await clickTile(page, 5);
+    await deleteButton(page).click();
+    expect(await count()).toBe(15);
+    await expect(undoButton(page), 'Undo is there for the first edit').toBeEnabled();
+    await undoButton(page).click();
+    await expect.poll(count).toBe(16);
+    await expect(undoButton(page), 'and nothing before the project began').toBeDisabled();
+    await redoButton(page).click();
+    await expect.poll(count).toBe(15);
+});
+
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('the first edit after creating a project can be undone', {
+    tag: ['@KD40', '@C13'],
 }, async ({ page }) => {
     await freshProject(page);
     await openOrder(page);

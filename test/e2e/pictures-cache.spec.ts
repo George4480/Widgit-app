@@ -173,12 +173,16 @@ test('a photo on a tile is held once, not in every undo snapshot, and Undo gives
     const sizes = (await undoInfo(page)).sizes.slice(-4);
     expect(sizes.every((n) => n < 100_000), `snapshot sizes ${sizes.join(', ')}`).toBe(true);
 
-    // Another picture on tile 1, then a fifth step: Undo puts the photo back, the very one.
+    // Another picture on tile 1, then a fifth step: two Undos (the step, then the picture, each its own step since KD38's
+    // fix) put the photo back, the very one.
     await backToDefine(page);
     await uploadPicture(page, 0, fixtureFile('pictures/custom-1.png'));
     await openOrder(page);
     await tapTiles(page, [4]);
     expect((await hook(page, 'getTilePictures'))[0][0]).not.toBe(photoSrc);
+    await undoButton(page).click();
+    await expect.poll(async () => (await hook(page, 'getOrder')).steps.length, { timeout: 10_000 }).toBe(4);
+    expect((await hook(page, 'getTilePictures'))[0][0], 'one Undo takes back the step alone').not.toBe(photoSrc);
     await undoButton(page).click();
     await expect.poll(async () => (await hook(page, 'getTilePictures'))[0][0], { timeout: 10_000 }).toBe(photoSrc);
     expect((await hook(page, 'getTileCache')).undoPictures, 'the photo and the other picture, once each').toBe(2);

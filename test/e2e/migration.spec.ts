@@ -278,12 +278,9 @@ test.describe('@migration round trips', () => {
             test(`${name}: save, load in a fresh page, save again`, async ({ page }) => roundTrip(page, name, spec));
             continue;
         }
-        test.fail(`${name}: save, load in a fresh page, save again`, {
-            tag: ['@known-defect', '@KD01', '@C12'],
-            annotation: {
-                type: 'known-defect',
-                description: 'Save stays disabled in board mode until the first undo snapshot: only updateUndoRedoUI (index.tsx 8203) enables it, and no board-mode action takes a snapshot, so a new board can\'t be saved.',
-            },
+        // KD01, fixed (pending release): a board's history now begins with the board, so Save is there from the start.
+        test(`${name}: save, load in a fresh page, save again`, {
+            tag: ['@KD01', '@C12'],
         }, async ({ page }) => roundTrip(page, name, spec));
     }
 });

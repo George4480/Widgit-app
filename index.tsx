@@ -1619,6 +1619,7 @@ function startBoardMode() {
     img.src = canvas.toDataURL();
     img.onload = () => {
         appState.pages.push({ image: img, width, height, symbols: [], sequence: [] });
+        beginHistory();
         switchView('define-symbols-view');
         setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
     };
@@ -1632,6 +1633,7 @@ function addEmptyTile() {
     const x = Math.max(0, (page.width / 2) - (size / 2));
     const y = Math.max(0, (page.height / 2) - (size / 2));
     
+    saveHistoryState();
     page.symbols.push({
         x, y, width: size, height: size,
         customImage: null // Empty placeholder
@@ -1641,6 +1643,7 @@ function addEmptyTile() {
     appState.interaction.selectedIndices.clear();
     appState.interaction.selectedIndices.add(page.symbols.length - 1);
     drawCanvas(); updateToolbarUI();
+    saveHistoryState();
 }
 
 /** One page of a board as a picture: its background, then its tiles (an empty one as an outline). */
@@ -1777,6 +1780,7 @@ async function startProject() {
         // (which re-detects) or edits by hand if the automatic pass is off —
         // faster than starting from a blank page every time.
         for (let i = 0; i < appState.pages.length; i++) runGridDetection(i, false);
+        beginHistory();
 
         switchView('define-symbols-view');
         setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
@@ -3032,6 +3036,7 @@ async function handleSymbolUpload(fileList: FileList | null) {
 
     const img = new Image();
     img.onload = async () => {
+        saveHistoryState();
         if (appState.interaction.selectedIndices.size === 1) {
             // Replace the selected tile's picture, keeping its box (already grid-uniform).
             const idx = appState.interaction.selectedIndices.values().next().value;
@@ -3050,6 +3055,7 @@ async function handleSymbolUpload(fileList: FileList | null) {
         resizeCanvas();
         drawCanvas();
         updateToolbarUI();
+        saveHistoryState();
         dom.define.inputUploadSymbol.value = '';
     };
     img.src = createLocalUrl(file);
@@ -3345,6 +3351,7 @@ async function startMakeProject() {
         appState.interaction.selectedIndices.clear();
         await recordSources();
         await loadSongForSync();
+        beginHistory();
         switchView('define-symbols-view');
         updateMakeUI();
         setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
@@ -3425,6 +3432,7 @@ function openRequestedMake() {
 function clearCurrentPageSymbols() {
     const page = appState.pages[appState.currentPageIndex];
     if (page) {
+        saveHistoryState();
         // The steps and their recorded times go first: pruneGlobalSequence has to
         // see the tiles the steps still point at to keep the others' timings.
         pruneGlobalSequence(appState.currentPageIndex, { clearPage: true });
@@ -3435,11 +3443,13 @@ function clearCurrentPageSymbols() {
         appState.interaction.isDragging = false;
         updateToolbarUI();
         drawCanvas();
+        saveHistoryState();
     }
 }
 function deleteSelectedSymbols() {
     const page = appState.pages[appState.currentPageIndex];
     if (!page || appState.interaction.selectedIndices.size === 0) return;
+    saveHistoryState();
     const indicesToDelete = Array.from(appState.interaction.selectedIndices).sort((a: number, b: number) => b - a);
     indicesToDelete.forEach(index => {
         // Keep both the legacy per-page order and the cross-page sequence valid.
@@ -3454,6 +3464,7 @@ function deleteSelectedSymbols() {
     appState.interaction.isDragging = false;
     updateToolbarUI();
     drawCanvas();
+    saveHistoryState();
 }
 function selectSimilarColors() {
     const page = appState.pages[appState.currentPageIndex];
@@ -3722,6 +3733,7 @@ function handleDefineCanvasDown(e: MouseEvent | TouchEvent) {
 
     if (resizeIdx !== -1) {
         if (e.cancelable) e.preventDefault();
+        saveHistoryState();
         appState.interaction.dragAction = 'resize';
         appState.interaction.dragStart = {x, y};
         appState.interaction.isDragging = true;
@@ -3747,6 +3759,7 @@ function handleDefineCanvasDown(e: MouseEvent | TouchEvent) {
                 appState.interaction.selectedIndices.add(hitIndex);
             }
         }
+        saveHistoryState();
         appState.interaction.dragAction = 'move';
         appState.interaction.dragStart = {x, y};
     } else {
@@ -3821,10 +3834,13 @@ function handleDefineCanvasMove(e: MouseEvent | TouchEvent) {
     drawCanvas();
 }
 function handleDefineCanvasUp() {
+    // A move or a resize is one undo step, taken when it ends (a press that moved nothing adds none).
+    const moved = appState.interaction.dragAction === 'move' || appState.interaction.dragAction === 'resize';
     resizeOrigin = null;
     appState.interaction.isDragging = false;
     appState.interaction.dragAction = 'none';
     drawCanvas();
+    if (moved) saveHistoryState();
 }
 
 // --- Ids ---
@@ -5211,6 +5227,7 @@ function finishOrderingSymbols() {
         alert("No tiles in the reading order yet! Tap tiles on the page in the order they should play.");
         return;
     }
+    saveHistoryState();
     setupSyncView();
     switchView('sync-view');
 }
@@ -5864,7 +5881,8 @@ function handleSyncTapAction() {
         dom.sync.audio.playbackRate = syncPlaybackRate;
         dom.sync.audio.play();
 
-        // Reset timings to 0 (will be overwritten)
+        // Reset timings to 0 (will be overwritten). Undo after the recording comes back to the timings before it.
+        saveHistoryState();
         appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });
         updateSyncButtonUI();
     } else {
@@ -5952,6 +5970,7 @@ function updateSyncButtonUI() {
 function finishSync() {
     appState.isRecordingSync = false;
     dom.sync.audio.pause();
+    saveHistoryState();   // the recording is one undo step
     
     // Transition to Edit Mode
     dom.sync.visualCue.style.display = 'none';
@@ -5970,6 +5989,7 @@ function resetSync() {
     appState.interaction.selectedSyncIndex = -1;
     dom.sync.audio.pause(); dom.sync.audio.currentTime = 0;
     // Reset all times
+    saveHistoryState();
     appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });
     
     // Reset UI to Record Mode
@@ -5978,6 +5998,7 @@ function resetSync() {
     updateNavStripVisibility();
 
     updateSyncButtonUI();
+    saveHistoryState();   // clearing the timings is one undo step
 }
 
 // Timeline Navigation Functions
@@ -10431,6 +10452,16 @@ function saveHistoryState() {
         pruneUndoPictures();
         updateUndoRedoUI();
     }
+}
+
+/**
+ * A new project's history: the project as it begins is its first state, so its first edit can be undone (KD40) and it
+ * can be saved at once (KD01). A project opened from a file or made from a video does the same.
+ */
+function beginHistory() {
+    undoStack.length = 0;
+    redoStack.length = 0;
+    saveHistoryState();
 }
 
 function updateUndoRedoUI() {

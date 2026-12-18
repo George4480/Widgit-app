@@ -56,16 +56,12 @@ function topRowHighlights(page: Page): Promise<boolean[][]> {
 
 const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-test.fail('board mode: Save is enabled once a board has been created', {
-    tag: ['@known-defect', '@KD01', '@C01'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In board mode the Save button stays disabled. Only updateUndoRedoUI (index.tsx 8203) updates it, '
-            + 'and that runs when an undo snapshot is taken; startBoardMode (1459) takes none, and neither do the board '
-            + 'tools (Add Tile, Upload Image). Plan: known defect.',
-    },
+// Fixed (pending release) by the undo coverage the owner asked for after the live check: a new project's history begins with the project, and every edit takes its own snapshot.
+test('board mode: Save is enabled once a board has been created', {
+    tag: ['@KD01', '@C01'],
 }, async ({ page }) => {
     await startBoard(page);
+    await expect(page.locator('#btn-global-save'), 'as soon as the board exists, before any tile').toBeEnabled({ timeout: 2_000 });
     await page.locator('#btn-add-tile').click();
     expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(1);
     await expect(page.locator('#btn-global-save')).toBeEnabled({ timeout: 2_000 });

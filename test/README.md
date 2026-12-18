@@ -210,7 +210,7 @@ expected-fail test, and a fixed one only normal tests.
 
 | ID | Status | Row | Defect | Tests |
 |---|---|---|---|---|
-| KD01 | open | C01 | Save stays disabled after a project is created, until the first undo snapshot; in board mode no action takes one, so a new board can't be saved. | `known-defects/upload-define.spec.ts`, `migration.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD01 | fixed (pending release) | C01 | Save stays disabled after a project is created, until the first undo snapshot; in board mode no action takes one, so a new board can't be saved. A new project's history now begins with the project, so Save is there from the start. | `known-defects/upload-define.spec.ts`, `migration.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
 | KD02 | open | C02 | After the audio cards are swapped, the file lists still name the old files, so the × beside a name removes the other file. | `known-defects/upload-define.spec.ts` |
 | KD03 | fixed (pending release) for the app's own videos, by slice B2's drawing; the capture is unchanged | C03 | The video capture misses tile changes: micro's video kept no frame for its first and last steps. Since slice B2 a 720p video draws Follow the sheet's page at the frame's size and its highlight as thick as the preview does, and micro's video keeps a frame for every step. The capture's sampling (sampleSceneFrames) did not change: a video whose highlight is as faint as before could still lose steps. | `known-defects/upload-define.spec.ts` |
 | KD04 | fixed (pending release) for the app's own videos, by slice B2's drawing; the matching is unchanged | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. Since slice B2 micro's video is drawn sharper, its tile is detected at its own size on every frame, and every crop shows it. The matching (matchFrameBox) did not change. | `known-defects/upload-define.spec.ts` |
@@ -247,9 +247,9 @@ expected-fail test, and a fixed one only normal tests.
 | KD35 | fixed (pending release) | C12 | Keys a loaded file lacks keep the previously open project's values. | `migration.spec.ts` |
 | KD36 | fixed (pending release) | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `reopen.spec.ts` |
 | KD37 | fixed (pending release) | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `characterisation/c12-save-load.spec.ts` |
-| KD38 | open | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. | `known-defects/project-undo-settings.spec.ts` |
+| KD38 | fixed (pending release) | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. Each now takes its own snapshot (a drag one, when it ends). | `known-defects/project-undo-settings.spec.ts` |
 | KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
-| KD40 | open | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. | `known-defects/project-undo-settings.spec.ts` |
+| KD40 | fixed (pending release) | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. There is now, for a karaoke project, a board and a board made from cards; the owner's case, a detected box deleted before the order was set, is a test of its own. | `known-defects/project-undo-settings.spec.ts` |
 | KD41 | open | C13 | One drag of the word-strip slider takes a snapshot for every movement, so it can push the whole history out. | `known-defects/project-undo-settings.spec.ts` |
 | KD42 | open | C13 | Undo during a recording resets the recording, but the song keeps playing. | `known-defects/project-undo-settings.spec.ts` |
 | KD43 | fixed (pending release) | C14 | The stepper doesn't tell screen readers which step is the current one (no aria-current). | `known-defects/project-undo-settings.spec.ts` |
@@ -746,9 +746,10 @@ loads, and that saving loses nothing.
 - **Committed formats** (`test/fixtures/formats/<version>/`). The first file each
   round trip saves is committed, with the state it loads as, and every committed
   file must keep loading as recorded, on the keys its recorded state lists. Today
-  that is format 0.1.0 (what the Release 0 build saved) and 0.2.0 (which adds
-  ids, assets and sources), for every reference project except `board-mode`, whose
-  Save stays disabled (a known defect). A new build's tap times may differ from
+  that is format 0.1.0 (what the Release 0 build saved), 0.2.0 (which adds ids,
+  assets and sources) and 0.2.1 (which adds the music a board made from cards was
+  made with), for every reference project; `board-mode` has a file of 0.2.1 only,
+  as its Save was disabled until then (KD01). A new build's tap times may differ from
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.
 
