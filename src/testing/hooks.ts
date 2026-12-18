@@ -46,6 +46,8 @@ export interface TestInternals {
         defineScale: number; exporting: boolean;
         /** An export's Reduce animation, decided at its start (null when nothing is being exported). */
         reduceFixed: boolean | null;
+        /** Frames the video picker still holds: captured, and cropped (KD07: none once a project is made from them). */
+        videoFramesHeld: number;
     };
 }
 

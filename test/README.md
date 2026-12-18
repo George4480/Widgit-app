@@ -216,7 +216,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD04 | open | C03 | Apply crops later frames to a neighbouring tile when the chosen tile is detected as a taller box there. | `known-defects/upload-define.spec.ts` |
 | KD05 | open | C03 | Apply and Use whole frames tick again every frame the teacher unticked. | `known-defects/upload-define.spec.ts` |
 | KD06 | open | C03 | After Create from a video, the Define view's sensitivity slider shows its old value, not the detection setting in use. | `known-defects/upload-define.spec.ts` |
-| KD07 | open | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
+| KD07 | fixed (pending release) | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
 | KD08 | open | C03 | The crop editor's sensitivity slider doesn't change which tiles are found: detection always uses a fixed margin. | `known-defects/upload-define.spec.ts` |
 | KD09 | open | C03 | Reconstruct recovers 2 of the 8 steps of a sheet-mode video. | `known-defects/upload-define.spec.ts` |
 | KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |

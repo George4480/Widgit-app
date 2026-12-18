@@ -361,6 +361,7 @@ if (import.meta.env.MODE === 'test') {
             defineScale: defineScale(), exporting: renderAbort !== null,
             /** An export's Reduce animation, decided at its start (null when nothing is being exported). */
             reduceFixed: exportReduce,
+            videoFramesHeld: _videoCandidates.length + (_videoCroppedUrls?.length ?? 0),
         }),
     }));
 }
@@ -781,6 +782,7 @@ function setupEventListeners() {
                 return;
             }
             document.getElementById('fullpage-picker-overlay')!.style.display = 'none';
+            releaseVideoFrames();
         } finally {
             btn.disabled = false; manualBtn.disabled = false;
             btn.textContent = 'Reconstruct automatically';
@@ -1776,6 +1778,21 @@ let _videoAudioFile: File | null = null;
 // Tile crop defined on the first captured frame (normalized 0..1), applied to
 // every frame so the imported tiles come out uniform. Null = use whole frames.
 let _videoCroppedUrls: string[] | null = null;
+
+/**
+ * The picker lets go of the frames it captured once a project is made from them (KD07): the tiles hold the ones
+ * chosen, and nothing else needs the rest. A frame held at a `blob:` address has the address revoked.
+ */
+function releaseVideoFrames() {
+    for (const url of [..._videoCandidates.map(c => c.dataUrl), ...(_videoCroppedUrls ?? [])]) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+    }
+    _videoCandidates = [];
+    _videoCroppedUrls = null;
+    const grid = document.getElementById('video-frame-grid');
+    if (grid) grid.replaceChildren();
+    document.getElementById('video-crop-img')?.removeAttribute('src');
+}
 
 async function handleVideoImport(file: File) {
     const overlay = document.getElementById('video-processing-overlay')!;
@@ -2804,6 +2821,7 @@ async function createProjectFromVideoFrames() {
 
     undoStack.length = 0; redoStack.length = 0;
     saveHistoryState();
+    releaseVideoFrames();
     switchView('define-symbols-view');
     setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
 }

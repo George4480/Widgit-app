@@ -176,15 +176,12 @@ test.describe('video import of micro', () => {
         }).toEqual({ value: '200', label: 'Low' });
     });
 
-    test.fail('after Create, the picker lets go of the captured frames, and only the song\'s object URL is left', {
-        tag: ['@known-defect', '@KD07', '@C03'],
-        annotation: {
-            type: 'known-defect',
-            description: 'After Create (createProjectFromVideoFrames, index.tsx 2607) the captured frames stay in memory: '
-                + 'the hidden picker keeps every frame picture (#video-frame-grid, #video-crop-img), and _videoCandidates and '
-                + '_videoCroppedUrls (1634-1638) are never cleared. Of the object URLs, the video\'s is revoked '
-                + '(handleVideoImport, 1670) and the song\'s is in use. Plan: known defect.',
-        },
+    // KD07, fixed in slice B1: after Create (createProjectFromVideoFrames) the captured frames used to stay in memory,
+    // in the hidden picker (#video-frame-grid, #video-crop-img) and in _videoCandidates and _videoCroppedUrls.
+    // releaseVideoFrames lets go of them. Of the object URLs, the video's is revoked (handleVideoImport) and the song's
+    // is in use.
+    test('after Create, the picker lets go of the captured frames, and only the song\'s object URL is left', {
+        tag: ['@KD07', '@C03'],
     }, async ({ page }) => {
         const video = await sheetVideo(page, 'micro');
         // Record every object URL made and revoked from the next page load on.
@@ -215,7 +212,8 @@ test.describe('video import of micro', () => {
         expect({
             framesInGrid: await page.locator('#video-frame-grid img').count(),
             frameInEditor: /^(data|blob):/.test((await page.locator('#video-crop-img').getAttribute('src')) ?? ''),
-        }).toEqual({ framesInGrid: 0, frameInEditor: false });
+            framesHeld: (await hook(page, 'getUi')).videoFramesHeld,
+        }).toEqual({ framesInGrid: 0, frameInEditor: false, framesHeld: 0 });
     });
 });
 
@@ -266,6 +264,17 @@ test.fail('Reconstruct automatically recovers all 8 steps of a sheet video, in o
     // Each step starts within 0.75 s of its tap (a frame is kept once the picture has settled).
     expect(starts.map((s, i) => Math.abs(s - taps[i]) <= 0.75), `step starts ${starts.join(', ')}`)
         .toEqual(taps.map(() => true));
+});
+
+// KD07 for the other way a video becomes a project: Reconstruct automatically lets go of the frames too.
+test('after Reconstruct, the picker lets go of the captured frames too', { tag: ['@KD07', '@C03'] }, async ({ page }) => {
+    const video = await sheetVideo(page, 'eight');
+    await openApp(page);
+    expect(await importVideo(page, video)).toBe('fullpage');
+    expect((await hook(page, 'getUi')).videoFramesHeld, 'the frames captured from the video').toBeGreaterThan(0);
+    await page.locator('#btn-fullpage-reconstruct').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+    expect((await hook(page, 'getUi')).videoFramesHeld, 'the frames held once the project is made').toBe(0);
 });
 
 test.describe('re-detection and the selection', () => {

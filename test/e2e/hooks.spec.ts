@@ -29,7 +29,7 @@ test.describe('test hook @hooks', () => {
         expect(await hook(page, 'getUi')).toEqual({
             syncPlaybackRate: 1, orderLoopMode: false, orderInsertAt: -1, scaffoldLastTile: -1,
             canonPickVoice: 1, canonPhrasePicking: false, canonLoopPicking: false,
-            defineScale: 1, exporting: false, reduceFixed: null,
+            defineScale: 1, exporting: false, reduceFixed: null, videoFramesHeld: 0,
             selected: [], dragAction: 'none', isDragging: false, zoomLevel: 1, timelineZoom: 100,
             selectedSyncIndex: -1, syncScrollX: 0, isRecordingSync: false, currentSyncIndex: 0,
             currentPageIndex: 0,
