@@ -675,7 +675,7 @@ function setupEventListeners() {
         if (!brandHome) return;
         if (!workOnPage()) { window.location.assign(brandHome.href); return; }
         showConfirm({
-            title: '🏠 Go back to the start menu?',
+            title: 'Go back to the start menu?',
             message: 'This closes the project open here. Anything you have not saved is lost: save it first with Save, or with Save all to keep its board and songs with it.',
             confirmText: 'Go to the start menu',
             cancelText: 'Stay here',

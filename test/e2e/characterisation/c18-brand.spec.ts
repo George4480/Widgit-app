@@ -245,7 +245,7 @@ test.describe('@C18 a double-click on the logo goes back to the start menu', () 
         await page.waitForTimeout(500);
         await expect(dialog(page), 'one click asks nothing').toHaveCount(0);
         await logoLink(page).dblclick();
-        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🏠 Go back to the start menu?');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
         await expect(dialog(page).locator('.warning-modal-body')).toContainText('Anything you have not saved is lost');
         await expect(dialog(page)).toHaveCount(1);
         await expect(dialog(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
@@ -283,7 +283,7 @@ test.describe('@C18 a double-click on the logo goes back to the start menu', () 
         await open();
         await page.locator('#resource-tray').getByRole('button', { name: /^Place Beet\b/ }).click();
         await logoLink(page).dblclick();
-        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🏠 Go back to the start menu?');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
         await dialog(page).getByRole('button', { name: 'Go to the start menu' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
     });

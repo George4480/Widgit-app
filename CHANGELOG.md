@@ -12,7 +12,7 @@ back to the start menu; a single click does nothing, so a stray click never take
 on the focused logo goes too, since a keyboard has no double-click. Its tooltip says "Double-click to go back to the
 start menu", and it is a little brighter under the pointer. With nothing open it goes straight there. With work on the
 page (a board with tiles on it, or files chosen on the Upload view), leaving would close it, so it asks first, as Start
-Over does: "🏠 Go back to the start menu?", with Stay here (the safe choice, focused) or Go to the start menu. A click
+Over does: "Go back to the start menu?", with Stay here (the safe choice, focused) or Go to the start menu. A click
 that opens a new tab is the browser's own.
 
 Tests: `characterisation/c18-brand.spec.ts` (new: the link, its name, tooltip and where it goes; a single click doing
