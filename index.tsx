@@ -3164,7 +3164,7 @@ async function ensurePageCanvasFits(page: ProjectPage, neededBottom: number) {
     await new Promise<void>(r => { img.onload = () => r(); img.src = c.toDataURL(); });
     page.image = img;
     page.height = newH;
-    invalidatePageThumbs(appState.currentPageIndex);
+    invalidatePageBoxes(appState.currentPageIndex);
 }
 
 // --- Define Symbols Logic ---
@@ -3313,7 +3313,7 @@ const makeDoor: MakeDoor = {
                 const next = sym.customImage ? map.get(getBase64Image(sym.customImage as HTMLImageElement)) : undefined;
                 if (next) sym.customImage = next;
             }
-            invalidatePageThumbs(i);
+            invalidatePageBoxes(i);
         });
         resizeCanvas(); drawCanvas();
         saveHistoryState();
@@ -3356,7 +3356,7 @@ function clearCurrentPageSymbols() {
         pruneGlobalSequence(appState.currentPageIndex, { clearPage: true });
         page.symbols = [];
         page.sequence = [];
-        invalidatePageThumbs(appState.currentPageIndex);
+        invalidatePageBoxes(appState.currentPageIndex);
         appState.interaction.selectedIndices.clear();
         appState.interaction.isDragging = false;
         updateToolbarUI();
@@ -3375,7 +3375,7 @@ function deleteSelectedSymbols() {
         page.symbols.splice(index, 1);
         page.sequence = page.sequence.filter(i => i !== index).map(i => i > index ? i - 1 : i);
     });
-    invalidatePageThumbs(appState.currentPageIndex);
+    invalidatePageBoxes(appState.currentPageIndex);
     appState.interaction.selectedIndices.clear();
     appState.interaction.isDragging = false;
     updateToolbarUI();
@@ -3597,7 +3597,7 @@ function runGridDetection(pageIndex: number = appState.currentPageIndex, draw: b
     pruneGlobalSequence(pageIndex, { clearPage: true });
     page.symbols = []; // Clear previous
     page.sequence = [];
-    invalidatePageThumbs(pageIndex);
+    invalidatePageBoxes(pageIndex);
 
     // Object detection first (handles coloured backgrounds, staggered rows,
     // touching tiles, and ignores titles/logos); the legacy row-band scan only
@@ -3989,16 +3989,20 @@ function drawPageJumpMarker(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
     ctx.restore();
 }
 
-// Thumbnail cache keyed by page:sym so re-rendering the strip is cheap even
-// with a long, repeat-heavy sequence.
+// The Order strip's thumbnails, found by what they show (the picture, the part of it and the size), so re-rendering
+// the strip is cheap even with a long, repeat-heavy sequence, and a tile given another picture, moved or resized gets
+// a fresh one (KD14: they were found by page and tile number). The oldest go first past THUMB_CACHE_MAX.
 const _thumbCache = new Map<string, string>();
+const THUMB_CACHE_MAX = 600;
 function stepThumb(pageIdx: number, symIdx: number): string {
-    const key = `${pageIdx}:${symIdx}`;
-    const cached = _thumbCache.get(key);
-    if (cached) return cached;
     const page = appState.pages[pageIdx];
     const sym = page?.symbols[symIdx];
     if (!sym) return '';
+    const key = sym.customImage
+        ? derivativeKey(pictureNames.nameOf(sym.customImage), null, 80, 80)
+        : derivativeKey(pictureNames.nameOf(page.image), { x: sym.x, y: sym.y, width: sym.width, height: sym.height }, 80, 80);
+    const cached = _thumbCache.get(key);
+    if (cached) return cached;
     const off = document.createElement('canvas');
     off.width = 80; off.height = 80;
     const c = off.getContext('2d');
@@ -4008,13 +4012,12 @@ function stepThumb(pageIdx: number, symIdx: number): string {
     }
     const url = off.toDataURL();
     _thumbCache.set(key, url);
+    if (_thumbCache.size > THUMB_CACHE_MAX) _thumbCache.delete(_thumbCache.keys().next().value!);
     return url;
 }
-// Symbols on a page changed (deleted/cleared/redetected) — drop its thumbs.
-function invalidatePageThumbs(pageIdx: number) {
-    Array.from(_thumbCache.keys())
-        .filter(k => k.startsWith(`${pageIdx}:`))
-        .forEach(k => _thumbCache.delete(k));
+// Tiles on a page changed (deleted, cleared, redetected): the sheet's crop box for the page is worked out again. The
+// thumbnails need nothing: a changed tile has a new key.
+function invalidatePageBoxes(pageIdx: number) {
     _bboxCache.delete(pageIdx);
 }
 
@@ -4755,9 +4758,24 @@ function drawTileMaybeMasked(
     if (!oc) { ctx.drawImage(img, dx, dy, dw, dh); return; }
     oc.clearRect(0, 0, w, h);
     oc.drawImage(img, 0, 0, w, h);
-    drawContentMask(oc, tileMaskColor(img, tileSourceKey(sym)), 0, 0, w, h,
+    drawContentMask(oc, tileMaskColor(img, tileKeyOf(sym) ?? tileSourceKey(sym)), 0, 0, w, h,
         scaffoldMaskModeAt(level, sym.globalIndex ?? 0), appState.scaffold.wordBand);
     ctx.drawImage(_maskScratch, 0, 0, w, h, dx, dy, dw, dh);
+}
+
+/**
+ * While the song's list lines up step for step with the reading order, each entry shows its tile's picture as it is
+ * now: a picture replaced in the Define view reaches the song, its strips and its masks (KD14). The entries are
+ * otherwise copies made when the list was built, kept so recorded times survive a round trip. The Sync and Result
+ * views do this as they open (Finish opens the Sync view).
+ */
+function refreshFlatPictures() {
+    const seq = effectiveSequence();
+    if (!flatMatchesSequence(seq)) return;
+    seq.forEach((step, i) => {
+        const tile = appState.pages[step.page]?.symbols[step.sym];
+        if (tile) appState.symbols[i].customImage = tile.customImage;
+    });
 }
 
 function finishOrderingSymbols() {
@@ -4793,6 +4811,7 @@ function setupSyncView() {
     dom.sync.visualCue.style.display = hasTimings ? 'none' : 'flex';
     dom.sync.containerFineTuning.style.display = hasTimings ? 'block' : 'none';
     updateNavStripVisibility();
+    refreshFlatPictures();
     void showSongTiles();   // the strip and the now-and-next pictures fill in as they are made
 
     dom.sync.audio.playbackRate = syncPlaybackRate; // keep chosen speed on re-entry
@@ -6657,6 +6676,7 @@ async function setupResultView() {
     _bboxCache.clear(); // sheet-mode crop boxes recomputed for current tiles
     syncStyleControls();
     updatePlayButton();
+    refreshFlatPictures();
     await showSongTiles();
     renderScaffoldControls();
     renderTriggerStrips();
@@ -7704,7 +7724,7 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             const mw = s.width * scale;
             const mh = s.height * scale;
             if (my + mh < 0 || my > h) return; // outside the visible window
-            drawContentMask(ctx, tileMaskColor(tileImage(i), tileSourceKey(s)), mx, my, mw, mh,
+            drawContentMask(ctx, tileMaskColor(tileImage(i), tileKeyOf(s) ?? tileSourceKey(s)), mx, my, mw, mh,
                 scaffoldMaskModeAt(sheetLevel, i), appState.scaffold.wordBand);
         });
     }

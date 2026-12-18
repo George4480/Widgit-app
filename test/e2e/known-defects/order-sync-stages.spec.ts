@@ -17,12 +17,10 @@ import {
 
 // ---- Row 6: Order view ---------------------------------------------------
 
-test.fail('a picture replaced in the Define view reaches the Order thumbnail', {
-    tag: ['@known-defect', '@KD14', '@C06'],
-    annotation: {
-        type: 'known-defect',
-        description: 'After Upload Image replaces a tile\'s picture in the Define view, the Order strip still shows the old picture. stepThumb (index.tsx 3477) caches each tile\'s thumbnail, and handleSymbolUpload (index.tsx 2798; the picture is set at 2809) does not clear it with invalidatePageThumbs (index.tsx 3496). Plan: known defect.',
-    },
+// KD14, fixed in slice B1: the Order strip's thumbnails were cached by page and tile number (stepThumb), so a tile
+// given another picture kept showing the old one. They are found by what they show now.
+test('a picture replaced in the Define view reaches the Order thumbnail', {
+    tag: ['@KD14', '@C06'],
 }, async ({ page }) => {
     await freshProject(page);
     await openOrder(page);
@@ -35,12 +33,9 @@ test.fail('a picture replaced in the Define view reaches the Order thumbnail', {
         .toBeLessThanOrEqual(3);
 });
 
-test.fail('a tile moved or resized in the Define view gets a fresh Order thumbnail', {
-    tag: ['@known-defect', '@KD14', '@C06'],
-    annotation: {
-        type: 'known-defect',
-        description: 'After a tile is moved or resized in the Define view, the Order strip still shows its old crop. handleDefineCanvasMove (index.tsx 3215) changes the tile\'s box but does not clear its cached thumbnail (stepThumb, index.tsx 3477; invalidatePageThumbs, index.tsx 3496). Plan: known defect.',
-    },
+// KD14, fixed in slice B1: a moved or resized tile kept its old thumbnail for the same reason; its new box is a new key.
+test('a tile moved or resized in the Define view gets a fresh Order thumbnail', {
+    tag: ['@KD14', '@C06'],
 }, async ({ page }) => {
     await freshProject(page);
     await openOrder(page);
