@@ -327,12 +327,11 @@ async function uploadPicture(page: Page, tile: number, png: Buffer): Promise<voi
     await expect.poll(async () => (await hook(page, 'getPages'))[shown].tiles[tile].custom).toBe(true);
 }
 
-test.fail('a custom picture keeps its own shape where it is drawn', {
-    tag: ['@known-defect', '@KD52', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'A custom picture is stretched to fill its tile\'s box: buildFlatSymbolFor draws it into a canvas the size of the box (index.tsx 4028), which the conveyor and the other modes then show, and Follow the sheet draws it over the page at the box\'s size (index.tsx 6679). A wide picture on a tall tile comes out tall. Found in Release 0.',
-    },
+// KD52, fixed in slice B2: a custom picture was stretched to fill its tile's box, in the step's picture (and so every
+// mode but Follow the sheet) and in Follow the sheet. It is drawn fitted, with its own shape, everywhere
+// (drawPictureFitted); pictures-fit.spec.ts checks the other draw sites.
+test('a custom picture keeps its own shape where it is drawn', {
+    tag: ['@KD52', '@C10'],
 }, async ({ page }) => {
     // Pure green: no blend of the fixtures' colours, the background or the
     // sheet's yellow glow comes within 60 of it.

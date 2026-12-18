@@ -197,12 +197,20 @@ export function deleteButton(page: Page) {
 
 /**
  * Colours of the Define canvas inside one tile of the page on show: a 6 x 6
- * grid of points across the middle half of the tile, as flat RGB values.
+ * grid of points across the middle half of the tile, as flat RGB values. With
+ * `shape` (a picture's width divided by its height), the points are taken across
+ * the middle half of where a picture of that shape is drawn in the tile: fitted
+ * in it and centred (slice B2, KD52), not stretched to it.
  */
-export async function defineTileColours(page: Page, tile: number): Promise<number[]> {
+export async function defineTileColours(page: Page, tile: number, shape?: number): Promise<number[]> {
     const pg = await shownPage(page);
-    const t = pg.tiles[tile];
-    if (!t) throw new Error(`no tile ${tile}`);
+    const box = pg.tiles[tile];
+    if (!box) throw new Error(`no tile ${tile}`);
+    let t = box;
+    if (shape) {
+        const width = Math.min(box.width, box.height * shape), height = width / shape;
+        t = { ...box, x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+    }
     return page.locator('#define-canvas').evaluate((c: HTMLCanvasElement, a) => {
         const k = c.width / a.pageWidth;
         const g = c.getContext('2d')!;

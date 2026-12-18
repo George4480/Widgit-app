@@ -261,7 +261,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD49 | fixed in the UI overhaul | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
 | KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
-| KD52 | open | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
+| KD52 | fixed (pending release) | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 | KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD54 | fixed (pending release) | C17 | The canon picker's pressed voice button and its voice badges have text under WCAG AA's 4.5:1 on the voice colours: dark text on voice 2's red is 4.3:1, and the white V2 to V4 badges are 3.9:1, 3.3:1 and 3.2:1. | `known-defects/result-exports.spec.ts` |
 | KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
@@ -413,6 +413,16 @@ export pins what it draws; undo snapshots name each tile's own picture by a refe
 The hooks it reads: `getTileCache` (each step's key, what is held, shown and exported,
 the cache's counts, and how many pictures undo holds), `tileHashes`, `forgetTileCache`
 and `verifyAssets`.
+
+## A tile's own picture keeps its shape (slice B2, KD52)
+
+`test/e2e/pictures-fit.spec.ts` (`@pictures-fit`, criterion B2.1) gives a portrait tile a wide picture (300 x 100,
+pure green with a one-pixel border) and measures the green wherever the app draws a tile's own picture: the Define and
+Order canvases (their own pixels; the Order view lays a quarter-white veil over a tile not yet in the order), the Order
+strip's thumbnail, a frame of each of the six modes at 1280 x 720, and, in board mode, the board's images (ZIP) and the
+board PDF (its one picture read back with pdf.js). Each must keep the picture's width:height within 1%, or 1 px of
+rounding on each side where that allows more. One `drawPictureFitted` serves all seven places; putting the stretched
+drawing back at any one of them fails the test.
 
 ## Provenance
 
@@ -905,6 +915,12 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   and box; since slice B1 they key it by the picture's image key, so the check
   holds as written;
 - the fast export path's codec choice (`test/expected/codecs.json`);
+- the whole sheet of a PDF page (slice B2, commit 0; KD55): page 1 of each page-area
+  fixture drawn as today and as its whole MediaBox (`wholeSheet`,
+  `test/e2e/pdf-whole-sheet.spec.ts`, `@whole-sheet`). The artwork the page area cuts
+  off comes back, and nothing in the page area moves; pdf.js does not say what the
+  MediaBox is, so the test takes it from the fixtures. The record is
+  `docs/verification/whole-page-feasibility.md`;
 - the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
   drew a PDF page before the reader existed. The harness keeps a copy of those
   steps (`legacyPage`) as the oracle; the reader's canvas must equal the oracle's,

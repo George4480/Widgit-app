@@ -127,6 +127,68 @@ const harness = {
         return out;
     },
 
+    /**
+     * Slice B2, commit 0 (the feasibility check for whole PDF pages, KD55): page 1 of each file drawn twice at the app's
+     * scale, as today (the page area, by the oracle above) and as the whole sheet (`media`, the MediaBox: pdf.js does
+     * not say what it is, so the caller gives it). The sheet is drawn through the page's own viewport, shifted so the
+     * MediaBox starts at the canvas's corner. Reported: the sheet's size and where the page area sits in it, how many
+     * pixels of the page area differ between the two and by how much at most, how far the farthest one is from the page
+     * area's edge, and how many inked pixels lie outside the page area.
+     */
+    async wholeSheet(files: { name: string; b64: string; media: number[] }[]) {
+        const out = [];
+        for (const f of files) {
+            const task = pdfjsLib.getDocument({ data: bytes(f.b64) });
+            try {
+                const doc = await task.promise;
+                const page = await doc.getPage(1);
+                const today = await legacyPage(doc, 1);
+                const viewport = page.getViewport({ scale: PDF_PAGE_SCALE });
+                const t = viewport.transform;
+                const [mx0, my0, mx1, my1] = f.media;
+                const xs: number[] = [], ys: number[] = [];
+                for (const [x, y] of [[mx0, my0], [mx1, my0], [mx0, my1], [mx1, my1]]) {
+                    xs.push(t[0] * x + t[2] * y + t[4]);
+                    ys.push(t[1] * x + t[3] * y + t[5]);
+                }
+                const minX = Math.min(...xs), minY = Math.min(...ys);
+                const sheet = document.createElement('canvas');
+                sheet.width = Math.ceil(Math.max(...xs) - minX);
+                sheet.height = Math.ceil(Math.max(...ys) - minY);
+                const sctx = sheet.getContext('2d', { willReadFrequently: true })!;
+                await page.render({ canvas: null, canvasContext: sctx, viewport, transform: [1, 0, 0, 1, -minX, -minY] }).promise;
+                const ox = Math.round(-minX), oy = Math.round(-minY);
+                const a = today.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, today.width, today.height).data;
+                const b = sctx.getImageData(ox, oy, today.width, today.height).data;
+                let differing = 0, largest = 0, farthest = 0;
+                for (let i = 0; i < a.length; i += 4) {
+                    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+                    if (d === 0) continue;
+                    differing++;
+                    largest = Math.max(largest, d);
+                    const x = (i / 4) % today.width, y = Math.floor(i / 4 / today.width);
+                    farthest = Math.max(farthest, Math.min(x, y, today.width - 1 - x, today.height - 1 - y));
+                }
+                const all = sctx.getImageData(0, 0, sheet.width, sheet.height).data;
+                let inkOutside = 0;
+                for (let y = 0; y < sheet.height; y++) for (let x = 0; x < sheet.width; x++) {
+                    if (x >= ox && x < ox + today.width && y >= oy && y < oy + today.height) continue;
+                    const i = (y * sheet.width + x) * 4;
+                    if (all[i + 3] > 0 && (all[i] < 240 || all[i + 1] < 240 || all[i + 2] < 240)) inkOutside++;
+                }
+                out.push({
+                    name: f.name, rotate: page.rotate, view: page.view,
+                    pageArea: { width: today.width, height: today.height, x: -minX, y: -minY },
+                    sheet: { width: sheet.width, height: sheet.height },
+                    differing, largest, farthest, inkOutside,
+                });
+            } finally {
+                await task.destroy();
+            }
+        }
+        return out;
+    },
+
     /** detectTiles on every page, at each sensitivity, with the app's minimum size (20 px). */
     async detect(files: { name: string; b64: string }[], thresholds: number[]) {
         const pages = await boardPages(files);
