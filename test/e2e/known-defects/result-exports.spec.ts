@@ -140,10 +140,11 @@ test.fail('a video\'s file name tags the stage that was previewed when its expor
 
 // KD63, fixed: the real-time export asked MediaRecorder for the first of "video/webm;codecs=vp9", "…vp8", "video/webm"
 // and "video/mp4" that isTypeSupported accepted, and for "video/webm" when it accepted none. Firefox refuses at start()
-// a list of codecs that names no sound codec when the stream has sound, and a browser offering none of the four was never
-// asked for its own format (Playwright's WebKit on Linux refused "video/webm"): either way an alert and no file. Found by
-// the export smoke test on CI, 18 December 2026. The formats are now asked for with the sound's codec named, then the
-// plain containers, then none at all, each until one starts (src/runtime/recorder.ts; test/unit/recorder.test.ts).
+// a list of codecs that names no sound codec when the stream has sound: an alert and no file. Found by the export smoke
+// test on CI, 18 December 2026. A browser offering none of the four would have been asked for "video/webm" anyway, never
+// for its own format; no browser seen does that, so the second test stands for one that might. The formats are now asked
+// for with the sound's codec named, then the plain containers, then none at all, each until one starts
+// (src/runtime/recorder.ts; test/unit/recorder.test.ts).
 test('a real-time export keeps its sound in a browser that wants the sound\'s codec named, as Firefox does', {
     tag: ['@KD63', '@C11'],
 }, async ({ page }) => {

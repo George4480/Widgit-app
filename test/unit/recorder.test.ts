@@ -101,7 +101,7 @@ describe('startRecorder', () => {
         expect(b.made).toHaveLength(1);
     });
 
-    it('WebKit on Linux: offers none of the formats and refuses any named, so the browser\'s own is asked for, with no format', () => {
+    it('a browser that offers none of the formats and refuses any named: its own is asked for, with no format', () => {
         const b = browser({ offered: () => false, refuseNew: (o) => (o.mimeType ? `not ${o.mimeType}` : null) });
         const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
         expect(format).toBe(OWN_FORMAT);

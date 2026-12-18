@@ -8,8 +8,11 @@
 //     "video/webm;codecs=vp8", then at start() refuses to record a sound track under it ("An audio track cannot be
 //     recorded: video/webm;codecs=vp8 indicates an unsupported codec"; CI, 18 December 2026). So a stream with sound
 //     asks for "vp9,opus" and "vp8,opus". Chromium records Opus sound in WebM either way, so its files do not change.
-//   - A browser may offer none of the listed formats and still record in its own. Playwright's WebKit on Linux
-//     offered none and refused "video/webm", which was the app's fallback. So the last try names no format.
+//   - A browser may offer none of the listed formats and still record in its own. When the browser offered none, the
+//     app used to ask for "video/webm" anyway, which such a browser would refuse. Now the last try names no format.
+//     No such browser has been seen: this is a safeguard, not a reported failure.
+//   - A browser may have no MediaRecorder at all. Playwright's WebKit on Linux has none (CI, 18 December 2026). Then
+//     nothing here can help: the caller decides what to do instead.
 // Each format is tried until one starts. The constructor and start() can each refuse, and either refusal moves on
 // to the next format. A recorder that did not start is dropped.
 //

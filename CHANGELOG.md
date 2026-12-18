@@ -9,19 +9,18 @@ unchanged; Release 0's regression suite checks that.
 **A fix, found by the export smoke test (slice S).** When a machine is too slow to encode a video frame by frame, See
 Song records it as it plays; the progressive practice video is always made that way. The recorder was asked for
 "video/webm;codecs=vp8" or "vp9", lists that name no sound codec, and Firefox will not record a video with sound
-under them: in Firefox such an export ended in an error and no video, and the progressive video could never be made. A
-browser offering none of the app's four formats was asked for "video/webm" anyway and never for its own (Playwright's
-WebKit on Linux refused it). The app now asks for VP9 with Opus, VP8 with Opus, plain WebM, MP4 and last the browser's
-own format, each in turn until one starts (src/runtime/recorder.ts). Chromium's files are as before: VP9 video, Opus
-sound.
+under them: in Firefox such an export ended in an error and no video, and the progressive video could never be made.
+The app now asks for VP9 with Opus, VP8 with Opus, plain WebM, MP4 and last the browser's own format, each in turn
+until one starts (src/runtime/recorder.ts). Before, a browser offering none of the four was asked for "video/webm"
+anyway; none has been seen, so the last try is a safeguard. Chromium's files are as before: VP9 video, Opus sound.
 - A recorder that will not start no longer leaves the progressive video's "Rendering…" screen up for good: it closes
   and says "Recording not supported or codec missing.", as the other exports already did.
 - Every recording now lets go of its canvas capture and its sound when it ends, made, cancelled or refused. Before,
   a refused one kept both, and a progressive video kept its capture running after it ended.
 
 Tests: five in `known-defects/result-exports.spec.ts` are normal tests now (KD63, KD64: Chromium's recorder made to
-refuse as Firefox's and WebKit's did, or never to start, with every canvas capture and AudioContext the page makes
-kept and checked); `test/unit/recorder.test.ts` (new: the formats, in order, for a recorder like each browser's);
+refuse as Firefox's does, to offer no format, or never to start, with every canvas capture and AudioContext the page
+makes kept and checked); `test/unit/recorder.test.ts` (new: the formats, in order, for a recorder like each browser's);
 `export-smoke.spec.ts` makes the Full video both ways, each pinned, and the progressive video, in every browser it runs
 in, rather than whichever way the machine's speed chose; `environment.spec.ts` pins the two new formats in Chromium.
 

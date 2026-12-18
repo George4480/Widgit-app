@@ -21,6 +21,7 @@ import { hook } from './support/app';
 import { manifest } from './support/fixtures';
 import { buildProject } from './support/project';
 import { exportFile, FPS, TITLE_SEC } from './support/exports';
+import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
 import { parseWebm, trackBlocks } from './support/webm';
 import { expect, test } from './support/test';
 
@@ -96,6 +97,8 @@ test.describe('export smoke test (S.1)', () => {
     for (const ex of EXPORTS) {
         test(`the micro project exports ${ex.what} in this browser: a file of the right length, with sound, and pictures at both ends that differ @smoke`, async ({ page, playwright }, testInfo) => {
             test.setTimeout(300_000);
+            // Keeps every recorder, AudioContext and canvas capture the page makes, so a failed export can say where it stood.
+            await page.addInitScript(recordingProbe());
             const spec = await buildProject(page, 'micro');
             // The song's length, worked out from the fixture rather than asked of the app: the longer of the song's
             // audio and the last tile's end plus a second and a half. The progressive video plays it once per stage
@@ -107,13 +110,20 @@ test.describe('export smoke test (S.1)', () => {
             // What the page says while it exports: a failed render tells the person in an alert (which Playwright would
             // otherwise dismiss without a word) and the console. Kept, so a failed export in this browser says why.
             const said: string[] = [];
-            page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); void d.dismiss(); });
+            // An alert ends the wait: a failed export says so at once, rather than after the download's time runs out.
+            let alerted: (message: string) => void = () => {};
+            const alert = new Promise<never>((_, reject) => { alerted = (m) => reject(new Error(`The page alerted: ${m}`)); });
+            page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); alerted(d.message()); void d.dismiss(); });
             page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') said.push(`console.${m.type()}: ${m.text()}`); });
             let file: Awaited<ReturnType<typeof exportFile>>;
             try {
-                file = await exportFile(page, ex.button, { path: ex.path, timeoutSec: 200 });
+                const exported = exportFile(page, ex.button, { path: ex.path, timeoutSec: 200 });
+                exported.catch(() => {}); // when the alert wins, the download's wait ends with the page
+                file = await Promise.race([exported, alert]);
             } catch (e) {
-                throw new Error(`${(e as Error).message}\nWhat the page said while exporting ${ex.what} in ${testInfo.project.name}:\n  ${said.join('\n  ') || '(nothing)'}`);
+                const stood = await recordingStatus(page);
+                throw new Error(`${(e as Error).message}\nWhat the page said while exporting ${ex.what} in ${testInfo.project.name}:\n  ${said.join('\n  ') || '(nothing)'}`
+                    + `\nWhere the export stood: ${JSON.stringify(stood)}`);
             } finally {
                 if (said.length) testInfo.annotations.push({ type: 'page said', description: said.join(' | ') });
             }
