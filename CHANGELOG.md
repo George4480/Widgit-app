@@ -4,6 +4,15 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Security: the build tools' patched versions (the app is unchanged)
+
+`npm audit` reported three high-severity advisories in packages Vite uses to build the app, none of which reaches the
+browser: postcss 8.5.16 (reading source-map files outside the project, GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849),
+nanoid 3.3.15 (loops with a negative or zero size, GHSA-28wg-ghj8-5hjv, GHSA-2v37-7h3g-55p8) and source-map-js 1.2.1
+(a denial of service, GHSA-68fv-2mgg-jv7q). `npm audit fix` moves them, in the lockfile only, to postcss 8.5.35,
+nanoid 3.3.20 and source-map-js 1.3.0; `npm audit` now finds nothing. The production build is byte-for-byte the same
+before and after.
+
 ## Unreleased — A tile's own picture keeps its shape (KD52) [visual]
 
 **Intentional change (slice B2, as the owner decided on 18 December: "stop the remaining stretching").** A picture
