@@ -4,6 +4,25 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pitch: the cards stand on a staircase, and a wrong tune keeps the pupil's cards, see-through
+
+**Intentional change, at the owner's request (2026-12-17, as with Write the tune):** melodic dictation is about the
+melody's shape, and Pitch's cards stood in a flat row, so a tune had no shape to see.
+- **A staircase.** In Pitch's Aural perception and Melodic dictation (bells and hand signs), each slot stands as high as
+  its card's step from do. The given first card stands at its step. Each card the pupil places rises to its own step,
+  so they see their shape as they build it. A slot still to find waits at the foot, so the shape is never given away
+  before it is answered. The row keeps room for the highest step from the start, so nothing below it moves. On a phone
+  the row stays one line (broken over two, it would show no shape) and stands taller.
+- **A wrong answer.** The slots move to the right cards' steps, and each card the pupil chose wrongly stays at its own
+  step, see-through (45%), over the right one, so both shapes show together. It stays through "Listen to how it goes" and
+  "Hear it with the cards". Each slot says both cards. A right answer shows the cards alone.
+- A card gliding to its step is still with the teaching setting for calm motion, or the device's reduced motion.
+
+Tests: `test/e2e/resources.spec.ts`: each card at its step, a slot still to find at the foot and back there after
+Undo; a wrong tune's slots at the right steps with the pupil's cards see-through at theirs (position, transparency,
+labels), kept through the replay; the hand signs; a right tune alone; the aural perception test's wrong card. The
+screen-fit test (every screen without scrolling at three sizes) covers the widest Pitch levels.
+
 ## Unreleased — Write the tune: a wrong answer keeps the pupil's notes, see-through over the right ones
 
 **Intentional change, at the owner's request (2026-12-17):** "when … you get it wrong, you need to show the selection
