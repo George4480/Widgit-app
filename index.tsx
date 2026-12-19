@@ -6162,8 +6162,9 @@ function updateSyncButtonUI() {
         showTilePicture(dom.sync.imgCurrent, appState.symbols[currentIdx]);
         dom.sync.imgCurrent.style.opacity = "1";
     } else {
-        // Intro or End
-        dom.sync.labelProgress.textContent = currentIdx === -1 ? "INTRO (Wait...)" : "Finished";
+        // Before the first tile the line says nothing (it said "INTRO (Wait...)"): the Now box is empty and Next shows
+        // tile 1, which says it. After the last tile, "Finished".
+        dom.sync.labelProgress.textContent = currentIdx === -1 ? '' : 'Finished';
         dom.sync.imgCurrent.style.opacity = "0";
     }
     

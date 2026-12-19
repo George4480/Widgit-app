@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The Sync view's recording cue says just Now and Next
+
+**The owner's request of 19 December:** "Simplify the words to Now, Next."
+- **Now and Next.** The two boxes over the song were labelled "Current" and "Next (Tap to Place)". They say "Now" and
+  "Next", and their pictures are named the same. They are shown in capitals, as before, like the Now/Next video's
+  panels. While a recording runs, the record button still says "TAP TO PLACE NEXT".
+- **No "INTRO (Wait...)".** The line over the boxes said "INTRO (Wait...)" whenever no tile had been tapped: before a
+  recording, before its first tap, after Reset Recording, and over the timeline when the view opened on a song already
+  timed. It says nothing then: the Now box is empty and Next shows tile 1. It keeps its height, so the cue doesn't move
+  when the count ("Symbol 1 / 4") comes in at the first tap. The count, and "Finished" after the last tap, are as
+  before.
+
+Tests: `characterisation/c08-sync.spec.ts` expects the two labels and the pictures' names, an empty line where it
+expected "INTRO (Wait...)" (three places) and over the timeline when Sync opens again on a timed song, and the cue in
+the same place before and after the first tap.
+
 ## Unreleased — A canon's marks stay on their tiles through every edit, and a mark whose tile goes is cleared and said (KD71, KD74)
 
 **From the owner's review of 18 December: retest a round after editing it.** Fixes KD71 and KD74.
