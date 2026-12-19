@@ -269,3 +269,103 @@ export function clearedMarksNote(cleared: readonly ClearedMark[], ctx: MarksNote
     said.push('Undo puts back what was cleared.');
     return said.join(' ');
 }
+
+// ---- A file's canon, checked against its song as it opens ----
+//
+// The Result view used to move a mark it could not place: an entry past the song's last tile onto the last tile, one on
+// the first tile onto the second (KD76). That started a voice where the teacher never put it, with nothing said. A file
+// is now checked as it opens: each mark in use that is on no tile of the song is cleared, never moved, and said. Marks
+// not in use (the canon off, voices beyond its voices, phrases while each voice does not have its own) are its defaults,
+// which may be past the end of a short song, and are left as they are, as followCanon leaves them.
+
+/** What a file's canon is doing, as it opens. */
+export interface CanonInUse {
+    /** The canon is switched on. */
+    on: boolean;
+    /** Its voices, the leader included: voices 2 to `voices` have marks in use. */
+    voices: number;
+    /** Each voice sings its own phrase. */
+    phrasesOn: boolean;
+}
+
+/** Why a mark a file holds was cleared as it opened: past the song's last tile, out of order, on the first tile, or not a tile number. */
+export type OffSongWhy = 'past' | 'order' | 'first' | 'unreadable';
+
+export type MarkOffSong =
+    | { mark: 'entry'; voice: number; at: unknown; why: OffSongWhy }
+    | { mark: 'phrase'; voice: number; why: OffSongWhy }
+    | { mark: 'loop'; why: OffSongWhy };
+
+const isPlace = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+
+/**
+ * The marks of a file's canon that are in use, checked against its song of `length` tiles. An entry is cleared (to -1,
+ * no entry: the voice is left out) when it is past the last tile, on the first tile where the leader starts, or not a
+ * tile number; a phrase is cleared to the whole line, and the ending loop to none, when either end is past the last tile
+ * or not a tile number, or the end comes before the start. Below 0 means what the app reads it as: no entry, a phrase
+ * from the first tile or to the end, no loop or a loop to the end. Entries on tiles but out of singing order are left to
+ * the app's own rules, as they are after an edit.
+ */
+export function canonOnSong(marks: CanonMarks, use: CanonInUse, length: number): { marks: CanonMarks; cleared: MarkOffSong[] } {
+    const out: CanonMarks = { entries: [...marks.entries], starts: [...marks.starts], ends: [...marks.ends], loopStart: marks.loopStart, loopEnd: marks.loopEnd };
+    const cleared: MarkOffSong[] = [];
+    if (!use.on) return { marks: out, cleared };
+    const last = Math.min(Math.max(Math.floor(use.voices) || 2, 2), 4) - 1;   // entries[0 .. last - 1] are in use
+    for (let i = 0; i < last && i < out.entries.length; i++) {
+        const p: unknown = out.entries[i];
+        if (typeof p === 'number' && p < 0) continue;
+        const why: OffSongWhy | null = !isPlace(p) ? 'unreadable' : p === 0 ? 'first' : p >= length ? 'past' : null;
+        if (why) {
+            cleared.push({ mark: 'entry', voice: i + 2, at: p, why });
+            out.entries[i] = -1;
+        }
+    }
+    if (use.phrasesOn) {
+        for (let i = 0; i < last; i++) {
+            if (i >= out.starts.length && i >= out.ends.length) continue;
+            const s: unknown = out.starts[i] ?? 0;
+            const e: unknown = out.ends[i] ?? -1;
+            let why: OffSongWhy | null = null;
+            if (!isPlace(s) || !isPlace(e)) why = 'unreadable';
+            else if (s >= length || e >= length) why = 'past';
+            else if (e >= 0 && e < Math.max(s, 0)) why = 'order';
+            if (why) {
+                cleared.push({ mark: 'phrase', voice: i + 2, why });
+                if (i < out.starts.length) out.starts[i] = 0;
+                if (i < out.ends.length) out.ends[i] = -1;
+            }
+        }
+    }
+    const ls: unknown = out.loopStart;
+    const le: unknown = out.loopEnd;
+    if (!(typeof ls === 'number' && ls < 0) && ls !== undefined && ls !== null) {
+        const end: unknown = le ?? -1;
+        let why: OffSongWhy | null = null;
+        if (!isPlace(ls) || !isPlace(end)) why = 'unreadable';
+        else if (ls >= length || end >= length) why = 'past';
+        else if (end >= 0 && end < ls) why = 'order';
+        if (why) {
+            cleared.push({ mark: 'loop', why });
+            out.loopStart = -1;
+            out.loopEnd = -1;
+        }
+    }
+    return { marks: out, cleared };
+}
+
+/** What a load says about a mark it cleared: one sentence, with what follows from it. */
+export function offSongNote(c: MarkOffSong, length: number): string {
+    const tiles = `${length} tile${length === 1 ? '' : 's'}`;
+    if (c.mark === 'entry') {
+        const what = c.why === 'past' ? `was on tile ${(c.at as number) + 1}, but the song has ${tiles}`
+            : c.why === 'first' ? 'was on the first tile, where the leader starts'
+                : 'could not be read';
+        return `Voice ${c.voice}'s entry ${what}, so it was cleared. Voice ${c.voice} is left out of the canon until you pick its entry again.`;
+    }
+    const why = c.why === 'past' ? `reached past the song's last tile (tile ${length})`
+        : c.why === 'order' ? 'ended before it began'
+            : 'could not be read';
+    return c.mark === 'phrase'
+        ? `Voice ${c.voice}'s phrase ${why}, so it was cleared, and Voice ${c.voice} sings the whole line.`
+        : `The canon's ending loop ${why}, so it was cleared.`;
+}

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    boardFitsPage, matchBoard, migrate, pageList, sizeSuggestsBoard, songNotice, timedAgainst,
+    boardFitsPage, matchBoard, migrate, noneReadable, pageList, sizeSuggestsBoard, skippedNote, songNotice, timedAgainst,
     type AssetId, type BoardFile, type BoardMatch, type BoardSize, type ProjectModel,
 } from '../../src/project';
 
@@ -32,7 +32,7 @@ function picture(name: string, asset: AssetId, size: BoardSize): BoardFile & { l
     return file;
 }
 const A4: BoardSize = { width: 1190, height: 1683 };
-const pagesOf = (m: BoardMatch) => (m.kind === 'refused' ? [] : m.pages);
+const pagesOf = (m: BoardMatch) => ('pages' in m ? m.pages : []);
 
 describe('whether a page of a board can be the picture of a page of a project', () => {
     const page: BoardSize = { width: 1190, height: 1683 };
@@ -323,6 +323,228 @@ describe('a project saved before boards were named by content', () => {
             kind: 'refused',
             reason: '"a.pdf" has 1 page; this project has 2. "b.pdf" has 3 pages; this project has 2. Nothing was changed.',
         });
+    });
+});
+
+describe('a file that cannot be read, and a match that is stopped', () => {
+    const legacy = saved('0.1.0', 'multipage-repeats');
+    const identified = saved('0.2.0', 'multipage-repeats');
+    const board = identified.pages[0].source!.asset;
+    const pictures = saved('0.2.0', 'image-board');
+    const size: BoardSize = { width: 1000, height: 1414 };
+
+    /** A file whose pages cannot be read: looking inside it fails, as pdf.js does with a damaged PDF. */
+    function damaged(name: string, asset: AssetId, kind: 'pdf' | 'image' = 'pdf'): BoardFile & { looked: number } {
+        const file = { asset, kind, name, looked: 0, pages: async (): Promise<BoardSize[]> => { file.looked++; throw new Error('Invalid PDF structure.'); } };
+        return file;
+    }
+
+    it('skips a damaged PDF offered with the board, names it, and still offers the board (KD75)', async () => {
+        // The damaged file comes first: the matcher does not give up at the first file it cannot read.
+        const result = await matchBoard(legacy, [damaged('damaged.pdf', id(9)), pdf('two-page.pdf', id(1), [A4, A4])]);
+        expect(result).toEqual({
+            kind: 'provisional',
+            pages: [{ page: 0, asset: id(1), sourcePage: 1 }, { page: 1, asset: id(1), sourcePage: 2 }],
+            names: ['two-page.pdf'],
+            sameName: true,
+            saved: 'two-page.pdf',
+            grown: [],
+            skipped: ['damaged.pdf'],
+        });
+    });
+
+    it('gives the reasons for the files it could read, and names the ones it could not', async () => {
+        const result = await matchBoard(legacy, [pdf('a.pdf', id(1), [A4]), damaged('b.pdf', id(2))]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"a.pdf" has 1 page; this project has 2. Nothing was changed.',
+            skipped: ['b.pdf'],
+        });
+    });
+
+    it('says so when no file offered can be read', async () => {
+        const result = await matchBoard(legacy, [damaged('a.pdf', id(1)), damaged('b.png', id(2), 'image')]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"a.pdf" and "b.png" could not be read, so no pictures were put back.',
+            skipped: ['a.pdf', 'b.png'],
+        });
+    });
+
+    it('names the files it skipped in the order they were offered, though it looks inside the PDFs first', async () => {
+        const result = await matchBoard(legacy, [damaged('first.png', id(1), 'image'), damaged('second.pdf', id(2))]);
+        expect(result).toEqual({
+            kind: 'refused',
+            reason: '"first.png" and "second.pdf" could not be read, so no pictures were put back.',
+            skipped: ['first.png', 'second.pdf'],
+        });
+    });
+
+    it('judges the pictures that can be read as the set offered, without the one that cannot', async () => {
+        const images = saved('0.1.0', 'image-board');
+        const files = [picture('p1.png', id(10), size), damaged('p2.png', id(11), 'image'), picture('p3.png', id(12), size)];
+        expect(await matchBoard(images, files)).toEqual({
+            kind: 'refused',
+            reason: '2 pictures were offered, but this project has 3 pages. Nothing was changed.',
+            skipped: ['p2.png'],
+        });
+    });
+
+    it('skips a picture that reads as having no page at all, and takes the pages from the pictures it kept', async () => {
+        const images = saved('0.1.0', 'image-board');
+        const empty: BoardFile = { asset: id(13), kind: 'image', name: 'empty.png', pages: async () => [] };
+        const three = ['image-3page-p1.png', 'image-3page-p2.png', 'image-3page-p3.png'].map((n, i) => picture(n, id(10 + i), size));
+        // Offered first, so a plan made from the pictures offered rather than those kept would be a page out.
+        expect(await matchBoard(images, [empty, ...three])).toEqual({
+            kind: 'provisional',
+            pages: [0, 1, 2].map((page) => ({ page, asset: id(10 + page), sourcePage: 1 })),
+            names: three.map((f) => f.name),
+            sameName: true,
+            saved: three.map((f) => f.name).join(', '),
+            grown: [],
+            skipped: ['empty.png'],
+        });
+    });
+
+    it('skips a file whose reader fails before it starts, as it does one that fails later', async () => {
+        const throws: BoardFile = { asset: id(9), kind: 'pdf', name: 'throws.pdf', pages: () => { throw new Error('no reader'); } };
+        expect(await matchBoard(legacy, [throws, pdf('two-page.pdf', id(1), [A4, A4])])).toMatchObject({ kind: 'provisional', skipped: ['throws.pdf'] });
+    });
+
+    it('skips the board of a project that names it, when the board itself cannot be read, and judges the rest', async () => {
+        expect(await matchBoard(identified, [damaged('mine.pdf', board), pdf('other.pdf', id(7), [A4, A4])])).toEqual({
+            kind: 'refused',
+            reason: '"other.pdf" is not the board this project was made from. It used "two-page.pdf". Nothing was changed.',
+            skipped: ['mine.pdf'],
+        });
+    });
+
+    it('skips every file with the contents of one that cannot be read, without looking inside the others', async () => {
+        const copy = pdf('copy.pdf', board, [A4, A4]);
+        expect(await matchBoard(identified, [damaged('mine.pdf', board), copy])).toEqual({
+            kind: 'refused',
+            reason: '"mine.pdf" and "copy.pdf" could not be read, so no pictures were put back.',
+            skipped: ['mine.pdf', 'copy.pdf'],
+        });
+        expect(copy.looked).toBe(0);
+    });
+
+    it('restores what the files it can read restore, and says which board the rest still need', async () => {
+        const [p1, p2, p3] = pictures.pages.map((p) => p.source!.asset);
+        const result = await matchBoard(pictures, [picture('p1.png', p1, size), damaged('p2.png', p2, 'image'), picture('p3.png', p3, size)]);
+        expect(result).toEqual({
+            kind: 'identified',
+            pages: [{ page: 0, asset: p1, sourcePage: 1 }, { page: 2, asset: p3, sourcePage: 1 }],
+            left: [1],
+            missing: ['image-3page-p2.png'],
+            skipped: ['p2.png'],
+        });
+    });
+
+    /** Files that count how many are being looked inside at once, and remember the most. */
+    function oneAtATime(): { most: number; file: (name: string, asset: AssetId, kind: 'pdf' | 'image', sizes: BoardSize[]) => BoardFile } {
+        const state = { now: 0, most: 0 };
+        return {
+            get most() { return state.most; },
+            file: (name, asset, kind, sizes) => ({
+                asset, kind, name,
+                pages: async () => {
+                    state.most = Math.max(state.most, ++state.now);
+                    await new Promise((r) => setTimeout(r, 5));
+                    state.now--;
+                    return sizes;
+                },
+            }),
+        };
+    }
+
+    it('looks inside one file at a time, pictures as well as PDFs', async () => {
+        const images = saved('0.1.0', 'image-board');
+        const watch = oneAtATime();
+        const files = ['p1.png', 'p2.png', 'p3.png'].map((n, i) => watch.file(n, id(10 + i), 'image', [size]));
+        expect(await matchBoard(images, files)).toMatchObject({ kind: 'provisional' });
+        expect(watch.most).toBe(1);
+        const pdfs = oneAtATime();
+        await matchBoard(legacy, [pdfs.file('a.pdf', id(1), 'pdf', [A4]), pdfs.file('b.pdf', id(2), 'pdf', [A4, A4])]);
+        expect(pdfs.most).toBe(1);
+    });
+
+    it('says which file it is about to look inside, and how many it will look inside in all', async () => {
+        const told: [string, number, number][] = [];
+        const onRead = (name: string, before: number, total: number) => { told.push([name, before, total]); };
+        await matchBoard(legacy, [pdf('a.pdf', id(1), [A4]), picture('b.png', id(2), size), pdf('c.pdf', id(3), [A4, A4])], { onRead });
+        // PDFs first, then pictures, as they are judged.
+        expect(told).toEqual([['a.pdf', 0, 3], ['c.pdf', 1, 3], ['b.png', 2, 3]]);
+        told.length = 0;
+        // A project that names its board looks inside only the files that are its board: one here, of the three offered.
+        await matchBoard(identified, [pdf('x.pdf', id(7), [A4, A4]), pdf('mine.pdf', board, [A4, A4]), pdf('y.pdf', id(8), [A4])], { onRead });
+        expect(told).toEqual([['mine.pdf', 0, 1]]);
+    });
+
+    it('answers cancelled at once when stopped while a file is being looked inside, and looks inside no more', async () => {
+        const stop = new AbortController();
+        const slow: BoardFile & { looked: number } = { asset: id(1), kind: 'pdf', name: 'slow.pdf', looked: 0, pages: () => { slow.looked++; return new Promise<BoardSize[]>(() => {}); } };
+        const next = pdf('two-page.pdf', id(2), [A4, A4]);
+        const answer = matchBoard(legacy, [slow, next], { signal: stop.signal, onRead: () => { queueMicrotask(() => stop.abort()); } });
+        // The first file never finishes: only the stop can end the match.
+        expect(await answer).toEqual({ kind: 'cancelled' });
+        expect(slow.looked).toBe(1);
+        expect(next.looked).toBe(0);
+    });
+
+    it('answers cancelled without looking inside or naming anything when stopped before it starts, for either kind of project', async () => {
+        const stop = new AbortController();
+        stop.abort();
+        const told: string[] = [];
+        const options = { signal: stop.signal, onRead: (name: string) => { told.push(name); } };
+        const mine = pdf('mine.pdf', board, [A4, A4]);
+        const legacyFile = pdf('two-page.pdf', id(1), [A4, A4]);
+        expect(await matchBoard(identified, [mine], options)).toEqual({ kind: 'cancelled' });
+        expect(await matchBoard(legacy, [legacyFile], options)).toEqual({ kind: 'cancelled' });
+        expect(await matchBoard(pictures, [picture('p1.png', pictures.pages[0].source!.asset, size)], options)).toEqual({ kind: 'cancelled' });
+        expect(await matchBoard(saved('0.1.0', 'image-board'), [picture('p1.png', id(10), size)], options)).toEqual({ kind: 'cancelled' });
+        expect(mine.looked + legacyFile.looked).toBe(0);
+        expect(told).toEqual([]);
+    });
+
+    it('answers cancelled when stopped as the next file is named, and does not look inside it', async () => {
+        const stop = new AbortController();
+        const first = pdf('a.pdf', id(1), [A4]);
+        // Never finishes: were it looked inside, only a stop it missed could end the match, and the test would time out.
+        const second: BoardFile & { looked: number } = { asset: id(2), kind: 'pdf', name: 'b.pdf', looked: 0, pages: () => { second.looked++; return new Promise<BoardSize[]>(() => {}); } };
+        const onRead = (name: string) => { if (name === 'b.pdf') stop.abort(); };
+        expect(await matchBoard(legacy, [first, second], { signal: stop.signal, onRead })).toEqual({ kind: 'cancelled' });
+        expect([first.looked, second.looked]).toEqual([1, 0]);
+    });
+
+    it('stops listening for the stop once each file has been looked inside', async () => {
+        let listening = 0;
+        const signal = {
+            aborted: false,
+            addEventListener: () => { listening++; },
+            removeEventListener: () => { listening--; },
+        } as unknown as AbortSignal;
+        await matchBoard(legacy, [pdf('a.pdf', id(1), [A4]), damaged('b.pdf', id(2)), pdf('two-page.pdf', id(3), [A4, A4])], { signal });
+        expect(listening).toBe(0);
+    });
+
+    it('is what it always was when no file is skipped: no `skipped` in the answer', async () => {
+        const result = await matchBoard(legacy, [pdf('two-page.pdf', id(1), [A4, A4])]);
+        expect(result).not.toHaveProperty('skipped');
+        expect(await matchBoard(identified, [pdf('other.pdf', id(7), [A4, A4])])).not.toHaveProperty('skipped');
+    });
+});
+
+describe('what is said of files that cannot be read', () => {
+    it('names them, and says they were skipped when others were judged', () => {
+        expect(skippedNote(['damaged.pdf'])).toBe('"damaged.pdf" could not be read, so it was skipped.');
+        expect(skippedNote(['a.pdf', 'b.png'])).toBe('"a.pdf" and "b.png" could not be read, so they were skipped.');
+        expect(skippedNote(['a', 'b', 'c', 'd'])).toBe('"a", "b", "c" and 1 more could not be read, so they were skipped.');
+    });
+
+    it('says no pictures were put back when none could be read', () => {
+        expect(noneReadable(['a.pdf'])).toBe('"a.pdf" could not be read, so no pictures were put back.');
+        expect(noneReadable(['a.pdf', 'b.pdf'])).toBe('"a.pdf" and "b.pdf" could not be read, so no pictures were put back.');
     });
 });
 

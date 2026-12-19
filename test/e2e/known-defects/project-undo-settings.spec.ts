@@ -4,10 +4,14 @@
 // defect and passes once the defect is fixed. The steps before each final
 // assertion are covered by normal tests in ../characterisation/c12-c16.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { hook, openApp, undoInfo } from '../support/app';
-import { fixtureFile } from '../support/fixtures';
+import { confirmDialog, dropFiles, hook, openApp, openFile, undoInfo } from '../support/app';
+import { ROOT, fixtureFile } from '../support/fixtures';
+import { acceptAllDialogs, holdFileRead } from '../support/hold';
+import { writePackage } from '../../../src/project';
 import {
     SONG8_TIMINGS, UNTIMED4, confirmModal, finishOrder, freshProject, openOrder, settleSync, startRecording, stagesSwitch,
     syncAudio, syncState, tapAt, tapTiles, timedProject, timelineDrag, timings, untimedSync,
@@ -30,6 +34,157 @@ test('Save is enabled as soon as a karaoke project has been created', {
     await freshProject(page);
     expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(16);
     await expect(saveButton(page)).toBeEnabled({ timeout: 2_000 });
+});
+
+// Opening a project says exactly what survived (the owner's review of 18 December). Each of these was found checking
+// that review against the code: what a file had and the open project does not, or has changed, with nothing said.
+
+/** A 0.2.1 project file from the committed format fixtures, as text. */
+const fixture021 = (name: string): string => fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.2.1', `${name}.json`), 'utf8');
+
+test.fail('a canon voice whose entry comes after the song\'s last tile is left out and said, not moved onto the last tile', {
+    tag: ['@known-defect', '@KD76', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'normalizeCanonEntries (index.tsx) moves an entry it cannot place onto the last tile when the Result view draws, and nothing checks the canon\'s marks against the song when a file opens: a file whose Voice 3 comes in after the last tile opens with Voice 3 on the last tile, and the load message says nothing. Found checking the owner\'s review of 18 December against the code.',
+    },
+}, async ({ page }) => {
+    // The canon project has 16 tiles; its Voice 3 comes in on tile 21. A file like this was saved by a build from before
+    // the marks followed their tiles (KD71), after steps were deleted.
+    const file = JSON.parse(fixture021('canon'));
+    file.styleConfig.canonEntries = [4, 20, 9];
+    await openApp(page);
+    const messages = await loadAndWait(page, JSON.stringify(file), { name: 'canon.json' });
+    await settle(page);
+    const voice3 = await page.evaluate(() => {
+        const probe = (window as any).__canonProbe;
+        return { entry: (window as any).__seesong.styleConfig.canonEntries[1], comesIn: probe.hasEntry(2) };
+    });
+    expect(voice3, 'Voice 3 has no entry, and the canon leaves it out').toEqual({ entry: -1, comesIn: false });
+    expect(messages.join('\n')).toContain('Voice 3');
+});
+
+test.fail('a project opened without the song it was timed against names the song', {
+    tag: ['@known-defect', '@KD77', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'handleProjectLoadFile (index.tsx) says what became of the board but nothing about the song: with no song held, the project opens without one, and the message does not name the song it was timed against, though the file\'s audio record names it. Found checking the owner\'s review of 18 December against the code.',
+    },
+}, async ({ page }) => {
+    await openApp(page);
+    const messages = await loadAndWait(page, fixture021('micro'), { name: 'micro.json' });
+    expect(messages.join('\n')).toContain('"song8-full-44k.wav"');
+});
+
+test.fail('a package without the project\'s songs says how to bring them back, and not to drop them on the page', {
+    tag: ['@known-defect', '@KD77', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'openPackageFile (index.tsx) tells the person to drop every file the package lacks on the page, songs too, but a drop on the page takes only a board\'s PDF or pictures (handleBoardDrop): a song is added on the Upload view before the project is opened. Found checking the owner\'s review of 18 December against the code.',
+    },
+}, async ({ page }) => {
+    // Micro's package with its board and neither of its songs.
+    const project = new TextEncoder().encode(fixture021('micro'));
+    const pdf = fs.readFileSync(fixtureFile('boards/a4p-4x4.pdf'));
+    const id = JSON.parse(fixture021('micro')).pages[0].source.asset;
+    const pkg = await writePackage({ project, assets: [{ id, kind: 'pdf', name: 'a4p-4x4.pdf', data: new Uint8Array(pdf) }], extras: [] },
+        { created: '2026-12-19T00:00:00.000Z' });
+    await openApp(page);
+    const said = (await openFile(page, { name: 'micro.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(pkg) })).join('\n');
+    expect(said).toContain('"song8-full-44k.wav"');
+    // A song cannot be dropped on a project: only a board's PDF or pictures can.
+    expect(said).not.toMatch(/Drop (it|them) on the page/);
+});
+
+test.fail('a song held when a project is opened that cannot be read is said, not left as a silent player', {
+    tag: ['@known-defect', '@KD78', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'prepareProject (index.tsx) catches the decoding error of a held song that will not decode, logs it, and wires the file to the players anyway: the project opens with a player that plays nothing and no waveform, and nothing is said. Found checking the owner\'s review of 18 December against the code.',
+    },
+}, async ({ page }) => {
+    await openApp(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#upload-view .browse-btn').click();
+    await (await chooser).setFiles({ name: 'broken.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF this is not a song') });
+    await expect.poll(async () => (await hook(page, 'getFiles')).vocal).toBe('broken.wav');
+    const messages = await loadAndWait(page, fixture021('micro'), { name: 'micro.json' });
+    expect(messages.join('\n')).toMatch(/"broken\.wav" could not be read/);
+});
+
+// Fixed (pending release) by the load report the owner asked for (review of 18 December): a file that cannot be read is skipped, and said.
+test('a board file that cannot be read is skipped, and the pictures come from the others offered with it', {
+    tag: ['@KD75', '@C12'],
+}, async ({ page }) => {
+    // A project saved before boards were named by content (0.1.0), opened with no board, and then given two PDFs at
+    // once: one that will not open, and its own board.
+    await openApp(page);
+    await loadAndWait(page, savedText('micro'), { name: 'micro.json' });
+    await settle(page);
+    const said = acceptAllDialogs(page);
+    const ask = confirmDialog(page);
+    expect(await dropFiles(page, '#result-view', [
+        { buffer: Buffer.from('%PDF-1.4 this file is damaged'), name: 'damaged.pdf', mimeType: 'application/pdf' },
+        { path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' },
+    ]), 'the app takes the drop').toBe(true);
+    // The page answers with a note or the question. It once refused both files: "... could not be read as a board".
+    await expect.poll(async () => said.length + await ask.overlay.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    expect(said.join('\n'), 'the board is not refused with the damaged file').not.toContain('could not be read as a board');
+    // The board is offered, and used once the person says so; the damaged file is named as skipped.
+    await expect(ask.title).toHaveText('Use this board for the pictures?');
+    await ask.confirm.click();
+    await expect.poll(async () => (await hook(page, 'getSources')).pages.every((p: unknown) => p !== null), { timeout: 15_000 }).toBe(true);
+    expect(said.join('\n')).toMatch(/"damaged\.pdf"[^\n]*skipped/);
+});
+
+test.fail('a recorded timing that cannot be read is said, not dropped without a word', {
+    tag: ['@known-defect', '@KD79', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'parseSave (src/project/parse.ts) reads a timing whose times are not numbers as untimed and raises no issue, so the load message cannot name it. So do other repairs: a round mark that is not a whole number, a step\'s stage that is not a number, settings of the wrong kind put back to their defaults. Recorded in 0.2.0\'s changelog.',
+    },
+}, async ({ page }) => {
+    // One of the repairs that drop data with nothing said: step 2's times written as text, as another tool might.
+    const file = JSON.parse(fixture021('micro'));
+    file.timings[1] = { id: 'o2', st: '2.5', et: '4', dir: '' };
+    await openApp(page);
+    const messages = await loadAndWait(page, JSON.stringify(file), { name: 'micro.json' });
+    await settle(page);
+    // The step opens untimed (its times cannot be known), and the message says so.
+    const timed = (await hook(page, 'getTimings')).map((t: { start: number; end: number }) => t.end > t.start);
+    expect(timed).toEqual([true, false, true, true]);
+    expect(messages.join('\n')).toMatch(/step 2\b[^\n]*timing|timing[^\n]*step 2\b/i);
+});
+
+// Fixed (pending release) by the load report the owner asked for (review of 18 December): a note says which file is being read, with a Cancel.
+test('matching a board says which file it is reading, and Cancel stops it with nothing changed', {
+    tag: ['@KD80', '@C12'],
+}, async ({ page }) => {
+    await openApp(page);
+    await loadAndWait(page, savedText('micro'), { name: 'micro.json' });
+    await settle(page);
+    const said = acceptAllDialogs(page);
+    const board = () => [{ path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' }];
+    // Held while the matcher measures it (read 0 names the file by its contents, read 1 measures its pages).
+    const hold = await holdFileRead(page, 'a4p-4x4.pdf', 1);
+    expect(await dropFiles(page, '#result-view', board()), 'the app takes the drop').toBe(true);
+    await hold.reached();
+    const progress = page.getByRole('status').filter({ hasText: '"a4p-4x4.pdf"' });
+    await expect(progress, 'the page says which file it is reading').toBeVisible({ timeout: 5_000 });
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    // Stopped at once: the note goes while the file is still being read, not once the read is done. (Its words change
+    // when Cancel is chosen, so the note itself is checked too: gone, not left saying "Stopping…".)
+    await expect(progress).toBeHidden();
+    await expect(page.locator('#board-progress')).toHaveCount(0);
+    await hold.release();
+    // Stopped: nothing is put back or asked, and the same board can be offered again.
+    await settle(page);
+    expect((await hook(page, 'getSources')).pages).toEqual([null]);
+    expect(await dropFiles(page, '#result-view', board())).toBe(true);
+    const ask = confirmDialog(page);
+    await expect(ask.title).toHaveText('Use this board for the pictures?');
+    await expect(ask.overlay, 'asked once, for the second offer only').toHaveCount(1);
+    expect(said).toEqual([]);
 });
 
 // ---- Row 13: undo and redo ---------------------------------------------------

@@ -7,7 +7,9 @@
 // loads today still loads. The rules for repairs are the loader's own, written
 // down: a step that points at a missing tile is dropped with its own timing
 // (KD34), pages nobody ordered are not dropped (KD53), and settings a file lacks
-// take their defaults rather than the open project's values (KD35).
+// take their defaults rather than the open project's values (KD35). Every repair that
+// changes or leaves out something the file held is said (KD79): the load report lists
+// each warning, so a teacher knows what survived.
 
 import { normalizeGrid, normalizeLatency, normalizeScaffold, normalizeStyle } from './defaults';
 import { effectiveOrder, readAssetRecord, tidyTiming, type DraftPage, type DraftStep, type DraftTile, type ProjectDraft } from './draft';
@@ -45,15 +47,44 @@ export function compareVersions(a: string, b: string): number {
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-function readNames(raw: unknown): SourceNames {
+/** A value the file holds: null counts as none. */
+const held = (v: unknown): boolean => v !== undefined && v !== null;
+
+function readNames(raw: unknown, issues: Issue[]): SourceNames {
     const r = isRecord(raw) ? raw : {};
-    return {
+    const names: SourceNames = {
         pdfName: str(r.pdfName),
         imageNames: Array.isArray(r.imageNames) ? r.imageNames.filter((n): n is string => typeof n === 'string') : [],
         audioVocalName: str(r.audioVocalName),
         audioBackingName: str(r.audioBackingName),
     };
+    const unread = (held(raw) && !isRecord(raw))
+        || (['pdfName', 'audioVocalName', 'audioBackingName'] as const).some((k) => held(r[k]) && typeof r[k] !== 'string')
+        || (held(r.imageNames) && (!Array.isArray(r.imageNames) || names.imageNames.length < r.imageNames.length));
+    if (unread) {
+        issues.push(issueWarning('names.invalid', 'sourceFiles', 'Some names of the files this project was made from could not be read, and were left out.'));
+    }
+    return names;
 }
+
+/** "step 2", "steps 2 and 5", "steps 2, 5 and 9", "steps 2, 3, 4, 5, 6, 7 and 3 more": steps as a person counts them. */
+export function stepsNamed(numbers: readonly number[]): string {
+    if (numbers.length === 1) return `step ${numbers[0]}`;
+    const shown = numbers.slice(0, 6);
+    const rest = numbers.length - shown.length;
+    if (rest > 0) return `steps ${shown.join(', ')} and ${rest} more`;
+    return `steps ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+}
+
+/** A recorded timing that is there and cannot be used: not a timing at all, or times that are not numbers. */
+function timingUnreadable(raw: unknown): boolean {
+    if (raw === undefined) return false;
+    if (!isRecord(raw)) return true;
+    return (raw.st !== undefined && !isFiniteNumber(raw.st)) || (raw.et !== undefined && !isFiniteNumber(raw.et));
+}
+
+/** A recorded timing whose times can be used but whose direction cannot. */
+const directionUnreadable = (raw: unknown): boolean => isRecord(raw) && raw.dir !== undefined && typeof raw.dir !== 'string';
 
 function readSource(raw: unknown, path: string, issues: Issue[]): PageSource | undefined {
     if (raw === undefined) return undefined;
@@ -63,12 +94,26 @@ function readSource(raw: unknown, path: string, issues: Issue[]): PageSource | u
 }
 
 function readTiming(raw: unknown): ModelTiming | undefined {
-    if (!isRecord(raw)) return undefined;
+    // A timing with one time unreadable is not half kept: an end of 0 after a real start is no timing either.
+    if (!isRecord(raw) || timingUnreadable(raw)) return undefined;
     return tidyTiming({
         start: isFiniteNumber(raw.st) ? raw.st : 0,
         end: isFiniteNumber(raw.et) ? raw.et : 0,
         direction: typeof raw.dir === 'string' ? raw.dir : '',
     });
+}
+
+/** Say which steps' recorded timings could not be read (they are untimed), and which steps' directions. */
+function sayTimings(issues: Issue[], path: string, unread: readonly number[], undirected: readonly number[]) {
+    if (unread.length > 0) {
+        issues.push(issueWarning('timings.unreadable', path, unread.length === 1
+            ? `The recorded timing of ${stepsNamed(unread)} could not be read, so the step is untimed.`
+            : `The recorded timings of ${stepsNamed(unread)} could not be read, so those steps are untimed.`));
+    }
+    if (undirected.length > 0) {
+        issues.push(issueWarning('timings.direction', path,
+            `The direction recorded on ${stepsNamed(undirected)} could not be read, and was left out.`));
+    }
 }
 
 export function parseSave(raw: unknown): ParseResult {
@@ -97,6 +142,9 @@ export function parseSave(raw: unknown): ParseResult {
     if (!Array.isArray(raw.pages) || raw.pages.length === 0) return fail('pages.missing', 'pages', 'The project has no pages.');
     if (raw.pages.length > LIMITS.pages) return fail('pages.too-many', 'pages', `The project has more than ${LIMITS.pages} pages.`);
     const pages: DraftPage[] = [];
+    // Each page's own reading order as the file holds it (files from before the one reading order): 'unreadable' when
+    // it is not a list. Only a file with no usable reading order plays it, and then what it loses is said.
+    const legacyHeld: (unknown[] | 'unreadable' | undefined)[] = [];
     let tileTotal = 0;
     for (let pi = 0; pi < raw.pages.length; pi++) {
         const p = raw.pages[pi];
@@ -147,6 +195,7 @@ export function parseSave(raw: unknown): ParseResult {
             legacySequence: Array.isArray(p.sequence) ? p.sequence.filter(isInteger) : [],
             tiles,
         };
+        legacyHeld.push(Array.isArray(p.sequence) ? p.sequence : held(p.sequence) ? 'unreadable' : undefined);
         const source = readSource(p.source, `${where}.source`, issues);
         if (source) page.source = source;
         pages.push(page);
@@ -159,14 +208,28 @@ export function parseSave(raw: unknown): ParseResult {
     }
     const rawSteps: unknown[] = Array.isArray(raw.globalSequence) ? raw.globalSequence : [];
     if (rawSteps.length > LIMITS.steps) return fail('sequence.too-long', 'globalSequence', `The reading order has more than ${LIMITS.steps} steps.`);
-    const parsed: (DraftStep | null)[] = rawSteps.map((s) => {
+    // Steps, by their place in the file, whose stage or recorded timing could not be read (said once the steps that
+    // are kept are numbered).
+    const stageUnread: number[] = [];
+    const timingUnread: number[] = [];
+    const directionUnread: number[] = [];
+    const parsed: (DraftStep | null)[] = rawSteps.map((s, i) => {
         if (!isRecord(s) || !isInteger(s.page) || !isInteger(s.sym)) return null;
         const step: DraftStep = { page: s.page, sym: s.sym };
         if (typeof s.id === 'string') step.id = s.id;
         if (isFiniteNumber(s.removalLevel)) step.removalLevel = s.removalLevel;
+        else if (held(s.removalLevel)) stageUnread.push(i);
         return step;
     });
     const resolves = parsed.map((s) => s !== null && hasTile(s.page, s.sym));
+    /** Pair the step at `i` with the timing the file recorded for it. */
+    const pairTiming = (s: DraftStep | null, i: number, t: unknown) => {
+        if (!s) return;
+        if (timingUnreadable(t)) timingUnread.push(i);
+        else if (directionUnreadable(t)) directionUnread.push(i);
+        const timing = readTiming(t);
+        if (timing) s.timing = timing;
+    };
 
     // ---- recorded timings, tied to the occurrence each belongs to ----
     if (raw.timings !== undefined && !Array.isArray(raw.timings)) {
@@ -184,11 +247,10 @@ export function parseSave(raw: unknown): ParseResult {
 
     const validCount = resolves.filter(Boolean).length;
     if (byId) {
-        const timingOf = new Map<string, ModelTiming | undefined>();
-        rawTimings.forEach((t, i) => timingOf.set(timingIds[i] as string, readTiming(t)));
-        parsed.forEach((s) => {
-            const t = s?.id !== undefined ? timingOf.get(s.id) : undefined;
-            if (s && t) s.timing = t;
+        const timingOf = new Map<string, unknown>();
+        rawTimings.forEach((t, i) => timingOf.set(timingIds[i] as string, t));
+        parsed.forEach((s, i) => {
+            if (s?.id !== undefined && timingOf.has(s.id)) pairTiming(s, i, timingOf.get(s.id));
         });
     } else if (rawSteps.length > 0) {
         // Timings are written one per step, in the order of the steps. A file whose
@@ -199,13 +261,11 @@ export function parseSave(raw: unknown): ParseResult {
             let k = 0;
             parsed.forEach((s, i) => {
                 if (!resolves[i] || !s) return;
-                const t = readTiming(rawTimings[k++]);
-                if (t) s.timing = t;
+                pairTiming(s, i, rawTimings[k++]);
             });
         } else {
             parsed.forEach((s, i) => {
-                const t = i < rawTimings.length ? readTiming(rawTimings[i]) : undefined;
-                if (s && t) s.timing = t;
+                if (i < rawTimings.length) pairTiming(s, i, rawTimings[i]);
             });
             if (rawTimings.length > rawSteps.length) {
                 issues.push(issueWarning('timings.extra', 'timings',
@@ -220,10 +280,26 @@ export function parseSave(raw: unknown): ParseResult {
         issues.push(issueWarning('sequence.invalid-steps', 'globalSequence',
             `${droppedCount} step${droppedCount === 1 ? '' : 's'} of the reading order pointed at a tile that does not exist and ${droppedCount === 1 ? 'was' : 'were'} left out, with ${droppedCount === 1 ? 'its' : 'their'} recorded timing.`));
     }
+    // Steps as a person counts them: the kept ones, from 1. A step that was left out is said above, with its timing.
+    const keptNumber = new Map<number, number>();
+    parsed.forEach((s, i) => { if (s !== null && resolves[i]) keptNumber.set(i, keptNumber.size + 1); });
+    const kept = (at: number[]) => at.map((i) => keptNumber.get(i)).filter((n): n is number => n !== undefined);
+    sayTimings(issues, 'timings', kept(timingUnread), kept(directionUnread));
+    const stages = kept(stageUnread);
+    if (stages.length > 0) {
+        issues.push(issueWarning('steps.stage', 'globalSequence', stages.length === 1
+            ? `The stage of ${stepsNamed(stages)} could not be read, so it shows at every stage.`
+            : `The stages of ${stepsNamed(stages)} could not be read, so they show at every stage.`));
+    }
 
     // ---- the round loop ----
+    // A loop that cannot be read is cleared whole, never left with one end: a loop with only one end set is another loop.
     const rr = isRecord(raw.round) ? raw.round : undefined;
-    const round = { start: rr && isInteger(rr.start) ? rr.start : -1, end: rr && isInteger(rr.end) ? rr.end : -1 };
+    const roundUnread = held(raw.round) && (!rr || [rr.start, rr.end].some((v) => held(v) && !isInteger(v)));
+    const round = roundUnread
+        ? { start: -1, end: -1 }
+        : { start: rr && isInteger(rr.start) ? rr.start : -1, end: rr && isInteger(rr.end) ? rr.end : -1 };
+    if (roundUnread) issues.push(issueWarning('round.invalid', 'round', 'The round loop could not be read, so it was cleared.'));
     const roundSet = round.start !== -1 || round.end !== -1;
 
     // No usable reading order in the file: an older per-page order, or none at all.
@@ -234,6 +310,18 @@ export function parseSave(raw: unknown): ParseResult {
         const legacyOf = (p: DraftPage) => (p.legacySequence ?? []).filter((i) => p.tiles[i] !== undefined);
         const effective = effectiveOrder(pages);
         let order: { page: number; sym: number }[] | null = null;
+        legacyHeld.forEach((list, pi) => {
+            if (list === 'unreadable') {
+                issues.push(issueWarning('sequence.legacy-invalid', `pages[${pi}].sequence`,
+                    `Page ${pi + 1}'s reading order (from an older version) could not be read, so its tiles play in page order.`));
+            } else if (Array.isArray(list)) {
+                const lost = list.length - legacyOf(pages[pi]).length;
+                if (lost > 0) {
+                    issues.push(issueWarning('sequence.legacy-invalid', `pages[${pi}].sequence`,
+                        `Page ${pi + 1}'s reading order (from an older version) named ${lost === 1 ? 'a tile' : `${lost} tiles`} the page does not have; ${lost === 1 ? 'it was' : 'they were'} left out.`));
+                }
+            }
+        });
         if (pages.some((p) => legacyOf(p).length > 0)) {
             // A page nobody ordered still has its tiles in the song, in page order,
             // exactly as the version that wrote the file played it (KD53).
@@ -250,12 +338,24 @@ export function parseSave(raw: unknown): ParseResult {
             if (timed || roundSet) order = effective;
         }
         if (order) {
+            const unread: number[] = [];
+            const undirected: number[] = [];
             steps = order.map((o, i) => {
                 const step: DraftStep = { page: o.page, sym: o.sym };
+                if (i < unpaired.length) {
+                    if (timingUnreadable(unpaired[i])) unread.push(i + 1);
+                    else if (directionUnreadable(unpaired[i])) undirected.push(i + 1);
+                }
                 const t = i < unpaired.length ? readTiming(unpaired[i]) : undefined;
                 if (t) step.timing = t;
                 return step;
             });
+            sayTimings(issues, 'timings', unread, undirected);
+            const beyond = unpaired.slice(order.length).filter((t) => readTiming(t) !== undefined).length;
+            if (beyond > 0) {
+                issues.push(issueWarning('timings.extra', 'timings',
+                    `${beyond === 1 ? 'A recorded timing comes' : `${beyond} recorded timings come`} after the song's last tile, and ${beyond === 1 ? 'was' : 'were'} left out.`));
+            }
         }
     }
 
@@ -263,7 +363,7 @@ export function parseSave(raw: unknown): ParseResult {
     const settings = {
         style: normalizeStyle(raw.styleConfig, issues),
         grid: normalizeGrid(raw.gridConfig, issues),
-        scaffold: normalizeScaffold(raw.scaffold),
+        scaffold: normalizeScaffold(raw.scaffold, issues),
         latencyOffset: normalizeLatency(raw.latencyOffset, issues),
         ...(typeof raw.currentView === 'string' ? { view: raw.currentView } : {}),
     };
@@ -282,11 +382,19 @@ export function parseSave(raw: unknown): ParseResult {
     const audio: ModelAudio = {};
     if (isRecord(raw.audio)) {
         if (isAssetId(raw.audio.full)) audio.full = raw.audio.full;
+        else if (held(raw.audio.full)) issues.push(issueWarning('audio.invalid', 'audio.full', 'The record of the full song is not valid and was left out.'));
         if (isAssetId(raw.audio.backing)) audio.backing = raw.audio.backing;
+        else if (held(raw.audio.backing)) issues.push(issueWarning('audio.invalid', 'audio.backing', 'The record of the backing track is not valid and was left out.'));
     } else if (raw.audio !== undefined) {
         issues.push(issueWarning('audio.invalid', 'audio', 'The record of the audio tracks is not valid and was left out.'));
     }
 
+    if (held(raw.songTitle) && typeof raw.songTitle !== 'string') {
+        issues.push(issueWarning('title.invalid', 'songTitle', "The song's title could not be read, so it is blank."));
+    }
+    if (held(raw.mode) && typeof raw.mode !== 'string') {
+        issues.push(issueWarning('mode.invalid', 'mode', 'The kind of project could not be read, so it opens as a karaoke project.'));
+    }
     const draft: ProjectDraft = {
         title: str(raw.songTitle),
         mode: typeof raw.mode === 'string' && raw.mode !== '' ? raw.mode : 'karaoke',
@@ -294,7 +402,7 @@ export function parseSave(raw: unknown): ParseResult {
         steps,
         round,
         settings,
-        names: readNames(raw.sourceFiles),
+        names: readNames(raw.sourceFiles, issues),
         assets,
         audio,
     };

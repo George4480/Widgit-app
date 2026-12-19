@@ -14,7 +14,7 @@ import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
 import {
     boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
-    nameList, pageList, serialize, songNotice, toDraft, UNREADABLE_PICTURE,
+    nameList, noneReadable, pageList, serialize, skippedNote, songNotice, toDraft, UNREADABLE_PICTURE,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
@@ -9988,6 +9988,17 @@ let savedJsonNoted = false;
 let saveNoteTimer = 0;
 
 /**
+ * Where a note that stops nothing goes, from the top of the window: just under the app bar, below the Save buttons and
+ * their labels, and clear of the view's own buttons along the foot of the window. Where the page has scrolled the bar
+ * out of the window, as a phone's does to reach the video buttons, at the top of the window instead: the note is fixed
+ * to the window, so under a bar above the window it would be out of sight.
+ */
+function underAppBar(): number {
+    const bar = document.querySelector('.app-bar')?.getBoundingClientRect();
+    return Math.max(8, Math.round((bar?.bottom ?? 0) + 8));
+}
+
+/**
  * A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. It says what a
  * saved file holds: a project file's missing board and songs, and a video's format (savedVideoNote, src/render.ts).
  */
@@ -10010,12 +10021,7 @@ function showSaveNote(text: string) {
     ok.textContent = 'OK';
     ok.addEventListener('click', () => { el.hidden = true; });
     el.append(p, ok);
-    // Just under the app bar, below the Save buttons it is about and their labels, and clear of the view's own buttons
-    // along the foot of the window. Where the page has scrolled the bar out of the window, as a phone's does to reach
-    // the video buttons, at the top of the window instead: the note is fixed to the window, so under a bar above the
-    // window it would be out of sight.
-    const bar = document.querySelector('.app-bar')?.getBoundingClientRect();
-    el.style.top = `${Math.max(8, Math.round((bar?.bottom ?? 0) + 8))}px`;
+    el.style.top = `${underAppBar()}px`;
     el.hidden = false;
     window.clearTimeout(saveNoteTimer);
     saveNoteTimer = window.setTimeout(() => { el.hidden = true; }, 12_000);
@@ -10426,6 +10432,8 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
             ctx.close();
         } catch (audioErr) {
             console.warn('Could not wire audio on project load:', audioErr);
+            // Said, not left as a player with nothing to play (KD78).
+            loading.report(issueWarning('song.unreadable', 'audio', `"${syncFile.name}" could not be read as a song, so the project opens without sound.`));
         }
         audio = { file: syncFile, buffer };
     }
@@ -10626,13 +10634,20 @@ interface DrawnPage {
     height: number;
 }
 
-/** Draw the pages a plan names, from the files. Nothing is touched: this only makes pictures. */
-async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[]): Promise<Map<number, DrawnPage>> {
+/** Why board work that was stopped did not finish. Never shown: whoever stops it is told it stopped. */
+const BOARD_STOPPED = 'the person stopped it';
+
+/**
+ * Draw the pages a plan names, from the files. Nothing is touched: this only makes pictures. Stops, by throwing,
+ * before the next page once `signal` is aborted.
+ */
+async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[], signal?: AbortSignal): Promise<Map<number, DrawnPage>> {
     const byAsset = new Map(boards.map(b => [b.asset, b] as const));
     const drawn = new Map<number, DrawnPage>();
     const readers = new Map<string, PdfReader>();
     try {
         for (const step of plan) {
+            if (signal?.aborted) throw new Error(BOARD_STOPPED);
             const board = byAsset.get(step.asset);
             if (!board) throw new Error('A board file that was offered is no longer there.');
             if (board.kind === 'pdf') {
@@ -10719,12 +10734,12 @@ function swapBlockedBy(): string | null {
 /**
  * Draw the planned pages and, once every one is ready, swap them in as one step.
  * Throws, having changed nothing, if a page cannot be drawn, if the open project is
- * no longer the one `generation` was read from (the plan was made for that one), or
- * if a recording or an export has begun meanwhile. Not an edit of the project, so it
- * takes no undo step.
+ * no longer the one `generation` was read from (the plan was made for that one), if
+ * a recording or an export has begun meanwhile, or if `signal` stopped it. Not an
+ * edit of the project, so it takes no undo step.
  */
-async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[], generation: number): Promise<BoardRestore> {
-    const drawn = await drawBoardPages(plan, boards);
+async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonly OfferedBoard[], generation: number, signal?: AbortSignal): Promise<BoardRestore> {
+    const drawn = await drawBoardPages(plan, boards, signal);
     const fitted = new Map<number, HTMLImageElement>();
     const unfit: number[] = [];
     for (const step of plan) {
@@ -10734,6 +10749,7 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
         if (image) fitted.set(step.page, image);
         else unfit.push(step.page);
     }
+    if (signal?.aborted) throw new Error(BOARD_STOPPED);
     if (generation !== projectGeneration) throw new Error(OPENED_MEANWHILE);
     const blocked = swapBlockedBy();
     if (blocked) throw new Error(blocked);
@@ -10788,33 +10804,143 @@ interface BoardOutcome {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Offer files as the board of the open project. Never throws; says what happened. */
+/** How long board work may take before a note says what it is doing. Anything quicker would only make it flash. */
+const BOARD_NOTE_DELAY = 300;
+
+/**
+ * The note that follows board work: what it is doing, and a Cancel. Like the save note, it stops nothing: the person
+ * can go on working, and the app checks before it swaps the pictures in (restoreBoardPages). It goes under the save
+ * note if that is up, so neither hides the other.
+ */
+function showBoardNote(text: string, onCancel: () => void) {
+    document.getElementById('board-progress')?.remove();
+    const note = document.createElement('div');
+    note.id = 'board-progress';
+    note.className = 'save-note';
+    const words = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = 'Putting the pictures back';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = text;
+    words.append(title, status);
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'button secondary small';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => {
+        cancel.disabled = true;
+        status.textContent = 'Stopping…';
+        onCancel();
+    });
+    note.append(words, cancel);
+    const saveNote = document.getElementById('save-note');
+    const below = saveNote && !saveNote.hidden ? Math.round(saveNote.getBoundingClientRect().bottom + 8) : 0;
+    note.style.top = `${Math.max(underAppBar(), below)}px`;
+    document.body.appendChild(note);
+    return {
+        say(next: string) { status.textContent = next; },
+        close() { note.remove(); },
+    };
+}
+
+/** The latest board work begun. A new offer of a board, or Use it, stops it: the latest one wins (stopping work that has ended does nothing). */
+let boardWork: AbortController | null = null;
+
+/**
+ * Begin board work (reading the files offered, checking their pages, drawing the pictures): stops any still going on,
+ * and shows what this one is doing in a note with a Cancel once it has taken a moment. `end` takes the note away.
+ */
+function beginBoardWork() {
+    boardWork?.abort();
+    const stop = new AbortController();
+    boardWork = stop;
+    let text = '';
+    let note: ReturnType<typeof showBoardNote> | null = null;
+    const timer = window.setTimeout(() => { note = showBoardNote(text, () => stop.abort()); }, BOARD_NOTE_DELAY);
+    return {
+        signal: stop.signal,
+        say(next: string) { text = next; note?.say(next); },
+        end() {
+            window.clearTimeout(timer);
+            note?.close();
+            note = null;
+        },
+    };
+}
+
+/** A file's name for the note, with which of how many it is when there are several: "a.pdf" (1 of 2). */
+const nthOf = (name: string, before: number, total: number) => `"${name}"${total > 1 ? ` (${before + 1} of ${total})` : ''}`;
+
+/** What `work` gives, or null as soon as `signal` is stopped, without waiting for it. */
+function unlessStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
+    if (signal.aborted) return Promise.resolve(null);
+    return new Promise<T | null>((resolve, reject) => {
+        const stop = () => resolve(null);
+        signal.addEventListener('abort', stop, { once: true });
+        work.then(
+            (value) => { signal.removeEventListener('abort', stop); resolve(value); },
+            (err) => { signal.removeEventListener('abort', stop); reject(err); },
+        );
+    });
+}
+
+/** Offer files as the board of the open project. Never throws; says what happened, and nothing if it was stopped. */
 async function tryBoard(files: File[]): Promise<BoardOutcome> {
+    const work = beginBoardWork();
+    try {
+        return await offerBoard(files, work);
+    } finally {
+        work.end();
+    }
+}
+
+async function offerBoard(files: File[], work: ReturnType<typeof beginBoardWork>): Promise<BoardOutcome> {
     // Which project the files were offered for. Everything below takes a moment (the files are read, then
     // measured, then drawn), and the plan is made for the project open now, so none of it may be applied to another.
     const generation = projectGeneration;
     const none = (...notes: string[]): BoardOutcome => ({ restored: [], names: [], notes });
-    const boards = (await Promise.all(files.map(offeredBoard))).filter((b): b is OfferedBoard => b !== null);
-    if (boards.length === 0) {
-        return none(`${nameList(files.map(f => f.name))} could not be read, so no pictures were put back.`);
+    const { signal } = work;
+    // Each file is named by what it contains, one at a time. One that cannot be read is skipped, and said.
+    const boards: OfferedBoard[] = [];
+    const unreadable: string[] = [];
+    for (const [i, file] of files.entries()) {
+        work.say(`Opening ${nthOf(file.name, i, files.length)}…`);
+        // A stop does not wait for a big file to be read through: the read is left to finish, and what it gives unused.
+        const board = await unlessStopped(offeredBoard(file), signal);
+        if (signal.aborted) return none();
+        if (board) boards.push(board);
+        else unreadable.push(file.name);
     }
+    if (boards.length === 0) return none(noneReadable(unreadable));
     if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
     let match: BoardMatch;
     try {
-        match = await matchBoard(boardNeedsOfApp(), boards);
+        match = await matchBoard(boardNeedsOfApp(), boards, {
+            signal,
+            onRead: (name, before, total) => work.say(`Checking the pages of ${nthOf(name, before, total)}…`),
+        });
     } catch (err) {
         console.warn('Could not read the board that was offered:', err);
         return none(`${nameList(boards.map(b => b.name))} could not be read as a board, so no pictures were put back.`);
     }
+    if (match.kind === 'cancelled') return none();
     if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
-    if (match.kind === 'refused') return none(match.reason);
+    unreadable.push(...(match.skipped ?? []));
+    const skipped = unreadable.length > 0 ? [skippedNote(unreadable)] : [];
+    if (match.kind === 'refused') {
+        // Nothing offered could be read: one sentence says so, whichever step found it.
+        return unreadable.length === files.length ? none(noneReadable(unreadable)) : none(...skipped, match.reason);
+    }
     if (match.kind === 'provisional') {
-        return { restored: [], names: [], notes: [], ask: () => askAboutBoard(match as Extract<BoardMatch, { kind: 'provisional' }>, boards, generation) };
+        const fit = match;
+        return { restored: [], names: [], notes: skipped, ask: () => askAboutBoard(fit, boards, generation) };
     }
 
     try {
-        const r = await restoreBoardPages(match.pages, boards, generation);
-        const notes: string[] = [];
+        work.say('Drawing the pictures…');
+        const r = await restoreBoardPages(match.pages, boards, generation, signal);
+        const notes = [...skipped];
         if (match.left.length > 0 || r.unfit.length > 0) {
             const parts: string[] = [];
             if (r.restored.length > 0) parts.push(`The pictures came back for ${pageList(r.restored)}.`);
@@ -10829,6 +10955,7 @@ async function tryBoard(files: File[]): Promise<BoardOutcome> {
         const used = new Set(r.restored.map(i => appState.pages[i]?.source?.asset));
         return { restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name), notes };
     } catch (err) {
+        if (signal.aborted) return none();
         console.warn('Could not put the pictures back:', err);
         return none(couldNotPutBack(err));
     }
@@ -10866,9 +10993,14 @@ function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boar
         cancelText: 'Not now',
         danger: false,
         onConfirm: () => {
-            restoreBoardPages(match.pages, boards, generation).then((r) => {
+            const work = beginBoardWork();
+            work.say('Drawing the pictures…');
+            restoreBoardPages(match.pages, boards, generation, work.signal).then((r) => {
+                work.end();
                 if (r.unfit.length > 0) alert(`${capital(pageList(r.unfit))} could not be drawn from ${nameList(match.names)}, because its size differs from the project's.`);
             }, (err) => {
+                work.end();
+                if (work.signal.aborted) return;
                 console.warn('Could not put the pictures back:', err);
                 alert(couldNotPutBack(err));
             });
