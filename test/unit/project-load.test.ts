@@ -408,6 +408,70 @@ describe('the app\'s state becomes a draft by the rules the loader reads it with
             expect(draftFromSnapshot(s).steps.map((x) => x.timing?.start)).toEqual([1, 2, 3, 4, undefined]);
         });
 
+        // The canon's marks, and with no order drawn the round loop, are places in the flat list too (KD74).
+        const withMarks = (s: AppSnapshot, marks: { entries: number[]; starts: number[]; ends: number[]; loop: [number, number] }) => {
+            s.settings = {
+                ...s.settings,
+                style: {
+                    ...s.settings.style, canonEntries: marks.entries, canonStarts: marks.starts, canonEnds: marks.ends,
+                    canonLoopStart: marks.loop[0], canonLoopEnd: marks.loop[1],
+                },
+            };
+            return s;
+        };
+        const marksOf = (d: { settings: AppSnapshot['settings'] }) => {
+            const st = d.settings.style;
+            return { entries: st.canonEntries, starts: st.canonStarts, ends: st.canonEnds, loop: [st.canonLoopStart, st.canonLoopEnd] };
+        };
+
+        it('with no order drawn, takes the round loop and the canon\'s marks with their tiles, and clears one whose tile was deleted', () => {
+            const s = withMarks(drawn(), { entries: [1, 2, 3], starts: [0, 2, 0], ends: [-1, 3, -1], loop: [2, 3] });
+            s.steps = [];
+            s.round = { start: 2, end: 3 };
+            s.pages[0].tiles.splice(1, 1);             // the second tile is deleted; the list still has its entry
+            const before = JSON.stringify(s);
+            const d = draftFromSnapshot(s);
+            expect(d.round).toEqual({ start: 1, end: 2 });
+            expect(marksOf(d)).toEqual({ entries: [-1, 1, 2], starts: [0, 1, 0], ends: [-1, 2, -1], loop: [1, 2] });
+            expect(JSON.stringify(s), 'the snapshot itself is left as it was').toBe(before);
+            const { model } = buildModel(d);
+            expect([model.round.start, model.round.end]).toEqual([model.sequence[1].id, model.sequence[2].id]);
+        });
+
+        it('with no order drawn and nothing timed, still takes the canon\'s marks to the tiles the file plays', () => {
+            const s = withMarks(drawn(), { entries: [2, 3, 3], starts: [0, 0, 0], ends: [-1, -1, -1], loop: [-1, -1] });
+            s.steps = [];
+            s.flat = s.flat.map((f) => ({ ...f, startTime: 0, endTime: 0 }));
+            s.pages[0].tiles.splice(0, 1);             // the first tile is deleted
+            const d = draftFromSnapshot(s);
+            expect(d.steps, 'the order stays unset').toEqual([]);
+            expect(marksOf(d).entries).toEqual([1, 2, 2]);
+        });
+
+        it('with an order drawn, takes the canon\'s marks with their steps, and leaves the round loop where the order keeps it', () => {
+            const s = withMarks(drawn(), { entries: [2, 3, 3], starts: [0, 0, 0], ends: [-1, -1, -1], loop: [1, 3] });
+            s.round = { start: 1, end: 2 };            // places in the order, which the app moves with the steps
+            s.steps.splice(1, 1);                       // step o2 is removed; the list still has its entry
+            s.steps.forEach((st, i) => { st.sym = [0, 2, 3][i]; });
+            const d = draftFromSnapshot(s);
+            expect(marksOf(d)).toEqual({ entries: [1, 2, 2], starts: [0, 0, 0], ends: [-1, -1, -1], loop: [-1, -1] });
+            expect(d.round).toEqual({ start: 1, end: 2 });
+        });
+
+        it('changes nothing where the list matches the order, or its entries say nothing of what they are', () => {
+            const marks = { entries: [1, 2, 3], starts: [0, 1, 0], ends: [-1, 2, -1], loop: [2, 3] as [number, number] };
+            const same = withMarks(drawn(), marks);
+            expect(draftFromSnapshot(same).settings).toBe(same.settings);
+            const plain = withMarks(drawn(), marks);
+            plain.steps = [];
+            plain.flat = plain.flat.map(({ startTime, endTime, direction }) => ({ startTime, endTime, direction }));
+            plain.pages[0].tiles.splice(1, 1);
+            plain.round = { start: 2, end: 3 };
+            const d = draftFromSnapshot(plain);
+            expect(d.settings).toBe(plain.settings);
+            expect(d.round).toEqual({ start: 2, end: 3 });
+        });
+
         it('with no order drawn, gives each tile of a page its own time across pages', () => {
             const s = drawn();
             s.steps = [];

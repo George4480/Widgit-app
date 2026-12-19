@@ -117,7 +117,9 @@ export interface StyleConfig {
     /**
      * Entry point of each FOLLOWING voice, as a 0-based leader tile index — the
      * tile the leader is on when that voice fires its own first tile.
-     * canonEntries[0] is voice 2, [1] is voice 3, [2] is voice 4.
+     * canonEntries[0] is voice 2, [1] is voice 3, [2] is voice 4. -1 is no
+     * entry: the voice's tile was removed (src/project/marks.ts), and it is left
+     * out of the preview and the video until an entry is picked again.
      */
     canonEntries: number[];
     /**

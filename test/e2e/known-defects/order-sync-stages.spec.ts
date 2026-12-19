@@ -4,16 +4,20 @@
 // characterisation/c06-c09. A release's [fix] commit turns a test here into a
 // normal test.
 
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
+import { buildProject, loadSpec } from '../support/project';
 import {
-    backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineClick, defineDrag, freshProject,
-    highlighted, levelButton, loopBounds, loopClasses, markOrderLoop, modeButton, navItems, openOrder,
+    backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject,
+    highlighted, levelButton, loopBounds, loopClasses, markOrderLoop, modeButton, navItems, openOrder, orderReady,
     pressed, previewButton, replacePicture, settleSync, SONG8_TIMINGS, stagesOf, stagesSwitch,
-    startRecording, stripItems, stripThumbs, syncState, tapAt, tapTiles, thumbCentre, timedProject, timelineDrag,
-    timings, untimedSync,
+    startRecording, stripButton, stripItems, stripThumbs, syncReady, syncState, tapAt, tapTile, tapTiles, thumbCentre,
+    timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
+import { toResult } from '../characterisation/c10-11-helpers';
+import { clickTile, defineReady, deleteButton } from '../characterisation/upload-define-helpers';
+import { loadAndWait, saveAnyway } from '../migration/helpers';
 
 // ---- Row 6: Order view ---------------------------------------------------
 
@@ -116,6 +120,193 @@ test.fail('the Sync nav-strip loop marks follow a start-only mark and Clear', {
     expect(await loopBounds(page)).toEqual([-1, -1]);
     const afterClear = await loopClasses(navItems(page));
     expect({ afterStart, afterClear }).toEqual({ afterStart: ['', '', '', 'loop-start'], afterClear: ['', '', '', ''] });
+});
+
+// ---- Row 7: a canon's marks after the order is edited (KD71) ---------------
+
+const KD71 = 'A canon\'s entries (canonEntries), phrases (canonStarts, canonEnds) and ending loop (canonLoopStart, '
+    + 'canonLoopEnd) are places in the song\'s list of tiles, and no edit of the order moves them: pruneGlobalSequence '
+    + '(index.tsx 4015), moveSequenceStep (4232), insertSequenceSteps (4325) and the Order strip\'s × (4516) move the '
+    + 'round loop and nothing else. A step removed, added or moved before a mark puts the mark on another tile, and a '
+    + 'mark whose own step is removed lands on the step that takes its place, with nothing said. Found checking the '
+    + 'owner\'s review of rounds after editing against the code, 19 December.';
+
+/**
+ * The step each of the canon's marks is on, by the step's id, for the voices in use: 'first' for a phrase that starts on
+ * the first tile, 'end' for one that runs to the end, and null for a mark that is not set.
+ */
+async function canonMarkSteps(page: Page) {
+    const steps = (await hook(page, 'getIds')).steps;
+    const c = await hook(page, 'getCanon');
+    const at = (i: number) => (i < 0 ? null : steps[i] ?? `past the end (${i})`);
+    const followers = c.voices - 1;
+    return {
+        entries: c.entries.slice(0, followers).map(at),
+        phrases: c.starts.slice(0, followers).map((s, v) => [s > 0 ? at(s) : 'first', c.ends[v] < 0 ? 'end' : at(c.ends[v])]),
+        loop: [at(c.loopStart), at(c.loopEnd)],
+    };
+}
+
+/** From the Result view back to the Order view, by the stepper. */
+async function backToOrder(page: Page): Promise<void> {
+    await page.locator('#progress-stepper .stepper-step[data-step-view="order-view"]').click();
+    await orderReady(page);
+}
+
+/** Order -> Result, through the Sync view. */
+async function orderToResult(page: Page): Promise<void> {
+    await finishOrder(page);
+    await toResult(page);
+}
+
+// The canon fixture: three voices, coming in on steps 5 and 9; voice 3 sings steps 3 to 12; the voices repeat steps 13 to
+// 16 at the end. Step n is o<n> until the order is edited.
+const CANON_MARKS = { entries: ['o5', 'o9'], phrases: [['first', 'end'], ['o3', 'o12']], loop: ['o13', 'o16'] };
+
+test.fail('a canon\'s entries, phrases and ending loop stay on their steps when steps before them are removed, added or moved', {
+    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
+    annotation: { type: 'known-defect', description: KD71 },
+}, async ({ page }) => {
+    await buildProject(page, 'canon');
+    expect(await canonMarkSteps(page)).toEqual(CANON_MARKS);
+    await backToOrder(page);
+    const items = stripItems(page);
+    // Remove step 2; add a step in front of step 1 (tile 1 again); move step 4 past step 5, voice 2's entry; and move
+    // step 14 in front of step 13, where the ending loop starts.
+    await stripButton(items.nth(1), '×').click();
+    await stripButton(items.nth(0), '＋').click();
+    await tapTile(page, 0);
+    await expect(items).toHaveCount(16);
+    await stripButton(items.nth(3), '›').click();
+    await stripButton(items.nth(13), '‹').click();
+    expect((await hook(page, 'getIds')).steps.slice(0, 5)).toEqual(['o17', 'o1', 'o3', 'o5', 'o4']);
+    expect(await canonMarkSteps(page), 'in the Order view').toEqual(CANON_MARKS);
+    await orderToResult(page);
+    expect(await canonMarkSteps(page), 'back in the Result view').toEqual(CANON_MARKS);
+});
+
+test.fail('removing the step a voice comes in on clears that voice\'s entry, and the canon settings say so', {
+    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
+    annotation: { type: 'known-defect', description: KD71 },
+}, async ({ page }) => {
+    await buildProject(page, 'canon');
+    await backToOrder(page);
+    // Step 9: voice 3's entry.
+    await stripButton(stripItems(page).nth(8), '×').click();
+    await orderToResult(page);
+    expect((await canonMarkSteps(page)).entries).toEqual(['o5', null]);
+    await expect(page.locator('#canon-status')).toContainText('Voice 3 has no entry');
+});
+
+test.fail('a phrase or an ending loop whose step is removed is cleared, and a move that puts a voice out of singing order clears its entry', {
+    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
+    annotation: { type: 'known-defect', description: KD71 },
+}, async ({ page }) => {
+    await buildProject(page, 'canon');
+    await backToOrder(page);
+    const items = stripItems(page);
+    // Step 12, where voice 3's phrase ends, and step 16, where the ending loop ends.
+    await stripButton(items.nth(15), '×').click();
+    await stripButton(items.nth(11), '×').click();
+    // Step 5, voice 2's entry, moved one place at a time to just after step 9, voice 3's entry.
+    for (const at of [4, 5, 6, 7]) await stripButton(items.nth(at), '›').click();
+    expect((await hook(page, 'getIds')).steps.slice(3, 9)).toEqual(['o4', 'o6', 'o7', 'o8', 'o9', 'o5']);
+    await orderToResult(page);
+    // Voice 3 sings the whole line again, there is no ending loop, and voice 2 waits for an entry, which voice 3 keeps.
+    expect(await canonMarkSteps(page)).toEqual({ entries: [null, 'o9'], phrases: [['first', 'end'], ['first', 'end']], loop: [null, null] });
+});
+
+// ---- With no order drawn, a tile deleted in the Define view (KD74) ----------
+
+const KD74 = 'In a song with no order drawn, the round loop (appState.round) and the canon\'s marks are places in the song\'s '
+    + 'list of tiles, and that list is built again from the tiles left, by Finish (finishOrderingSymbols, index.tsx 5335) '
+    + 'and by a saved file (draftFromSnapshot, src/project/state.ts 110), with every mark left at its old place: a tile '
+    + 'deleted in the Define view (deleteSelectedSymbols, index.tsx 3553) moves each mark after it onto the next tile, a '
+    + 'mark on the tile itself onto the tile after it, and a mark on the last tile past the end, with nothing said. Found '
+    + 'while fixing KD71, 19 December.';
+
+interface MarkPlaces {
+    round: { start: number; end: number };
+    canon: { voices: number; entries: number[]; starts: number[]; ends: number[]; loopStart: number; loopEnd: number };
+}
+
+/**
+ * The tile each of the round's and the canon's marks is on, given the tile at each place of the song's list: the round
+ * loop, then the voices in use as canonMarkSteps gives them.
+ */
+function marksByTile({ round, canon: c }: MarkPlaces, tileAt: (i: number) => string | undefined) {
+    const at = (i: number) => (i < 0 ? null : tileAt(i) ?? `past the end (${i})`);
+    const followers = c.voices - 1;
+    return {
+        round: [at(round.start), at(round.end)],
+        entries: c.entries.slice(0, followers).map(at),
+        phrases: c.starts.slice(0, followers).map((s, v) => [s > 0 ? at(s) : 'first', c.ends[v] < 0 ? 'end' : at(c.ends[v])]),
+        loop: [at(c.loopStart), at(c.loopEnd)],
+    };
+}
+
+/** The marks in the open project, by the id of the tile each place of the song's list shows (found by its page and place). */
+async function liveMarks(page: Page) {
+    const [sources, pages, ids, round, canon] = await Promise.all([
+        hook(page, 'getFlatSources'), hook(page, 'getPages'), hook(page, 'getIds'), hook(page, 'getRound'), hook(page, 'getCanon'),
+    ]);
+    const tileAt = (i: number) => {
+        const s = sources[i];
+        if (!s) return undefined;
+        const t = pages[s.page].tiles.findIndex((tile) => tile.x === s.x && tile.y === s.y);
+        return t < 0 ? `a deleted tile (${i})` : ids.tiles[s.page][t];
+    };
+    return marksByTile({ round, canon }, tileAt);
+}
+
+/** The marks a saved file holds, by the id of the tile at each place of the order it writes (every tile when it writes none). */
+function savedMarks(saved: any) {
+    const steps: { page: number; sym: number }[] = saved.globalSequence.length
+        ? saved.globalSequence
+        : saved.pages.flatMap((p: any, pg: number) => p.symbols.map((_: unknown, sym: number) => ({ page: pg, sym })));
+    const s = saved.styleConfig;
+    return marksByTile({
+        round: saved.round,
+        canon: { voices: s.canonVoices, entries: s.canonEntries, starts: s.canonStarts, ends: s.canonEnds, loopStart: s.canonLoopStart, loopEnd: s.canonLoopEnd },
+    }, (i) => (steps[i] ? saved.pages[steps[i].page].symbols[steps[i].sym].id : undefined));
+}
+
+test.fail('with no order drawn, tiles deleted in the Define view take no mark off its tile, and the mark on a deleted tile is cleared', {
+    tag: ['@known-defect', '@KD74', '@C05', '@C10', '@C12'],
+    annotation: { type: 'known-defect', description: KD74 },
+}, async ({ page }) => {
+    // The canon fixture with no order drawn, and a round loop on tiles 10 to 12 as well.
+    await buildProject(page, {
+        ...loadSpec('canon'), order: [], stages: undefined,
+        round: { voices: 2, gapSec: 5, countdown: false, countInBeats: 4, from: 10, to: 12 },
+    });
+    expect((await hook(page, 'getOrder')).steps, 'no order drawn').toEqual([]);
+    const tile = (await hook(page, 'getIds')).tiles[0];
+    const t = (n: number) => tile[n - 1];
+    expect(await liveMarks(page), 'as built').toEqual({
+        round: [t(10), t(12)], entries: [t(5), t(9)], phrases: [['first', 'end'], [t(3), t(12)]], loop: [t(13), t(16)],
+    });
+
+    // Delete tile 2, before every mark, and tile 9, where voice 3 comes in.
+    await page.locator('#progress-stepper .stepper-step[data-step-view="define-symbols-view"]').click();
+    await defineReady(page);
+    await clickTile(page, 1);
+    await clickTile(page, 8, ['Shift']);
+    await deleteButton(page).click();
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(14);
+    const kept = { round: [t(10), t(12)], entries: [t(5), null], phrases: [['first', 'end'], [t(3), t(12)]], loop: [t(13), t(16)] };
+
+    const saved = await saveAnyway(page);
+    expect(savedMarks(saved), 'in the saved file').toEqual(kept);
+
+    await openOrder(page);
+    await page.locator('#btn-finish-order').click();
+    await confirmModal(page).button('Rebuild & discard timings').click();
+    await syncReady(page);
+    expect(await liveMarks(page), 'after Finish').toEqual(kept);
+
+    await loadAndWait(page, JSON.stringify(saved));
+    expect(await liveMarks(page), 'reopened').toEqual(kept);
 });
 
 // ---- Row 8: Sync -----------------------------------------------------------
