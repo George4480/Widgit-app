@@ -157,7 +157,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, and the package (Save all) | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C15 | The one theme, and the Motion toggle (Reduce animation) | `characterisation/c15-theme-contrast-motion.spec.ts`, `reduce-animation.spec.ts` |
@@ -787,6 +787,32 @@ loads, and that saving loses nothing.
   not replaced by it (KD59). A picture has no size limit of its own: a project whose
   picture is a 53-million-character PNG (stored, so its size follows from its
   dimensions) opens with that picture on its tile.
+- **The report a project opens with** (`test/e2e/load-report.spec.ts`; its words
+  are in `test/unit/load-report.test.ts`). Opening a project or a package ends with a
+  report where an alert once said "loaded successfully": what came back (the steps
+  first, then the pictures and the songs), what was repaired, what is missing with how
+  to bring it back, and notes. Every browser test that opens a file reads it
+  (`readReport`, `support/app.ts`) and compares it whole with words the test states
+  itself (`reportOf`, and `SAID` in `migration/helpers.ts`); the first line of
+  Restored, which counts the steps, is checked against the project that opened. The
+  spec checks the dialog itself: it is named by its title, each part is a region named
+  by its heading, the parts in order are its description (each heading and its list
+  named one by one, since a description pointing at the regions would give only their
+  headings), so a screen reader says them as it opens, OK has the focus and Tab stays on the dialog's own controls, a click
+  beside it neither closes it nor reaches the page, and Escape closes it with the
+  focus back on Load; its title, headings, lines and OK are 4.5:1 or better on its
+  ground; and a long report in a 390 by 640 window scrolls in a box of its own, which
+  the keyboard reaches and scrolls, with the title and OK in view. The question
+  whether to use a board comes once the report is closed, with OK, Enter or Escape,
+  and waits for its answer (the Escape that closed the report once answered it "Not
+  now" as well). Then what it says of the songs held: a project opened without its
+  songs and then one with a cue time that cannot be read each name their own (the
+  owner's retest); the songs it says to add, added as it says, are back when the
+  project is opened again; the project's own backing track alone is back; another
+  project's songs, still held, are not counted as back, and it says the cues and a
+  Backing Video may not line up; a package without its songs takes the project's own
+  songs held; and a file in a package that the project does not use is left out, and
+  said.
 - **A file dropped on the page** (`test/e2e/file-drop.spec.ts`). A browser opens a
   file dropped where the page does not cancel both the drag-over and the drop,
   leaving the app for the file. The app bar, the Upload view away from its drop zone
