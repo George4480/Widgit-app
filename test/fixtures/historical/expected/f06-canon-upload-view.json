@@ -1,6 +1,12 @@
 {
   "_fixture": "0ff2f14: as f06-canon, saved with currentView \"upload-view\", which the loader does not resume.",
   "roundTrip": {"ignore": ["currentView"], "_why": "The file names the Upload view, which the app does not resume, so it opens on the Define view and saves that."},
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f06.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f06-full.wav\", and the backing track, \"fixture-f06-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f06 upload view"},
   "getOrder": {
     "steps": [

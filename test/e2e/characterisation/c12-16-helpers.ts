@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect } from '../support/test';
-import { confirmDialog, hook, openApp, undoInfo } from '../support/app';
+import { confirmDialog, hook, openApp, reportOf, undoInfo } from '../support/app';
 import { ROOT, boardFiles, createProject, fixtureFile, uploadFiles } from '../support/fixtures';
-import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
+import { loadAndWait, SAID, settle } from '../migration/helpers';
 import { revealSettings } from '../support/settings';
 
 /**
@@ -33,9 +33,22 @@ export function sourceFilesOf(name: SavedName): string[] {
 }
 
 /**
+ * The report on a saved project once it has opened. With its board and songs uploaded first, the songs are back and
+ * the person is asked next whether to use the board (the file is from before boards were named by content); with
+ * nothing uploaded, both are missing, with how to bring them back.
+ */
+export function openedReport(name: SavedName, title: string, uploads = true): string {
+    const song = name === 'micro' ? 'song8' : 'song30';
+    const [vocal, backing] = [`${song}-full-44k.wav`, `${song}-backing-44k.wav`];
+    return uploads
+        ? reportOf(title, { restored: [SAID.track('vocal', vocal), SAID.track('backing', backing)], missing: [SAID.picturesAsked(['a4p-4x4.pdf'])] })
+        : reportOf(title, { missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd({ vocal, backing })] });
+}
+
+/**
  * Open the app, upload the project's board and songs first (as the app
- * expects) unless `uploads` is false, then load the saved file and wait for
- * its success message and for the view it opened on to settle.
+ * expects) unless `uploads` is false, then load the saved file, read its
+ * report (openedReport) and close it, and wait for the view it opened on to settle.
  *
  * These are files from before boards were named by content, so with the board
  * uploaded the app asks whether to use it for the pictures. `board` answers:
@@ -49,7 +62,7 @@ export async function openSaved(page: Page, name: SavedName, opts: { uploads?: b
         await expect.poll(async () => (await hook(page, 'getFiles')).backing).not.toBeNull();
     }
     const text = opts.text ?? savedText(name);
-    expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(JSON.parse(text).songTitle)]);
+    expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([openedReport(name, JSON.parse(text).songTitle, opts.uploads !== false)]);
     if (opts.uploads !== false) {
         const ask = confirmDialog(page);
         await (opts.board === 'use' ? ask.confirm : ask.cancel).click();

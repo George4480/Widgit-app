@@ -14,20 +14,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
-import { confirmDialog, dropFiles, hook, openApp, saveProject, undoInfo } from './support/app';
+import { confirmDialog, dropFiles, hook, openApp, reportOf, saveProject, undoInfo } from './support/app';
 import { ROOT, assetIdOfFile, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
-import { buildProject } from './support/project';
-import { jsonDiff, loadAndWait, loadedMessage, quotedNames, saveAnyway, settle } from './migration/helpers';
+import { buildProject, type ProjectSpec } from './support/project';
+import { jsonDiff, loadAndWait, reportWithNothingHeld, SAID, saveAnyway, settle } from './migration/helpers';
 import { animationsDone, stagesSwitch } from './characterisation/c06-09-helpers';
 import { renderUnderWay } from './characterisation/c10-11-helpers';
 import { acceptDialog } from './characterisation/upload-define-helpers';
 import { acceptAllDialogs, holdFileRead } from './support/hold';
 import { FORMAT_VERSION } from '../../src/project';
 import {
-    boardTileColours, defineTileColours, meanDifference, openSaved, savedJson, savedText, sourceFilesOf, spread, stepButton, undoButton,
+    boardTileColours, defineTileColours, meanDifference, openedReport, openSaved, savedJson, savedText, sourceFilesOf, spread, stepButton, undoButton,
 } from './characterisation/c12-16-helpers';
 
 const committed = (name: string): string => fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.2.0', `${name}.json`), 'utf8');
+
+/** The songs a project spec is built with, by the names the load report gives them. */
+const tracksOf = (spec: ProjectSpec): { vocal?: string; backing?: string } => ({
+    vocal: spec.audio?.full ? path.basename(spec.audio.full) : undefined,
+    backing: spec.audio?.backing ? path.basename(spec.audio.backing) : undefined,
+});
+
+/** The committed micro project's songs (test/fixtures/formats/0.2.0/micro.json names them). */
+const MICRO_SONGS = { vocal: 'song8-full-44k.wav', backing: 'song8-backing-44k.wav' };
 
 const byId = <T extends { id: string }>(records: T[]): T[] => [...records].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
@@ -113,7 +122,7 @@ test.describe('@C12 a project says what it was made from', () => {
     test('opening a project and saving it again keeps what it said it was made from', async ({ page }) => {
         await openApp(page);
         const text = committed('multipage-repeats');
-        expect(await loadAndWait(page, text, { name: 'multipage-repeats.json' })).toEqual([loadedMessage('Multipage repeats')]);
+        expect(await loadAndWait(page, text, { name: 'multipage-repeats.json' })).toEqual([reportWithNothingHeld(text)]);
         await settle(page);
 
         // Nothing is held, yet the pages still know which board they need.
@@ -132,10 +141,12 @@ test.describe('@C12 a project says what it was made from', () => {
         const other = fixtureFile('audio/song30-full-44k.wav');
         await uploadFiles(page, [other]);
         await heldAfter(page, 1);
-        const messages = await loadAndWait(page, text, { name: 'micro.json' });
-        expect(messages[0]).toContain('loaded successfully');
-        // It is said, not refused: the project opens, with a note about the song.
-        expect(messages[0]).toContain('The song loaded now is not the recording this project was timed against ("song8-full-44k.wav"), so its cues may not line up with it.');
+        // It is said, not refused: the project opens, and the report says the song held is not the recording its cues
+        // were timed against, naming that one. The song held plays, but it is not the project's own, so it is not said
+        // to be back: the project's own tracks are both to add.
+        expect(await loadAndWait(page, text, { name: 'micro.json' })).toEqual([reportOf('Micro', {
+            missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS), SAID.otherRecording(MICRO_SONGS.vocal)],
+        })]);
         await settle(page);
 
         const saved = (await saveProject(page)).json;
@@ -249,14 +260,17 @@ const MICRO_BOARD = copyOf('boards/a4p-4x4.pdf', 'Our board (2).pdf', PDF);
 
 test.describe('@C12 reopening a project puts its pictures back', () => {
     test('a board held when a project is opened puts every picture back, under whatever name, and asks nothing', async ({ page }) => {
-        await buildProject(page, 'multipage-repeats');
+        const spec = await buildProject(page, 'multipage-repeats');
         const built = await frames(page);
         const sources = (await hook(page, 'getSources')).pages;
         const saved = await saveProject(page);
 
         const board = copyOf('boards/two-page.pdf', 'Copy of two-page.pdf', PDF);
         const messages = await reopen(page, saved.buffer.toString('utf8'), saved.name, [board]);
-        expect(messages).toEqual([loadedMessage('Multipage repeats', quotedNames([board.name]))]);
+        // The pictures are back from the file held, by its name; the songs were not held, so they are to add.
+        expect(messages).toEqual([reportOf('Multipage repeats', {
+            restored: [SAID.picturesFrom([board.name])], missing: [SAID.tracksToAdd(tracksOf(spec))],
+        })]);
         await expect(confirmDialog(page).overlay, 'a board that is the one named is used without a question').toHaveCount(0);
 
         expect(await framesOnResult(page), 'the video is as it was built').toEqual(built);
@@ -269,14 +283,15 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
     });
 
     test('an image board held when a project is opened puts every picture back, and the video is as it was built', async ({ page }) => {
-        await buildProject(page, 'image-board');
+        const spec = await buildProject(page, 'image-board');
         const built = await frames(page);
         const saved = await saveProject(page);
 
         const images = boardFiles('image-3page').map((file) => ({ from: file, name: `Copy of ${path.basename(file)}`, mimeType: 'image/png' }));
         const messages = await reopen(page, saved.buffer.toString('utf8'), saved.name, images);
-        expect(messages.join('\n')).toMatch(/loaded successfully!/);
-        expect(messages.join('\n'), 'the pictures were put back').toMatch(/restored/);
+        expect(messages, 'the pictures were put back, from the files held').toEqual([reportOf('Image board', {
+            restored: [SAID.picturesFrom(images.map((i) => i.name))], missing: [SAID.tracksToAdd(tracksOf(spec))],
+        })]);
         await expect(confirmDialog(page).overlay, 'pictures that are the ones named are used without a question').toHaveCount(0);
         expect(await framesOnResult(page), 'the video is as it was built').toEqual(built);
     });
@@ -288,7 +303,7 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
         const reference = await picturesOn(page, 'sync-view');
 
         const messages = await reopen(page, text, 'micro.json');
-        expect(messages).toEqual([loadedMessage('Micro')]);
+        expect(messages).toEqual([reportWithNothingHeld(text)]);
         await showView(page, 'sync-view');
         expect(await picturesOn(page, 'sync-view'), 'without the board the cards show no pictures').not.toEqual(reference);
 
@@ -338,9 +353,11 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
         await heldAfter(page, 2);
         const messages = await loadAndWait(page, text, { name: 'image-board.json' });
         await settle(page);
-        expect(messages).toEqual([
-            `${loadedMessage('Image board')}\n\nThe pictures came back for pages 1 and 3. Page 2 still needs "image-3page-p2.png".`,
-        ]);
+        // Pages 1 and 3 have their pictures back, from the two files held; page 2 names the one it still needs.
+        expect(messages).toEqual([reportOf('Image board', {
+            restored: ['The pictures for pages 1 and 3, from "image-3page-p1.png" and "image-3page-p3.png".'],
+            missing: ['The pictures for page 2. Drop "image-3page-p2.png" on the page to put them back.', SAID.tracksToAdd({ vocal: 'song30-full-44k.wav' })],
+        })]);
         expect(await framesOnResult(page), 'page 2 is still grey').not.toEqual(reference);
 
         // The last picture arrives on its own; nothing more is needed, so nothing is said.
@@ -381,7 +398,7 @@ test.describe('@C12 reopening a project puts its pictures back', () => {
         const taller = JSON.parse(committed('micro'));
         taller.pages[0].height += 100;
         const messages = await reopen(page, JSON.stringify(taller), 'taller.json', [MICRO_BOARD]);
-        expect(messages).toEqual([loadedMessage('Micro', quotedNames([MICRO_BOARD.name]))]);
+        expect(messages).toEqual([reportOf('Micro', { restored: [SAID.picturesFrom([MICRO_BOARD.name])], missing: [SAID.tracksToAdd(MICRO_SONGS)] })]);
 
         await stepButton(page, 'define-symbols-view').click();
         await settle(page);
@@ -755,16 +772,22 @@ test.describe('@C12 a recording is checked against the one the project was timed
         await openApp(page);
         await uploadCopies(page, [copyOf('audio/song8-full-44k.wav', 'My recording.wav', WAV)]);
         await heldAfter(page, 1);
-        expect(await loadAndWait(page, committed('micro'), { name: 'micro.json' })).toEqual([loadedMessage('Micro')]);
+        // It is the project's own vocal track, so it is back, by the name it was chosen with; nothing is said of it.
+        expect(await loadAndWait(page, committed('micro'), { name: 'micro.json' })).toEqual([reportOf('Micro', {
+            restored: [SAID.track('vocal', 'My recording.wav')],
+            missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd({ backing: MICRO_SONGS.backing })],
+        })]);
     });
 
     test('another recording is said to be another, and the project still opens', async ({ page }) => {
         await openApp(page);
         await uploadCopies(page, [copyOf('audio/song30-full-44k.wav', 'Another song.wav', WAV)]);
         await heldAfter(page, 1);
-        expect(await loadAndWait(page, committed('micro'), { name: 'micro.json' })).toEqual([
-            `${loadedMessage('Micro')}\n\nThe song loaded now is not the recording this project was timed against ("song8-full-44k.wav"), so its cues may not line up with it.`,
-        ]);
+        // It plays, but it is not the project's own, so it is not said to be back: the project's own tracks are to add,
+        // and the recording the cues were timed against is named.
+        expect(await loadAndWait(page, committed('micro'), { name: 'micro.json' })).toEqual([reportOf('Micro', {
+            missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS), SAID.otherRecording(MICRO_SONGS.vocal)],
+        })]);
         await settle(page);
         expect((await hook(page, 'getTimings')).length, 'the cues are as saved').toBe(4);
     });
@@ -822,7 +845,7 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         await expect.poll(async () => (await hook(page, 'getFiles')).backing).not.toBeNull();
         const text = savedText('basic');
         const title = savedJson('basic').songTitle;
-        expect(await loadAndWait(page, text, { name: 'basic.json' })).toEqual([loadedMessage(title)]);
+        expect(await loadAndWait(page, text, { name: 'basic.json' })).toEqual([openedReport('basic', title)]);
 
         const ask = confirmDialog(page);
         await expect(ask.title).toHaveText('Use this board for the pictures?');
@@ -867,7 +890,9 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         await openApp(page);
         await uploadCopies(page, [MICRO_BOARD]);
         await heldAfter(page, 1);
-        expect(await loadAndWait(page, JSON.stringify(taller), { name: 'taller.json' })).toEqual([loadedMessage('Micro')]);
+        expect(await loadAndWait(page, JSON.stringify(taller), { name: 'taller.json' })).toEqual([reportOf('Micro', {
+            missing: [SAID.picturesAsked([MICRO_BOARD.name]), SAID.tracksToAdd(MICRO_SONGS)],
+        })]);
 
         const ask = confirmDialog(page);
         await expect(ask.title).toHaveText('Use this board for the pictures?');
@@ -891,7 +916,9 @@ test.describe('@C12 a project saved before boards were named by content', () => 
         await uploadCopies(page, images.map(copy));
         await heldAfter(page, 3);
         const legacy = fs.readFileSync(path.join(ROOT, 'test/fixtures/formats/0.1.0/image-board.json'), 'utf8');
-        expect(await loadAndWait(page, legacy, { name: 'image-board.json' })).toEqual([loadedMessage('Image board')]);
+        expect(await loadAndWait(page, legacy, { name: 'image-board.json' })).toEqual([reportOf('Image board', {
+            missing: [SAID.picturesAsked(images.map((f) => path.basename(f))), SAID.tracksToAdd({ vocal: 'song30-full-44k.wav' })],
+        })]);
 
         const ask = confirmDialog(page);
         await expect(ask.title).toHaveText('Use this board for the pictures?');
@@ -923,8 +950,9 @@ test.describe('@C12 a project that carries its own pictures needs no board', () 
     test('the four-note warm-up reopens with its four cue cards, and saving it again keeps them', async ({ page }) => {
         const text = warmUp();
         const messages = await reopen(page, text, 'warm-up.json');
-        expect(messages.join('\n'), 'it says it loaded').toMatch(/loaded successfully!/);
-        expect(messages.join('\n'), 'it asks for no board and repairs nothing').not.toMatch(/picture|board|placeholder|restored/i);
+        // Its cards are in the file, so it asks for no board and repairs nothing. The file is from before songs were
+        // named, so the song its cues were timed against is missing without a name.
+        expect(messages).toEqual([reportOf('Four-note warm-up', { missing: [SAID.unnamedSong] })]);
         expect((await hook(page, 'getPages')).map((p) => p.tiles.map((t) => t.custom))).toEqual([[true, true, true, true]]);
         expect(await hook(page, 'getTimings')).toHaveLength(8);
 

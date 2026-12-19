@@ -833,7 +833,7 @@
         }
 
         /* Custom Warning Modal Styling */
-        .warning-modal-overlay {
+        .warning-modal-overlay, .load-report-overlay {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -890,7 +890,7 @@
         .save-note[hidden] { display: none; }
         .save-note p { margin: 0; }
         .save-note .button { flex: none; margin: 0; }
-        .warning-modal-overlay, #video-processing-overlay, #rendering-overlay {
+        .warning-modal-overlay, .load-report-overlay, #video-processing-overlay, #rendering-overlay {
             overscroll-behavior: contain;
             touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
         }
@@ -2199,6 +2199,20 @@
 
         .warning-modal-content { border-radius: var(--radius-lg); border: 2px solid var(--border-strong); border-top: 8px solid var(--tile-edge); box-shadow: var(--shadow-lg); }
         .warning-modal-title { letter-spacing: 0; }
+        /* The report on a project that has opened: what came back, what was repaired, what is missing. Its parts are
+           headed and listed, and the list scrolls in its own box, so the title and OK stay in view however long it is. */
+        .warning-modal-content.load-report { display: flex; flex-direction: column; overflow: hidden; border-top-color: var(--primary); }
+        .load-report .warning-modal-title { color: var(--primary-text); }
+        .load-report-body { overflow-y: auto; min-height: 0; margin: 12px 0 0; color: var(--text); }
+        .load-report-body:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+        .load-report-body section + section { margin-top: 14px; }
+        .load-report-body h4 { margin: 0 0 6px; padding-left: 10px; border-left: 4px solid currentColor; font-size: 1rem; }
+        .load-report-body ul { margin: 0; padding-left: 1.4em; }
+        .load-report-body li + li { margin-top: 4px; }
+        .load-report-body [data-part="restored"] h4 { color: var(--success); }
+        .load-report-body [data-part="repaired"] h4 { color: var(--amber); }
+        .load-report-body [data-part="missing"] h4 { color: var(--danger); }
+        .load-report-body [data-part="notes"] h4 { color: var(--primary-text); }
         #error-box { border-radius: var(--radius); font-weight: 700; }
 
         /* ================================================================

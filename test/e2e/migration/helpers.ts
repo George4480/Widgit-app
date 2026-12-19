@@ -5,13 +5,16 @@
 // expected/<name>.json. An expected file groups keys by test-hook accessor; only
 // the keys it lists are compared, and keys starting with "_" are notes. Arrays are
 // compared element by element with the same rule, so [{}, {}] checks a length of
-// two.
+// two. Its "report" key is not an accessor: it is the load report the file opens
+// with, part by part ({ restored, repaired, missing, notes }) and without its first
+// line of Restored (the steps and how many are timed), which the report's reader
+// checks against the accessors themselves.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Page } from '@playwright/test';
 import { expect } from '../support/test';
-import { captureDownload, hook, loadProject, openApp } from '../support/app';
+import { captureDownload, hook, loadProject, openApp, reportOf, untilOpened } from '../support/app';
 import { ROOT, defineCanvasReady } from '../support/fixtures';
 import { differences, FORMAT_VERSION, upgrade, VOLATILE } from '../../../src/project';
 
@@ -60,20 +63,6 @@ export async function readState(page: Page, names: readonly Accessor[] = ACCESSO
     return out;
 }
 
-/**
- * handleProjectLoadFile always ends with one of these alerts, so seeing one means
- * the load has finished (or failed).
- */
-const LOAD_ENDED = /loaded successfully!|^Failed to parse project file|^Invalid project file/;
-/**
- * The message a successful load ends with. With `restoredFrom` (the names of the
- * board files, as quotedNames writes them) the board was held and every page took
- * its picture from it, so the message says so instead of asking for the files.
- */
-export const loadedMessage = (title: string, restoredFrom?: string) => restoredFrom === undefined
-    ? `Project "${title}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`
-    : `Project "${title}" loaded successfully! The pictures were restored from ${restoredFrom}.`;
-
 /** File names as the app's messages list them: "a", "a and b", "a, b and c"; more than three, three and a count. */
 export function quotedNames(names: string[]): string {
     const q = names.map((n) => `"${n}"`);
@@ -82,30 +71,64 @@ export function quotedNames(names: string[]): string {
 }
 
 /**
- * Load a project file with the Load button's file input and wait, at most
- * `timeout` ms, for the alert that ends the load. Accepts every alert on the way
- * and returns their messages.
+ * What the load report says of a project's board and songs, by the names of their files (reportOf puts each in its
+ * part). Written out here, not taken from the app, so a test compares the app's words with words it states itself.
+ */
+export const SAID = {
+    /** Restored: a board held put every page's picture back. */
+    picturesFrom: (board: string[]) => `The pictures, from ${quotedNames(board)}.`,
+    /** Missing: no board was held, so the report names the one to drop on the page. */
+    picturesToDrop: (board: string[]) => `The pictures. Drop ${quotedNames(board)} on the page to put them back.`,
+    /** Missing: a board held may be the one a project from before boards were named by content was made from. */
+    picturesAsked: (board: string[]) => `The pictures. You will be asked next whether to use ${quotedNames(board)} for them.`,
+    /** Restored: a track held, by its name. */
+    track: (which: 'vocal' | 'backing', name: string) => `The ${which} track, "${name}".`,
+    /** Missing: the tracks the project names and nothing is held for, with how to add them. */
+    tracksToAdd: ({ vocal, backing }: { vocal?: string; backing?: string }) => {
+        const named = [vocal && `the vocal track, "${vocal}"`, backing && `the backing track, "${backing}"`].filter(Boolean);
+        const it = named.length === 1 ? 'it' : 'them';
+        const which = named.join(', and ');
+        return `${which.charAt(0).toUpperCase()}${which.slice(1)}. To add ${it}, reload See Song, add ${it} at the Upload step, then open this project again.`;
+    },
+    /** Missing: a project timed against a song its file does not name (one from before songs were named). */
+    unnamedSong: 'The song this project was timed against. To add it, reload See Song, add it at the Upload step, then open this project again.',
+    /** Missing: the song held for the players is another recording than the one the cues were timed against, which is named. */
+    otherRecording: (timedAgainst: string) =>
+        `The song loaded now is not the recording this project was timed against ("${timedAgainst}"), so its cues may not line up with it.`,
+    /** Missing: a board made from cards has no song file to add; its audio is made in Create. */
+    madeInCreate: 'This board was made from cards in Create. Open it there, from the same cards, to make its audio again.',
+};
+
+/**
+ * What the report says of a saved project opened with nothing held, from what the file says it was made from: the board
+ * to drop on the page and the tracks to add. A printable board has neither, and a board made from cards in Create has
+ * its audio made there.
+ */
+export function reportWithNothingHeld(text: string): string {
+    const file = JSON.parse(text);
+    if (file.mode === 'board') return reportOf(file.songTitle);
+    if (file.resources?.length > 0) return reportOf(file.songTitle, { missing: [SAID.madeInCreate] });
+    const s = file.sourceFiles;
+    const board: string[] = s.pdfName ? [s.pdfName] : s.imageNames;
+    return reportOf(file.songTitle, { missing: [SAID.picturesToDrop(board), SAID.tracksToAdd({ vocal: s.audioVocalName || undefined, backing: s.audioBackingName || undefined })] });
+}
+
+/**
+ * Load a project file with the Load button's file input and wait, at most `timeout` ms, for the load to end
+ * (untilOpened): the report on the project, read and closed with OK, or the alert that said it was not opened. Accepts
+ * every alert on the way and returns their messages, with the report last, as reportOf writes it.
  */
 export async function loadAndWait(page: Page, text: string, opts: { name?: string; timeout?: number } = {}): Promise<string[]> {
-    const timeout = opts.timeout ?? 15_000;
     const messages: string[] = [];
-    let ended!: () => void;
-    const end = new Promise<void>((resolve) => (ended = resolve));
     const onDialog = async (d: Dialog) => {
         messages.push(d.message());
         await d.accept().catch(() => undefined);
-        if (LOAD_ENDED.test(d.message())) ended();
     };
     page.on('dialog', onDialog);
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
         await loadProject(page, text, opts.name ?? 'project.json');
-        await Promise.race([end, new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error(
-                `the load did not finish within ${timeout / 1000} s (alerts so far: ${JSON.stringify(messages)})`)), timeout);
-        })]);
+        await untilOpened(page, messages, opts.timeout ?? 15_000);
     } finally {
-        clearTimeout(timer);
         page.off('dialog', onDialog);
     }
     return messages;
@@ -253,3 +276,4 @@ export async function expectRoundTrip(page: Page, text: string, opts: { label: s
     const twice = await saveAnyway(page);
     expect(differences(twice, once, volatile), `${label}: opening that save and saving again`).toEqual([]);
 }
+

@@ -1,5 +1,11 @@
 {
   "_fixture": "169bcaf (after 870fc3c): timings with directions, the canon ending loop.",
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f09.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f09-full.wav\", and the backing track, \"fixture-f09-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f09"},
   "getOrder": {
     "steps": [

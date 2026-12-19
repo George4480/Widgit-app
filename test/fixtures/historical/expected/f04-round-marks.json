@@ -1,6 +1,12 @@
 {
   "_fixture": "88050ce (\"See Song\", after e65b008 and 92b8d9e): round {start, end}, round count-in fields.",
   "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f04.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f04-full.wav\", and the backing track, \"fixture-f04-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f04"},
   "getOrder": {
     "steps": [

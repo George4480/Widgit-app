@@ -4,7 +4,7 @@
 //
 // For every committed save file (every format) and the four-note warm-up, the older
 // build must
-//   1. open it: no uncaught error, and its "loaded successfully" message;
+//   1. open it: no uncaught error, and its message that it opened (its report, or an older build's "loaded successfully");
 //   2. show what the file says: its title, tiles, reading order and timings, read from
 //      the file's own fields (every format keeps them), not from either build's loader;
 //   3. save it again as a file of its own format, changing only what
@@ -20,7 +20,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { openApp } from '../test/e2e/support/app';
+import { OPENED, openApp, untilOpened } from '../test/e2e/support/app';
 import { ROOT } from '../test/e2e/support/fixtures';
 import { expect, test } from '../test/e2e/support/test';
 import { formatFiles, jsonDiff, loadAndWait, pickLike, readState, saveAnyway, settle } from '../test/e2e/migration/helpers';
@@ -104,7 +104,7 @@ for (const s of ref ? subjects : []) {
         const file = JSON.parse(s.text);
         await openApp(page);
         const messages = await loadAndWait(page, s.text, { name: 'project.json' });
-        expect(messages.join('\n'), 'the build said it loaded the project').toMatch(/loaded successfully!/);
+        expect(messages.join('\n'), 'the build said it loaded the project').toMatch(OPENED);
         await settle(page);
 
         const want = stateOf(file);
@@ -125,17 +125,14 @@ for (const s of ref ? subjects : []) {
 /** Choose a file of these bytes with Load, and collect what the build says until it says the file opened or did not. */
 async function offer(page: Page, buffer: Buffer, name: string): Promise<string[]> {
     const messages: string[] = [];
-    let ended!: () => void;
-    const end = new Promise<void>((resolve) => (ended = resolve));
     const onDialog = async (d: Dialog) => {
         messages.push(d.message());
         await d.accept().catch(() => undefined);
-        if (/loaded successfully!|^Failed to parse project file|^Invalid project file/.test(d.message())) ended();
     };
     page.on('dialog', onDialog);
     try {
         await page.locator('#input-global-load').setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
-        await Promise.race([end, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer: ${JSON.stringify(messages)}`)), 15_000))]);
+        await untilOpened(page, messages, 15_000);
     } finally {
         page.off('dialog', onDialog);
     }
@@ -147,7 +144,7 @@ if (ref) {
         const text = fs.readFileSync(warmup, 'utf8');
         const pkg = await writePackage({ project: new TextEncoder().encode(text), assets: [], extras: [] }, { created: '2026-12-18T00:00:00.000Z' });
         await openApp(page);
-        expect((await loadAndWait(page, text, { name: 'warm-up.json' })).join('\n')).toMatch(/loaded successfully!/);
+        expect((await loadAndWait(page, text, { name: 'warm-up.json' })).join('\n')).toMatch(OPENED);
         await settle(page);
         const before = await readState(page, ['getView', 'getOrder', 'getTimings', 'getPages']);
         const messages = await offer(page, Buffer.from(pkg), 'warm-up.seesong');

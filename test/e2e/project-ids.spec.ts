@@ -16,7 +16,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
 import { hook, openApp } from './support/app';
 import { buildProject, loadSpec } from './support/project';
-import { loadAndWait, loadedMessage, saveAnyway, settle } from './migration/helpers';
+import { loadAndWait, reportWithNothingHeld, saveAnyway, settle } from './migration/helpers';
 import { confirmModal, finishOrder, orderReady, round4, stripButton, stripItems, tapTiles } from './characterisation/c06-09-helpers';
 import { redoButton, undoButton } from './characterisation/c12-16-helpers';
 import { clickTile, defineReady, deleteButton, dragCanvas, tileCentre } from './characterisation/upload-define-helpers';
@@ -154,7 +154,7 @@ test.describe('@C12 ids stay with their tile or occurrence', () => {
         expect(saved.version).toBe('0.2.1');
         expect(saved.globalSequence.map((s: { id: string }) => s.id)).toEqual(moved.map((o) => o.id));
         await openApp(page);
-        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'multipage-repeats.json' })).toEqual([loadedMessage('Multipage repeats')]);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'multipage-repeats.json' })).toEqual([reportWithNothingHeld(JSON.stringify(saved))]);
         await settle(page);
         expect(await occurrences(page)).toEqual(moved);
         const after = await hook(page, 'getIds');
@@ -240,7 +240,7 @@ test.describe('@C12 ids stay with their tile or occurrence', () => {
 
         // Opened again, every step shows the time it was recorded with, on the tile it was recorded for.
         await openApp(page);
-        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'basic.json' })).toEqual([loadedMessage('Basic')]);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'basic.json' })).toEqual([reportWithNothingHeld(JSON.stringify(saved))]);
         await settle(page);
         expect(await occurrences(page)).toEqual(kept.map((o) => (o.sym > 1 ? { ...o, sym: o.sym - 1 } : o)));
         await expectSound(page, 'opened again');

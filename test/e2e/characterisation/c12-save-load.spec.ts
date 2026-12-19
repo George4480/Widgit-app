@@ -7,15 +7,15 @@
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { captureDownload, hook, openApp, saveProject, undoInfo } from '../support/app';
+import { captureDownload, hook, openApp, openChosen, reportOf, saveProject, undoInfo } from '../support/app';
 import fs from 'node:fs';
 import { assetIdOfFile, fixtureFile, uploadFiles } from '../support/fixtures';
-import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
+import { loadAndWait, settle } from '../migration/helpers';
 import { confirmModal, freshProject, openOrder, tapTiles, untimedSync } from './c06-09-helpers';
 import { acceptDialog } from './upload-define-helpers';
 import {
-    editableState, openSaved, redoButton, saveButton, savedJson, shownViews, sourceFilesOf, stepperState, syncPlayer,
-    undoButton,
+    editableState, openedReport, openSaved, redoButton, saveButton, savedJson, shownViews, sourceFilesOf, stepperState,
+    syncPlayer, undoButton,
 } from './c12-16-helpers';
 
 const KEYS = [
@@ -135,10 +135,11 @@ test.describe('@C12 the Load button', () => {
         let chooser = await loadChooser(page);
         expect(chooser.isMultiple()).toBe(false);
         expect(await chooser.element().evaluate((el) => (el as HTMLElement).id)).toBe('input-global-load');
-        // The app's earlier name is accepted.
-        expect(await acceptDialog(page, () => chooser.setFiles(json({ ...savedJson('micro'), app: 'Widget Machine' }))))
-            .toEqual({ type: 'alert', message: loadedMessage('Micro') });
-        // The file is from before boards were named by content, so the board uploaded first is offered.
+        // The app's earlier name is accepted: the project opens, with its report.
+        expect(await openChosen(page, chooser, json({ ...savedJson('micro'), app: 'Widget Machine' }), 15_000))
+            .toEqual([openedReport('micro', 'Micro')]);
+        // The file is from before boards were named by content, so the board uploaded first is offered, once the
+        // report is closed.
         await confirmModal(page).button('Not now').click();
         await settle(page);
         const loaded = await editableState(page);
@@ -257,7 +258,8 @@ test.describe('@C12 the Load button', () => {
         for (const [label, change, view, stepper] of cases) {
             await openApp(page);
             const text = JSON.stringify({ ...savedJson('micro'), ...change });
-            expect(await loadAndWait(page, text), label).toEqual([loadedMessage('Micro')]);
+            // Nothing is uploaded: the board and songs are missing, except from a printable board, which has neither.
+            expect(await loadAndWait(page, text), label).toEqual([change.mode === 'board' ? reportOf('Micro') : openedReport('micro', 'Micro', false)]);
             await settle(page);
             expect((await hook(page, 'getView')).view, label).toBe(view);
             expect(await shownViews(page), label).toEqual([view]);

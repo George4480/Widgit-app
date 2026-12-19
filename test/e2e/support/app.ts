@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Dialog, FileChooser, Page } from '@playwright/test';
+import { stepsLine } from '../../../src/project';
 import type { SeeSongTestApi } from '../../../src/testing/hooks';
 
 type Api = SeeSongTestApi;
@@ -160,34 +161,120 @@ export async function saveAll(page: Page): Promise<Downloaded> {
     });
 }
 
+/** A load that did not open the project ends with one of these alerts. */
+const NOT_OPENED = /was not opened|^Failed to parse project file|^Invalid project file/;
+/**
+ * A build from before the load report (an older build, run by npm run compat-check or npm run bench) ended a load that
+ * opened with an alert saying so.
+ */
+const OPENED_BEFORE_REPORT = /loaded successfully!/;
+/** What a build says when a project has opened: the report's title (readReport), or an older build's alert. */
+export const OPENED = /loaded successfully!|^(Project ".*"|The project) is open\.$/m;
+
+/** The report's parts, in the order the dialog shows them, with their headings. */
+const REPORT_PARTS = [['restored', 'Restored'], ['repaired', 'Repaired'], ['missing', 'Missing'], ['notes', 'Notes']] as const;
+export type ReportPart = (typeof REPORT_PARTS)[number][0];
+
+/**
+ * The report on a project that opened, as the tests compare it: its title, then one line for each part with anything
+ * in it, its items joined by " | " ("Missing: a | b"). Restored's first item, which counts the steps, is left out:
+ * readReport checks it against the project that opened before it gives the rest.
+ */
+export function reportOf(title: string, parts: Partial<Record<ReportPart, readonly string[]>> = {}): string {
+    const lines = [title ? `Project "${title}" is open.` : 'The project is open.'];
+    for (const [part, heading] of REPORT_PARTS) {
+        const items = parts[part] ?? [];
+        if (items.length > 0) lines.push(`${heading}: ${items.join(' | ')}`);
+    }
+    return lines.join('\n');
+}
+
+/**
+ * Read the report on the project that has just opened, as reportOf writes it, then close it with OK, as a teacher
+ * would. Its first line must count the steps the project opened with (the tiles, for a printable board), as the app
+ * holds them now.
+ */
+export async function readReport(page: Page): Promise<string> {
+    const dialog = page.locator('#load-report');
+    const read = await dialog.evaluate((el) => ({
+        title: el.querySelector('#load-report-title')?.textContent ?? '',
+        parts: [...el.querySelectorAll<HTMLElement>('section[data-part]')].map((s) => ({
+            heading: s.querySelector('h4')?.textContent ?? '',
+            items: [...s.querySelectorAll('li')].map((li) => li.textContent ?? ''),
+        })),
+    }));
+    const [view, pages, timings] = await Promise.all([hook(page, 'getView'), hook(page, 'getPages'), hook(page, 'getTimings')]);
+    const counted = stepsLine({
+        mode: view.mode, pages: pages.length, tiles: pages.reduce((n, p) => n + p.tiles.length, 0),
+        steps: timings.length, timed: timings.filter((t) => t.start > 0 || t.end > 0).length,
+    });
+    const restored = read.parts[0];
+    if (restored?.heading !== 'Restored' || restored.items[0] !== counted) {
+        throw new Error(`The report should begin "Restored: ${counted}" (the project as it opened), not ${JSON.stringify(read.parts[0])}`);
+    }
+    restored.items.shift();
+    const text = [read.title, ...read.parts.filter((p) => p.items.length > 0).map((p) => `${p.heading}: ${p.items.join(' | ')}`)].join('\n');
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    return text;
+}
+
+/**
+ * Wait, at most `timeout` ms, for a load to end, with `said` collecting the page's alerts (the caller accepts them):
+ * the report on a project that opened is read into `said` (readReport) and closed; an alert that the file was not
+ * opened, or an older build's alert that it was, ends it too. `onEnded` is called as soon as the end is seen, before the
+ * report is read. Polled, so neither ending is waited for in a way that is left running once the other has come.
+ */
+export async function untilOpened(page: Page, said: string[], timeout: number, onEnded?: () => void): Promise<void> {
+    const until = Date.now() + timeout;
+    const report = page.locator('#load-report');
+    for (;;) {
+        if (said.some((m) => NOT_OPENED.test(m) || OPENED_BEFORE_REPORT.test(m))) {
+            onEnded?.();
+            return;
+        }
+        if (await report.isVisible()) {
+            onEnded?.();
+            said.push(await readReport(page));
+            return;
+        }
+        if (Date.now() > until) throw new Error(`the load did not finish within ${timeout / 1000} s: ${JSON.stringify(said)}`);
+        await page.waitForTimeout(20);
+    }
+}
+
 /**
  * Choose a file with Load, as a teacher would, and collect what the page says until it says the file opened or was
- * not opened: a project file or a package, whatever its name.
+ * not opened (untilOpened): a project file or a package, whatever its name. `onChosen` is called once the page has
+ * the file, and `onEnded` once it has said how the open ended.
  */
 export async function openFile(
-    page: Page, file: { name: string; mimeType: string; buffer: Buffer } | string, timeout = 60_000, onChosen?: () => void,
+    page: Page, file: ChosenFile, timeout = 60_000, onChosen?: () => void, onEnded?: () => void,
+): Promise<string[]> {
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#btn-global-load').click();
+    return openChosen(page, await chooser, file, timeout, onChosen, onEnded);
+}
+
+/** A file to choose: its path, or its name, type and bytes. */
+type ChosenFile = { name: string; mimeType: string; buffer: Buffer } | string;
+
+/** Give `file` to the Load button's chooser, already open, and collect what the page says, as openFile does. */
+export async function openChosen(
+    page: Page, chooser: FileChooser, file: ChosenFile, timeout = 60_000, onChosen?: () => void, onEnded?: () => void,
 ): Promise<string[]> {
     const messages: string[] = [];
-    let ended!: () => void;
-    const end = new Promise<void>((resolve) => (ended = resolve));
-    const onDialog = async (d: import('@playwright/test').Dialog) => {
+    const onDialog = async (d: Dialog) => {
         messages.push(d.message());
         await d.accept().catch(() => undefined);
-        if (/loaded successfully!|was not opened|^Failed to parse project file|^Invalid project file/.test(d.message())) ended();
     };
     page.on('dialog', onDialog);
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-        const chooser = page.waitForEvent('filechooser');
-        await page.locator('#btn-global-load').click();
-        await (await chooser).setFiles(file);
+        await chooser.setFiles(file);
         // The file is in the page now (a large one takes a while to get there from the test); the page has it from here.
         onChosen?.();
-        await Promise.race([end, new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`the open did not finish within ${timeout / 1000} s: ${JSON.stringify(messages)}`)), timeout);
-        })]);
+        await untilOpened(page, messages, timeout, onEnded);
     } finally {
-        if (timer) clearTimeout(timer);
         page.off('dialog', onDialog);
     }
     return messages;
