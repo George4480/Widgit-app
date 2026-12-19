@@ -60,10 +60,10 @@ What is wanted, in order:
   - CI on Node 24 actions (#67).
   - Every presentation mode offering the settings it uses (#59).
 - **Still expected-fail, of B2's:** KD55 (a PDF's page area cuts the artwork), until the owner chooses how the app should find the sheet. KD52 (stretched pictures) was fixed in B2's first part.
-- **Recorded in the changelog and not fixed:**
-  - Some load repairs that drop data are not all named in the load message.
-  - Matching an old save to a board reads every file offered, with no progress or cancel.
-  - One unreadable file stops that match.
+- **Recorded in the changelog and not fixed** (the load report, item 3 of "Now", fixes them; each is a known defect with an expected-fail test):
+  - Some load repairs that drop data are not all named in the load message (KD79). Checking the owner's review against the code found three more things a load leaves unsaid: a canon voice moved onto the last tile (KD76), a missing song (KD77) and a song that cannot be read (KD78).
+  - Matching an old save to a board reads every file offered, with no progress or cancel (KD80).
+  - One unreadable file stops that match (KD75).
 - **Not yet verified:** reopening on real boards (every test uses synthetic files), Safari export and the iPhone scroll lock (#42). The last two need a real device (slice S's protocol). The syllables' credit wording (decision 11) is still the owner's to write.
 - **Process, learned the hard way:**
   - A stacked PR merges into its base, not `main` (#62).
@@ -554,6 +554,7 @@ Rubric: data loss, corruption, export failure, accessibility impact, interferenc
 | KD06, KD08, KD17 | cosmetic or a control without effect; no data, export or accessibility consequence | leave recorded |
 | KD71 a canon's entries, phrases and ending loop followed no edit of the order; KD74 with no order drawn, a tile deleted in the Define view moved the round loop and the canon's marks | corrupts round and canon state: a voice came in at the wrong tile, with nothing said | fixed pending release (#95, #96): each mark goes with its tile, or is cleared and said |
 | KD72 a run of nudges took in the edit after it; KD73 Undo left the timing correction slider behind | data loss (one Undo took back more than the last edit); the slider showed a correction the preview did not use | fixed pending release (#94), straight after #92's review |
+| KD75 one unreadable board file stopped the match; KD80 the match had no progress or Cancel; KD76 to KD79 a load moved a canon voice, or left out a song or a timing, with nothing said | data loss with nothing said; interferes with preparation (a teacher cannot tell what to add back) | the load report (item 3 of "Now") |
 | KD12, KD43 | fixed pending release | none |
 
 ## Critical files and what to reuse
