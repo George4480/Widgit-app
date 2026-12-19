@@ -4,6 +4,67 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Opening a project says what came back, what was repaired and what is missing (KD75 to KD80)
+
+**From the owner's review of 18 December:** "Make loading tell you exactly what survived ... Show what was restored,
+what was repaired and what's missing. Skip bad candidates and let the teacher cancel." And the owner's retests of 19
+December: a project opened without its audio, and one with a cue time that could not be read, both said "loaded
+successfully", naming neither the missing tracks nor the cue ("name the missing tracks and say 'Cue 2 is now untimed'
+rather than reporting an unqualified success"). Built in #98 (the board matching, and every repair named by the
+loader) and #100 (the report).
+- **A report in place of "loaded successfully".** Opening a project file or a package (Save all) ends with a dialog
+  titled with the project ("Project "Micro" is open."), in up to four parts. A part with nothing in it is left out.
+  - **Restored:** how many cues there are and how many are timed ("4 cues, 3 of them timed."), then the pictures and
+    each track that came back, by file name.
+  - **Repaired:** everything the file needed to open, each said once and each saying first what it changed: "Cue 2 is
+    now untimed: its recorded timing could not be read." Also a cue's musical direction or stage, a cue pointing at a
+    tile that does not exist, a canon entry past the song's last cue, a page size, a round loop, a setting of the wrong
+    kind. Past three of one kind, the rest are counted.
+  - **Missing:** what did not come back, with how to bring it back: the board to drop on the page (or the question
+    whether to use one held, which comes next); each track the project names that is not here, by name ('The vocal
+    track, "song8-full-44k.wav", and the backing track, "song8-backing-44k.wav". To add them, reload See Song, add them
+    at the Upload step, then open this project again.'); a track held that could not be read; a track held that is not
+    the recording the cues were timed against.
+  - **Notes:** what the file holds that this version does not use: a section from a later version, a file in a package
+    that the project does not use.
+- **Cues, as the owner says them.** A place in the reading order is a cue, counted from 1, in every line of the report.
+  "Step" was not used, because it also names the app's own steps ("the Upload step"). Elsewhere the app still labels
+  the same places "Tile 3" (the Sync list, the round loop, the canon's tap hints).
+- **Tracks are checked by what they are, not by their names.** A track held when a project opens counts as back only if
+  it is one of the project's own recordings. Another project's tracks still play, but the project's own are listed to
+  add, and the report says that the cues, or a Backing Video made with that backing track, may not line up. The
+  project's own backing track alone raises nothing. A package without its tracks takes the project's own tracks if they
+  are held. (A file from before format 0.2.0 does not name its tracks by content, so a track held for one counts as
+  back.)
+- **A dialog for reading, not an alert.** It is named by its title, and each part is a headed list; the parts, in
+  order, are its description, so a screen reader can read them as it opens. Its words are 4.5:1 or better on its ground.
+  OK has the focus, Tab stays on the dialog, and OK or Escape closes it, with the focus back where it was; a click
+  beside it does not, so a stray click does not lose it. Neither key goes on to the page, so the Escape that closes the
+  report does not also answer the question after it. A long report scrolls in a box of its own, which the keyboard
+  reaches and scrolls, with the title and OK in view, on a phone too. The question "Use this board for the pictures?"
+  comes once the report is closed, and waits for its answer.
+- **A canon's marks are checked as the file opens (KD76).** An entry past the song's last cue is cleared and said under
+  Repaired, and the voice is left out of the canon until an entry is picked, where the Result view used to move it onto
+  the last tile with nothing said.
+- **Matching a board reads one file at a time, skips one it cannot read, and can be cancelled (KD75, KD80; #98).** For
+  a project saved before boards were named by content, the files offered are read one after another; once that takes a
+  moment, a note under the app bar says which ("Checking the pages of ... (1 of 2)"), with a Cancel that stops it with
+  nothing changed. A file that cannot be read is skipped and named, and the others are judged without it.
+
+Tests: `load-report.spec.ts` is new: the dialog (its name, regions, description, focus, keys, the click beside it,
+Escape and the focus going back), its contrast, a long report in a 390 by 640 window, the board question after OK,
+Enter or Escape, and what it says of the tracks held (a project without its tracks then one with an unreadable cue
+time, the tracks added as it says, the project's own backing alone, another project's tracks, a package without its
+tracks, a package file the project does not use). KD76 to KD79 became normal tests in
+`known-defects/project-undo-settings.spec.ts`, each expecting its exact report (KD75 and KD80 did in #98). Every browser
+test that waited for "loaded successfully" reads the report instead (`readReport` checks its first line against the
+cues that opened, then closes it with OK) and compares it whole: `reopen.spec.ts`, `package.spec.ts`,
+`open-project.spec.ts`, `project-ids.spec.ts`, `migration.spec.ts` (each historical file's expected state has a
+`report` key), `characterisation/c12-save-load.spec.ts` and the suites that open a saved project through `openSaved`.
+`test/unit/load-report.test.ts` checks every part's words; `test/unit/load-repairs.test.ts` each repair's, one cue
+and several; `test/unit/board-match.test.ts` that the project's own backing track raises no mismatch. `npm run
+compat-check` and `npm run bench` take either ending: the report, or an older build's alert.
+
 ## Unreleased — Pitch: the further off the pupil's card, the fainter it is shown over the right one
 
 **The owner's request of 19 December:** "It's still quite hard to tell which one is which when you can't see which one
