@@ -205,12 +205,10 @@ const waveformPixels = (page: Page) => page.locator('#sync-timeline-canvas').eva
     return n;
 });
 
-test.fail('a project whose song cannot be read shows no waveform, not the last project\'s', {
-    tag: ['@known-defect', '@KD82', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Opening a project whose song cannot be read keeps the last project\'s song for the waveform: the Sync view draws the earlier recording under this project\'s cues, while the player has no sound. seeSongHost.commit (index.tsx 10619) replaces appState.audioBuffer only when the new song decoded, and drawSyncTimeline (5939) returns without clearing the canvas when there is no song. (A project file using a song held on the Upload view is by design, and the load report says so.) Found by the owner\'s code review of #90.',
-    },
+// Fixed (pending release): the waveform is drawn from this project's song or none, never the last project's, and the
+// Sync view's timeline is drawn empty without one.
+test('a project whose song cannot be read shows no waveform, not the last project\'s', {
+    tag: ['@KD82', '@C12'],
 }, async ({ page }) => {
     // Micro, opened with its songs: the Sync view draws its full song's waveform.
     await openSaved(page, 'micro');

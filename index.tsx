@@ -5942,7 +5942,7 @@ function drawSyncTimeline() {
     const zoom = appState.interaction.timelineZoom;
     const buffer = appState.audioBuffer;
     
-    if(!buffer || !ctx) return;
+    if (!ctx) return;
     
     // Viewport Size
     const viewportW = dom.sync.timelineContainer.clientWidth;
@@ -5957,6 +5957,8 @@ function drawSyncTimeline() {
     ctx.clearRect(0, 0, viewportW, viewportH);
     ctx.fillStyle = '#1a1a1e';
     ctx.fillRect(0,0,viewportW, viewportH);
+    // Without a song (none was given, or it could not be read) the timeline is empty, not the last song's (KD82).
+    if (!buffer) return;
     
     // Determine Time Range to Draw
     const startTime = appState.interaction.syncScrollX;
@@ -10639,11 +10641,13 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         // Re-save history starting state
         beginHistory();
 
+        // This project's song for the waveform, or none: a song that could not be read leaves no waveform of the last
+        // project's under this one's cues (KD82).
+        appState.audioBuffer = c.audio?.buffer ?? null;
         if (c.audio) {
             const url = createLocalUrl(c.audio.file);
             dom.sync.audio.src = url;
             if (dom.order.audio) dom.order.audio.src = url;
-            if (c.audio.buffer) appState.audioBuffer = c.audio.buffer;
         }
 
         // Resume on the stage the project was saved at, so a fully-synced
