@@ -1,6 +1,13 @@
 {
   "_fixture": "02798e7: the canon was a mode of the round (roundCanon, roundEntries) with 4 voices.",
   "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
+  "report": {
+    "repaired": ["The round's number of voices (4) is not one the app has (2 to 3), so it is 3."],
+    "missing": [
+      "The pictures. Drop \"fixture-f05.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f05-full.wav\", and the backing track, \"fixture-f05-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f05"},
   "getOrder": {
     "steps": [

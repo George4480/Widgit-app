@@ -1,5 +1,11 @@
 {
   "_fixture": "0ff2f14 (after 86fc836): canon fields; currentView \"result-view\", which the loader resumes.",
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f06.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f06-full.wav\", and the backing track, \"fixture-f06-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f06"},
   "getOrder": {
     "steps": [

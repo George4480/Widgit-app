@@ -1,5 +1,11 @@
 {
   "_fixture": "5a63419 (after f5a336e): levelModes and wordBand; durationFill, activeCard and beatPulse; resumes on the Order view.",
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f10.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f10-full.wav\", and the backing track, \"fixture-f10-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"order-view","mode":"karaoke","page":0,"title":"Fixture f10"},
   "getOrder": {
     "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":0}],

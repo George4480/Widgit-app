@@ -9,11 +9,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
-import { hook, loadProject, openApp, undoInfo } from './support/app';
+import { hook, loadProject, openApp, reportOf, undoInfo, untilOpened } from './support/app';
 import { ROOT, boardFiles, createProject, defineCanvasReady, fixtureFile } from './support/fixtures';
 import { acceptAllDialogs, holdFileRead } from './support/hold';
 import { revealSettings } from './support/settings';
-import { ACCESSORS, loadAndWait, loadedMessage, readState, settle } from './migration/helpers';
+import { ACCESSORS, loadAndWait, readState, SAID, settle } from './migration/helpers';
 import { chooseFiles, clickCanvas, clickTile, deleteButton, gradedBoard, startKaraoke } from './characterisation/upload-define-helpers';
 import { stepButton } from './characterisation/c12-16-helpers';
 
@@ -44,6 +44,11 @@ async function openProject(page: Page) {
 }
 
 const REFUSED = "Failed to parse project file. Make sure it's a valid See Song project JSON.";
+
+/** Micro opened with nothing held: its board and songs are missing, with how to bring them back. */
+const MICRO_MISSING = [
+    SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd({ vocal: 'song8-full-44k.wav', backing: 'song8-backing-44k.wav' }),
+];
 
 test.describe('@C12 opening a project leaves nothing of the last one selected', () => {
     test('the tiles selected in the open project are not selected in the one that opens', { tag: ['@KD57'] }, async ({ page }) => {
@@ -87,7 +92,10 @@ test.describe('@C12 a page that cannot be drawn does not hang the load', () => {
             await openApp(page);
             const text = edited('micro', (f) => { f.pages[0][side] = 0.4; });
             const messages = await loadAndWait(page, text, { name: 'thin.json', timeout: 10_000 });
-            expect(messages).toEqual([loadedMessage('Micro')]);
+            expect(messages).toEqual([reportOf('Micro', {
+                repaired: [`Page 1 has a ${side} that is not usable, so ${side === 'width' ? 800 : 1100} was used.`],
+                missing: MICRO_MISSING,
+            })]);
             const [first] = await hook(page, 'getPages');
             expect(first[side], `the ${side} of page 1`).toBe(side === 'width' ? 800 : 1100);
             expect(first[other], `the ${other} of page 1`).toBe(other === 'width' ? 1190 : 1683);
@@ -130,13 +138,14 @@ test.describe('@C12 a project file chosen earlier does not open over one chosen 
         return slow;
     }
 
-    /** Wait for what became of the file that was held: it opened (an alert says so) or it was dropped (the console says so). */
-    async function becameOfIt(page: Page, said: string[], title: string): Promise<'opened' | 'dropped'> {
+    /** Wait for what became of the file that was held: it opened (its report says so) or it was dropped (the console says so). */
+    async function becameOfIt(page: Page, title: string): Promise<'opened' | 'dropped'> {
         const logs: string[] = [];
         page.on('console', (m) => logs.push(m.text()));
-        await expect.poll(() => said.some((m) => m.includes(`Project "${title}" loaded`)) || logs.some((l) => l.includes('first.json was not opened')),
+        const report = page.locator('#load-report-title').filter({ hasText: `Project "${title}" is open.` });
+        await expect.poll(async () => (await report.count()) > 0 || logs.some((l) => l.includes('first.json was not opened')),
             { timeout: 10_000, message: `waiting for what became of "${title}"` }).toBe(true);
-        return said.some((m) => m.includes(`Project "${title}" loaded`)) ? 'opened' : 'dropped';
+        return (await report.count()) > 0 ? 'opened' : 'dropped';
     }
 
     test('the file chosen last is the one that stays open, whichever is read first', { tag: ['@KD59'] }, async ({ page }) => {
@@ -148,27 +157,27 @@ test.describe('@C12 a project file chosen earlier does not open over one chosen 
         expect(await titleOpen(page)).toBe('Second');
 
         await slow.release();
-        expect(await becameOfIt(page, said, 'First'), 'what became of the file chosen first').toBe('dropped');
+        expect(await becameOfIt(page, 'First'), 'what became of the file chosen first').toBe('dropped');
         expect(await titleOpen(page), 'the project open at the end').toBe('Second');
         expect(said.filter((m) => m.includes('"First"')), 'alerts about the file chosen first').toEqual([]);
     });
 
     test('if the file chosen later cannot be opened, the one chosen before still opens', { tag: ['@KD59'] }, async ({ page }) => {
         await openApp(page);
-        const said = acceptAllDialogs(page);
+        acceptAllDialogs(page);
         const slow = await chooseSlowly(page, 'First');
         const [refused, ...more] = await loadAndWait(page, '{"app":"See Song"}', { name: 'second.json' });
         expect(more).toEqual([]);
         expect(refused.startsWith(REFUSED), refused).toBe(true);
 
         await slow.release();
-        expect(await becameOfIt(page, said, 'First'), 'what became of the file chosen first').toBe('opened');
+        expect(await becameOfIt(page, 'First'), 'what became of the file chosen first').toBe('opened');
         expect(await titleOpen(page)).toBe('First');
     });
 
     test('a project made with Create while a file is still being read is not replaced by the file', { tag: ['@KD59'] }, async ({ page }) => {
         await openApp(page);
-        const said = acceptAllDialogs(page);
+        acceptAllDialogs(page);
         const slow = await chooseSlowly(page, 'First');
         await page.locator('#input-song-title').fill('Made');
         await chooseFiles(page, [...boardFiles('a4p-4x4'), fixtureFile('audio/song8-full-44k.wav')]);
@@ -177,7 +186,7 @@ test.describe('@C12 a project file chosen earlier does not open over one chosen 
         expect(await titleOpen(page)).toBe('Made');
 
         await slow.release();
-        expect(await becameOfIt(page, said, 'First'), 'what became of the file chosen first').toBe('dropped');
+        expect(await becameOfIt(page, 'First'), 'what became of the file chosen first').toBe('dropped');
         expect(await titleOpen(page), 'the project open at the end').toBe('Made');
         expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
     });
@@ -218,8 +227,8 @@ test.describe('@C12 a big picture in a project is not left out for its size', ()
         const file = test.info().outputPath('big-picture.json');
         fs.writeFileSync(file, edited('micro', (f) => { f.pages[0].symbols[0].customImageBase64 = picture; }));
         await page.locator('#input-global-load').setInputFiles(file);
-        await expect.poll(() => said.length, { timeout: 60_000, message: 'waiting for the alert that ends the load' }).toBeGreaterThan(0);
-        expect(said).toEqual([loadedMessage('Micro')]);
+        await untilOpened(page, said, 60_000);
+        expect(said).toEqual([reportOf('Micro', { missing: MICRO_MISSING })]);
         const [first] = await hook(page, 'getPages');
         expect(first.tiles.map((t) => t.custom), 'which tiles have a picture of their own').toEqual(first.tiles.map((_, i) => i === 0));
     });

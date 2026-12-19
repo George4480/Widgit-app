@@ -1,5 +1,11 @@
 {
   "_fixture": "fb7b857: scaffold without levelModes or wordBand, so every stage loads as blank; removalLevel on steps; an armed stage (reset on load).",
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f07.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f07-full.wav\", and the backing track, \"fixture-f07-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"sync-view","mode":"karaoke","page":0,"title":"Fixture f07"},
   "getOrder": {
     "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":1}],

@@ -9,15 +9,31 @@ import path from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { readZip } from '../../src/project/zip';
 import { canonicalString, readPackage, writePackage } from '../../src/project';
-import { captureDownload, hook, openApp, openFile, saveAll, saveProject } from './support/app';
+import { captureDownload, hook, openApp, openFile, reportOf, saveAll, saveProject } from './support/app';
 import { analyseVideo, exportFile, fileBase } from './support/exports';
 import { ROOT, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
-import { buildProject, loadSpec } from './support/project';
+import { buildProject, loadSpec, type ProjectSpec } from './support/project';
 import { syncPlayer } from './characterisation/c12-16-helpers';
+import { reportWithNothingHeld, SAID } from './migration/helpers';
 import { contrastRatio, parseColour } from './support/colour';
 import { expect, test } from './support/test';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+/** The report on a project opened from its package: its pictures and songs are back, from the files the package holds. */
+function fromPackage(spec: ProjectSpec): string {
+    const name = (file: string) => path.basename(file);
+    return reportOf(spec.title, {
+        restored: [
+            ...(spec.board ? [SAID.picturesFrom(boardFiles(spec.board).map(name))] : []),
+            ...(spec.audio?.full ? [SAID.track('vocal', name(spec.audio.full))] : []),
+            ...(spec.audio?.backing ? [SAID.track('backing', name(spec.audio.backing))] : []),
+        ],
+    });
+}
+
+/** The four-note warm-up's report, with its song: its cards are in the project, so there is no board to ask for. */
+const WARM_UP_WITH_SONG = reportOf('Four-note warm-up', { restored: [SAID.track('vocal', 'warm-up.wav')] });
 
 /** Go to the Result view, as a person does (the stepper), and wait for its pictures. */
 async function showResult(page: Page): Promise<void> {
@@ -125,7 +141,7 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
             const fresh = await freshPage(browser, page);
             try {
                 const messages = await openFile(fresh.page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer });
-                expect(messages, 'it opens, with its board and songs').toEqual([expect.stringMatching(/^Project "[^"]+" loaded successfully! Its board \(.+\) and its songs? \(.+\) came with it, from the package\.$/)]);
+                expect(messages, 'it opens, with its board and songs').toEqual([fromPackage(spec)]);
                 await picturesReady(fresh.page);
                 expect((await hook(fresh.page, 'getPages')).length).toBe((await hook(page, 'getPages')).length);
                 expect(await exported(fresh.page, times, tracks), 'the same frames, and the same sound and frame count in each video').toEqual(made);
@@ -146,7 +162,7 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         await openApp(page);
         await uploadFiles(page, [path.join(dir, 'warm-up.wav')]);
         const messages = await openFile(page, { name: 'warm-up.json', mimeType: 'application/json', buffer: fs.readFileSync(path.join(dir, 'warm-up.json')) });
-        expect(messages.join('\n')).toMatch(/loaded successfully!/);
+        expect(messages).toEqual([WARM_UP_WITH_SONG]);
         await showResult(page);
         const times = await moments(page);
         const made = await exported(page, times, ['full']);
@@ -159,7 +175,7 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         const fresh = await freshPage(browser, page);
         try {
             const opened = await openFile(fresh.page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer });
-            expect(opened).toEqual([expect.stringMatching(/loaded successfully! Its song \("warm-up\.wav"\) came with it, from the package\.$/)]);
+            expect(opened, 'its song is back, from the package').toEqual([WARM_UP_WITH_SONG]);
             await showResult(fresh.page);
             expect(await exported(fresh.page, times, ['full'])).toEqual(made);
         } finally {
@@ -183,7 +199,7 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         const { json } = await saveProject(page);
         await openApp(page);
         const messages = await openFile(page, { name: 'micro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
-        expect(messages.join('\n')).toMatch(/loaded successfully!/);
+        expect(messages).toEqual([reportWithNothingHeld(JSON.stringify(json))]);
         await page.locator('#btn-global-save-package').click();
         const dialog = page.locator('.warning-modal-overlay:visible');
         await expect(dialog.locator('.warning-modal-title')).toHaveText('Not everything is here to save in one file');
@@ -241,7 +257,7 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
     });
 
     test('entries a later See Song adds under definitions/ and teaching/ come back unchanged when the package is saved again (A+.8)', async ({ page }) => {
-        await buildProject(page, 'micro');
+        const spec = await buildProject(page, 'micro');
         const pkg = await saveAll(page);
         const read = await readPackage(new Uint8Array(pkg.buffer));
         if (read.ok === false) throw new Error(read.problem.message);
@@ -253,18 +269,17 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         const withExtras = await writePackage({ ...read.contents, extras }, { created: read.manifest.package.created });
         await openApp(page);
         expect(await openFile(page, { name: 'with-extras.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(withExtras) }))
-            .toEqual([expect.stringMatching(/loaded successfully!/)]);
+            .toEqual([fromPackage(spec)]);
         const entries = entriesOf((await saveAll(page)).buffer);
         for (const x of extras) expect(entries.has(x.path) && sha(entries.get(x.path)!), `${x.path}, saved again`).toBe(sha(x.data));
     });
 
     test('a file is known by what it holds: a package renamed .json opens, a project file renamed .seesong opens, and a ZIP that is not a package is refused (A+.6)', async ({ page }) => {
-        await buildProject(page, 'micro');
+        const spec = await buildProject(page, 'micro');
         const { json } = await saveProject(page);
         const pkg = await saveAll(page);
         await openApp(page);
-        expect(await openFile(page, { name: 'renamed.json', mimeType: 'application/json', buffer: pkg.buffer }))
-            .toEqual([expect.stringMatching(/loaded successfully! Its board \("a4p-4x4\.pdf"\) and its songs \("song8-full-44k\.wav" and "song8-backing-44k\.wav"\) came with it, from the package\.$/)]);
+        expect(await openFile(page, { name: 'renamed.json', mimeType: 'application/json', buffer: pkg.buffer })).toEqual([fromPackage(spec)]);
         // Its board and songs are held as if they had been dropped on the Upload view, and the full song is in the
         // players, as for a project file opened with them.
         expect(await hook(page, 'getFiles')).toEqual({ pdf: 'a4p-4x4.pdf', images: [], vocal: 'song8-full-44k.wav', backing: 'song8-backing-44k.wav' });
@@ -273,8 +288,9 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         expect(src).toMatch(/^blob:/);
         expect(await page.locator('#order-audio-player').getAttribute('src')).toBe(src);
         await openApp(page);
-        expect((await openFile(page, { name: 'renamed.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(JSON.stringify(json)) })).join('\n'))
-            .toMatch(/^Project "[^"]+" loaded successfully!/);
+        // A fresh page holds nothing, so the project file names the board and songs it needs.
+        expect(await openFile(page, { name: 'renamed.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(JSON.stringify(json)) }))
+            .toEqual([reportWithNothingHeld(JSON.stringify(json))]);
         const notPackage = readZipFree();
         expect(await openFile(page, { name: 'videos.zip', mimeType: 'application/zip', buffer: notPackage }))
             .toEqual(['The package videos.zip was not opened. It has no manifest.json, so it is not a See Song package. Nothing in your open project changed.']);

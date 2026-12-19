@@ -355,14 +355,15 @@ export function canonOnSong(marks: CanonMarks, use: CanonInUse, length: number):
 
 /** What a load says about a mark it cleared: one sentence, with what follows from it. */
 export function offSongNote(c: MarkOffSong, length: number): string {
-    const tiles = `${length} tile${length === 1 ? '' : 's'}`;
+    // Places in the song are cues, counted from 1, as the rest of the report says them.
+    const cues = length === 0 ? 'no cues' : `${length} cue${length === 1 ? '' : 's'}`;
     if (c.mark === 'entry') {
-        const what = c.why === 'past' ? `was on tile ${(c.at as number) + 1}, but the song has ${tiles}`
-            : c.why === 'first' ? 'was on the first tile, where the leader starts'
+        const what = c.why === 'past' ? `was on cue ${(c.at as number) + 1}, but the song has ${cues}`
+            : c.why === 'first' ? 'was on the first cue, where the leader starts'
                 : 'could not be read';
         return `Voice ${c.voice}'s entry ${what}, so it was cleared. Voice ${c.voice} is left out of the canon until you pick its entry again.`;
     }
-    const why = c.why === 'past' ? `reached past the song's last tile (tile ${length})`
+    const why = c.why === 'past' ? (length > 0 ? `reached past the song's last cue (cue ${length})` : 'was set, but the song has no cues')
         : c.why === 'order' ? 'ended before it began'
             : 'could not be read';
     return c.mark === 'phrase'

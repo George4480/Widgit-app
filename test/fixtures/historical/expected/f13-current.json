@@ -1,5 +1,11 @@
 {
   "_fixture": "5ee6c68 (today's format): every field present, and every setting away from its default except `styleConfig.roundEnabled` (false) and `mode` (karaoke, which the Result view needs). The pages keep the loader's fallback size (800 x 1100), and the page sequences and the page tiles' directions and times keep the only values today's app writes. Saved again, it must write the same values (`save`).",
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f13.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f13-full.wav\", and the backing track, \"fixture-f13-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f13"},
   "getOrder": {
     "steps": [

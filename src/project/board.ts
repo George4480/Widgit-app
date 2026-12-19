@@ -204,6 +204,22 @@ function boardNamesOf(model: BoardNeeds, pages: readonly number[] = model.pages.
     return out;
 }
 
+/**
+ * The names of the files `pages` (from 0; every page if not given) take their pictures from, as the project records
+ * them: by content for a project saved from 0.2.0, else the names it was saved with. Empty if it does not say.
+ */
+export function boardFilesOf(model: BoardNeeds, pages?: readonly number[]): string[] {
+    const named = boardNamesOf(model, pages);
+    if (named.length > 0) return named;
+    if (model.names.pdfName) return [model.names.pdfName];
+    const out: string[] = [];
+    for (const i of pages ?? model.pages.map((_, n) => n)) {
+        const name = model.names.imageNames[i];
+        if (name && !out.includes(name)) out.push(name);
+    }
+    return out;
+}
+
 // --- The matcher
 
 const STOPPED = Symbol('stopped');
@@ -417,6 +433,8 @@ export function timedAgainst(model: { audio: ModelAudio; assets: readonly AssetR
  */
 export function songNotice(model: { audio: ModelAudio; assets: readonly AssetRecord[] }, held: AssetId | null | undefined): string | null {
     const timed = timedAgainst(model);
-    if (!timed || !held || held === timed.asset) return null;
+    // Either of the project's own tracks is its song: its backing track is the same recording without the voice, so the
+    // cues line up with it as well.
+    if (!timed || !held || held === model.audio.full || held === model.audio.backing) return null;
     return `The song loaded now is not the recording this project was timed against${timed.name ? ` ("${timed.name}")` : ''}, so its cues may not line up with it.`;
 }

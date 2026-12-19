@@ -1,6 +1,12 @@
 {
   "_fixture": "b9b42ed: presentationMode \"nowNext\".",
   "roundTrip": {"ignore": ["styleConfig.canonEntries.2"], "_why": "The file opens on the Result view, which keeps the canon entries within the song's five steps ([2, 4, 6] becomes [2, 4, 4]), and the saved file says so."},
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f11.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f11-full.wav\", and the backing track, \"fixture-f11-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"result-view","mode":"karaoke","page":0,"title":"Fixture f11"},
   "getOrder": {
     "steps": [{"page":0,"sym":0},{"page":0,"sym":1},{"page":0,"sym":2},{"page":0,"sym":3},{"page":0,"sym":0}],

@@ -4,24 +4,26 @@
 // holds fifteen hand-built files for the thirteen loader branches (each mirrors
 // the save code at the commits named in its expected file), plus four malformed
 // files; expected/<name>.json is the state each must load as, read through the
-// test hook. The round trips save
+// test hook, and the report the load ends with (its `report`: reportOf's parts,
+// without the line that counts the cues, which every load checks against the
+// project as it opened). The round trips save
 // every reference project, load it in a fresh page and save it again, and commit
 // the first file under test/fixtures/formats/<version>/, so each later release's
 // format joins the set that must keep loading.
 //
 // Save is saveProjectJson; load is handleProjectLoadFile (both in index.tsx),
-// which ends with an alert, so a test waits for that alert.
+// which ends with the load report, so a test waits for the report and closes it.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/test';
-import { hook, openApp, saveProject } from './support/app';
+import { hook, openApp, reportOf, saveProject } from './support/app';
 import { PRIVATE, PRIVATE_DIR, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject, loadSpec, specNames, type ProjectSpec } from './support/project';
 import {
     FORMATS_DIR, WRITE_FORMATS, expectRoundTrip, expectState, expectedFor, fixtureText, formatFiles, historicalNames, jsonDiff,
-    loadAndWait, loadedMessage, pickLike, quotedNames, readJson, readState, saveAnyway, settle, timingTolerance, withoutNotes,
+    loadAndWait, pickLike, readJson, readState, reportWithNothingHeld, SAID, saveAnyway, settle, timingTolerance, withoutNotes,
     type Accessor,
 } from './migration/helpers';
 
@@ -33,7 +35,7 @@ test.describe('@migration historical fixtures', () => {
             const text = fixtureText(name);
             const expected = expectedFor(name);
             await openApp(page);
-            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(titleOf(text))]);
+            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([reportOf(titleOf(text), expected.report)]);
             await settle(page);
             await expectState(page, expected, name);
             if (expected.save) {
@@ -47,7 +49,7 @@ test.describe('@migration historical fixtures', () => {
     test('f02-all-empty plays every tile, page by page, each page in its own order', { tag: ['@C12'] }, async ({ page }) => {
         const text = fixtureText('f02-all-empty');
         await openApp(page);
-        expect(await loadAndWait(page, text, { name: 'f02-all-empty.json' })).toEqual([loadedMessage(titleOf(text))]);
+        expect(await loadAndWait(page, text, { name: 'f02-all-empty.json' })).toEqual([reportOf(titleOf(text), expectedFor('f02-all-empty').report)]);
         await settle(page);
         // No reading order is migrated, so the flat list falls back to every tile
         // of every page (effectiveSequence); getOrder shows only its length.
@@ -61,7 +63,7 @@ test.describe('@migration historical fixtures', () => {
     }, async ({ page }) => {
         const text = fixtureText('f01-base');
         await openApp(page);
-        expect(await loadAndWait(page, text, { name: 'f01-base.json' })).toEqual([loadedMessage(titleOf(text))]);
+        expect(await loadAndWait(page, text, { name: 'f01-base.json' })).toEqual([reportOf(titleOf(text), expectedFor('f01-base').report)]);
         await settle(page);
         // 252ddca played page 1's sequence, then page 2 (sequence empty) in page order.
         const steps = [
@@ -91,6 +93,13 @@ test.describe('@migration malformed files', () => {
     // shows where its picture was, and the load says so, once, with what to do about it.
     const UNREADABLE = 'The picture on tile 2 of page 1 could not be read, so a placeholder was put there. '
         + 'To put the picture back, select the tile in the Define view and use "Add your own image as a tile".';
+    // m2 and m3 are 4-tile songs with the canon of f13-current, an 8-step song: its marks past tile 4 are cleared, and said.
+    const CANON_CLEARED = [
+        "Voice 3's entry was on cue 5, but the song has 4 cues, so it was cleared. Voice 3 is left out of the canon until you pick its entry again.",
+        "Voice 2's phrase reached past the song's last cue (cue 4), so it was cleared, and Voice 2 sings the whole line.",
+        "The canon's ending loop reached past the song's last cue (cue 4), so it was cleared.",
+    ];
+    const missingSongs = (fixture: string) => SAID.tracksToAdd({ vocal: `fixture-${fixture}-full.wav`, backing: `fixture-${fixture}-backing.wav` });
 
     test('m2-bad-image loads with a placeholder where the picture was, and says so', {
         tag: ['@KD33', '@C12'],
@@ -98,13 +107,15 @@ test.describe('@migration malformed files', () => {
         const text = fixtureText('m2-bad-image');
         await openApp(page);
         // A bounded wait: a load that has not finished in 3 s counts as a failure (it once hung).
-        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 }))
-            .toEqual([`${loadedMessage(titleOf(text))}\n\n${UNREADABLE}`]);
+        expect(await loadAndWait(page, text, { name: 'm2-bad-image.json', timeout: 3_000 })).toEqual([reportOf(titleOf(text), {
+            repaired: CANON_CLEARED,
+            missing: [SAID.picturesToDrop(['fixture-m2.pdf']), UNREADABLE, missingSongs('m2')],
+        })]);
         await settle(page);
         await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image');
     });
 
-    test('m2-bad-image: the placeholder is saved as a picture, so the next load has nothing to say', {
+    test('m2-bad-image: the placeholder is saved as a picture, so the next load does not say it again', {
         tag: ['@KD33', '@C12'],
     }, async ({ page }) => {
         const text = fixtureText('m2-bad-image');
@@ -126,9 +137,12 @@ test.describe('@migration malformed files', () => {
         // The tile that could be read is still its own picture.
         expect(readable.customImageBase64).toMatch(/^data:image\/png;base64,/);
 
-        // Opened again, nothing is unreadable, so the load is the plain one and the tile is still a custom picture.
+        // Opened again, nothing is unreadable and the canon marks were cleared when it was saved, so only the board and
+        // the songs are missing, and the tile is still a custom picture.
         await openApp(page);
-        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'again.json' })).toEqual([loadedMessage(titleOf(text))]);
+        expect(await loadAndWait(page, JSON.stringify(saved), { name: 'again.json' })).toEqual([reportOf(titleOf(text), {
+            missing: [SAID.picturesToDrop(['fixture-m2.pdf']), missingSongs('m2')],
+        })]);
         await settle(page);
         await expectState(page, expectedFor('m2-bad-image'), 'm2-bad-image reopened');
     });
@@ -138,7 +152,10 @@ test.describe('@migration malformed files', () => {
     }, async ({ page }) => {
         const text = fixtureText('m3-bad-steps');
         await openApp(page);
-        expect(await loadAndWait(page, text, { name: 'm3-bad-steps.json' })).toContain(loadedMessage(titleOf(text)));
+        expect(await loadAndWait(page, text, { name: 'm3-bad-steps.json' })).toEqual([reportOf(titleOf(text), {
+            repaired: ['2 cues were left out, with their recorded timings: they pointed at tiles that do not exist.', ...CANON_CLEARED],
+            missing: [SAID.picturesToDrop(['fixture-m3.pdf']), missingSongs('m3')],
+        })]);
         await settle(page);
         await expectState(page, expectedFor('m3-bad-steps'), 'm3-bad-steps');
     });
@@ -159,7 +176,8 @@ test.describe('@migration two projects in one page', () => {
         await loadAndWait(page, fixtureText('f13-current'));
         await settle(page);
         const text = fixtureText('f01-base');
-        expect(await loadAndWait(page, text, { name: 'f01-base.json' })).toEqual([loadedMessage(titleOf(text))]);
+        // What is said is f01-base's own: nothing of the project that was open before carries over.
+        expect(await loadAndWait(page, text, { name: 'f01-base.json' })).toEqual([reportOf(titleOf(text), expectedFor('f01-base').report)]);
         await settle(page);
         await expectState(page, expectedFor('f01-base'), 'f01-base after f13-current');
     });
@@ -234,9 +252,15 @@ async function roundTrip(page: Page, name: string, spec: ProjectSpec): Promise<v
     const upload = sourceFiles(spec);
     if (upload.length) await uploadFiles(page, upload);
     await expect.poll(() => hook(page, 'getFiles')).toEqual(files);
+    // The board held puts every page's picture back, and the songs held are the project's own.
     const boardNames = boardOf(spec).map((f) => path.basename(f));
+    const audio = spec.audio ?? {};
+    const tracks = [
+        ...(audio.full ? [SAID.track('vocal', path.basename(audio.full))] : []),
+        ...(audio.backing ? [SAID.track('backing', path.basename(audio.backing))] : []),
+    ];
     expect(await loadAndWait(page, first.buffer.toString('utf8'), { name: first.name }))
-        .toEqual([loadedMessage(spec.title, boardNames.length > 0 ? quotedNames(boardNames) : undefined)]);
+        .toEqual([reportOf(spec.title, { restored: [...(boardNames.length > 0 ? [SAID.picturesFrom(boardNames)] : []), ...tracks] })]);
     await settle(page);
     const loaded = await readState(page);
     // The loader shows page 1 (currentPageIndex = 0); everything else comes back as built.
@@ -309,10 +333,9 @@ test.describe('@migration committed formats', () => {
             test.skip(WRITE_FORMATS, 'the round trips are rewriting these files');
             const text = fs.readFileSync(file, 'utf8');
             await openApp(page);
-            // A board made from cards (format 0.2.1) has no song to add: the message says where its audio is made again.
-            const made = JSON.parse(text).resources?.length > 0
-                ? '\n\nThis board was made from cards in Create. Open it there, from the same cards, to make its audio again.' : '';
-            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([loadedMessage(titleOf(text)) + made]);
+            // Nothing is held, so what the file names is missing, with how to bring it back. A board made from cards
+            // (format 0.2.1) has no song to add: the report says where its audio is made again.
+            expect(await loadAndWait(page, text, { name: `${name}.json` })).toEqual([reportWithNothingHeld(text)]);
             await settle(page);
             await expectState(page, readJson(expected), `${version}/${name}`);
         });

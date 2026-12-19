@@ -1,6 +1,12 @@
 {
   "_fixture": "1d47268 (\"Widget Machine\", after 3d001ab and fd75962): globalSequence across pages with a repeat, round fields, sheetMode true.",
   "roundTrip": {"ignore": ["currentView"], "_why": "The file names no view, so the app opens it on the Define view and saves that."},
+  "report": {
+    "missing": [
+      "The pictures. Drop \"fixture-f03.pdf\" on the page to put them back.",
+      "The vocal track, \"fixture-f03-full.wav\", and the backing track, \"fixture-f03-backing.wav\". To add them, reload See Song, add them at the Upload step, then open this project again."
+    ]
+  },
   "getView": {"view":"define-symbols-view","mode":"karaoke","page":0,"title":"Fixture f03"},
   "getOrder": {
     "steps": [

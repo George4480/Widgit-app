@@ -10,6 +10,7 @@ export * from './defaults';
 export * from './draft';
 export * from './board';
 export * from './notes';
+export * from './report';
 export * from './state';
 export * from './resources';
 export * from './load';

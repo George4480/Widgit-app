@@ -13,8 +13,9 @@ import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/r
 import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
 import {
-    boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, lostPicturesNote, makeId, matchBoard,
-    nameList, noneReadable, pageList, serialize, skippedNote, songNotice, toDraft, UNREADABLE_PICTURE,
+    boardFilesOf, boardFitsPage, buildModel, draftFromSnapshot, emptyNames, idNumber, issueWarning, loadProject, loadReport, makeId, matchBoard,
+    nameList, noneReadable, pageList, serialize, skippedNote, songNotice, toDraft, UNREADABLE_PICTURE, UNREADABLE_SONG,
+    type Issue, type LoadReport, type PictureFacts, type SongFacts, type Track,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
@@ -1364,9 +1365,9 @@ function setupEventListeners() {
     });
 }
 
-/** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`). */
+/** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay')) {
+    for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
     return false;
@@ -10119,6 +10120,111 @@ function showPackageProgress(name: string, onCancel: () => void) {
     };
 }
 
+/** The report's parts, in the order they are shown, with their headings. */
+const REPORT_PARTS = [
+    ['restored', 'Restored'], ['repaired', 'Repaired'], ['missing', 'Missing'], ['notes', 'Notes'],
+] as const satisfies readonly (readonly [Exclude<keyof LoadReport, 'title'>, string])[];
+
+/**
+ * Show what opening a project came to (the owner's review of 18 December: "Show what was restored, what was repaired
+ * and what's missing"), and resolve once it is closed. A dialog, not an alert: its parts are headed and listed, it can
+ * be read with a screen reader and the keyboard, and nothing it says is lost in one run of text. OK or Escape closes
+ * it; a click beside it does not, so it is not lost by a stray click before it is read. The focus goes back to where
+ * it was. A part with nothing in it is left out (what came back is never empty: it counts the steps).
+ */
+function showLoadReport(report: LoadReport): Promise<void> {
+    return new Promise((resolve) => {
+        const before = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.className = 'load-report-overlay';
+        const content = document.createElement('div');
+        content.id = 'load-report';
+        content.className = 'warning-modal-content load-report';
+        content.setAttribute('role', 'dialog');
+        content.setAttribute('aria-modal', 'true');
+        content.setAttribute('aria-labelledby', 'load-report-title');
+        const title = document.createElement('h3');
+        title.id = 'load-report-title';
+        title.className = 'warning-modal-title';
+        title.textContent = report.title;
+        const body = document.createElement('div');
+        body.className = 'warning-modal-body load-report-body';
+        // The parts are the dialog's description, so a screen reader says what came back, what was repaired and what is
+        // missing as the dialog opens, not only that the project is open (the owner, 19 December: no "unqualified
+        // success"). Each heading and its list are named one by one: a part is a region named by its heading, and a
+        // description that pointed at the parts would give only their names.
+        const described: string[] = [];
+        for (const [part, heading] of REPORT_PARTS) {
+            const lines = report[part];
+            if (lines.length === 0) continue;
+            const section = document.createElement('section');
+            section.dataset.part = part;
+            section.setAttribute('aria-labelledby', `load-report-${part}`);
+            const h = document.createElement('h4');
+            h.id = `load-report-${part}`;
+            h.textContent = heading;
+            const list = document.createElement('ul');
+            list.id = `load-report-${part}-lines`;
+            described.push(h.id, list.id);
+            for (const line of lines) {
+                const item = document.createElement('li');
+                item.textContent = line;
+                list.appendChild(item);
+            }
+            section.append(h, list);
+            body.appendChild(section);
+        }
+        content.setAttribute('aria-describedby', described.join(' '));
+        const buttons = document.createElement('div');
+        buttons.className = 'warning-modal-buttons';
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'button';
+        ok.style.margin = '0';
+        ok.textContent = 'OK';
+        buttons.appendChild(ok);
+        content.append(title, body, buttons);
+        overlay.appendChild(content);
+
+        const close = () => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            if (before instanceof HTMLElement && before.isConnected) before.focus();
+            resolve();
+        };
+        // The dialog keeps the keys while it is open: Tab goes round its own controls, and Escape closes it. Neither goes
+        // on to the page. The question that can follow the report (whether to use a board) opens as it closes, while
+        // the Escape that closed it is still on its way, and it closes on Escape too: let through, that one key would
+        // answer it "Not now" before it was seen.
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                close();
+            } else if (e.key === 'Tab') {
+                const stops = [...content.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
+                const at = stops.indexOf(document.activeElement as HTMLElement);
+                const next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
+                e.preventDefault();
+                e.stopPropagation();
+                stops[next]?.focus();
+            }
+        };
+        ok.addEventListener('click', close);
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(overlay);
+        // A report too long for the window scrolls in its own box, which the keyboard can then reach and scroll. The two
+        // heights are whole pixels, each rounded its own way: a report that fits can measure one pixel taller than its
+        // box (348.375 px gives 349 and 348), so only more than that is too long.
+        if (body.scrollHeight - body.clientHeight > 1) {
+            body.tabIndex = 0;
+            body.setAttribute('role', 'region');
+            body.setAttribute('aria-labelledby', 'load-report-title');
+        }
+        ok.focus();
+    });
+}
+
 /** The MIME type a package's original is given back as a file: from its name, else from what it is. */
 function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
     const ext = (name ?? '').toLowerCase().split('.').pop() ?? '';
@@ -10187,11 +10293,16 @@ async function openPackageFile(file: File, mine: number) {
                     if (f && !boards.includes(f)) boards.push(f);
                 }
                 const pdf = boards.find(isPdfFile) ?? null;
+                const images = pdf ? [] : boards.filter(isImageFile);
+                // What the package does not hold is what the Upload view holds, as for a project file: a board held
+                // there is offered, and a song held there is used. Adding a song there, then opening the package again,
+                // is how the report says to bring one back.
+                const ownBoard = pdf !== null || images.length > 0;
                 slots = {
-                    pdf,
-                    images: pdf ? [] : boards.filter(isImageFile),
-                    audioVocal: fileOf(model.audio?.full),
-                    audioBacking: fileOf(model.audio?.backing),
+                    pdf: ownBoard ? pdf : appState.files.pdf,
+                    images: ownBoard ? images : [...appState.files.images],
+                    audioVocal: fileOf(model.audio?.full) ?? appState.files.audioVocal,
+                    audioBacking: fileOf(model.audio?.backing) ?? appState.files.audioBacking,
                 };
                 const c = await prepareProject(model, loading, slots.audioVocal || slots.audioBacking);
                 if (extras.length > 0) c.origin.extras = extras.map(x => ({ ...x }));
@@ -10230,24 +10341,17 @@ async function openPackageFile(file: File, mine: number) {
 
         renderUploadedFilesList();
         checkReadyToStart();
+        const opened = projectGeneration;
         const held = appState.mode === 'board' ? [] : heldBoardFiles();
         const board = held.length > 0 ? await tryBoard(held) : null;
-        const songs = [appState.files.audioVocal, appState.files.audioBacking].filter((f): f is File => !!f);
-        const came: string[] = [];
-        if (board && board.restored.length > 0) came.push(`its board (${nameList(board.names)})`);
-        if (songs.length > 0) came.push(`its ${songs.length === 1 ? 'song' : 'songs'} (${nameList(songs.map(f => f.name))})`);
-        const notes: string[] = [];
-        if (read.notes.missing.length > 0) {
-            const names = read.notes.missing.map(m => m.name ?? `${m.kind} ${m.id.slice(7, 15)}…`);
-            notes.push(`The package does not hold ${nameList(names)}, which the project names. Drop ${read.notes.missing.length === 1 ? 'it' : 'them'} on the page to bring ${read.notes.missing.length === 1 ? 'it' : 'them'} back.`);
-        }
-        if (read.notes.unused.length > 0) {
-            notes.push(`${read.notes.unused.length === 1 ? 'One file' : `${read.notes.unused.length} files`} in the package that the project does not use ${read.notes.unused.length === 1 ? 'was' : 'were'} left out.`);
-        }
-        const picturesNote = lostPicturesNote(outcome.issues);
-        const lead = `Project "${appState.songTitle}" loaded successfully!` + (came.length > 0 ? ` ${capital(came.join(' and '))} came with it, from the package.` : '');
-        alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...notes].join('\n\n'));
-        board?.ask?.();
+        const song = appState.files.audioVocal || appState.files.audioBacking;
+        const songs = await heldSongIds();
+        if (projectGeneration !== opened) return;
+        // What the package holds that the project does not name is said; what the project names that the package
+        // does not hold is in the report already, as a picture or a song that is missing, with how to bring it back.
+        const notes = read.notes.unused.length === 0 ? []
+            : [`${read.notes.unused.length === 1 ? 'One file' : `${read.notes.unused.length} files`} in the package that the project does not use ${read.notes.unused.length === 1 ? 'was' : 'were'} left out.`];
+        await reportOpened(outcome.issues, board, songs, madeAudio(song), notes);
     } finally {
         endProgress();
     }
@@ -10433,7 +10537,7 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
         } catch (audioErr) {
             console.warn('Could not wire audio on project load:', audioErr);
             // Said, not left as a player with nothing to play (KD78).
-            loading.report(issueWarning('song.unreadable', 'audio', `"${syncFile.name}" could not be read as a song, so the project opens without sound.`));
+            loading.report(issueWarning(UNREADABLE_SONG, 'audio', `"${syncFile.name}" could not be read as a song, so the project opens without sound.`));
         }
         audio = { file: syncFile, buffer };
     }
@@ -10792,17 +10896,41 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
 
 /** What offering board files came to. */
 interface BoardOutcome {
-    /** The pages that took their pictures. */
+    /** The pages that took their pictures, and the files those pictures came from. */
     restored: number[];
-    /** The files those pictures came from. */
     names: string[];
-    /** To tell the person: why nothing was restored, or what is still missing. */
-    notes: string[];
-    /** A fit that needs the person's yes: call it to ask. Nothing is applied until they give it. */
-    ask?: () => void;
+    /** Pages the files offered are not the board of, and the files the project names for them. */
+    left: number[];
+    missing: string[];
+    /** Pages whose picture could not be drawn from the file offered: the file's page is another size. */
+    unfit: number[];
+    /** Files offered that could not be read, when the others were judged without them. */
+    skipped: string[];
+    /** Why nothing was put back, in one sentence; null when something was, or the person stopped it. */
+    problem: string | null;
+    /** A fit that needs the person's yes: the files it would use, and `open` to ask. Nothing is applied until they give it. */
+    ask?: { names: string[]; open: () => void };
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** What offering board files on a project view came to, as the person is told it: one paragraph each. */
+function boardOutcomeNotes(o: BoardOutcome): string[] {
+    const notes = o.skipped.length > 0 ? [skippedNote(o.skipped)] : [];
+    if (o.problem) notes.push(o.problem);
+    if (o.left.length > 0 || o.unfit.length > 0) {
+        const parts: string[] = [];
+        if (o.restored.length > 0) parts.push(`The pictures came back for ${pageList(o.restored)}.`);
+        if (o.left.length > 0) {
+            parts.push(`${capital(pageList(o.left))} still ${o.left.length === 1 ? 'needs' : 'need'} ${o.missing.length > 0 ? nameList(o.missing) : 'their board'}.`);
+        }
+        if (o.unfit.length > 0) {
+            parts.push(`${capital(pageList(o.unfit))} could not be drawn from the file offered, because ${o.unfit.length === 1 ? 'its' : 'their'} size differs from the project's.`);
+        }
+        notes.push(parts.join(' '));
+    }
+    return notes;
+}
 
 /** How long board work may take before a note says what it is doing. Anything quicker would only make it flash. */
 const BOARD_NOTE_DELAY = 300;
@@ -10899,7 +11027,8 @@ async function offerBoard(files: File[], work: ReturnType<typeof beginBoardWork>
     // Which project the files were offered for. Everything below takes a moment (the files are read, then
     // measured, then drawn), and the plan is made for the project open now, so none of it may be applied to another.
     const generation = projectGeneration;
-    const none = (...notes: string[]): BoardOutcome => ({ restored: [], names: [], notes });
+    const none = (problem: string | null = null, skipped: string[] = []): BoardOutcome =>
+        ({ restored: [], names: [], left: [], missing: [], unfit: [], skipped, problem });
     const { signal } = work;
     // Each file is named by what it contains, one at a time. One that cannot be read is skipped, and said.
     const boards: OfferedBoard[] = [];
@@ -10927,33 +11056,23 @@ async function offerBoard(files: File[], work: ReturnType<typeof beginBoardWork>
     if (match.kind === 'cancelled') return none();
     if (generation !== projectGeneration) return none(couldNotPutBack(new Error(OPENED_MEANWHILE)));
     unreadable.push(...(match.skipped ?? []));
-    const skipped = unreadable.length > 0 ? [skippedNote(unreadable)] : [];
     if (match.kind === 'refused') {
         // Nothing offered could be read: one sentence says so, whichever step found it.
-        return unreadable.length === files.length ? none(noneReadable(unreadable)) : none(...skipped, match.reason);
+        return unreadable.length === files.length ? none(noneReadable(unreadable)) : none(match.reason, unreadable);
     }
     if (match.kind === 'provisional') {
         const fit = match;
-        return { restored: [], names: [], notes: skipped, ask: () => askAboutBoard(fit, boards, generation) };
+        return { ...none(null, unreadable), ask: { names: fit.names, open: () => askAboutBoard(fit, boards, generation) } };
     }
 
     try {
         work.say('Drawing the pictures…');
         const r = await restoreBoardPages(match.pages, boards, generation, signal);
-        const notes = [...skipped];
-        if (match.left.length > 0 || r.unfit.length > 0) {
-            const parts: string[] = [];
-            if (r.restored.length > 0) parts.push(`The pictures came back for ${pageList(r.restored)}.`);
-            if (match.left.length > 0) {
-                parts.push(`${capital(pageList(match.left))} still ${match.left.length === 1 ? 'needs' : 'need'} ${match.missing.length > 0 ? nameList(match.missing) : 'their board'}.`);
-            }
-            if (r.unfit.length > 0) {
-                parts.push(`${capital(pageList(r.unfit))} could not be drawn from the file offered, because ${r.unfit.length === 1 ? 'its' : 'their'} size differs from the project's.`);
-            }
-            notes.push(parts.join(' '));
-        }
         const used = new Set(r.restored.map(i => appState.pages[i]?.source?.asset));
-        return { restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name), notes };
+        return {
+            restored: r.restored, names: boards.filter(b => used.has(b.asset)).map(b => b.name),
+            left: match.left, missing: match.missing, unfit: r.unfit, skipped: unreadable, problem: null,
+        };
     } catch (err) {
         if (signal.aborted) return none();
         console.warn('Could not put the pictures back:', err);
@@ -11033,8 +11152,93 @@ async function handleBoardDrop(dropped: File[]) {
     // Pictures go in reading order, as the Upload view takes them.
     files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const outcome = await tryBoard(files);
-    if (outcome.notes.length > 0) alert(outcome.notes.join('\n\n'));
-    outcome.ask?.();
+    const notes = boardOutcomeNotes(outcome);
+    if (notes.length > 0) alert(notes.join('\n\n'));
+    outcome.ask?.open();
+}
+
+/**
+ * Where the open project's pictures stand once `board` has been offered (null: no board was held). Null for a
+ * printable board, which has no board behind it.
+ */
+function pictureFacts(board: BoardOutcome | null): PictureFacts | null {
+    if (appState.mode === 'board') return null;
+    const model = boardNeedsOfApp();
+    // A page takes its picture from the board, unless every tile on it carries its own and it names no board: then
+    // there is nothing behind the tiles to miss.
+    const needed = appState.pages.flatMap((p, i) => {
+        const ownPictures = p.symbols.length > 0 && p.symbols.every(t => !!t.customImage);
+        return ownPictures && !p.source && boardFilesOf(model, [i]).length === 0 ? [] : [i];
+    });
+    const restored = board?.restored ?? [];
+    const unfit = board?.unfit ?? [];
+    const left = needed.filter(i => !restored.includes(i) && !unfit.includes(i));
+    return {
+        needed, restored, from: board?.names ?? [], needs: boardFilesOf(model, left), unfit,
+        ...(board?.ask ? { asking: board.ask.names } : {}),
+        skipped: board?.skipped ?? [], problem: board?.problem ?? null,
+    };
+}
+
+/** The songs held now, by content, track by track: null where none is held, or it could not be identified. */
+async function heldSongIds(): Promise<Record<Track, string | null>> {
+    const f = appState.files;
+    const id = async (file: File | null): Promise<string | null> => (file ? (await assetOfFile(file, 'audio'))?.id ?? null : null);
+    const [vocal, backing] = await Promise.all([id(f.audioVocal), id(f.audioBacking)]);
+    return { vocal, backing };
+}
+
+/** Where the open project's songs stand, with the songs held as `ids` says. Null for a printable board, which has none. */
+function songFacts(issues: readonly Issue[], ids: Record<Track, string | null>, made: SongFacts['made']): SongFacts | null {
+    if (appState.mode === 'board') return null;
+    const o = appState.origin;
+    // The file a track was made with: by content where the project records it, else by the name it was saved with.
+    const named = (id: string | undefined, saved: string): string | null =>
+        id ? (o.assets.find(r => r.id === id)?.name ?? saved) : (saved || null);
+    const f = appState.files;
+    const own: string[] = [o.audio.full, o.audio.backing].filter((id): id is NonNullable<typeof id> => !!id);
+    return {
+        named: { vocal: named(o.audio.full, o.names.audioVocalName), backing: named(o.audio.backing, o.names.audioBackingName) },
+        held: { vocal: f.audioVocal?.name ?? null, backing: f.audioBacking?.name ?? null },
+        // The players were given the vocal track if one is held, else the backing track.
+        unreadable: issues.some(i => i.code === UNREADABLE_SONG) ? (f.audioVocal ? 'vocal' : 'backing') : null,
+        // Where the project names its songs by content, a track held that is neither of them is another recording.
+        other: own.length === 0 ? [] : (['vocal', 'backing'] as const).filter(k => ids[k] !== null && !own.includes(ids[k]!)),
+        mismatch: songNotice({ audio: o.audio, assets: o.assets }, f.audioVocal ? ids.vocal : ids.backing),
+        made,
+    };
+}
+
+/**
+ * A board made from cards has no song file to add: its tracks are made from its music (format 0.2.1). Where it was
+ * made, the maker makes them again at once; anywhere else, the place to do that is Create. Null where a song is held.
+ */
+function madeAudio(song: File | null): SongFacts['made'] {
+    const made = boardResourceOf(appState.origin.resources);
+    if (!made || song) return null;
+    return makeVariant === made.set ? 'again' : 'create';
+}
+
+/**
+ * Say what opening a project came to, then ask about a board that needs the person's yes: the report comes first, so
+ * the question is about a project they have been told about.
+ */
+async function reportOpened(issues: readonly Issue[], board: BoardOutcome | null, songs: Record<Track, string | null>, made: SongFacts['made'], notes: string[] = []) {
+    await showLoadReport(loadReport({
+        title: appState.songTitle,
+        steps: {
+            mode: appState.mode,
+            pages: appState.pages.length,
+            tiles: appState.pages.reduce((n, p) => n + p.symbols.length, 0),
+            steps: appState.symbols.length,
+            timed: appState.symbols.filter(t => (t.startTime || 0) > 0 || (t.endTime || 0) > 0).length,
+        },
+        pictures: pictureFacts(board),
+        songs: songFacts(issues, songs, made),
+        issues,
+        notes,
+    }));
+    board?.ask?.open();
 }
 
 async function handleProjectLoadFile(e: Event) {
@@ -11084,28 +11288,14 @@ async function handleProjectLoadFile(e: Event) {
     // What is held in the Upload view goes to work at once: the board puts the
     // pictures back, and the song is checked against the one the timings were
     // recorded against.
+    const opened = projectGeneration;
     const held = appState.mode === 'board' ? [] : heldBoardFiles();   // a blank-page project has no board behind it
     const board = held.length > 0 ? await tryBoard(held) : null;
     const song = appState.files.audioVocal || appState.files.audioBacking;
-    const songId = song ? (await assetOfFile(song, 'audio'))?.id : null;
-    let songNote = songNotice({ audio: appState.origin.audio, assets: appState.origin.assets }, songId);
-    // A board made from cards has no song file to add: its tracks are made from its music (format 0.2.1). Where it was
-    // made, the maker makes them again at once; anywhere else, the place to do that is named.
-    const madeMusic = boardResourceOf(appState.origin.resources);
-    if (madeMusic && !song) {
-        songNote = makeVariant === madeMusic.set
-            ? 'Its audio is being made again, as it was made: at its tempo, with its sound.'
-            : 'This board was made from cards in Create. Open it there, from the same cards, to make its audio again.';
-    }
-
-    const picturesNote = lostPicturesNote(outcome.issues);
-
-    const everyPage = !!board && appState.pages.length > 0 && board.restored.length === appState.pages.length;
-    const lead = everyPage
-        ? `Project "${appState.songTitle}" loaded successfully! The pictures were restored from ${nameList(board!.names)}.`
-        : `Project "${appState.songTitle}" loaded successfully! If you'd like to restore the original full-resolution background templates, please drop the corresponding source PDF or image files on the creator area.`;
-    alert([lead, ...(picturesNote ? [picturesNote] : []), ...(board?.notes ?? []), ...(songNote ? [songNote] : [])].join('\n\n'));
-    board?.ask?.();
+    const songs = await heldSongIds();
+    // A project opened while the board was being put back is the open one now, and says what it came to itself.
+    if (projectGeneration !== opened) return;
+    await reportOpened(outcome.issues, board, songs, madeAudio(song));
 }
 
 // --- Built-in sets ---

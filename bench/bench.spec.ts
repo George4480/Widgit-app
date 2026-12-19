@@ -20,7 +20,8 @@
 //   older build has nothing to time, so these measures are new in a comparison.
 // On `long`, for a build with the package (slice A+, criterion A+.5): the time to
 //   Save all, from the click to the download, and to open the package in a fresh
-//   browser, from when the page has the file to "loaded successfully"; and the
+//   browser, from when the page has the file to when it says it opened (its report, or "loaded successfully"
+//   from a build before the report); and the
 //   peak resident memory of the fresh page's own renderer once it has opened (the
 //   file's way into the page included). An older build has no package, so these
 //   measures too are new in a comparison.
@@ -31,7 +32,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser, CDPSession, Page } from '@playwright/test';
-import { hook, openApp, openFile, saveAll, undoInfo } from '../test/e2e/support/app';
+import { OPENED, hook, openApp, openFile, saveAll, undoInfo } from '../test/e2e/support/app';
 import { exportFile, frameCount, songSec } from '../test/e2e/support/exports';
 import { buildProject } from '../test/e2e/support/project';
 import { expect, test } from '../test/e2e/support/test';
@@ -327,9 +328,10 @@ test(`${PROJECT.long}: Save all, and opening the package in a fresh browser`, as
         const file = test.info().outputPath(pkg.name);
         fs.writeFileSync(file, pkg.buffer);
         let opening = 0;
-        const messages = await openFile(fresh, file, 300_000, () => { opening = performance.now(); });
-        const openMs = performance.now() - opening;
-        expect(messages.join('\n'), 'the package opened').toMatch(/loaded successfully!/);
+        let opened = 0;
+        const messages = await openFile(fresh, file, 300_000, () => { opening = performance.now(); }, () => { opened = performance.now(); });
+        const openMs = opened - opening;
+        expect(messages.join('\n'), 'the package opened').toMatch(OPENED);
         const after = await rendererMemory(browser);
         const metrics: Record<string, Metric> = {
             'package-save': ms(saveMs),

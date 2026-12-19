@@ -136,13 +136,13 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         const tile = isInteger(step.page) && isInteger(step.sym) ? tileIds[step.page]?.[step.sym] : undefined;
         if (tile === undefined) {
             issues.push(issueWarning('sequence.dangling', `globalSequence[${i}]`,
-                `Step ${i + 1} of the reading order points at a tile that does not exist, and was left out.`));
+                `Cue ${i + 1} was left out: it pointed at a tile that does not exist.`));
         } else {
             kept.push({ step, tile });
         }
     });
     const occRes = resolveIds('occurrence', kept.map((k) => k.step.id), counters.occurrence);
-    if (occRes.reset) issues.push(issueWarning('ids.occurrences', 'globalSequence', 'The step ids in this file could not be used and have been reassigned.'));
+    if (occRes.reset) issues.push(issueWarning('ids.occurrences', 'globalSequence', 'The cue ids in this file could not be used and have been reassigned.'));
     counters.occurrence = occRes.next;
     const sequence: ModelOccurrence[] = kept.map(({ step, tile }, i) => {
         const occ: ModelOccurrence = { id: occRes.ids[i], tile };
@@ -153,10 +153,14 @@ export function buildModel(draft: ProjectDraft): BuildResult {
     });
 
     // The round loop: positions become occurrences. One that points past the end is cleared.
+    // A place in the file counts from 0; a person counts cues from 1.
+    const cues = sequence.length === 0 ? 'no cues' : `${sequence.length} cue${sequence.length === 1 ? '' : 's'}`;
     const roundAt = (pos: number, which: 'start' | 'end'): string | null => {
         if (pos === -1) return null;
         if (isInteger(pos) && pos >= 0 && pos < sequence.length) return sequence[pos].id;
-        issues.push(issueWarning('round.range', 'round', `The round loop ${which} (${String(pos)}) is not a step of the reading order, and was cleared.`));
+        issues.push(issueWarning('round.range', 'round', isInteger(pos) && pos >= 0
+            ? `The round loop's ${which} was on cue ${pos + 1}, but the song has ${cues}, so it was cleared.`
+            : `The round loop's ${which} could not be read, so it was cleared.`));
         return null;
     };
     const round: ModelRound = { start: roundAt(draft.round.start, 'start'), end: roundAt(draft.round.end, 'end') };

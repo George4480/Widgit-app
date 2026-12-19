@@ -157,7 +157,7 @@ browser.
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
-| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, and the package (Save all) | `characterisation/c12-save-load.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
+| C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C15 | The one theme, and the Motion toggle (Reduce animation) | `characterisation/c15-theme-contrast-motion.spec.ts`, `reduce-animation.spec.ts` |
@@ -293,10 +293,10 @@ expected-fail test, and a fixed one only normal tests.
 | KD73 | fixed (pending release) | C13 | Undo and Redo put back the timing correction (the Result view's Global Timing Correction), but not its slider or its number, so the slider showed one correction and the preview used another. Found reviewing B3's first part (#92). Undo and Redo now set both, as opening a project does. | `known-defects/project-undo-settings.spec.ts` |
 | KD74 | fixed (pending release) | C05 | In a song with no order drawn, a tile deleted in the Define view took the round loop and the canon's marks off their tiles: they are places in the song's list of tiles, which Finish builds again (and a saved file writes out again) without the tile, so every mark after it landed on the next tile, one on the tile itself on the tile after it, and one on the last tile past the end, with nothing said. Found while fixing KD71, 19 December. Finish and a saved file now take each mark to its tile's place in the list built again, and clear one whose tile was deleted; Finish says what it cleared. | `known-defects/order-sync-stages.spec.ts` |
 | KD75 | fixed (pending release) | C12 | Offered several files as the board of a project saved before boards were named by their contents, the app stopped at the first one it could not read: a damaged PDF dropped with the project's own board made it refuse both ("... could not be read as a board, so no pictures were put back"). Recorded in 0.2.0's changelog; numbered checking the owner's review of 18 December against the code. A file that cannot be read is now skipped and named ("... could not be read, so it was skipped."), and the others are judged without it. | `known-defects/project-undo-settings.spec.ts` |
-| KD76 | open | C12 | A project file whose canon gives a voice an entry after the song's last tile (as a file saved before the marks followed their tiles could, KD71) opened with that voice coming in on the last tile, and nothing said: the Result view moves an entry it cannot place onto the last tile. Found checking the owner's review of 18 December against the code. | `known-defects/project-undo-settings.spec.ts` |
-| KD77 | open | C12 | Opening a project without the song it was timed against said nothing about the song, so the teacher was not told which file to add. A package without the project's songs said to drop them on the page, where only a board's PDF or pictures are taken. Found checking the owner's review of 18 December against the code. | `known-defects/project-undo-settings.spec.ts` |
-| KD78 | open | C12 | A song held on the Upload view that the browser cannot decode became the project's player with no sound when a project was opened, and nothing was said. Found checking the owner's review of 18 December against the code. | `known-defects/project-undo-settings.spec.ts` |
-| KD79 | open | C12 | Some repairs made while a file opens drop data with nothing said. A recorded timing whose times cannot be read leaves its step untimed (the test's case); so do a round mark that is not a whole number, a step's stage that is not a number, and settings of the wrong kind, which go back to their defaults. Recorded in 0.2.0's changelog; numbered checking the owner's review of 18 December against the code. | `known-defects/project-undo-settings.spec.ts` |
+| KD76 | fixed (pending release) | C12 | A project file whose canon gives a voice an entry after the song's last tile (as a file saved before the marks followed their tiles could, KD71) opened with that voice coming in on the last tile, and nothing said: the Result view moves an entry it cannot place onto the last tile. Found checking the owner's review of 18 December against the code. The canon's marks are now checked against the song as a file opens: a mark that cannot be placed is cleared, and the load report says so under Repaired ("Voice 3's entry was on cue 21, but the song has 16 cues, so it was cleared. ..."). | `known-defects/project-undo-settings.spec.ts` |
+| KD77 | fixed (pending release) | C12 | Opening a project without the song it was timed against said nothing about the song, so the teacher was not told which file to add. A package without the project's songs said to drop them on the page, where only a board's PDF or pictures are taken. Found checking the owner's review of 18 December against the code. The load report now lists, under Missing, each track the project names that is not here, by name, with how to add it (reload See Song, add it at the Upload step, then open the project again), for a project file and a package alike. | `known-defects/project-undo-settings.spec.ts` |
+| KD78 | fixed (pending release) | C12 | A song held on the Upload view that the browser cannot decode became the project's player with no sound when a project was opened, and nothing was said. Found checking the owner's review of 18 December against the code. The load report now says so under Missing ("... could not be read as a song, so the project opens without sound."), followed by the project's own tracks to add. | `known-defects/project-undo-settings.spec.ts` |
+| KD79 | fixed (pending release) | C12 | Some repairs made while a file opens drop data with nothing said. A recorded timing whose times cannot be read leaves its step untimed (the test's case); so do a round mark that is not a whole number, a step's stage that is not a number, and settings of the wrong kind, which go back to their defaults. Recorded in 0.2.0's changelog; numbered checking the owner's review of 18 December against the code. Every one of these repairs is now named in the load report, under Repaired, each saying first what it changed, in the owner's words: "Cue 2 is now untimed: its recorded timing could not be read." | `known-defects/project-undo-settings.spec.ts` |
 | KD80 | fixed (pending release) | C12 | Matching a board to a project saved before boards were named by their contents read every file offered, one after another, with nothing on screen to say what it was reading and no way to stop it. Recorded in 0.2.0's changelog; numbered checking the owner's review of 18 December against the code. Files are now read one at a time, and once that takes a moment a note under the app bar says which ("Checking the pages of ... (1 of 2)"), with a Cancel that stops it with nothing changed and nothing said. | `known-defects/project-undo-settings.spec.ts` |
 
 ## Golden frames
@@ -787,6 +787,34 @@ loads, and that saving loses nothing.
   not replaced by it (KD59). A picture has no size limit of its own: a project whose
   picture is a 53-million-character PNG (stored, so its size follows from its
   dimensions) opens with that picture on its tile.
+- **The report a project opens with** (`test/e2e/load-report.spec.ts`; its words
+  are in `test/unit/load-report.test.ts`). Opening a project or a package ends with a
+  report where an alert once said "loaded successfully": what came back (the cues
+  first, then the pictures and the songs), what was repaired, each repair saying first
+  what it changed ("Cue 2 is now untimed: ...", in the owner's words; a cue is a place
+  in the reading order, counted from 1), what is missing with how to bring it back,
+  and notes. Every browser test that opens a file reads it
+  (`readReport`, `support/app.ts`) and compares it whole with words the test states
+  itself (`reportOf`, and `SAID` in `migration/helpers.ts`); the first line of
+  Restored, which counts the cues, is checked against the project that opened. The
+  spec checks the dialog itself: it is named by its title, each part is a region named
+  by its heading, the parts in order are its description (each heading and its list
+  named one by one, since a description pointing at the regions would give only their
+  headings), so a screen reader says them as it opens, OK has the focus and Tab stays on the dialog's own controls, a click
+  beside it neither closes it nor reaches the page, and Escape closes it with the
+  focus back on Load; its title, headings, lines and OK are 4.5:1 or better on its
+  ground; and a long report in a 390 by 640 window scrolls in a box of its own, which
+  the keyboard reaches and scrolls, with the title and OK in view. The question
+  whether to use a board comes once the report is closed, with OK, Enter or Escape,
+  and waits for its answer (the Escape that closed the report once answered it "Not
+  now" as well). Then what it says of the songs held: a project opened without its
+  songs and then one with a cue time that cannot be read each name their own (the
+  owner's retest); the songs it says to add, added as it says, are back when the
+  project is opened again; the project's own backing track alone is back; another
+  project's songs, still held, are not counted as back, and it says the cues and a
+  Backing Video may not line up; a package without its songs takes the project's own
+  songs held; and a file in a package that the project does not use is left out, and
+  said.
 - **A file dropped on the page** (`test/e2e/file-drop.spec.ts`). A browser opens a
   file dropped where the page does not cancel both the drag-over and the drop,
   leaving the app for the file. The app bar, the Upload view away from its drop zone
