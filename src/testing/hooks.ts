@@ -14,6 +14,7 @@ import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
 import { pickExportFormat, pickVideoCodec, renderFast, type SoundShape, type VideoFileKind } from '../render';
 import type { SetDoor } from '../workspace/open-made';
 import type { CacheStats } from '../images';
+import type { PackageLimits } from '../project';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -80,6 +81,8 @@ export interface TestInternals {
     setExportPathPin(path: 'fast' | 'realtime' | null): void;
     /** While a list is given, each frame notes the discrete things it draws into it (null: no notes). */
     setFrameNotes(list: string[] | null): void;
+    /** Hold packages to lower limits than docs/project-format.md section 7.6 gives, opening and saving alike (null: those limits). */
+    setPackageLimits(limits: Partial<PackageLimits> | null): void;
     /** The door a built-in Rhythm set goes through, for the test that a refused set puts everything back. */
     setDoor(): SetDoor;
     /** UI state that index.tsx keeps in module-level variables, not in appState. */
@@ -220,6 +223,11 @@ export function installTestHooks(I: TestInternals) {
             const format = await pickExportFormat(size, I.fullSound(), I.exportBitrateFor);
             if (!format) throw new Error(`No WebCodecs video codec at ${size.w}x${size.h}`);
             return format.video;
+        },
+
+        /** Hold packages to lower limits, opening and saving alike, to try a package that is too large (null: the format's limits). */
+        setPackageLimits(limits: Partial<PackageLimits> | null): void {
+            I.setPackageLimits(limits);
         },
 
         undo: {

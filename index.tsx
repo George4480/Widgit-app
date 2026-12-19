@@ -19,7 +19,8 @@ import {
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
-    PACKAGE_EXTENSION, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage, type LoadContext, type PackageAsset, type PackageRead,
+    PACKAGE_EXTENSION, PACKAGE_LIMITS, PackageTooLarge, fileSizeProblem, readPackage, sniffProjectFile, writePackage, type LoadContext,
+    type PackageAsset, type PackageLimits, type PackageRead,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
@@ -407,6 +408,7 @@ if (import.meta.env.MODE === 'test') {
             if (path === null) fastPathVerdicts.clear();
         },
         setFrameNotes: (list) => { frameNotes = list; },
+        setPackageLimits: (limits) => { packageLimits = limits ? { ...PACKAGE_LIMITS, ...limits } : PACKAGE_LIMITS; },
         setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
@@ -3386,7 +3388,6 @@ let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
  * stay in it, and a version has no Set Order or Sync step: the tempo does their job.
  */
 const makeVariant: string | null = /^\/resource-creator-([a-z]+)\//.exec(location.pathname)?.[1] ?? null;
-let blankPageCache: HTMLImageElement | null = null;
 
 /** A blank white page of the given size, as the page image a board with nothing behind it has. */
 function blankPageImage(width: number, height: number): Promise<HTMLImageElement> {
@@ -3397,7 +3398,7 @@ function blankPageImage(width: number, height: number): Promise<HTMLImageElement
     if (ctx) { ctx.fillStyle = 'white'; ctx.fillRect(0, 0, width, height); }
     return new Promise((resolve, reject) => {
         const img = new Image();
-        img.onload = () => { blankPageCache = img; resolve(img); };
+        img.onload = () => resolve(img);
         img.onerror = () => reject(new Error('A blank page could not be made.'));
         img.src = canvas.toDataURL();
     });
@@ -3515,6 +3516,34 @@ const makeDoor: MakeDoor = {
             tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: getBase64Image(t.customImage as HTMLImageElement) })),
         }));
     },
+    marks() {
+        // Each place the marks name, as the tile `snapshot` lists it: a tile with a picture, numbered among its page's.
+        const placeOf = (page: number, sym: number) => {
+            const tiles = appState.pages[page]?.symbols;
+            if (!tiles?.[sym]?.customImage) return null;
+            return { page, tile: tiles.slice(0, sym).filter((t) => t.customImage).length };
+        };
+        // An entry of the song's list is its step's tile, or (an order nobody set has no steps) its own tile.
+        const placeOfEntry = (f: SymbolTile) => {
+            const step = f.occurrenceId ? appState.globalSequence.find((s) => s.id === f.occurrenceId) : undefined;
+            if (step) return placeOf(step.page, step.sym);
+            const page = f.pageIndex ?? -1;
+            const sym = f.id ? (appState.pages[page]?.symbols.findIndex((t) => t.id === f.id) ?? -1) : -1;
+            return sym >= 0 ? placeOf(page, sym) : null;
+        };
+        const c = appState.styleConfig;
+        return {
+            round: { start: appState.round.start, end: appState.round.end },
+            canon: {
+                entries: [...(c.canonEntries ?? [])], starts: [...(c.canonStarts ?? [])], ends: [...(c.canonEnds ?? [])],
+                loopStart: c.canonLoopStart ?? -1, loopEnd: c.canonLoopEnd ?? -1,
+            },
+            order: appState.globalSequence.map((s) => placeOf(s.page, s.sym)),
+            list: appState.symbols.map(placeOfEntry),
+        };
+    },
+    // A video made again begins its own history, so Undo does not put back what it cleared.
+    marksCleared: (cleared) => showMarksNote(cleared, false),
     openDoor() {
         const door = setDoor(++projectsBegun);
         return {
@@ -4103,10 +4132,10 @@ function noteClearedMarks(cleared: readonly ClearedMark[]) {
  * status region that is always on the page (only out of sight while there is nothing to say), so a screen reader hears
  * them when they change.
  */
-function showMarksNote(cleared: readonly ClearedMark[]) {
+function showMarksNote(cleared: readonly ClearedMark[], undo = true) {
     const c = appState.styleConfig;
     const text = clearedMarksNote(cleared, {
-        canonOn: !!c.canonEnabled, voices: Math.max(2, Math.min(4, c.canonVoices || 2)), phrasesOn: !!c.canonPhrasesEnabled,
+        canonOn: !!c.canonEnabled, voices: Math.max(2, Math.min(4, c.canonVoices || 2)), phrasesOn: !!c.canonPhrasesEnabled, undo,
     });
     const box = document.getElementById('marks-note');
     const said = document.getElementById('marks-note-text');
@@ -5940,7 +5969,7 @@ function drawSyncTimeline() {
     const zoom = appState.interaction.timelineZoom;
     const buffer = appState.audioBuffer;
     
-    if(!buffer || !ctx) return;
+    if (!ctx) return;
     
     // Viewport Size
     const viewportW = dom.sync.timelineContainer.clientWidth;
@@ -5955,6 +5984,8 @@ function drawSyncTimeline() {
     ctx.clearRect(0, 0, viewportW, viewportH);
     ctx.fillStyle = '#1a1a1e';
     ctx.fillRect(0,0,viewportW, viewportH);
+    // Without a song (none was given, or it could not be read) the timeline is empty, not the last song's (KD82).
+    if (!buffer) return;
     
     // Determine Time Range to Draw
     const startTime = appState.interaction.syncScrollX;
@@ -7780,6 +7811,13 @@ function drawPreviewFrame(rawTime: number) {
             const lanes: number[] = [];
             for (let v = 0; v <= maxAppeared; v++) if (canonHasEntry(v)) lanes.push(v);
             drawCanonFrame(ctx, w, h, time, firstStart, lanes, preroll);
+            return;
+        }
+        // With no following voice in, the leader still sings its ending after its line (its repeats of the loop, or the
+        // unison pass): its own lane shows the loop, where the conveyor would hold the last tile (KD86).
+        const leaderLineEnd = canonPhraseEndTime(0);
+        if (time >= leaderLineEnd && canonVoiceEndTime(0) > leaderLineEnd) {
+            drawCanonFrame(ctx, w, h, time, firstStart, [0], preroll);
             return;
         }
         // else: no follower is in yet → fall through to the single conveyor.
@@ -9999,6 +10037,24 @@ function underAppBar(): number {
     return Math.max(8, Math.round((bar?.bottom ?? 0) + 8));
 }
 
+/** The notes that stop nothing, from the top down: what a save did, then the board work with its Cancel. */
+const NOTES_UNDER_BAR = ['save-note', 'board-progress'];
+
+/**
+ * Put the notes that are up one under the other, the first just under the app bar, so none covers another. Called
+ * whenever one shows or goes: a save note that came up while the board note was up used to go on top of it and hide
+ * its Cancel (KD87), and one that goes lets the notes under it move up.
+ */
+function stackNotes() {
+    let top = underAppBar();
+    for (const id of NOTES_UNDER_BAR) {
+        const note = document.getElementById(id);
+        if (!note || note.hidden) continue;
+        note.style.top = `${top}px`;
+        top = Math.round(note.getBoundingClientRect().bottom + 8);
+    }
+}
+
 /**
  * A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. It says what a
  * saved file holds: a project file's missing board and songs, and a video's format (savedVideoNote, src/render.ts).
@@ -10020,12 +10076,13 @@ function showSaveNote(text: string) {
     ok.type = 'button';
     ok.className = 'button secondary small';
     ok.textContent = 'OK';
-    ok.addEventListener('click', () => { el.hidden = true; });
+    const hide = () => { el.hidden = true; stackNotes(); };
+    ok.addEventListener('click', hide);
     el.append(p, ok);
-    el.style.top = `${underAppBar()}px`;
     el.hidden = false;
+    stackNotes();
     window.clearTimeout(saveNoteTimer);
-    saveNoteTimer = window.setTimeout(() => { el.hidden = true; }, 12_000);
+    saveNoteTimer = window.setTimeout(hide, 12_000);
 }
 
 /** The originals these records name, with their bytes, and the records of any the app does not hold. */
@@ -10071,8 +10128,21 @@ async function savePackage() {
     const project = new TextEncoder().encode(JSON.stringify(serialize(modelOfApp(sources), { date }), null, 2));
     let bytes: Uint8Array;
     try {
-        bytes = await writePackage({ project, assets, extras: appState.origin.extras ?? [] }, { created: date });
+        bytes = await writePackage({ project, assets, extras: appState.origin.extras ?? [] }, { created: date, limits: packageLimits });
     } catch (err) {
+        if (err instanceof PackageTooLarge) {
+            // A package See Song would refuse to open is not written: it says why, and offers the project on its own.
+            showConfirm({
+                title: 'Too large to save in one file',
+                message: `The project with its board and songs ${escapeHtml(err.phrase)}, so See Song could not open it again. `
+                    + 'Save the project on its own, and keep its board and songs with it.',
+                confirmText: 'Save project only',
+                cancelText: 'Cancel',
+                danger: false,
+                onConfirm: () => { void saveProjectJson(); },
+            });
+            return;
+        }
         console.error('Save all failed:', err);
         alert(`The project could not be saved in one file: ${err instanceof Error ? err.message : String(err)}`);
         return;
@@ -10229,18 +10299,34 @@ function showLoadReport(report: LoadReport): Promise<void> {
 function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
     const ext = (name ?? '').toLowerCase().split('.').pop() ?? '';
     const byExt: Record<string, string> = {
-        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
         wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac',
     };
     return byExt[ext] ?? (kind === 'pdf' ? 'application/pdf' : kind === 'image' ? 'image/png' : 'audio/wav');
+}
+
+/** The limits a package is held to (docs/project-format.md section 7.6); the tests lower them to try a package that is too large. */
+let packageLimits: Readonly<PackageLimits> = PACKAGE_LIMITS;
+
+/**
+ * Lets the page draw and answer a click, then carries on. A posted message, not a timer: a timer may wait a second in
+ * a tab in the background.
+ */
+function yieldToPage(): Promise<void> {
+    return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+        channel.port2.postMessage(null);
+    });
 }
 
 /** Open a package: check it whole, then load its project with its board and songs. Nothing changes unless all of it opens. */
 async function openPackageFile(file: File, mine: number) {
     const refuse = (message: string) =>
         alert(`The package ${file.name} was not opened. ${message} Nothing in your open project changed.`);
-    if (file.size > PACKAGE_LIMITS.fileBytes) {
-        refuse(`It is ${Math.round(file.size / 1_048_576)} MB; a package may be at most ${Math.round(PACKAGE_LIMITS.fileBytes / 1_048_576)} MB.`);
+    const tooLarge = fileSizeProblem(file.size, packageLimits);
+    if (tooLarge !== null) {
+        refuse(tooLarge);
         return;
     }
     const stop = new AbortController();
@@ -10251,8 +10337,10 @@ async function openPackageFile(file: File, mine: number) {
         let read: PackageRead;
         try {
             read = await readPackage(new Uint8Array(await file.arrayBuffer()), {
+                limits: packageLimits,
                 signal: stop.signal,
                 onProgress: (done, total) => progress.checking(done, total),
+                pause: yieldToPage,
             });
         } catch (err) {
             endProgress();
@@ -10606,11 +10694,13 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         // Re-save history starting state
         beginHistory();
 
+        // This project's song for the waveform, or none: a song that could not be read leaves no waveform of the last
+        // project's under this one's cues (KD82).
+        appState.audioBuffer = c.audio?.buffer ?? null;
         if (c.audio) {
             const url = createLocalUrl(c.audio.file);
             dom.sync.audio.src = url;
             if (dom.order.audio) dom.order.audio.src = url;
-            if (c.audio.buffer) appState.audioBuffer = c.audio.buffer;
         }
 
         // Resume on the stage the project was saved at, so a fully-synced
@@ -10938,7 +11028,7 @@ const BOARD_NOTE_DELAY = 300;
 /**
  * The note that follows board work: what it is doing, and a Cancel. Like the save note, it stops nothing: the person
  * can go on working, and the app checks before it swaps the pictures in (restoreBoardPages). It goes under the save
- * note if that is up, so neither hides the other.
+ * note, whichever shows first, so neither hides the other (stackNotes).
  */
 function showBoardNote(text: string, onCancel: () => void) {
     document.getElementById('board-progress')?.remove();
@@ -10962,13 +11052,11 @@ function showBoardNote(text: string, onCancel: () => void) {
         onCancel();
     });
     note.append(words, cancel);
-    const saveNote = document.getElementById('save-note');
-    const below = saveNote && !saveNote.hidden ? Math.round(saveNote.getBoundingClientRect().bottom + 8) : 0;
-    note.style.top = `${Math.max(underAppBar(), below)}px`;
     document.body.appendChild(note);
+    stackNotes();
     return {
         say(next: string) { status.textContent = next; },
-        close() { note.remove(); },
+        close() { note.remove(); stackNotes(); },
     };
 }
 
@@ -11585,15 +11673,17 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         appState.scaffold = normalizeScaffold(data.scaffold);
         _thumbCache.clear();
 
-        // Undo/redo never changes the page images or page count — only the
-        // symbols, order and timings on top of them. So keep the images already
-        // loaded (captured before we clear the array). This is the reliable
-        // source; the load-time global and the placeholder are only fallbacks.
-        // Without this, an undo after a normal PDF/image upload wiped the
-        // background to a blank "Placeholder" page (a white screen).
+        // Undo and Redo put back the tiles, order and timings on each page, not its picture, so each page keeps the
+        // picture it has now (captured before the array is emptied): that is the reliable source, and the load-time
+        // originals are the fallback. Without this, an undo after a normal PDF/image upload wiped the background to a
+        // blank "Placeholder" page (a white screen). They can change how many pages there are, though: Add page is an
+        // edit like any other, so a page that Redo brings back has no picture here (KD81).
         const liveImages = appState.pages.map(p => p.image);
         // Likewise which board each page came from: not part of what undo edits.
         const liveSources = appState.pages.map(p => p.source);
+        // The tiles selected, by who they are: a tile stays selected only if it is still there, on the page shown (KD81).
+        const selectedIds = new Set(Array.from(appState.interaction.selectedIndices,
+            (i) => appState.pages[appState.currentPageIndex]?.symbols[i]?.id).filter((id): id is string => !!id));
 
         // A snapshot names each picture (KD62); each tile, and the song's entry made from it, gets back the very
         // picture it had, so the two are the same picture again: Finish tells whether the song is current by
@@ -11613,8 +11703,10 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
                 img = liveImages[pIdx];
             } else if (originalBackgrounds && originalBackgrounds[pIdx] && originalBackgrounds[pIdx].image) {
                 img = originalBackgrounds[pIdx].image;
-            } else if (makeActive && blankPageCache) {
-                img = blankPageCache;   // a page added while making a board comes back blank, not as the grey placeholder
+            } else if (makeActive || appState.mode === 'board') {
+                // A board's pages are blank, so a page added to one comes back blank and white, as Add page made it,
+                // not as the grey stand-in for an uploaded page whose picture was lost (KD81).
+                img = await blankPageImage(p.width || 800, p.height || 1100);
             } else {
                 const canvas = document.createElement('canvas');
                 canvas.width = p.width || 800;
@@ -11680,6 +11772,15 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // occurrence's scaffold assignment from the restored globalSequence.
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
+
+        // Undo and Redo can take away the page shown or the tile selected (Add page, Add tile): the view goes back to a
+        // page that is there, and says so, and only tiles still there stay selected. A press on the board, or a picture
+        // chosen for the selected tile, used to throw on what had gone (KD81).
+        appState.currentPageIndex = Math.max(0, Math.min(appState.currentPageIndex, appState.pages.length - 1));
+        const selected = appState.interaction.selectedIndices;
+        selected.clear();
+        appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });
+        updatePageLabels();   // the toolbar is refreshed with the view, below
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.

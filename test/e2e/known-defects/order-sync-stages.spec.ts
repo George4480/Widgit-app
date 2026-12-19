@@ -575,6 +575,49 @@ test('a voice with no entry changes nothing in the canon\'s timings: the ending 
     expect(await timing(), 'two voices, in unison').toEqual(together);
 });
 
+// Fixed (pending release): with no following voice in, the preview draws the leader's own lane through its ending, so
+// the loop is seen rather than the last tile held. The video's length is as Release 0 recorded it (C11): the leader's
+// ending does not count towards it.
+test('with no voice left to come in, the leader still sings its ending loop, and the preview shows it', {
+    tag: ['@KD86', '@C10'],
+}, async ({ page }) => {
+    // Two voices; voice 2 comes in on step 5, and that step is removed, so only the leader sings. Its ending loop (steps
+    // 13 to 16) is still sung after its line: once more to finish in unison, or as many times as the repeats say.
+    const spec = loadSpec('canon');
+    await buildProject(page, { ...spec, canon: { ...spec.canon!, voices: 2, entries: [5], phrases: undefined } });
+    await backToOrder(page);
+    await stripButton(stripItems(page).nth(4), '×').click();
+    await expect.poll(async () => (await marksNote(page)).text).toContain('Voice 2\'s entry was cleared: its tile was removed.');
+    await orderToResult(page);
+    expect((await canonMarkSteps(page)).entries).toEqual([null]);
+    const { loopStart, loopEnd } = await hook(page, 'getCanon');
+
+    const ending = async (what: string, expected: { lead: number; leader: number }) => {
+        const got = { lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) };
+        expect(got, `${what}: the leader's line, then its ending`).toEqual(expected);
+        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the line, as
+        // recorded (C11): the leader's ending does not count towards it.
+        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.lead + 1.5);
+        // Before the ending, the conveyor; through it, the leader's lane, on the tile of the ending loop it is singing.
+        expect((await bandsAt(page, expected.lead - 1)).voices, `${what}: the frame before the ending`).toEqual([]);
+        for (const t of [expected.lead + 1, expected.leader - 1]) {
+            const tile = await probe(page, 'voiceTileAt', 0, t);
+            expect(tile >= loopStart && tile <= loopEnd, `${what}: at ${t} s the leader sings tile ${tile}, in the ending loop`).toBe(true);
+            expect(await bandsAt(page, t), `${what}: the frame at ${t} s`).toEqual(await singingAt(page, t, [0]));
+        }
+    };
+    await expect(page.locator('#style-canon-unison')).toBeChecked();
+    await ending('finishing in unison', { lead: 18, leader: 22 });
+    await page.locator('#style-canon-unison').uncheck();
+    await segButton(page, 'canonLoopRepeats', 2).click();
+    await ending('the ending loop twice', { lead: 18, leader: 26 });
+    // With no ending (the repeats worked out for no other voice, and no unison pass), the line is all the leader sings:
+    // after it, the conveyor holds its last tile, as it always did.
+    await segButton(page, 'canonLoopRepeats', 0).click();
+    expect({ lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) }, 'no ending').toEqual({ lead: 18, leader: 18 });
+    expect((await bandsAt(page, 18.5)).voices, 'no ending: the frame after the line').toEqual([]);
+});
+
 // ---- Row 8: Sync -----------------------------------------------------------
 
 // KD18, fixed (pending release) in B3: Enter and Space reached the Sync view's key handler behind an open dialog, which

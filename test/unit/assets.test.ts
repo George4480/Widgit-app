@@ -112,6 +112,24 @@ describe('sha256Hex and assetIdOf', () => {
         expect(calls).toBe(1);
     });
 
+    it('pauses between the pieces of a long plain hash, a mebibyte each, and a pause that throws stops it (KD89)', async () => {
+        const MiB = 1_048_576;
+        const long = bytesOf(3 * MiB + 5, 7);
+        let pauses = 0;
+        const pause = async () => { pauses++; };
+        expect(await sha256Hex(long, { subtle: null, pause })).toBe(node(long));
+        expect(pauses, 'four pieces, three pauses').toBe(3);
+        pauses = 0;
+        const one = bytesOf(MiB, 8);
+        expect(await sha256Hex(one, { subtle: null, pause })).toBe(node(one));
+        expect(await sha256Hex(new Uint8Array(0), { subtle: null, pause })).toBe(node(new Uint8Array(0)));
+        expect(pauses, 'one piece or none: no pause').toBe(0);
+        // The browser's own hash does not run on the page's thread, so it needs none.
+        expect(await sha256Hex(long, { pause })).toBe(node(long));
+        expect(pauses).toBe(0);
+        await expect(sha256Hex(long, { subtle: null, pause: async () => { throw new Error('stopped'); } })).rejects.toThrow('stopped');
+    });
+
     it('names an asset sha256: and the digest, which the project model accepts as an id', async () => {
         const id = await assetIdOf(data);
         expect(id).toBe(`sha256:${expected}`);

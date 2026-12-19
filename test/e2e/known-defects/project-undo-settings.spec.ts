@@ -4,11 +4,12 @@
 // defect and passes once the defect is fixed. The steps before each final
 // assertion are covered by normal tests in ../characterisation/c12-c16.
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { confirmDialog, dropFiles, hook, openApp, openFile, reportOf, undoInfo } from '../support/app';
+import { captureDownload, confirmDialog, dropFiles, hook, openApp, openFile, reportOf, undoInfo } from '../support/app';
 import { ROOT, fixtureFile } from '../support/fixtures';
 import { acceptAllDialogs, holdFileRead } from '../support/hold';
 import { writePackage } from '../../../src/project';
@@ -193,6 +194,127 @@ test('matching a board says which file it is reading, and Cancel stops it with n
     const ask = confirmDialog(page);
     await expect(ask.title).toHaveText('Use this board for the pictures?');
     await expect(ask.overlay, 'asked once, for the second offer only').toHaveCount(1);
+    expect(said).toEqual([]);
+});
+
+/** How many of the Sync timeline's pixels are the waveform's grey (#555), drawn from the song held for the project. */
+const waveformPixels = (page: Page) => page.locator('#sync-timeline-canvas').evaluate((c: HTMLCanvasElement) => {
+    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0x55 && data[i + 1] === 0x55 && data[i + 2] === 0x55) n++;
+    return n;
+});
+
+// Fixed (pending release): the waveform is drawn from this project's song or none, never the last project's, and the
+// Sync view's timeline is drawn empty without one.
+test('a project whose song cannot be read shows no waveform, not the last project\'s', {
+    tag: ['@KD82', '@C12'],
+}, async ({ page }) => {
+    // Micro, opened with its songs: the Sync view draws its full song's waveform.
+    await openSaved(page, 'micro');
+    await page.locator('.stepper-step[data-step-view="sync-view"]').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+    await expect.poll(() => waveformPixels(page), { message: 'micro\'s waveform is drawn' }).toBeGreaterThan(100);
+
+    // Then a package of micro whose full song is not a song: it cannot be read, so the project opens without sound.
+    const broken = new TextEncoder().encode('RIFF this is not a song');
+    const brokenId = `sha256:${createHash('sha256').update(broken).digest('hex')}`;
+    const file = JSON.parse(fixture021('micro'));
+    file.audio = { full: brokenId };
+    file.assets = [file.assets.find((a: { kind: string }) => a.kind === 'pdf'), { id: brokenId, kind: 'audio', bytes: broken.length, name: 'broken.wav' }];
+    file.sourceFiles = { ...file.sourceFiles, audioVocalName: 'broken.wav', audioBackingName: '' };
+    const pdf = fs.readFileSync(fixtureFile('boards/a4p-4x4.pdf'));
+    const pkg = await writePackage({
+        project: new TextEncoder().encode(JSON.stringify(file)),
+        assets: [
+            { id: file.pages[0].source.asset, kind: 'pdf', name: 'a4p-4x4.pdf', data: new Uint8Array(pdf) },
+            { id: brokenId, kind: 'audio', name: 'broken.wav', data: broken },
+        ],
+        extras: [],
+    }, { created: '2026-12-19T00:00:00.000Z' });
+    const said = await openFile(page, { name: 'micro.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(pkg) });
+    expect(said.join('\n')).toContain('"broken.wav" could not be read as a song, so the project opens without sound.');
+    await settle(page);
+    await page.locator('.stepper-step[data-step-view="sync-view"]').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+    expect(await page.evaluate(() => (window as any).__seesong.audioBuffer), 'no song is held for the waveform').toBeNull();
+    expect(await waveformPixels(page), 'no waveform drawn: micro\'s song is not this project\'s').toBe(0);
+});
+
+/** Whether a button is the thing a press at its middle reaches: no note lies over it. */
+const onTop = async (button: ReturnType<Page['locator']>): Promise<boolean> => button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+});
+
+// Fixed (pending release): the notes under the app bar are stacked one under the other whenever one shows or goes, so a
+// save note that comes up while the board is being put back does not cover the board note or its Cancel.
+test('a save note shown while the board is being put back leaves the board note and its Cancel in view', {
+    tag: ['@KD87', '@C12'],
+}, async ({ page }) => {
+    // A project file that names its board and songs (format 0.2.1), opened without them.
+    await openApp(page);
+    await loadAndWait(page, fixture021('micro'), { name: 'micro.json' });
+    await settle(page);
+    const said = acceptAllDialogs(page);
+    // The board is offered, and held while it is read, so its note stays up.
+    const hold = await holdFileRead(page, 'a4p-4x4.pdf', 0);
+    expect(await dropFiles(page, '#result-view', [{ path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' }])).toBe(true);
+    await hold.reached();
+    const board = page.locator('#board-progress');
+    await expect(board).toBeVisible({ timeout: 5_000 });
+    // The project is saved meanwhile: its file does not hold the board or the songs, and a note says so.
+    await captureDownload(page, () => saveButton(page).click());
+    const note = page.locator('#save-note');
+    await expect(note).toContainText('This file holds the project, not its board or songs');
+    // Neither note covers the other: the board note's Cancel and the save note's OK can both be pressed.
+    const [a, b] = [(await board.boundingBox())!, (await note.boundingBox())!];
+    const apart = a.y >= b.y + b.height || b.y >= a.y + a.height || a.x >= b.x + b.width || b.x >= a.x + a.width;
+    expect(apart, `board note ${JSON.stringify(a)}, save note ${JSON.stringify(b)}`).toBe(true);
+    expect(await onTop(board.getByRole('button', { name: 'Cancel' })), 'the board note\'s Cancel is on top').toBe(true);
+    expect(await onTop(note.getByRole('button', { name: 'OK' })), 'the save note\'s OK is on top').toBe(true);
+    // The save note's OK takes it away, and the board note moves up into its place.
+    await note.getByRole('button', { name: 'OK' }).click();
+    await expect(note).toBeHidden();
+    await expect.poll(async () => (await board.boundingBox())!.y, 'the board note, moved up').toBe(b.y);
+    await board.getByRole('button', { name: 'Cancel' }).click();
+    await expect(board).toHaveCount(0);
+    await hold.release();
+    expect(said).toEqual([]);
+});
+
+// Fixed (pending release): the other way round. A board note that comes up while the save note is showing goes under
+// it, rather than just under the app bar, where it covered the save note and its OK.
+test('a board note shown while a save note is up goes under it, and both its Cancel and the save note\'s OK stay in view', {
+    tag: ['@KD87', '@C12'],
+}, async ({ page }) => {
+    await openApp(page);
+    await loadAndWait(page, fixture021('micro'), { name: 'micro.json' });
+    await settle(page);
+    const said = acceptAllDialogs(page);
+    // The project is saved first: its file does not hold the board or the songs, and a note says so.
+    await captureDownload(page, () => saveButton(page).click());
+    const note = page.locator('#save-note');
+    await expect(note).toContainText('This file holds the project, not its board or songs');
+    const before = (await note.boundingBox())!;
+    // Then the board is offered, and held while it is read, so its note stays up.
+    const hold = await holdFileRead(page, 'a4p-4x4.pdf', 0);
+    expect(await dropFiles(page, '#result-view', [{ path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' }])).toBe(true);
+    await hold.reached();
+    const board = page.locator('#board-progress');
+    await expect(board).toBeVisible({ timeout: 5_000 });
+    // The save note stays where it was, and the board note goes under it.
+    const [a, b] = [(await board.boundingBox())!, (await note.boundingBox())!];
+    expect(b, 'the save note, where it was').toEqual(before);
+    expect(a.y, `board note ${JSON.stringify(a)}, save note ${JSON.stringify(b)}`).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(await onTop(note.getByRole('button', { name: 'OK' })), 'the save note\'s OK is on top').toBe(true);
+    expect(await onTop(board.getByRole('button', { name: 'Cancel' })), 'the board note\'s Cancel is on top').toBe(true);
+    await board.getByRole('button', { name: 'Cancel' }).click();
+    await expect(board).toHaveCount(0);
+    await hold.release();
+    await expect(note, 'the save note is still up, where it was').toBeVisible();
+    expect((await note.boundingBox())!).toEqual(before);
     expect(said).toEqual([]);
 });
 
@@ -644,6 +766,88 @@ test('Undo during a recording is unavailable, or stops the song', {
     // The 30 s song is still far from its end, so a song that plays here has not been stopped.
     const after = { recording: (await hook(page, 'getUi')).isRecordingSync, playing: !(await syncAudio(page)).paused };
     expect(after, 'the recording runs on after Ctrl+Z').toEqual({ recording: true, playing: true });
+});
+
+/** The colour of a page's own picture at a point, as the Define view draws it behind the tiles. */
+const pagePixel = (page: Page, index: number, x: number, y: number) => page.evaluate(([i, px, py]) => {
+    const image = (window as any).__seesong.pages[i]?.image as HTMLImageElement | undefined;
+    if (!image) return null;
+    const c = document.createElement('canvas');
+    c.width = image.naturalWidth;
+    c.height = image.naturalHeight;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    return Array.from(ctx.getImageData(px, py, 1, 1).data);
+}, [index, x, y] as const);
+
+// Fixed (pending release): Undo and Redo leave the board pointing at what is there. The page shown is one that is there,
+// and its label says so; a tile stays selected only while it is there; a page Redo brings back is blank and white.
+test('Undo of an added tile or page leaves the board usable: nothing selected that is gone, the page shown one that is there', {
+    tag: ['@KD81', '@C13'],
+}, async ({ page }) => {
+    await startBoard(page);
+    const add = page.locator('#btn-add-tile');
+    await add.click();
+    await add.click();
+    expect((await hook(page, 'getUi')).selected, 'the tile just added is selected').toEqual([1]);
+    await undoButton(page).click();
+    await expect(redoButton(page)).toBeEnabled();
+    expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(1);
+    expect((await hook(page, 'getUi')).selected, 'the tile Undo took away is not selected').toEqual([]);
+    // The board still works: a press selects the tile that is there, and a picture chosen goes onto it.
+    await clickTile(page, 0);
+    expect((await hook(page, 'getUi')).selected).toEqual([0]);
+    await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-1.png'));
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles[0].custom).toBe(true);
+
+    // A page added and taken back: the view goes back to a page that is there, and says so.
+    await page.locator('#btn-add-page').click();
+    await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
+    await undoButton(page).click();
+    await expect(page.locator('#page-indicator')).toHaveText('Page 1 / 1');
+    expect((await hook(page, 'getView')).page).toBe(0);
+    // Redo brings the page back blank, white like the first, not as a grey stand-in.
+    await redoButton(page).click();
+    await expect.poll(async () => (await hook(page, 'getPages')).length).toBe(2);
+    expect(await pagePixel(page, 1, 5, 5), 'the page Redo brings back').toEqual(await pagePixel(page, 0, 5, 5));
+    const shown = (await hook(page, 'getView')).page;
+    await expect(page.locator('#page-indicator')).toHaveText(`Page ${shown + 1} / 2`);
+    // And once more back to one page, which a press on its tile still reaches.
+    await undoButton(page).click();
+    await expect(page.locator('#page-indicator')).toHaveText('Page 1 / 1');
+    await clickTile(page, 0);
+    expect((await hook(page, 'getUi')).selected).toEqual([0]);
+});
+
+// Fixed (pending release) with the test above: a tile stays selected by who it is, not by its place in the page's list,
+// so a tile that Undo puts back in front of it does not take its place.
+test('after Undo puts a tile back in front of the selected one, Delete still takes away the tile selected', {
+    tag: ['@KD81', '@C13'],
+}, async ({ page }) => {
+    await startBoard(page);
+    const add = page.locator('#btn-add-tile');
+    // The first tile goes to one side with a picture on it; the second stays in the middle, plain.
+    await add.click();
+    const c = await tileCentre(page, 0);
+    await dragCanvas(page, c, { x: c.x - 250, y: c.y });
+    await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-1.png'));
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles[0].custom).toBe(true);
+    await add.click();
+    const tiles = async () => (await hook(page, 'getPages'))[0].tiles.map((t: { custom: boolean }) => t.custom);
+    expect(await tiles()).toEqual([true, false]);
+    // Delete the pictured tile, then choose the plain one, now first in the list.
+    await clickTile(page, 0);
+    await deleteButton(page).click();
+    expect(await tiles()).toEqual([false]);
+    await clickTile(page, 0);
+    expect((await hook(page, 'getUi')).selected).toEqual([0]);
+    // Undo puts the pictured tile back in front of it: the plain one is still the one selected, now second.
+    await undoButton(page).click();
+    await expect.poll(tiles).toEqual([true, false]);
+    expect((await hook(page, 'getUi')).selected, 'the plain tile chosen, now second').toEqual([1]);
+    await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+    await deleteButton(page).click();
+    expect(await tiles(), 'Delete took away the tile chosen, not the one Undo put back').toEqual([true]);
 });
 
 // ---- Row 14: the stepper -----------------------------------------------------

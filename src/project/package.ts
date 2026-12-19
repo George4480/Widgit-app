@@ -18,7 +18,7 @@
 
 import { sha256Hex, type HashOptions } from '../assets/sha256';
 import { ACCEPTED_APP_NAMES, APP_NAME, type AssetId, type AssetKind } from './model';
-import { looksLikeZip, readZip, writeZip, type ZipInput } from './zip';
+import { looksLikeZip, readZip, writeZip, zipSize, type ZipInput } from './zip';
 
 /** The package format this build reads and writes. A larger one is refused: it needs a newer See Song. */
 export const PACKAGE_FORMAT = 1;
@@ -127,8 +127,14 @@ export interface ReadOptions {
     hashing?: HashOptions;
     /** Told after each entry's SHA-256 has been checked. */
     onProgress?: (done: number, total: number) => void;
-    /** Stops the checks between entries. */
+    /** Stops the checks: between entries, and between the pieces of a long hash when there is a `pause`. */
     signal?: AbortSignal;
+    /**
+     * Awaited after each entry is checked, and between the pieces of a long plain hash, so the page can draw the
+     * progress and answer a Cancel while a package is checked. The app passes a yield to the page; with none, the
+     * checks run without a break.
+     */
+    pause?: () => Promise<void>;
 }
 
 // --- Telling what a file is ---
@@ -177,6 +183,52 @@ export function extraPathProblem(path: string, kind: ExtraKind, limits: PackageL
     return k.kinds.includes(kind) ? null : `it is not a ${kind} path`;
 }
 
+// --- Sizes ---
+
+/**
+ * A size in megabytes (MiB), to one decimal place. A size is rounded up and a limit down, so a size over a limit never
+ * reads as no more than it ("It is 1.1 MB; a package may be at most 1 MB", never "1 MB ... at most 1 MB").
+ */
+function megabytes(n: number, round: 'up' | 'down'): string {
+    const tenths = (n * 10) / 1_048_576;   // exact: a power of two divides
+    return `${(round === 'up' ? Math.ceil(tenths) : Math.floor(tenths)) / 10} MB`;
+}
+
+/** Why a package of this many bytes is refused before anything in it is read, or null when its size is allowed. */
+export function fileSizeProblem(bytes: number, limits: Partial<PackageLimits> = {}): string | null {
+    const most = limits.fileBytes ?? PACKAGE_LIMITS.fileBytes;
+    return bytes > most ? `It is ${megabytes(bytes, 'up')}; a package may be at most ${megabytes(most, 'down')}.` : null;
+}
+
+/**
+ * Thrown by `writePackage` for a package that would break a limit every reader holds a package to (section 7.6): See
+ * Song could not open it again, so it is not written.
+ */
+export class PackageTooLarge extends Error {
+    /** The limit it would break. */
+    readonly limit: 'fileBytes' | 'entries' | 'manifestBytes';
+    /** What the package would be: bytes, or for `entries` files. */
+    readonly size: number;
+    /** The most a package may be. */
+    readonly most: number;
+    /** What the package would be, as words that follow "The project with its board and songs". */
+    readonly phrase: string;
+
+    constructor(limit: PackageTooLarge['limit'], size: number, most: number) {
+        const phrase = limit === 'entries'
+            ? `would make a package of ${size} files, more than the ${most} a package may hold`
+            : limit === 'manifestBytes'
+                ? `would make a package whose manifest is ${megabytes(size, 'up')}, more than the ${megabytes(most, 'down')} a manifest may be`
+                : `would make a file of ${megabytes(size, 'up')}, more than the ${megabytes(most, 'down')} a package may be`;
+        super(`The project with its board and songs ${phrase}, so See Song could not open it again.`);
+        this.name = 'PackageTooLarge';
+        this.limit = limit;
+        this.size = size;
+        this.most = most;
+        this.phrase = phrase;
+    }
+}
+
 // --- Writing ---
 
 const encoder = new TextEncoder();
@@ -196,11 +248,16 @@ function compareText(a: string, b: string): number {
 }
 
 /**
- * A package of these contents. Each asset is hashed again first, so a package can never carry bytes that do not
- * match their name; an asset given twice is written once. Entries are sorted by path and dated alike, so the same
- * contents written at the same `created` give the same bytes.
+ * A package of these contents. Each asset is hashed again, so a package can never carry bytes that do not match their
+ * name; an asset given twice is written once. Entries are sorted by path and dated alike, so the same contents written
+ * at the same `created` give the same bytes. A package that would break one of `limits` (by default the format's,
+ * section 7.6) is not written: `PackageTooLarge` says which, and its size is known before any asset is hashed.
  */
-export async function writePackage(contents: PackageContents, opts: { created: string; hashing?: HashOptions }): Promise<Uint8Array> {
+export async function writePackage(
+    contents: PackageContents,
+    opts: { created: string; hashing?: HashOptions; limits?: Partial<PackageLimits> },
+): Promise<Uint8Array> {
+    const limits: PackageLimits = { ...PACKAGE_LIMITS, ...opts.limits };
     const projectFormat = projectVersionOf(contents.project);
     if (projectFormat === null) throw new Error('project.json is not a project file: it has no version.');
 
@@ -208,21 +265,21 @@ export async function writePackage(contents: PackageContents, opts: { created: s
     const entries: ManifestEntry[] = [
         { path: 'project.json', kind: 'project', size: contents.project.length, sha256: await sha256Hex(contents.project, opts.hashing) },
     ];
-    const held = new Set<string>();
+    // An asset is listed under the SHA-256 its id gives, and its bytes are checked against it once the package is
+    // known to be within the limits.
+    const held = new Map<string, PackageAsset>();
     for (const a of contents.assets) {
         const hex = a.id.startsWith('sha256:') ? a.id.slice(7) : '';
         if (!HEX64.test(hex)) throw new Error(`${a.id} is not an asset id.`);
         if (held.has(hex)) continue;
-        const actual = await sha256Hex(a.data, opts.hashing);
-        if (actual !== hex) throw new Error(`The bytes held for ${a.name ?? a.id} do not match their name, so they were not packaged.`);
-        held.add(hex);
+        held.set(hex, a);
         const path = `assets/${hex}`;
         files.push({ path, data: a.data });
         entries.push({ path, kind: a.kind, size: a.data.length, sha256: hex, ...(a.name !== undefined ? { name: a.name } : {}) });
     }
     const paths = new Set(files.map((f) => f.path.toLowerCase()));
     for (const x of contents.extras) {
-        const bad = extraPathProblem(x.path, x.kind);
+        const bad = extraPathProblem(x.path, x.kind, limits);
         if (bad) throw new Error(`${x.path} cannot go in a package: ${bad}.`);
         if (paths.has(x.path.toLowerCase())) throw new Error(`Two entries are called ${x.path}.`);
         paths.add(x.path.toLowerCase());
@@ -237,7 +294,20 @@ export async function writePackage(contents: PackageContents, opts: { created: s
         projectFormat,
         entries,
     };
-    files.push({ path: 'manifest.json', data: encoder.encode(JSON.stringify(manifest, null, 2) + '\n') });
+    const manifestData = encoder.encode(JSON.stringify(manifest, null, 2) + '\n');
+    files.push({ path: 'manifest.json', data: manifestData });
+
+    // A package its readers would refuse is not written (a path too long was refused above).
+    if (files.length > limits.entries) throw new PackageTooLarge('entries', files.length, limits.entries);
+    if (manifestData.length > limits.manifestBytes) throw new PackageTooLarge('manifestBytes', manifestData.length, limits.manifestBytes);
+    const size = zipSize(files);
+    if (size > limits.fileBytes) throw new PackageTooLarge('fileBytes', size, limits.fileBytes);
+
+    for (const [hex, a] of held) {
+        if ((await sha256Hex(a.data, opts.hashing)) !== hex) {
+            throw new Error(`The bytes held for ${a.name ?? a.id} do not match their name, so they were not packaged.`);
+        }
+    }
     return writeZip(files);
 }
 
@@ -268,10 +338,6 @@ function nameInManifest(bytes: Uint8Array, path: string, limits: PackageLimits):
     } catch {
         return undefined;
     }
-}
-
-function megabytes(n: number): string {
-    return `${Math.round((n / 1_048_576) * 10) / 10} MB`;
 }
 
 /** The manifest, or what is wrong with it. Its entries' paths are checked against the ZIP later. */
@@ -335,9 +401,8 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
     const limits: PackageLimits = { ...PACKAGE_LIMITS, ...opts.limits };
 
     // 1. The file's size, before anything in it is read.
-    if (bytes.length > limits.fileBytes) {
-        return refuse('package.too-large', `It is ${megabytes(bytes.length)}; a package may be at most ${megabytes(limits.fileBytes)}.`);
-    }
+    const tooLarge = fileSizeProblem(bytes.length, limits);
+    if (tooLarge !== null) return refuse('package.too-large', tooLarge);
 
     // 2. The ZIP's own structure: stored entries, one name each, every record in place, every CRC-32 right.
     const zip = readZip(bytes, { entries: limits.entries });
@@ -359,7 +424,7 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
     const manifestBytes = files.get('manifest.json');
     if (!manifestBytes) return refuse('package.bad-manifest', 'It has no manifest.json, so it is not a See Song package.', 'manifest.json');
     if (manifestBytes.length > limits.manifestBytes) {
-        return refuse('package.bad-manifest', `Its manifest is ${megabytes(manifestBytes.length)}; it may be at most ${megabytes(limits.manifestBytes)}.`, 'manifest.json');
+        return refuse('package.bad-manifest', `Its manifest is ${megabytes(manifestBytes.length, 'up')}; it may be at most ${megabytes(limits.manifestBytes, 'down')}.`, 'manifest.json');
     }
     let rawManifest: unknown;
     try {
@@ -390,18 +455,36 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
     }
     if (!listed.has('project.json')) return refuse('package.missing', 'It has no project.json, so there is no project in it.', 'project.json');
 
-    // 4. Every entry is intact: its size, then its SHA-256.
+    // 4. Every entry is intact: its size, then its SHA-256. With a pause, the page answers after each entry and within
+    //    a long hash, and a Cancel stops the checks there.
+    const cancelled = () => refuse('package.cancelled', 'It was stopped while it was being checked.');
+    const pause = opts.pause;
+    const hashing: HashOptions = pause === undefined ? { ...opts.hashing } : {
+        ...opts.hashing,
+        pause: async () => {
+            await pause();
+            if (opts.signal?.aborted) throw new Error('The checks were stopped.');
+        },
+    };
     const total = manifest.entries.length;
     let done = 0;
     for (const e of manifest.entries) {
-        if (opts.signal?.aborted) return refuse('package.cancelled', 'It was stopped while it was being checked.');
+        if (opts.signal?.aborted) return cancelled();
         const data = files.get(e.path)!;
-        if (data.length !== e.size || (await sha256Hex(data, opts.hashing)) !== e.sha256) {
+        let intact: boolean;
+        try {
+            intact = data.length === e.size && (await sha256Hex(data, hashing)) === e.sha256;
+        } catch (err) {
+            if (opts.signal?.aborted) return cancelled();
+            throw err;
+        }
+        if (!intact) {
             return refuse('package.changed', `${shown(e.path, e.name)} has been changed or damaged: its contents do not match the manifest.`, e.path);
         }
         opts.onProgress?.(++done, total);
+        await pause?.();
     }
-    if (opts.signal?.aborted) return refuse('package.cancelled', 'It was stopped while it was being checked.');
+    if (opts.signal?.aborted) return cancelled();
 
     // The project inside says it is the format the manifest says.
     const project = files.get('project.json')!;

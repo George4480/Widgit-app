@@ -123,6 +123,79 @@ describe('compileBoard', () => {
     });
 });
 
+describe('compileBoard made again: the marks on the video go with their cards (KD83)', () => {
+    // Beet, Cherry, Pineapple, Avocado in a row, Shh below: steps 0 to 4 in reading order.
+    const p = page(T(0, 0, 'beet'), T(200, 0, 'cherry'), T(400, 0, 'pineapple'), T(600, 0, 'avocado'), T(0, 200, 'shh'));
+    const at = (tile: number) => ({ page: 0, tile });
+    const inReading = [at(0), at(1), at(2), at(3), at(4)];
+    const none = { entries: [-1, -1, -1], starts: [0, 0, 0], ends: [-1, -1, -1], loopStart: -1, loopEnd: -1 };
+    const marks = (over: Partial<NonNullable<Parameters<typeof compileBoard>[0]['marks']>> = {}) => ({
+        round: { start: -1, end: -1 }, canon: none, order: inReading, list: inReading, ...over,
+    });
+    const style = (made: ReturnType<typeof board>) => made.project.styleConfig;
+
+    it('without marks, as made from the board: no round loop, and nothing cleared', () => {
+        const made = board([p]);
+        expect(made.project.round).toEqual({ start: -1, end: -1 });
+        expect(made.cleared).toEqual([]);
+    });
+
+    it('made again from the same board, the round loop and the canon\'s marks stay on their cards', () => {
+        const canon = { entries: [2, 3, -1], starts: [1, 0, 0], ends: [3, -1, -1], loopStart: 2, loopEnd: 4 };
+        const made = board([p], { marks: marks({ round: { start: 1, end: 3 }, canon }) });
+        expect(made.project.round).toEqual({ start: 1, end: 3 });
+        expect(style(made)).toMatchObject({ canonEntries: [2, 3, -1], canonStarts: [1, 0, 0], canonEnds: [3, -1, -1], canonLoopStart: 2, canonLoopEnd: 4 });
+        expect(made.cleared).toEqual([]);
+    });
+
+    it('made again from a video in another order, each mark follows its card to the card\'s place on the board', () => {
+        // The video played Avocado, Beet, Cherry, Pineapple, Shh: the loop from Beet (1) to Pineapple (3), voice 2 in on Cherry (2).
+        const order = [at(3), at(0), at(1), at(2), at(4)];
+        const made = board([p], { marks: marks({ round: { start: 1, end: 3 }, order, list: order, canon: { ...none, entries: [2, -1, -1] } }) });
+        expect(made.project.round).toEqual({ start: 0, end: 2 });
+        expect(style(made).canonEntries).toEqual([1, -1, -1]);
+        expect(made.cleared).toEqual([]);
+    });
+
+    it('a mark that the board\'s order puts out of order is cleared, never moved onto another card, and said', () => {
+        // The video played Beet, Pineapple, Cherry, ...: the loop from Pineapple (1) to Cherry (2) runs backwards on the board.
+        const order = [at(0), at(2), at(1), at(3), at(4)];
+        const made = board([p], { marks: marks({ round: { start: 1, end: 2 }, order }) });
+        expect(made.project.round).toEqual({ start: -1, end: -1 });
+        expect(made.cleared).toEqual([{ mark: 'round', why: 'order' }]);
+    });
+
+    it('a mark on a tile that is no card of the board, or on no tile, is cleared and said', () => {
+        const withOwn = page(T(0, 0, 'beet'), T(200, 0), T(400, 0, 'cherry'));
+        // The video's steps: Beet, the picture of its own, Cherry. Only the cards are steps now, so its loop end has gone.
+        const order = [at(0), at(1), at(2)];
+        const made = board([withOwn], { marks: marks({ round: { start: 0, end: 1 }, order, list: order, canon: { ...none, entries: [2, -1, -1] } }) });
+        expect(made.project.round).toEqual({ start: -1, end: -1 });
+        expect(style(made).canonEntries, 'voice 2 still comes in on Cherry, now the second step').toEqual([1, -1, -1]);
+        expect(made.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
+        const lost = board([p], { marks: marks({ round: { start: 0, end: 2 }, order: [at(0), at(1), null, at(3), at(4)] }) });
+        expect(lost.project.round).toEqual({ start: -1, end: -1 });
+        expect(lost.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
+        // A mark on no tile is never put on a card, not even the first one, when that card is not in the video.
+        const first = board([p], { marks: marks({ round: { start: 0, end: 2 }, order: [null, at(1), at(2), at(3), at(4)] }) });
+        expect(first.project.round).toEqual({ start: -1, end: -1 });
+        expect(first.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
+    });
+
+    it('a canon entry whose card has gone is cleared and said, as an edit clears it', () => {
+        const list = [at(0), at(1), at(2), null, at(4)];
+        const made = board([p], { marks: marks({ list, canon: { ...none, entries: [1, 3, -1] } }) });
+        expect(style(made).canonEntries).toEqual([1, -1, -1]);
+        expect(made.cleared).toEqual([{ mark: 'entry', voice: 3, why: 'removed' }]);
+    });
+
+    it('the marks are kept with what else the video carries, and the project opens cleanly', async () => {
+        const made = board([p], { marks: marks({ round: { start: 1, end: 3 } }) });
+        const migrated = migrate(made.project);
+        expect(migrated.ok && migrated.issues).toEqual([]);
+    });
+});
+
 describe('compileBoard with the syllable cards', () => {
     it('ta-a lasts two beats and ta-a-a-a four, the others one, each ending where the next begins', () => {
         const made = board([page(T(0, 0, 'ta'), T(200, 0, 'ta-a'), T(400, 0, 'ta-a-a-a'), T(600, 0, 'ta-ka-di'))]);
