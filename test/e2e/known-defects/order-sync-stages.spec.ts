@@ -5,8 +5,10 @@
 // normal test.
 
 import type { Locator, Page } from '@playwright/test';
+import type { PictureDraw } from '../../../src/testing/hooks';
 import { test, expect } from '../support/test';
-import { hook } from '../support/app';
+import { captureDownload, hook } from '../support/app';
+import { analyseVideo, FPS, frameCount, setExportSize, songSec } from '../support/exports';
 import { buildProject, loadSpec } from '../support/project';
 import {
     backToDefine, colourDistance, confirmModal, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject,
@@ -15,9 +17,10 @@ import {
     startRecording, stripButton, stripItems, stripThumbs, syncReady, syncState, tapAt, tapTile, tapTiles, thumbCentre,
     timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
-import { toResult } from '../characterisation/c10-11-helpers';
+import { segButton, toResult } from '../characterisation/c10-11-helpers';
 import { clickTile, defineReady, deleteButton } from '../characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from '../migration/helpers';
+import { revealSettings } from '../support/settings';
 
 // ---- Row 6: Order view ---------------------------------------------------
 
@@ -124,12 +127,19 @@ test.fail('the Sync nav-strip loop marks follow a start-only mark and Clear', {
 
 // ---- Row 7: a canon's marks after the order is edited (KD71) ---------------
 
-const KD71 = 'A canon\'s entries (canonEntries), phrases (canonStarts, canonEnds) and ending loop (canonLoopStart, '
-    + 'canonLoopEnd) are places in the song\'s list of tiles, and no edit of the order moves them: pruneGlobalSequence '
-    + '(index.tsx 4015), moveSequenceStep (4232), insertSequenceSteps (4325) and the Order strip\'s × (4516) move the '
-    + 'round loop and nothing else. A step removed, added or moved before a mark puts the mark on another tile, and a '
-    + 'mark whose own step is removed lands on the step that takes its place, with nothing said. Found checking the '
-    + 'owner\'s review of rounds after editing against the code, 19 December.';
+// KD71, found checking the owner's review of rounds after editing, 19 December, and fixed (pending release): a canon's
+// entries, phrases and ending loop are places in the song's list of tiles, and no edit of the order moved them, so a step
+// removed, added or moved before a mark put the mark on another tile, and a mark whose own step was removed landed on the
+// step that took its place, with nothing said. Each edit now takes every mark with its tile (src/project/marks.ts),
+// clears one whose tile has gone or that the edit leaves out of order, and says so in the note under the app bar.
+
+/** The note under the app bar of what an edit cleared: its words, '' when it has none, and whether it is in sight. */
+async function marksNote(page: Page) {
+    return {
+        text: (await page.locator('#marks-note-text').textContent()) ?? '',
+        shown: await page.locator('#btn-marks-note-close').isVisible(),
+    };
+}
 
 /**
  * The step each of the canon's marks is on, by the step's id, for the voices in use: 'first' for a phrase that starts on
@@ -163,9 +173,8 @@ async function orderToResult(page: Page): Promise<void> {
 // 16 at the end. Step n is o<n> until the order is edited.
 const CANON_MARKS = { entries: ['o5', 'o9'], phrases: [['first', 'end'], ['o3', 'o12']], loop: ['o13', 'o16'] };
 
-test.fail('a canon\'s entries, phrases and ending loop stay on their steps when steps before them are removed, added or moved', {
-    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
-    annotation: { type: 'known-defect', description: KD71 },
+test('a canon\'s entries, phrases and ending loop stay on their steps when steps before them are removed, added or moved', {
+    tag: ['@KD71', '@C06', '@C10'],
 }, async ({ page }) => {
     await buildProject(page, 'canon');
     expect(await canonMarkSteps(page)).toEqual(CANON_MARKS);
@@ -181,49 +190,126 @@ test.fail('a canon\'s entries, phrases and ending loop stay on their steps when 
     await stripButton(items.nth(13), '‹').click();
     expect((await hook(page, 'getIds')).steps.slice(0, 5)).toEqual(['o17', 'o1', 'o3', 'o5', 'o4']);
     expect(await canonMarkSteps(page), 'in the Order view').toEqual(CANON_MARKS);
+    expect(await marksNote(page), 'nothing was cleared, so nothing is said').toEqual({ text: '', shown: false });
     await orderToResult(page);
     expect(await canonMarkSteps(page), 'back in the Result view').toEqual(CANON_MARKS);
 });
 
-test.fail('removing the step a voice comes in on clears that voice\'s entry, and the canon settings say so', {
-    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
-    annotation: { type: 'known-defect', description: KD71 },
+test('removing the step a voice comes in on clears that voice\'s entry, and the note and the canon settings say so', {
+    tag: ['@KD71', '@C06', '@C10'],
 }, async ({ page }) => {
     await buildProject(page, 'canon');
     await backToOrder(page);
     // Step 9: voice 3's entry.
     await stripButton(stripItems(page).nth(8), '×').click();
+    await expect.poll(() => marksNote(page)).toEqual({
+        text: 'Voice 3\'s entry was cleared: its tile was removed. Voice 3 is left out of the canon until you pick its entry again. Undo puts back what was cleared.',
+        shown: true,
+    });
     await orderToResult(page);
     expect((await canonMarkSteps(page)).entries).toEqual(['o5', null]);
-    await expect(page.locator('#canon-status')).toContainText('Voice 3 has no entry');
+    await expect(page.locator('#canon-status')).toContainText('Voice 3 has no entry: choose Voice 3, then tap its tile in “Comes in at”. Until then it is left out of the preview and the video');
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3 · no entry']);
+    // The note stays until it is closed.
+    await page.locator('#btn-marks-note-close').click();
+    expect(await marksNote(page)).toEqual({ text: '', shown: false });
 });
 
-test.fail('a phrase or an ending loop whose step is removed is cleared, and a move that puts a voice out of singing order clears its entry', {
-    tag: ['@known-defect', '@KD71', '@C06', '@C10'],
-    annotation: { type: 'known-defect', description: KD71 },
+test('a phrase or an ending loop whose step is removed is cleared, and a move that puts a voice out of singing order clears its entry', {
+    tag: ['@KD71', '@C06', '@C10'],
 }, async ({ page }) => {
     await buildProject(page, 'canon');
     await backToOrder(page);
     const items = stripItems(page);
     // Step 12, where voice 3's phrase ends, and step 16, where the ending loop ends.
     await stripButton(items.nth(15), '×').click();
+    await expect.poll(async () => (await marksNote(page)).text).toBe('The canon\'s ending loop was cleared: its first or last tile was removed. Undo puts back what was cleared.');
     await stripButton(items.nth(11), '×').click();
-    // Step 5, voice 2's entry, moved one place at a time to just after step 9, voice 3's entry.
+    await expect.poll(async () => (await marksNote(page)).text).toBe('Voice 3\'s phrase was cleared, so it sings the whole line: its first or last tile was removed. Undo puts back what was cleared.');
+    // Step 5, voice 2's entry, moved one place at a time to just after step 9, voice 3's entry: the last move is the one
+    // that takes it past.
     for (const at of [4, 5, 6, 7]) await stripButton(items.nth(at), '›').click();
     expect((await hook(page, 'getIds')).steps.slice(3, 9)).toEqual(['o4', 'o6', 'o7', 'o8', 'o9', 'o5']);
+    await expect.poll(async () => (await marksNote(page)).text).toBe('Voice 2\'s entry was cleared: its tile is now out of singing order. Voice 2 is left out of the canon until you pick its entry again. Undo puts back what was cleared.');
     await orderToResult(page);
     // Voice 3 sings the whole line again, there is no ending loop, and voice 2 waits for an entry, which voice 3 keeps.
     expect(await canonMarkSteps(page)).toEqual({ entries: [null, 'o9'], phrases: [['first', 'end'], ['first', 'end']], loop: [null, null] });
+    // So the preview button goes to voice 3 coming in, and keeps its icon.
+    const preview = page.locator('#btn-canon-preview-entry');
+    await expect(preview).toHaveText('Preview voice 3 coming in');
+    await expect(preview).toHaveAttribute('title', 'Jump the preview to just before voice 3 comes in');
+    await expect(preview).toBeEnabled();
+    await expect(preview.locator('svg')).toHaveCount(1);
+});
+
+test('with no following voice coming in, the preview button can\'t be pressed, and a video\'s export names the voices it leaves out and goes back to the first', {
+    tag: ['@KD71', '@C06', '@C10', '@C11'],
+}, async ({ page }) => {
+    await buildProject(page, 'canon');
+    await backToOrder(page);
+    // Moves, which leave no gap in the timings, so the export warns of the canon alone. Step 9, voice 3's entry, one
+    // place at a time to before step 5, voice 2's: out of singing order. Then step 5 to the front, where the leader starts.
+    const items = stripItems(page);
+    for (const at of [8, 7, 6, 5]) await stripButton(items.nth(at), '‹').click();
+    await expect.poll(async () => (await marksNote(page)).text).toBe('Voice 3\'s entry was cleared: its tile is now out of singing order. Voice 3 is left out of the canon until you pick its entry again. Undo puts back what was cleared.');
+    for (const at of [5, 4, 3, 2, 1]) await stripButton(items.nth(at), '‹').click();
+    await expect.poll(async () => (await marksNote(page)).text).toBe('Voice 2\'s entry was cleared: its tile is now the first, where the leader starts. Voice 2 is left out of the canon until you pick its entry again. Undo puts back what was cleared.');
+    expect((await hook(page, 'getIds')).steps.slice(0, 6)).toEqual(['o5', 'o1', 'o2', 'o3', 'o4', 'o9']);
+    await orderToResult(page);
+    expect((await canonMarkSteps(page)).entries).toEqual([null, null]);
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2 · no entry', 'Voice 3 · no entry']);
+    await expect(page.locator('#btn-canon-preview-entry')).toBeDisabled();
+    await expect(page.locator('#canon-loop-status')).toContainText('Then Voice 1 sings tiles');
+    expect((await bandsAt(page, 405 / FPS)).voices, 'no voice comes in, so no bands: the conveyor alone').toEqual([]);
+
+    await page.locator('#download-full-mix').click();
+    const warning = page.locator('body > .warning-modal-overlay');
+    await expect(warning.locator('.warning-modal-title')).toHaveText('⚠️ Export Warning: Canon voices have no entry');
+    await expect(warning.locator('.warning-modal-body > p')).toHaveText(['Voice 2 and Voice 3 of the canon have no entry, so the video leaves them out.']);
+    await expect(warning.locator('.warning-issue-item')).toHaveText([2, 3].map((n) =>
+        `🎯 Voice ${n} (No entry): choose Voice ${n} in the Canon settings, then tap its tile in “Comes in at”.`));
+    // Go Back & Fix: the Canon settings, with voice 2 chosen; its tile tapped, it comes in again.
+    await warning.locator('.warning-modal-buttons button', { hasText: 'Go Back & Fix' }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(page.locator('#drawer-canon')).toHaveJSProperty('open', true);
+    await expect(page.locator('#canon-voice-buttons button[aria-pressed="true"]')).toHaveText('Voice 2 · no entry');
+    await page.locator('#canon-pick-strip .trigger-tile').nth((await hook(page, 'getIds')).steps.indexOf('o6')).click();
+    expect((await canonMarkSteps(page)).entries).toEqual(['o6', null]);
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3 · no entry']);
+    await expect(page.locator('#btn-canon-preview-entry')).toBeEnabled();
+    await expect(page.locator('#btn-canon-preview-entry')).toHaveText('Preview voice 2 coming in');
+});
+
+test('with an order drawn, tiles deleted in the Define view take their steps\' marks with them, and Undo puts back what was cleared', {
+    tag: ['@KD71', '@C05', '@C10', '@C13'],
+}, async ({ page }) => {
+    await buildProject(page, 'canon');
+    expect((await hook(page, 'getOrder')).steps.length, 'an order is drawn').toBe(16);
+    // Tile 2, before every mark, and tile 9, where voice 3 comes in: each played once, at steps 2 and 9.
+    await page.locator('#progress-stepper .stepper-step[data-step-view="define-symbols-view"]').click();
+    await defineReady(page);
+    await clickTile(page, 1);
+    await clickTile(page, 8, ['Shift']);
+    await deleteButton(page).click();
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(14);
+    await expect.poll(() => marksNote(page)).toEqual({
+        text: 'Voice 3\'s entry was cleared: its tile was removed. Voice 3 is left out of the canon until you pick its entry again. Undo puts back what was cleared.',
+        shown: true,
+    });
+    expect(await canonMarkSteps(page)).toEqual({ ...CANON_MARKS, entries: ['o5', null] });
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(16);
+    expect(await canonMarkSteps(page), 'after Undo').toEqual(CANON_MARKS);
+    expect(await marksNote(page), 'Undo takes the note away').toEqual({ text: '', shown: false });
 });
 
 // ---- With no order drawn, a tile deleted in the Define view (KD74) ----------
 
-const KD74 = 'In a song with no order drawn, the round loop (appState.round) and the canon\'s marks are places in the song\'s '
-    + 'list of tiles, and that list is built again from the tiles left, by Finish (finishOrderingSymbols, index.tsx 5335) '
-    + 'and by a saved file (draftFromSnapshot, src/project/state.ts 110), with every mark left at its old place: a tile '
-    + 'deleted in the Define view (deleteSelectedSymbols, index.tsx 3553) moves each mark after it onto the next tile, a '
-    + 'mark on the tile itself onto the tile after it, and a mark on the last tile past the end, with nothing said. Found '
-    + 'while fixing KD71, 19 December.';
+// KD74, found while fixing KD71, 19 December, and fixed (pending release): in a song with no order drawn, the round loop
+// and the canon's marks are places in the song's list of tiles, which Finish and a saved file build again from the tiles
+// left, and every mark stayed at its old place: a tile deleted in the Define view moved each mark after it onto the next
+// tile, one on the tile itself onto the tile after it, and one on the last tile past the end, with nothing said. Finish
+// and a saved file now take each mark to its tile's place in the list built again, and clear one whose tile was deleted.
 
 interface MarkPlaces {
     round: { start: number; end: number };
@@ -271,9 +357,8 @@ function savedMarks(saved: any) {
     }, (i) => (steps[i] ? saved.pages[steps[i].page].symbols[steps[i].sym].id : undefined));
 }
 
-test.fail('with no order drawn, tiles deleted in the Define view take no mark off its tile, and the mark on a deleted tile is cleared', {
-    tag: ['@known-defect', '@KD74', '@C05', '@C10', '@C12'],
-    annotation: { type: 'known-defect', description: KD74 },
+test('with no order drawn, tiles deleted in the Define view take no mark off its tile, and the mark on a deleted tile is cleared', {
+    tag: ['@KD74', '@C05', '@C10', '@C12'],
 }, async ({ page }) => {
     // The canon fixture with no order drawn, and a round loop on tiles 10 to 12 as well.
     await buildProject(page, {
@@ -304,9 +389,190 @@ test.fail('with no order drawn, tiles deleted in the Define view take no mark of
     await confirmModal(page).button('Rebuild & discard timings').click();
     await syncReady(page);
     expect(await liveMarks(page), 'after Finish').toEqual(kept);
+    expect(await marksNote(page), 'Finish says what it cleared').toEqual({
+        text: 'Voice 3\'s entry was cleared: its tile was removed. Voice 3 is left out of the canon until you pick its entry again. Undo puts back what was cleared.',
+        shown: true,
+    });
 
     await loadAndWait(page, JSON.stringify(saved));
     expect(await liveMarks(page), 'reopened').toEqual(kept);
+    expect(await marksNote(page), 'a project opened starts with no note').toEqual({ text: '', shown: false });
+});
+
+// ---- The owner's round trip with four voices (KD71) ----------------------
+
+// The owner's review of 18 December: "Delete the entry cue, shorten the sequence, undo, reopen, then export. The app
+// should keep a valid loop or explicitly clear it, never silently start the second voice in the wrong place. Bundle this
+// with the four-voice lane and unison checks."
+
+/** A number from the app's own canon arithmetic (window.__canonProbe, index.tsx). */
+function probe(page: Page, name: string, ...args: number[]): Promise<number> {
+    return page.evaluate(([n, a]) => Number((window as any).__canonProbe[n as string](...(a as number[]))), [name, args] as const);
+}
+
+/**
+ * The canon's bands in the frame at t, top to bottom: the voice each is for (the frame's own notes name each voice
+ * given one), and the tile each highlights in a 1280 x 720 frame, the one drawn nearest the band's middle (null: none).
+ */
+async function bandsAt(page: Page, t: number): Promise<{ voices: number[]; tiles: (number | null)[] }> {
+    const [{ notes }] = await hook(page, 'frameFingerprints', [t]);
+    const voices = [...new Set([...notes.matchAll(/\b(?:voice|count|waiting) (\d)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+    const height = 720, width = 1280, band = height / Math.max(1, voices.length);
+    await hook(page, 'logTileDraws', true);
+    let draws: PictureDraw[] = [];
+    try { await hook(page, 'frameAtSize', t, height); } finally { draws = await hook(page, 'logTileDraws', false); }
+    const best: { tile: number; off: number }[] = [];
+    for (const d of draws.filter((x) => x.kind === 'tile' && x.frame[1] === height)) {
+        const b = Math.floor((d.at[1] + d.drawn[1] / 2) / band);
+        const off = Math.abs(d.at[0] + d.drawn[0] / 2 - width / 2);
+        if (!best[b] || off < best[b].off) best[b] = { tile: d.tile, off };
+    }
+    return { voices, tiles: voices.map((_, b) => best[b]?.tile ?? null) };
+}
+
+/** The bands the canon's arithmetic says the frame at t has: one for each of `voices`, on the tile it sings. */
+async function singingAt(page: Page, t: number, voices: number[]) {
+    return { voices, tiles: await Promise.all(voices.map((v) => probe(page, 'voiceTileAt', v, t))) };
+}
+
+/** Through the unison pass, every band is on the tile the leader sings. */
+async function expectUnison(page: Page, voices: number[]) {
+    const c = await hook(page, 'getCanon');
+    const timings = await hook(page, 'getTimings');
+    const loopSec = timings.slice(c.loopStart, c.loopEnd + 1).reduce((s: number, x: { start: number; end: number }) => s + (x.end - x.start), 0);
+    const start = await probe(page, 'unisonStart');
+    for (const share of [0.1, 0.5, 0.9]) {
+        const t = start + share * loopSec;
+        const tile = await probe(page, 'voiceTileAt', 0, t);
+        expect(await bandsAt(page, t), `${share * 100}% into the unison pass (${t.toFixed(2)} s)`).toEqual({ voices, tiles: voices.map(() => tile) });
+    }
+}
+
+test('the owner\'s round trip: an entry cue deleted, the order shortened, undo, reopen and export keep each mark on its tile or clear it and say so', {
+    tag: ['@KD71', '@C06', '@C10', '@C12', '@C13'],
+}, async ({ page }) => {
+    test.setTimeout(300_000);
+    await buildProject(page, 'canon');
+    await segButton(page, 'canonVoices', 4).click();
+    const FOUR = { entries: ['o5', 'o9', 'o10'], phrases: [['first', 'end'], ['o3', 'o12'], ['first', 'end']], loop: ['o13', 'o16'] };
+    expect(await canonMarkSteps(page), 'four voices, voice 4 coming in on step 10').toEqual(FOUR);
+    // 13.5 s: the leader on step 12 (tile n sings from n + 1 s), and every voice singing.
+    const T = 405 / FPS;
+    expect(await bandsAt(page, T), 'four bands').toEqual(await singingAt(page, T, [0, 1, 2, 3]));
+    await expectUnison(page, [0, 1, 2, 3]);
+    const entry2 = await probe(page, 'entryTime', 1);
+
+    // 1. The entry cue: step 9, where voice 3 comes in.
+    await backToOrder(page);
+    const items = stripItems(page);
+    await stripButton(items.nth(8), '×').click();
+    await expect.poll(async () => (await marksNote(page)).text).toBe('Voice 3\'s entry was cleared: its tile was removed. Voice 3 is left out of the canon until you pick its entry again. Undo puts back what was cleared.');
+    // 2. Shorter: step 2, before every mark, and the last step, 16, where the ending loop ends.
+    await stripButton(items.nth(1), '×').click();
+    await stripButton(items.nth(13), '×').click();
+    await expect.poll(async () => (await marksNote(page)).text).toBe('The canon\'s ending loop was cleared: its first or last tile was removed. Undo puts back what was cleared.');
+    expect(await canonMarkSteps(page)).toEqual({ ...FOUR, entries: ['o5', null, 'o10'], loop: [null, null] });
+    expect(await probe(page, 'entryTime', 1), 'voice 2 still comes in as the leader reaches step 5').toBe(entry2);
+    // 3. Undo: the last step and the ending loop come back. Step 2 stays out, and voice 3 has no entry.
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(async () => (await hook(page, 'getIds')).steps.length).toBe(14);
+    const kept = { ...FOUR, entries: ['o5', null, 'o10'] };
+    expect(await canonMarkSteps(page), 'after Undo').toEqual(kept);
+    expect(await marksNote(page), 'Undo takes the note away').toEqual({ text: '', shown: false });
+
+    // The video: voice 3 has no band, and the others close up and finish in unison.
+    await orderToResult(page);
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3 · no entry', 'Voice 4']);
+    expect(await bandsAt(page, T), 'three bands').toEqual(await singingAt(page, T, [0, 1, 3]));
+    await expectUnison(page, [0, 1, 3]);
+
+    // 4. Reopen. Save warns of the gaps the two removed steps left in the timings, as it always has, and not of voice 3:
+    // a project file is not a video. The file keeps voice 3's empty entry, and the project opens as it was saved.
+    const warning = page.locator('body > .warning-modal-overlay');
+    const saved = await captureDownload(page, async () => {
+        await page.locator('#btn-global-save').click();
+        await expect(warning.locator('.warning-modal-title')).toHaveText('⚠️ Export Warning: Sync Issues Detected');
+        await expect(warning.locator('.warning-issue-item')).toHaveCount(2);
+        await expect(warning.locator('.warning-modal-body')).not.toContainText('canon');
+        await warning.locator('.warning-modal-buttons button', { hasText: 'Export Anyway' }).click();
+    });
+    const text = saved.buffer.toString('utf8');
+    expect(JSON.parse(text).styleConfig.canonEntries[1], 'voice 3\'s entry in the file').toBe(-1);
+    await loadAndWait(page, text);
+    await revealSettings(page);
+    expect(await canonMarkSteps(page), 'reopened').toEqual(kept);
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3 · no entry', 'Voice 4']);
+    expect(await bandsAt(page, T), 'three bands, reopened').toEqual(await singingAt(page, T, [0, 1, 3]));
+
+    // 5. Export. The Full video's warning says, with the gaps, that voice 3 is left out, and Export Anyway makes it.
+    await setExportSize(page, 720);
+    const three = await hook(page, 'exportFrameAt', 'single', T, 720);
+    const length = await songSec(page);
+    await hook(page, 'forceExportPath', 'fast');
+    const video = await captureDownload(page, async () => {
+        await page.locator('#download-full-mix').click();
+        await expect(warning.locator('.warning-modal-title')).toHaveText('⚠️ Export Warning: Sync Issues Detected');
+        await expect(warning.locator('.warning-modal-body')).toContainText('Voice 3 of the canon has no entry, so the video leaves it out.');
+        await expect(warning.locator('.warning-issue-item.canon')).toHaveText(['🎯 Voice 3 (No entry): choose Voice 3 in the Canon settings, then tap its tile in “Comes in at”.']);
+        await warning.locator('.warning-modal-buttons button', { hasText: 'Export Anyway' }).click();
+    }, 180_000);
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+
+    // 6. In the Canon settings: voice 4's entry tapped on step 11, which leaves voice 2's alone, though voice 3 between
+    // them has none; then voice 3's on step 8, and all four sing again.
+    const pick = async (voice: number, step: string) => {
+        await page.locator('#canon-voice-buttons button', { hasText: `Voice ${voice}` }).click();
+        await page.locator('#canon-pick-strip .trigger-tile').nth((await hook(page, 'getIds')).steps.indexOf(step)).click();
+    };
+    await pick(4, 'o11');
+    expect((await canonMarkSteps(page)).entries).toEqual(['o5', null, 'o11']);
+    await pick(3, 'o8');
+    expect(await canonMarkSteps(page)).toEqual({ ...FOUR, entries: ['o5', 'o8', 'o11'] });
+    await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3', 'Voice 4']);
+    expect(await bandsAt(page, T), 'four bands again').toEqual(await singingAt(page, T, [0, 1, 2, 3]));
+    await expectUnison(page, [0, 1, 2, 3]);
+    const four = await hook(page, 'exportFrameAt', 'single', T, 720);
+
+    // The video made at step 5 is the canon without voice 3: its frame at 13.5 s is the one drawn with three bands, and
+    // clearly not the one drawn with four.
+    const a = await analyseVideo(page, video.buffer, [{ frame: 405, png: three }, { frame: 405, png: four }]);
+    expect(Math.abs(a.video.frames - frameCount(length)), `frames: ${a.video.frames}`).toBeLessThanOrEqual(1);
+    expect(a.psnr[0], 'the three-band frame').toBeGreaterThanOrEqual(30);
+    expect(a.psnr[0] - a.psnr[1], 'nearer three bands than four').toBeGreaterThan(3);
+});
+
+test('a voice with no entry changes nothing in the canon\'s timings: the ending and the video\'s length are as with that voice not in use', {
+    tag: ['@KD71', '@C06', '@C10'],
+}, async ({ page }) => {
+    // Voice 3 sings from step 4 to the end. With its entry cleared, the canon's arithmetic would put it 3 steps ahead of
+    // the leader, and repeating the ending loop to catch up would end it a step after everyone else, were it not left out.
+    const spec = loadSpec('canon');
+    await buildProject(page, { ...spec, canon: { ...spec.canon!, phrases: { starts: [1, 4], ends: [null, null] } } });
+    await backToOrder(page);
+    await stripButton(stripItems(page).nth(8), '×').click();   // step 9, where voice 3 comes in
+    await expect.poll(async () => (await marksNote(page)).text).toContain('Voice 3\'s entry was cleared: its tile was removed.');
+    await orderToResult(page);
+    expect(await canonMarkSteps(page)).toEqual({ entries: ['o5', null], phrases: [['first', 'end'], ['o4', 'end']], loop: ['o13', 'o16'] });
+    const timing = async () => ({
+        unisonStart: await probe(page, 'unisonStart'),
+        ends: [await probe(page, 'voiceEnd', 0), await probe(page, 'voiceEnd', 1)],
+        length: await probe(page, 'timelineDuration'),
+    });
+    const unison = page.locator('#style-canon-unison');
+    // Finishing in unison: the leader's line ends at 18 s and the 4 s ending loop is sung once (voice 2 is 4 steps
+    // behind), so the voices meet at 22 s and end at 26 s; the video runs 1.5 s past.
+    await expect(unison).toBeChecked();
+    const together = await timing();
+    expect(together).toEqual({ unisonStart: 22, ends: [26, 26], length: 27.5 });
+    // Each voice on its own: voice 2 catches up through its own line, ending at 22 s.
+    await unison.uncheck();
+    const apart = await timing();
+    expect(apart.length).toBe(23.5);
+    // Voice 3 not in use: the same timings, with and without the unison finish.
+    await segButton(page, 'canonVoices', 2).click();
+    expect(await timing(), 'two voices, each on its own').toEqual(apart);
+    await unison.check();
+    expect(await timing(), 'two voices, in unison').toEqual(together);
 });
 
 // ---- Row 8: Sync -----------------------------------------------------------

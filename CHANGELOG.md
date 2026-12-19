@@ -19,6 +19,58 @@ unchanged; Release 0's regression suite checks that.
 Tests: `characterisation/c08-sync.spec.ts` expects the two labels and the pictures' names, an empty line where it
 expected "INTRO (Wait...)" (three places), and the cue in the same place before and after the first tap.
 
+## Unreleased — A canon's marks stay on their tiles through every edit, and a mark whose tile goes is cleared and said (KD71, KD74)
+
+**From the owner's review of 18 December: retest a round after editing it.** Fixes KD71 and KD74.
+- **The canon's marks go with their tiles (KD71).** A canon's entries, its voices' phrases and its ending loop name
+  tiles by their place in the song. No edit of the order moved them, so a step removed, moved or added before a mark
+  left the mark on whichever tile came to that place, and a voice came in at the wrong tile with nothing said. Every
+  edit of the order (a step's ×, ‹ and ›, adding steps, Auto, Clear page) now takes each mark to its tile's new place,
+  as the round loop already went (KD15, KD16). Auto and Clear page take the page's steps out (Auto then adds them again
+  at the end), so a mark on one of them is cleared, as below.
+- **A mark whose tile is removed is cleared, and the app says so.** A voice's entry on that tile is cleared, and so is
+  a phrase or the ending loop that starts or ends on it: the voice then sings the whole line, or the canon has no
+  ending loop. A mark that a move leaves where it cannot be is cleared too: an entry on the first tile, where the
+  leader starts, or an entry out of singing order. A note under the app bar says what was cleared, for example
+  "Voice 3's entry was cleared: its tile was removed. Voice 3 is left out of the canon until you pick its entry again.
+  Undo puts back what was cleared." It stays until OK, Undo or Redo is pressed or another project begins, and a screen
+  reader reads it out. It names the canon's marks while the canon is on and the voice is in use, and the round loop
+  always.
+- **A voice with no entry is left out, and the canon settings say so.** It has no band in the preview or in any video,
+  and the bands of the voices that sing close up. Its button reads "Voice 3 · no entry", and the canon's status says how
+  to pick its entry again. The ending loop's line counts only the voices that sing. "Preview voice 2 coming in" names
+  the first voice that comes in, and can't be pressed when none does.
+- **A video export says so first.** With a voice left out, the Full, Backing, stage and progressive videos warn before
+  they start: "Export Warning: A canon voice has no entry" ("Canon voices have no entry" for more than one). "Go Back &
+  Fix" opens the Canon settings with the first of them chosen, ready for its tile to be tapped; "Export Anyway" makes
+  the video without them. When the timings have issues as well (a removed step leaves a gap in them), the one warning
+  lists both under "Sync Issues Detected", and Go Back & Fix goes to the Sync view first, as before. Save project and
+  Save all don't warn of a voice left out (they still warn of timing issues, as before): the file keeps the voice's
+  empty entry, and it opens as it was saved.
+- **Nothing is filled in for a cleared entry.** A tile the app chose would be one the teacher had not chosen, which is
+  what KD71 was.
+- **A tile deleted in the Define view, with no order drawn (KD74).** Finish builds the song's list of tiles again, and
+  saving writes it again, so a deleted tile moved the round loop and the canon's marks onto the tiles after it. Both
+  now take each mark to its tile in the list built again, found by the step or the tile each entry was made from
+  (`src/project/marks.ts`). Finish says what it cleared.
+
+Tests: the expected-fail tests for KD71 (three) and KD74 are normal tests now, in
+`known-defects/order-sync-stages.spec.ts`, and check the note, the voice buttons, the canon's status and the preview
+button (its words, with its picture kept) as well as the marks; the KD74 test also reopens the saved file and finds no
+note. Four tests there are new:
+- the owner's round trip, with four voices: voice 3's entry step removed, two more steps removed (one of them the
+  ending loop's last), Undo, save and reopen, a Full video exported with voice 3 left out, then new entries picked. At
+  each point the bands are counted by the distinct voices drawn, and the unison ending has every band on the leader's
+  tile; the video's frame at 13.5 s matches the preview with voice 3 left out, not the one with four voices;
+- moves that leave no voice coming in: the preview button can't be pressed, the plain conveyor is drawn, and the
+  export's warning names both voices and goes back to the first;
+- tiles deleted in the Define view with an order drawn;
+- a voice with no entry changes nothing in the canon's timings: with voice 3 singing from step 4 to the end, where the
+  arithmetic would end it a step after everyone else, the unison ending and the video's length are those of the canon
+  with voice 3 not in use, with and without the unison finish (the canon probe gains `timelineDuration`, for tests).
+
+`test/unit/marks.test.ts` (new) tests each edit's rule, and `project-load.test.ts` the saved file's.
+
 ## Unreleased — A run of nudges is an undo step of its own, and Undo moves the timing correction slider
 
 **Found reviewing B3's first part (#92).** Fixes KD72 and KD73.
