@@ -742,12 +742,10 @@ const pagePixel = (page: Page, index: number, x: number, y: number) => page.eval
     return Array.from(ctx.getImageData(px, py, 1, 1).data);
 }, [index, x, y] as const);
 
-test.fail('Undo of an added tile or page leaves the board usable: nothing selected that is gone, the page shown one that is there', {
-    tag: ['@known-defect', '@KD81', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Undo of Add tile or Add page leaves the board pointing at what Undo took away. After Add tile and Undo, the removed tile stays selected (tile 2 of 1): a press on the board then throws (reading \'x\'), and a picture chosen for it throws (setting \'customImage\') and is lost. After Add page and Undo on a symbol board, the page shown is the removed one: the label stays "Page 2 / 2" and a press throws (reading \'symbols\'); Redo then brings the page back grey, as a placeholder, not white. applyHistorySnapshotNow (index.tsx 11573) rebuilds the pages but leaves selectedIndices and currentPageIndex as they were and does not update the page label (updatePageLabels, 3408); a page it has no picture for is drawn grey unless the maker is open, and its comment says undo never changes the page count, which Add page does (addBlankPage, 3432). Found by the owner\'s code review of #88; the page half found checking it.',
-    },
+// Fixed (pending release): Undo and Redo leave the board pointing at what is there. The page shown is one that is there,
+// and its label says so; a tile stays selected only while it is there; a page Redo brings back is blank and white.
+test('Undo of an added tile or page leaves the board usable: nothing selected that is gone, the page shown one that is there', {
+    tag: ['@KD81', '@C13'],
 }, async ({ page }) => {
     await startBoard(page);
     const add = page.locator('#btn-add-tile');
@@ -781,6 +779,37 @@ test.fail('Undo of an added tile or page leaves the board usable: nothing select
     await expect(page.locator('#page-indicator')).toHaveText('Page 1 / 1');
     await clickTile(page, 0);
     expect((await hook(page, 'getUi')).selected).toEqual([0]);
+});
+
+// Fixed (pending release) with the test above: a tile stays selected by who it is, not by its place in the page's list,
+// so a tile that Undo puts back in front of it does not take its place.
+test('after Undo puts a tile back in front of the selected one, Delete still takes away the tile selected', {
+    tag: ['@KD81', '@C13'],
+}, async ({ page }) => {
+    await startBoard(page);
+    const add = page.locator('#btn-add-tile');
+    // The first tile goes to one side with a picture on it; the second stays in the middle, plain.
+    await add.click();
+    const c = await tileCentre(page, 0);
+    await dragCanvas(page, c, { x: c.x - 250, y: c.y });
+    await page.locator('#input-upload-symbol').setInputFiles(fixtureFile('pictures/custom-1.png'));
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles[0].custom).toBe(true);
+    await add.click();
+    const tiles = async () => (await hook(page, 'getPages'))[0].tiles.map((t: { custom: boolean }) => t.custom);
+    expect(await tiles()).toEqual([true, false]);
+    // Delete the pictured tile, then choose the plain one, now first in the list.
+    await clickTile(page, 0);
+    await deleteButton(page).click();
+    expect(await tiles()).toEqual([false]);
+    await clickTile(page, 0);
+    expect((await hook(page, 'getUi')).selected).toEqual([0]);
+    // Undo puts the pictured tile back in front of it: the plain one is still the one selected, now second.
+    await undoButton(page).click();
+    await expect.poll(tiles).toEqual([true, false]);
+    expect((await hook(page, 'getUi')).selected, 'the plain tile chosen, now second').toEqual([1]);
+    await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+    await deleteButton(page).click();
+    expect(await tiles(), 'Delete took away the tile chosen, not the one Undo put back').toEqual([true]);
 });
 
 // ---- Row 14: the stepper -----------------------------------------------------

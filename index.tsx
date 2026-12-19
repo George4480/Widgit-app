@@ -3388,7 +3388,6 @@ let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
  * stay in it, and a version has no Set Order or Sync step: the tempo does their job.
  */
 const makeVariant: string | null = /^\/resource-creator-([a-z]+)\//.exec(location.pathname)?.[1] ?? null;
-let blankPageCache: HTMLImageElement | null = null;
 
 /** A blank white page of the given size, as the page image a board with nothing behind it has. */
 function blankPageImage(width: number, height: number): Promise<HTMLImageElement> {
@@ -3399,7 +3398,7 @@ function blankPageImage(width: number, height: number): Promise<HTMLImageElement
     if (ctx) { ctx.fillStyle = 'white'; ctx.fillRect(0, 0, width, height); }
     return new Promise((resolve, reject) => {
         const img = new Image();
-        img.onload = () => { blankPageCache = img; resolve(img); };
+        img.onload = () => resolve(img);
         img.onerror = () => reject(new Error('A blank page could not be made.'));
         img.src = canvas.toDataURL();
     });
@@ -11650,15 +11649,17 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         appState.scaffold = normalizeScaffold(data.scaffold);
         _thumbCache.clear();
 
-        // Undo/redo never changes the page images or page count — only the
-        // symbols, order and timings on top of them. So keep the images already
-        // loaded (captured before we clear the array). This is the reliable
-        // source; the load-time global and the placeholder are only fallbacks.
-        // Without this, an undo after a normal PDF/image upload wiped the
-        // background to a blank "Placeholder" page (a white screen).
+        // Undo and Redo put back the tiles, order and timings on each page, not its picture, so each page keeps the
+        // picture it has now (captured before the array is emptied): that is the reliable source, and the load-time
+        // originals are the fallback. Without this, an undo after a normal PDF/image upload wiped the background to a
+        // blank "Placeholder" page (a white screen). They can change how many pages there are, though: Add page is an
+        // edit like any other, so a page that Redo brings back has no picture here (KD81).
         const liveImages = appState.pages.map(p => p.image);
         // Likewise which board each page came from: not part of what undo edits.
         const liveSources = appState.pages.map(p => p.source);
+        // The tiles selected, by who they are: a tile stays selected only if it is still there, on the page shown (KD81).
+        const selectedIds = new Set(Array.from(appState.interaction.selectedIndices,
+            (i) => appState.pages[appState.currentPageIndex]?.symbols[i]?.id).filter((id): id is string => !!id));
 
         // A snapshot names each picture (KD62); each tile, and the song's entry made from it, gets back the very
         // picture it had, so the two are the same picture again: Finish tells whether the song is current by
@@ -11678,8 +11679,10 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
                 img = liveImages[pIdx];
             } else if (originalBackgrounds && originalBackgrounds[pIdx] && originalBackgrounds[pIdx].image) {
                 img = originalBackgrounds[pIdx].image;
-            } else if (makeActive && blankPageCache) {
-                img = blankPageCache;   // a page added while making a board comes back blank, not as the grey placeholder
+            } else if (makeActive || appState.mode === 'board') {
+                // A board's pages are blank, so a page added to one comes back blank and white, as Add page made it,
+                // not as the grey stand-in for an uploaded page whose picture was lost (KD81).
+                img = await blankPageImage(p.width || 800, p.height || 1100);
             } else {
                 const canvas = document.createElement('canvas');
                 canvas.width = p.width || 800;
@@ -11745,6 +11748,16 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // occurrence's scaffold assignment from the restored globalSequence.
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
+
+        // Undo and Redo can take away the page shown or the tile selected (Add page, Add tile): the view goes back to a
+        // page that is there, and says so, and only tiles still there stay selected. A press on the board, or a picture
+        // chosen for the selected tile, used to throw on what had gone (KD81).
+        appState.currentPageIndex = Math.max(0, Math.min(appState.currentPageIndex, appState.pages.length - 1));
+        const selected = appState.interaction.selectedIndices;
+        selected.clear();
+        appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });
+        updatePageLabels();
+        updateToolbarUI();
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.
