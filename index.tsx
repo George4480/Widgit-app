@@ -10213,8 +10213,10 @@ function showLoadReport(report: LoadReport): Promise<void> {
         ok.addEventListener('click', close);
         document.addEventListener('keydown', onKey, true);
         document.body.appendChild(overlay);
-        // A report too long for the window scrolls in its own box, which the keyboard can then reach and scroll.
-        if (body.scrollHeight > body.clientHeight) {
+        // A report too long for the window scrolls in its own box, which the keyboard can then reach and scroll. The two
+        // heights are whole pixels, each rounded its own way: a report that fits can measure one pixel taller than its
+        // box (348.375 px gives 349 and 348), so only more than that is too long.
+        if (body.scrollHeight - body.clientHeight > 1) {
             body.tabIndex = 0;
             body.setAttribute('role', 'region');
             body.setAttribute('aria-labelledby', 'load-report-title');
