@@ -41,6 +41,8 @@ async function heardAll(page: Page): Promise<Round> {
 const choice = (page: Page, id: string) => page.locator(`.choice[data-card="${id}"]`);
 /** A Pitch card's step from do: do 0 … ti 6, the high do 7. */
 const stepOf = (id: string) => CARD_NOTES[id].degree - 1 + 7 * CARD_NOTES[id].octave;
+/** How much of its colour a picture keeps under a computed CSS filter: 1 with none, 0 when grey (saturate and grayscale are read). */
+const colourOf = (filter: string) => [...filter.matchAll(/(saturate|grayscale)\(([\d.]+)\)/g)].reduce((c, [, f, v]) => c * (f === 'saturate' ? Number(v) : 1 - Number(v)), 1);
 /**
  * The staircase of a Pitch round: its foot (the lowest step among the cards to choose), the height of one step in pixels
  * (the slot's width × --lift ÷ the range of steps, as exercises.css sets it), and each slot's rise (its margin below).
@@ -449,21 +451,34 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await rises())[picks.length - 1]).toBe(0);
     });
 
-    test('Pitch, answered wrongly: the right cards at their steps, and the pupil\'s see-through at theirs, so both shapes show; kept through the replay', async ({ page }) => {
+    test('Pitch, answered wrongly: the right cards at their steps, and the pupil\'s see-through at theirs, so both shapes show; the further off, the fainter, grey beyond two steps; kept through the replay', async ({ page }) => {
         await enter(page, 'pitch', 'dictation', 'bells', 3);
         await page.locator('button.play').click();
         const r = await heardAll(page);
         const { low, unit, rises } = await stairsOf(page, r);
-        // Every other card wrong, the rest right.
-        const picks = r.sequence.slice(1).map((id, i) => (i % 2 === 0 ? r.choices.find((c) => c !== id && Math.abs(stepOf(c) - stepOf(id)) >= 2)! : id));
+        // The first card a step off (above the right one where it can be), the next two steps off (below it where it can
+        // be), the next as far off as the cards go, the last right.
+        const off = (a: string, b: string) => Math.abs(stepOf(a) - stepOf(b));
+        const picks = r.sequence.slice(1).map((id, k) => (k === 0 ? [...r.choices].reverse().find((c) => off(c, id) === 1)!
+            : k === 1 ? r.choices.find((c) => off(c, id) === 2)!
+            : k === 2 ? r.choices.reduce((a, c) => (off(c, id) > off(a, id) ? c : a))
+            : id));
+        // What these rounds must hold for the checks to mean anything: a card above the right one and one below it (the
+        // label says which way, and the shade goes by the distance either way), and one more than three steps off (three
+        // or more shade alike).
+        expect(stepOf(picks[0]), 'the near card above the right one').toBeGreaterThan(stepOf(r.sequence[1]));
+        expect(stepOf(picks[1]), 'the next below it').toBeLessThan(stepOf(r.sequence[2]));
+        expect(off(picks[2], r.sequence[3]), 'the far card more than three steps off').toBeGreaterThan(3);
         for (const id of picks) await choice(page, id).click();
         await expect(page.locator('.status')).toContainText('The right notes are shown, with yours over them.');
         const check = async (when: string) => {
-            const m = await rises();
+            const looks: { opacity: number; colour: number }[] = [];
             for (const [k, right] of r.sequence.slice(1).entries()) {
                 const i = k + 1, yours = picks[k], slot = page.locator('.slot').nth(i);
                 await expect.poll(async () => (await rises())[i], { message: `${when}: slot ${i + 1} at the right card's step` }).toBeCloseTo((stepOf(right) - low) * unit, 0);
                 await expect(slot.locator('img:not(.yours)')).toHaveAttribute('src', new RegExp(`/${right}[.-]`));
+                expect(await slot.locator('img:not(.yours)').evaluate((g) => ({ opacity: getComputedStyle(g).opacity, filter: getComputedStyle(g).filter })),
+                    `${when}: the right card in full`).toEqual({ opacity: '1', filter: 'none' });
                 if (yours === right) {
                     await expect(slot.locator('img.yours'), `${when}: no see-through card where it was right`).toHaveCount(0);
                     await expect(slot).toHaveAttribute('aria-label', /, as you chose$/);
@@ -471,13 +486,28 @@ test.describe('ready-made activities @resources', () => {
                 }
                 const ghost = slot.locator('img.yours');
                 await expect(ghost).toHaveAttribute('src', new RegExp(`/${yours}[.-]`));
-                const { opacity, shift } = await ghost.evaluate((g) => { const t = new DOMMatrixReadOnly(getComputedStyle(g).transform); return { opacity: Number(getComputedStyle(g).opacity), shift: -t.f }; });
-                expect(opacity, `${when}: see-through`).toBeGreaterThan(0.3);
-                expect(opacity).toBeLessThan(0.6);
-                expect(shift, `${when}: the pupil's card at its own step`).toBeCloseTo((stepOf(yours) - stepOf(right)) * unit, 0);
-                await expect(slot).toHaveAttribute('aria-label', new RegExp(`; you chose ${yours.split('-')[0]}`, 'i'));
+                const { opacity, shift, filter } = await ghost.evaluate((g) => {
+                    const s = getComputedStyle(g);
+                    return { opacity: Number(s.opacity), shift: -new DOMMatrixReadOnly(s.transform).f, filter: s.filter };
+                });
+                const steps = stepOf(yours) - stepOf(right);
+                expect(shift, `${when}: the pupil's card at its own step`).toBeCloseTo(steps * unit, 0);
+                looks.push({ opacity, colour: colourOf(filter) });
+                const away = `${Math.abs(steps)} ${Math.abs(steps) === 1 ? 'step' : 'steps'} ${steps > 0 ? 'higher' : 'lower'}`;
+                await expect(slot, `${when}: the label says the card chosen, and how far off it is`).toHaveAttribute('aria-label', new RegExp(`; you chose [^;,]*\\b${yours.split('-')[0]}, ${away}$`, 'i'));
             }
-            void m;
+            // The further off, the fainter: a step off, see-through in its colours a little muted, the right card showing
+            // through it; two steps off, fainter and paler; more than two, fainter still and grey, but still seen.
+            const [near, two, far] = looks;
+            expect(near.opacity, `${when}: a step off, see-through`).toBeLessThan(0.5);
+            expect(near.colour, `${when}: a step off, in its colours, a little muted`).toBeGreaterThan(0.4);
+            expect(near.colour).toBeLessThan(1);
+            expect(two.opacity, `${when}: two steps off, fainter`).toBeLessThan(near.opacity);
+            expect(two.colour, `${when}: two steps off, paler`).toBeLessThan(near.colour);
+            expect(two.colour, `${when}: two steps off, not yet grey`).toBeGreaterThan(0);
+            expect(far.opacity, `${when}: more than two steps off, fainter still`).toBeLessThan(two.opacity);
+            expect(far.opacity, `${when}: but still seen`).toBeGreaterThanOrEqual(0.2);
+            expect(far.colour, `${when}: more than two steps off, grey`).toBe(0);
         };
         await check('answered');
         await expect(page.locator('.status')).toContainText('Listen to how it goes.', { timeout: 5_000 });

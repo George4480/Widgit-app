@@ -122,9 +122,13 @@ main[data-result="right"] .status { color: var(--success); }
     --step: calc(var(--slot) * var(--lift) / var(--range)); align-items: flex-end; min-height: calc(var(--slot) * (1 + var(--lift))); }
 .slots.stairs .slot { --rise: 0; width: var(--slot); margin-bottom: calc(var(--rise) * var(--step));
     transition: margin-bottom 0.25s ease, transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
-/* After a wrong answer, the pupil's own card at its own step, see-through, over the right one: both shapes show. */
+/* After a wrong answer, the pupil's own card at its own step, see-through, over the right one: both shapes show. Its
+   shade says how far off it is (data-off, in steps, set by the page): one step away, its colours a little muted; two,
+   paler; three or more, grey. The further off, the fainter. Nothing tints it: a colour marks a scale point. */
 .slots.stairs .slot img.yours { position: absolute; left: 5px; top: 5px; width: calc(100% - 10px); height: calc(100% - 10px); opacity: 0.45;
-    transform: translateY(calc(-1 * var(--shift) * var(--step))); pointer-events: none; }
+    filter: saturate(0.6); transform: translateY(calc(-1 * var(--shift) * var(--step))); pointer-events: none; }
+.slots.stairs .slot img.yours[data-off="2"] { opacity: 0.35; filter: saturate(0.3); }
+.slots.stairs .slot img.yours[data-off="3"] { opacity: 0.25; filter: grayscale(1); }
 .dots { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; justify-content: center; gap: 4px; }
 .m { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 0.8rem; line-height: 1; color: var(--on-primary); }
 .m.on-time { background: var(--success); }
