@@ -9386,7 +9386,7 @@ function exportBitrateFor(kind: VideoFileKind): number {
  * beat real time falls back. The export can therefore never come out slower
  * than it was before this existed.
  */
-async function chooseFastFormat(size: { w: number; h: number }, sound: SoundShape | null, durationSec: number): Promise<ExportFormat | null> {
+async function chooseFastFormat(size: { w: number; h: number }, sound: SoundShape | null, durationSec: number, signal: AbortSignal): Promise<ExportFormat | null> {
     if (exportPathPin === 'realtime') return null;
     let format: ExportFormat | null = null;
     try {
@@ -9404,7 +9404,7 @@ async function chooseFastFormat(size: { w: number; h: number }, sound: SoundShap
             // already switched over by the caller.
             const msPerFrame = await calibrateEncoder({
                 size, codec: format.video, bitrate: exportBitrateFor(format.kind), canvas: dom.result.canvas,
-                drawFrame: (t) => drawPreviewFrame(t), durationSec,
+                drawFrame: (t) => drawPreviewFrame(t), durationSec, signal, hidden: () => document.hidden,
             });
             const realtimeBudget = 1000 / 30;   // one frame's worth of wall clock at 30fps
             // Require a clear margin, not a photo finish. Measurement carries
@@ -9415,6 +9415,8 @@ async function chooseFastFormat(size: { w: number; h: number }, sound: SoundShap
                 `(~${(realtimeBudget / msPerFrame).toFixed(2)}x real time) → ` +
                 (fast ? 'fast path' : 'falling back to real-time recording'));
         } catch (e) {
+            // Cancel pressed while it measured ends the export here, and nothing is learnt of this machine (KD95).
+            if (e instanceof FastRenderCancelled || signal.aborted) throw new RenderCancelled();
             console.warn('[render] calibration failed, using the real-time path:', e);
             fast = false;
         }
@@ -9439,7 +9441,7 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
     scaffoldRenderLevelOverride = opts.stage;
     // Every tile's picture at the size this video draws it (slice B2), made before anything is drawn or timed.
     await holdExportPictures(opts.dur);
-    let format = await chooseFastFormat(size, sound, opts.dur);
+    let format = await chooseFastFormat(size, sound, opts.dur, opts.signal);
     if (!format) {
         scaffoldRenderLevelOverride = restoreLevel;
         try {
@@ -9468,6 +9470,7 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
             audioBuffer: opts.audioBuffer,
             onProgress: opts.onProgress,
             signal: opts.signal,
+            hidden: () => document.hidden,
         });
         return { blob, ext: format.kind };
     } catch (e) {

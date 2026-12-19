@@ -3,7 +3,8 @@
 // Each fault B3.5 names is made to happen where it happens in a browser (support/export-faults.ts): no encoder or
 // recorder taking the video, a song that cannot be decoded, the browser not taking the finished file, a recording that
 // stops partway, the videos not read back to be packed into one ZIP file, the frame-by-frame encoder failing at its
-// tenth frame, See Song hidden while a video records, and Cancel half way. After each:
+// tenth frame, See Song hidden while a video records, and Cancel half way; and one it does not, found with it (KD95):
+// the frame-by-frame encoder stopping, making nothing more. After each:
 //  - nothing is offered: no file, or, where another way still made the video, the whole video;
 //  - the export's screen is gone and the page is the person's again: no export running, nothing left inert, no
 //    picture held for it, no canvas capture or sound left open;
@@ -16,9 +17,10 @@
 import JSZip from 'jszip';
 import type { Page } from '@playwright/test';
 import { differences } from '../../src/project';
+import { ENCODER_STALL_MS } from '../../src/runtime/encoder-watch';
 import { hook } from './support/app';
 import {
-    analyseVideo, expectedRecordingKind, exportFile, FPS, readExportMessage, setExportSize, songSec,
+    analyseVideo, expectedRecordingKind, exportFile, FPS, frameCount, readExportMessage, setExportSize, songSec,
 } from './support/exports';
 import { armFault, exportFaults, faultsFired, hidePage, type ExportFault } from './support/export-faults';
 import { buildProject } from './support/project';
@@ -149,6 +151,79 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
 
         const again = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
         await expectWhole(page, again.buffer, song, again.name);
+    });
+
+    // KD95, found with B3.5 and fixed (pending release): the export waited on an encoder that stopped making frames for
+    // good, and Cancel did not end the wait.
+    test('the frame-by-frame encoder stops making anything at its tenth frame: Cancel ends the export at once, nothing is offered or said, and the export then works', { tag: ['@KD95', '@C11', '@export'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const { song, saved } = await ready(page);
+        await hook(page, 'forceExportPath', 'fast');
+        const downloads = collectDownloads(page);
+        const mark = await recordingMark(page);
+        await armFault(page, 'stall');
+        await page.locator('#download-full-mix').click();
+        await expect.poll(() => faultsFired(page), { message: 'the encoder stopped' }).toEqual(['stall']);
+        await page.waitForTimeout(1000);
+        await expect(page.locator('#rendering-overlay'), 'the export waits on the encoder').toBeVisible();
+        await page.locator('#btn-cancel-render').click();
+        await expect(page.locator('#rendering-overlay'), 'ended at once, not when the encoder is given up on')
+            .toBeHidden({ timeout: ENCODER_STALL_MS / 2 });
+        await page.waitForTimeout(500);
+        await expect(page.getByRole('alertdialog'), 'nothing to tell').toHaveCount(0);
+        expect(downloads.map((d) => d.name), 'nothing offered').toEqual([]);
+        await leftAsItWas(page, '#download-full-mix', mark, saved);
+
+        const again = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 150 });
+        await expectWhole(page, again.buffer, song, again.name);
+    });
+
+    test('the frame-by-frame encoder stops making anything near the end: once it has made nothing for ten seconds, the video is recorded as it plays instead, whole, and nothing is said', { tag: ['@KD95', '@C11', '@export'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const { song, saved } = await ready(page);
+        await hook(page, 'forceExportPath', 'fast');
+        const mark = await recordingMark(page);
+        // The last three frames are held, so the export meets it as it waits for the encoder to finish.
+        await armFault(page, 'stall', frameCount(song) - 2);
+        const asked = Date.now();
+        const file = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
+        expect(await faultsFired(page), 'the encoder stopped').toEqual(['stall']);
+        expect(Date.now() - asked, 'given its ten seconds first').toBeGreaterThan(ENCODER_STALL_MS);
+        if (await expectedRecordingKind(page) === 'webm') expect(muxingApp(file.buffer), 'recorded as it played').toBe(REALTIME_MUXER);
+        await expectWhole(page, file.buffer, song, file.name);
+        await expect(page.getByRole('alertdialog'), 'nothing to tell: the video was made').toHaveCount(0);
+        await leftAsItWas(page, '#download-full-mix', mark, saved);
+    });
+
+    test('the encoder stops making anything while See Song measures it, before its warm-up ends or after: Cancel ends the export at once, and the next export measures it again', { tag: ['@KD95', '@C11', '@export'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const { song, saved } = await ready(page);
+        // Not pinned to a way: the first video at this size measures the encoder before choosing how to make it.
+        const measured: string[] = [];
+        page.on('console', (m) => { if (/^\[render\] \d+x\d+ .+: [\d.]+ ms\/frame/.test(m.text())) measured.push(m.text()); });
+        const downloads = collectDownloads(page);
+        const mark = await recordingMark(page);
+        // The measuring waits on the encoder twice: for its eight warm-up frames, then for the rest.
+        for (const [n, atFrame] of [5, 10].entries()) {
+            await armFault(page, 'stall', atFrame);
+            await page.locator('#download-full-mix').click();
+            await expect.poll(() => faultsFired(page), { message: `the encoder stopped at frame ${atFrame} as it was measured` })
+                .toEqual(Array(n + 1).fill('stall'));
+            await page.waitForTimeout(1000);
+            await expect(page.locator('#rendering-overlay'), 'the export waits on the encoder').toBeVisible();
+            await page.locator('#btn-cancel-render').click();
+            await expect(page.locator('#rendering-overlay'), `ended at once, not when the encoder is given up on (frame ${atFrame})`)
+                .toBeHidden({ timeout: ENCODER_STALL_MS / 2 });
+            await page.waitForTimeout(500);
+            await expect(page.getByRole('alertdialog'), 'nothing to tell').toHaveCount(0);
+            expect(downloads.map((d) => d.name), 'nothing offered').toEqual([]);
+            await leftAsItWas(page, '#download-full-mix', mark, saved);
+            expect(measured, 'no measure taken from an export cancelled').toEqual([]);
+        }
+
+        const again = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
+        await expectWhole(page, again.buffer, song, again.name);
+        expect(measured, 'measured again, as nothing was learnt from the export cancelled').toHaveLength(1);
     });
 
     test('See Song hidden while the Full video records: the recording stops at once, nothing is offered, and the page says why', { tag: ['@C11', '@export'] }, async ({ page }) => {
