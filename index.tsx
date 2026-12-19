@@ -1395,6 +1395,13 @@ function syncSensitivitySlider() {
     if (dom.define.labelSensitivity) dom.define.labelSensitivity.textContent = sensitivityLabel(parseInt(slider.value, 10));
 }
 
+/** The Result view's timing correction slider and its number, showing the correction the project now has. */
+function syncLatencyControl() {
+    const offset = appState.interaction.latencyOffset;
+    if (dom.result?.latencySlider) (dom.result.latencySlider as HTMLInputElement).value = String(offset * 1000);
+    if (dom.result?.latencyVal) dom.result.latencyVal.textContent = offset.toFixed(2);
+}
+
 // Helper for unified touch/mouse coordinates
 function getPointerPos(e: MouseEvent | TouchEvent, canvas: HTMLCanvasElement) {
     const rect = canvas.getBoundingClientRect();
@@ -2851,8 +2858,7 @@ async function reconstructFullPageProject(
         sym.endTime = i + 1 < steps.length ? steps[i + 1].startTime : s.startTime + medianStepGap;
     });
 
-    undoStack.length = 0; redoStack.length = 0;
-    saveHistoryState();
+    beginHistory();
     setupSyncView();
     switchView('sync-view');
 
@@ -2962,8 +2968,7 @@ async function createProjectFromVideoFrames() {
         } catch { /* waveform optional */ }
     }
 
-    undoStack.length = 0; redoStack.length = 0;
-    saveHistoryState();
+    beginHistory();
     releaseVideoFrames();
     switchView('define-symbols-view');
     setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
@@ -6581,7 +6586,7 @@ function nudgeSelectedTile(dt: number) {
     const sym = appState.symbols[idx];
     if (!sym) return;
     setSyncStart(idx, (sym.startTime || 0) + dt);
-    saveHistoryStateSoon();   // a run of nudges is one undo step (KD70)
+    saveHistoryStateSoon(idx);   // a run of nudges is one undo step (KD70), holding nothing else (KD72)
 
     ensureSyncTileVisible(idx);
     updateTimelineToolsUI();
@@ -10307,12 +10312,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         clearMaskColorCache();       // fresh board: drop stale detected colours
         scaffoldLastTile = -1;       // the remembered tap belongs to the old project
         appState.interaction.latencyOffset = c.latencyOffset;
-        if (dom.result.latencySlider) {
-            (dom.result.latencySlider as HTMLInputElement).value = String(c.latencyOffset * 1000);
-        }
-        if (dom.result.latencyVal) {
-            dom.result.latencyVal.textContent = c.latencyOffset.toFixed(2);
-        }
+        syncLatencyControl();
 
         _thumbCache.clear();
         appState.pages = c.pages;
@@ -10331,9 +10331,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         (window as any)._originalPageBackgrounds = [...appState.pages];
 
         // Re-save history starting state
-        undoStack.length = 0;
-        redoStack.length = 0;
-        saveHistoryState();
+        beginHistory();
 
         if (c.audio) {
             const url = createLocalUrl(c.audio.file);
@@ -10907,19 +10905,37 @@ function pruneUndoPictures(): void {
 }
 
 /**
- * A burst of nudges (an arrow key held down, the nudge buttons pressed in quick succession) is one undo step: its
- * snapshot is taken once the nudges pause, or at once when Undo or Redo is pressed first, or another edit is made.
+ * A burst of nudges to one tile (an arrow key held down, the nudge buttons pressed in quick succession) is one undo
+ * step: the project as the burst's last nudge left it. The step is kept once the nudges pause for 0.4 s, or at once
+ * when a nudge moves another tile, Undo or Redo is pressed, or another edit takes a step. So an edit made before the
+ * pause is a step after the burst's, not part of it, and an edit still under way when the pause comes (a direction
+ * half typed) stays out of it (KD72).
  */
 let pendingSnapshot: ReturnType<typeof setTimeout> | null = null;
-function saveHistoryStateSoon() {
+let pendingState: string | null = null;   // the project as the burst's last nudge left it
+let pendingTile = -1;                     // the tile the burst moves
+function saveHistoryStateSoon(tile: number) {
     if (appState.isRecordingSync) return;
+    if (pendingSnapshot !== null && pendingTile !== tile) flushPendingSnapshot();   // another tile's burst is a step of its own
     if (pendingSnapshot !== null) clearTimeout(pendingSnapshot);
-    pendingSnapshot = setTimeout(() => { pendingSnapshot = null; saveHistoryState(); }, 400);
+    pendingState = projectSnapshot();
+    pendingTile = tile;
+    pendingSnapshot = setTimeout(flushPendingSnapshot, 400);
     updateUndoRedoUI();
 }
-/** Take a snapshot that is waiting, now, so Undo and Redo read a history that has the latest edit in it. */
+/** Keep the step a burst of nudges is waiting on, now, as the burst left the project. */
 function flushPendingSnapshot() {
-    if (pendingSnapshot !== null) saveHistoryState();
+    if (pendingSnapshot === null || pendingState === null) return;
+    const state = pendingState;
+    dropPendingSnapshot();
+    pushSnapshot(state);
+}
+/** Forget a burst of nudges without keeping its step: the project it moved is being replaced. */
+function dropPendingSnapshot() {
+    if (pendingSnapshot !== null) clearTimeout(pendingSnapshot);
+    pendingSnapshot = null;
+    pendingState = null;
+    pendingTile = -1;
 }
 
 /**
@@ -10932,8 +10948,14 @@ function commitEdit() {
     saveHistoryState();
 }
 
+/** Keep the project as it is now as an undo step, after the step a burst of nudges is still waiting on (KD72). */
 function saveHistoryState() {
-    if (pendingSnapshot !== null) { clearTimeout(pendingSnapshot); pendingSnapshot = null; }
+    flushPendingSnapshot();
+    pushSnapshot(projectSnapshot());
+}
+
+/** The project as an undo step holds it: tiles, order, timings, round and settings, each picture by reference (KD62). */
+function projectSnapshot(): string {
     ensureIds();   // a snapshot is how an id comes back after undo, so it must hold every id
     const pagesData = appState.pages.map(p => {
         return {
@@ -10974,7 +10996,7 @@ function saveHistoryState() {
         };
     });
 
-    const snapshot = JSON.stringify({
+    return JSON.stringify({
         pages: pagesData,
         symbols: symbolsData,
         globalSequence: appState.globalSequence,
@@ -10986,7 +11008,10 @@ function saveHistoryState() {
         scaffold: appState.scaffold,
         latencyOffset: appState.interaction.latencyOffset,
     });
+}
 
+/** Keep `snapshot` as the newest step, unless it is the newest already; a new step leaves nothing to redo. */
+function pushSnapshot(snapshot: string) {
     if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== snapshot) {
         undoStack.push(snapshot);
         if (undoStack.length > 50) {
@@ -11003,6 +11028,7 @@ function saveHistoryState() {
  * can be saved at once (KD01). A project opened from a file or made from a video does the same.
  */
 function beginHistory() {
+    dropPendingSnapshot();   // a burst of nudges still waiting belongs to the project this one replaces
     undoStack.length = 0;
     redoStack.length = 0;
     saveHistoryState();
@@ -11068,6 +11094,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         appState.gridConfig = data.gridConfig || appState.gridConfig;
         syncSensitivitySlider();   // the slider moves with the tiles it detected (KD39)
         appState.interaction.latencyOffset = data.latencyOffset || 0;
+        syncLatencyControl();   // the slider and its number show the correction put back (KD73)
         appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];
         appState.round = (data.round && typeof data.round.start === 'number') ? data.round : { start: -1, end: -1 };
         appState.scaffold = normalizeScaffold(data.scaffold);
