@@ -73,6 +73,11 @@ Tests:
     the check of the sound's end fails on the file CI's WebKit made before the fix.
   - `rhythm-make.spec.ts` names the files by their format.
   - `environment.spec.ts` records H.264 at 720p and 1080p, no AAC encoder, and the recorder's MP4 formats.
+  - The check that tells a WebM encoded frame by frame from one recorded as it played (`muxingApp`) reads the file's
+    elements (`webmMuxingApp`, `support/webm.ts`). It searched the bytes for the MuxingApp element's ID, 4D 80, and
+    the file's date, just before that element, ends in those two bytes one millisecond in 1024. A stage video made
+    in such a millisecond failed a full run, though nothing was wrong with the file. `test/unit/webm-reader.test.ts`
+    reads files made by the app's muxer at such a millisecond.
   - `hooks.spec.ts`: `forceExportPath` gives the codec of the open project's Full video.
 - **Unit tests:** `recorder.test.ts` (MP4 first), the new `export-format.test.ts` (the format choice, Safari's
   Baseline and the note) and the new `aac.test.ts`: the AudioSpecificConfig written and read, the descriptions WebKit

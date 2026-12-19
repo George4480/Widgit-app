@@ -523,7 +523,11 @@ each save it checks the note naming that format, inside the window
 (`expectSavedNote`), on a phone too. The MP4 reader
 reads boxes, sample tables, edit lists, and the fragments Chrome's recorder writes.
 It was checked against FFmpeg's reading of the same files (packets, key frames,
-sizes).
+sizes). Which muxer wrote a WebM, the frame-by-frame encoder's (Mediabunny) or the
+recorder (Chrome), is read through its elements too (`webmMuxingApp`): a search of
+its bytes for the element's ID also found it in the file's date, one file in 1024,
+and failed a full run. `test/unit/webm-reader.test.ts` checks the reading on files
+the app's muxer made at such a millisecond.
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**
