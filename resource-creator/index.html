@@ -574,6 +574,10 @@
             box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
         }
 
+        /* The line over the cue says nothing before the first tile (the Now box is empty and Next shows tile 1),
+           but keeps its height, so the cue stays where it is when the count comes in at the first tap. */
+        #sync-progress-text:empty::before { content: '\00a0'; }
+
         .cue-label {
             font-size: 0.8rem;
             color: #555;
@@ -3207,11 +3211,11 @@
         <!-- 5a. Recording Phase Visuals -->
         <div id="sync-visual-cue">
             <div class="cue-box current">
-                <div class="cue-label">Current</div>
-                <img id="sync-img-current" src="" width="100" height="100" alt="Current">
+                <div class="cue-label">Now</div>
+                <img id="sync-img-current" src="" width="100" height="100" alt="Now">
             </div>
             <div class="cue-box next">
-                <div class="cue-label">Next (Tap to Place)</div>
+                <div class="cue-label">Next</div>
                 <img id="sync-img-next" src="" width="120" height="120" alt="Next">
             </div>
         </div>

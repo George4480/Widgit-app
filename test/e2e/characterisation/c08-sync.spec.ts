@@ -7,6 +7,7 @@
 // Exact taps pause the song and set its clock before each press, so nothing
 // depends on real-time playback (see recordTaps in support/project.ts).
 
+import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook } from '../support/app';
 import {
@@ -19,6 +20,9 @@ const BASE = SONG8_TIMINGS;
 const UNTIMED = UNTIMED4;
 const NUDGES = ['#btn-tl-nudge-l-back', '#btn-tl-nudge-s-back', '#btn-tl-nudge-s-fwd', '#btn-tl-nudge-l-fwd'];
 
+/** Where the recording cue's box starts, down the window. */
+const cueTopOf = (page: Page) => page.locator('#sync-visual-cue').evaluate((el) => el.getBoundingClientRect().top);
+
 test.describe('@C08 Sync: tap recording', () => {
     test('exact taps: N + 2 presses record N tiles, with the button and progress texts at each press', async ({ page }) => {
         await untimedSync(page);
@@ -30,7 +34,13 @@ test.describe('@C08 Sync: tap recording', () => {
         await expect(page.locator('#sync-fine-tuning')).toBeHidden();
         await expect(page.locator('#symbol-nav-strip')).toBeHidden();
         await expect(button).toHaveText('START RECORDING (TAP)');
-        await expect(progress).toHaveText('INTRO (Wait...)');
+        // The cue's two boxes say just Now and Next, and the line over them nothing until the first tile (it said
+        // "INTRO (Wait...)"), though it keeps its height: the cue doesn't move when the count comes in.
+        await expect(page.locator('#sync-visual-cue .cue-label')).toHaveText(['Now', 'Next']);
+        await expect(page.locator('#sync-img-current')).toHaveAttribute('alt', 'Now');
+        await expect(page.locator('#sync-img-next')).toHaveAttribute('alt', 'Next');
+        await expect(progress).toBeEmpty();
+        const cueTop = await cueTopOf(page);
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false, currentSyncIndex: -1, selectedSyncIndex: -1 });
         expect(await timings(page)).toEqual(UNTIMED);
 
@@ -39,7 +49,7 @@ test.describe('@C08 Sync: tap recording', () => {
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: true, currentSyncIndex: -1 });
         await expect(button).toHaveText('TAP TO START FIRST SYMBOL');
         await expect(button).toHaveClass(/\brecording\b/);
-        await expect(progress).toHaveText('INTRO (Wait...)');
+        await expect(progress).toBeEmpty();
 
         // Press 2 (Space here) starts tile 1 at the clock minus 0.15 s.
         await tapAt(page, 1.15, 'Space');
@@ -47,6 +57,7 @@ test.describe('@C08 Sync: tap recording', () => {
         expect((await hook(page, 'getUi')).currentSyncIndex).toBe(0);
         await expect(button).toHaveText('TAP TO PLACE NEXT');
         await expect(progress).toHaveText('Symbol 1 / 4');
+        expect(await cueTopOf(page)).toBe(cueTop);
         // Press 3 (Enter here) ends tile 1 and starts tile 2 at the same time.
         await tapAt(page, 2.65, 'Enter');
         expect(await timings(page)).toEqual([[1, 2.5], [2.5, 0], [0, 0], [0, 0]]);
@@ -388,7 +399,7 @@ test.describe('@C08 Sync: warnings and clearing', () => {
         await expect(page.locator('#sync-fine-tuning')).toBeHidden();
         await expect(page.locator('#symbol-nav-strip')).toBeHidden();
         await expect(page.locator('#record-tap-button')).toHaveText('START RECORDING (TAP)');
-        await expect(page.locator('#sync-progress-text')).toHaveText('INTRO (Wait...)');
+        await expect(page.locator('#sync-progress-text')).toBeEmpty();
         // The tiles, their order and the loop are kept.
         expect((await hook(page, 'getOrder')).count).toBe(4);
         expect(await hook(page, 'getRound')).toMatchObject({ start: 0, end: 2 });
