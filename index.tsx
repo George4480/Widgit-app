@@ -19,7 +19,8 @@ import {
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
-    PACKAGE_EXTENSION, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage, type LoadContext, type PackageAsset, type PackageRead,
+    PACKAGE_EXTENSION, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage, type LoadContext, type PackageAsset, type PackageLimits,
+    type PackageRead,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
@@ -407,6 +408,7 @@ if (import.meta.env.MODE === 'test') {
             if (path === null) fastPathVerdicts.clear();
         },
         setFrameNotes: (list) => { frameNotes = list; },
+        setPackageLimits: (limits) => { packageLimits = limits ? { ...PACKAGE_LIMITS, ...limits } : PACKAGE_LIMITS; },
         setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
             syncPlaybackRate, orderLoopMode, orderInsertAt, scaffoldLastTile,
@@ -10235,12 +10237,15 @@ function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
     return byExt[ext] ?? (kind === 'pdf' ? 'application/pdf' : kind === 'image' ? 'image/png' : 'audio/wav');
 }
 
+/** The limits a package is held to (docs/project-format.md section 7.6); the tests lower them to try a package that is too large. */
+let packageLimits: Readonly<PackageLimits> = PACKAGE_LIMITS;
+
 /** Open a package: check it whole, then load its project with its board and songs. Nothing changes unless all of it opens. */
 async function openPackageFile(file: File, mine: number) {
     const refuse = (message: string) =>
         alert(`The package ${file.name} was not opened. ${message} Nothing in your open project changed.`);
-    if (file.size > PACKAGE_LIMITS.fileBytes) {
-        refuse(`It is ${Math.round(file.size / 1_048_576)} MB; a package may be at most ${Math.round(PACKAGE_LIMITS.fileBytes / 1_048_576)} MB.`);
+    if (file.size > packageLimits.fileBytes) {
+        refuse(`It is ${Math.round(file.size / 1_048_576)} MB; a package may be at most ${Math.round(packageLimits.fileBytes / 1_048_576)} MB.`);
         return;
     }
     const stop = new AbortController();
@@ -10251,6 +10256,7 @@ async function openPackageFile(file: File, mine: number) {
         let read: PackageRead;
         try {
             read = await readPackage(new Uint8Array(await file.arrayBuffer()), {
+                limits: packageLimits,
                 signal: stop.signal,
                 onProgress: (done, total) => progress.checking(done, total),
             });

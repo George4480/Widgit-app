@@ -15,6 +15,7 @@ import { ROOT, boardFiles, fixtureFile, uploadFiles } from './support/fixtures';
 import { buildProject, loadSpec, type ProjectSpec } from './support/project';
 import { syncPlayer } from './characterisation/c12-16-helpers';
 import { reportWithNothingHeld, SAID } from './migration/helpers';
+import { startKaraoke } from './characterisation/upload-define-helpers';
 import { contrastRatio, parseColour } from './support/colour';
 import { expect, test } from './support/test';
 
@@ -115,6 +116,21 @@ function samePackage(a: Buffer, b: Buffer): string[] {
         out.push('the manifests differ beyond their volatile fields');
     }
     return out;
+}
+
+/** A size as See Song says it (src/project/package.ts megabytes): in MB, to one decimal place. */
+const mb = (n: number) => `${Math.round((n / 1_048_576) * 10) / 10} MB`;
+
+/** The colour of a point of the open project's first page, as the page's picture holds it. */
+function pagePixel(page: Page, x: number, y: number): Promise<number[]> {
+    return page.evaluate(([px, py]) => {
+        const im = (window as any).__seesong.pages[0].image as CanvasImageSource;
+        const c = document.createElement('canvas');
+        c.width = 1; c.height = 1;
+        const ctx = c.getContext('2d')!;
+        ctx.drawImage(im, px, py, 1, 1, 0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+    }, [x, y]);
 }
 
 test.describe('@C12 Save all: the project with its board and songs, in one file', () => {
@@ -294,6 +310,111 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         const notPackage = readZipFree();
         expect(await openFile(page, { name: 'videos.zip', mimeType: 'application/zip', buffer: notPackage }))
             .toEqual(['The package videos.zip was not opened. It has no manifest.json, so it is not a See Song package. Nothing in your open project changed.']);
+    });
+
+    test.fail('Save all does not write a package too large to open again: it says how large, and offers Save project instead', {
+        tag: ['@known-defect', '@KD84'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Save all writes a package whatever its size, though See Song refuses to open one over 256 MB (docs/project-format.md section 7.6), so a project with long recordings can be saved in a file it cannot open again. writePackage (src/project/package.ts 203) checks none of the package limits, and savePackage (index.tsx 10051) does not ask. The refusal on opening rounds both sizes to whole megabytes, so it can say "It is 1 MB; a package may be at most 1 MB". The test lowers the limit with a test hook (setPackageLimits) rather than write 256 MB. Found by the owner\'s code review of #90.',
+        },
+    }, async ({ page }) => {
+        await buildProject(page, 'micro');
+        const pkg = await saveAll(page);
+        // Held to a limit below this package's size (as a 300 MB project is held to the format's 256 MB), See Song would
+        // refuse to open it, so Save all does not write it.
+        const limit = 1_048_576;
+        expect(pkg.buffer.length).toBeGreaterThan(limit);
+        await hook(page, 'setPackageLimits', { fileBytes: limit });
+        const downloaded: string[] = [];
+        page.on('download', (d) => { downloaded.push(d.suggestedFilename()); });
+        await page.locator('#btn-global-save-package').click();
+        const dialog = page.locator('.warning-modal-overlay:visible');
+        await expect(dialog.locator('.warning-modal-title')).toHaveText('Too large to save in one file');
+        await expect(dialog.locator('.warning-modal-body')).toHaveText(`The project with its board and songs would make a file of ${mb(pkg.buffer.length)}, `
+            + `more than the ${mb(limit)} a package may be, so See Song could not open it again. Save the project on its own, and keep its board and songs with it.`);
+        const file = await captureDownload(page, () => dialog.getByRole('button', { name: 'Save project only' }).click());
+        expect(file.name).toBe(`${fileBase(loadSpec('micro').title)}_project.json`);
+        expect(downloaded, 'no package was written').toEqual([file.name]);
+        // And the package it wrote before, opened under that limit, is refused with its size as it is.
+        expect(await openFile(page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer })).toEqual([
+            `The package ${pkg.name} was not opened. It is ${mb(pkg.buffer.length)}; a package may be at most ${mb(limit)}. Nothing in your open project changed.`,
+        ]);
+    });
+
+    test.fail('a board drawn as an SVG picture comes back from its package as that picture', {
+        tag: ['@known-defect', '@KD85'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A board made from an SVG picture is saved in its package but does not come back from it: the load report says the picture could not be read and asks for it to be dropped on the page. mimeOfOriginal (index.tsx 10231) knows no .svg, so the original is given back as a PNG, which the browser cannot draw. Found by the owner\'s code review of #90.',
+        },
+    }, async ({ page, browser }) => {
+        // Four outlined cells, each with a blue disc: a board a teacher might draw and save as an SVG.
+        const cells = [0, 1].flatMap((r) => [0, 1].map((c) => `<rect x="${60 + c * 270}" y="${80 + r * 340}" width="210" height="280" fill="#fff" stroke="#000" stroke-width="6"/>`
+            + `<circle cx="${165 + c * 270}" cy="${220 + r * 340}" r="60" fill="#1e5aa8"/>`));
+        const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#fff"/>${cells.join('')}</svg>`);
+        await startKaraoke(page, { board: [{ name: 'board.svg', mimeType: 'image/svg+xml', buffer: svg }], title: 'Drawn board' });
+        const pages = await hook(page, 'getPages');
+        expect(await pagePixel(page, 165, 220), 'the board is drawn from the SVG').toEqual([0x1e, 0x5a, 0xa8, 255]);
+        const pkg = await saveAll(page);
+        expect(entriesOf(pkg.buffer).get(`assets/${sha(svg)}`)?.equals(svg), 'the package holds the SVG byte for byte').toBe(true);
+
+        const fresh = await freshPage(browser, page);
+        try {
+            const messages = await openFile(fresh.page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer });
+            expect(messages).toEqual([reportOf('Drawn board', {
+                restored: [SAID.picturesFrom(['board.svg']), SAID.track('vocal', 'song8-full-44k.wav')],
+            })]);
+            expect(await hook(fresh.page, 'getPages')).toEqual(pages);
+            expect(await pagePixel(fresh.page, 165, 220), 'the board is drawn from the SVG again').toEqual([0x1e, 0x5a, 0xa8, 255]);
+        } finally {
+            await fresh.close();
+        }
+    });
+
+    test.fail('a package checked without the browser\'s own SHA-256 lets the page answer while it is checked: its Cancel works then', {
+        tag: ['@known-defect', '@KD89'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Where the browser has no crypto.subtle (See Song opened from a file, or over plain HTTP), opening a package checks every file in it with See Song\'s own SHA-256 without letting the page answer: its progress is not drawn and its Cancel cannot be pressed until every file has been checked. readPackage (src/project/package.ts 393) checks one entry after another with no pause, and the plain hash runs to the end in one go. Found by the owner\'s code review of #90.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(180_000);
+        await buildProject(page, 'micro');
+        const read = await readPackage(new Uint8Array((await saveAll(page)).buffer));
+        if (read.ok === false) throw new Error(read.problem.message);
+        // A large entry, as a later See Song might add one: 16 MB more to check.
+        const big = new Uint8Array(16 * 1_048_576);
+        for (let i = 0; i < big.length; i++) big[i] = (i * 31) % 251;
+        const pkg = await writePackage({ ...read.contents, extras: [{ path: 'definitions/big.bin', kind: 'definition', data: big }] },
+            { created: read.manifest.package.created });
+        // A page without a secure context (opened from a file, or over plain HTTP) has no crypto.subtle, so See Song
+        // checks each file with its own SHA-256, in the page.
+        await page.addInitScript(() => Object.defineProperty(Crypto.prototype, 'subtle', { get: () => undefined }));
+        await openApp(page);
+        expect(await page.evaluate(() => crypto.subtle === undefined)).toBe(true);
+        // Once the first file is checked, a timer is set; when it runs, it notes what the page says and presses Cancel.
+        await page.evaluate(() => {
+            const w = window as any;
+            w.__timerSaw = null;
+            let armed = false;
+            const status = () => document.querySelector('#package-progress [role="status"]')?.textContent ?? null;
+            new MutationObserver(() => {
+                if (armed || !/^Checking the package: \d+ of/.test(status() ?? '')) return;
+                armed = true;
+                setTimeout(() => {
+                    w.__timerSaw = status() ?? '(no progress shown)';
+                    document.querySelector<HTMLButtonElement>('#package-progress button')?.click();
+                }, 0);
+            }).observe(document.body, { subtree: true, childList: true, characterData: true });
+        });
+        await page.locator('#input-global-load').setInputFiles({ name: 'large.seesong', mimeType: 'application/octet-stream', buffer: Buffer.from(pkg) });
+        await expect.poll(() => page.evaluate(() => (window as any).__timerSaw), { timeout: 120_000 }).not.toBeNull();
+        // The timer ran while the files were still being checked (the page answered), so Cancel stopped the check.
+        expect(await page.evaluate(() => (window as any).__timerSaw)).toMatch(/^Checking the package: [1-4] of 5 files$/);
+        await expect(page.locator('#package-progress')).toHaveCount(0);
+        await expect(page.locator('#load-report')).toHaveCount(0);
+        expect((await hook(page, 'getView')).view, 'nothing opened').toBe('upload-view');
     });
 });
 

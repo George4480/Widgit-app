@@ -575,6 +575,43 @@ test('a voice with no entry changes nothing in the canon\'s timings: the ending 
     expect(await timing(), 'two voices, in unison').toEqual(together);
 });
 
+test.fail('with no voice left to come in, the leader still sings its ending loop: the timeline runs to its end and the preview shows it', {
+    tag: ['@known-defect', '@KD86', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'With no following voice left to come in (each entry cleared, as removing its step does), the canon\'s leader still sings its ending loop after its line, but the tiles\' timeline stops 1.5 s after the line (19.5 s; the leader ends at 22 s finishing in unison, 26 s with the loop twice), so a video whose song ends with the line is cut short, and through the ending the preview and the video hold the last tile instead of the loop. tileTimelineDuration (index.tsx 8919) counts the following voices\' ends only, and drawPreviewFrame\'s canon branch (7777) draws lanes only once a following voice has appeared. Found by the owner\'s code review of #96.',
+    },
+}, async ({ page }) => {
+    // Two voices; voice 2 comes in on step 5, and that step is removed, so only the leader sings. Its ending loop (steps
+    // 13 to 16) is still sung after its line: once more to finish in unison, or as many times as the repeats say.
+    const spec = loadSpec('canon');
+    await buildProject(page, { ...spec, canon: { ...spec.canon!, voices: 2, entries: [5], phrases: undefined } });
+    await backToOrder(page);
+    await stripButton(stripItems(page).nth(4), '×').click();
+    await expect.poll(async () => (await marksNote(page)).text).toContain('Voice 2\'s entry was cleared: its tile was removed.');
+    await orderToResult(page);
+    expect((await canonMarkSteps(page)).entries).toEqual([null]);
+    const { loopStart, loopEnd } = await hook(page, 'getCanon');
+
+    const ending = async (what: string, expected: { lead: number; leader: number }) => {
+        const got = { lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) };
+        expect(got, `${what}: the leader's line, then its ending`).toEqual(expected);
+        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the leader's end.
+        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.leader + 1.5);
+        // Through the ending, the preview shows the leader on the tile of the ending loop it is singing.
+        for (const t of [expected.lead + 1, expected.leader - 1]) {
+            const tile = await probe(page, 'voiceTileAt', 0, t);
+            expect(tile >= loopStart && tile <= loopEnd, `${what}: at ${t} s the leader sings tile ${tile}, in the ending loop`).toBe(true);
+            expect(await bandsAt(page, t), `${what}: the frame at ${t} s`).toEqual(await singingAt(page, t, [0]));
+        }
+    };
+    await expect(page.locator('#style-canon-unison')).toBeChecked();
+    await ending('finishing in unison', { lead: 18, leader: 22 });
+    await page.locator('#style-canon-unison').uncheck();
+    await segButton(page, 'canonLoopRepeats', 2).click();
+    await ending('the ending loop twice', { lead: 18, leader: 26 });
+});
+
 // ---- Row 8: Sync -----------------------------------------------------------
 
 // KD18, fixed (pending release) in B3: Enter and Space reached the Sync view's key handler behind an open dialog, which

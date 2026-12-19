@@ -452,4 +452,81 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 7], [7, 8]]);
     });
+
+    /** Four cards made into a video, with a round looping on the second and third. */
+    async function boardWithLoop(page: Page): Promise<void> {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await revealSettings(page);
+        await page.locator('#style-round-enabled').check();
+        const strip = page.locator('#round-pick-strip .trigger-tile');
+        await strip.nth(1).click();
+        await strip.nth(2).click();
+        expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
+    }
+
+    test.fail('a round loop marked on the video stays when the Audio panel makes its audio again', {
+        tag: ['@known-defect', '@KD83', '@C07'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A round loop marked on a made board\'s video is cleared when the board\'s audio is made again: by a new tempo or sound in the Audio panel, and as soon as a saved board is opened again (its audio is made again at once), so the loop its file keeps is lost too. The maker makes the project again from the board (build, src/workspace/make-board.ts 347), and compileBoard gives it a round with no loop (src/teach/compile-board.ts 164); only the video\'s look is carried over. Found by the owner\'s code review of #87.',
+        },
+    }, async ({ page }) => {
+        await boardWithLoop(page);
+        // A new tempo times the same four cards again: the loop is on the same two.
+        await setAudio(page, { tempo: 120 });
+        expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
+    });
+
+    test.fail('a round loop saved with a board stays when the board is opened again and its audio is made again', {
+        tag: ['@known-defect', '@KD83', '@C07'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A round loop marked on a made board\'s video is cleared when the board\'s audio is made again: by a new tempo or sound in the Audio panel, and as soon as a saved board is opened again (its audio is made again at once), so the loop its file keeps is lost too. The maker makes the project again from the board (build, src/workspace/make-board.ts 347), and compileBoard gives it a round with no loop (src/teach/compile-board.ts 164); only the video\'s look is carried over. Found by the owner\'s code review of #87.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await boardWithLoop(page);
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        expect(JSON.parse(text).round, 'saved with its loop').toEqual({ start: 1, end: 2 });
+        // Another day, in a page that holds nothing of it: its audio is made again from its music.
+        await startMaking(page);
+        await loadAndWait(page, text, { name: 'board.json' });
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
+    });
+
+    test.fail('a board whose music is a tune, saved as made from the rhythm cards, opens with that music left out and said, not as a failed load', {
+        tag: ['@known-defect', '@KD88', '@C12'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A made board whose file says it was made from rhythm cards but whose music is a tune replaces the open project, then says "Failed to parse project file ... Cannot read properties of undefined (reading \'map\')", with no load report. resourceProblem (src/project/resources.ts 45) checks the music but not that it suits the cards it was made from, so the maker, told the board has opened (seeSongHost.commit, index.tsx 10632), reads the tune\'s notes as rhythms (cardOfEvent, src/workspace/make-board.ts 311). Found by the owner\'s code review of #87.',
+        },
+    }, async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        // Its music made a tune, as another tool might write it: a valid tune, but these are rhythm cards.
+        saved.resources[0] = {
+            id: 'board', kind: 'pitch', set: 'rhythm', sound: { sound: 'bell', beat: true },
+            definition: {
+                version: 1, id: 'my-tune', title: 'My tune', tempo: 80, beatsPerBar: 4, countIn: 4, tonic: 60,
+                events: [{ id: 'e1', degree: 1, octave: 1, beats: 1 }, { id: 'e2', degree: 2, octave: 1, beats: 1 }],
+            },
+        };
+        await startMaking(page);
+        const messages = await loadAndWait(page, JSON.stringify({ ...saved, songTitle: 'Tune on rhythm cards' }), { name: 'board.json' });
+        // It opens, as a board whose music could not be used does: the music is left out and the report says why. (It
+        // once failed after the board had replaced the open project: the maker read the tune's notes as rhythms.)
+        expect(messages.join('\n')).toContain('The music this board was made with could not be used (its music is a tune, but it was made from cards for a rhythm), '
+            + 'so it was left out; its audio can be made again from the Audio panel.');
+        expect(messages.join('\n')).not.toContain('Failed to parse');
+        expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Tune on rhythm cards' });
+        expect((await hook(page, 'getFiles')).vocal, 'no songs made from music that is not these cards').toBeNull();
+    });
 });
