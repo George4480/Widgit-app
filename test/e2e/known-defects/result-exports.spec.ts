@@ -8,8 +8,10 @@ import { deflateSync } from 'node:zlib';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
-import { analyseVideo, exportOutcome, FPS } from '../support/exports';
+import { analyseVideo, exportOutcome, FPS, readExportMessage } from '../support/exports';
 import { buildProject } from '../support/project';
+import { armFault, exportFaults, faultsFired, hidePage } from '../support/export-faults';
+import { revealSettings } from '../support/settings';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
     openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
@@ -36,14 +38,41 @@ async function rendersSettled(page: Page, downloads: unknown[]): Promise<void> {
     }, { timeout: 45_000 }).toBe(true);
 }
 
+/** What an export of the project as it is draws at each frame (exportFrameAt, 720p). */
+async function framesNow(page: Page, frames: number[], stage?: number): Promise<string[]> {
+    const out: string[] = [];
+    for (const f of frames) {
+        out.push(await hook(page, 'exportFrameAt', stage === undefined ? 'single' : 'stage', f / FPS, 720, stage === undefined ? {} : { stage }));
+    }
+    return out;
+}
+
+/**
+ * What is amiss with a video's frames: each must be the frame `right` holds (30 dB or more, as export.spec.ts judges a
+ * frame) and clearly nearer it than what each of `wrong` would have drawn instead (by more than 3 dB). Empty when all
+ * is as it should be; a wrong frame identical to the right one is amiss too, since it shows nothing.
+ */
+async function framesUnlike(page: Page, file: Buffer, frames: number[], right: string[], wrong: Record<string, string[]>): Promise<string[]> {
+    const sets = [right, ...Object.values(wrong)];
+    const { psnr } = await analyseVideo(page, file, sets.flatMap((pngs) => pngs.map((png, i) => ({ frame: frames[i], png }))));
+    const amiss: string[] = [];
+    frames.forEach((f, i) => {
+        const r = psnr[i];
+        if (!(r >= 30)) amiss.push(`frame ${f}: ${r.toFixed(1)} dB against what the export draws`);
+        Object.keys(wrong).forEach((name, w) => {
+            const o = psnr[(w + 1) * frames.length + i];
+            if (!(r - o > 3)) amiss.push(`frame ${f}: ${r.toFixed(1)} dB against what the export draws, ${o.toFixed(1)} dB against ${name}`);
+        });
+    });
+    return amiss;
+}
+
 // ---- Row 11: exports -----------------------------------------------------
 
-test.fail('Ctrl+Z during an export leaves the project as it was', {
-    tag: ['@known-defect', '@KD29', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The rendering overlay stops the mouse but not the keyboard: the export button keeps the focus and the global keydown handler (index.tsx 1133-1184) still runs, so Ctrl+Z undoes (historyUndo, index.tsx 8211) while the video is being drawn; here the undone snapshot has no tiles, so the rest of the video is drawn without them. beginRenderUI (index.tsx 7017) neither moves the focus nor blocks keys. Plan: known defect.',
-    },
+// Fixed (pending release): while an export runs, the page behind its overlay is inert, the focus is on the overlay, and
+// the app's keys are not taken.
+test('Ctrl+Z during an export leaves the project as it was', {
+    tag: ['@KD29', '@C11'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -57,12 +86,10 @@ test.fail('Ctrl+Z during an export leaves the project as it was', {
         .toEqual(before);
 });
 
-test.fail('Enter during an export does not start another render', {
-    tag: ['@known-defect', '@KD29', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The export button keeps the keyboard focus under the rendering overlay, so Enter clicks it again and confirmExport starts a second renderVideo (index.tsx 980, 7096) while the first runs: nothing checks whether an export is already running (renderAbort, index.tsx 7016). Plan: known defect.',
-    },
+// Fixed (pending release): the focus leaves the export button for the overlay as the export starts, so Enter presses
+// nothing, and an export asked for while one runs does not start.
+test('Enter during an export does not start another render', {
+    tag: ['@KD29', '@C11'],
 }, async ({ page }) => {
     await page.addInitScript(encoderProbe());
     await timedProject(page);
@@ -76,60 +103,118 @@ test.fail('Enter during an export does not start another render', {
     expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
 });
 
-test.fail('a second export started during the first cannot start, or both files come out right', {
-    tag: ['@known-defect', '@KD30', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Two renders share the result canvas. When the first ends, runRenderBatch\'s finally (index.tsx 7149-7156) calls endHiResRender (index.tsx 6106) and hides the overlay, so the second goes on drawing 640 x 360 frames into its 1280 x 720 video (about 34 dB against what it should draw), with no overlay and no working Cancel. The second starts from the keyboard (Tab to Backing, Enter), which the overlay does not block. Plan: known defect.',
-    },
+// Fixed (pending release): one export at a time. Behind the overlay the page is inert, so neither the keyboard nor the
+// mouse reaches another export button, and a click made on one by a script starts nothing while an export runs.
+test('a second export asked for during the first does not start, and the first comes out right', {
+    tag: ['@KD30', '@C11'],
 }, async ({ page }) => {
     test.setTimeout(90_000);
     await page.addInitScript(encoderProbe());
     await timedProject(page);
     await toResult(page);
     await hook(page, 'forceExportPath', 'fast');
-    const downloads = collectDownloads(page);
-    await page.locator('#download-full-mix').click();
-    // Half way, so that much of the second video is drawn after the first ends.
-    await renderUnderWay(page, 50);
-    // The mouse can't reach Backing under the overlay; the keyboard can.
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter');
-    await rendersSettled(page, downloads);
-    const renders = (await encoderCounts(page)).videoEncoders;
-
-    // What every frame of either video should be.
+    // What the video's frames should be, as it is asked for.
     const FRAMES = [30, 120, 200, 254];
     const expected = [];
     for (const f of FRAMES) expected.push({ frame: f, png: await hook(page, 'exportFrameAt', 'single', f / 30, 720) });
-    const wrong: string[] = [];
-    for (const file of downloads) {
-        const a = await analyseVideo(page, file.buffer, expected);
-        a.psnr.forEach((p, i) => { if (p < 40) wrong.push(`${file.name} frame ${FRAMES[i]}: ${p.toFixed(1)} dB`); });
-    }
-    expect(renders === 1 ? [] : wrong, `frames of ${renders} videos unlike what the export draws (PSNR under 40 dB)`).toEqual([]);
+    const downloads = collectDownloads(page);
+    const backing = page.locator('#download-backing');
+    const at = (await backing.boundingBox())!;
+    await page.locator('#download-full-mix').click();
+    // Half way, so that much of a second video would be drawn after the first ends.
+    await renderUnderWay(page, 50);
+    // The keyboard: Tab goes to the overlay's Cancel, not on to Backing (as it did, KD30).
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id), 'the focus after Tab').toBe('btn-cancel-render');
+    // The mouse: a click where Backing is lands on the overlay.
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    // A script: a click on Backing itself.
+    await backing.evaluate((b) => (b as HTMLElement).click());
+    expect((await hook(page, 'getUi')).exporting, 'the first export is still running').toBe(true);
+    await rendersSettled(page, downloads);
+    expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
+    expect(downloads.map((d) => d.name), 'files made').toHaveLength(1);
+    const a = await analyseVideo(page, downloads[0].buffer, expected);
+    const wrong = a.psnr.flatMap((p, i) => (p < 40 ? [`frame ${FRAMES[i]}: ${p.toFixed(1)} dB`] : []));
+    expect(wrong, 'frames unlike what the export draws (PSNR under 40 dB)').toEqual([]);
 });
 
-test.fail('a video\'s file name tags the stage that was previewed when its export started', {
-    tag: ['@known-defect', '@KD31', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'renderVideo works out the stage tag for the name only after the render (index.tsx 7114-7116), and the stage buttons still work during an export from the keyboard, so choosing another stage while a video renders names it after the new stage (and the frames after the change draw that stage too). Plan: known defect.',
-    },
+// Fixed (pending release): the stage previewed as an export starts is fixed then, for its name and for every frame it
+// draws. A person cannot choose another stage meanwhile (the page is inert); a stage chosen some other way, here by a
+// script's click, reaches neither.
+test('a video\'s file name tags the stage that was previewed when its export started', {
+    tag: ['@KD31', '@C11'],
 }, async ({ page }) => {
     await buildProject(page, 'micro');
     await resultReady(page);
     const STAGES = '#scaffold-result-preview-buttons';
     await previewButton(page, 'Stage 1', STAGES).click();
     expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
+    // Frames late in the song, where Stage 1 and Stage 2 draw differently.
+    const FRAMES = [150, 180];
+    const stage1 = await framesNow(page, FRAMES, 1);
+    const stage2 = await framesNow(page, FRAMES, 2);
     await hook(page, 'forceExportPath', 'fast');
     const file = await captureDownload(page, async () => {
         await page.locator('#download-full-mix').click();
         await renderUnderWay(page, 5);
         await previewButton(page, 'Stage 2', STAGES).focus();
         await page.keyboard.press('Enter');
+        await previewButton(page, 'Stage 2', STAGES).evaluate((b) => (b as HTMLElement).click());
+        expect((await hook(page, 'getUi')).exporting, 'the export is still running').toBe(true);
     });
     expect(file.name).toBe('Micro_stage1_full.webm');
+    expect(await framesUnlike(page, file.buffer, FRAMES, stage1, { 'Stage 2': stage2 }), 'the video draws Stage 1 throughout').toEqual([]);
+});
+
+// B3.4: an export cannot be disturbed. Each key the criterion names is pressed as a person would, part of the way
+// through, where it would otherwise do something: Ctrl+Z with an edit to undo, Ctrl+Y with one to redo, Enter and Space
+// with the focus where it was when the export was asked for.
+test('keys pressed during an export change nothing in it and start no other (B3.4)', {
+    tag: ['@KD29', '@KD31', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(encoderProbe());
+    await buildProject(page, 'micro');
+    await resultReady(page);
+    await revealSettings(page);
+    await previewButton(page, 'Stage 1', '#scaffold-result-preview-buttons').click();
+    // An edit to undo and one to redo, and what the video would draw after each.
+    const FRAMES = [30, 90, 150, 210];
+    const undone = await framesNow(page, FRAMES);
+    await setMode(page, 'sheet');
+    const right = await framesNow(page, FRAMES);
+    await setMode(page, 'spotlight');
+    const redone = await framesNow(page, FRAMES);
+    await page.keyboard.press('Control+z');
+    const state = async () => ({ undo: await undoInfo(page), timings: await timings(page), style: await hook(page, 'getStyle') });
+    const before = await state();
+    expect(before.style.presentationMode, 'after one undo').toBe('sheet');
+    expect(before.undo.redoDepth, 'an edit to redo').toBe(1);
+
+    await hook(page, 'forceExportPath', 'fast');
+    const downloads = collectDownloads(page);
+    const full = page.locator('#download-full-mix');
+    await full.click();
+    await renderUnderWay(page, 5);
+    // The page behind the overlay is inert, and the focus is on the overlay.
+    expect(await page.evaluate(() => document.activeElement?.id), 'the focus during the export').toBe('rendering-overlay');
+    expect(await full.evaluate((b) => b.closest('[inert]') !== null), 'the export button is inert').toBe(true);
+    for (const key of ['Control+z', 'Control+y', 'Enter', 'Space']) {
+        await page.keyboard.press(key);
+        expect((await hook(page, 'getUi')).exporting, `the export is running after ${key}`).toBe(true);
+        expect(await state(), `the project after ${key}`).toEqual(before);
+    }
+    await rendersSettled(page, downloads);
+
+    expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
+    expect(downloads.map((d) => d.name), 'files made').toEqual(['Micro_stage1_full.webm']);
+    expect(await framesUnlike(page, downloads[0].buffer, FRAMES, right, { 'the edit undone': undone, 'the edit redone': redone }),
+        'the video draws the project as it was asked for').toEqual([]);
+    expect(await state(), 'the project after the export').toEqual(before);
+    // The page is the person's again, with the focus back where the export was asked from.
+    expect(await full.evaluate((b) => b.closest('[inert]') === null), 'the export button is no longer inert').toBe(true);
+    await expect(full).toBeFocused();
 });
 
 // ---- Row 11: the real-time recording ---------------------------------------
@@ -189,7 +274,8 @@ test('a progressive video whose recording cannot start closes its screen and say
     const mark = await recordingMark(page);
     const outcome = await exportOutcome(page, '#btn-export-progressive', { timeoutSec: 20 });
     expect(await recorderRefusals(page), 'the recorder refused').not.toEqual([]);
-    expect(outcome.alert, 'the page says it cannot record').toBe('Recording not supported or codec missing.');
+    expect(outcome.alert, 'the page says it cannot record').toBe('This browser cannot record the video');
+    expect(outcome.text, 'and offers the practice videos, which need no recorder').toContain('Use Export practice videos instead');
     await expect(page.locator('#rendering-overlay')).toBeHidden();
     expect((await hook(page, 'getUi')).exporting, 'no export running').toBe(false);
     await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
@@ -257,7 +343,8 @@ test('a progressive video whose sound will not start says so and closes its scre
     await buildProject(page, 'micro');
     const mark = await recordingMark(page);
     const outcome = await exportOutcome(page, '#btn-export-progressive', { timeoutSec: 30 });
-    expect(outcome.alert, 'the page says why').toBe('The sound would not start, so the video could not be recorded as it plays.');
+    expect(outcome.alert, 'the page says why').toBe('The sound would not start');
+    expect(outcome.text, 'that no video was saved').toContain('no video was saved');
     await expect(page.locator('#rendering-overlay')).toBeHidden();
     expect((await hook(page, 'getUi')).exporting, 'no export running').toBe(false);
     await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
@@ -303,6 +390,104 @@ test('in a browser with no MediaRecorder, a real-time export is made frame by fr
     const again = await exportOutcome(page, '#download-backing', { timeoutSec: 45 });
     expect(again.file?.name, 'the next video').toMatch(/_backing\.webm$/);
     expect((await recordingMark(page)).captures, 'canvas captures made by the next export').toBe(mark.captures);
+});
+
+// ---- Row 11: exports that fail or are interrupted -------------------------
+// Found by trying each fault the plan's criterion B3.5 names on main (support/export-faults.ts): the encoder failing
+// partway, no encoder or recorder taking the video, a song that cannot be decoded, the browser not taking the file, a
+// video that cannot be read back, and the page hidden during a recording. The Full, Backing and stage videos recovered
+// from each but the last; the progressive video, which ran outside their wrapper, did not. Every export now ends in
+// one wrapper (runExport), which tells a failure in See Song's own message: export-recovery.spec.ts tries each fault
+// on each way out.
+
+/** Whether the export has ended, however it ended: the page holds no export, and its screen is gone. */
+async function exportEnded(page: Page, timeout: number): Promise<void> {
+    await expect.poll(async () => (await hook(page, 'getUi')).exporting, { timeout, message: 'the export has ended' }).toBe(false);
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+}
+
+// Fixed (pending release): a recording stops at once when See Song is hidden, offers nothing, and says why.
+test('a video recorded as it plays is not offered when See Song is hidden partway: the page says why', {
+    tag: ['@KD90', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    await hook(page, 'forceExportPath', 'realtime');
+    const downloads = collectDownloads(page);
+    await page.locator('#download-full-mix').click();
+    await renderUnderWay(page, 10);
+    await hidePage(page, 2000);
+    await exportEnded(page, 60_000);
+    await page.waitForTimeout(500);
+    expect(downloads.map((d) => d.name), 'no video is offered').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says why').toContainText(/hidden/i);
+    const said = await readExportMessage(page);
+    expect(said.alert).toBe('The video stopped when See Song was hidden');
+    expect(said.text, 'what to do').toContain('keep See Song in front until it finishes');
+    await expect(page.locator('#download-full-mix'), 'the focus is back on the button').toBeFocused();
+});
+
+// Fixed (pending release): the progressive video hands its file over in the same wrapper as the others, so a browser
+// that does not take it ends the export, and the page says the video was not saved.
+test('a progressive video whose file the browser does not take closes its screen and says so', {
+    tag: ['@KD91', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    const downloads = collectDownloads(page);
+    await armFault(page, 'handover');
+    await page.locator('#btn-export-progressive').click();
+    await expect.poll(() => faultsFired(page), { timeout: 90_000, message: 'the file was handed over' }).toEqual(['handover']);
+    await exportEnded(page, 10_000);
+    expect(downloads, 'no file').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says the file was not saved').toContainText(/not saved/i);
+    expect((await hook(page, 'getTileCache')).exporting, 'the pictures are let go').toEqual([]);
+    expect((await readExportMessage(page)).alert).toBe('The video was not saved');
+    await expect(page.locator('#btn-export-progressive'), 'the focus is back on the button').toBeFocused();
+});
+
+// Fixed (pending release): a song that cannot be read stops the progressive video, as it stops the others.
+test('a progressive video whose song cannot be read is not made silent: the page says why', {
+    tag: ['@KD92', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    const downloads = collectDownloads(page);
+    await armFault(page, 'decode');
+    await page.locator('#btn-export-progressive').click();
+    await exportEnded(page, 90_000);
+    await page.waitForTimeout(500);
+    expect(await faultsFired(page)).toEqual(['decode']);
+    expect(downloads.map((d) => d.name), 'no silent video').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says the song could not be read').toContainText(/song/i);
+    expect((await readExportMessage(page)).alert).toBe('The song could not be read');
+});
+
+// Fixed (pending release): the recording's sound is closed once, however the recording ends, and its failure is told.
+test('a recording that stops partway lets go of its sound once, with no error', {
+    tag: ['@KD93', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await page.addInitScript(recordingProbe());
+    await buildProject(page, 'micro');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const downloads = collectDownloads(page);
+    await hook(page, 'forceExportPath', 'realtime');
+    const mark = await recordingMark(page);
+    await armFault(page, 'recorder');
+    await page.locator('#download-full-mix').click();
+    await exportEnded(page, 60_000);
+    await page.waitForTimeout(1_000);
+    expect(await faultsFired(page)).toEqual(['recorder']);
+    expect(downloads, 'no file').toEqual([]);
+    expect(errors, 'errors in the page').toEqual([]);
+    await expect.poll(() => recordingLeft(page, mark), { message: 'what the export took' }).toEqual({ liveCaptures: 0, openContexts: 0 });
+    expect((await readExportMessage(page)).alert).toBe('The video stopped partway');
 });
 
 // ---- Row 10: the Result view ---------------------------------------------

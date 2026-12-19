@@ -153,9 +153,10 @@ test.describe('@C11 sync-issues confirmation', () => {
             [1, 2, 3, 4].map((n) => `⚠️ Tile ${n} (Un-synced Timing): Tile has not been synchronized (has no timing data).`));
         await expect(modal.body.locator('p').last()).toHaveText('Problematic tiles have been highlighted with red (missing timing) and yellow (time gaps) borders in the Step 3 synchronization timeline.');
         await expect(modal.buttons).toHaveText(['Go Back & Fix', 'Export Anyway']);
-        // A click on the backdrop closes it.
+        // A click on the backdrop closes it, with the focus back on the button that asked (KD51).
         await modal.overlay.click({ position: { x: 5, y: 5 } });
         await expect(modal.overlay).toHaveCount(0);
+        await expect(page.locator('#btn-export-manifest')).toBeFocused();
 
         // Every export asks the same way, the stage ones too.
         await page.locator('#scaffold-result-enabled').check();
@@ -164,6 +165,7 @@ test.describe('@C11 sync-issues confirmation', () => {
             await expect(modal.title, button).toHaveText('⚠️ Export Warning: Sync Issues Detected');
             await modal.overlay.click({ position: { x: 5, y: 5 } });
             await expect(modal.overlay).toHaveCount(0);
+            await expect(page.locator(button), button).toBeFocused();
         }
         await page.locator('#scaffold-result-enabled').uncheck();
 
@@ -173,15 +175,18 @@ test.describe('@C11 sync-issues confirmation', () => {
             await modal.button('Export Anyway').click();
         });
         await expect(modal.overlay).toHaveCount(0);
+        await expect(page.locator('#btn-export-manifest')).toBeFocused();
         expect(file.name).toBe('see-song_manifest.json');
         expect(JSON.parse(file.buffer.toString('utf8'))).toMatchObject({ songName: 'Untitled Song', numberOfSymbols: 4 });
 
         // Go Back & Fix: the Sync view, with the first issue's tile selected and every
-        // untimed tile marked in the nav strip.
+        // untimed tile marked in the nav strip. Nothing is recorded, so the strip is hidden and
+        // the keyboard lands on the button that starts the recording (KD51).
         await page.locator('#download-full-mix').click();
         await modal.button('Go Back & Fix').click();
         await expect(modal.overlay).toHaveCount(0);
         await syncReady(page);
+        await expect(page.locator('#record-tap-button')).toBeFocused();
         expect((await hook(page, 'getUi')).selectedSyncIndex).toBe(0);
         expect(await navItems(page).evaluateAll((els) => els.map((e) => e.classList.contains('warning-unsynced'))))
             .toEqual([true, true, true, true]);
@@ -207,9 +212,18 @@ test.describe('@C11 sync-issues confirmation', () => {
         await expect(modal.body.locator('p').first()).toContainText('we detected 1 synchronization issue(s).');
         await expect(modal.body.locator('.warning-issue-item')).toHaveText(['⏱️ Tile 2 (Time Gap): Gap of 1.50s detected after this tile.']);
         await expect(modal.body.locator('.warning-issue-item.gap')).toHaveCount(1);
+        // One issue fits its box, so the list is no stop for Tab (KD51): Tab goes from one button to the other.
+        await expect(modal.body.locator('.warning-issue-list')).not.toHaveAttribute('tabindex');
+        await expect(modal.button('Go Back & Fix')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(modal.button('Export Anyway')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(modal.button('Go Back & Fix')).toBeFocused();
         await modal.button('Go Back & Fix').click();
         await syncReady(page);
         expect((await hook(page, 'getUi')).selectedSyncIndex).toBe(1);
+        // The keyboard lands on that tile in the strip, where the fixing starts (KD51).
+        await expect(navItems(page).nth(1)).toBeFocused();
         expect(await navItems(page).evaluateAll((els) => els.map((e) =>
             ['warning-unsynced', 'warning-gap'].filter((c) => e.classList.contains(c)).join(' '))))
             .toEqual(['', 'warning-gap', '']);
@@ -298,6 +312,8 @@ test.describe('@C11 rendering overlay', () => {
         await expect(page.locator('#rendering-title')).toHaveText('Cancelling…');
         await expect(overlay).toBeHidden();
         expect((await hook(page, 'getUi')).exporting).toBe(false);
+        // A cancel is not a failure: See Song says nothing of it.
+        await expect(page.getByRole('alertdialog'), 'no message after Cancel').toHaveCount(0);
         // Recorded as it is: the preview goes back to 0 after an export, cancelled or not.
         expect((await hook(page, 'getPreview')).time).toBe(0);
         await expect(page.locator('#preview-canvas')).toHaveJSProperty('width', 640);

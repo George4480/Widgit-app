@@ -29,7 +29,9 @@ import fs from 'node:fs';
 import { APP_PATH, hook } from './support/app';
 import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject } from './support/project';
-import { analyseVideo, exportFile, FPS, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC } from './support/exports';
+import {
+    analyseVideo, exportFile, FPS, readExportMessage, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC, type ExportSaid,
+} from './support/exports';
 import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
 import { avcCodecString, parseMp4, soundEndSec, soundPacketSteps, trackSamples } from './support/mp4';
 import { parseWebm, trackBlocks } from './support/webm';
@@ -77,13 +79,13 @@ function factsOf(buf: Buffer): Facts {
 
 /**
  * Where a browser cannot record as it plays, the progressive video, which has no frame-by-frame way, cannot be made,
- * and the app must say so: each message, with what the page's console says when it is the reason. Firefox on CI keeps
- * its sound suspended and Playwright's WebKit on Linux has no MediaRecorder (18 December 2026). Chromium records, so
- * there the progressive video must be made.
+ * and the app must say so: the title of each message See Song shows, with what the page's console says when it is the
+ * reason. Firefox on CI keeps its sound suspended and Playwright's WebKit on Linux has no MediaRecorder (18 December
+ * 2026). Chromium records, so there the progressive video must be made.
  */
 const CANNOT_RECORD_HERE: Record<string, RegExp> = {
-    'The sound would not start, so the video could not be recorded as it plays.': /\[render\] the sound would not start/,
-    'Recording not supported or codec missing.': /\[render\] no recorder would start/,
+    'The sound would not start': /\[render\] the sound would not start/,
+    'This browser cannot record the video': /\[render\] no recorder would start/,
 };
 
 /** The ways the app makes a video, each taken on purpose. */
@@ -109,25 +111,32 @@ test.describe('export smoke test (S.1)', () => {
             const last = timings[timings.length - 1];
             const song = Math.max(manifest().audio[spec.audio!.full!].seconds, (last.end || last.start) + 1.5);
             const expected = ex.progressive ? (spec.stages!.count + 1) * (TITLE_SEC + song) : song;
-            // What the page says while it exports: a failed render tells the person in an alert (which Playwright would
-            // otherwise dismiss without a word) and the console. Kept, so a failed export in this browser says why.
+            // What the page says while it exports: a failed export tells the person in See Song's own message (read
+            // here, then closed) and the console. Kept, so a failed export in this browser says why. The browser's own
+            // pop-up would be a step back from that message: one is kept too, and is a failure.
             const said: string[] = [];
-            // An alert ends the wait: a failed export says so at once, rather than after the download's time runs out.
-            let alertText: string | undefined;
-            let alerted: (message: string) => void = () => {};
-            const alert = new Promise<never>((_, reject) => { alerted = (m) => reject(new Error(`The page alerted: ${m}`)); });
-            page.on('dialog', (d) => { said.push(`${d.type()}: ${d.message()}`); alertText ??= d.message(); alerted(d.message()); void d.dismiss(); });
+            let message: ExportSaid | undefined;
+            page.on('dialog', (d) => { said.push(`the browser's own pop-up, ${d.type()}: ${d.message()}`); void d.dismiss(); });
             page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') said.push(`console.${m.type()}: ${m.text()}`); });
             let file: Awaited<ReturnType<typeof exportFile>>;
             try {
                 const exported = exportFile(page, ex.button, { path: ex.path, timeoutSec: 200 });
-                exported.catch(() => {}); // when the alert wins, the download's wait ends with the page
-                file = await Promise.race([exported, alert]);
+                // A message ends the wait: a failed export says so at once, rather than after the download's time runs out.
+                const told = readExportMessage(page, 200_000).then((m): never => {
+                    message = m;
+                    said.push(`See Song said: ${m.alert}. ${m.text}`);
+                    throw new Error(`The page said: ${m.alert}`);
+                });
+                const popup = page.waitForEvent('dialog', { timeout: 200_000 })
+                    .then((d): never => { throw new Error(`The browser's own pop-up: ${d.message()}`); });
+                // The ones that lose wait on, then end with the page: nothing is listening by then.
+                for (const waiting of [exported, told, popup]) waiting.catch(() => {});
+                file = await Promise.race([exported, told, popup]);
             } catch (e) {
-                const why = alertText ? CANNOT_RECORD_HERE[alertText] : undefined;
+                const why = message ? CANNOT_RECORD_HERE[message.alert] : undefined;
                 if (ex.progressive && testInfo.project.name !== 'chromium' && why?.test(said.join('\n'))) {
                     await expect(page.locator('#rendering-overlay'), 'the render screen closes').toBeHidden();
-                    testInfo.annotations.push({ type: 'cannot be made here', description: `${testInfo.project.name}: "${alertText}" (${said.filter((l) => l.includes('[render]')).join('; ')})` });
+                    testInfo.annotations.push({ type: 'cannot be made here', description: `${testInfo.project.name}: "${message!.alert}" (${said.filter((l) => l.includes('[render]')).join('; ')})` });
                     return;
                 }
                 const stood = await recordingStatus(page);

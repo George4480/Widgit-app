@@ -286,6 +286,28 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#rendering-overlay')).toBeHidden();
     });
 
+    // How long the new audio takes is not known: while the screen waits for it, its progress bar is empty and has no
+    // value (to a screen reader, one that is busy), not the value the last video left on it (B3.9).
+    test('while a save waits for the new audio, the progress bar has no value, whatever the last video reached', async ({ page }) => {
+        test.setTimeout(300_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setExportSize(page, 720);
+        await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
+        const bar = page.locator('#rendering-progress');
+        expect(Number(await bar.getAttribute('aria-valuenow')), 'the last video took the bar part of the way at least').toBeGreaterThan(0);
+        await openAudio(page);
+        await page.locator('#audio-tempo').fill('120');
+        await captureDownload(page, async () => {
+            await page.locator('#btn-global-save').click();
+            await expect(page.locator('#rendering-title')).toHaveText('Making the audio again…');
+            await expect(bar).not.toHaveAttribute('aria-valuenow');
+            await expect(page.locator('#rendering-progress-bar')).toHaveAttribute('style', /width: 0%/);
+        });
+    });
+
     test('Cancel while a video waits for the new audio: nothing is downloaded, and the audio is still made', async ({ page }) => {
         await startMaking(page);
         for (const name of ['Beet', 'Cherry']) await card(page, name).click();

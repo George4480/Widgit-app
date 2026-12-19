@@ -156,7 +156,7 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; an export that fails or is cancelled leaving the page as it found it; one export at a time, with every export button right throughout; and what an export says reaching a screen reader | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `export-states.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
@@ -246,9 +246,9 @@ expected-fail test, and a fixed one only normal tests.
 | KD26 | open | C10 | Stage changes made on the Result view aren't announced to screen readers: the only live region is in the Sync view. | `known-defects/result-exports.spec.ts` |
 | KD27 | open | C10 | The warning that a mode can't show the round or canon is written into a section that mode hides, so it is never seen. | `known-defects/result-exports.spec.ts` |
 | KD28 | open | C10 | Tile cards change size with their pictures, and in rounds and canons the cards differ in size within a lane: the neighbours are drawn at the next and previous sizes, as on the conveyor. Whether a lane's cards should be one size is the owner's decision (asked 18 December). Its third part, cards spilling out of their lanes, is KD67. | `known-defects/result-exports.spec.ts` |
-| KD29 | open | C11 | Keys still reach the app during an export: Ctrl+Z undoes into the video being drawn, and Enter starts another render. | `known-defects/result-exports.spec.ts` |
-| KD30 | open | C11 | A second export started during the first shares its canvas: when the first ends, the second goes on at preview size, with no overlay and no working Cancel. | `known-defects/result-exports.spec.ts` |
-| KD31 | open | C11 | A video's stage tag is read after the render, so a stage chosen during an export renames the file. | `known-defects/result-exports.spec.ts` |
+| KD29 | fixed (pending release) | C11 | Keys still reached the app during an export: Ctrl+Z undid into the video being drawn, and Enter started another render. While an export runs, or waits to start, the page behind its overlay is now inert and the focus is on the overlay, so Enter and Space press nothing and the app takes no key; the focus goes back to the export button when it ends. | `known-defects/result-exports.spec.ts` |
+| KD30 | fixed (pending release) | C11 | A second export started during the first shared its canvas: when the first ended, the second went on at preview size, with no overlay and no working Cancel. Only one export now runs at a time: the keyboard and the mouse cannot reach another export button while one runs, and an export asked for some other way, as a script's click, does not start. | `known-defects/result-exports.spec.ts` |
+| KD31 | fixed (pending release) | C11 | A video's stage tag was read after the render, so a stage chosen during an export renamed the file (and the frames after it drew that stage). The stage previewed as an export starts is now fixed then, for the file's name and for every frame. | `known-defects/result-exports.spec.ts` |
 | KD32 | fixed (pending release) | C12 | A file without pages is half-applied: the title, style, stages and latency change before the load fails. | `migration.spec.ts` |
 | KD33 | fixed (pending release) | C12 | An undecodable custom picture means the file is refused with a message, instead of opening with a placeholder where the picture was. (It used to hang the load.) | `migration.spec.ts` |
 | KD34 | fixed (pending release) | C12 | Steps that point at missing tiles shift the timings onto other tiles. | `migration.spec.ts` |
@@ -268,7 +268,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD48 | fixed (the Contrast and theme buttons were removed, 2026-12-14) | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
 | KD49 | fixed in the UI overhaul | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
 | KD50 | fixed (pending release) | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
-| KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
+| KD51 | fixed (pending release) | C16 | The sync-issues warning didn't take the focus or close on Escape, and Enter behind it opened a second warning. It is now a dialog like the load report: it opens with the focus on Go Back & Fix, Tab goes round its own buttons (and its list of issues, where that is too long for its box and scrolls), Escape or a click beside it closes it with the focus back on the button that asked, as Export Anyway does, and only one opens at a time. Go Back & Fix takes the keyboard to where the fixing starts: the first tile with an issue in the Sync view's strip, Start Recording while nothing is recorded, or the canon voice chosen. | `known-defects/project-undo-settings.spec.ts`, `characterisation/c11-exports-ui.spec.ts`, `characterisation/c12-save-load.spec.ts`, `known-defects/order-sync-stages.spec.ts` |
 | KD52 | fixed (pending release) | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 | KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD54 | fixed (pending release) | C17 | The canon picker's pressed voice button and its voice badges have text under WCAG AA's 4.5:1 on the voice colours: dark text on voice 2's red is 4.3:1, and the white V2 to V4 badges are 3.9:1, 3.3:1 and 3.2:1. | `known-defects/result-exports.spec.ts` |
@@ -307,6 +307,11 @@ expected-fail test, and a fixed one only normal tests.
 | KD87 | fixed (pending release) | C12 | A save note that appeared while the board note (Putting the pictures back) was up went on top of it and hid its Cancel. Found by the owner's code review of #98. The notes under the app bar are now stacked one under the other whenever one shows or goes: the save note first, the board note under it, whichever came up first, and a note that goes lets the one under it move up. | `known-defects/project-undo-settings.spec.ts` |
 | KD88 | fixed (pending release) | C12 | A made board whose file said it was made from rhythm cards but whose music was a tune replaced the open project, then said "Failed to parse project file", with no load report. Found by the owner's code review of #87. Music must now suit the cards it names, a rhythm the Fruit characters or Syllables and a tune the other four sets. Music that does not is left out, and the load report says why and what can still be done: a rhythm board's audio can be made again from its cards on the Audio panel, but a held card (a bell, hand sign, stave or pitch card) is known only from the music, so a board of them cannot have its audio made again. Cards this build does not know are not checked against, and nothing is promised of them. | `rhythm-make.spec.ts`, `pitch-make.spec.ts` |
 | KD89 | fixed (pending release) | C12 | Where the browser has no crypto.subtle (See Song opened from a file, or over plain HTTP), opening a package checked every file in it without letting the page answer: its progress was not drawn and its Cancel could not be pressed until the check was over. Found by the owner's code review of #90. The checks now pause for the page after each file and after each mebibyte of a long hash, and a Cancel stops them at the next pause. The ZIP's own CRC-32 check, before the files are checked, still runs in one go (about 0.8 s for a 256 MB package on the test machine). | `package.spec.ts` |
+| KD90 | fixed (pending release) | C11 | A video recorded as it plays went on recording while See Song was hidden (another tab or window in front), though a hidden page draws nothing: the file held the last picture for as long as the page was hidden (2 s hidden, 2.03 s of the video stood still), and it was offered with no word. Found by trying B3.5's faults on main. The recording now stops at once when See Song is hidden, nothing is offered, and the page says why and to keep See Song in front until the video is made. | `known-defects/result-exports.spec.ts` |
+| KD91 | fixed (pending release) | C11 | A progressive video whose file the browser did not take left the "Rendering…" screen up for good: the error escaped, so the export never ended, its pictures stayed held, and no other export could be made. Found by trying B3.5's faults on main. It now hands its file over inside the same wrapper as the other exports, so it ends as they do, and the page says the video was not saved. | `known-defects/result-exports.spec.ts` |
+| KD92 | fixed (pending release) | C11 | A progressive video whose song could not be read was made without sound, and offered with no word; the other videos stopped and said so. Found by trying B3.5's faults on main. It now stops as they do, and the page says the song could not be read and how to add it again. | `known-defects/result-exports.spec.ts` |
+| KD93 | fixed (pending release) | C11 | A recording that failed partway let go of its sound twice, once for the failure and once as the recorder stopped, and the second threw an error in the page ("Cannot close a closed AudioContext"). Found by trying B3.5's faults on main. Its sound is now closed once, however the recording ends, and the page says the video stopped partway. | `known-defects/result-exports.spec.ts` |
+| KD94 | fixed (pending release) | C12, C11, C16 | A double click on Save, Save all or Export Manifest made the file twice, two downloads of the same project. And the second click of a double click closed a dialog the first click had opened, since it landed beside it: the sync-issues warning that any export or save button opens first, and, at a person's pace, the dialog Save all opens when the project's board is not open here. Nothing was made, and nothing was said. Found by testing B3.6. The second click of a double click is now not a second save; it leaves an open dialog open, with the focus where it was, and so do the other confirmations, which share the code. A single click beside a dialog still closes it. | `known-defects/project-undo-settings.spec.ts` |
 
 ## Golden frames
 
@@ -547,6 +552,56 @@ recorder (Chrome), is read through its elements too (`webmMuxingApp`): a search 
 its bytes for the element's ID also found it in the file's date, one file in 1024,
 and failed a full run. `test/unit/webm-reader.test.ts` checks the reading on files
 the app's muxer made at such a millisecond.
+
+`support/export-faults.ts` makes the faults an export can meet happen on purpose
+(criterion B3.5). It wraps the browser's own APIs where each happens in a real
+browser (the frame-by-frame encoder, the recorder, `decodeAudioData`, the handover
+of the finished file, reading a recorded video back), so the app meets each fault
+where it would meet it and no app code changes for the test. A fault does nothing
+until a test arms it and goes off once, so the export after it is a fair retry; no
+encoder or recorder taking the video holds until it is disarmed, since an export
+asks them more than once. `hidePage` hides the page as a tab put behind another
+does: `document.hidden` says so, `visibilitychange` fires, and no animation frame
+runs until it is shown again.
+
+`test/e2e/export-recovery.spec.ts` makes each fault happen during an export it can
+stop, on `micro` (criterion B3.5): no encoder or recorder taking the Full video;
+its song not decoded; the browser not taking the Full video, or the practice
+videos' ZIP file; the recording stopping partway, for a Full video and for the
+progressive one; the practice videos not read back to be packed; the frame-by-frame
+encoder failing at its 10th frame; See Song hidden while a video records; and
+Cancel half way. After each it checks:
+
+- no file, or only a whole video where another way still made it (when the
+  frame-by-frame encoder fails, the video is recorded as it plays instead, and
+  nothing is said);
+- See Song's own message (`readExportMessage`, `support/exports.ts`): its title,
+  and that no video was saved; none after Cancel, or where the video was made;
+- once the message is closed, the focus on the button the export was asked from;
+- no export running, nothing left inert, no picture held for it, and no canvas
+  capture or sound left open (`recordingProbe`);
+- the project unchanged: saved before and after, the two have no differences;
+- the same export, asked for again, a whole video: as long as it should be
+  (±200 ms), the song heard in it, and a picture at each end.
+
+`test/e2e/export-states.spec.ts` checks the export buttons and what is said
+around an export (criteria B3.6 and B3.9). Through a video recorded as it plays,
+a video made frame by frame, a failure and two Cancels, every export and save
+button is enabled except while an export runs, when each is inert behind the
+render screen; a click on each then starts nothing, and only one file comes out.
+A stage video with no stage ticked stays disabled throughout. Afterwards the
+focus is back on the button the export was asked from. An export's render screen
+is a dialog named by what it is making, with a progress bar of the same name and
+a status region. Its accessibility tree is checked as a snapshot, and so is See
+Song's message when an export fails. `support/live-regions.ts` keeps a log of
+what each live region (`role` status or alert, or `aria-live`) says, and whether
+a screen reader would hear it: a region that is on the page, shown, and not inert
+or hidden from it, since one put on the page or shown with its words already in
+it is often not read out. The tests check the log: each stage of a practice-video
+export is said as it starts, then the save note once the page is let go;
+Cancel says "Cancelling…" and nothing else, and the next export's screen holds
+nothing the last one said; a second video's note, in the same words as the
+first's, is said again.
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**

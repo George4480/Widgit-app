@@ -833,7 +833,7 @@
         }
 
         /* Custom Warning Modal Styling */
-        .warning-modal-overlay, .load-report-overlay {
+        .warning-modal-overlay, .load-report-overlay, .export-message-overlay {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -890,10 +890,12 @@
         .save-note[hidden] { display: none; }
         .save-note p { margin: 0; }
         .save-note .button { flex: none; margin: 0; }
-        .warning-modal-overlay, .load-report-overlay, #video-processing-overlay, #rendering-overlay {
+        .warning-modal-overlay, .load-report-overlay, .export-message-overlay, #video-processing-overlay, #rendering-overlay {
             overscroll-behavior: contain;
             touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
         }
+        /* The export overlay takes the focus as a whole (its Cancel is a Tab away), so it draws no ring round the window. */
+        #rendering-overlay:focus { outline: none; }
         /* A dialog still scrolls its own contents, but a drag past either end stops there. */
         .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
@@ -2213,6 +2215,11 @@
         .load-report-body [data-part="repaired"] h4 { color: var(--amber); }
         .load-report-body [data-part="missing"] h4 { color: var(--danger); }
         .load-report-body [data-part="notes"] h4 { color: var(--primary-text); }
+        /* An export that did not make its video says so here: what happened, that no video was saved, and what to try. */
+        .warning-modal-content.export-message { border-top-color: var(--danger); }
+        .export-message .warning-modal-title { color: var(--danger); }
+        .export-message .warning-modal-body p { margin: 0; color: var(--text); }
+        .export-message .warning-modal-body p + p { margin-top: 10px; }
         #error-box { border-radius: var(--radius); font-weight: 700; }
 
         /* ================================================================
@@ -3029,6 +3036,9 @@
     </div>
 
     <div id="error-box" role="alert"></div>
+    <!-- What a save or an export says once it is done (the note under the app bar), read out by screen readers. It is
+         on the page from the start: a note added or shown with its words already in it is often not read (B3.9). -->
+    <p id="saved-said" class="vh" role="status"></p>
     <!-- What an edit of the song cleared of the round loop and the canon's marks (KD71): out of sight while there is nothing to say. -->
     <div id="marks-note" class="marks-note vh">
         <p id="marks-note-text" role="status" aria-live="polite"></p>
@@ -3793,16 +3803,22 @@
     </div>
     
     <!-- Rendering Overlay -->
-    <div id="rendering-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
+    <!-- While an export runs, the page behind this is inert and the focus is here: the keys reach nothing that could
+         change the video or start another (KD29 to KD31). Cancel is its only control. -->
+    <div id="rendering-overlay" role="dialog" aria-modal="true" aria-labelledby="rendering-title" tabindex="-1" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
         <div class="loader" style="border-top-color: var(--primary-text); width: 60px; height: 60px;"></div>
         <h3 id="rendering-title" style="color: white; margin-top: 20px;">Rendering video…</h3>
         <p id="rendering-progress-text" style="color: #ddd; margin: 0 0 10px;">0%</p>
         <!-- A render can run for minutes; a bar and a time estimate say whether
              it is worth waiting, and Cancel means you are not stuck with it. -->
-        <div style="width: min(340px, 76vw); height: 8px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden;">
+        <!-- A progress bar to a screen reader too, named by what is being made; it has no value while that is not known. -->
+        <div id="rendering-progress" role="progressbar" aria-labelledby="rendering-title" aria-valuemin="0" aria-valuemax="100" style="width: min(340px, 76vw); height: 8px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden;">
             <div id="rendering-progress-bar" style="width: 0%; height: 100%; background: var(--primary-text, #fff); transition: width 0.25s linear;"></div>
         </div>
         <p id="rendering-eta" style="color: #aaa; font-size: 0.85rem; margin: 10px 0 0; min-height: 1.2em;"></p>
+        <!-- What changes part of the way through (the stage being made, packing the videos, cancelling), said to screen
+             readers: they read the dialog's name as it opens, not when the title changes (B3.9). -->
+        <p id="rendering-status" class="vh" role="status"></p>
         <button id="btn-cancel-render" type="button" class="button secondary small" style="margin-top: 16px;">Cancel</button>
     </div>
 

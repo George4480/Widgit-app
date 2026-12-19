@@ -273,6 +273,8 @@ test('with no following voice coming in, the preview button can\'t be pressed, a
     await expect(warning).toHaveCount(0);
     await expect(page.locator('#drawer-canon')).toHaveJSProperty('open', true);
     await expect(page.locator('#canon-voice-buttons button[aria-pressed="true"]')).toHaveText('Voice 2 · no entry');
+    // The keyboard lands on the voice chosen, beside the tiles that set its entry (KD51).
+    await expect(page.locator('#canon-voice-buttons button[aria-pressed="true"]')).toBeFocused();
     await page.locator('#canon-pick-strip .trigger-tile').nth((await hook(page, 'getIds')).steps.indexOf('o6')).click();
     expect((await canonMarkSteps(page)).entries).toEqual(['o6', null]);
     await expect(page.locator('#canon-voice-buttons button')).toHaveText(['Voice 2', 'Voice 3 · no entry']);

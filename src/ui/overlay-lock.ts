@@ -15,7 +15,7 @@
 // backdrop, which some browsers still turn into a page scroll or a pull-to-refresh.
 
 /** Every full-screen layer. A new one only has to match this to be held still. */
-export const OVERLAY_SELECTOR = '.warning-modal-overlay, .load-report-overlay, #video-processing-overlay, #rendering-overlay';
+export const OVERLAY_SELECTOR = '.warning-modal-overlay, .load-report-overlay, .export-message-overlay, #video-processing-overlay, #rendering-overlay';
 /** What a dialog's own contents can scroll inside; touches here are left to the browser. */
 const DIALOG_SELECTOR = '.warning-modal-content';
 /** Set on <html> while an overlay is showing. */
