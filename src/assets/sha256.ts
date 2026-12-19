@@ -109,7 +109,15 @@ export function toHex(bytes: Uint8Array): string {
 export interface HashOptions {
     /** The SubtleCrypto to use; null forces the plain implementation. Default: the platform's, if it has one. */
     subtle?: SubtleCrypto | null;
+    /**
+     * Awaited between the pieces of a long plain hash, a mebibyte each, so the page can answer while it runs; it may
+     * throw to stop the hash. The browser's own hash needs none: it does not run on the page's thread.
+     */
+    pause?: () => Promise<void>;
 }
+
+/** The bytes the plain hash takes between pauses. */
+const PIECE = 1_048_576;
 
 /** The SHA-256 of the bytes as 64 lowercase hex digits. */
 export async function sha256Hex(data: Uint8Array | ArrayBuffer, opts: HashOptions = {}): Promise<string> {
@@ -122,7 +130,13 @@ export async function sha256Hex(data: Uint8Array | ArrayBuffer, opts: HashOption
             // A platform that has the API but refuses the call: use the plain one.
         }
     }
-    return toHex(sha256Bytes(bytes));
+    if (!opts.pause) return toHex(sha256Bytes(bytes));
+    const hash = new Sha256();
+    for (let at = 0; at < bytes.length; at += PIECE) {
+        hash.update(bytes.subarray(at, at + PIECE));
+        if (at + PIECE < bytes.length) await opts.pause();
+    }
+    return toHex(hash.digest());
 }
 
 /** The asset id of some bytes: `sha256:` and the digest. */

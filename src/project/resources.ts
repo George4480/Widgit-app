@@ -28,7 +28,7 @@ export interface BoardResource {
     /** Names it in the project: lower-case words joined by hyphens. A board's is "board". */
     id: string;
     kind: 'rhythm' | 'pitch';
-    /** The cards it was made from: the resource set's id ("fruit", "syllables", "bells", "handsigns", "stave", "pitches"). */
+    /** The cards it was made from: the resource set's id ("rhythm", "syllables", "pitch", "handsigns", "notation", "pitches"). */
     set: string;
     /** The tune it was timed from: its tempo, count-in, key (a tune) and every card as an event, in reading order. */
     definition: RhythmDefinition | PitchDefinition;
@@ -41,12 +41,26 @@ export const RESOURCE_LIMIT = 16;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isName = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length <= max && NAME.test(v);
 
+/**
+ * The music each set of cards makes: a rhythm (Fruit characters, Syllables) or a tune (Bells, Hand signs, Stave and Pitch
+ * cards). These are the sets of src/teach/resource-sets.ts, a rhythm's cards timed by division and a tune's held; a test
+ * holds the two together. A set this build does not know is not checked: the board maker says where it was made.
+ */
+export const SET_KINDS: Readonly<Record<string, BoardResource['kind']>> = {
+    rhythm: 'rhythm', syllables: 'rhythm',
+    pitch: 'pitch', handsigns: 'pitch', notation: 'pitch', pitches: 'pitch',
+};
+const music = (kind: BoardResource['kind']) => (kind === 'pitch' ? 'a tune' : 'a rhythm');
+
 /** What makes `raw` unusable as a board's music, in words, or null when it can be used. */
 export function resourceProblem(raw: unknown): string | null {
     if (!isRecord(raw)) return 'it is not a record';
     if (!isName(raw.id)) return 'its id is not lower-case words joined by hyphens';
     if (raw.kind !== 'rhythm' && raw.kind !== 'pitch') return 'it is neither a rhythm nor a tune';
     if (!isName(raw.set, 40)) return 'the cards it was made from are not named';
+    // A tune said to be made from rhythm cards would be read by the maker as rhythms, and the other way round (KD88).
+    const made = Object.hasOwn(SET_KINDS, raw.set) ? SET_KINDS[raw.set] : undefined;
+    if (made !== undefined && made !== raw.kind) return `its music is ${music(raw.kind)}, but it was made from cards for ${music(made)}`;
     const problems = raw.kind === 'rhythm' ? validateRhythm(raw.definition) : validatePitch(raw.definition);
     if (problems.length > 0) return `its music is not valid (${problems[0].path ? `${problems[0].path} ` : ''}${problems[0].message})`;
     const s = raw.sound;
@@ -66,8 +80,21 @@ function cleaned(r: BoardResource): BoardResource {
 }
 
 /**
- * The usable resources of a file's `resources`, in their order. One that cannot be used is left out with a warning: the
- * board still opens, and its audio can still be made again from the Audio panel, from its defaults.
+ * What can still be done once the music a board was made with is left out. A rhythm card is known by its picture, so
+ * the Audio panel makes a rhythm board's audio again from the cards on it, at its first settings. A card held as a note
+ * shows its note in the video, so it is known only from the music: without it, a board of those cannot have its audio
+ * made again. Of cards this build does not know, or does not name, nothing is promised.
+ */
+function withoutMusic(raw: unknown): string {
+    const set = isRecord(raw) && isName(raw.set, 40) && Object.hasOwn(SET_KINDS, raw.set) ? SET_KINDS[raw.set] : undefined;
+    if (set === 'rhythm') return '; its audio can be made again from its cards, on the Audio panel in Create';
+    if (set === 'pitch') return ', and without it this board\'s audio cannot be made again from its cards';
+    return '';
+}
+
+/**
+ * The usable resources of a file's `resources`, in their order. One that cannot be used is left out with a warning that
+ * says what can still be done without it (withoutMusic): the board still opens.
  */
 export function readResources(raw: unknown, issues: Issue[]): BoardResource[] | undefined {
     if (raw === undefined) return undefined;
@@ -84,7 +111,7 @@ export function readResources(raw: unknown, issues: Issue[]): BoardResource[] | 
         const problem = resourceProblem(r);
         if (problem) {
             issues.push(issueWarning('resource.invalid', `resources[${i}]`,
-                `The music this board was made with could not be used (${problem}), so it was left out; its audio can be made again from the Audio panel.`));
+                `The music this board was made with could not be used (${problem}), so it was left out${withoutMusic(r)}.`));
             return;
         }
         const rec = r as BoardResource;
