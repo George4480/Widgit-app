@@ -19,11 +19,16 @@
 //     start of the first 240000-sample block and 132 the start of the second, as a
 //     frame finishes once the sound reaches two frames past its start, less the
 //     encoder's delay.
+//   - It keeps back the end of what it is given: a frame comes out only once it
+//     is finished, flushed or not, so none comes out for the last samples. Of
+//     375874 samples, WebKit's gave 367 frames on CI, and its MP4's sound ended
+//     38 ms before its pictures.
 //   - The first 1024 samples it is given come out as silence (WebKit bug 328491).
 //   - It describes its frames with the contents of an 'esds' box (WebKit bug
 //     302253), not the AudioSpecificConfig.
 // The page says it is WebKit, so the app gives it a frame of silence first, as it
-// gives WebKit's (src/runtime/aac.ts).
+// gives WebKit's (src/runtime/aac.ts). Whichever it behaves as, the app gives it
+// silence after the sound too, and keeps only the frames the sound needs.
 
 import { spawnSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
@@ -146,6 +151,7 @@ const standIn = (like: StandInLike) => `(() => {
                 }
             }
             if (LIKE === 'webkit') pcm.fill(0, 0, Math.min(pcm.length, 1024 * channels));
+            const total = this._length;
             const start = this._start === null ? 0 : this._start;
             const blocks = this._blocks;
             this._held = [];
@@ -156,13 +162,16 @@ const standIn = (like: StandInLike) => `(() => {
             const config = fromBase64(encoded.config);
             const description = LIKE === 'webkit' ? Uint8Array.from([0, 0, 0, 0, ...esDescriptor(config)]) : config;
             const frameUs = (1024 / sampleRate) * 1e6;
+            // A frame is finished once the sound given reaches two frames past its start, less the priming.
+            const finishedAt = (i) => (i + 2) * 1024 - PRIMING;
             const stampOf = (i) => {
                 // Timed as if the first frame were the first sound given: the priming goes undeclared.
                 if (LIKE !== 'webkit') return Math.round(start + i * frameUs);
-                const finished = (i + 2) * 1024 - PRIMING;
-                return (blocks.find((b) => b.end >= finished) ?? blocks[blocks.length - 1]).timestamp;
+                return (blocks.find((b) => b.end >= finishedAt(i)) ?? blocks[blocks.length - 1]).timestamp;
             };
-            encoded.frames.forEach((frame, i) => {
+            // WebKit's gives only the frames it has finished, and keeps back the rest.
+            const frames = LIKE === 'webkit' ? encoded.frames.filter((_, i) => finishedAt(i) <= total) : encoded.frames;
+            frames.forEach((frame, i) => {
                 const chunk = new EncodedAudioChunk({
                     type: 'key', timestamp: stampOf(i), duration: Math.round(frameUs), data: fromBase64(frame),
                 });

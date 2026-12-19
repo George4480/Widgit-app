@@ -15,7 +15,8 @@
 // after its own place the click comes out. FFmpeg's encoder, the browser tests' stand-in (test/e2e/support/aac.ts),
 // leads by 1024 samples. WebKit's on Linux led its song by 2624, counting a frame of silence it was given first (CI's
 // file, decoded in order and matched against its source). The MP4's edit list skips the lead, so the song starts with
-// the first picture.
+// the first picture. And an encoder may keep back the end of what it is given, as WebKit's did, so silence is given
+// after the song, and the file keeps the packets that hold the song and no more: the sound ends with the pictures.
 //
 // Two of WebKit's faults are worked around as mediabunny's code works around them. Its encoder turns the first 1024
 // samples it is given into silence (WebKit bug 328491, Safari 27 on macOS), so it is given a frame of silence first,
@@ -41,6 +42,15 @@ export const CLICK_AT = 4096;
 export const MAX_LEAD = 4096;
 /** Below this, what came out loudest is not the click: the encoder or decoder lost it. */
 export const MIN_CLICK = 0.25;
+/**
+ * Silence given to the encoder after the sound (webCodecsAac), so that an encoder that keeps back the end of what it
+ * is given still gives every packet that holds the sound. WebKit's on Linux gave 367 packets for 375874 samples, a
+ * packet for each whole frame, and its MP4's sound ended 38 ms before its pictures (CI, 19 December 2026). As long as
+ * the longest lead believed, and a frame: even an encoder that gives a packet only for each whole frame it is given,
+ * its lead all its own, then gives them all. The packets after the sound's end hold only this silence, and are left
+ * out of the file (aacPacketsFor).
+ */
+export const AAC_TAIL = MAX_LEAD + AAC_FRAME;
 
 /** One packet, in the order the encoder gave it. */
 export interface AacPacket {
@@ -197,6 +207,14 @@ export function aacPacketTime(k: number, lead: number, sampleRate: number): numb
 }
 
 /**
+ * How many packets hold this many samples of sound, from the first: each that starts before the sound's end, the
+ * lead counted. The ones after them hold only the silence given after the sound (AAC_TAIL), and are left out.
+ */
+export function aacPacketsFor(samples: number, lead: number): number {
+    return Math.ceil((samples + lead) / AAC_FRAME);
+}
+
+/**
  * Where the click came out of the decoder, in samples counted from the first packet's first, or null where the
  * output cannot be placed. Where the decoder gave back every sample of every packet, it is counted. Where it gave
  * fewer, it held some back at the start (a decoder may leave out an encoder's priming itself), and its output is
@@ -301,6 +319,9 @@ export const webCodecsAac: AacCodec = {
                 give(Math.min(SLICE, length - from), from, from);
                 if (encoder.encodeQueueSize > 16) await new Promise((r) => setTimeout(r, 0));
             }
+            // Silence after the sound, so that the packets holding its end come out (AAC_TAIL).
+            if (signal?.aborted) throw new AacCancelled();
+            give(AAC_TAIL, null, length);
             await encoder.flush();
         } finally {
             if (encoder.state !== 'closed') encoder.close();

@@ -49,7 +49,7 @@ import {
 import { segButton } from './characterisation/c10-11-helpers';
 import { openSaved, savedJson } from './characterisation/c12-16-helpers';
 import { fixtureFile, manifest } from './support/fixtures';
-import { avcCodecString, soundPacketSteps, type Mp4File } from './support/mp4';
+import { avcCodecString, soundEndSec, soundPacketSteps, type Mp4File } from './support/mp4';
 import { buildProject, type ProjectSpec } from './support/project';
 import { expect, test } from './support/test';
 import type { PictureDraw } from '../../src/testing/hooks';
@@ -300,6 +300,13 @@ test.describe('exports', () => {
         expect(lag.corr - lag.runnerUp, `a clear peak (${lag.corr} against ${lag.runnerUp})`).toBeGreaterThan(SOURCE_MIN_CLEARNESS);
         expect(Math.abs(lag.sec), `audio lag against its source, ${lag.sec * 1000} ms`).toBeLessThanOrEqual(SOURCE_LAG_MAX);
         expect(Math.abs(a.pcm!.duration - song), `audio length ${a.pcm!.duration.toFixed(3)} s`).toBeLessThanOrEqual(FRAME);
+        // To the video's end, and no further than the packet that holds it. Behaving as WebKit's, the encoder keeps
+        // back the end of what it is given, as WebKit's did on CI, where the sound ended 38 ms before the pictures: the
+        // app gives it silence after the song, and leaves out the packets that hold only that silence.
+        const over = Math.round((soundEndSec(mp4)! - song) * 44100);
+        test.info().annotations.push({ type: 'sound end', description: `${over} samples after the video's end` });
+        expect(over, 'samples of sound after the video\'s end: none missing').toBeGreaterThanOrEqual(0);
+        expect(over, 'and fewer than a packet\'s').toBeLessThan(1024);
         // As loud, window by window, as the WebM's Opus sound recorded in pcm.json: the same song, another codec.
         const webm = JSON.parse(fs.readFileSync(PCM_FILE, 'utf8')).micro.full as { envelope: number[] };
         expect(Math.abs(a.pcm!.envelope.length - webm.envelope.length), 'envelope windows').toBeLessThanOrEqual(1);

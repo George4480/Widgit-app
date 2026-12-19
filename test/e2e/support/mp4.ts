@@ -25,11 +25,11 @@ export interface Mp4Track {
     /** The AAC AudioSpecificConfig from the esds box. */
     audioConfig?: Buffer;
     /**
-     * The track's edit list, when it has one: the time left empty before the track starts (seconds of the movie), and
-     * the media time it starts from (seconds of the track: the part before it, such as an AAC encoder's first
-     * silence, is not played).
+     * The track's edit list, when it has one: the time left empty before the track starts (seconds of the movie), the
+     * media time it starts from (seconds of the track: the part before it, such as an AAC encoder's first silence, is
+     * not played), and how long it plays from there (seconds of the movie; 0 where the edit says nothing).
      */
-    edit?: { emptySec: number; mediaStartSec: number };
+    edit?: { emptySec: number; mediaStartSec: number; playsSec: number };
 }
 
 export interface Mp4Sample {
@@ -164,14 +164,15 @@ export function parseMp4(buf: Buffer): Mp4File {
             const w = buf[elst.body] === 1;
             let emptySec = 0;
             let mediaStartSec = 0;
+            let playsSec = 0;
             const count = buf.readUInt32BE(elst.body + 4);
             for (let i = 0, at = elst.body + 8; i < count; i++, at += w ? 20 : 12) {
                 const segment = w ? Number(buf.readBigUInt64BE(at)) : buf.readUInt32BE(at);
                 const mediaTime = w ? Number(buf.readBigInt64BE(at + 8)) : buf.readInt32BE(at + 4);
                 if (mediaTime === -1) emptySec += segment / movieScale;
-                else { mediaStartSec = mediaTime / timescale; break; }
+                else { mediaStartSec = mediaTime / timescale; playsSec = segment / movieScale; break; }
             }
-            track.edit = { emptySec, mediaStartSec };
+            track.edit = { emptySec, mediaStartSec, playsSec };
         }
         tracks.push(track);
         timescales.set(id, timescale);
@@ -317,6 +318,20 @@ export function trackSamples(file: Mp4File, type: 'video' | 'audio'): Mp4Sample[
     const track = file.tracks.find((t) => t.type === type);
     if (!track) return [];
     return file.samples.filter((s) => s.track === track.id).sort((a, b) => a.time - b.time);
+}
+
+/**
+ * When the first sound track stops playing, in seconds of the movie: its last packet's end, placed by its edit list
+ * where it has one, and no later than the edit lets it play. Null where the file has no sound.
+ */
+export function soundEndSec(file: Mp4File): number | null {
+    const track = file.tracks.find((t) => t.type === 'audio');
+    const packets = trackSamples(file, 'audio');
+    if (!track || !packets.length) return null;
+    const last = packets[packets.length - 1];
+    const edit = track.edit ?? { emptySec: 0, mediaStartSec: 0, playsSec: 0 };
+    const end = edit.emptySec + last.time + last.duration - edit.mediaStartSec;
+    return edit.playsSec > 0 ? Math.min(end, edit.emptySec + edit.playsSec) : end;
 }
 
 /**

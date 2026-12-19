@@ -34,7 +34,7 @@
 // placed packet by packet in the order the encoder made it, not by the times the
 // encoder stamps on it, which one browser gets wrong (src/runtime/aac.ts).
 
-import { AAC_CODEC, AAC_FRAME, AacCancelled, aacLcConfig, aacPacketTime, measureLead, webCodecsAac, type AacEncoded } from './runtime/aac';
+import { AAC_CODEC, AAC_FRAME, AacCancelled, aacLcConfig, aacPacketsFor, aacPacketTime, measureLead, webCodecsAac, type AacEncoded } from './runtime/aac';
 import { isWebKit } from './runtime/browser';
 
 export interface FastRenderSize { w: number; h: number }
@@ -389,10 +389,15 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
         }
         if (aac && aacSource) {
             // Packet k starts k × 1024 samples into what the encoder made, less its lead: the first packets start
-            // before 0, and the MP4's edit list skips them. The description is the one asked for (aacLcConfig).
+            // before 0, and the MP4's edit list skips them. The description is the one asked for (aacLcConfig). The
+            // packets after the sound's end hold only the silence given after it, and are left out.
             const { sampleRate, channels, lead } = aac;
             const description = aacLcConfig(sampleRate, channels);
-            for (let k = 0; k < aac.packets.length; k++) {
+            const needed = aacPacketsFor(aac.samples, lead);
+            if (aac.packets.length < needed) {
+                console.warn(`[render] the AAC encoder gave ${aac.packets.length} packets of the ${needed} the sound needs: it ends early`);
+            }
+            for (let k = 0; k < Math.min(needed, aac.packets.length); k++) {
                 if (signal.aborted) throw new FastRenderCancelled();
                 await aacSource.add(
                     new EncodedPacket(aac.packets[k].data, 'key', aacPacketTime(k, lead, sampleRate), AAC_FRAME / sampleRate),
@@ -431,16 +436,17 @@ async function fitTrack(buffer: AudioBuffer, durationSec: number): Promise<Audio
 
 /**
  * AAC-encode the fitted track with the browser's encoder, its packets kept in order. With them, what places them: the
- * encoder's lead for sound of this shape, measured when the file was chosen (aacLead), and the sound's shape.
+ * encoder's lead for sound of this shape, measured when the file was chosen (aacLead), the sound's shape, and its
+ * length in samples, which says how many of the packets the file needs (aacPacketsFor).
  */
-async function encodeAac(track: AudioBuffer, signal: AbortSignal): Promise<AacEncoded & { lead: number; sampleRate: number; channels: number }> {
+async function encodeAac(track: AudioBuffer, signal: AbortSignal): Promise<AacEncoded & { lead: number; sampleRate: number; channels: number; samples: number }> {
     const { sampleRate, channels } = soundShape(track);
     const lead = await aacLead({ sampleRate, channels });
     if (lead === null) throw new Error('This browser\'s AAC sound cannot be placed in the video.');
     const planes: Float32Array[] = [];
     for (let c = 0; c < channels; c++) planes.push(track.getChannelData(c));
     try {
-        return { ...(await webCodecsAac.encode(planes, sampleRate, SOUND_BITRATE, signal)), lead, sampleRate, channels };
+        return { ...(await webCodecsAac.encode(planes, sampleRate, SOUND_BITRATE, signal)), lead, sampleRate, channels, samples: track.length };
     } catch (e) {
         if (e instanceof AacCancelled || signal.aborted) throw new FastRenderCancelled();
         throw e;

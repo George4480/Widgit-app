@@ -25,6 +25,11 @@ unchanged; Release 0's regression suite checks that.
   each packet with the start of the block of sound it was finished in, so 234 of the 367 packets of an 8.5 s video
   claimed one start and 132 another: their sound was right and its times were not. How Safari's encoder stamps its
   packets is not known (`src/runtime/aac.ts`).
+- **The sound lasts to the video's end.** An encoder may keep back the end of what it is given: WebKit's on CI gave
+  367 packets for an 8.5 s video's sound, which ended 38 ms before the pictures. That was silence in the test's song,
+  but a song that runs to the video's end would have lost its last 38 ms. So the app gives the encoder silence after
+  the song, and the file keeps the packets that hold the song and no more: the sound ends less than a packet (23 ms at
+  44.1 kHz) after the last picture.
 - **Safari's known encoder faults are worked around** (`src/runtime/browser.ts`), as mediabunny works around them:
   its H.264 encoder stops in the High and Main profiles once a few frames wait for it (reported for Safari 27.0 on
   macOS and 26.2 on the iOS simulator), so WebKit is asked for Constrained Baseline alone, whose level 4.0 still covers
@@ -47,28 +52,32 @@ Tests:
   - `support/mp4.ts` reads MP4 files: boxes, sample tables, edit lists, and the fragments Chrome's recorder writes. It
     matched FFmpeg's reading of the same files (packets, key frames, sizes).
   - `support/aac.ts` stands in for the AAC encoder that this Chromium lacks, as CI's does, using FFmpeg's. Asked to
-    behave as WebKit's, it stamps its packets as WebKit's encoder did on CI, silences the first 1024 samples it is
-    given and describes its packets as an esds box's contents, and the page says it is WebKit.
+    behave as WebKit's, it stamps its packets as WebKit's encoder did on CI, keeps back the end of what it is given
+    as that encoder did, silences the first 1024 samples it is given and describes its packets as an esds box's
+    contents, and the page says it is WebKit.
 - **New tests** in `export.spec.ts`:
   - micro's Full video as an MP4 with AAC sound, through the stand-in encoder, once as Chrome's and once as WebKit's.
     It checks the H.264 profile asked for and made (High first; Constrained Baseline alone for WebKit), the fast
     start, every sample listed in the index, the frames and pictures, and each sound packet starting 1024 samples
     after the last. The edit list must skip the encoder's 1024 samples, and for WebKit the frame of silence before
-    them. It also checks the sound's lag against its source and its loudness against the WebM's.
+    them. It also checks the sound's lag against its source, its loudness against the WebM's, and that it lasts to
+    the video's end and less than a packet beyond.
   - On a phone, the note after a save from the foot of the page shows inside the window, with a gap either side.
 - **Changed tests.**
   - The export tests expect the format this browser can make, read MP4 and WebM alike, and check the note after each
     save. In this Chromium, a silent Backing video is an MP4 and a video with sound is a WebM.
   - `export-smoke.spec.ts` reads an MP4's timing too. A file encoded frame by frame must start its sound with its
     pictures, at 0, and within 5 ms of its source, as Chromium decodes it. An MP4's sound packets must be 1024 samples
-    apart, and WebKit's pictures Constrained Baseline. The test had passed WebKit's mistimed file, as it checked only
-    that a sound track was there.
+    apart, its sound must last to the video's end and less than a packet beyond, and WebKit's pictures must be
+    Constrained Baseline. The test had passed WebKit's mistimed file, as it checked only that a sound track was there;
+    the check of the sound's end fails on the file CI's WebKit made before the fix.
   - `rhythm-make.spec.ts` names the files by their format.
   - `environment.spec.ts` records H.264 at 720p and 1080p, no AAC encoder, and the recorder's MP4 formats.
   - `hooks.spec.ts`: `forceExportPath` gives the codec of the open project's Full video.
 - **Unit tests:** `recorder.test.ts` (MP4 first), the new `export-format.test.ts` (the format choice, Safari's
   Baseline and the note) and the new `aac.test.ts`: the AudioSpecificConfig written and read, the descriptions WebKit
-  gives, where the click comes out and when that can't be trusted, and a song placed by order against block stamps.
+  gives, where the click comes out and when that can't be trusted, a song placed by order against block stamps, and
+  how many packets the file keeps.
 - **CI:** the Chromium shards install FFmpeg for the stand-in encoder.
 
 ## Unreleased — A recording's song paused before it starts playing is no longer an error

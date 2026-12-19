@@ -31,7 +31,7 @@ import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject } from './support/project';
 import { analyseVideo, exportFile, FPS, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC } from './support/exports';
 import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
-import { avcCodecString, parseMp4, soundPacketSteps, trackSamples } from './support/mp4';
+import { avcCodecString, parseMp4, soundEndSec, soundPacketSteps, trackSamples } from './support/mp4';
 import { parseWebm, trackBlocks } from './support/webm';
 import { expect, test } from './support/test';
 
@@ -201,6 +201,14 @@ test.describe('export smoke test (S.1)', () => {
                 const packets = soundPacketSteps(mp4);
                 expect([...new Set(packets.steps)], 'each sound packet starts 1024 samples after the last').toEqual([1024]);
                 expect([...new Set(packets.lengths)], 'and lasts 1024 samples').toEqual([1024]);
+                // The sound lasts to the video's end, and no further than the packet that holds it. WebKit's encoder
+                // kept back the end of what it was given, and its sound ended 38 ms before the pictures (CI, 19
+                // December 2026), so the app gives it silence after the song, and leaves out what holds only that.
+                const rate = mp4.tracks.find((t) => t.type === 'audio')!.sampleRate!;
+                const over = Math.round((soundEndSec(mp4)! - expected) * rate);
+                testInfo.annotations.push({ type: 'sound end', description: `${testInfo.project.name}: ${over} samples after the video's end` });
+                expect(over, 'samples of sound after the video\'s end: none missing').toBeGreaterThanOrEqual(0);
+                expect(over, 'and fewer than a packet\'s').toBeLessThan(1024);
             }
             // On the app's origin, where the analysis fetches the file from a route of its own.
             const decoder = await reference.newPage({ baseURL });

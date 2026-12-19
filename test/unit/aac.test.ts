@@ -6,8 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-    AAC_FRAME, CLICK_AT, MAX_LEAD, aacLcConfig, aacPacketTime, audioSpecificConfigOf, clickPlace, describesAskedSound,
-    measureLead, readAacConfig, type AacCodec, type DecodedPiece,
+    AAC_FRAME, AAC_TAIL, CLICK_AT, MAX_LEAD, aacLcConfig, aacPacketsFor, aacPacketTime, audioSpecificConfigOf, clickPlace,
+    describesAskedSound, measureLead, readAacConfig, type AacCodec, type DecodedPiece,
 } from '../../src/runtime/aac';
 
 const RATE = 44100;
@@ -92,6 +92,28 @@ describe('aacPacketTime', () => {
         expect(aacPacketTime(0, 1024, RATE)).toBeCloseTo(-1024 / RATE, 12);
         expect(aacPacketTime(1, 1024, RATE)).toBe(0);
         for (let k = 1; k < 400; k++) expect(aacPacketTime(k, 2624, RATE) - aacPacketTime(k - 1, 2624, RATE)).toBeCloseTo(AAC_FRAME / RATE, 12);
+    });
+});
+
+describe('aacPacketsFor', () => {
+    it('keeps the packets that start before the sound\'s end, the lead counted: all that hold it, and none after', () => {
+        // The micro project's 8.5 s at 44.1 kHz, 374850 samples. Through FFmpeg's encoder (lead 1024), 368 packets, the
+        // last ending 958 samples after the sound; through WebKit's on Linux (lead 2624), 369, the last ending 382 after.
+        expect(aacPacketsFor(374850, 1024)).toBe(368);
+        expect(aacPacketsFor(374850, 2624)).toBe(369);
+        // A sound that ends where a packet does needs none after it.
+        expect(aacPacketsFor(2 * AAC_FRAME, 1024)).toBe(3);
+        for (const lead of [0, 1024, 2048, 2112, 2624, MAX_LEAD]) {
+            for (const samples of [1, 1023, 1024, 1025, 374850, 374851]) {
+                const end = aacPacketsFor(samples, lead) * AAC_FRAME - lead;
+                expect(end, `the last packet's end, ${samples} samples led by ${lead}`).toBeGreaterThanOrEqual(samples);
+                expect(end - samples, 'less than a packet after the sound').toBeLessThan(AAC_FRAME);
+                // Even an encoder that gives a packet only for each whole frame it is given, its lead all its own,
+                // gives them all: the sound and the silence given after it (AAC_TAIL) fill them.
+                expect(aacPacketsFor(samples, lead) * AAC_FRAME, 'samples in the packets kept, the lead counted')
+                    .toBeLessThanOrEqual(samples + AAC_TAIL);
+            }
+        }
     });
 });
 
