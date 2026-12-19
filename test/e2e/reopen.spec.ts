@@ -594,6 +594,162 @@ test.describe('@C12 putting pictures back does not disturb what else is going on
     });
 });
 
+// ---------------------------------------------------------------------------
+// Putting pictures back says what it is doing, and can be stopped
+// ---------------------------------------------------------------------------
+
+test.describe('@C12 putting pictures back says what it is doing, and can be stopped', () => {
+    const BOARD_NAME = 'a4p-4x4.pdf';
+    /** The board of `micro`, to drop under its own name. */
+    const microBoard = () => droppable('boards/a4p-4x4.pdf', BOARD_NAME, PDF);
+    /** Another board with micro's page size, under a name that comes after micro's own. */
+    const otherBoard = () => droppable('boards/a4p-4x4-alt.pdf', 'z-other.pdf', PDF);
+    /** The note under the app bar that follows the work (a note, not a dialog: the page goes on working). */
+    const note = (page: Page) => page.locator('#board-progress');
+    // The reads of a dropped board (see support/hold.ts): 0 identifies it, 1 measures its pages, 2 draws them.
+    const IDENTIFYING = 0;
+    const MEASURING = 1;
+    const DRAWING = 2;
+
+    test('the note names each file as it is read, with how many there are, and is gone before the question', async ({ page }) => {
+        // A project saved before boards were named by content, so every PDF offered is read, one after another.
+        await reopen(page, savedText('micro'), 'micro.json');
+        const said = acceptAllDialogs(page);
+        const ask = confirmDialog(page);
+
+        // Held while the first file is identified by its contents, and stopped there.
+        const identifying = await holdFileRead(page, BOARD_NAME, IDENTIFYING);
+        expect(await dropFiles(page, '#result-view', [microBoard(), otherBoard()])).toBe(true);
+        await identifying.reached();
+        await expect(note(page).locator('strong')).toHaveText('Putting the pictures back');
+        await expect(note(page).getByRole('status')).toHaveText('Opening "a4p-4x4.pdf" (1 of 2)…');
+        await note(page).getByRole('button', { name: 'Cancel' }).click();
+        // Stopped at once: the note goes while the file is still being read, not once it has been read through.
+        await expect(note(page)).toHaveCount(0);
+        await identifying.release();
+
+        // Offered again, and held while the pages of the first file are checked against the project's.
+        const measuring = await holdFileRead(page, BOARD_NAME, MEASURING);
+        expect(await dropFiles(page, '#result-view', [microBoard(), otherBoard()])).toBe(true);
+        await measuring.reached();
+        await expect(note(page).getByRole('status')).toHaveText('Checking the pages of "a4p-4x4.pdf" (1 of 2)…');
+        await measuring.release();
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+        await expect(note(page), 'the note goes before the question is asked').toHaveCount(0);
+        expect(said, 'stopping says nothing, and both files could be read').toEqual([]);
+        expect((await hook(page, 'getSources')).pages).toEqual([null]);
+    });
+
+    test('Cancel while the pictures are being drawn puts nothing back and says nothing, and the board can be offered again', async ({ page }) => {
+        // A project that names its board by content: its pictures are drawn without a question.
+        await reopen(page, committed('micro'), 'micro.json');
+        await showView(page, 'sync-view');
+        const grey = await picturesOn(page, 'sync-view');
+        const said = acceptAllDialogs(page);
+        const drawing = await holdFileRead(page, BOARD_NAME, DRAWING);
+        expect(await dropFiles(page, '#sync-view', [microBoard()])).toBe(true);
+        await drawing.reached();
+        await expect(note(page).getByRole('status')).toHaveText('Drawing the pictures…');
+        await note(page).getByRole('button', { name: 'Cancel' }).click();
+        await drawing.release();
+        await expect(note(page)).toHaveCount(0);
+        await settle(page);
+        expect(await picturesOn(page, 'sync-view'), 'the pictures are as they were').toEqual(grey);
+        expect(said).toEqual([]);
+
+        // Stopped, not refused: offered again, the board puts the pictures back.
+        expect(await dropFiles(page, '#sync-view', [microBoard()])).toBe(true);
+        await expect.poll(() => picturesOn(page, 'sync-view'), { timeout: 15_000 }).not.toEqual(grey);
+        expect(said).toEqual([]);
+    });
+
+    test('Cancel while the pictures are being drawn after Use it puts nothing back and says nothing', async ({ page }) => {
+        await reopen(page, savedText('micro'), 'micro.json');
+        const said = acceptAllDialogs(page);
+        const ask = confirmDialog(page);
+        const drawing = await holdFileRead(page, BOARD_NAME, DRAWING);
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+        await ask.confirm.click();
+        await drawing.reached();
+        await expect(note(page).getByRole('status')).toHaveText('Drawing the pictures…');
+        await note(page).getByRole('button', { name: 'Cancel' }).click();
+        await drawing.release();
+        await expect(note(page)).toHaveCount(0);
+        await settle(page);
+        expect((await hook(page, 'getSources')).pages, 'nothing was put back').toEqual([null]);
+        expect(said).toEqual([]);
+    });
+
+    test('a damaged PDF offered on its own is said to be unreadable, and nothing changes', async ({ page }) => {
+        await reopen(page, savedText('micro'), 'micro.json');
+        const said = acceptAllDialogs(page);
+        expect(await dropFiles(page, '#result-view', [
+            { buffer: Buffer.from('%PDF-1.4 this file is damaged'), name: 'damaged.pdf', mimeType: PDF },
+        ])).toBe(true);
+        await expect.poll(() => said.length, { timeout: 15_000 }).toBeGreaterThan(0);
+        expect(said).toEqual(['"damaged.pdf" could not be read, so no pictures were put back.']);
+        await expect(confirmDialog(page).overlay).toHaveCount(0);
+        expect((await hook(page, 'getSources')).pages).toEqual([null]);
+    });
+
+    test('a file that cannot be read at all is skipped, and the board offered with it still puts the pictures back', async ({ page }) => {
+        // A project that names its board by content, offered its board with a file the browser cannot read (a cloud
+        // copy not yet downloaded, or a file removed since it was chosen): reading it fails before it can be identified.
+        await reopen(page, committed('micro'), 'micro.json');
+        await showView(page, 'sync-view');
+        const grey = await picturesOn(page, 'sync-view');
+        await page.evaluate(() => {
+            const read = Blob.prototype.arrayBuffer;
+            Blob.prototype.arrayBuffer = function (this: Blob) {
+                return (this as File).name === 'locked.pdf' ? Promise.reject(new DOMException('The file could not be read.', 'NotReadableError')) : read.call(this);
+            };
+        });
+        const said = acceptAllDialogs(page);
+        expect(await dropFiles(page, '#sync-view', [
+            microBoard(), { buffer: Buffer.from('%PDF-1.4 any bytes'), name: 'locked.pdf', mimeType: PDF },
+        ])).toBe(true);
+        await expect.poll(() => said.length, { timeout: 15_000 }).toBeGreaterThan(0);
+        expect(said).toEqual(['"locked.pdf" could not be read, so it was skipped.']);
+        await expect.poll(() => picturesOn(page, 'sync-view'), { timeout: 15_000 }).not.toEqual(grey);
+    });
+
+    test('the note goes below the one a save leaves, so neither hides the other', async ({ page }) => {
+        // A project that names its board and songs: Save project says, in its note, that the file does not hold them.
+        await reopen(page, committed('micro'), 'micro.json');
+        await saveProject(page);
+        const saved = page.locator('#save-note');
+        await expect(saved).toBeVisible();
+        const measuring = await holdFileRead(page, BOARD_NAME, MEASURING);
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await measuring.reached();
+        await expect(note(page)).toBeVisible();
+        const above = (await saved.boundingBox())!;
+        const below = (await note(page).boundingBox())!;
+        expect(below.y, 'below the save note').toBeGreaterThanOrEqual(above.y + above.height);
+        await measuring.release();
+        await expect(note(page)).toHaveCount(0);
+    });
+
+    test('a board offered again while the first offer is still being read takes its place: one question, not two', async ({ page }) => {
+        await reopen(page, savedText('micro'), 'micro.json');
+        const said = acceptAllDialogs(page);
+        const ask = confirmDialog(page);
+        const measuring = await holdFileRead(page, BOARD_NAME, MEASURING);
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await measuring.reached();
+        // Offered again while the first offer's read is held (the hold catches that read only): this one goes through.
+        expect(await dropFiles(page, '#result-view', [microBoard()])).toBe(true);
+        await expect(ask.title).toHaveText('Use this board for the pictures?');
+        // The first offer's read is let go. The second offer stopped the first, so the first asks nothing: it is given
+        // time to (a board this size is read in well under a second), and still only one question is up.
+        await measuring.release();
+        await page.waitForTimeout(1_500);
+        await expect(ask.overlay).toHaveCount(1);
+        expect(said).toEqual([]);
+    });
+});
+
 test.describe('@C12 a recording is checked against the one the project was timed against', () => {
     test('the same recording under another name raises nothing', async ({ page }) => {
         await openApp(page);

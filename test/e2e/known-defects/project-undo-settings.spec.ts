@@ -112,12 +112,9 @@ test.fail('a song held when a project is opened that cannot be read is said, not
     expect(messages.join('\n')).toMatch(/"broken\.wav" could not be read/);
 });
 
-test.fail('a board file that cannot be read is skipped, and the pictures come from the others offered with it', {
-    tag: ['@known-defect', '@KD75', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'tryBoard (index.tsx) hands every file offered to matchBoard (src/project/board.ts), which measures them all at once and gives up on the first error: one PDF that will not open makes the app refuse every file offered with it, the project\'s own board too. Recorded in 0.2.0\'s changelog.',
-    },
+// Fixed (pending release) by the load report the owner asked for (review of 18 December): a file that cannot be read is skipped, and said.
+test('a board file that cannot be read is skipped, and the pictures come from the others offered with it', {
+    tag: ['@KD75', '@C12'],
 }, async ({ page }) => {
     // A project saved before boards were named by content (0.1.0), opened with no board, and then given two PDFs at
     // once: one that will not open, and its own board.
@@ -130,7 +127,7 @@ test.fail('a board file that cannot be read is skipped, and the pictures come fr
         { buffer: Buffer.from('%PDF-1.4 this file is damaged'), name: 'damaged.pdf', mimeType: 'application/pdf' },
         { path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' },
     ]), 'the app takes the drop').toBe(true);
-    // The page answers with a note or the question. Today it refuses both files: "... could not be read as a board".
+    // The page answers with a note or the question. It once refused both files: "... could not be read as a board".
     await expect.poll(async () => said.length + await ask.overlay.count(), { timeout: 15_000 }).toBeGreaterThan(0);
     expect(said.join('\n'), 'the board is not refused with the damaged file').not.toContain('could not be read as a board');
     // The board is offered, and used once the person says so; the damaged file is named as skipped.
@@ -159,12 +156,9 @@ test.fail('a recorded timing that cannot be read is said, not dropped without a 
     expect(messages.join('\n')).toMatch(/step 2\b[^\n]*timing|timing[^\n]*step 2\b/i);
 });
 
-test.fail('matching a board says which file it is reading, and Cancel stops it with nothing changed', {
-    tag: ['@known-defect', '@KD80', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'matchBoard (src/project/board.ts) measures every file offered to a project saved before 0.2.0, and tryBoard (index.tsx) shows nothing while it does and takes no signal to stop: the person cannot see what is being read or cancel it. Recorded in 0.2.0\'s changelog.',
-    },
+// Fixed (pending release) by the load report the owner asked for (review of 18 December): a note says which file is being read, with a Cancel.
+test('matching a board says which file it is reading, and Cancel stops it with nothing changed', {
+    tag: ['@KD80', '@C12'],
 }, async ({ page }) => {
     await openApp(page);
     await loadAndWait(page, savedText('micro'), { name: 'micro.json' });
@@ -178,8 +172,11 @@ test.fail('matching a board says which file it is reading, and Cancel stops it w
     const progress = page.getByRole('status').filter({ hasText: '"a4p-4x4.pdf"' });
     await expect(progress, 'the page says which file it is reading').toBeVisible({ timeout: 5_000 });
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await hold.release();
+    // Stopped at once: the note goes while the file is still being read, not once the read is done. (Its words change
+    // when Cancel is chosen, so the note itself is checked too: gone, not left saying "Stopping…".)
     await expect(progress).toBeHidden();
+    await expect(page.locator('#board-progress')).toHaveCount(0);
+    await hold.release();
     // Stopped: nothing is put back or asked, and the same board can be offered again.
     await settle(page);
     expect((await hook(page, 'getSources')).pages).toEqual([null]);

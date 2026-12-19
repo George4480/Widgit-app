@@ -27,6 +27,11 @@
 //   board is shorter than. That is the same board, and the picture goes at the top
 //   of a white page; but a size is all a provisional match has to go on, so a file
 //   is only taken for a page's board while the page is at most twice as tall.
+//
+// Files are looked inside one at a time, and the caller is told which and how many
+// (a big PDF takes a moment to open). One that cannot be read is skipped, and named,
+// and the others are judged without it: one damaged file must not stop the board
+// offered with it being found. The caller can stop a match at any point.
 
 import type { AssetId, AssetRecord, ModelAudio, PageSource, SourceNames } from './model';
 
@@ -72,18 +77,38 @@ export interface BoardPagePlan {
     sourcePage: number;
 }
 
+/** How a match is followed, and stopped. */
+export interface MatchOptions {
+    /** Stops the match: it answers `cancelled` at once, without waiting for the file it is looking inside. */
+    signal?: AbortSignal;
+    /**
+     * Told before each file is looked inside: its name, how many were looked inside before it, and how many will be
+     * in all. Only a file that could be the board is looked inside, so the count can be less than the files offered.
+     */
+    onRead?: (name: string, before: number, total: number) => void;
+}
+
+/**
+ * The names of the offered files that could not be read, and were skipped while the
+ * others were judged. Only there when there are some, so an answer with none is what
+ * it always was.
+ */
+interface Skipped {
+    skipped?: string[];
+}
+
 export type BoardMatch =
     /** The file is, by content, the board the project names. Apply it without asking. */
-    | {
+    | ({
         kind: 'identified';
         pages: BoardPagePlan[];
         /** Pages of the project (from 0) nothing offered could restore. */
         left: number[];
         /** The names those pages' boards had when the project was made (those it knows). */
         missing: string[];
-    }
+    } & Skipped)
     /** The project only recorded names and sizes. The file fits; the person decides. */
-    | {
+    | ({
         kind: 'provisional';
         pages: BoardPagePlan[];
         /** The offered files the plan uses, in page order. */
@@ -94,8 +119,10 @@ export type BoardMatch =
         saved: string;
         /** Pages of the project (from 0) that are taller than their board's page: the picture goes at the top of a white page. */
         grown: number[];
-    }
-    | { kind: 'refused'; reason: string };
+    } & Skipped)
+    | ({ kind: 'refused'; reason: string } & Skipped)
+    /** The match was stopped before it was done. Nothing was decided. */
+    | { kind: 'cancelled' };
 
 /**
  * Two page sizes in pixels are the same if each side is within this many pixels.
@@ -155,6 +182,16 @@ export function pageList(pages: readonly number[]): string {
     return `pages ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
 }
 
+/** What to say of offered files that could not be read, when the others were judged without them. */
+export function skippedNote(names: readonly string[]): string {
+    return `${nameList(names)} could not be read, so ${names.length === 1 ? 'it was' : 'they were'} skipped.`;
+}
+
+/** What to say when no file offered could be read. */
+export function noneReadable(names: readonly string[]): string {
+    return `${nameList(names)} could not be read, so no pictures were put back.`;
+}
+
 /** The names the project's boards had when it was made, in page order, each once. */
 function boardNamesOf(model: BoardNeeds, pages: readonly number[] = model.pages.map((_, i) => i)): string[] {
     const named = new Map(model.assets.map((a) => [a.id, a.name]));
@@ -169,42 +206,90 @@ function boardNamesOf(model: BoardNeeds, pages: readonly number[] = model.pages.
 
 // --- The matcher
 
+const STOPPED = Symbol('stopped');
+
+/**
+ * Looks inside files one at a time, for a match that will look inside `total` of them: says which before each, and
+ * gives a file's pages, null if it cannot be read, or STOPPED once the match is stopped. A stop does not wait for the
+ * file being looked inside: that read is left to finish, and what it gives is not used.
+ */
+function readerFor(total: number, { signal, onRead }: MatchOptions) {
+    let before = 0;
+    return async (file: BoardFile): Promise<readonly BoardSize[] | null | typeof STOPPED> => {
+        if (signal?.aborted) return STOPPED;
+        onRead?.(file.name, before++, total);
+        // Stopped by whoever was just told: after this, nothing runs before the stop is listened for.
+        if (signal?.aborted) return STOPPED;
+        const read = Promise.resolve().then(() => file.pages()).then((pages) => pages, () => null);
+        if (!signal) return read;
+        let stop = () => {};
+        const stopped = new Promise<typeof STOPPED>((resolve) => { stop = () => resolve(STOPPED); });
+        signal.addEventListener('abort', stop);
+        try {
+            return await Promise.race([read, stopped]);
+        } finally {
+            signal.removeEventListener('abort', stop);
+        }
+    };
+}
+
+/** The names of the offered files that were skipped, in the order offered, for an answer: none, or `skipped`. */
+function skippedOf(offered: readonly BoardFile[], unread: ReadonlySet<BoardFile>): Skipped {
+    const skipped = offered.filter((f) => unread.has(f)).map((f) => f.name);
+    return skipped.length > 0 ? { skipped } : {};
+}
+
 /**
  * What may be restored on `model` from the files offered. Never touches anything:
  * the answer is a plan, a plan that needs a person's yes, or a reason.
  *
- * `pages()` is awaited only on files that could be the board; a file that cannot
- * be read rejects as the caller's reader says.
+ * `pages()` is awaited only on files that could be the board, one file at a time.
+ * A file whose `pages()` rejects cannot be read: it is skipped, named in the answer,
+ * and the others are judged as if it had not been offered.
  */
-export async function matchBoard(model: BoardNeeds, offered: readonly BoardFile[]): Promise<BoardMatch> {
+export async function matchBoard(model: BoardNeeds, offered: readonly BoardFile[], options: MatchOptions = {}): Promise<BoardMatch> {
     if (offered.length === 0) return refused('No board was offered.');
     if (model.pages.length === 0) return refused('This project has no pages to put pictures on.');
-    return model.pages.some((p) => p.source) ? matchIdentified(model, offered) : matchProvisional(model, offered);
+    return model.pages.some((p) => p.source) ? matchIdentified(model, offered, options) : matchProvisional(model, offered, options);
 }
 
-async function matchIdentified(model: BoardNeeds, offered: readonly BoardFile[]): Promise<BoardMatch> {
+async function matchIdentified(model: BoardNeeds, offered: readonly BoardFile[], options: MatchOptions): Promise<BoardMatch> {
     const byAsset = new Map<AssetId, BoardFile>();
     for (const file of offered) if (!byAsset.has(file.asset)) byAsset.set(file.asset, file);
 
+    // The files whose contents a page names, each once, in the order the pages need them.
+    const wanted: BoardFile[] = [];
+    for (const { source } of model.pages) {
+        const file = source ? byAsset.get(source.asset) : undefined;
+        if (file && !wanted.includes(file)) wanted.push(file);
+    }
+    const read = readerFor(wanted.length, options);
     const counts = new Map<AssetId, number>();
+    const unread = new Set<BoardFile>();
+    for (const file of wanted) {
+        const sizes = await read(file);
+        if (sizes === STOPPED) return { kind: 'cancelled' };
+        // Another file with the same contents would fail the same way: it is skipped with it.
+        if (sizes === null) offered.filter((f) => f.asset === file.asset).forEach((f) => unread.add(f));
+        else counts.set(file.asset, sizes.length);
+    }
+
     const pages: BoardPagePlan[] = [];
     const left: number[] = [];
     for (let i = 0; i < model.pages.length; i++) {
         const source = model.pages[i].source;
-        const file = source ? byAsset.get(source.asset) : undefined;
-        if (!source || !file) { left.push(i); continue; }
-        let count = counts.get(file.asset);
-        if (count === undefined) {
-            count = (await file.pages()).length;
-            counts.set(file.asset, count);
-        }
-        // The same bytes always have the same pages, so this only fails for a file
-        // that names a page its board does not have.
-        if (source.page > count) { left.push(i); continue; }
+        const count = source ? counts.get(source.asset) : undefined;
+        // The same bytes always have the same pages, so the last test only fails for a
+        // file that names a page its board does not have.
+        if (!source || count === undefined || source.page > count) { left.push(i); continue; }
         pages.push({ page: i, asset: source.asset, sourcePage: source.page });
     }
-    if (pages.length === 0) return refused(notTheBoard(model, offered));
-    return { kind: 'identified', pages, left, missing: boardNamesOf(model, left) };
+    const skipped = skippedOf(offered, unread);
+    if (pages.length === 0) {
+        const readable = offered.filter((f) => !unread.has(f));
+        return { kind: 'refused', reason: readable.length > 0 ? notTheBoard(model, readable) : noneReadable(skipped.skipped ?? []), ...skipped };
+    }
+    return { kind: 'identified', pages, left, missing: boardNamesOf(model, left), ...skipped };
 }
 
 /** Why none of the files offered is the board an identified project names. */
@@ -222,7 +307,7 @@ function notTheBoard(model: BoardNeeds, offered: readonly BoardFile[]): string {
     return `${lead}${used.length > 0 ? ` It used ${nameList(used)}.` : ''} Nothing was changed.`;
 }
 
-async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]): Promise<BoardMatch> {
+async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[], options: MatchOptions): Promise<BoardMatch> {
     if (model.mode === 'board') {
         return refused('This project was made on a blank page, so it has no board to put back.');
     }
@@ -230,9 +315,15 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
     interface Fit { files: BoardFile[]; plan: BoardPagePlan[]; sameName: boolean; saved: string; grown: number[] }
     const fits: Fit[] = [];
     const reasons: string[] = [];
+    const pdfs = offered.filter((f) => f.kind === 'pdf');
+    const images = offered.filter((f) => f.kind === 'image');
+    const read = readerFor(pdfs.length + images.length, options);
+    const unread = new Set<BoardFile>();
 
-    for (const file of offered.filter((f) => f.kind === 'pdf')) {
-        const sizes = await file.pages();
+    for (const file of pdfs) {
+        const sizes = await read(file);
+        if (sizes === STOPPED) return { kind: 'cancelled' };
+        if (sizes === null) { unread.add(file); continue; }
         const why = whyNotPdf(model, file, sizes);
         if (why) { reasons.push(why); continue; }
         fits.push({
@@ -244,29 +335,45 @@ async function matchProvisional(model: BoardNeeds, offered: readonly BoardFile[]
         });
     }
 
-    const images = offered.filter((f) => f.kind === 'image');
-    if (images.length > 0) {
-        const sizes = await Promise.all(images.map(async (f) => (await f.pages())[0]));
-        const why = whyNotImages(model, images, sizes);
+    // The pictures that can be read, one per page in the order offered; one that cannot is skipped, and the rest are
+    // judged as the set offered.
+    const pictures: BoardFile[] = [];
+    const sizes: BoardSize[] = [];
+    for (const file of images) {
+        const got = await read(file);
+        if (got === STOPPED) return { kind: 'cancelled' };
+        if (got === null || got.length === 0) { unread.add(file); continue; }
+        pictures.push(file);
+        sizes.push(got[0]);
+    }
+    if (pictures.length > 0) {
+        const why = whyNotImages(model, pictures, sizes);
         if (why) {
             reasons.push(why);
         } else {
             const saved = model.names.imageNames;
             fits.push({
-                files: images,
-                plan: model.pages.map((_, i) => ({ page: i, asset: images[i].asset, sourcePage: 1 })),
-                sameName: saved.length === images.length && images.every((f, i) => f.name === saved[i]),
+                files: pictures,
+                plan: model.pages.map((_, i) => ({ page: i, asset: pictures[i].asset, sourcePage: 1 })),
+                sameName: saved.length === pictures.length && pictures.every((f, i) => f.name === saved[i]),
                 saved: saved.join(', '),
                 grown: grownPages(model, sizes),
             });
         }
     }
 
-    if (fits.length === 0) return refused(`${reasons.join(' ')} Nothing was changed.`);
+    const skipped = skippedOf(offered, unread);
+    if (fits.length === 0) {
+        // Every file that could be read gave a reason; with none, none could be read.
+        return { kind: 'refused', reason: reasons.length > 0 ? `${reasons.join(' ')} Nothing was changed.` : noneReadable(skipped.skipped ?? []), ...skipped };
+    }
     // Two files fit: the one with the saved name is the likelier board; the person
     // is shown which one is used either way.
     const best = fits.find((f) => f.sameName) ?? fits[0];
-    return { kind: 'provisional', pages: best.plan, names: best.files.map((f) => f.name), sameName: best.sameName, saved: best.saved, grown: best.grown };
+    return {
+        kind: 'provisional', pages: best.plan, names: best.files.map((f) => f.name), sameName: best.sameName, saved: best.saved, grown: best.grown,
+        ...skipped,
+    };
 }
 
 function whyNotPdf(model: BoardNeeds, file: BoardFile, sizes: readonly BoardSize[]): string | null {
