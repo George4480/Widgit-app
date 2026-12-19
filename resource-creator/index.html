@@ -1218,6 +1218,23 @@
             border-radius: var(--radius-sm);
         }
 
+        /* ---- The note of marks an edit cleared (KD71): a notice, not an error ---- */
+        .marks-note:not(.vh) {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            margin-bottom: 20px;
+            background: var(--primary-soft);
+            color: var(--primary-text);
+            border: 1px solid var(--primary-edge);
+            border-radius: var(--radius);
+            font-weight: 700;
+        }
+        .marks-note p { margin: 0; flex: 1 1 auto; }
+        .marks-note .marks-note-close { flex: none; margin: 0; }
+        .marks-note .marks-note-close[hidden] { display: none; }   /* .button's own display would otherwise keep it in sight and in the Tab order */
+
         /* ---- Progress stepper: five tiles in a row ---- */
         .progress-stepper {
             display: flex;
@@ -2200,6 +2217,7 @@
             }
             .app-bar { flex: none; margin: 0; }
             #error-box { flex: none; margin: 0; }
+            .marks-note:not(.vh) { flex: none; margin: 0; }
             #global-help-panel { position: absolute; z-index: 90; top: 80px; left: 14px; right: 14px; margin: 0; max-height: calc(100dvh - 100px); overflow: auto; }
 
             /* One view at a time takes everything below the bar. The app shows
@@ -2993,6 +3011,11 @@
     </div>
 
     <div id="error-box" role="alert"></div>
+    <!-- What an edit of the song cleared of the round loop and the canon's marks (KD71): out of sight while there is nothing to say. -->
+    <div id="marks-note" class="marks-note vh">
+        <p id="marks-note-text" role="status" aria-live="polite"></p>
+        <button type="button" id="btn-marks-note-close" class="button secondary marks-note-close" hidden>OK</button>
+    </div>
 
     <!-- 1. Upload View -->
     <div id="upload-view" class="view-section" style="display: block;">
@@ -3694,7 +3717,7 @@
                     <p id="canon-loop-status" class="settings-note" role="status" style="margin:.35em 0 0;"></p>
                 </div>
                 <div id="canon-actions" class="scaffold-row" style="display:none;">
-                    <button id="btn-canon-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before voice 2 comes in"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg>Preview voice 2 coming in</button>
+                    <button id="btn-canon-preview-entry" type="button" class="button secondary small" style="margin:0;" title="Jump the preview to just before voice 2 comes in"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-play"/></svg><span id="canon-preview-entry-label">Preview voice 2 coming in</span></button>
                 </div>
                 <div class="settings-grid" id="canon-settings" style="opacity: 0.5;">
                     <div class="setting-item">

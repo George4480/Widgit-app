@@ -36,6 +36,10 @@ import {
     capScale, DerivativeCache, derivativeKey, MAX_PAGE_SIDE, PictureNames, PictureRegistry, planWithin, refsIn, sizeAtScale,
     sourceOfKey,
 } from "./src/images";
+import {
+    clearedMarksNote, followCanon, followRound, placesAfterInsert, placesAfterMove, placesAfterRemoval, placesByIdentity,
+    type ClearedMark, type PlaceMap,
+} from "./src/project/marks";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -246,6 +250,7 @@ let dom = {} as any;
     tileOffset: (v: number) => canonTileOffset(v),
     entryTime: (v: number) => canonEntryTime(v),
     entryIndex: (v: number) => canonEntryIndex(v),
+    hasEntry: (v: number) => canonHasEntry(v),
     pStart: (v: number) => canonPhraseStart(v),
     pEnd: (v: number) => canonPhraseEnd(v),
     voiceEnd: (v: number) => canonVoiceEndTime(v),
@@ -256,6 +261,7 @@ let dom = {} as any;
     unisonStart: () => canonUnisonStartTime(),
     maxOffset: () => canonMaxOffset(),
     leadEnd: () => canonLeadEndTime(),
+    timelineDuration: () => tileTimelineDuration(),
     normalize: () => normalizeCanonEntries(),
 };
 
@@ -664,6 +670,7 @@ function init() {
 }
 
 function setupEventListeners() {
+    document.getElementById('btn-marks-note-close')?.addEventListener('click', hideMarksNote);
     // --- Workflow Stepper (jump back to completed steps) ---
     document.querySelectorAll('#progress-stepper .stepper-step').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1070,8 +1077,8 @@ function setupEventListeners() {
         el.addEventListener('input', () => setScaffoldWordBand(Number(el.value) / 100));
         el.addEventListener('change', commitEdit);   // one drag is one undo step, taken as it is let go (KD41)
     });
-    if (dom.scaffold.btnProgressive) dom.scaffold.btnProgressive.addEventListener('click', () => confirmExport(() => renderProgressiveVideo()));
-    if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', () => confirmExport(() => renderStageVideos()));
+    if (dom.scaffold.btnProgressive) dom.scaffold.btnProgressive.addEventListener('click', () => confirmExport(() => renderProgressiveVideo(), { video: true }));
+    if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', () => confirmExport(() => renderStageVideos(), { video: true }));
     if (dom.rendering.btnCancel) dom.rendering.btnCancel.addEventListener('click', () => {
         if (renderAbort) renderAbort.abort();
         else exportWaiting?.abort();
@@ -1128,8 +1135,8 @@ function setupEventListeners() {
         dom.result.settingsPanel.addEventListener('toggle', showStyleButton);
         setupStylePicker();
     }
-    dom.result.btnDownloadFull.addEventListener('click', () => confirmExport(() => renderVideo('full')));
-    dom.result.btnDownloadBacking.addEventListener('click', () => confirmExport(() => renderVideo('backing')));
+    dom.result.btnDownloadFull.addEventListener('click', () => confirmExport(() => renderVideo('full'), { video: true }));
+    dom.result.btnDownloadBacking.addEventListener('click', () => confirmExport(() => renderVideo('backing'), { video: true }));
     // Latency Slider (Global Correction)
     dom.result.latencySlider.addEventListener('input', (e: Event) => {
         const val = parseInt((e.target as HTMLInputElement).value);
@@ -4034,16 +4041,88 @@ function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clear
         appState.symbols = keptIdx.map(i => appState.symbols[i]);
         appState.symbols.forEach((s, i) => s.globalIndex = i);
     }
-    // The round loop names steps by their place in the order: it follows its steps to their new places, and goes
-    // with them when the step it starts or ends on is removed (KD15: Auto, which removes the page's steps before it
-    // adds them again; KD16: Clear). Undo brings it back with the steps.
+    // The round loop and the canon's marks follow their steps to their new places, and a mark on a step that is
+    // removed is cleared (KD15: Auto, which removes the page's steps before it adds them again; KD16: Clear; KD71).
+    // Undo brings them back with the steps.
     if (keptIdx.length < before) {
-        const place = new Map(keptIdx.map((old, now) => [old, now]));
-        const r = appState.round;
-        const start = r.start === -1 ? -1 : place.get(r.start);
-        const end = r.end === -1 ? -1 : place.get(r.end);
-        appState.round = start === undefined || end === undefined ? { start: -1, end: -1 } : { start, end };
+        const place = placesAfterRemoval(keptIdx);
+        followSongMarks(place, mirror ? { place, length: before } : null);
     }
+}
+
+// ---- The round loop and the canon's marks follow their tiles (KD71, KD74) ----------------------------------------
+// Both name tiles by their place in the song. The round loop is a place in the drawn order (in the song's list of
+// tiles while no order is drawn). The canon's marks are places in the song's list of tiles, which an edit of the order
+// changes only while the list mirrors the order (flatMirrorsSequence); otherwise Finish builds it again, and takes the
+// marks with it. An edit takes each mark to its tile's new place, or clears it when its tile has gone or the edit
+// leaves it in an order it cannot have (src/project/marks.ts), and the note under the app bar says what was cleared.
+// Undo puts back what was cleared.
+
+/** Take the marks through an edit: `order` moves the round loop (null: it stays), `flat` the canon's marks (null: they stay). */
+function followSongMarks(order: PlaceMap | null, flat: { place: PlaceMap; length: number; moved?: number } | null) {
+    const cleared: ClearedMark[] = [];
+    if (order) {
+        const r = followRound(appState.round, order);
+        appState.round = r.round;
+        cleared.push(...r.cleared);
+    }
+    if (flat) {
+        const c = appState.styleConfig;
+        const after = followCanon({
+            entries: c.canonEntries ?? [], starts: c.canonStarts ?? [], ends: c.canonEnds ?? [],
+            loopStart: c.canonLoopStart ?? -1, loopEnd: c.canonLoopEnd ?? -1,
+        }, flat.place, flat.length, flat.moved);
+        c.canonEntries = after.marks.entries;
+        c.canonStarts = after.marks.starts;
+        c.canonEnds = after.marks.ends;
+        c.canonLoopStart = after.marks.loopStart;
+        c.canonLoopEnd = after.marks.loopEnd;
+        cleared.push(...after.cleared);
+    }
+    noteClearedMarks(cleared);
+}
+
+/** What one edit cleared, gathered until it is done (a Delete in the Define view removes its tiles one at a time). */
+let marksClearedPending: ClearedMark[] | null = null;
+function noteClearedMarks(cleared: readonly ClearedMark[]) {
+    if (!cleared.length) return;
+    if (!marksClearedPending) {
+        marksClearedPending = [];
+        queueMicrotask(() => {
+            const all = marksClearedPending ?? [];
+            marksClearedPending = null;
+            showMarksNote(all);
+        });
+    }
+    marksClearedPending.push(...cleared);
+}
+
+/**
+ * Say what an edit cleared, under the app bar, until it is closed, undone or another project opens. The words go in a
+ * status region that is always on the page (only out of sight while there is nothing to say), so a screen reader hears
+ * them when they change.
+ */
+function showMarksNote(cleared: readonly ClearedMark[]) {
+    const c = appState.styleConfig;
+    const text = clearedMarksNote(cleared, {
+        canonOn: !!c.canonEnabled, voices: Math.max(2, Math.min(4, c.canonVoices || 2)), phrasesOn: !!c.canonPhrasesEnabled,
+    });
+    const box = document.getElementById('marks-note');
+    const said = document.getElementById('marks-note-text');
+    const close = document.getElementById('btn-marks-note-close');
+    if (!text || !box || !said) return;
+    box.classList.remove('vh');
+    if (close) close.hidden = false;
+    said.textContent = text;
+}
+
+function hideMarksNote() {
+    marksClearedPending = null;   // what an edit has just cleared goes unsaid too: it is undone, or of a project gone
+    document.getElementById('marks-note')?.classList.add('vh');
+    const close = document.getElementById('btn-marks-note-close');
+    if (close) close.hidden = true;
+    const said = document.getElementById('marks-note-text');
+    if (said) said.textContent = '';
 }
 
 function setupOrderView() {
@@ -4249,19 +4328,9 @@ function moveSequenceStep(from: number, to: number) {
             s.endTime = times[i].et;
         });
     }
-    // Keep the round-loop bounds pointing at the same tiles after the move.
-    const shift = (idx: number) => {
-        if (idx === -1) return -1;
-        if (idx === from) return to;
-        let n = idx;
-        if (from < idx) n--;
-        if (to <= n) n++;
-        return n;
-    };
-    const r = appState.round;
-    r.start = shift(r.start);
-    r.end = shift(r.end);
-    if (r.end !== -1 && r.end <= r.start) appState.round = { start: -1, end: -1 };
+    // The round loop and the canon's marks go with their tiles; one the move leaves out of order is cleared (KD71).
+    const place = placesAfterMove(from, to);
+    followSongMarks(place, mirror ? { place, length: appState.symbols.length, moved: from } : null);
     saveHistoryState();
     drawOrderCanvas();
     renderOrderSequenceStrip();
@@ -4328,6 +4397,8 @@ function insertSequenceSteps(at: number, steps: SequenceStep[], opts: { stamp?: 
     const seq = appState.globalSequence;
     const slot = Math.max(0, Math.min(at, seq.length));
     const mirror = flatMirrorsSequence();
+    const flatLength = appState.symbols.length;
+    let added = 0;
     seq.splice(slot, 0, ...steps);
     ensureIds();   // the new steps are occurrences from here on; their flat entries carry the id
     if (mirror) {
@@ -4338,11 +4409,10 @@ function insertSequenceSteps(at: number, steps: SequenceStep[], opts: { stamp?: 
         appState.symbols.splice(slot, 0, ...entries);
         appState.symbols.forEach((s, i) => s.globalIndex = i);
         if (opts.stamp !== false) stampInsertedTimings(slot, entries.length);
+        added = entries.length;
     }
-    // Keep the round-loop bounds pointing at the same tiles.
-    const r = appState.round;
-    if (r.start !== -1 && r.start >= slot) r.start += steps.length;
-    if (r.end !== -1 && r.end >= slot) r.end += steps.length;
+    // The round loop and the canon's marks stay on their tiles (KD71).
+    followSongMarks(placesAfterInsert(slot, steps.length), mirror ? { place: placesAfterInsert(slot, added), length: flatLength } : null);
     // Tell the strip which steps just arrived so it rolls to them and flashes
     // them, wherever in the order they landed.
     _orderStripReveal = { at: slot, count: steps.length };
@@ -4515,6 +4585,7 @@ function renderOrderSequenceStrip() {
         controls.appendChild(mkBtn('‹', 'Move earlier', () => moveSequenceStep(seqIdx, seqIdx - 1)));
         controls.appendChild(mkBtn('×', 'Remove from order', () => {
             const mirror = flatMirrorsSequence();
+            const before = appState.globalSequence.length;
             appState.globalSequence.splice(seqIdx, 1);
             if (mirror) {
                 // Timings already recorded: drop the same row from the flat
@@ -4523,7 +4594,9 @@ function renderOrderSequenceStrip() {
                 appState.symbols.splice(seqIdx, 1);
                 appState.symbols.forEach((s, i) => s.globalIndex = i);
             }
-            adjustRoundForRemoval(seqIdx);
+            // The round loop and the canon's marks stay on their tiles, and a mark on this one is cleared (KD71).
+            const place = placesAfterRemoval([...Array(before).keys()].filter((i) => i !== seqIdx));
+            followSongMarks(place, mirror ? { place, length: before } : null);
             if (orderInsertAt > seqIdx) orderInsertAt--;
             saveHistoryState();
             drawOrderCanvas();
@@ -4684,15 +4757,6 @@ function pickLoopStep(seqIdx: number) {
     updateOrderLoopUI();
     drawOrderCanvas();
     renderOrderSequenceStrip();
-}
-
-// Keep the loop pointing at the same tiles when the sequence is edited.
-function adjustRoundForRemoval(removedIdx: number) {
-    const r = appState.round;
-    if (r.start === -1) return;
-    if (removedIdx === r.start || removedIdx === r.end) { appState.round = { start: -1, end: -1 }; return; }
-    if (removedIdx < r.start) r.start--;
-    if (r.end !== -1 && removedIdx < r.end) r.end--;
 }
 
 function updateOrderLoopUI() {
@@ -5341,7 +5405,16 @@ function finishOrderingSymbols() {
         appState.symbols.forEach((s, i) => s.globalIndex = i);
         syncFlatRemovalLevels();
     } else {
+        // The list is built again. The canon's marks, and with no order drawn the round loop, are places in it: they go
+        // with their tiles, found by the step or the tile each entry was made from, or are cleared when their tile is no
+        // longer in the song (KD74). A list whose entries say nothing of what they are keeps its marks where they were.
+        const keys = () => appState.symbols.map((s) => ({ occurrence: s.occurrenceId, tile: s.id }));
+        const before = keys();
         buildFlatSymbols();
+        if (appState.symbols.length && before.some((k) => k.occurrence || k.tile)) {
+            const place = placesByIdentity(before, keys());
+            followSongMarks(appState.globalSequence.length ? null : place, { place, length: before.length });
+        }
     }
     if (appState.symbols.length === 0) {
         alert("No tiles in the reading order yet! Tap tiles on the page in the order they should play.");
@@ -6255,6 +6328,13 @@ function canonPhraseEnd(v: number): number {
     return Math.max(canonPhraseStart(v), Math.min(maxIdx, e));
 }
 
+// Whether following voice v comes in at all. -1 is no entry: an edit cleared it (KD71), its tile removed or moved where
+// no entry can be, and the voice is left out of the preview, the video and the canon's timings until an entry is picked
+// again. The leader always sings.
+function canonHasEntry(v: number): boolean {
+    return v <= 0 || (appState.styleConfig.canonEntries?.[v - 1] ?? v * 2) >= 0;
+}
+
 // Entry tile of voice v, as a 0-based index into the leader's line.
 function canonEntryIndex(v: number): number {
     if (v <= 0) return 0;
@@ -6311,7 +6391,7 @@ function canonLoopBounds(): { start: number; end: number; len: number } | null {
 function canonMaxOffset(): number {
     const voices = Math.max(2, Math.min(4, appState.styleConfig.canonVoices || 2));
     let m = 0;
-    for (let v = 1; v < voices; v++) m = Math.max(m, canonTileOffset(v));
+    for (let v = 1; v < voices; v++) if (canonHasEntry(v)) m = Math.max(m, canonTileOffset(v));
     return m;
 }
 
@@ -6479,7 +6559,7 @@ function canonUnisonStartTime(): number {
     const loopDur = canonLoopDuration();
     let t = 0;
     for (let v = 0; v < voices; v++) {
-        t = Math.max(t, canonPhraseEndTime(v) + canonLoopRepeatsFor(v) * loopDur);
+        if (canonHasEntry(v)) t = Math.max(t, canonPhraseEndTime(v) + canonLoopRepeatsFor(v) * loopDur);
     }
     return t;
 }
@@ -6849,16 +6929,20 @@ function normalizePresentationMode() {
 }
 
 // Clamp the stored canon entries to the available tiles and keep them in
-// singing order (each following voice strictly after the previous one).
+// singing order (each following voice strictly after the previous one). A voice
+// with no entry (-1, KD71) keeps none, and the others keep their order around it.
 function normalizeCanonEntries() {
     const c = appState.styleConfig;
     const maxIdx = Math.max(1, appState.symbols.length - 1); // 0-based tile index cap
     if (!Array.isArray(c.canonEntries)) c.canonEntries = [2, 4, 6];
+    let prev = 0;
     for (let i = 0; i < c.canonEntries.length; i++) {
+        if (c.canonEntries[i] < 0) { c.canonEntries[i] = -1; continue; }
         let v = Math.round(c.canonEntries[i] ?? (i + 1) * 2);
         v = Math.max(1, Math.min(maxIdx, v));               // never tile 1 (the leader's start)
-        if (i > 0 && v <= c.canonEntries[i - 1]) v = Math.min(maxIdx, c.canonEntries[i - 1] + 1);
+        if (prev > 0 && v <= prev) v = Math.min(maxIdx, prev + 1);
         c.canonEntries[i] = v;
+        prev = v;
     }
     // Sung phrases are clamped independently of the entries — a voice may enter
     // anywhere and sing any stretch of the line, so the only rules are "inside
@@ -6907,7 +6991,7 @@ function renderCanonVoiceButtons() {
     for (let v = 1; v <= followers; v++) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = `Voice ${v + 1}`;
+        b.textContent = canonHasEntry(v) ? `Voice ${v + 1}` : `Voice ${v + 1} · no entry`;
         const on = canonPickVoice === v;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', String(on));
@@ -6977,12 +7061,20 @@ function pickCanonEntryTile(i: number) {
     // N+1 can take is tile index N (and never the leader's first tile).
     const idx = Math.max(canonPickVoice, Math.min(maxIdx, i));
     c.canonEntries[canonPickVoice - 1] = idx;
+    // A voice with no entry (KD71) is passed over: it gets one only when it is picked itself.
+    let next = idx;
     for (let v = canonPickVoice - 2; v >= 0; v--) {
-        if (c.canonEntries[v] >= c.canonEntries[v + 1]) c.canonEntries[v] = c.canonEntries[v + 1] - 1;
+        if (c.canonEntries[v] < 0) continue;
+        if (c.canonEntries[v] >= next) c.canonEntries[v] = next - 1;
+        next = c.canonEntries[v];
     }
+    let prev = idx;
     for (let v = canonPickVoice; v < c.canonEntries.length; v++) {
-        if (c.canonEntries[v] <= c.canonEntries[v - 1]) c.canonEntries[v] = Math.min(maxIdx, c.canonEntries[v - 1] + 1);
+        if (c.canonEntries[v] < 0) continue;
+        if (c.canonEntries[v] <= prev) c.canonEntries[v] = Math.min(maxIdx, prev + 1);
+        prev = c.canonEntries[v];
     }
+    renderCanonVoiceButtons();   // a voice picked again no longer says it has no entry
     afterTriggerPointChange();
 }
 
@@ -7197,6 +7289,15 @@ function updateRoundCanonStatus() {
 
     const cs = dom.result.canonStatus as HTMLElement | null;
     const ca = dom.result.canonActions as HTMLElement | null;
+    const previewEntry = dom.result.btnCanonPreviewEntry as HTMLButtonElement | null;
+    if (previewEntry) {
+        // The first voice that comes in (KD71: a voice with no entry is left out); none, and there is nothing to preview.
+        const first = firstCanonFollower();
+        const label = document.getElementById('canon-preview-entry-label');
+        if (label) label.textContent = `Preview voice ${(first ?? 1) + 1} coming in`;
+        previewEntry.title = `Jump the preview to just before voice ${(first ?? 1) + 1} comes in`;
+        previewEntry.disabled = first === null;
+    }
     if (cs && ca) {
         cs.style.display = cfg.canonEnabled ? 'block' : 'none';
         ca.style.display = cfg.canonEnabled ? 'flex' : 'none';
@@ -7207,6 +7308,10 @@ function updateRoundCanonStatus() {
             const voices = Math.max(2, Math.min(4, cfg.canonVoices || 2));
             const parts: string[] = [];
             for (let v = 1; v < voices; v++) {
+                if (!canonHasEntry(v)) {
+                    parts.push(`<strong>Voice ${v + 1} has no entry</strong>: choose Voice ${v + 1}, then tap its tile in “Comes in at”. Until then it is left out of the preview and the video`);
+                    continue;
+                }
                 const tile = (cfg.canonEntries[v - 1] ?? 1) + 1;
                 const at = canonEntryTime(v);
                 const s = canonPhraseStart(v);
@@ -7238,9 +7343,11 @@ function updateRoundCanonStatus() {
             ls.innerHTML = 'No ending loop set. Each voice will simply stop when it runs out of line, finishing one after another.';
         } else {
             const voices = Math.max(2, Math.min(4, cfg.canonVoices || 2));
+            const singing = Array.from({ length: voices }, (_, v) => v).filter((v) => canonHasEntry(v)).length;
             const auto = !(cfg.canonLoopRepeats > 0);
             const bits: string[] = [];
             for (let v = 0; v < voices; v++) {
+                if (!canonHasEntry(v)) continue;
                 const r = canonLoopRepeatsFor(v);
                 bits.push(`<strong>Voice ${v + 1}</strong> ${r === 0 ? 'does not repeat' : `sings it <strong>${r}&times;</strong>`}`);
             }
@@ -7249,7 +7356,9 @@ function updateRoundCanonStatus() {
             const finish = canonUnisonOn()
                 // With the unison pass the offsets stop mattering: everyone waits
                 // for the last voice, then sings the phrase together.
-                ? ` Then <strong>all ${voices} voices sing tiles ${loop.start + 1} → ${loop.end + 1} together</strong> and end in unison.`
+                ? (singing > 1
+                    ? ` Then <strong>all ${singing} voices sing tiles ${loop.start + 1} → ${loop.end + 1} together</strong> and end in unison.`
+                    : ` Then <strong>Voice 1 sings tiles ${loop.start + 1} → ${loop.end + 1}</strong> and ends.`)
                 : (exact
                     ? ' — every voice runs out of music together, though each on its own tile. Turn on “Finish in unison” to bring them onto the same one.'
                     : ` — that is not a whole number of ${loop.len}-tile loops, so the finish will be within a tile or so. A ${maxOff}-tile loop would land it exactly, or turn on “Finish in unison”.`);
@@ -7258,6 +7367,13 @@ function updateRoundCanonStatus() {
                 + finish;
         }
     }
+}
+
+// The first following voice of the canon that comes in (1 is Voice 2), or null when none has an entry.
+function firstCanonFollower(): number | null {
+    const voices = Math.max(2, Math.min(4, appState.styleConfig.canonVoices || 2));
+    for (let v = 1; v < voices; v++) if (canonHasEntry(v)) return v;
+    return null;
 }
 
 // Jump the preview to just before the first following voice comes in — with the
@@ -7275,7 +7391,9 @@ function previewVoiceEntry(kind: 'round' | 'canon') {
         entry = loopStartTime + gap;                       // when voice 2 starts singing
         preroll = cfg.roundCountdown ? gap : 1.2;          // when its band + count-in appear
     } else {
-        entry = canonEntryTime(1);
+        const first = firstCanonFollower();
+        if (first === null) return;   // no following voice comes in (KD71)
+        entry = canonEntryTime(first);
         const beats = Math.max(1, Math.min(8, cfg.canonCountInBeats || 4));
         preroll = cfg.canonCountdown ? beats * avgTileDuration() : 1.2;
     }
@@ -7650,13 +7768,16 @@ function drawPreviewFrame(rawTime: number) {
         // How early a voice's row appears: a count-in run-up, else a short slide-in.
         const preroll = cfg.canonCountdown ? beats * avgTileDuration() : 1.2;
         // Reveal bands up to the highest voice that has appeared, so the layout
-        // stays contiguous even if entry points are set out of order.
+        // stays contiguous even if entry points are set out of order. A voice with
+        // no entry (KD71) has no band.
         let maxAppeared = 0;
         for (let v = 1; v < maxVoices; v++) {
-            if (time >= canonEntryTime(v) - preroll) maxAppeared = v;
+            if (canonHasEntry(v) && time >= canonEntryTime(v) - preroll) maxAppeared = v;
         }
         if (maxAppeared >= 1) {
-            drawCanonFrame(ctx, w, h, time, firstStart, maxAppeared + 1, preroll);
+            const lanes: number[] = [];
+            for (let v = 0; v <= maxAppeared; v++) if (canonHasEntry(v)) lanes.push(v);
+            drawCanonFrame(ctx, w, h, time, firstStart, lanes, preroll);
             return;
         }
         // else: no follower is in yet → fall through to the single conveyor.
@@ -8521,16 +8642,18 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 // Render a canon: every voice sings its phrase of the same line, each a whole
 // number of tiles behind the leader (canonTileOffset). Unlike the
 // round it does not loop to a forced unison finish — voices simply hold on the
-// last tile once done. `preroll` is the count-in run-up length in seconds.
-function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, voices: number, preroll: number) {
-    const bandH = h / voices;
+// last tile once done. `lanes` are the voices given a band, top to bottom (0 is
+// the leader); `preroll` is the count-in run-up length in seconds.
+function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, lanes: readonly number[], preroll: number) {
+    const bandH = h / lanes.length;
     const k = frameScale(ctx);
     const beats = Math.max(1, Math.min(8, appState.styleConfig.canonCountInBeats || 4));
 
     const syms = appState.symbols;
-    for (let v = 0; v < voices; v++) {
+    for (let lane = 0; lane < lanes.length; lane++) {
+        const v = lanes[lane];
         const tint = VOICE_COLORS[v % VOICE_COLORS.length];
-        const cy = bandH * v + bandH / 2;
+        const cy = bandH * lane + bandH / 2;
         // The leader sings the whole line; a follower sings the phrase it was
         // given, a whole number of tiles behind.
         let pStart = v === 0 ? 0 : canonPhraseStart(v);
@@ -8555,7 +8678,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         ctx.save();
         ctx.globalAlpha = 0.06;
         ctx.fillStyle = tint;
-        ctx.fillRect(0, bandH * v, w, bandH);
+        ctx.fillRect(0, bandH * lane, w, bandH);
         ctx.restore();
 
         // Voice label pill on the left.
@@ -8619,14 +8742,14 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         }
 
         // Divider line between bands.
-        if (v > 0) {
+        if (lane > 0) {
             ctx.save();
             ctx.strokeStyle = 'rgba(120,120,140,0.55)';
             ctx.lineWidth = 2 * k;
             ctx.setLineDash([8 * k, 6 * k]);
             ctx.beginPath();
-            ctx.moveTo(0, bandH * v);
-            ctx.lineTo(w, bandH * v);
+            ctx.moveTo(0, bandH * lane);
+            ctx.lineTo(w, bandH * lane);
             ctx.stroke();
             ctx.restore();
         }
@@ -8796,7 +8919,7 @@ function tileTimelineDuration(): number {
     let dur = (last.endTime || last.startTime || 0) + 1.5;
     if (appState.styleConfig.canonEnabled) {
         const voices = Math.max(2, Math.min(4, appState.styleConfig.canonVoices || 2));
-        for (let v = 1; v < voices; v++) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
+        for (let v = 1; v < voices; v++) if (canonHasEntry(v)) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
     }
     return dur;
 }
@@ -9509,7 +9632,7 @@ function holdExportsUntil(work: Promise<unknown>) {
 let exportWaiting: AbortController | null = null;
 
 /** Wait for the work under the export overlay, then go on with the save or export (asked again: there may be more by then). */
-function exportWhenSettled(onConfirm: () => void) {
+function exportWhenSettled(onConfirm: () => void, opts: ExportCheck) {
     if (exportWaiting) return;   // the overlay covers the buttons; a second click in the same moment starts nothing
     const waiting = exportWaiting = new AbortController();
     const { overlay, title, progressText, progressBar, eta } = dom.rendering;
@@ -9521,14 +9644,43 @@ function exportWhenSettled(onConfirm: () => void) {
     void Promise.allSettled([...projectWork]).then(() => {
         exportWaiting = null;
         overlay.style.display = 'none';
-        if (!waiting.signal.aborted) confirmExport(onConfirm);
+        if (!waiting.signal.aborted) confirmExport(onConfirm, opts);
     });
 }
 
-function confirmExport(onConfirm: () => void) {
-    if (projectWork.size > 0) { exportWhenSettled(onConfirm); return; }
+/** What an export is, for the checks before it: a video shows the canon, so a voice left out of it is worth saying. */
+interface ExportCheck { video?: boolean }
+
+/**
+ * The canon's following voices that a video leaves out: the voices in use with no entry (KD71), while the canon is
+ * on and shown (only the Conveyor shows it). 1 is Voice 2.
+ */
+function canonVoicesLeftOut(): number[] {
+    const c = appState.styleConfig;
+    if (!c.canonEnabled || c.presentationMode !== 'conveyor' || !appState.symbols.length) return [];
+    const voices = Math.max(2, Math.min(4, c.canonVoices || 2));
+    const out: number[] = [];
+    for (let v = 1; v < voices; v++) if (!canonHasEntry(v)) out.push(v);
+    return out;
+}
+
+/** Open the Result view's Canon settings with voice v chosen, ready for its entry to be tapped. */
+function openCanonEntryPicker(v: number) {
+    if (appState.currentView !== 'result-view') switchView('result-view');
+    const panel = dom.result.settingsPanel as HTMLDetailsElement | null;
+    if (panel) panel.open = true;
+    chooseStyleGroup('drawer-canon');
+    canonPickVoice = v;
+    canonPhrasePicking = false;
+    renderCanonVoiceButtons();
+    refreshTriggerBadges();
+}
+
+function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
+    if (projectWork.size > 0) { exportWhenSettled(onConfirm, opts); return; }
     const issues = getSyncIssues();
-    if (issues.length === 0) {
+    const leftOut = opts.video ? canonVoicesLeftOut() : [];
+    if (issues.length === 0 && leftOut.length === 0) {
         onConfirm();
         return;
     }
@@ -9545,12 +9697,18 @@ function confirmExport(onConfirm: () => void) {
 
     const title = document.createElement('h3');
     title.className = 'warning-modal-title';
-    title.innerHTML = '⚠️ Export Warning: Sync Issues Detected';
+    title.innerHTML = issues.length
+        ? '⚠️ Export Warning: Sync Issues Detected'
+        : `⚠️ Export Warning: ${leftOut.length === 1 ? 'A canon voice has' : 'Canon voices have'} no entry`;
 
+    // A canon voice with no entry (KD71) sings nothing in the video: said with the sync issues, or on its own.
+    const voiceNames = leftOut.map((v) => `Voice ${v + 1}`);
+    const canonIntro = `<p>${voiceNames.length === 1 ? `${voiceNames[0]} of the canon has` : `${voiceNames.slice(0, -1).join(', ')} and ${voiceNames[voiceNames.length - 1]} of the canon have`} no entry, so the video leaves ${voiceNames.length === 1 ? 'it' : 'them'} out.</p>`;
     const body = document.createElement('div');
     body.className = 'warning-modal-body';
     body.innerHTML = `
-        <p>You are about to export this project, but we detected <strong>${issues.length}</strong> synchronization issue(s). Reviewing and fixing these will ensure a seamless karaoke playback experience.</p>
+        ${issues.length ? `<p>You are about to export this project, but we detected <strong>${issues.length}</strong> synchronization issue(s). Reviewing and fixing these will ensure a seamless karaoke playback experience.</p>` : ''}
+        ${leftOut.length ? canonIntro : ''}
         <div class="warning-issue-list">
             ${issues.map(iss => {
                 const badge = iss.type === 'unsynced' ? '⚠️' : '⏱️';
@@ -9558,8 +9716,9 @@ function confirmExport(onConfirm: () => void) {
                 const label = iss.type === 'unsynced' ? 'Un-synced Timing' : 'Time Gap';
                 return `<div class="warning-issue-item ${typeClass}">${badge} <strong>Tile ${iss.tileIndex + 1} (${label}):</strong> ${iss.message}</div>`;
             }).join('')}
+            ${leftOut.map((v) => `<div class="warning-issue-item canon">🎯 <strong>Voice ${v + 1} (No entry):</strong> choose Voice ${v + 1} in the Canon settings, then tap its tile in “Comes in at”.</div>`).join('')}
         </div>
-        <p style="font-size: 0.9rem; color: #5f6368;">Problematic tiles have been highlighted with red (missing timing) and yellow (time gaps) borders in the Step 3 synchronization timeline.</p>
+        ${issues.length ? '<p style="font-size: 0.9rem; color: #5f6368;">Problematic tiles have been highlighted with red (missing timing) and yellow (time gaps) borders in the Step 3 synchronization timeline.</p>' : ''}
     `;
 
     const btnContainer = document.createElement('div');
@@ -9571,6 +9730,7 @@ function confirmExport(onConfirm: () => void) {
     btnFix.textContent = 'Go Back & Fix';
     btnFix.addEventListener('click', () => {
         document.body.removeChild(overlay);
+        if (!issues.length) { openCanonEntryPicker(leftOut[0]); return; }
         switchView('sync-view');
         const firstIssue = issues[0];
         appState.interaction.selectedSyncIndex = firstIssue.tileIndex;
@@ -11029,6 +11189,7 @@ function pushSnapshot(snapshot: string) {
  */
 function beginHistory() {
     dropPendingSnapshot();   // a burst of nudges still waiting belongs to the project this one replaces
+    hideMarksNote();         // and so does a note of what an edit of that project cleared
     undoStack.length = 0;
     redoStack.length = 0;
     saveHistoryState();
@@ -11083,6 +11244,7 @@ function applyHistorySnapshot(snapshotStr: string): Promise<void> {
 async function applyHistorySnapshotNow(snapshotStr: string) {
     try {
         const data = JSON.parse(snapshotStr);
+        hideMarksNote();   // what it said was cleared is as the snapshot has it now
         appState.songTitle = data.songTitle || "";
         if (dom.upload.titleInput) (dom.upload.titleInput as HTMLInputElement).value = appState.songTitle;
         appState.mode = data.mode || "karaoke";
