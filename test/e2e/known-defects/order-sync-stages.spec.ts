@@ -575,12 +575,11 @@ test('a voice with no entry changes nothing in the canon\'s timings: the ending 
     expect(await timing(), 'two voices, in unison').toEqual(together);
 });
 
-test.fail('with no voice left to come in, the leader still sings its ending loop: the timeline runs to its end and the preview shows it', {
-    tag: ['@known-defect', '@KD86', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'With no following voice left to come in (each entry cleared, as removing its step does), the canon\'s leader still sings its ending loop after its line, but the tiles\' timeline stops 1.5 s after the line (19.5 s; the leader ends at 22 s finishing in unison, 26 s with the loop twice), so a video whose song ends with the line is cut short, and through the ending the preview and the video hold the last tile instead of the loop. tileTimelineDuration (index.tsx 8919) counts the following voices\' ends only, and drawPreviewFrame\'s canon branch (7777) draws lanes only once a following voice has appeared. Found by the owner\'s code review of #96.',
-    },
+// Fixed (pending release): with no following voice in, the preview draws the leader's own lane through its ending, so
+// the loop is seen rather than the last tile held. The video's length is as Release 0 recorded it (C11): the leader's
+// ending does not count towards it.
+test('with no voice left to come in, the leader still sings its ending loop, and the preview shows it', {
+    tag: ['@KD86', '@C10'],
 }, async ({ page }) => {
     // Two voices; voice 2 comes in on step 5, and that step is removed, so only the leader sings. Its ending loop (steps
     // 13 to 16) is still sung after its line: once more to finish in unison, or as many times as the repeats say.
@@ -596,9 +595,11 @@ test.fail('with no voice left to come in, the leader still sings its ending loop
     const ending = async (what: string, expected: { lead: number; leader: number }) => {
         const got = { lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) };
         expect(got, `${what}: the leader's line, then its ending`).toEqual(expected);
-        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the leader's end.
-        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.leader + 1.5);
-        // Through the ending, the preview shows the leader on the tile of the ending loop it is singing.
+        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the line, as
+        // recorded (C11): the leader's ending does not count towards it.
+        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.lead + 1.5);
+        // Before the ending, the conveyor; through it, the leader's lane, on the tile of the ending loop it is singing.
+        expect((await bandsAt(page, expected.lead - 1)).voices, `${what}: the frame before the ending`).toEqual([]);
         for (const t of [expected.lead + 1, expected.leader - 1]) {
             const tile = await probe(page, 'voiceTileAt', 0, t);
             expect(tile >= loopStart && tile <= loopEnd, `${what}: at ${t} s the leader sings tile ${tile}, in the ending loop`).toBe(true);

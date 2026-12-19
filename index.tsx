@@ -7813,6 +7813,13 @@ function drawPreviewFrame(rawTime: number) {
             drawCanonFrame(ctx, w, h, time, firstStart, lanes, preroll);
             return;
         }
+        // With no following voice in, the leader still sings its ending after its line (its repeats of the loop, or the
+        // unison pass): its own lane shows the loop, where the conveyor would hold the last tile (KD86).
+        const leaderLineEnd = canonPhraseEndTime(0);
+        if (time >= leaderLineEnd && canonVoiceEndTime(0) > leaderLineEnd) {
+            drawCanonFrame(ctx, w, h, time, firstStart, [0], preroll);
+            return;
+        }
         // else: no follower is in yet → fall through to the single conveyor.
     }
 
