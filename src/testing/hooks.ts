@@ -11,7 +11,7 @@
 
 import { assetIdOf, type AssetStore, type HashOptions } from '../assets';
 import type { AppState, ScaffoldConfig, StyleConfig } from '../types';
-import { pickVideoCodec, renderFast } from '../render';
+import { pickExportFormat, pickVideoCodec, renderFast, type SoundShape, type VideoFileKind } from '../render';
 import type { SetDoor } from '../workspace/open-made';
 import type { CacheStats } from '../images';
 
@@ -71,9 +71,13 @@ export interface TestInternals {
     endHiResRender(): void;
     exportSize(): { w: number; h: number };
     exportBitrate(): number;
+    exportBitrateFor(kind: VideoFileKind): number;
+    /** The sound a Full video of the open project carries, as the encoders are asked about it; null without a song. */
+    fullSound(): SoundShape | null;
     getRenderLevelOverride(): number | null;
     setRenderLevelOverride(level: number | null): void;
-    setFastPathChoice(choice: { key: string; codec: string | null } | null): void;
+    /** Pin the way every export goes first ('fast': frame by frame, 'realtime': recorded as it plays), or let the app measure (null). */
+    setExportPathPin(path: 'fast' | 'realtime' | null): void;
     /** While a list is given, each frame notes the discrete things it draws into it (null: no notes). */
     setFrameNotes(list: string[] | null): void;
     /** The door a built-in Rhythm set goes through, for the test that a refused set puts everything back. */
@@ -203,17 +207,19 @@ export function installTestHooks(I: TestInternals) {
         ready: I.ready,
         imagesReady,
 
-        /** Pin the cached fast-path decision for the current export size. */
+        /**
+         * Pin the way the exports go, unmeasured: 'fast' (frame by frame), 'realtime' (recorded as it plays), or null
+         * to let the app measure again. For 'fast', the codec the pictures of the open project's Full video take at
+         * the current export size, which must exist: H.264 in an MP4 where the browser encodes it (and AAC, when the
+         * project has its song), VP9 or VP8 in a WebM otherwise.
+         */
         async forceExportPath(path: 'fast' | 'realtime' | null): Promise<string | null> {
-            if (path === null) {
-                I.setFastPathChoice(null);
-                return null;
-            }
+            I.setExportPathPin(path);
+            if (path !== 'fast') return null;
             const size = I.exportSize();
-            const codec = path === 'fast' ? await pickVideoCodec(size, I.exportBitrate()) : null;
-            if (path === 'fast' && !codec) throw new Error(`No WebCodecs video codec at ${size.w}x${size.h}`);
-            I.setFastPathChoice({ key: `${size.w}x${size.h}`, codec });
-            return codec;
+            const format = await pickExportFormat(size, I.fullSound(), I.exportBitrateFor);
+            if (!format) throw new Error(`No WebCodecs video codec at ${size.w}x${size.h}`);
+            return format.video;
         },
 
         undo: {
@@ -316,7 +322,7 @@ export function installTestHooks(I: TestInternals) {
         /**
          * The fast export's own loop (renderFast) over the first `seconds` of the
          * song at an export height: drawing, video frames and encoding, without
-         * audio or a download. `frames` counts the frames renderFast drew; with
+         * audio or a download, into a WebM. `frames` counts the frames renderFast drew; with
          * `keepFile`, `file` is the WebM it made, base64-encoded, so a test can
          * count the frames in it too. `ms` doesn't include that encoding.
          */
@@ -333,8 +339,11 @@ export function installTestHooks(I: TestInternals) {
                 if (size.h !== height) throw new Error(`No export size with height ${height}`);
                 let drawn = 0;
                 const t0 = performance.now();
+                // A WebM, as every fast export was before MP4: the measure stays comparable from one build to the next.
+                const codec = await pickVideoCodec(size, I.exportBitrate());
+                if (!codec) throw new Error(`No WebM video codec at ${size.w}x${size.h}`);
                 const blob = await renderFast({
-                    size, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
+                    size, format: { kind: 'webm', video: codec }, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
                     drawFrame: (t) => { drawn++; I.drawPreviewFrame(t); }, audioBuffer: null,
                     onProgress: () => {}, signal: new AbortController().signal,
                 });

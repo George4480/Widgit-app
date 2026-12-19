@@ -10,12 +10,26 @@ cannot record (no MediaRecorder, no format it will start, or sound that will not
 videos are encoded frame by frame instead, more slowly. The progressive video cannot be made there, and the app says
 why (KD66).
 
+**Which file.** Either way, a video is an MP4 (H.264 pictures, AAC sound) wherever the browser encodes both, and a WebM
+(VP9 or VP8 pictures, Opus sound) where it does not. A video without sound needs only H.264 for an MP4. Chromium has
+AAC where the system provides an encoder, as Windows and macOS do. Chromium on Linux, CI's included, has none, so
+there a video with sound is a WebM. Once a video is saved, a note names its format. For a WebM it says where WebM
+plays and how to get an MP4.
+
+**How the sound is timed.** Encoded frame by frame, each AAC packet is placed by its order: packet k starts 1024 × k
+samples in, less what the encoder puts before the sound it is given. The app measures that once per sample rate and
+number of channels, by encoding a click and finding where it comes out; where it can't, the video is a WebM. The
+encoder is given silence after the song, and the file keeps the packets that hold the song and no more, so the sound
+lasts to the video's end even where the encoder keeps back the end of what it is given, as WebKit's did. WebKit is
+asked for Constrained Baseline pictures alone, and its AAC encoder is given a frame of silence first, for the faults
+listed under "Not verified" (`src/runtime/aac.ts`, `src/runtime/browser.ts`).
+
 ## Checked automatically, on every pull request
 
 | Browser | How | What is checked | Blocks a merge |
 |---|---|---|---|
-| Chromium | the whole browser suite (`test/e2e/export.spec.ts`, the characterisation suites) | frame-by-frame and real-time exports: frame count or length, size, codec, sound, pictures against the golden frames | yes |
-| Firefox | `test/e2e/export-smoke.spec.ts`, in the "Firefox and WebKit smoke tests" job | the `micro` project's Full video made each way, each pinned, and its progressive video: a WebM or MP4 file, the right length (within a frame when encoded frame by frame, within 0.2 s when recorded as it plays), a sound track, and first and last pictures that are neither blank nor the same picture, as Chromium decodes the file. Where the browser cannot record, the progressive video must be refused with the app's message, its reason in the console, and the screen closed | no: it reports |
+| Chromium | the whole browser suite (`test/e2e/export.spec.ts`, the characterisation suites) | frame-by-frame and real-time exports: frame count or length, size, codec, sound, pictures against the golden frames, and the note naming the format. MP4 too: a silent Backing video is an MP4 here, and one test makes an MP4 with AAC sound through a stand-in for the AAC encoder this Chromium lacks (FFmpeg's), checking the sound's timing against its source | yes |
+| Firefox | `test/e2e/export-smoke.spec.ts`, in the "Firefox and WebKit smoke tests" job | the `micro` project's Full video made each way, each pinned, and its progressive video: a WebM or MP4 file, the right length (within a frame when encoded frame by frame, within 0.2 s when recorded as it plays), a sound track, and first and last pictures that are neither blank nor the same picture, as Chromium decodes the file. A file encoded frame by frame must start its sound at 0 with its pictures and lie within 5 ms of its source, as Chromium decodes it; in an MP4, each sound packet must start 1024 samples after the last, the sound must last to the video's end and less than a packet beyond, and WebKit's pictures must be Constrained Baseline. Where the browser cannot record, the progressive video must be refused with the app's message, its reason in the console, and the screen closed | no: it reports |
 | WebKit (Playwright's, on Linux) | the same | the same | no: it reports |
 
 The job uploads its report, with each browser's exported file attached, as the artifact `playwright-report-firefox-webkit`.
@@ -25,6 +39,45 @@ flat picture when it played its own file in a `<video>` element, while Chromium 
 file: a browser that cannot play its own file back is not an export that failed.
 
 ## Results
+
+### The fix on CI, and where the sound ended: 19 December 2026
+
+On CI's run of the fix (the second push to PR #93), the smoke tests passed in both browsers. Playwright's WebKit made
+the `micro` Full video as an MP4 both ways: it has no recorder, so the way pinned to record went on frame by frame
+(KD66). The two files were alike: H.264 in Constrained Baseline, AAC-LC at 44.1 kHz in one channel, 255 frames,
+367 sound packets, 458,289 bytes, 8.500 s. Each packet started 1,024 samples after the last, and the edit list skipped
+2,624 samples (the frame of silence and the encoder's own 1,600). FFmpeg's decoding of each, matched against the
+source, put the song at its own samples: lag 0, correlation 0.99998. Firefox made WebM files, as it has no AAC
+encoder: their sound lay 32 samples (under 1 ms) from the source, correlation 0.9999.
+
+The files showed one more fault: the sound stopped 1,666 samples (38 ms) before the pictures, at 8.462 s. WebKit's
+encoder gave 367 packets for the 375,874 samples it was given (the frame of silence, then the song made up to the
+video's 8.5 s), a packet for each whole 1,024, and kept back the rest, flushed or not. Less the 2,624 before the song,
+those packets held 373,184 of its 374,850 samples. This song's last half second is silence, so nothing was heard
+missing, but a song that runs to the video's end would lose its last 38 ms. The first push's file had the same 367
+packets, so the fault was there from the start. Since then, the app gives the encoder 5,120 samples of silence after
+the song (the longest lead believed, 4,096, and a packet) and keeps the packets that hold the song and no more. The
+smoke test checks that the sound lasts to the video's end and less than a packet beyond: these two files fail that
+check. CI's run of this fix is recorded in PR #93's description.
+
+### WebKit makes an MP4, and its sound was mistimed: CI, 19 December 2026
+
+With MP4 first (PR #93), Playwright's WebKit on Linux made the `micro` Full video as an MP4: H.264 in the High
+profile, AAC sound, 461,239 bytes, 8.500 s. The smoke test passed it, as it checked only that a sound track was there.
+Its sound was not timed as made. The library that wrote the file (mediabunny) placed each AAC packet at the time the
+encoder stamped on it, and WebKit's encoder stamped each one with the start of the block of sound it was finished in:
+
+| Packets | Time written for each (in 1/44100 s) | What it was |
+|---|---|---|
+| 1 | 1,472 | the start of the frame of silence mediabunny gives WebKit first |
+| 234 | 2,496 | the start of the song's first 240,000-sample block |
+| 132 | 242,496 | the start of its second |
+
+Read in order, ignoring those times, the packets held the song intact: FFmpeg's decoding put the song's sample i at
+sample i + 2,624 (the frame of silence, 1,024, and the encoder's own 1,600), correlation 0.99998 against the source.
+So the samples were right and only the times were wrong. The app now places the packets by their order and measures
+the 2,624 itself, and the smoke test checks the packets' spacing and the sound against its source. The runs after the
+fix are recorded above.
 
 ### With the recording fixed (KD63 to KD66), CI, 18 December 2026
 
@@ -77,12 +130,38 @@ From each browser's file in the report; both took the frame-by-frame way:
   to encode frame by frame (a 1080p export, or a slow laptop), and always for the progressive video. CI cannot run it
   (above). The format is known to be accepted; the file is not known to be right.
 - Playing an exported file in other players (QuickTime, VLC, a classroom's media system) is not checked.
-- **A risk for Apple devices, unverified.** The app saves WebM (VP9, or VP8) whenever the browser can encode it, and MP4
-  only where a browser can neither encode nor record WebM; Firefox and WebKit both saved WebM. Apple's own players have not
-  traditionally opened WebM, so if Safari saves WebM too, a video made on a Mac or an iPad may need another player
-  there. Only a device can settle this (the check below, step 3).
+- **MP4 with sound from a real AAC encoder: unverified.** Chrome and Edge on Windows and macOS should make one: Chromium
+  encodes AAC with the system's encoder there. No such machine has run it. The MP4 checked here had its sound encoded by
+  FFmpeg standing in for that encoder. That proves how the app puts the sound in the file and times it, not how Windows'
+  or macOS's encoder behaves.
+- **Apple devices: unverified.** Apple's own players have not traditionally opened WebM. A video saved as MP4 avoids
+  that, but whether Safari makes an MP4 or a WebM is not known without a device. Its recorder records MP4, and its
+  frame-by-frame encoders have not been checked. The classroom check below settles what matters: whether the files
+  play where they will be used.
+- **Safari's encoder faults, as others report them, and what the app does about each** (untested in Safari):
+  - Its H.264 encoder stops making frames in the High and Main profiles once a few wait for it: Safari 27.0 on macOS
+    and Safari 26.2 on the iOS simulator (mediabunny issues 541 and 587). Constrained Baseline worked in both. A WebKit
+    change of September 2026 (pull request 74602) fixed one cause on macOS 27; which Safari carries it is not said.
+    The app asks WebKit for Constrained Baseline alone.
+  - Its AAC encoder turns the first 1024 samples it is given into silence (WebKit bug 328491, Safari 27 on macOS). The
+    app gives it a frame of silence first.
+  - Its AAC encoder describes its packets with the contents of an esds box rather than an AudioSpecificConfig (WebKit
+    bug 302253, Safari 26 and 27 on macOS; fixed in WebKit in October 2026). The app reads through it and writes the
+    AudioSpecificConfig itself.
+  - Whether Safari's AAC encoder stamps its packets as WebKit's did on CI (above) is not known. The app does not read
+    the stamps.
+  - An encoder that stops making frames would leave the export waiting without end: the app has no time limit on
+    it yet. That belongs with the export's recovery from failures (B3, KD29 to KD31).
 
 ## If a device becomes available
+
+**The classroom pair (the owner's check, first):** on the Windows computer a video will be made on, in Chrome or Edge:
+1. Make the four-note warm-up's 720p Full and Backing videos (steps 1 and 2 below).
+2. Pass if each note says "Saved as an MP4 video", or record what it says instead.
+3. Play both in the player the teacher will use: on the classroom Windows computer, and on an iPad (copied to Files or
+   Photos). Pass if each plays from start to end, the Full video's sound starts with its first picture and stays with
+   the cue pictures, and the Backing video's pictures match the Full video's.
+4. Add a row to the table at the end, one for each player.
 
 **Firefox, on a computer with sound:** make the four-note warm-up's progressive video (as below, steps 1 and 3, with
 the progressive video in place of the Full video). It is recorded as it plays, so this checks the way CI cannot.

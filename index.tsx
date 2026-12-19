@@ -4,7 +4,8 @@ import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
 import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import {
-    hasWebCodecs, pickVideoCodec, calibrateEncoder, renderFast, FastRenderCancelled,
+    hasWebCodecs, pickExportFormat, calibrateEncoder, renderFast, FastRenderCancelled, savedVideoNote, soundShape,
+    type ExportFormat, type SoundShape, type VideoFileKind,
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
@@ -389,9 +390,15 @@ if (import.meta.env.MODE === 'test') {
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
         beginHiResRender, endHiResRender, exportSize,
         exportBitrate: () => exportBitrate(false),
+        exportBitrateFor,
+        fullSound: () => (appState.audioBuffer && (appState.files.audioVocal || appState.files.audioBacking)
+            ? soundShape(appState.audioBuffer) : null),
         getRenderLevelOverride: () => scaffoldRenderLevelOverride,
         setRenderLevelOverride: (level) => { scaffoldRenderLevelOverride = level; },
-        setFastPathChoice: (choice) => { _fastPathChoice = choice; },
+        setExportPathPin: (path) => {
+            exportPathPin = path;
+            if (path === null) fastPathVerdicts.clear();
+        },
         setFrameNotes: (list) => { frameNotes = list; },
         setDoor: () => setDoor(++projectsBegun),
         ui: () => ({
@@ -6043,7 +6050,12 @@ function beginRecording() {
 
     dom.sync.audio.currentTime = 0;
     dom.sync.audio.playbackRate = syncPlaybackRate;
-    dom.sync.audio.play();
+    // play() reports a failure by rejecting. The song being paused before it starts (a tap taken at once, or leaving
+    // the view) is not one, as in playPreview; anything else is left to surface as before.
+    dom.sync.audio.play().catch((err: unknown) => {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        throw err;
+    });
 
     // Reset timings to 0 (will be overwritten).
     appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });
@@ -8805,6 +8817,7 @@ async function renderVideo(mode: 'full' | 'backing') {
         const stageTag = (appState.scaffold.enabled && (appState.scaffold.previewLevel || 0) > 0)
             ? `_stage${appState.scaffold.previewLevel}` : '';
         downloadBlob(job.blob, `${projectFileBase()}${stageTag}${mode === 'backing' ? '_backing' : '_full'}.${job.ext}`);
+        showSaveNote(savedVideoNote([job.ext]));
     });
 }
 
@@ -8865,7 +8878,7 @@ async function renderJobRealtime(opts: {
     audioBuffer: AudioBuffer | null;
     signal: AbortSignal;
     onProgress: (frac: number) => void;
-}): Promise<{ blob: Blob; ext: string }> {
+}): Promise<{ blob: Blob; ext: VideoFileKind }> {
     // The recording is timed by this context's clock: one that never starts
     // would leave it waiting for good (KD65). Firefox on CI kept it suspended.
     const audioCtx = new AudioContext();
@@ -8934,13 +8947,26 @@ async function renderJobRealtime(opts: {
     });
 }
 
-// Whether the WebCodecs path is worth using at the current export size, decided
-// once per session by measuring. Null = not yet asked.
-let _fastPathChoice: { key: string; codec: string | null } | null = null;
+// Whether encoding frame by frame beats real time, per export size and picture codec: measured once a session
+// (chooseFastFormat). A size can be measured twice, once for each codec: H.264 and VP9 differ in speed.
+const fastPathVerdicts = new Map<string, boolean>();
+const verdictKey = (size: { w: number; h: number }, codec: string) => `${size.w}x${size.h} ${codec}`;
+/**
+ * The way a test pinned with forceExportPath: every export goes that way first, unmeasured. A fallback that learns
+ * this browser cannot go that way lets go of the pin, so later exports take the way that works.
+ */
+let exportPathPin: 'fast' | 'realtime' | null = null;
+
+/** The pictures' bitrate in each kind of file. */
+function exportBitrateFor(kind: VideoFileKind): number {
+    return exportBitrate(kind === 'mp4');
+}
 
 /**
  * Decide between the deterministic WebCodecs renderer and the real-time
- * MediaRecorder one — by measuring this machine, not by assuming.
+ * MediaRecorder one — by measuring this machine, not by assuming. Returns the
+ * file the fast path would make (MP4 or WebM: pickExportFormat), or null for the
+ * real-time path.
  *
  * Encode speed varies enormously with hardware support: software VP9 measured
  * 2.85x real time at 720p but 0.81x at 1080p, i.e. SLOWER than simply recording
@@ -8949,45 +8975,51 @@ let _fastPathChoice: { key: string; codec: string | null } | null = null;
  * beat real time falls back. The export can therefore never come out slower
  * than it was before this existed.
  */
-async function chooseFastCodec(size: { w: number; h: number }, bitrate: number, durationSec: number): Promise<string | null> {
-    const key = `${size.w}x${size.h}`;
-    if (_fastPathChoice && _fastPathChoice.key === key) return _fastPathChoice.codec;
-    let codec: string | null = null;
+async function chooseFastFormat(size: { w: number; h: number }, sound: SoundShape | null, durationSec: number): Promise<ExportFormat | null> {
+    if (exportPathPin === 'realtime') return null;
+    let format: ExportFormat | null = null;
     try {
-        if (hasWebCodecs()) {
-            const picked = await pickVideoCodec(size, bitrate);
-            if (picked) {
-                // Calibrate on the real frames at the real size — the canvas is
-                // already switched over by the caller.
-                const msPerFrame = await calibrateEncoder({
-                    size, codec: picked, bitrate, canvas: dom.result.canvas,
-                    drawFrame: (t) => drawPreviewFrame(t), durationSec,
-                });
-                const realtimeBudget = 1000 / 30;   // one frame's worth of wall clock at 30fps
-                // Require a clear margin, not a photo finish. Measurement carries
-                // noise, and a path that only ties is not worth the risk when the
-                // alternative is the one that has always worked.
-                codec = msPerFrame < realtimeBudget * 0.7 ? picked : null;
-                console.info(`[render] ${key} ${picked}: ${msPerFrame.toFixed(1)} ms/frame ` +
-                    `(~${(realtimeBudget / msPerFrame).toFixed(2)}x real time) → ` +
-                    (codec ? 'fast path' : 'falling back to real-time recording'));
-            }
-        }
+        if (hasWebCodecs()) format = await pickExportFormat(size, sound, exportBitrateFor);
     } catch (e) {
-        console.warn('[render] calibration failed, using the real-time path:', e);
-        codec = null;
+        console.warn('[render] could not ask the encoders, using the real-time path:', e);
+        return null;
     }
-    _fastPathChoice = { key, codec };
-    return codec;
+    if (!format || exportPathPin === 'fast') return format;
+    const key = verdictKey(size, format.video);
+    let fast = fastPathVerdicts.get(key);
+    if (fast === undefined) {
+        try {
+            // Calibrate on the real frames at the real size — the canvas is
+            // already switched over by the caller.
+            const msPerFrame = await calibrateEncoder({
+                size, codec: format.video, bitrate: exportBitrateFor(format.kind), canvas: dom.result.canvas,
+                drawFrame: (t) => drawPreviewFrame(t), durationSec,
+            });
+            const realtimeBudget = 1000 / 30;   // one frame's worth of wall clock at 30fps
+            // Require a clear margin, not a photo finish. Measurement carries
+            // noise, and a path that only ties is not worth the risk when the
+            // alternative is the one that has always worked.
+            fast = msPerFrame < realtimeBudget * 0.7;
+            console.info(`[render] ${key}: ${msPerFrame.toFixed(1)} ms/frame ` +
+                `(~${(realtimeBudget / msPerFrame).toFixed(2)}x real time) → ` +
+                (fast ? 'fast path' : 'falling back to real-time recording'));
+        } catch (e) {
+            console.warn('[render] calibration failed, using the real-time path:', e);
+            fast = false;
+        }
+        fastPathVerdicts.set(key, fast);
+    }
+    return fast ? format : null;
 }
 
 /**
  * Render one video, choosing how. Every caller goes through here rather than
- * calling a renderer directly, so the choice is made in one place.
+ * calling a renderer directly, so the choice is made in one place. `ext` is the
+ * file's own kind: mp4 or webm, whichever way it was made.
  */
-async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise<{ blob: Blob; ext: string }> {
+async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise<{ blob: Blob; ext: VideoFileKind }> {
     const size = exportSize();
-    const bitrate = exportBitrate(false);
+    const sound = opts.audioBuffer ? soundShape(opts.audioBuffer) : null;
     const restoreLevel = scaffoldRenderLevelOverride;
 
     // Switch the canvas to export size and select the stage BEFORE calibrating,
@@ -8996,8 +9028,8 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
     scaffoldRenderLevelOverride = opts.stage;
     // Every tile's picture at the size this video draws it (slice B2), made before anything is drawn or timed.
     await holdExportPictures(opts.dur);
-    let codec = await chooseFastCodec(size, bitrate, opts.dur);
-    if (!codec) {
+    let format = await chooseFastFormat(size, sound, opts.dur);
+    if (!format) {
         scaffoldRenderLevelOverride = restoreLevel;
         try {
             return await renderJobRealtime(opts);
@@ -9007,10 +9039,11 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
             // slower than real time here, which is why that was not chosen, but a
             // video. Later exports at this size go straight there.
             if (!(e instanceof RecorderUnavailable)) throw e;
-            codec = await pickVideoCodec(size, bitrate);
-            if (!codec) throw e;
+            format = hasWebCodecs() ? await pickExportFormat(size, sound, exportBitrateFor).catch(() => null) : null;
+            if (!format) throw e;
             console.warn(`[render] cannot record as it plays (${e.refused.join('; ')}); encoding frame by frame instead`);
-            _fastPathChoice = { key: `${size.w}x${size.h}`, codec };
+            fastPathVerdicts.set(verdictKey(size, format.video), true);
+            if (exportPathPin === 'realtime') exportPathPin = null;
             beginHiResRender();
             scaffoldRenderLevelOverride = opts.stage;
         }
@@ -9018,20 +9051,21 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
 
     try {
         const blob = await renderFast({
-            size, fps: 30, durationSec: opts.dur, bitrate,
+            size, format, fps: 30, durationSec: opts.dur, bitrate: exportBitrateFor(format.kind),
             canvas: dom.result.canvas,
             drawFrame: (t) => drawPreviewFrame(t),
             audioBuffer: opts.audioBuffer,
             onProgress: opts.onProgress,
             signal: opts.signal,
         });
-        return { blob, ext: 'webm' };
+        return { blob, ext: format.kind };
     } catch (e) {
         if (e instanceof FastRenderCancelled) throw new RenderCancelled();
         // A fast render that breaks should cost the teacher a slower export, not
         // the export. Take the proven path and stop offering the fast one.
         console.warn('[render] fast path failed, falling back to real-time recording:', e);
-        _fastPathChoice = { key: `${size.w}x${size.h}`, codec: null };
+        fastPathVerdicts.set(verdictKey(size, format.video), false);
+        if (exportPathPin === 'fast') exportPathPin = null;
         scaffoldRenderLevelOverride = restoreLevel;
         return renderJobRealtime(opts);
     }
@@ -9114,7 +9148,7 @@ async function renderStageVideos() {
         probe.close();
         if (dur <= 0) throw new Error('Nothing to render yet — add an audio track or sync some tiles first.');
 
-        const files: { name: string; blob: Blob }[] = [];
+        const files: { name: string; blob: Blob; kind: VideoFileKind }[] = [];
         for (let i = 0; i < stages.length; i++) {
             const stage = stages[i];
             if (dom.rendering.title) {
@@ -9126,11 +9160,12 @@ async function renderStageVideos() {
                 // Each stage is one slice of the whole batch's progress.
                 onProgress: (f) => ctx.progress((i + f) / stages.length),
             });
-            files.push({ name: `${projectFileBase()} - ${stageFileLabel(stage)}.${job.ext}`, blob: job.blob });
+            files.push({ name: `${projectFileBase()} - ${stageFileLabel(stage)}.${job.ext}`, blob: job.blob, kind: job.ext });
         }
 
         if (files.length === 1) {
             downloadBlob(files[0].blob, files[0].name);
+            showSaveNote(savedVideoNote([files[0].kind]));
             return;
         }
         if (dom.rendering.title) dom.rendering.title.textContent = 'Packaging the videos…';
@@ -9142,6 +9177,7 @@ async function renderStageVideos() {
         const bundle = await zip.generateAsync({ type: 'blob', compression: 'STORE' },
             (m) => setRenderProgress(m.percent / 100, 'Packaging…'));
         downloadBlob(bundle, `${projectFileBase()} - practice videos.zip`);
+        showSaveNote(savedVideoNote(files.map(f => f.kind)));
     });
 }
 
@@ -9313,8 +9349,9 @@ async function renderProgressiveVideo() {
         const cancelled = signal.aborted;
         if (!cancelled) {
             const type = recorder.mimeType || "video/webm";
-            const ext = type.includes("mp4") ? "mp4" : "webm";
+            const ext: VideoFileKind = type.includes("mp4") ? "mp4" : "webm";
             downloadBlob(new Blob(chunks, { type }), `${projectFileBase()}_progressive.${ext}`);
+            showSaveNote(savedVideoNote([ext]));
         }
         stopCapture();
         finish();
@@ -9784,7 +9821,10 @@ async function saveProjectJson() {
 let savedJsonNoted = false;
 let saveNoteTimer = 0;
 
-/** A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. */
+/**
+ * A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. It says what a
+ * saved file holds: a project file's missing board and songs, and a video's format (savedVideoNote, src/render.ts).
+ */
 function showSaveNote(text: string) {
     let note = document.getElementById('save-note');
     if (!note) {
@@ -9805,9 +9845,11 @@ function showSaveNote(text: string) {
     ok.addEventListener('click', () => { el.hidden = true; });
     el.append(p, ok);
     // Just under the app bar, below the Save buttons it is about and their labels, and clear of the view's own buttons
-    // along the foot of the window.
+    // along the foot of the window. Where the page has scrolled the bar out of the window, as a phone's does to reach
+    // the video buttons, at the top of the window instead: the note is fixed to the window, so under a bar above the
+    // window it would be out of sight.
     const bar = document.querySelector('.app-bar')?.getBoundingClientRect();
-    el.style.top = `${Math.round((bar?.bottom ?? 0) + 8)}px`;
+    el.style.top = `${Math.max(8, Math.round((bar?.bottom ?? 0) + 8))}px`;
     el.hidden = false;
     window.clearTimeout(saveNoteTimer);
     saveNoteTimer = window.setTimeout(() => { el.hidden = true; }, 12_000);

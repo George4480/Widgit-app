@@ -4,6 +4,100 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Videos save as MP4 wherever the browser can make one, and a note says which format was saved
+
+**For playback outside See Song.** The videos were all WebM, which many players outside a browser don't open.
+- **MP4 first.** The Full, Backing, stage and progressive videos are MP4 files (H.264 pictures, AAC sound) wherever
+  the browser encodes both. Chrome and Edge on Windows and macOS have the AAC encoder this needs. Where it is missing,
+  in Firefox and in Chromium on Linux, a video with sound is a WebM as before (VP9 or VP8 pictures, Opus sound). A
+  video without sound (a Backing video with no backing track) is an MP4 wherever H.264 encodes. The frame-by-frame
+  export chooses from what the browser's encoders take (`pickExportFormat`, `src/render.ts`). The real-time recorder
+  asks for MP4 with AAC first (`src/runtime/recorder.ts`). A file's ending is its own format.
+- **The MP4 starts fast:** its index comes before the pictures and sound, so a player can start before it has the
+  whole file. The pictures get the higher bitrate the recorder's MP4 files always had: H.264 needs more bits than VP9
+  for the same look.
+- **The sound is timed by its order, not by the encoder's word.** Every AAC packet holds 1024 samples, so packet k
+  starts 1024 × k samples in, less what the encoder puts before the sound it is given (1024 samples in FFmpeg's encoder,
+  2112 in Apple's). The app finds that number once per sample rate and number of channels, by encoding a click and
+  finding where it comes out, and the file's edit list skips those samples, so the sound starts with the pictures
+  (within 5 ms of the source, tested). Where the number can't be found, the video is a WebM. This replaces the
+  library's own AAC handling (mediabunny's), which trusted the encoder's times. WebKit's encoder on CI (Linux) stamped
+  each packet with the start of the block of sound it was finished in, so 234 of the 367 packets of an 8.5 s video
+  claimed one start and 132 another: their sound was right and its times were not. How Safari's encoder stamps its
+  packets is not known (`src/runtime/aac.ts`).
+- **The sound lasts to the video's end.** An encoder may keep back the end of what it is given: WebKit's on CI gave
+  367 packets for an 8.5 s video's sound, which ended 38 ms before the pictures. That was silence in the test's song,
+  but a song that runs to the video's end would have lost its last 38 ms. So the app gives the encoder silence after
+  the song, and the file keeps the packets that hold the song and no more: the sound ends less than a packet (23 ms at
+  44.1 kHz) after the last picture.
+- **Safari's known encoder faults are worked around** (`src/runtime/browser.ts`), as mediabunny works around them:
+  its H.264 encoder stops in the High and Main profiles once a few frames wait for it (reported for Safari 27.0 on
+  macOS and 26.2 on the iOS simulator), so WebKit is asked for Constrained Baseline alone, whose level 4.0 still covers
+  1080p. Its AAC encoder turns the first 1024 samples it is given into silence (WebKit bug 328491), so it is given a
+  frame of silence first. Its description of its AAC can be the contents of an esds box (WebKit bug 302253), so the
+  app reads through it and writes its own.
+- **A note names the format,** under the app bar where the Save project note shows: "Saved as an MP4 video: the
+  format most video players open." Windows hides a file's ending unless asked, so the name may not show it. For a
+  WebM, the note says that this browser can't make the video as MP4, that WebM plays in Chrome, Edge, Firefox and VLC,
+  and that Chrome or Edge on Windows or a Mac make MP4. A ZIP of stage videos says what it holds. On a phone, where the
+  page scrolls the app bar out of the window to reach the video buttons, the note goes at the top of the window: under
+  the bar, as the Save project note sits, it would have been out of sight. On a window that narrow it keeps the same
+  gap from the left edge as from the right; it had met the left edge.
+- **Not verified (no device here):** that Chrome and Edge on Windows and macOS make the MP4 with sound, and that it
+  plays on a classroom Windows computer and an iPad, in the teacher's player. Safari's own encoders are not checked:
+  the WebKit that CI runs is Playwright's, on Linux. `docs/verification/export-devices.md` lists the checks.
+
+Tests:
+- **New readers and a stand-in encoder.**
+  - `support/mp4.ts` reads MP4 files: boxes, sample tables, edit lists, and the fragments Chrome's recorder writes. It
+    matched FFmpeg's reading of the same files (packets, key frames, sizes).
+  - `support/aac.ts` stands in for the AAC encoder that this Chromium lacks, as CI's does, using FFmpeg's. Asked to
+    behave as WebKit's, it stamps its packets as WebKit's encoder did on CI, keeps back the end of what it is given
+    as that encoder did, silences the first 1024 samples it is given and describes its packets as an esds box's
+    contents, and the page says it is WebKit.
+- **New tests** in `export.spec.ts`:
+  - micro's Full video as an MP4 with AAC sound, through the stand-in encoder, once as Chrome's and once as WebKit's.
+    It checks the H.264 profile asked for and made (High first; Constrained Baseline alone for WebKit), the fast
+    start, every sample listed in the index, the frames and pictures, and each sound packet starting 1024 samples
+    after the last. The edit list must skip the encoder's 1024 samples, and for WebKit the frame of silence before
+    them. It also checks the sound's lag against its source, its loudness against the WebM's, and that it lasts to
+    the video's end and less than a packet beyond.
+  - On a phone, the note after a save from the foot of the page shows inside the window, with a gap either side.
+- **Changed tests.**
+  - The export tests expect the format this browser can make, read MP4 and WebM alike, and check the note after each
+    save. In this Chromium, a silent Backing video is an MP4 and a video with sound is a WebM.
+  - `export-smoke.spec.ts` reads an MP4's timing too. A file encoded frame by frame must start its sound with its
+    pictures, at 0, and within 5 ms of its source, as Chromium decodes it. An MP4's sound packets must be 1024 samples
+    apart, its sound must last to the video's end and less than a packet beyond, and WebKit's pictures must be
+    Constrained Baseline. The test had passed WebKit's mistimed file, as it checked only that a sound track was there;
+    the check of the sound's end fails on the file CI's WebKit made before the fix.
+  - `rhythm-make.spec.ts` names the files by their format.
+  - `environment.spec.ts` records H.264 at 720p and 1080p, no AAC encoder, and the recorder's MP4 formats.
+  - The check that tells a WebM encoded frame by frame from one recorded as it played (`muxingApp`) reads the file's
+    elements (`webmMuxingApp`, `support/webm.ts`). It searched the bytes for the MuxingApp element's ID, 4D 80, and
+    the file's date, just before that element, ends in those two bytes one millisecond in 1024. A stage video made
+    in such a millisecond failed a full run, though nothing was wrong with the file. `test/unit/webm-reader.test.ts`
+    reads files made by the app's muxer at such a millisecond.
+  - `hooks.spec.ts`: `forceExportPath` gives the codec of the open project's Full video.
+- **Unit tests:** `recorder.test.ts` (MP4 first), the new `export-format.test.ts` (the format choice, Safari's
+  Baseline and the note) and the new `aac.test.ts`: the AudioSpecificConfig written and read, the descriptions WebKit
+  gives, where the click comes out and when that can't be trusted, a song placed by order against block stamps, and
+  how many packets the file keeps.
+- **CI:** the Chromium shards install FFmpeg for the stand-in encoder.
+
+## Unreleased — A recording's song paused before it starts playing is no longer an error
+
+**Found by CI on the MP4 change.** Starting a recording plays the song from the top. If the song was paused before it
+had started (a tap taken straight away, or the view left at once), the browser rejected that play, and the app left
+the rejection unhandled: an uncaught `AbortError` in the page. Nothing on screen changed, but a page error fails any
+browser test, and KD42's test of a recording left for another view met it on CI. Here, under load, that test failed 2
+of 40 runs with the same error. The recording now takes that rejection as the pause it is, as the Result preview's
+Play already did (KD37); any other failure to play is reported as before.
+
+Tests: `characterisation/c08-sync.spec.ts` (new: Record pressed and the song paused in one task, so the pause always
+comes first; it failed 5 of 5 runs before the fix, with CI's error, and passes since; the recording runs on and takes
+its taps). KD42's test passed 40 of 40 runs under the same load.
+
 ## Unreleased — Editing keeps what was recorded: every Sync and Result edit can be undone, and no key or press wipes the timings by mistake (B3, first part)
 
 **Slice B3, first part: "recorded timings survive editing".** Fixes KD10, KD15, KD16, KD18 to KD22, KD39, KD41, KD42 and

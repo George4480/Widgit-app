@@ -3,27 +3,35 @@
 // report. Safari itself is unverified: there is no device (docs/verification/export-devices.md).
 //
 // Each way the app can make a video is taken on purpose. The app chooses between encoding frame by frame and recording
-// the canvas as it plays by timing the machine (chooseFastCodec, index.tsx), so a run left to choose takes whichever
+// the canvas as it plays by timing the machine (chooseFastFormat, index.tsx), so a run left to choose takes whichever
 // way the machine's speed that day decides: CI's runners took the frame-by-frame way until 18 December 2026, then the
 // recording way, which failed in both browsers (Firefox refused the format asked for, KD63, then its sound never
 // started, KD65; WebKit has no MediaRecorder). So the Full video is made both ways, each pinned, and the progressive
 // video, which always records as it plays. Where a browser cannot record as it plays, the pinned recording way goes on
 // frame by frame (KD66) and its note says so; the progressive video cannot be made there, and the app must say why.
 //
-// The file is judged as that browser made it, whichever container it chose (WebM, or MP4 where a browser records
-// that): it has a video and a sound track, it lasts as long as it should (within a frame when encoded frame by frame,
+// The file is judged as that browser made it, whichever container it chose (an MP4 where the browser encodes H.264 and
+// AAC, or records them as it plays; a WebM otherwise): it has a video and a sound track, it lasts as long as it should (within a frame when encoded frame by frame,
 // within the real-time recorder's 0.2 s when recorded as it plays), and its first and last pictures are not blank and
 // not the same picture (a video that froze on its first frame is not an export). Chromium decodes the pictures, whichever
 // browser made the file: Playwright's WebKit on Linux drew a flat picture from its own file (CI, 18 December 2026),
 // though Chromium found pictures at both ends of it, and a browser that cannot play its own file back must not pass for
 // one whose export failed.
+//
+// A file encoded frame by frame has its sound placed by the app, so it must sit on its source file to the millisecond,
+// as export.spec.ts asks of Chromium's own files: Chromium decodes that too. In an MP4, each AAC packet must also start
+// 1024 samples after the last. WebKit's encoder stamps its packets by the block of sound they came from, and an MP4
+// timed by those stamps had its packets pile up at three times (CI, 19 December 2026), so the app times them by their
+// order (src/runtime/aac.ts). WebKit's pictures must be Constrained Baseline, the only H.264 the app asks of it.
 
 import type { Buffer } from 'node:buffer';
-import { hook } from './support/app';
-import { manifest } from './support/fixtures';
+import fs from 'node:fs';
+import { APP_PATH, hook } from './support/app';
+import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject } from './support/project';
-import { exportFile, FPS, TITLE_SEC } from './support/exports';
+import { analyseVideo, exportFile, FPS, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC } from './support/exports';
 import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
+import { avcCodecString, parseMp4, soundEndSec, soundPacketSteps, trackSamples } from './support/mp4';
 import { parseWebm, trackBlocks } from './support/webm';
 import { expect, test } from './support/test';
 
@@ -38,23 +46,10 @@ const MIN_CHANGE = 2;
 
 interface Facts { kind: 'webm' | 'mp4'; seconds: number; video: boolean; audio: boolean; frameByFrame: boolean; codecs: string }
 
-/** The 32-bit big-endian boxes of an MP4 file, at one level: their type, where their body starts and ends. */
-function boxes(buf: Buffer, start: number, end: number): { type: string; body: number; end: number }[] {
-    const out: { type: string; body: number; end: number }[] = [];
-    for (let at = start; at + 8 <= end;) {
-        let size = buf.readUInt32BE(at);
-        let body = at + 8;
-        if (size === 1) { size = Number(buf.readBigUInt64BE(at + 8)); body = at + 16; }
-        if (size === 0) size = end - at;
-        if (size < 8 || at + size > end) break;
-        out.push({ type: buf.toString('latin1', at + 4, at + 8), body, end: at + size });
-        at += size;
-    }
-    return out;
-}
-
 /** What the file says about itself: its container, length, tracks, and whether its frames were encoded one by one. */
 function factsOf(buf: Buffer): Facts {
+    // The app's frame-by-frame encoder writes a frame each thirtieth of a second exactly; a recorder does not.
+    const everyFrame = (times: number[]) => times.every((t, i) => Math.abs(t - times[0] - i * FRAME) < 0.002);
     if (buf.readUInt32BE(0) === 0x1a45dfa3) {
         const file = parseWebm(buf);
         const video = trackBlocks(file, 'video');
@@ -63,26 +58,20 @@ function factsOf(buf: Buffer): Facts {
         return {
             kind: 'webm', seconds, video: true, audio: file.tracks.some((t) => t.type === 'audio'),
             codecs: file.tracks.map((t) => t.codec).join(' + '),
-            // The app's frame-by-frame encoder writes a frame each thirtieth of a second exactly; a recorder does not.
-            frameByFrame: video.every((b, i) => Math.abs(b.time - video[0].time - i * FRAME) < 0.002),
+            frameByFrame: everyFrame(video.map((b) => b.time)),
         };
     }
-    const top = boxes(buf, 0, buf.length);
-    expect(top.some((b) => b.type === 'ftyp'), 'a WebM or an MP4 file').toBe(true);
-    const moov = top.find((b) => b.type === 'moov')!;
-    const inMoov = boxes(buf, moov.body, moov.end);
-    const mvhd = inMoov.find((b) => b.type === 'mvhd')!;
-    const v1 = buf[mvhd.body] === 1;
-    const timescale = buf.readUInt32BE(mvhd.body + (v1 ? 20 : 12));
-    const duration = v1 ? Number(buf.readBigUInt64BE(mvhd.body + 24)) : buf.readUInt32BE(mvhd.body + 16);
-    const handlers = inMoov.filter((b) => b.type === 'trak').flatMap((trak) => {
-        const mdia = boxes(buf, trak.body, trak.end).find((b) => b.type === 'mdia');
-        const hdlr = mdia && boxes(buf, mdia.body, mdia.end).find((b) => b.type === 'hdlr');
-        return hdlr ? [buf.toString('latin1', hdlr.body + 8, hdlr.body + 12)] : [];
-    });
+    expect(buf.toString('latin1', 4, 8), 'a WebM or an MP4 file').toBe('ftyp');
+    // An MP4: made frame by frame (one moov listing every sample, before the media) or by a recorder (fragments).
+    const file = parseMp4(buf);
+    const video = trackSamples(file, 'video');
+    expect(video.length, 'video frames').toBeGreaterThan(0);
+    const last = video[video.length - 1];
     return {
-        kind: 'mp4', seconds: duration / timescale, video: handlers.includes('vide'), audio: handlers.includes('soun'), frameByFrame: false,
-        codecs: handlers.join(' + '),
+        kind: 'mp4', seconds: last.time + last.duration - video[0].time,
+        video: true, audio: file.tracks.some((t) => t.type === 'audio'),
+        codecs: file.tracks.map((t) => t.codec).join(' + '),
+        frameByFrame: everyFrame(video.map((x) => x.time)),
     };
 }
 
@@ -108,7 +97,7 @@ test.describe('export smoke test (S.1)', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
     for (const ex of EXPORTS) {
-        test(`the micro project exports ${ex.what} in this browser: a file of the right length, with sound, and pictures at both ends that differ @smoke`, async ({ page, playwright }, testInfo) => {
+        test(`the micro project exports ${ex.what} in this browser: a file of the right length, with sound, and pictures at both ends that differ @smoke`, async ({ page, playwright, baseURL }, testInfo) => {
             test.setTimeout(300_000);
             // Keeps every recorder, AudioContext and canvas capture the page makes, so a failed export can say where it stood.
             await page.addInitScript(recordingProbe());
@@ -163,6 +152,7 @@ test.describe('export smoke test (S.1)', () => {
 
             // The first and last pictures, as Chromium decodes and draws the file.
             const reference = await playwright.chromium.launch();
+            try {
             const seen = await reference.newPage().then((decoder) => decoder.evaluate(async ({ b64, type, times }) => {
                 const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
                 const video = document.createElement('video');
@@ -196,11 +186,44 @@ test.describe('export smoke test (S.1)', () => {
                 let change = 0;
                 for (let i = 0; i < pictures[0].length; i++) change += Math.abs(pictures[1][i] - pictures[0][i]);
                 return { spread, change: change / pictures[0].length };
-            }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] }))
-                .finally(() => reference.close());
+            }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] }));
             expect(seen.spread[0], 'the first picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
             expect(seen.spread[1], 'the last picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
             expect(seen.change, 'the last picture differs from the first: the video did not freeze').toBeGreaterThan(MIN_CHANGE);
+
+            if (!facts.frameByFrame) return;
+            // Encoded frame by frame, the sound was placed by the app.
+            if (facts.kind === 'mp4') {
+                const mp4 = parseMp4(file.buffer);
+                const profile = avcCodecString(mp4.tracks.find((t) => t.type === 'video')!.avcC!);
+                testInfo.annotations.push({ type: 'H.264', description: `${testInfo.project.name}: ${profile}` });
+                if (testInfo.project.name === 'webkit') expect(profile, 'Constrained Baseline, the only H.264 asked of WebKit').toMatch(/^avc1\.42[c-f]/);
+                const packets = soundPacketSteps(mp4);
+                expect([...new Set(packets.steps)], 'each sound packet starts 1024 samples after the last').toEqual([1024]);
+                expect([...new Set(packets.lengths)], 'and lasts 1024 samples').toEqual([1024]);
+                // The sound lasts to the video's end, and no further than the packet that holds it. WebKit's encoder
+                // kept back the end of what it was given, and its sound ended 38 ms before the pictures (CI, 19
+                // December 2026), so the app gives it silence after the song, and leaves out what holds only that.
+                const rate = mp4.tracks.find((t) => t.type === 'audio')!.sampleRate!;
+                const over = Math.round((soundEndSec(mp4)! - expected) * rate);
+                testInfo.annotations.push({ type: 'sound end', description: `${testInfo.project.name}: ${over} samples after the video's end` });
+                expect(over, 'samples of sound after the video\'s end: none missing').toBeGreaterThanOrEqual(0);
+                expect(over, 'and fewer than a packet\'s').toBeLessThan(1024);
+            }
+            // On the app's origin, where the analysis fetches the file from a route of its own.
+            const decoder = await reference.newPage({ baseURL });
+            await decoder.goto(APP_PATH);
+            const a = await analyseVideo(decoder, file.buffer, [], { source: fs.readFileSync(fixtureFile(spec.audio!.full!)) });
+            expect(a.video.first, 'the pictures start at 0').toBe(0);
+            expect(a.audio!.first, 'the sound starts at 0, with the pictures').toBe(0);
+            const lag = a.sourceLag!;
+            testInfo.annotations.push({ type: 'audio lag', description: `${testInfo.project.name}: ${lag.sec * 1000} ms, correlation ${lag.corr}, next best ${lag.runnerUp}` });
+            expect(lag.corr, 'the sound follows its source file').toBeGreaterThan(SOURCE_MIN_CORR);
+            expect(lag.corr - lag.runnerUp, `a clear peak (${lag.corr} against ${lag.runnerUp})`).toBeGreaterThan(SOURCE_MIN_CLEARNESS);
+            expect(Math.abs(lag.sec), `the sound's lag against its source, ${lag.sec * 1000} ms`).toBeLessThanOrEqual(SOURCE_LAG_MAX);
+            } finally {
+                await reference.close();
+            }
         });
     }
 });

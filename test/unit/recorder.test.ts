@@ -5,7 +5,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    NO_RECORDER, NO_SOUND, OWN_FORMAT, RecorderUnavailable, recorderFormats, soundRuns, startRecorder, type RecorderApi, type SoundClock,
+    MP4_SILENT, MP4_WITH_AAC, NO_RECORDER, NO_SOUND, OWN_FORMAT, RecorderUnavailable, recorderFormats, soundRuns, startRecorder,
+    type RecorderApi, type SoundClock,
 } from '../../src/runtime/recorder';
 
 const stream = {} as MediaStream;
@@ -43,46 +44,67 @@ function browser(opts: {
 const bitrateFor = (format: string) => (format.includes('mp4') ? 2_500_000 : 1_600_000);
 
 describe('recorderFormats', () => {
-    it('with sound, names the sound codec in every list of codecs, then the plain containers, then the browser\'s own', () => {
+    it('with sound: MP4 with H.264 and AAC first, then the sound codec named in every list of codecs, then the plain containers, then the browser\'s own', () => {
         expect(recorderFormats(true)).toEqual([
+            'video/mp4;codecs=avc1,mp4a.40.2',
             'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4', OWN_FORMAT,
         ]);
+        expect(MP4_WITH_AAC).toBe('video/mp4;codecs=avc1,mp4a.40.2');
     });
 
-    it('without sound, names the video codec alone', () => {
+    it('without sound: MP4 with H.264 first, then the video codec alone', () => {
         expect(recorderFormats(false)).toEqual([
+            'video/mp4;codecs=avc1',
             'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4', OWN_FORMAT,
         ]);
+        expect(MP4_SILENT).toBe('video/mp4;codecs=avc1');
+    });
+
+    it('never asks for MP4 with Opus sound, which few players outside a browser play', () => {
+        for (const withSound of [true, false]) expect(recorderFormats(withSound).some((f) => /mp4.*opus/.test(f))).toBe(false);
     });
 });
 
+/** Chromium on Linux, as the CI's: no AAC encoder, so no MP4 with AAC; H.264 with Opus in MP4, and all of WebM. */
+const chromiumLinux = (f: string) => !f.includes('mp4a');
+
 describe('startRecorder', () => {
-    it('Chromium: the first format, VP9 with Opus, started at once', () => {
+    it('Chrome or Edge with an AAC encoder (Windows, macOS): MP4 with H.264 and AAC, at the MP4 bitrate, started at once', () => {
         const b = browser({ offered: () => true });
+        const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
+        expect(format).toBe('video/mp4;codecs=avc1,mp4a.40.2');
+        expect(recorder.started).toBe(true);
+        expect(recorder.options).toEqual({ mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', videoBitsPerSecond: 2_500_000 });
+        expect(b.made).toHaveLength(1);
+    });
+
+    it('Chromium on Linux: no AAC, so VP9 with Opus in WebM, as before; MP4 with Opus is not taken', () => {
+        const b = browser({ offered: chromiumLinux });
         const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
         expect(format).toBe('video/webm;codecs=vp9,opus');
         expect(recorder.started).toBe(true);
         expect(recorder.options).toEqual({ mimeType: 'video/webm;codecs=vp9,opus', videoBitsPerSecond: 1_600_000 });
+        expect(b.asked[0]).toBe('video/mp4;codecs=avc1,mp4a.40.2');
         expect(b.made).toHaveLength(1);
     });
 
     it('Firefox: a list of codecs that names no sound codec would be refused at start(), and none such is asked for', () => {
-        // Firefox records VP8 and Opus, and refuses a stream with sound under a list that names no sound codec.
+        // Firefox records VP8 and Opus in WebM, no MP4, and refuses a stream with sound under a list that names no sound codec.
         const b = browser({
-            offered: (f) => !/vp9/.test(f),
+            offered: (f) => !/vp9|mp4/.test(f),
             refuseStart: (o) => (o.mimeType && /codecs=/.test(o.mimeType) && !/opus/.test(o.mimeType)
                 ? `MediaRecorder.start: An audio track cannot be recorded: ${o.mimeType} indicates an unsupported codec` : null),
         });
         const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
         expect(format).toBe('video/webm;codecs=vp8,opus');
         expect(recorder.started).toBe(true);
-        // VP9 was asked about, not made: a format the browser does not offer is never constructed.
-        expect(b.asked.slice(0, 2)).toEqual(['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']);
+        // MP4 and VP9 were asked about, not made: a format the browser does not offer is never constructed.
+        expect(b.asked.slice(0, 3)).toEqual(['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']);
         expect(b.made).toHaveLength(1);
     });
 
     it('a refusal at start() moves on to the next format, and the recorder that did not start is dropped', () => {
-        const b = browser({ offered: () => true, refuseStart: (o) => (o.mimeType?.includes('vp9') ? 'no VP9 today' : null) });
+        const b = browser({ offered: chromiumLinux, refuseStart: (o) => (o.mimeType?.includes('vp9') ? 'no VP9 today' : null) });
         const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
         expect(format).toBe('video/webm;codecs=vp8,opus');
         expect(b.made.map((m) => m.started)).toEqual([false, true]);
@@ -90,7 +112,7 @@ describe('startRecorder', () => {
     });
 
     it('a refusal at construction moves on too', () => {
-        const b = browser({ offered: () => true, refuseNew: (o) => (o.mimeType?.startsWith('video/webm') ? 'no WebM' : null) });
+        const b = browser({ offered: chromiumLinux, refuseNew: (o) => (o.mimeType?.startsWith('video/webm') ? 'no WebM' : null) });
         const { recorder, format } = startRecorder(stream, { withSound: true, bitrateFor, api: b.api });
         expect(format).toBe('video/mp4');
         expect(recorder.options).toEqual({ mimeType: 'video/mp4', videoBitsPerSecond: 2_500_000 });
@@ -109,19 +131,20 @@ describe('startRecorder', () => {
         expect(format).toBe(OWN_FORMAT);
         expect(recorder.options).toEqual({ videoBitsPerSecond: 1_600_000 });
         expect('mimeType' in recorder.options).toBe(false);
-        // Four asked about, none made but the last; its own format needs no asking.
-        expect(b.asked).toHaveLength(4);
+        // Five asked about, none made but the last; its own format needs no asking.
+        expect(b.asked).toHaveLength(5);
         expect(b.made).toHaveLength(1);
     });
 
     it('no format starts: RecorderUnavailable, in the words the person sees, with what each format met', () => {
-        const b = browser({ offered: (f) => f !== 'video/mp4', refuseStart: () => 'never' });
+        const b = browser({ offered: (f) => f !== 'video/mp4' && chromiumLinux(f), refuseStart: () => 'never' });
         let thrown: unknown;
         try { startRecorder(stream, { withSound: true, bitrateFor, api: b.api }); } catch (e) { thrown = e; }
         expect(thrown).toBeInstanceOf(RecorderUnavailable);
         const e = thrown as RecorderUnavailable;
         expect(e.message).toBe('Recording not supported or codec missing.');
         expect(e.refused).toEqual([
+            'video/mp4;codecs=avc1,mp4a.40.2: not offered',
             'video/webm;codecs=vp9,opus: never',
             'video/webm;codecs=vp8,opus: never',
             'video/webm: never',
@@ -137,9 +160,10 @@ describe('startRecorder', () => {
         expect(format).toBe('video/webm');
     });
 
-    it('without sound, asks for the video codec alone', () => {
-        const b = browser({ offered: () => true });
-        expect(startRecorder(stream, { withSound: false, bitrateFor, api: b.api }).format).toBe('video/webm;codecs=vp9');
+    it('without sound, asks for the video codec alone: H.264 in MP4 where offered, else VP9 in WebM', () => {
+        expect(startRecorder(stream, { withSound: false, bitrateFor, api: browser({ offered: () => true }).api }).format).toBe('video/mp4;codecs=avc1');
+        const noH264 = browser({ offered: (f) => !f.includes('avc1') });
+        expect(startRecorder(stream, { withSound: false, bitrateFor, api: noH264.api }).format).toBe('video/webm;codecs=vp9');
     });
 });
 

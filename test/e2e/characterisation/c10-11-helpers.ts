@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '../support/test';
 import { hook } from '../support/app';
 import { revealSettings } from '../support/settings';
+import { webmMuxingApp } from '../support/webm';
 
 // ---- Result view controls -------------------------------------------------
 
@@ -249,16 +250,12 @@ export function collectDownloads(page: Page): { name: string; buffer: Buffer }[]
 }
 
 /**
- * The WebM header's MuxingApp: Mediabunny on the fast (WebCodecs)
- * path, 'Chrome' for a MediaRecorder file (the real-time path). Info is the
- * first element in the header with ID 0x4D80; its size is a one-byte vint.
+ * The WebM header's MuxingApp: Mediabunny on the fast (WebCodecs) path, 'Chrome' for a MediaRecorder file (the
+ * real-time path). Read through the file's elements (webmMuxingApp, support/webm.ts): a search for the element's ID
+ * also found it in the file's date, one file in 1024.
  */
 export function muxingApp(webm: Buffer): string | null {
-    const at = webm.subarray(0, 4096).indexOf(Buffer.from([0x4d, 0x80]));
-    if (at < 0) return null;
-    const size = webm[at + 2];
-    if (!(size & 0x80)) return null;
-    return webm.subarray(at + 3, at + 3 + (size & 0x7f)).toString('latin1');
+    return webmMuxingApp(webm);
 }
 export const FAST_PATH_MUXER = /^Mediabunny\b/;
 export const REALTIME_MUXER = 'Chrome';

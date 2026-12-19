@@ -1,5 +1,6 @@
 import { test, expect } from './support/test';
 import { hook, openApp, pngSize, undoInfo } from './support/app';
+import { buildProject } from './support/project';
 
 /**
  * The test hook itself, on an empty project. Hooks that need a built project
@@ -47,10 +48,15 @@ test.describe('test hook @hooks', () => {
         expect((await hook(page, 'getStyle')).exportRes).toBe('720');
     });
 
+    // The codec is the one the open project's Full video takes. This Chromium encodes H.264 and not AAC
+    // (environment.spec.ts), so a project with no song would be an MP4 and one with its song a WebM.
     test('pins the export path for the current export size', async ({ page }) => {
         await openApp(page);
         expect(await hook(page, 'forceExportPath', 'realtime')).toBeNull();
-        expect(await hook(page, 'forceExportPath', 'fast')).toBe('vp09.00.10.08');
+        expect(await hook(page, 'forceExportPath', 'fast'), 'no song: H.264').toBe('avc1.640028');
+        expect(await hook(page, 'forceExportPath', null)).toBeNull();
+        await buildProject(page, 'micro');
+        expect(await hook(page, 'forceExportPath', 'fast'), 'a song and no AAC encoder: VP9').toBe('vp09.00.10.08');
         expect(await hook(page, 'forceExportPath', null)).toBeNull();
     });
 });

@@ -41,7 +41,7 @@ export interface WebmFile {
 
 const ID = {
     EBML: 0x1a45dfa3, Segment: 0x18538067, SeekHead: 0x114d9b74, Info: 0x1549a966,
-    TimecodeScale: 0x2ad7b1, Duration: 0x4489, Tracks: 0x1654ae6b, TrackEntry: 0xae,
+    TimecodeScale: 0x2ad7b1, Duration: 0x4489, MuxingApp: 0x4d80, Tracks: 0x1654ae6b, TrackEntry: 0xae,
     TrackNumber: 0xd7, TrackType: 0x83, CodecID: 0x86, CodecDelay: 0x56aa,
     Video: 0xe0, PixelWidth: 0xb0, PixelHeight: 0xba, Audio: 0xe1,
     SamplingFrequency: 0xb5, Channels: 0x9f, Cluster: 0x1f43b675, Timecode: 0xe7,
@@ -158,6 +158,27 @@ export function parseWebm(buf: Buffer): WebmFile {
         tracks,
         blocks: raw.map((b) => ({ track: b.track, time: seconds(b.ticks), keyframe: b.keyframe, data: b.data })),
     };
+}
+
+/**
+ * The muxer a WebM names in its Info (MuxingApp), or null when it names none or is not a WebM; a damaged one throws,
+ * as parseWebm does. The elements are read as parseWebm reads them, not searched for the element's ID: the Info's
+ * DateUTC, the time the file was made, stands just before it, and in whole milliseconds its last two bytes are that
+ * ID's (4D 80) one millisecond in 1024. A file made then was read as naming no muxer (a full browser run,
+ * 19 December 2026).
+ */
+export function webmMuxingApp(buf: Buffer): string | null {
+    if (buf.length < 4 || buf.readUInt32BE(0) !== ID.EBML) return null;
+    for (let at = 0; at < buf.length;) {
+        const [id, idLen] = readId(buf, at);
+        const [size, sizeLen] = readSize(buf, at + idLen);
+        const start = at + idLen + sizeLen;
+        if (TRANSPARENT.has(id)) { at = start; continue; }
+        if (size === null) throw new Error(`unknown size for element 0x${id.toString(16)} at ${at}`);
+        if (id === ID.MuxingApp) return buf.subarray(start, start + size).toString('latin1');
+        at = start + size;
+    }
+    return null;
 }
 
 /** Blocks of the first track of a type, in file order. */

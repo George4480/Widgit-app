@@ -138,6 +138,26 @@ test.describe('@C08 Sync: tap recording', () => {
         expect((await hook(page, 'getUi')).syncPlaybackRate).toBe(0.5);
         await expect(speed('0.5')).toHaveClass(/\bactive\b/);
     });
+
+    // The song paused before its play() settles, as a tap at a set clock (tapAt) or leaving the view pauses it: play()'s
+    // promise is then rejected (AbortError), which is not a failure. Left unhandled, it was an uncaught error in the
+    // page, which fails any test (support/test.ts); CI met it in KD42's test in project-undo-settings.spec.ts.
+    test('the song paused before it starts playing is not an error: the recording runs on and takes its taps', async ({ page }) => {
+        await untimedSync(page);
+        // Press 1 and the pause in one task, so the pause always comes first.
+        const pending = await page.evaluate(() => {
+            const audio = document.getElementById('sync-audio-player') as HTMLAudioElement;
+            (document.getElementById('record-tap-button') as HTMLButtonElement).click();
+            const notYetPlaying = audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+            audio.pause();
+            return notYetPlaying;
+        });
+        expect(pending, 'play() had not settled when the song was paused').toBe(true);
+        expect((await hook(page, 'getUi')).isRecordingSync).toBe(true);
+        for (const clock of [1.15, 2.65, 4.15, 5.65, 7.15]) await tapAt(page, clock);
+        expect(await timings(page)).toEqual(BASE);
+        expect((await hook(page, 'getUi')).isRecordingSync).toBe(false);
+    });
 });
 
 test.describe('@C08 Sync: fine-tuning', () => {

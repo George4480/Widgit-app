@@ -28,6 +28,14 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   Liberation Sans and Liberation Serif. Licences are beside the fonts.
 - **Audio.** An init script makes the app's default `AudioContext` run at 44.1 kHz.
   Timing tests render through an `OfflineAudioContext` at an explicit rate.
+- **Video encoders.** This Chromium encodes H.264 (the High, Main and Constrained
+  Baseline profiles) at 720p and 1080p, VP9 and VP8, and Opus, but not AAC. Chromium
+  encodes AAC with the system's encoder, and Linux offers none. It decodes AAC and
+  H.264. Its recorder records MP4 with H.264, but not with AAC. So here a video with
+  sound is a WebM, and a silent one is an MP4. `environment.spec.ts` records this.
+- **FFmpeg** stands in for the missing AAC encoder in two export tests
+  (`support/aac.ts`). CI installs it. Without it, a local run skips those tests; on
+  CI they fail instead.
 - **Network.** Every browser test fails if the page requests another origin. The
   analytics script, which the app requests from its own origin, gets an empty
   response.
@@ -145,7 +153,7 @@ browser.
 | C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture, keep picture shape | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
-| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
+| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
@@ -506,14 +514,26 @@ breaks of the check were each caught.
 ## Exports
 
 `test/e2e/export.spec.ts` makes each video through its own button and reads the
-file back: `support/webm.ts` parses the WebM, and `support/exports.ts` decodes it
-in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
-48 kHz for audio).
+file back: `support/webm.ts` parses a WebM and `support/mp4.ts` an MP4, and
+`support/exports.ts` decodes it in the page (WebCodecs `VideoDecoder` for frames,
+an `OfflineAudioContext` at 48 kHz for audio). Each test expects the format this
+browser makes (`expectedKind`, `expectedRecordingKind`), from what its encoders
+take: an MP4 (H.264, AAC) where both encode, a WebM (VP9, Opus) otherwise. After
+each save it checks the note naming that format, inside the window
+(`expectSavedNote`), on a phone too. The MP4 reader
+reads boxes, sample tables, edit lists, and the fragments Chrome's recorder writes.
+It was checked against FFmpeg's reading of the same files (packets, key frames,
+sizes). Which muxer wrote a WebM, the frame-by-frame encoder's (Mediabunny) or the
+recorder (Chrome), is read through its elements too (`webmMuxingApp`): a search of
+its bytes for the element's ID also found it in the file's date, one file in 1024,
+and failed a full run. `test/unit/webm-reader.test.ts` checks the reading on files
+the app's muxer made at such a millisecond.
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**
-  - a VP9 track of 1280×720, and an Opus track; a Backing video with no backing
-    file has no audio track (a silent video of the Full length);
+  - a picture track of 1280×720 and a sound track in the expected format. A
+    Backing video with no backing file has no sound track: a silent video of the
+    Full length, which is an MP4 here;
   - `ceil(length × 30)` frames ±1, where length is the longer of the song and
     the last tile's end + 1.5 s, or a canon's following voices;
   - first and last frames not blank, and the frame mid-way through tile 3 at
@@ -540,6 +560,39 @@ in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
 - **Stage videos (fast path), `micro`:** one stage as one file, with the stage's
   masking checked against `exportFrameAt` and its audio against micro's Full
   entry in `pcm.json`; every stage as a zip, with the file names inside it.
+- **MP4 with AAC sound (fast path), `micro`'s Full video**, the file Chrome and
+  Edge make on Windows and macOS, and the one Safari makes. This Chromium has no
+  AAC encoder, so `support/aac.ts` installs one in the page that encodes with
+  FFmpeg. Like a system encoder, it begins with 1024 samples of its own and doesn't
+  declare them. The test runs twice: with the stand-in as Chrome's encoder, and as
+  WebKit's. As WebKit's it gets wrong what WebKit's gets wrong: it stamps each
+  packet with the start of the block of sound it was finished in (as WebKit's
+  encoder did on CI, 19 December 2026), keeps back the end of what it is given,
+  giving a packet only once it is finished (WebKit's gave 367 for 375,874 samples,
+  and its sound ended 38 ms before its pictures), silences the first 1024 samples
+  it is given (WebKit bug 328491) and describes its packets as an esds box's
+  contents (bug 302253); and the page says it is WebKit. Each run checks:
+  - the H.264 asked for (`recordVideoCodecs` records each codec the export asks a
+    `VideoEncoder` about): High first, or for WebKit Constrained Baseline alone,
+    which the file's pictures must then be;
+  - the index before the media (a fast start), with every sample listed in it;
+  - the frames and pictures, as on the fast path above;
+  - the sound: described as AAC-LC at 44.1 kHz in one channel, each packet 1024
+    samples after the last (`soundPacketSteps`, `support/mp4.ts`), an edit list
+    that skips exactly the samples before the song (the encoder's 1024, and for
+    WebKit the app's frame of silence before them: 2048), the sound on its source
+    to within 5 ms, and its loudness within the envelope tolerance of the WebM's in
+    `pcm.json`;
+  - the sound's end (`soundEndSec`, `support/mp4.ts`, through the edit list): at
+    the video's end or after it, by less than a packet (1024 samples). Both runs
+    end 958 samples after it.
+
+  Eleven deliberate breaks were each caught: the packets timed by the encoder's
+  stamps (in both runs), no frame of silence for WebKit, High asked of WebKit, the
+  encoder's lead not taken off, the encoder's own description written to the file,
+  the WebM's sound put 10 ms late (by the smoke test, below), no silence given
+  after the song, too little of it (a packet's), every packet the encoder gave
+  kept, and the packets counted down rather than up.
 
 Recorded as they are on the real-time path, not treated as defects:
 
@@ -869,8 +922,13 @@ a browser records that): a video and a sound track, the length worked out from t
 frame by frame, within 0.2 s when recorded as it plays; the progressive video's title cards and stages included), and
 first and last pictures that are neither blank nor the same picture (a video that froze), as Chromium
 decodes them, whichever browser made the file: Playwright's WebKit drew a flat picture from its own file (18 December),
-and a browser that cannot play its own file back must not pass for a failed export. The job installs Chromium's
-headless shell for this. What is and is not verified, Safari included (unverified: no device), is
+and a browser that cannot play its own file back must not pass for a failed export. A file encoded frame by frame has
+its sound placed by the app, so its pictures and sound must start at 0 and the sound must lie within 5 ms of its source,
+as Chromium decodes it (`analyseVideo`, at the limits the export tests use). In an MP4, each sound packet must start
+1024 samples after the last, the sound must last to the video's end and less than a packet beyond (`soundEndSec`), and
+WebKit's pictures must be Constrained Baseline. WebKit's first MP4 passed this test when it checked only that a sound
+track was there, though its packets' times were wrong (19 December; `docs/verification/export-devices.md`). Its files
+from CI's first run of that fix fail the check of the sound's end: their sound stopped 1,666 samples short. The job installs Chromium's headless shell for this. What is and is not verified, Safari included (unverified: no device), is
 `docs/verification/export-devices.md`.
 
 `test/e2e/reduce-animation.spec.ts` (`@reduce-animation`) tests Reduce animation, one setting for this device shared by
@@ -1237,7 +1295,8 @@ on Node 22:
   every repository check), `npm run build` and `npm run test:unit`.
   `npm audit --omit=dev` runs as a report that doesn't fail the build.
 - **Chromium tests, in three shards:** the Playwright headless shell
-  (`npx playwright install --with-deps --only-shell chromium`), then every
+  (`npx playwright install --with-deps --only-shell chromium`) and FFmpeg (for
+  the stand-in AAC encoder, `support/aac.ts`), then every
   browser test except those tagged `@slow`, split three ways (`--shard=1/3` to
   `3/3`) and run side by side. In one job they take about 11 minutes on a 4-core
   machine with CI's 2 workers. Each shard uploads its report and results if

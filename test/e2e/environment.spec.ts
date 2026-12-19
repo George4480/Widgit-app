@@ -55,28 +55,46 @@ test.describe('test environment @env', () => {
         }
     });
 
+    // This Chromium encodes H.264 and not AAC: Chromium has no AAC encoder of its own, and on Linux none from the
+    // system (Chrome and Edge use Windows' and macOS's). So here a video with sound is a WebM, and a silent one an MP4
+    // (src/render.ts, pickExportFormat); the MP4 with sound is tested through a stand-in AAC encoder (support/aac.ts).
+    // It decodes both, so it reads every file the app makes.
     test('supports both export paths', async ({ page }, testInfo) => {
         await page.goto(APP_PATH);
         const support = await page.evaluate(async () => {
+            const yes = async (asked: () => Promise<{ supported?: boolean }>) => {
+                try { return !!(await asked()).supported; } catch { return false; }
+            };
             const video: Record<string, boolean> = {};
-            for (const codec of ['vp09.00.10.08', 'vp8']) {
+            for (const codec of ['vp09.00.10.08', 'vp8', 'avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
                 for (const [width, height] of [[1280, 720], [1920, 1080]]) {
-                    const r = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 4e6, framerate: 30 });
-                    video[`${codec}@${height}`] = !!r.supported;
+                    video[`${codec}@${height}`] = await yes(() => VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 4e6, framerate: 30 }));
                 }
             }
-            const opus = !!(await AudioEncoder.isConfigSupported({
+            const opus = await yes(() => AudioEncoder.isConfigSupported({
                 codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
-            })).supported;
+            }));
+            const aac: Record<string, boolean> = {};
+            for (const sampleRate of [44100, 48000]) {
+                aac[`encode@${sampleRate}`] = await yes(() => AudioEncoder.isConfigSupported({
+                    codec: 'mp4a.40.2', sampleRate, numberOfChannels: 2, bitrate: 128000,
+                }));
+            }
+            aac.decode = await yes(() => AudioDecoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2 }));
+            const h264Decode = await yes(() => VideoDecoder.isConfigSupported({ codec: 'avc1.640028', codedWidth: 1920, codedHeight: 1080 }));
             const recorder: Record<string, boolean> = {};
             // The formats the real-time export asks for (src/runtime/recorder.ts), and the two it asked for before KD63.
-            for (const t of ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
+            for (const t of [
+                'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1',
+                'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8',
+                'video/webm', 'video/mp4',
+            ]) {
                 recorder[t] = MediaRecorder.isTypeSupported(t);
             }
             const canvas = document.createElement('canvas');
             return {
                 secure: window.isSecureContext,
-                video, opus, recorder,
+                video, opus, aac, h264Decode, recorder,
                 captureStream: typeof canvas.captureStream === 'function',
             };
         });
@@ -86,9 +104,15 @@ test.describe('test environment @env', () => {
             video: {
                 'vp09.00.10.08@720': true, 'vp09.00.10.08@1080': true,
                 'vp8@720': true, 'vp8@1080': true,
+                'avc1.640028@720': true, 'avc1.640028@1080': true,
+                'avc1.4d0028@720': true, 'avc1.4d0028@1080': true,
+                'avc1.42e028@720': true, 'avc1.42e028@1080': true,
             },
             opus: true,
+            aac: { 'encode@44100': false, 'encode@48000': false, decode: true },
+            h264Decode: true,
             recorder: {
+                'video/mp4;codecs=avc1,mp4a.40.2': false, 'video/mp4;codecs=avc1': true,
                 'video/webm;codecs=vp9,opus': true, 'video/webm;codecs=vp8,opus': true,
                 'video/webm;codecs=vp9': true, 'video/webm;codecs=vp8': true,
                 'video/webm': true, 'video/mp4': true,
