@@ -127,7 +127,7 @@ resources[n] = {
 }
 ```
 
-- A resource is checked whole (`src/project/resources.ts`): its definition as `src/music` checks a rhythm or a tune, its names as lower-case words joined by hyphens. One that cannot be used is left out with a warning, and the board still opens; at most 16 are read, and of two with one id the first is kept. Inside a resource, a key the build does not know is not kept.
+- A resource is checked whole (`src/project/resources.ts`): its definition as `src/music` checks a rhythm or a tune, its names as lower-case words joined by hyphens, and its `kind` against its `set` (a rhythm for `rhythm` and `syllables`, a tune for the other four; a set this build does not know is not checked). One that cannot be used is left out with a warning, and the board still opens; at most 16 are read, and of two with one id the first is kept. Inside a resource, a key the build does not know is not kept.
 - Opened where its cards are made (`/resource-creator-<set>/`), the board's Audio panel shows its tempo, sound, count-in, beat and key, and, where its songs were not held, they are made again from it: byte for byte the songs it was saved with, so they match the asset ids in `audio`. The board's tiles in reading order are its events in order, which is how a card is known whose picture in the video carries its note. Opened anywhere else, the message says where to open it. Opened where other cards are made, the Audio panel says which cards it was made from and nothing is made.
 - The music is the board's as it was made. A project changed afterwards in See Song keeps it as it was; where the tiles no longer match the events one for one, the songs are not made again, and the panel says so.
 

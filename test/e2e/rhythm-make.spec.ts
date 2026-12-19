@@ -499,12 +499,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
     });
 
-    test.fail('a board whose music is a tune, saved as made from the rhythm cards, opens with that music left out and said, not as a failed load', {
-        tag: ['@known-defect', '@KD88', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A made board whose file says it was made from rhythm cards but whose music is a tune replaces the open project, then says "Failed to parse project file ... Cannot read properties of undefined (reading \'map\')", with no load report. resourceProblem (src/project/resources.ts 45) checks the music but not that it suits the cards it was made from, so the maker, told the board has opened (seeSongHost.commit, index.tsx 10632), reads the tune\'s notes as rhythms (cardOfEvent, src/workspace/make-board.ts 311). Found by the owner\'s code review of #87.',
-        },
+    // Fixed (pending release): music that does not suit the cards a board names is left out when it is opened, and said.
+    test('a board whose music is a tune, saved as made from the rhythm cards, opens with that music left out and said, not as a failed load', {
+        tag: ['@KD88', '@C12'],
     }, async ({ page }) => {
         await startMaking(page);
         for (const name of ['Beet', 'Cherry']) await card(page, name).click();
@@ -524,9 +521,13 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // It opens, as a board whose music could not be used does: the music is left out and the report says why. (It
         // once failed after the board had replaced the open project: the maker read the tune's notes as rhythms.)
         expect(messages.join('\n')).toContain('The music this board was made with could not be used (its music is a tune, but it was made from cards for a rhythm), '
-            + 'so it was left out; its audio can be made again from the Audio panel.');
+            + 'so it was left out; its audio can be made again from its cards, on the Audio panel in Create.');
         expect(messages.join('\n')).not.toContain('Failed to parse');
         expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Tune on rhythm cards' });
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from music that is not these cards').toBeNull();
+        // As the report says, its audio can be made again on the Audio panel, from the cards on the board (known by their pictures).
+        await setAudio(page, { tempo: 60 });
+        expect((await hook(page, 'getFiles')).vocal, 'songs made from the cards').not.toBeNull();
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]), 'Beet and Cherry, a beat each, after four beats').toEqual([[4, 5], [5, 6]]);
     });
 });

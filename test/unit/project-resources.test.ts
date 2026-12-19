@@ -2,10 +2,11 @@
 // under `resources`, what is left out, and that a board's project carries it from the compiler to the file and back.
 import { describe, expect, it } from 'vitest';
 import {
-    FORMAT_VERSION, boardResourceOf, buildModel, differences, migrate, parseSave, readResources, resourceProblem,
+    FORMAT_VERSION, SET_KINDS, boardResourceOf, buildModel, differences, migrate, parseSave, readResources, resourceProblem,
     serialize, type BoardResource, type Issue,
 } from '../../src/project';
 import { compileBoard, type BoardPage } from '../../src/teach/compile-board';
+import { RESOURCE_SETS } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/png;base64,iVBORw0KGgo';
 const tile = (x: number, card: string, beats?: number) => ({ x, y: 100, width: 150, height: 150, picture: `${PIC}${card}`, card, ...(beats ? { beats } : {}) });
@@ -52,6 +53,11 @@ describe('the music a board was made with', () => {
         ['no sound', { ...rhythm(), sound: undefined }, /how it was played/],
         ['a beat that is not yes or no', { ...rhythm(), sound: { instrument: 'clap', beat: 'yes' } }, /how it was played/],
         ['a tune with no pitched sound', { ...tune(), sound: { instrument: 'clap', beat: true } }, /sound is not named/],
+        // KD88: the maker would read the notes of a tune as rhythms, or the rhythms as notes.
+        ['a tune said to be made from rhythm cards', { ...tune(), set: 'rhythm' }, /^its music is a tune, but it was made from cards for a rhythm$/],
+        ['a tune said to be made from syllables', { ...tune(), set: 'syllables' }, /^its music is a tune, but it was made from cards for a rhythm$/],
+        ['a rhythm said to be made from bells', { ...rhythm(), set: 'pitch' }, /^its music is a rhythm, but it was made from cards for a tune$/],
+        ['a rhythm said to be made from stave cards', { ...rhythm(), set: 'notation' }, /^its music is a rhythm, but it was made from cards for a tune$/],
     ];
     for (const [what, raw, why] of bad) {
         it(`leaves out music that cannot be used (${what}), and says why`, () => {
@@ -73,6 +79,39 @@ describe('the music a board was made with', () => {
         expect(readResources({ board: rhythm() }, issues)).toBeUndefined();
         expect(readResources(Array.from({ length: 20 }, (_, i) => ({ ...rhythm(), id: `music-${i + 1}` })), issues)).toHaveLength(16);
         expect(issues.map((i) => i.code)).toEqual(['resources.not-list', 'resources.too-many']);
+    });
+
+    it('suits the cards it was made from: a rhythm the rhythm cards, a tune the cards held as notes (KD88)', () => {
+        // The sets are the ones a board is made from, a rhythm's timed by division and a tune's held.
+        expect(Object.keys(SET_KINDS).sort()).toEqual(RESOURCE_SETS.map((s) => s.id).sort());
+        for (const s of RESOURCE_SETS) expect(SET_KINDS[s.id], s.id).toBe(s.timing === 'held' ? 'pitch' : 'rhythm');
+        for (const [set, kind] of Object.entries(SET_KINDS)) {
+            expect(resourceProblem({ ...(kind === 'pitch' ? tune() : rhythm()), set }), set).toBeNull();
+            expect(resourceProblem({ ...(kind === 'pitch' ? rhythm() : tune()), set }), set).toMatch(/^its music is a .+, but it was made from cards for a /);
+        }
+    });
+
+    it('says what can still be done without the music: rhythm cards are known by their pictures, held cards only by the music (KD88)', () => {
+        const said = (raw: unknown) => { const issues: Issue[] = []; readResources([raw], issues); return issues.map((i) => i.message); };
+        expect(said({ ...tune(), set: 'syllables' })).toEqual(['The music this board was made with could not be used (its music is a tune, but it was made '
+            + 'from cards for a rhythm), so it was left out; its audio can be made again from its cards, on the Audio panel in Create.']);
+        expect(said({ ...rhythm(), set: 'handsigns' })).toEqual(['The music this board was made with could not be used (its music is a rhythm, but it was made '
+            + 'from cards for a tune), so it was left out, and without it this board\'s audio cannot be made again from its cards.']);
+        // Left out for another reason, the same is said of the same cards.
+        expect(said({ ...rhythm(), definition: tune().definition })).toEqual([expect.stringMatching(/^The music this board was made with could not be used \(its music is not valid .+\), so it was left out; its audio can be made again from its cards, on the Audio panel in Create\.$/)]);
+        expect(said({ ...tune(), sound: { beat: true } })).toEqual([expect.stringMatching(/\(its sound is not named\), so it was left out, and without it this board's audio cannot be made again from its cards\.$/)]);
+        // Of cards this build does not know, or does not name, nothing is promised.
+        for (const set of ['wind-chimes', 'constructor', '', undefined]) {
+            expect(said({ ...rhythm(), set, definition: tune().definition }), String(set)).toEqual([expect.stringMatching(/\), so it was left out\.$/)]);
+        }
+        expect(said('board')).toEqual(['The music this board was made with could not be used (it is not a record), so it was left out.']);
+    });
+
+    it('made from cards this build does not know, is not checked against them: the maker says where it was made', () => {
+        for (const set of ['wind-chimes', 'constructor', 'hasownproperty']) {
+            expect(resourceProblem({ ...rhythm(), set }), set).toBeNull();
+            expect(resourceProblem({ ...tune(), set }), set).toBeNull();
+        }
     });
 
     it('a board\'s is the one called "board"', () => {
@@ -100,6 +139,18 @@ describe('a board made from cards keeps its music, from the compiler to the file
         const [music] = made.project.resources!;
         expect(music).toMatchObject({ kind: 'pitch', set: 'pitch', sound: { sound: 'xylophone', beat: true } });
         expect(music.definition).toMatchObject({ tempo: 50, tonic: 62, events: [{ degree: 1, octave: 0, beats: 2 }, { degree: 5, octave: 0, beats: 1 }] });
+    });
+
+    it('every set\'s board is made with music that suits its cards, so it opens with it (KD88)', () => {
+        for (const s of RESOURCE_SETS) {
+            const held = s.timing === 'held';
+            const made = compileBoard({
+                title: s.boardTitle, area: held ? 'pitch' : 'rhythm', set: s.id, pages: [page(tile(100, s.cards[0].id, held ? 2 : undefined))], tempo: 60, instrument: 'clap', sound: 'bell',
+            });
+            const music = boardResourceOf(made.project.resources);
+            expect(music, s.id).toMatchObject({ kind: SET_KINDS[s.id], set: s.id });
+            expect(resourceProblem(music), s.id).toBeNull();
+        }
     });
 
     it('an unknown pitched sound is recorded as the one the tracks were made with: a bell', () => {
