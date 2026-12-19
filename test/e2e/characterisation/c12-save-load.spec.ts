@@ -112,14 +112,15 @@ test.describe('@C12 the Save button', () => {
         await modal.overlay.click({ position: { x: 5, y: 5 } });
         await expect(modal.overlay).toHaveCount(0);
         expect((await hook(page, 'getView')).view).toBe('sync-view');
-        // Known defect: see known-defects/project-undo-settings.spec.ts (the
-        // warning neither takes the focus nor closes on Escape).
+        await expect(saveButton(page)).toBeFocused();
 
         const file = await captureDownload(page, async () => {
             await saveButton(page).click();
             await modal.button('Export Anyway').click();
         });
         await expect(modal.overlay).toHaveCount(0);
+        // The focus is back on Save, where it was asked from (KD51).
+        await expect(saveButton(page)).toBeFocused();
         // No title: projectFileBase gives "see-song".
         expect(file.name).toBe('see-song_project.json');
         const saved = JSON.parse(file.buffer.toString('utf8'));

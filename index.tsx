@@ -9782,17 +9782,31 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
         return;
     }
 
+    // One warning at a time: it has the keys while it is open, so only a click made some other way could ask again.
+    if (document.getElementById('export-warning')) return;
+
     // Update highlights in navigation strip
     updateNavStripWarnings();
+
+    // The warning is a dialog like the other confirmations (KD51): it takes the focus, on the safe choice, and keeps the
+    // keys while it is open (Tab goes round its own controls; Escape closes it, as a click beside it does), so Enter
+    // behind it cannot ask for a second one. Closed, it gives the focus back to the control the export was asked from.
+    const before = opts.from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 
     // Create warning modal
     const overlay = document.createElement('div');
     overlay.className = 'warning-modal-overlay';
 
     const content = document.createElement('div');
+    content.id = 'export-warning';
     content.className = 'warning-modal-content';
+    content.setAttribute('role', 'dialog');
+    content.setAttribute('aria-modal', 'true');
+    content.setAttribute('aria-labelledby', 'export-warning-title');
+    content.setAttribute('aria-describedby', 'export-warning-body');
 
     const title = document.createElement('h3');
+    title.id = 'export-warning-title';
     title.className = 'warning-modal-title';
     title.innerHTML = issues.length
         ? '⚠️ Export Warning: Sync Issues Detected'
@@ -9802,6 +9816,7 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     const voiceNames = leftOut.map((v) => `Voice ${v + 1}`);
     const canonIntro = `<p>${voiceNames.length === 1 ? `${voiceNames[0]} of the canon has` : `${voiceNames.slice(0, -1).join(', ')} and ${voiceNames[voiceNames.length - 1]} of the canon have`} no entry, so the video leaves ${voiceNames.length === 1 ? 'it' : 'them'} out.</p>`;
     const body = document.createElement('div');
+    body.id = 'export-warning-body';
     body.className = 'warning-modal-body';
     body.innerHTML = `
         ${issues.length ? `<p>You are about to export this project, but we detected <strong>${issues.length}</strong> synchronization issue(s). Reviewing and fixing these will ensure a seamless karaoke playback experience.</p>` : ''}
@@ -9825,22 +9840,56 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     btnFix.className = 'button secondary';
     btnFix.style.margin = '0';
     btnFix.textContent = 'Go Back & Fix';
-    btnFix.addEventListener('click', () => {
-        document.body.removeChild(overlay);
-        if (!issues.length) { openCanonEntryPicker(leftOut[0]); return; }
-        switchView('sync-view');
-        const firstIssue = issues[0];
-        appState.interaction.selectedSyncIndex = firstIssue.tileIndex;
-        selectTimelineTile(0);
-    });
 
     const btnProceed = document.createElement('button');
     btnProceed.className = 'button';
     btnProceed.style.backgroundColor = '#ea4335';
     btnProceed.style.margin = '0';
     btnProceed.textContent = 'Export Anyway';
+
+    const close = (focusBack: boolean) => {
+        document.removeEventListener('keydown', onKey, true);
+        overlay.remove();
+        if (focusBack && before?.isConnected) before.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            close(true);
+        } else if (e.key === 'Tab') {
+            const stops = [...content.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
+            const at = stops.indexOf(document.activeElement as HTMLElement);
+            const next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
+            e.preventDefault();
+            e.stopPropagation();
+            stops[next]?.focus();
+        }
+    };
+    btnFix.addEventListener('click', () => {
+        if (!issues.length) {
+            close(false);
+            openCanonEntryPicker(leftOut[0]);
+            // The keyboard lands on the voice chosen, beside the tiles that set its entry.
+            const voice = dom.result.canonVoiceButtons?.children[leftOut[0] - 1] as HTMLElement | undefined;
+            if (voice?.offsetParent) voice.focus();
+            else if (before?.isConnected) before.focus();
+            return;
+        }
+        close(false);
+        switchView('sync-view');
+        const firstIssue = issues[0];
+        appState.interaction.selectedSyncIndex = firstIssue.tileIndex;
+        selectTimelineTile(0);
+        // The keyboard lands where the fixing starts: the first tile with an issue, in the strip under the timeline,
+        // or, while the strip is hidden (nothing recorded yet), the button that starts the recording.
+        const tile = dom.sync.navStrip.children[firstIssue.tileIndex] as HTMLElement | undefined;
+        (tile?.offsetParent ? tile : dom.sync.btnRecord as HTMLElement).focus();
+    });
     btnProceed.addEventListener('click', () => {
-        document.body.removeChild(overlay);
+        // The focus goes back to the control that asked: a save stays there, and a video takes it while it is made
+        // and gives it back when it ends.
+        close(true);
         go();
     });
 
@@ -9853,12 +9902,20 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     overlay.appendChild(content);
 
     overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) {
-            document.body.removeChild(overlay);
-        }
+        if (e.target === overlay) close(true);
     });
 
+    document.addEventListener('keydown', onKey, true);
     document.body.appendChild(overlay);
+    // A list of issues too long for its box scrolls there, and the keyboard can reach it to scroll it.
+    const list = body.querySelector<HTMLElement>('.warning-issue-list');
+    if (list && list.scrollHeight - list.clientHeight > 1) {
+        list.tabIndex = 0;
+        list.setAttribute('role', 'region');
+        list.setAttribute('aria-label', 'Issues found');
+    }
+    // The safe choice has the focus, so a stray Enter or Space exports nothing.
+    btnFix.focus();
 }
 
 /**

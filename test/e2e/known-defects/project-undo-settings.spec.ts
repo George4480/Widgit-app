@@ -982,22 +982,51 @@ test('Ctrl+Z undoes a sensitivity change while the slider still has the focus', 
     await expect.poll(tiles, { timeout: 2_000 }).toBe(3);
 });
 
-test.fail('the sync-issues warning takes the focus and closes on Escape, like the other confirmations', {
-    tag: ['@known-defect', '@KD51', '@C16'],
-    annotation: {
-        type: 'known-defect',
-        description: 'confirmExport (index.tsx 7699-7775) builds its warning without the keyboard handling showConfirm has (7817-7856): the focus stays on the Save or export button behind it, so Enter opens a second warning on top of the first, and Escape does nothing. Found in Release 0.',
-    },
+// Fixed (pending release): the warning is a dialog like the load report. It opens with the focus on Go Back & Fix, keeps
+// Tab among its own buttons, closes on Escape with the focus back on the button that asked, and only one opens at a time.
+test('the sync-issues warning takes the focus and closes on Escape, like the other confirmations', {
+    tag: ['@KD51', '@C16'],
 }, async ({ page }) => {
     await untimedSync(page);
     await page.locator('#btn-finish-sync').click();
     await expect.poll(async () => (await hook(page, 'getView')).view).toBe('result-view');
     const warnings = page.locator('body > .warning-modal-overlay');
-    await saveButton(page).click();
+    const save = saveButton(page);
+    await save.click();
     await expect(warnings).toHaveCount(1);
-    await expect(warnings.locator('.warning-modal-title')).toHaveText('⚠️ Export Warning: Sync Issues Detected');
-    const focusInside = await page.evaluate(() => !!document.activeElement?.closest('.warning-modal-overlay'));
+    const dialog = page.getByRole('dialog', { name: '⚠️ Export Warning: Sync Issues Detected' });
+    await expect(dialog).toHaveAccessibleDescription(/^You are about to export this project, but we detected 4 synchronization issue/);
+    const fix = dialog.getByRole('button', { name: 'Go Back & Fix' });
+    const anyway = dialog.getByRole('button', { name: 'Export Anyway' });
+    await expect(fix).toBeFocused();
+    // Tab and Shift+Tab go round the warning's own controls, never to the page behind it: its two buttons, and its list
+    // of four issues, too long for its box, which the keyboard reaches so as to scroll it.
+    const list = dialog.getByRole('region', { name: 'Issues found' });
+    await page.keyboard.press('Tab');
+    await expect(anyway).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(list).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(fix).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(list).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => list.evaluate((l) => l.scrollTop)).toBeGreaterThan(0);
+    // Escape closes it, with the focus back on Save.
     await page.keyboard.press('Escape');
-    await expect.poll(async () => ({ focusInside, open: await warnings.count() }), { timeout: 2_000 })
-        .toEqual({ focusInside: true, open: 0 });
+    await expect(warnings).toHaveCount(0);
+    await expect(save).toBeFocused();
+
+    // Enter on Save asks again, once: the warning has the focus, so the next Enter presses its Go Back & Fix; and Save
+    // clicked some other way while it is open opens no second one.
+    await page.keyboard.press('Enter');
+    await expect(warnings).toHaveCount(1);
+    await expect(fix).toBeFocused();
+    await save.evaluate((b: HTMLElement) => b.click());
+    await expect(warnings).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(warnings).toHaveCount(0);
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+    // Nothing is recorded, so the keyboard lands on the button that starts the recording.
+    await expect(page.locator('#record-tap-button')).toBeFocused();
 });
