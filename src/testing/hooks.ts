@@ -353,7 +353,7 @@ export function installTestHooks(I: TestInternals) {
                 const blob = await renderFast({
                     size, format: { kind: 'webm', video: codec }, fps: 30, durationSec: seconds, bitrate: I.exportBitrate(), canvas: I.resultCanvas(),
                     drawFrame: (t) => { drawn++; I.drawPreviewFrame(t); }, audioBuffer: null,
-                    onProgress: () => {}, signal: new AbortController().signal,
+                    onProgress: () => {}, signal: new AbortController().signal, hidden: () => document.hidden,
                 });
                 const result: { frames: number; ms: number; bytes: number; file?: string } = {
                     frames: drawn, ms: performance.now() - t0, bytes: blob.size,

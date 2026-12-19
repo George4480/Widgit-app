@@ -150,8 +150,10 @@ From each browser's file in the report; both took the frame-by-frame way:
     AudioSpecificConfig itself.
   - Whether Safari's AAC encoder stamps its packets as WebKit's did on CI (above) is not known. The app does not read
     the stamps.
-  - An encoder that stops making frames would leave the export waiting without end: the app has no time limit on
-    it yet. That belongs with the export's recovery from failures (B3, KD29 to KD31).
+  - An encoder that stops making frames left the export waiting without end, and Cancel did not end the wait (KD95).
+    Now Cancel ends it at once, and an encoder that makes nothing for ten seconds of a wait is taken to have failed,
+    so the video is recorded as it plays instead. Tested with a stand-in for such an encoder in Chromium, not in
+    Safari.
 
 ## If a device becomes available
 

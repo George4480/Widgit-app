@@ -36,6 +36,7 @@
 
 import { AAC_CODEC, AAC_FRAME, AacCancelled, aacLcConfig, aacPacketsFor, aacPacketTime, measureLead, webCodecsAac, type AacEncoded } from './runtime/aac';
 import { isWebKit } from './runtime/browser';
+import { EncoderWatch, timerClock } from './runtime/encoder-watch';
 
 export interface FastRenderSize { w: number; h: number }
 
@@ -54,6 +55,8 @@ export interface FastRenderOptions {
     audioBuffer: AudioBuffer | null;
     onProgress: (frac: number) => void;
     signal: AbortSignal;
+    /** Whether See Song is hidden: meanwhile an encoder making nothing is not counted as stopped (KD95). */
+    hidden: () => boolean;
 }
 
 /** Thrown when the caller aborts; callers unwind quietly rather than alerting. */
@@ -248,30 +251,38 @@ export async function calibrateEncoder(opts: {
     durationSec: number;
     frames?: number;
     warmup?: number;
+    /** Cancel: the measuring stops at its next wait on the encoder, with FastRenderCancelled. */
+    signal?: AbortSignal;
+    /** Whether See Song is hidden: meanwhile an encoder making nothing is not counted as stopped (KD95). */
+    hidden: () => boolean;
 }): Promise<number> {
     const { size, codec, bitrate, canvas, drawFrame, durationSec } = opts;
     const frames = opts.frames ?? 24;
     const warmup = opts.warmup ?? 8;
 
-    const encoder = new VideoEncoder({ output: () => {}, error: () => {} });
-    encoder.configure(videoEncoderConfig(codec, size, bitrate, 30));
+    // An encoder that stops making frames fails the measuring (EncoderStalled), rather than holding it for good (KD95).
+    const encoder = new VideoEncoder({ output: () => watch.made(), error: () => {} });
+    const watch = new EncoderWatch(encoder, opts.signal, () => new FastRenderCancelled(), timerClock(opts.hidden));
+    try {
+        encoder.configure(videoEncoderConfig(codec, size, bitrate, 30));
 
-    let t0 = 0;
-    for (let i = 0; i < frames; i++) {
-        // Spread the samples over the whole song so the measurement sees the
-        // real range of content, not just the opening bar.
-        drawFrame((i / frames) * durationSec);
-        const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / 30) });
-        encoder.encode(frame, { keyFrame: i === 0 });
-        frame.close();
-        if (encoder.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 0));
-        if (i === warmup - 1) { await encoder.flush(); t0 = performance.now(); }
+        let t0 = 0;
+        for (let i = 0; i < frames; i++) {
+            // Spread the samples over the whole song so the measurement sees the
+            // real range of content, not just the opening bar.
+            drawFrame((i / frames) * durationSec);
+            const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / 30) });
+            encoder.encode(frame, { keyFrame: i === 0 });
+            frame.close();
+            if (encoder.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 0));
+            if (i === warmup - 1) { await watch.flush(); t0 = performance.now(); }
+        }
+        await watch.flush();
+        const measured = frames - warmup;
+        return (performance.now() - t0) / Math.max(1, measured);
+    } finally {
+        if (encoder.state !== 'closed') encoder.close();
     }
-    await encoder.flush();
-    const measured = frames - warmup;
-    const ms = (performance.now() - t0) / Math.max(1, measured);
-    encoder.close();
-    return ms;
 }
 
 /**
@@ -325,6 +336,7 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
     const videoAdds: Promise<void>[] = [];
     const encoder = new VideoEncoder({
         output: (chunk, meta) => {
+            watch.made();
             const packet = EncodedPacket.fromEncodedChunk(chunk);
             const chunkMeta: EncodedVideoChunkMetadata | undefined = firstVideoChunk
                 ? {
@@ -346,6 +358,8 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
         },
         error: (e) => { encodeError = e instanceof Error ? e : new Error(String(e)); },
     });
+    // The waits on the encoder end at once on Cancel, and fail once it stops making frames (KD95).
+    const watch = new EncoderWatch(encoder, signal, () => new FastRenderCancelled(), timerClock(opts.hidden));
     encoder.configure(videoEncoderConfig(codec, size, bitrate, fps));
 
     const totalFrames = Math.max(1, Math.ceil(durationSec * fps));
@@ -366,7 +380,7 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
             // Backpressure. Without this the encoder queue grows unbounded and a
             // long song exhausts memory before it finishes.
             if (encoder.encodeQueueSize > 8) {
-                while (encoder.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 0));
+                await watch.drain(4);
             } else if ((i & 15) === 0) {
                 // Yield periodically anyway so the overlay repaints and Cancel is
                 // clickable — this loop otherwise never lets go of the main thread.
@@ -374,7 +388,7 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
             }
             onProgress((i + 1) / totalFrames);
         }
-        await encoder.flush();
+        await watch.flush();
         await Promise.all(videoAdds);
         if (encodeError) throw encodeError;
         // Opus needs its decoder config (the OpusHead) carried into the container

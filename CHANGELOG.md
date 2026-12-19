@@ -4,6 +4,72 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Exports one at a time, undisturbed, and recovering from failures (B3's second part; KD29 to KD31, KD51, KD90 to KD96)
+
+**Where this comes from:** the delivery plan's slice B3, its second part (commits 5 to 7; criteria B3.4 to B3.7 and
+B3.9), after #92 did the first: #102 did it with KD90 to KD94, and #103 fixed KD95 and KD96. Each fault criterion
+B3.5 lists was first made to happen on purpose against `main`; four did not end cleanly (KD90 to KD93). Testing B3.6
+found a fifth defect (KD94), the record of Safari's encoder faults a sixth (KD95), and mutation testing B3.5's tests a
+seventh (KD96).
+- **One export at a time (KD29 to KD31; B3.4, B3.6).** While an export runs, or waits under its overlay for the audio
+  to be made again, everything behind the overlay is inert and the focus is on the overlay: no click, tap or key
+  reaches the project, Ctrl+Z, Ctrl+Y, Enter and Space do nothing, and no second export starts, whether asked for by the
+  mouse, the keyboard or a script's click. Cancel is a Tab away. Once it ends, every button is as it was, and the focus
+  is back on the button the export was asked from. A video renders the stage previewed as its export starts, for every
+  frame and in its file name. A save does not lock the page: a video asked for while Save all is still putting its file
+  together is made too.
+- **The sync-issues warning is a dialog (KD51).** It opens with the focus on Go Back & Fix, keeps Tab among its own
+  controls, and closes on Escape or a click beside it with the focus back on the button that asked; one opens at a
+  time. Go Back & Fix takes the keyboard to where the fixing starts.
+- **An export that fails says why, and leaves the page as it found it (B3.5; KD90 to KD93).** However an export ends,
+  made, cancelled or failed, its recorder and encoders have stopped, nothing partial is offered, the pictures held for
+  it, the lock and the overlay are let go, and the project is unchanged. A failure is told in See Song's own alert
+  dialog: what happened, that no video was saved, and what to try; OK or Escape closes it, with the focus back on the
+  export's button. A cancel says nothing. Fixed with it: a recording went on while See Song was hidden, and offered a
+  video that stood still (KD90); the progressive video's file handover could leave the render screen up for good
+  (KD91), and its song, if it could not be read, gave a silent video (KD92); a recording that failed partway closed its
+  sound twice (KD93).
+- **Cancel ends an export whose encoder has stopped (KD95).** A video made frame by frame waited for good on an encoder
+  that stopped making frames, and Cancel did not end the wait, so with the page behind it inert only reloading See
+  Song would have got out. Now Cancel ends it at once, while the encoder is measured too, and an encoder that makes
+  nothing for ten seconds of a wait is taken to have failed: the video is recorded as it plays instead, as when the
+  encoder fails outright, and nothing is said. Only time See Song is running and not hidden counts towards the ten
+  seconds, so a computer that sleeps, or See Song left behind another tab, does not use them up.
+- **Cancel while the practice videos are packed (KD96).** Pressed while the practice videos were being put into one
+  ZIP file, Cancel said "Cancelling…" and the file was offered anyway, with a note that it was saved. Now nothing is
+  offered once Cancel is pressed, whether the packing then ends or fails, and nothing is said; the packing runs to its
+  end, and what it made is let go. The same check follows a video made frame by frame, whose last steps (putting its
+  sound in, closing the file) did not look at Cancel either.
+- **A double click saves once (KD94).** A double click on Save, Save all or Export Manifest made the file twice, and the
+  second click of a double click closed a dialog the first had opened (the sync-issues warning; at a person's pace, the
+  dialog Save all opens when the board is not open here), so nothing was made and nothing said. A single click beside a
+  dialog still closes it.
+- **What an export says reaches a screen reader (B3.9).** The render screen's progress track is a progress bar named
+  by its title, with its value; while the audio is being made again it has none, as how long that takes is not known.
+  Each practice video, packing them and cancelling are said as they come. The note after a save or a video is said
+  through a status region that is on the page from the start, once the page is let go, and again when the same words
+  come again.
+
+**Intentional changes:** a failed export is told in See Song's own dialog, not the browser's pop-up. Exports no longer
+write `scaffold.exportMode` into the project: nothing read it, and a failed practice-video export changed the project
+through it. A recording stops at once when See Song is hidden (a hidden page draws nothing). When the frame-by-frame
+encoder fails partway and the browser cannot record either, the message says the video stopped partway, not that
+recording is not supported. **Kept, as before:** when the frame-by-frame encoder fails, the video is recorded as it
+plays instead, and nothing is said unless no way is left.
+
+Tests: `export-states.spec.ts` (B3.6, every export and save button through a recorded video, a frame-by-frame video,
+a failure and two Cancels; B3.9, accessibility-tree snapshots of the render screen and the failure message, and what
+each live region said and whether it could be heard then, via `support/live-regions.ts`) and `export-recovery.spec.ts`
+(each B3.5 fault, made to happen by wrapping the browser API where it happens, `support/export-faults.ts`; KD95's
+encoder that stops, cancelled as it makes the video and as it is measured, and left alone; the encoder failing where
+the browser cannot record either; and KD96's Cancel while the practice videos are packed; after each, no partial file,
+nothing held or left open, the focus back, the project unchanged, and a whole video on the retry) are new, with
+`test/unit/export-failure.test.ts` and `test/unit/encoder-watch.test.ts`. KD29 to KD31, KD51 and KD90 to KD93 became
+normal tests in `known-defects/result-exports.spec.ts` and `known-defects/project-undo-settings.spec.ts`; new with them,
+a B3.4 test that presses Ctrl+Z, Ctrl+Y, Enter and Space during an export, and three KD94 tests. Changed: the C11, C12
+and canon tests of the sync-issues warning check where the focus lands after each way out, and the smoke test reads the
+new message instead of the browser's pop-up.
+
 ## Unreleased — The code review's findings on #87 to #100 answered: nine defects fixed (KD81 to KD89)
 
 **Where these come from:** the automated code review of #87 to #100 left fifteen findings. Each was checked against
