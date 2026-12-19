@@ -44,12 +44,12 @@ import { hook } from './support/app';
 import { AAC_PRIMING, hasFfmpeg, installAacStandIn } from './support/aac';
 import {
     analyseVideo, ENVELOPE_TOLERANCE, expectedKind, expectedRecordingKind, expectSavedNote, exportFile, fileBase, FPS, frameCount, matchPcm,
-    PCM_FILE, setExportSize, songSec, TITLE_SEC, trackCounts, TRACK_CODES, type VideoAnalysis,
+    PCM_FILE, setExportSize, songSec, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC, trackCounts, TRACK_CODES, type VideoAnalysis,
 } from './support/exports';
 import { segButton } from './characterisation/c10-11-helpers';
 import { openSaved, savedJson } from './characterisation/c12-16-helpers';
 import { fixtureFile, manifest } from './support/fixtures';
-import type { Mp4File } from './support/mp4';
+import { avcCodecString, soundPacketSteps, type Mp4File } from './support/mp4';
 import { buildProject, type ProjectSpec } from './support/project';
 import { expect, test } from './support/test';
 import type { PictureDraw } from '../../src/testing/hooks';
@@ -63,16 +63,6 @@ const REALTIME_TOLERANCE = 0.2;
  * frames, not one.
  */
 const REALTIME_AV_START = 2 * FRAME;
-/**
- * The fast path's audio against its source file, by the correlation of their
- * 1 ms loudness. Measured here on every Full and Backing track of the reference
- * projects: a lag of +1 ms, a correlation of 0.88–0.90 there, and at most 0.63
- * at any lag 2 ms or more away. The limits leave room for other builds of the codecs, and
- * are far inside one frame (33 ms).
- */
-const SOURCE_LAG_MAX = 0.005;
-const SOURCE_MIN_CORR = 0.8;
-const SOURCE_MIN_CLEARNESS = 0.15;
 const MIN_PSNR = 30;
 /** A clearly better match: the frame is nearer one picture than the other by this many dB. */
 const CLEARLY = 3;
@@ -120,6 +110,27 @@ async function expectedSongSec(page: Page, spec: ProjectSpec): Promise<number> {
 
 async function title(page: Page): Promise<string> {
     return fileBase((await hook(page, 'getView')).title);
+}
+
+/** Record, in order, each codec the page asks a VideoEncoder about or sets one to, from the last time it was cleared. */
+async function recordVideoCodecs(page: Page): Promise<{ clear: () => Promise<void>; asked: () => Promise<string[]> }> {
+    await page.addInitScript(() => {
+        const asked: string[] = [];
+        (globalThis as unknown as { __videoCodecs: string[] }).__videoCodecs = asked;
+        const Encoder = globalThis.VideoEncoder;
+        if (!Encoder) return;
+        const supported = Encoder.isConfigSupported.bind(Encoder);
+        Encoder.isConfigSupported = (config: VideoEncoderConfig) => { asked.push(config.codec); return supported(config); };
+        const configure = Encoder.prototype.configure;
+        Encoder.prototype.configure = function (this: VideoEncoder, config: VideoEncoderConfig) {
+            asked.push(config.codec);
+            return configure.call(this, config);
+        };
+    });
+    return {
+        clear: () => page.evaluate(() => { (globalThis as unknown as { __videoCodecs: string[] }).__videoCodecs.length = 0; }),
+        asked: () => page.evaluate(() => [...(globalThis as unknown as { __videoCodecs: string[] }).__videoCodecs]),
+    };
 }
 
 test.describe('exports', () => {
@@ -216,14 +227,22 @@ test.describe('exports', () => {
         expectNotBlank(a, 'real-time');
     });
 
-    // The file Chrome and Edge make on Windows and macOS, where the system has an AAC encoder: this Chromium has none,
-    // so a stand-in takes its place (support/aac.ts). Its frames are FFmpeg's and, as a system encoder's do, start
-    // with 1024 samples of its own that it doesn't declare. The sound must still sit on its source file to the
-    // millisecond: the edit list skips those samples, and a player that follows it hears the song in time.
-    test('micro: Full video as an MP4 with AAC sound, through a stand-in AAC encoder (FFmpeg\'s)', { tag: ['@export', '@C11'] }, async ({ page }) => {
+    // The file Chrome and Edge make on Windows and macOS, where the system has an AAC encoder, and the one Safari
+    // makes: this Chromium has no AAC encoder, so a stand-in takes its place (support/aac.ts). Its frames are FFmpeg's
+    // and, as a system encoder's do, start with 1024 samples of its own that it doesn't declare. Behaving as WebKit's,
+    // it also stamps its frames by the block of sound they were finished in, silences the first 1024 samples it is
+    // given and describes its frames as an esds box, as WebKit's encoder does; the page says it is WebKit, so the app
+    // gives it a frame of silence first and asks for Constrained Baseline pictures. Either way the sound must sit on
+    // its source file to the millisecond, each packet 1024 samples after the last: the edit list skips what comes
+    // before the song, and a player that follows it hears the song in time.
+    for (const c of [
+        { like: 'chrome', name: '', before: AAC_PRIMING, what: 'the encoder\'s own' },
+        { like: 'webkit', name: ' behaving as WebKit\'s', before: AAC_PRIMING + 1024, what: 'the app\'s frame of silence, then the encoder\'s own' },
+    ] as const) test(`micro: Full video as an MP4 with AAC sound, through a stand-in AAC encoder (FFmpeg's)${c.name}`, { tag: ['@export', '@C11'] }, async ({ page }) => {
         test.setTimeout(300_000);
         test.skip(!hasFfmpeg() && !process.env.CI, 'needs FFmpeg for the stand-in AAC encoder (CI installs it)');
-        const encoder = await installAacStandIn(page);
+        const encoder = await installAacStandIn(page, { like: c.like });
+        const videoCodecs = await recordVideoCodecs(page);
         const spec = await buildProject(page, 'micro');
         await setExportSize(page, 720);
         const song = await expectedSongSec(page, spec);
@@ -235,11 +254,15 @@ test.describe('exports', () => {
         const before = await hook(page, 'exportFrameAt', 'single', (change - 1) / FPS, 720);
         const after = await hook(page, 'exportFrameAt', 'single', (change + 1) / FPS, 720);
 
+        await videoCodecs.clear();
         const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
         expect(file.name).toBe(`${await title(page)}_full.mp4`);
         await expectSavedNote(page, 'mp4');
-        // One stream to find the encoder's priming (mediabunny encodes a click first), one for the song.
+        // One stream to find where the encoder puts the sound (the app encodes a click first), one for the song.
         expect(encoder.streams(), 'the sound went through the stand-in').toBeGreaterThanOrEqual(2);
+        const h264 = (await videoCodecs.asked()).filter((codec) => codec.startsWith('avc1'));
+        if (c.like === 'webkit') expect(new Set(h264), 'only Constrained Baseline asked of WebKit').toEqual(new Set(['avc1.42e028']));
+        else expect(h264[0], 'the High profile asked first').toBe('avc1.640028');
         const a = await analyseVideo(page, file.buffer, [
             { frame: mid, png },
             { frame: change - 1, png: before }, { frame: change - 1, png: after },
@@ -250,6 +273,9 @@ test.describe('exports', () => {
         expect(mp4.fastStart, 'the moov before the media, so a player can start before it has the whole file').toBe(true);
         expect(mp4.fragmented, 'every sample listed in the moov').toBe(false);
         expect(a.video).toMatchObject({ codec: 'avc1', width: 1280, height: 720, first: 0 });
+        const profile = avcCodecString(mp4.tracks.find((t) => t.type === 'video')!.avcC!);
+        test.info().annotations.push({ type: 'H.264', description: profile });
+        if (c.like === 'webkit') expect(profile, 'Constrained Baseline pictures').toMatch(/^avc1\.42[c-f]/);
         expect(Math.abs(a.video.frames - frameCount(song)), 'frames').toBeLessThanOrEqual(1);
         expect(Math.abs(mp4.duration - song), `the movie's length, ${mp4.duration} s`).toBeLessThanOrEqual(FRAME);
         expect(a.psnr[1] - a.psnr[2], 'tile 3 shows until the change').toBeGreaterThan(CLEARLY);
@@ -257,13 +283,17 @@ test.describe('exports', () => {
         expect(a.psnr[0], 'mid tile 3 is what exportFrameAt draws').toBeGreaterThanOrEqual(MIN_PSNR);
         expectNotBlank(a, 'MP4');
 
-        // The sound: AAC at the song's own rate, which starts at the movie's 0 after the encoder's 1024 samples.
+        // The sound: AAC at the song's own rate, which starts at the movie's 0 after the samples before the song.
         const sound = mp4.tracks.find((t) => t.type === 'audio')!;
         expect(a.audio?.codec).toBe('mp4a');
         expect({ sampleRate: sound.sampleRate, channels: sound.channels }).toEqual({ sampleRate: 44100, channels: 1 });
+        expect([...sound.audioConfig!], 'described as AAC-LC, 44.1 kHz, one channel').toEqual([0x12, 0x08]);
+        const packets = soundPacketSteps(mp4);
+        expect([...new Set(packets.steps)], 'each packet starts 1024 samples after the last').toEqual([1024]);
+        expect([...new Set(packets.lengths)], 'and lasts 1024 samples').toEqual([1024]);
         expect(sound.edit, 'an edit list').toBeTruthy();
         expect(a.audio!.first, 'the sound starts at 0').toBe(0);
-        expect(Math.round(a.audio!.trimmed * 44100), 'samples the edit list skips: the encoder\'s own').toBe(AAC_PRIMING);
+        expect(Math.round(a.audio!.trimmed * 44100), `samples the edit list skips: ${c.what}`).toBe(c.before);
         const lag = a.sourceLag!;
         test.info().annotations.push({ type: 'audio lag', description: `${lag.sec * 1000} ms, correlation ${lag.corr}, next best ${lag.runnerUp}` });
         expect(lag.corr, 'the audio follows its source file').toBeGreaterThan(SOURCE_MIN_CORR);

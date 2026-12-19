@@ -17,14 +17,21 @@
 // browser made the file: Playwright's WebKit on Linux drew a flat picture from its own file (CI, 18 December 2026),
 // though Chromium found pictures at both ends of it, and a browser that cannot play its own file back must not pass for
 // one whose export failed.
+//
+// A file encoded frame by frame has its sound placed by the app, so it must sit on its source file to the millisecond,
+// as export.spec.ts asks of Chromium's own files: Chromium decodes that too. In an MP4, each AAC packet must also start
+// 1024 samples after the last. WebKit's encoder stamps its packets by the block of sound they came from, and an MP4
+// timed by those stamps had its packets pile up at three times (CI, 19 December 2026), so the app times them by their
+// order (src/runtime/aac.ts). WebKit's pictures must be Constrained Baseline, the only H.264 the app asks of it.
 
 import type { Buffer } from 'node:buffer';
-import { hook } from './support/app';
-import { manifest } from './support/fixtures';
+import fs from 'node:fs';
+import { APP_PATH, hook } from './support/app';
+import { fixtureFile, manifest } from './support/fixtures';
 import { buildProject } from './support/project';
-import { exportFile, FPS, TITLE_SEC } from './support/exports';
+import { analyseVideo, exportFile, FPS, SOURCE_LAG_MAX, SOURCE_MIN_CLEARNESS, SOURCE_MIN_CORR, TITLE_SEC } from './support/exports';
 import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
-import { parseMp4, trackSamples } from './support/mp4';
+import { avcCodecString, parseMp4, soundPacketSteps, trackSamples } from './support/mp4';
 import { parseWebm, trackBlocks } from './support/webm';
 import { expect, test } from './support/test';
 
@@ -90,7 +97,7 @@ test.describe('export smoke test (S.1)', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
     for (const ex of EXPORTS) {
-        test(`the micro project exports ${ex.what} in this browser: a file of the right length, with sound, and pictures at both ends that differ @smoke`, async ({ page, playwright }, testInfo) => {
+        test(`the micro project exports ${ex.what} in this browser: a file of the right length, with sound, and pictures at both ends that differ @smoke`, async ({ page, playwright, baseURL }, testInfo) => {
             test.setTimeout(300_000);
             // Keeps every recorder, AudioContext and canvas capture the page makes, so a failed export can say where it stood.
             await page.addInitScript(recordingProbe());
@@ -145,6 +152,7 @@ test.describe('export smoke test (S.1)', () => {
 
             // The first and last pictures, as Chromium decodes and draws the file.
             const reference = await playwright.chromium.launch();
+            try {
             const seen = await reference.newPage().then((decoder) => decoder.evaluate(async ({ b64, type, times }) => {
                 const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
                 const video = document.createElement('video');
@@ -178,11 +186,36 @@ test.describe('export smoke test (S.1)', () => {
                 let change = 0;
                 for (let i = 0; i < pictures[0].length; i++) change += Math.abs(pictures[1][i] - pictures[0][i]);
                 return { spread, change: change / pictures[0].length };
-            }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] }))
-                .finally(() => reference.close());
+            }, { b64: file.buffer.toString('base64'), type: `video/${facts.kind}`, times: [0.1, Math.max(0.1, facts.seconds - 0.15)] }));
             expect(seen.spread[0], 'the first picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
             expect(seen.spread[1], 'the last picture is not blank').toBeGreaterThan(MIN_LUMA_STD);
             expect(seen.change, 'the last picture differs from the first: the video did not freeze').toBeGreaterThan(MIN_CHANGE);
+
+            if (!facts.frameByFrame) return;
+            // Encoded frame by frame, the sound was placed by the app.
+            if (facts.kind === 'mp4') {
+                const mp4 = parseMp4(file.buffer);
+                const profile = avcCodecString(mp4.tracks.find((t) => t.type === 'video')!.avcC!);
+                testInfo.annotations.push({ type: 'H.264', description: `${testInfo.project.name}: ${profile}` });
+                if (testInfo.project.name === 'webkit') expect(profile, 'Constrained Baseline, the only H.264 asked of WebKit').toMatch(/^avc1\.42[c-f]/);
+                const packets = soundPacketSteps(mp4);
+                expect([...new Set(packets.steps)], 'each sound packet starts 1024 samples after the last').toEqual([1024]);
+                expect([...new Set(packets.lengths)], 'and lasts 1024 samples').toEqual([1024]);
+            }
+            // On the app's origin, where the analysis fetches the file from a route of its own.
+            const decoder = await reference.newPage({ baseURL });
+            await decoder.goto(APP_PATH);
+            const a = await analyseVideo(decoder, file.buffer, [], { source: fs.readFileSync(fixtureFile(spec.audio!.full!)) });
+            expect(a.video.first, 'the pictures start at 0').toBe(0);
+            expect(a.audio!.first, 'the sound starts at 0, with the pictures').toBe(0);
+            const lag = a.sourceLag!;
+            testInfo.annotations.push({ type: 'audio lag', description: `${testInfo.project.name}: ${lag.sec * 1000} ms, correlation ${lag.corr}, next best ${lag.runnerUp}` });
+            expect(lag.corr, 'the sound follows its source file').toBeGreaterThan(SOURCE_MIN_CORR);
+            expect(lag.corr - lag.runnerUp, `a clear peak (${lag.corr} against ${lag.runnerUp})`).toBeGreaterThan(SOURCE_MIN_CLEARNESS);
+            expect(Math.abs(lag.sec), `the sound's lag against its source, ${lag.sec * 1000} ms`).toBeLessThanOrEqual(SOURCE_LAG_MAX);
+            } finally {
+                await reference.close();
+            }
         });
     }
 });

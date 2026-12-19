@@ -319,6 +319,23 @@ export function trackSamples(file: Mp4File, type: 'video' | 'audio'): Mp4Sample[
     return file.samples.filter((s) => s.track === track.id).sort((a, b) => a.time - b.time);
 }
 
+/**
+ * The first sound track's packets in the order the file stores them, in samples of its sound: how far each starts
+ * after the one before, and how long each lasts. AAC that plays as it was made steps by 1024 every time, as each
+ * packet holds 1024 samples that follow the last packet's.
+ */
+export function soundPacketSteps(file: Mp4File): { steps: number[]; lengths: number[] } {
+    const track = file.tracks.find((t) => t.type === 'audio');
+    if (!track) return { steps: [], lengths: [] };
+    const rate = track.sampleRate ?? track.timescale;
+    const packets = file.samples.filter((s) => s.track === track.id);
+    const at = (sec: number) => Math.round(sec * rate);
+    return {
+        steps: packets.slice(1).map((p, i) => at(p.time) - at(packets[i].time)),
+        lengths: packets.map((p) => at(p.duration)),
+    };
+}
+
 /** The WebCodecs codec string of an H.264 track: avc1 and its profile, constraints and level, from its avcC. */
 export function avcCodecString(avcC: Buffer): string {
     const hex = (b: number) => b.toString(16).padStart(2, '0');

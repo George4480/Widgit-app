@@ -4,18 +4,18 @@
 // (export.spec.ts, export-smoke.spec.ts).
 
 import { describe, expect, it } from 'vitest';
-import { AVC_CODECS, pickExportFormat, savedVideoNote, soundShape, WEBM_CODECS, type EncoderProbe, type SoundShape } from '../../src/render';
+import { AVC_CODECS, pickExportFormat, savedVideoNote, soundShape, WEBKIT_AVC_CODECS, WEBM_CODECS, type EncoderProbe, type SoundShape } from '../../src/render';
 
 const HD = { w: 1280, h: 720 };
 const STEREO: SoundShape = { sampleRate: 44100, channels: 2 };
 const bitrateFor = (kind: 'mp4' | 'webm') => (kind === 'mp4' ? 2_500_000 : 1_600_000);
 
 /** A browser whose video encoder takes the codecs `video` names, and whose AAC encoder works when `aac` says. */
-function browser(opts: { video: (codec: string) => boolean; aac: boolean }): EncoderProbe & { asked: VideoEncoderConfig[]; aacAsked: SoundShape[] } {
+function browser(opts: { video: (codec: string) => boolean; aac: boolean; webkit?: boolean }): EncoderProbe & { asked: VideoEncoderConfig[]; aacAsked: SoundShape[] } {
     const asked: VideoEncoderConfig[] = [];
     const aacAsked: SoundShape[] = [];
     return {
-        asked, aacAsked,
+        asked, aacAsked, webkit: opts.webkit,
         async video(config) { asked.push(config); return opts.video(config.codec); },
         async aac(sound) { aacAsked.push(sound); return opts.aac; },
     };
@@ -51,6 +51,20 @@ describe('pickExportFormat', () => {
         const baselineOnly = browser({ video: (c) => c === 'avc1.42e028' || c.startsWith('vp'), aac: true });
         expect(await pickExportFormat(HD, STEREO, bitrateFor, baselineOnly)).toEqual({ kind: 'mp4', video: 'avc1.42e028' });
         expect(baselineOnly.asked.map((c) => c.codec)).toEqual([...AVC_CODECS]);
+    });
+
+    it('Safari: Constrained Baseline is the only H.264 asked for, as its encoder stalls in High and Main', async () => {
+        const b = browser({ video: everything, aac: true, webkit: true });
+        expect(await pickExportFormat(HD, STEREO, bitrateFor, b)).toEqual({ kind: 'mp4', video: 'avc1.42e028' });
+        expect(b.asked.map((c) => c.codec)).toEqual(['avc1.42e028']);
+        expect([...WEBKIT_AVC_CODECS]).toEqual(['avc1.42e028']);
+        // Without Baseline, WebKit gets a WebM: High and Main are never tried there.
+        const noBaseline = browser({ video: (c) => c !== 'avc1.42e028', aac: true, webkit: true });
+        expect(await pickExportFormat(HD, STEREO, bitrateFor, noBaseline)).toEqual({ kind: 'webm', video: 'vp09.00.10.08' });
+        expect(noBaseline.asked.map((c) => c.codec)).toEqual(['avc1.42e028', 'vp09.00.10.08']);
+        // A silent video in Safari: Baseline too.
+        expect(await pickExportFormat(HD, null, bitrateFor, browser({ video: everything, aac: false, webkit: true })))
+            .toEqual({ kind: 'mp4', video: 'avc1.42e028' });
     });
 
     it('no H.264 at all: a WebM even with AAC, VP9 first, then VP8', async () => {

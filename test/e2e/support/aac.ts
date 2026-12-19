@@ -11,6 +11,19 @@
 // doesn't declare. The app must find that and keep it out of the sound: the MP4's
 // edit list skips it. Its frames are real AAC, so Chromium decodes the file as a
 // player would.
+//
+// Asked to behave as WebKit's encoder, it also gets wrong what WebKit gets wrong:
+//   - Each frame is stamped with the start of the AudioData during which it was
+//     finished, not with its own time. WebKit's encoder did this on CI (19 December
+//     2026): of 367 frames, 1 carried the start of the frame of silence, 234 the
+//     start of the first 240000-sample block and 132 the start of the second, as a
+//     frame finishes once the sound reaches two frames past its start, less the
+//     encoder's delay.
+//   - The first 1024 samples it is given come out as silence (WebKit bug 328491).
+//   - It describes its frames with the contents of an 'esds' box (WebKit bug
+//     302253), not the AudioSpecificConfig.
+// The page says it is WebKit, so the app gives it a frame of silence first, as it
+// gives WebKit's (src/runtime/aac.ts).
 
 import { spawnSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
@@ -54,13 +67,26 @@ export function encodeAac(pcm: Buffer, sampleRate: number, channels: number, bit
     return { frames, config };
 }
 
+/** Which browser's encoder the stand-in behaves as: one that stamps each frame with its own time, or WebKit's. */
+export type StandInLike = 'chrome' | 'webkit';
+
 /**
  * The stand-in, as the page runs it before the app loads. Plain JavaScript in a string, not a function: the test
  * runner's compiler rewrites a class's fields into helpers that the page doesn't have.
  */
-const STAND_IN = `(() => {
+const standIn = (like: StandInLike) => `(() => {
+    const LIKE = ${JSON.stringify(like)};
+    const PRIMING = ${AAC_PRIMING};
     const Native = globalThis.AudioEncoder;
     if (!Native) return;
+    if (LIKE === 'webkit') Object.defineProperty(Navigator.prototype, 'vendor', { get: () => 'Apple Computer, Inc.', configurable: true });
+    // An ES descriptor (ISO/IEC 14496-1, 7.2.6.5) holding the AudioSpecificConfig, as WebKit describes its AAC.
+    const esDescriptor = (asc) => {
+        const info = [0x05, asc.length, ...asc];
+        const config = [0x04, 13 + info.length, 0x40, 0x15, 0, 0, 0, 0, 0x01, 0xf4, 0, 0, 0x01, 0xf4, 0, ...info];
+        const body = [0, 1, 0, ...config, 0x06, 0x01, 0x02];
+        return Uint8Array.from([0x03, body.length, ...body]);
+    };
     const isAac = (config) => !!config && config.codec === 'mp4a.40.2';
     const toBase64 = (bytes) => {
         let s = '';
@@ -77,6 +103,7 @@ const STAND_IN = `(() => {
             this._config = null;
             this._state = 'unconfigured';
             this._held = [];     // the sound given since the last flush: one array per channel per AudioData
+            this._blocks = [];   // where each AudioData ends in that sound, and its timestamp
             this._length = 0;
             this._start = null;
         }
@@ -97,6 +124,7 @@ const STAND_IN = `(() => {
             if (this._native) { this._native.encode(data); return; }
             if (this._state !== 'configured') throw new DOMException('the stand-in AAC encoder is not configured', 'InvalidStateError');
             if (this._start === null) this._start = data.timestamp;
+            this._blocks.push({ end: this._length + data.numberOfFrames, timestamp: data.timestamp });
             const planes = [];
             for (let c = 0; c < data.numberOfChannels; c++) {
                 const plane = new Float32Array(data.numberOfFrames);
@@ -117,17 +145,26 @@ const STAND_IN = `(() => {
                     for (let c = 0; c < channels; c++) pcm[at * channels + c] = planes[c][i];
                 }
             }
+            if (LIKE === 'webkit') pcm.fill(0, 0, Math.min(pcm.length, 1024 * channels));
             const start = this._start === null ? 0 : this._start;
+            const blocks = this._blocks;
             this._held = [];
+            this._blocks = [];
             this._length = 0;
             this._start = null;
             const encoded = await globalThis.__seesongEncodeAac(toBase64(new Uint8Array(pcm.buffer)), sampleRate, channels, bitrate || 128000);
-            const description = fromBase64(encoded.config);
+            const config = fromBase64(encoded.config);
+            const description = LIKE === 'webkit' ? Uint8Array.from([0, 0, 0, 0, ...esDescriptor(config)]) : config;
             const frameUs = (1024 / sampleRate) * 1e6;
-            encoded.frames.forEach((frame, i) => {
+            const stampOf = (i) => {
                 // Timed as if the first frame were the first sound given: the priming goes undeclared.
+                if (LIKE !== 'webkit') return Math.round(start + i * frameUs);
+                const finished = (i + 2) * 1024 - PRIMING;
+                return (blocks.find((b) => b.end >= finished) ?? blocks[blocks.length - 1]).timestamp;
+            };
+            encoded.frames.forEach((frame, i) => {
                 const chunk = new EncodedAudioChunk({
-                    type: 'key', timestamp: Math.round(start + i * frameUs), duration: Math.round(frameUs), data: fromBase64(frame),
+                    type: 'key', timestamp: stampOf(i), duration: Math.round(frameUs), data: fromBase64(frame),
                 });
                 this._init.output(chunk, i === 0
                     ? { decoderConfig: { codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, description } }
@@ -138,6 +175,7 @@ const STAND_IN = `(() => {
         reset() {
             if (this._native) { this._native.reset(); return; }
             this._held = [];
+            this._blocks = [];
             this._length = 0;
             this._start = null;
             this._state = 'unconfigured';
@@ -157,16 +195,17 @@ const STAND_IN = `(() => {
 })();`;
 
 /**
- * Put the stand-in in the page, before the app loads. It counts the streams it encodes, so a test can say that the
- * app's sound went through it (mediabunny encodes one of its own first, to find the priming).
+ * Put the stand-in in the page, before the app loads, behaving as Chrome's encoder or as WebKit's. It counts the
+ * streams it encodes, so a test can say that the app's sound went through it (the app encodes a click of its own
+ * first, to find where the sound starts: src/runtime/aac.ts).
  */
-export async function installAacStandIn(page: Page): Promise<{ streams: () => number }> {
+export async function installAacStandIn(page: Page, opts: { like?: StandInLike } = {}): Promise<{ streams: () => number }> {
     let streams = 0;
     await page.exposeFunction('__seesongEncodeAac', (pcm: string, sampleRate: number, channels: number, bitrate: number) => {
         streams++;
         const { frames, config } = encodeAac(Buffer.from(pcm, 'base64'), sampleRate, channels, bitrate);
         return { frames: frames.map((f) => f.toString('base64')), config: config.toString('base64') };
     });
-    await page.addInitScript(STAND_IN);
+    await page.addInitScript(standIn(opts.like ?? 'chrome'));
     return { streams: () => streams };
 }

@@ -92,8 +92,9 @@ export async function exportOutcome(
 
 /**
  * The file a frame-by-frame export should be, asked of this browser's own encoders rather than of the app: an MP4
- * where it encodes H.264 at the size and, for a video with sound, AAC too (as the app asks, at the test environment's
- * 44.1 kHz, in stereo, at 128 kbit/s); a WebM otherwise (src/render.ts, pickExportFormat).
+ * where it encodes H.264 at the size (WebKit is asked for Constrained Baseline alone, as the app asks it) and, for a
+ * video with sound, AAC too (as the app asks, at the test environment's 44.1 kHz, in stereo, at 128 kbit/s); a WebM
+ * otherwise (src/render.ts, pickExportFormat).
  */
 export async function expectedKind(page: Page, opts: { sound: boolean; height?: 720 | 1080 }): Promise<VideoKind> {
     const height = opts.height ?? 720;
@@ -103,7 +104,9 @@ export async function expectedKind(page: Page, opts: { sound: boolean; height?: 
         };
         if (typeof VideoEncoder === 'undefined') return 'webm' as const;
         let h264 = false;
-        for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
+        // WebKit's navigator.vendor is Apple's, wherever it runs; Chromium's is Google's and Firefox's is empty.
+        const webkit = /apple/i.test(navigator.vendor);
+        for (const codec of webkit ? ['avc1.42e028'] : ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
             h264 ||= await yes(() => VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 2_500_000, framerate: 30 }));
         }
         if (!h264) return 'webm' as const;
@@ -186,6 +189,15 @@ export interface VideoAnalysis {
 
 /** Lags tried when placing an export's audio against its source: ±200 ms. */
 const MAX_LAG_MS = 200;
+/**
+ * A frame-by-frame export's audio against its source file, by the correlation of their 1 ms loudness. Measured on
+ * every Full and Backing track of the reference projects, in Chromium: a lag of +1 ms, a correlation of 0.88–0.90
+ * there, and at most 0.63 at any lag 2 ms or more away. The limits leave room for other builds of the codecs, and are
+ * far inside one frame (33 ms).
+ */
+export const SOURCE_LAG_MAX = 0.005;
+export const SOURCE_MIN_CORR = 0.8;
+export const SOURCE_MIN_CLEARNESS = 0.15;
 
 const DECODER_CODECS: Record<string, string> = { V_VP9: 'vp09.00.10.08', V_VP8: 'vp8' };
 

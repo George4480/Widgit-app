@@ -30,7 +30,12 @@
 // most players take, PowerPoint and iPads among them; a WebM (VP9 or VP8 pictures,
 // Opus sound) is what this path made before, and still makes where the browser
 // cannot encode H.264, or a video with sound where it cannot encode AAC.
-// pickExportFormat decides, by asking the browser's encoders.
+// pickExportFormat decides, by asking the browser's encoders. The MP4's sound is
+// placed packet by packet in the order the encoder made it, not by the times the
+// encoder stamps on it, which one browser gets wrong (src/runtime/aac.ts).
+
+import { AAC_CODEC, AAC_FRAME, AacCancelled, aacLcConfig, aacPacketTime, measureLead, webCodecsAac, type AacEncoded } from './runtime/aac';
+import { isWebKit } from './runtime/browser';
 
 export interface FastRenderSize { w: number; h: number }
 
@@ -103,6 +108,11 @@ export function savedVideoNote(kinds: readonly VideoFileKind[]): string {
  */
 export const AVC_CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] as const;
 /**
+ * H.264 for an MP4 made in WebKit: Constrained Baseline alone. Safari's encoder stalls in the High and Main profiles
+ * once a few frames wait for it, and says nothing (src/runtime/browser.ts): the export would never end.
+ */
+export const WEBKIT_AVC_CODECS = ['avc1.42e028'] as const;
+/**
  * VP9 first for a WebM: markedly better compression for symbols over flat backgrounds, which is most of what these
  * videos are.
  */
@@ -116,11 +126,13 @@ export interface EncoderProbe {
     video(config: VideoEncoderConfig): Promise<boolean>;
     /** Whether AAC sound of this shape encodes. */
     aac(sound: SoundShape): Promise<boolean>;
+    /** Whether the browser is WebKit, whose H.264 encoder is asked for Constrained Baseline alone (WEBKIT_AVC_CODECS). */
+    webkit?: boolean;
 }
 
 /**
- * The browser's own encoders. AAC is asked of mediabunny, which makes the MP4's sound: it asks the browser's
- * AudioEncoder, and would count an AAC encoder registered with it too.
+ * The browser's own encoders. AAC counts only where its lead can be measured (aacLead): where the browser encodes
+ * AAC of this shape, decodes it again, and the click it was given comes out where an encoder's priming can put it.
  */
 export const browserProbe: EncoderProbe = {
     async video(config) {
@@ -131,14 +143,39 @@ export const browserProbe: EncoderProbe = {
         }
     },
     async aac(sound) {
-        try {
-            const { canEncodeAudio } = await import('mediabunny');
-            return await canEncodeAudio('aac', { numberOfChannels: sound.channels, sampleRate: sound.sampleRate, bitrate: SOUND_BITRATE });
-        } catch {
-            return false;
-        }
+        return (await aacLead(sound)) !== null;
     },
+    webkit: isWebKit(),
 };
+
+/** Each sound shape's AAC lead, measured once a page: the encoder does not change while the page is open. */
+const aacLeads = new Map<string, Promise<number | null>>();
+
+/**
+ * How many samples into what this browser's AAC encoder makes the sound it was given starts (src/runtime/aac.ts), for
+ * sound of this shape; null where the browser cannot make AAC whose sound can be placed: then the video is a WebM.
+ */
+export function aacLead(sound: SoundShape): Promise<number | null> {
+    const key = `${sound.sampleRate}/${sound.channels}`;
+    let lead = aacLeads.get(key);
+    if (!lead) {
+        lead = (async () => {
+            if (typeof AudioEncoder === 'undefined' || typeof AudioDecoder === 'undefined') return null;
+            try {
+                const asked = { codec: AAC_CODEC, sampleRate: sound.sampleRate, numberOfChannels: sound.channels, bitrate: SOUND_BITRATE };
+                if (!(await AudioEncoder.isConfigSupported(asked)).supported) return null;
+                const measured = await measureLead(webCodecsAac, sound.sampleRate, sound.channels, SOUND_BITRATE);
+                if (measured === null) console.warn('[render] this browser\'s AAC could not be placed: its MP4s would have no sound in time; making WebM');
+                return measured;
+            } catch (e) {
+                console.warn('[render] this browser\'s AAC encoder failed its check; making WebM:', e);
+                return null;
+            }
+        })();
+        aacLeads.set(key, lead);
+    }
+    return lead;
+}
 
 /**
  * The file a fast render makes at this size: an MP4 where the browser encodes H.264 at this size and, for a video
@@ -152,7 +189,7 @@ export async function pickExportFormat(
     const encodes = (codec: string, kind: VideoFileKind) =>
         probe.video({ codec, width: size.w, height: size.h, bitrate: bitrateFor(kind), framerate: 30 });
     if (!sound || await probe.aac(sound)) {
-        for (const codec of AVC_CODECS) if (await encodes(codec, 'mp4')) return { kind: 'mp4', video: codec };
+        for (const codec of probe.webkit ? WEBKIT_AVC_CODECS : AVC_CODECS) if (await encodes(codec, 'mp4')) return { kind: 'mp4', video: codec };
     }
     for (const codec of WEBM_CODECS) if (await encodes(codec, 'webm')) return { kind: 'webm', video: codec };
     return null;
@@ -257,16 +294,16 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
         BufferTarget,
         EncodedVideoPacketSource,
         EncodedAudioPacketSource,
-        AudioBufferSource,
         EncodedPacket,
     } = await import('mediabunny');
 
     // The track, padded or cut to the video's length. OfflineAudioContext renders far quicker than real time, so this is cheap.
     const track = audioBuffer ? await fitTrack(audioBuffer, durationSec) : null;
-    // A WebM's Opus sound is encoded here, before the pictures, as it always was. An MP4's AAC sound is encoded by
-    // mediabunny once the pictures are done: it finds and takes off the silence an AAC encoder puts first, which
-    // differs from browser to browser and which no browser reports, so the sound starts with the first picture.
+    // The sound is encoded here, before the pictures: a WebM's Opus as it always was, an MP4's AAC the same way. The
+    // AAC packets are placed by their order, less the encoder's lead (src/runtime/aac.ts), measured when the file was
+    // chosen, so the sound starts with the first picture.
     const opus = track && !mp4 ? await encodeOpus(track, signal) : null;
+    const aac = track && mp4 ? await encodeAac(track, signal) : null;
 
     const target = new BufferTarget();
     const output = new Output({
@@ -279,7 +316,7 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
     output.addVideoTrack(videoSource, { frameRate: fps });
     const opusSource = opus ? new EncodedAudioPacketSource('opus') : null;
     if (opusSource) output.addAudioTrack(opusSource);
-    const aacSource = track && mp4 ? new AudioBufferSource({ codec: 'aac', bitrate: SOUND_BITRATE }) : null;
+    const aacSource = aac ? new EncodedAudioPacketSource('aac') : null;
     if (aacSource) output.addAudioTrack(aacSource);
     await output.start();
 
@@ -350,10 +387,18 @@ export async function renderFast(opts: FastRenderOptions): Promise<Blob> {
                 await opusSource.add(new EncodedPacket(c.data, c.type, tsSec, durSec), c.meta);
             }
         }
-        if (track && aacSource) {
-            if (signal.aborted) throw new FastRenderCancelled();
-            await aacSource.add(track);
-            aacSource.close();
+        if (aac && aacSource) {
+            // Packet k starts k × 1024 samples into what the encoder made, less its lead: the first packets start
+            // before 0, and the MP4's edit list skips them. The description is the one asked for (aacLcConfig).
+            const { sampleRate, channels, lead } = aac;
+            const description = aacLcConfig(sampleRate, channels);
+            for (let k = 0; k < aac.packets.length; k++) {
+                if (signal.aborted) throw new FastRenderCancelled();
+                await aacSource.add(
+                    new EncodedPacket(aac.packets[k].data, 'key', aacPacketTime(k, lead, sampleRate), AAC_FRAME / sampleRate),
+                    k === 0 ? { decoderConfig: { codec: AAC_CODEC, sampleRate, numberOfChannels: channels, description } } : undefined,
+                );
+            }
         }
         await output.finalize();
     } catch (e) {
@@ -382,6 +427,24 @@ async function fitTrack(buffer: AudioBuffer, durationSec: number): Promise<Audio
     src.connect(offline.destination);
     src.start(0);
     return offline.startRendering();
+}
+
+/**
+ * AAC-encode the fitted track with the browser's encoder, its packets kept in order. With them, what places them: the
+ * encoder's lead for sound of this shape, measured when the file was chosen (aacLead), and the sound's shape.
+ */
+async function encodeAac(track: AudioBuffer, signal: AbortSignal): Promise<AacEncoded & { lead: number; sampleRate: number; channels: number }> {
+    const { sampleRate, channels } = soundShape(track);
+    const lead = await aacLead({ sampleRate, channels });
+    if (lead === null) throw new Error('This browser\'s AAC sound cannot be placed in the video.');
+    const planes: Float32Array[] = [];
+    for (let c = 0; c < channels; c++) planes.push(track.getChannelData(c));
+    try {
+        return { ...(await webCodecsAac.encode(planes, sampleRate, SOUND_BITRATE, signal)), lead, sampleRate, channels };
+    } catch (e) {
+        if (e instanceof AacCancelled || signal.aborted) throw new FastRenderCancelled();
+        throw e;
+    }
 }
 
 /**
