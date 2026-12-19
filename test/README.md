@@ -153,7 +153,7 @@ browser.
 | C05 | Define view: select, move, resize, marquee, delete, match colour, clear page, zoom, pan, change page, add tile, custom picture, keep picture shape | `characterisation/c05-define.spec.ts`, `project-ids.spec.ts` |
 | C06 | Order view: add, repeats, insert, auto order, reset, reordering the strip, the finish confirmation | `characterisation/c06-order.spec.ts` |
 | C07 | Round loop marking in the Order, Sync and Result views | `characterisation/c07-round-marks.spec.ts` |
-| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing | `characterisation/c08-sync.spec.ts` |
+| C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
 | C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |

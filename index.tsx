@@ -6050,7 +6050,12 @@ function beginRecording() {
 
     dom.sync.audio.currentTime = 0;
     dom.sync.audio.playbackRate = syncPlaybackRate;
-    dom.sync.audio.play();
+    // play() reports a failure by rejecting. The song being paused before it starts (a tap taken at once, or leaving
+    // the view) is not one, as in playPreview; anything else is left to surface as before.
+    dom.sync.audio.play().catch((err: unknown) => {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        throw err;
+    });
 
     // Reset timings to 0 (will be overwritten).
     appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });

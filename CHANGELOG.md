@@ -71,6 +71,19 @@ Tests:
   gives, where the click comes out and when that can't be trusted, and a song placed by order against block stamps.
 - **CI:** the Chromium shards install FFmpeg for the stand-in encoder.
 
+## Unreleased — A recording's song paused before it starts playing is no longer an error
+
+**Found by CI on the MP4 change.** Starting a recording plays the song from the top. If the song was paused before it
+had started (a tap taken straight away, or the view left at once), the browser rejected that play, and the app left
+the rejection unhandled: an uncaught `AbortError` in the page. Nothing on screen changed, but a page error fails any
+browser test, and KD42's test of a recording left for another view met it on CI. Here, under load, that test failed 2
+of 40 runs with the same error. The recording now takes that rejection as the pause it is, as the Result preview's
+Play already did (KD37); any other failure to play is reported as before.
+
+Tests: `characterisation/c08-sync.spec.ts` (new: Record pressed and the song paused in one task, so the pause always
+comes first; it failed 5 of 5 runs before the fix, with CI's error, and passes since; the recording runs on and takes
+its taps). KD42's test passed 40 of 40 runs under the same load.
+
 ## Unreleased — Editing keeps what was recorded: every Sync and Result edit can be undone, and no key or press wipes the timings by mistake (B3, first part)
 
 **Slice B3, first part: "recorded timings survive editing".** Fixes KD10, KD15, KD16, KD18 to KD22, KD39, KD41, KD42 and
