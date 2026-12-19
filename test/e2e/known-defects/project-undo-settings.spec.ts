@@ -16,7 +16,8 @@ import { segButton, toResult } from '../characterisation/c10-11-helpers';
 import {
     clickTile, deleteButton, dragCanvas, gradedBoard, startBoard, startKaraoke, tileCentre,
 } from '../characterisation/upload-define-helpers';
-import { appReloaded, openSaved, redoButton, saveButton, undoButton } from '../characterisation/c12-16-helpers';
+import { appReloaded, openSaved, redoButton, saveButton, savedText, undoButton } from '../characterisation/c12-16-helpers';
+import { loadAndWait, loadedMessage, settle } from '../migration/helpers';
 
 const SONG30 = 'audio/song30-full-44k.wav';
 
@@ -301,14 +302,11 @@ async function afterUndos(page: Page, undos: number): Promise<{ starts: number[]
     return out;
 }
 
-// KD72, found reviewing B3's first part (#92): a run of nudges takes its undo step once the nudges pause for 0.4 s. An edit
-// made before then went into the same step, so one Undo took back the edit and the nudges with it.
-test.fail('an edit made within 0.4 s of a nudge is an undo step of its own: one Undo takes back the edit, not the nudges', {
-    tag: ['@known-defect', '@KD72', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'saveHistoryState (index.tsx) clears the timer a run of nudges is waiting on and saves the project once, so the nudges and the next edit are one undo step.',
-    },
+// KD72, found reviewing B3's first part (#92) and fixed (pending release): a run of nudges takes its undo step once the
+// nudges pause for 0.4 s, and an edit made before then went into the same step, so one Undo took back the edit and the
+// nudges with it. The nudges' step is now kept before any other edit takes one.
+test('an edit made within 0.4 s of a nudge is an undo step of its own: one Undo takes back the edit, not the nudges', {
+    tag: ['@KD72', '@C13'],
 }, async ({ page }) => {
     await timedProject(page);
     expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
@@ -326,14 +324,11 @@ test.fail('an edit made within 0.4 s of a nudge is an undo step of its own: one 
     ]);
 });
 
-// KD72: the step was taken when the pause came, from the project as it was then, so an edit under way at that moment
-// went into the nudges' step half done: here a direction being typed, whose first letter came within the 0.4 s.
-test.fail('an edit under way when the nudges pause stays out of their undo step', {
-    tag: ['@known-defect', '@KD72', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'saveHistoryStateSoon (index.tsx) saves the project when its 0.4 s timer fires, not as the last nudge left it, so a direction typed meanwhile is taken in half typed.',
-    },
+// KD72, fixed (pending release): the step was taken when the pause came, from the project as it was then, so an edit
+// under way at that moment went into the nudges' step half done: here a direction being typed, whose first letter came
+// within the 0.4 s. The step is now the project as the last nudge left it.
+test('an edit under way when the nudges pause stays out of their undo step', {
+    tag: ['@KD72', '@C13'],
 }, async ({ page }) => {
     await timedProject(page);
     expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
@@ -357,13 +352,10 @@ test.fail('an edit under way when the nudges pause stays out of their undo step'
     ]);
 });
 
-// KD72: nudges to two tiles, one run straight after the other, were one undo step.
-test.fail('nudges to another tile, made within 0.4 s, are an undo step of their own', {
-    tag: ['@known-defect', '@KD72', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'saveHistoryStateSoon (index.tsx) restarts one timer for every nudge, whichever tile it moves, so two tiles\' runs of nudges are one undo step.',
-    },
+// KD72, fixed (pending release): nudges to two tiles, one run straight after the other, were one undo step. A nudge to
+// another tile now keeps the step of the run before it.
+test('nudges to another tile, made within 0.4 s, are an undo step of their own', {
+    tag: ['@KD72', '@C13'],
 }, async ({ page }) => {
     await timedProject(page);
     expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
@@ -378,14 +370,47 @@ test.fail('nudges to another tile, made within 0.4 s, are an undo step of their 
     ]);
 });
 
-// KD73, found reviewing B3's first part (#92): Undo and Redo put back the timing correction, but the Result view's slider
-// and its number went on showing the value they had, so the preview and the slider disagreed.
-test.fail('Undo and Redo move the timing correction slider and its number with the correction they put back', {
-    tag: ['@known-defect', '@KD73', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'applyHistorySnapshotNow (index.tsx) puts back interaction.latencyOffset but not #latency-slider or #latency-val; opening a project sets both.',
-    },
+// With KD72's fix a nudge's step is kept before any later step, so opening another project must drop it instead: kept,
+// it would be the first step of the opened project's history, and Undo would bring back the project before.
+test('a project opened while a nudge waits for its undo step starts a history of its own', {
+    tag: ['@KD72', '@C13'],
+}, async ({ page }) => {
+    await timedProject(page);
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
+    // The nudge's step waits for a pause of 0.4 s. The test holds that wait, so the project opens while it runs, however
+    // long opening takes here. A timer the page never made has the id 0, so clearing it clears nothing else.
+    const waiting = await page.evaluate(() => {
+        const w = window as any;
+        const real = window.setTimeout;
+        w.__heldWaits = [];
+        w.setTimeout = (fn: () => void, ms?: number, ...rest: unknown[]) => (ms === 400 ? (w.__heldWaits.push(fn), 0) : real(fn, ms, ...rest));
+        try {
+            (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        } finally {
+            w.setTimeout = real;
+        }
+        return w.__heldWaits.length;
+    });
+    expect(waiting, 'the nudge waits for its step').toBe(1);
+    const micro = savedText('micro');
+    expect(await loadAndWait(page, micro, { name: 'micro.json' })).toEqual([loadedMessage(JSON.parse(micro).songTitle)]);
+    await settle(page);
+    const history = async () => ({
+        steps: (await undoInfo(page)).depth,
+        newest: (await page.evaluate(() => (window as any).__seesongTest.undo.top()))?.songTitle,
+    });
+    const opened = await history();
+    // The held wait ends, as it would have; the step it was for went with the project before.
+    await page.evaluate(() => { for (const fn of (window as any).__heldWaits) fn(); });
+    expect({ opened, later: await history() }).toEqual({ opened: { steps: 1, newest: 'Micro' }, later: { steps: 1, newest: 'Micro' } });
+    await expect(undoButton(page)).toBeDisabled();
+});
+
+// KD73, found reviewing B3's first part (#92) and fixed (pending release): Undo and Redo put back the timing correction,
+// but the Result view's slider and its number went on showing the value they had, so the preview and the slider
+// disagreed. Undo and Redo now set both, as opening a project does.
+test('Undo and Redo move the timing correction slider and its number with the correction they put back', {
+    tag: ['@KD73', '@C13'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);

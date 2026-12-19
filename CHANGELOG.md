@@ -4,6 +4,27 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A run of nudges is an undo step of its own, and Undo moves the timing correction slider
+
+**Found reviewing B3's first part (#92).** Fixes KD72 and KD73.
+- **A run of nudges holds only the nudges (KD72).** A run of nudges to a tile (arrow keys or the nudge buttons, each
+  less than 0.4 s after the last) is one undo step, taken once the nudges pause. Until then, an edit made before the
+  pause (a loop mark, say, with [ pressed straight after the arrow keys) went into the nudges' step, so one Undo took
+  back both. The step was the project as it was when the pause came, so a direction being typed at that moment went
+  into it half typed. And nudges to a second tile, straight after the first, joined the first tile's step. Now the
+  step is the project as the last nudge left it, and it is kept as soon as another edit takes a step, another tile is
+  nudged, or Undo or Redo is pressed, so each of those comes after it as a step of its own. As before, opening a
+  project or starting a new one drops a step still waiting, so the project before never becomes a step of the new
+  one's history.
+- **Undo and Redo move the timing correction slider and its number (KD73).** They put back the correction (the Result
+  view's Global Timing Correction) but left the slider and its number as they were, so the slider showed one
+  correction and the preview used another. They now set both, as opening a project does.
+
+Tests: the expected-fail tests for KD72 (three) and KD73 are normal tests now, in
+`known-defects/project-undo-settings.spec.ts`. New there: a project opened while a nudge's step is still waiting
+starts a history of its own. The test holds the app's 0.4 s wait, so the project opens inside it however long opening
+takes.
+
 ## Unreleased — Videos save as MP4 wherever the browser can make one, and a note says which format was saved
 
 **For playback outside See Song.** The videos were all WebM, which many players outside a browser don't open.
