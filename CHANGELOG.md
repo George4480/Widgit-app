@@ -17,7 +17,8 @@ unchanged; Release 0's regression suite checks that.
   before.
 
 Tests: `characterisation/c08-sync.spec.ts` expects the two labels and the pictures' names, an empty line where it
-expected "INTRO (Wait...)" (three places), and the cue in the same place before and after the first tap.
+expected "INTRO (Wait...)" (three places) and over the timeline when Sync opens again on a timed song, and the cue in
+the same place before and after the first tap.
 
 ## Unreleased — A canon's marks stay on their tiles through every edit, and a mark whose tile goes is cleared and said (KD71, KD74)
 

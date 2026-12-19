@@ -220,6 +220,8 @@ test.describe('@C08 Sync: fine-tuning', () => {
         const info = page.locator('#tl-selected-info');
         const direction = page.locator('#input-sync-direction');
         await expect(page.locator('#sync-fine-tuning')).toBeVisible();
+        // The line over the timeline says nothing, as before a recording (it said "INTRO (Wait...)").
+        await expect(page.locator('#sync-progress-text')).toBeEmpty();
         await expect(info).toHaveText('Select a Tile');
         for (const id of NUDGES) await expect(page.locator(id)).toBeDisabled();
         await expect(page.locator('#sync-symbol-properties')).toBeHidden();
