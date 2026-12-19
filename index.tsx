@@ -10030,6 +10030,24 @@ function underAppBar(): number {
     return Math.max(8, Math.round((bar?.bottom ?? 0) + 8));
 }
 
+/** The notes that stop nothing, from the top down: what a save did, then the board work with its Cancel. */
+const NOTES_UNDER_BAR = ['save-note', 'board-progress'];
+
+/**
+ * Put the notes that are up one under the other, the first just under the app bar, so none covers another. Called
+ * whenever one shows or goes: a save note that came up while the board note was up used to go on top of it and hide
+ * its Cancel (KD87), and one that goes lets the notes under it move up.
+ */
+function stackNotes() {
+    let top = underAppBar();
+    for (const id of NOTES_UNDER_BAR) {
+        const note = document.getElementById(id);
+        if (!note || note.hidden) continue;
+        note.style.top = `${top}px`;
+        top = Math.round(note.getBoundingClientRect().bottom + 8);
+    }
+}
+
 /**
  * A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. It says what a
  * saved file holds: a project file's missing board and songs, and a video's format (savedVideoNote, src/render.ts).
@@ -10051,12 +10069,13 @@ function showSaveNote(text: string) {
     ok.type = 'button';
     ok.className = 'button secondary small';
     ok.textContent = 'OK';
-    ok.addEventListener('click', () => { el.hidden = true; });
+    const hide = () => { el.hidden = true; stackNotes(); };
+    ok.addEventListener('click', hide);
     el.append(p, ok);
-    el.style.top = `${underAppBar()}px`;
     el.hidden = false;
+    stackNotes();
     window.clearTimeout(saveNoteTimer);
-    saveNoteTimer = window.setTimeout(() => { el.hidden = true; }, 12_000);
+    saveNoteTimer = window.setTimeout(hide, 12_000);
 }
 
 /** The originals these records name, with their bytes, and the records of any the app does not hold. */
@@ -11002,7 +11021,7 @@ const BOARD_NOTE_DELAY = 300;
 /**
  * The note that follows board work: what it is doing, and a Cancel. Like the save note, it stops nothing: the person
  * can go on working, and the app checks before it swaps the pictures in (restoreBoardPages). It goes under the save
- * note if that is up, so neither hides the other.
+ * note, whichever shows first, so neither hides the other (stackNotes).
  */
 function showBoardNote(text: string, onCancel: () => void) {
     document.getElementById('board-progress')?.remove();
@@ -11026,13 +11045,11 @@ function showBoardNote(text: string, onCancel: () => void) {
         onCancel();
     });
     note.append(words, cancel);
-    const saveNote = document.getElementById('save-note');
-    const below = saveNote && !saveNote.hidden ? Math.round(saveNote.getBoundingClientRect().bottom + 8) : 0;
-    note.style.top = `${Math.max(underAppBar(), below)}px`;
     document.body.appendChild(note);
+    stackNotes();
     return {
         say(next: string) { status.textContent = next; },
-        close() { note.remove(); },
+        close() { note.remove(); stackNotes(); },
     };
 }
 

@@ -241,12 +241,10 @@ test('a project whose song cannot be read shows no waveform, not the last projec
     expect(await waveformPixels(page), 'no waveform drawn: micro\'s song is not this project\'s').toBe(0);
 });
 
-test.fail('a save note shown while the board is being put back leaves the board note and its Cancel in view', {
-    tag: ['@known-defect', '@KD87', '@C12'],
-    annotation: {
-        type: 'known-defect',
-        description: 'A save note that appears while the board note (Putting the pictures back) is up goes on top of it and hides its Cancel. showBoardNote (index.tsx 10949) goes under the save note only if that is up when it appears, and showSaveNote (10008) always goes just under the app bar. Found by the owner\'s code review of #98.',
-    },
+// Fixed (pending release): the notes under the app bar are stacked one under the other whenever one shows or goes, so a
+// save note that comes up while the board is being put back does not cover the board note or its Cancel.
+test('a save note shown while the board is being put back leaves the board note and its Cancel in view', {
+    tag: ['@KD87', '@C12'],
 }, async ({ page }) => {
     // A project file that names its board and songs (format 0.2.1), opened without them.
     await openApp(page);
@@ -274,6 +272,10 @@ test.fail('a save note shown while the board is being put back leaves the board 
     });
     expect(await onTop(board.getByRole('button', { name: 'Cancel' })), 'the board note\'s Cancel is on top').toBe(true);
     expect(await onTop(note.getByRole('button', { name: 'OK' })), 'the save note\'s OK is on top').toBe(true);
+    // The save note's OK takes it away, and the board note moves up into its place.
+    await note.getByRole('button', { name: 'OK' }).click();
+    await expect(note).toBeHidden();
+    await expect.poll(async () => (await board.boundingBox())!.y, 'the board note, moved up').toBe(b.y);
     await board.getByRole('button', { name: 'Cancel' }).click();
     await expect(board).toHaveCount(0);
     await hold.release();
