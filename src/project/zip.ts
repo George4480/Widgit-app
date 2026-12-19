@@ -91,6 +91,15 @@ function nameOf(bytes: Uint8Array): string {
 }
 
 /**
+ * The size in bytes of the ZIP `writeZip` makes of these files, worked out without making it: for each file a local
+ * record and a central one, each with its name, then the file's bytes, and one end record. A name is one byte a
+ * character, as `nameBytes` writes it.
+ */
+export function zipSize(files: readonly ZipInput[]): number {
+    return files.reduce((n, f) => n + LOCAL_SIZE + CENTRAL_SIZE + 2 * f.path.length + f.data.length, END_SIZE);
+}
+
+/**
  * A ZIP of these files, each stored as it is, in path order, with one fixed date. The same files always give the
  * same bytes. Paths must be unique, printable ASCII, and each file under 4 GiB (no ZIP64), as must the whole.
  */
@@ -107,9 +116,7 @@ export function writeZip(files: readonly ZipInput[]): Uint8Array {
     });
     if (items.length > 0xfffe) throw new Error('A ZIP without ZIP64 holds at most 65,534 files.');
 
-    const localTotal = items.reduce((n, it) => n + LOCAL_SIZE + it.name.length + it.data.length, 0);
-    const centralTotal = items.reduce((n, it) => n + CENTRAL_SIZE + it.name.length, 0);
-    const total = localTotal + centralTotal + END_SIZE;
+    const total = zipSize(files);
     if (total > 0xfffffffe) throw new Error('The ZIP would be too large without ZIP64.');
 
     const out = new Uint8Array(total);

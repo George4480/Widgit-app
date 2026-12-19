@@ -118,8 +118,8 @@ function samePackage(a: Buffer, b: Buffer): string[] {
     return out;
 }
 
-/** A size as See Song says it (src/project/package.ts megabytes): in MB, to one decimal place. */
-const mb = (n: number) => `${Math.round((n / 1_048_576) * 10) / 10} MB`;
+/** A size as See Song says it (src/project/package.ts megabytes): in MB to one decimal place, a size rounded up and a limit down. */
+const mb = (n: number, round: 'up' | 'down') => `${(round === 'up' ? Math.ceil : Math.floor)((n * 10) / 1_048_576) / 10} MB`;
 
 /** The colour of a point of the open project's first page, as the page's picture holds it. */
 function pagePixel(page: Page, x: number, y: number): Promise<number[]> {
@@ -312,12 +312,11 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
             .toEqual(['The package videos.zip was not opened. It has no manifest.json, so it is not a See Song package. Nothing in your open project changed.']);
     });
 
-    test.fail('Save all does not write a package too large to open again: it says how large, and offers Save project instead', {
-        tag: ['@known-defect', '@KD84'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Save all writes a package whatever its size, though See Song refuses to open one over 256 MB (docs/project-format.md section 7.6), so a project with long recordings can be saved in a file it cannot open again. writePackage (src/project/package.ts 203) checks none of the package limits, and savePackage (index.tsx 10051) does not ask. The refusal on opening rounds both sizes to whole megabytes, so it can say "It is 1 MB; a package may be at most 1 MB". The test lowers the limit with a test hook (setPackageLimits) rather than write 256 MB. Found by the owner\'s code review of #90.',
-        },
+    // Fixed (pending release): writePackage holds a package to the limits its readers hold it to, and Save all offers
+    // the project on its own instead; both sizes are said to a tenth of a megabyte. The test lowers the limit with a
+    // test hook (setPackageLimits) rather than write 256 MB.
+    test('Save all does not write a package too large to open again: it says how large, and offers Save project instead', {
+        tag: ['@KD84'],
     }, async ({ page }) => {
         await buildProject(page, 'micro');
         const pkg = await saveAll(page);
@@ -331,14 +330,14 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         await page.locator('#btn-global-save-package').click();
         const dialog = page.locator('.warning-modal-overlay:visible');
         await expect(dialog.locator('.warning-modal-title')).toHaveText('Too large to save in one file');
-        await expect(dialog.locator('.warning-modal-body')).toHaveText(`The project with its board and songs would make a file of ${mb(pkg.buffer.length)}, `
-            + `more than the ${mb(limit)} a package may be, so See Song could not open it again. Save the project on its own, and keep its board and songs with it.`);
+        await expect(dialog.locator('.warning-modal-body')).toHaveText(`The project with its board and songs would make a file of ${mb(pkg.buffer.length, 'up')}, `
+            + `more than the ${mb(limit, 'down')} a package may be, so See Song could not open it again. Save the project on its own, and keep its board and songs with it.`);
         const file = await captureDownload(page, () => dialog.getByRole('button', { name: 'Save project only' }).click());
         expect(file.name).toBe(`${fileBase(loadSpec('micro').title)}_project.json`);
         expect(downloaded, 'no package was written').toEqual([file.name]);
         // And the package it wrote before, opened under that limit, is refused with its size as it is.
         expect(await openFile(page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer })).toEqual([
-            `The package ${pkg.name} was not opened. It is ${mb(pkg.buffer.length)}; a package may be at most ${mb(limit)}. Nothing in your open project changed.`,
+            `The package ${pkg.name} was not opened. It is ${mb(pkg.buffer.length, 'up')}; a package may be at most ${mb(limit, 'down')}. Nothing in your open project changed.`,
         ]);
     });
 

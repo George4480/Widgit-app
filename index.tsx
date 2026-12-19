@@ -19,8 +19,8 @@ import {
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
     type ProjectModel, type SourceNames, boardResourceOf,
-    PACKAGE_EXTENSION, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage, type LoadContext, type PackageAsset, type PackageLimits,
-    type PackageRead,
+    PACKAGE_EXTENSION, PACKAGE_LIMITS, PackageTooLarge, fileSizeProblem, readPackage, sniffProjectFile, writePackage, type LoadContext,
+    type PackageAsset, type PackageLimits, type PackageRead,
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
@@ -10073,8 +10073,21 @@ async function savePackage() {
     const project = new TextEncoder().encode(JSON.stringify(serialize(modelOfApp(sources), { date }), null, 2));
     let bytes: Uint8Array;
     try {
-        bytes = await writePackage({ project, assets, extras: appState.origin.extras ?? [] }, { created: date });
+        bytes = await writePackage({ project, assets, extras: appState.origin.extras ?? [] }, { created: date, limits: packageLimits });
     } catch (err) {
+        if (err instanceof PackageTooLarge) {
+            // A package See Song would refuse to open is not written: it says why, and offers the project on its own.
+            showConfirm({
+                title: 'Too large to save in one file',
+                message: `The project with its board and songs ${escapeHtml(err.phrase)}, so See Song could not open it again. `
+                    + 'Save the project on its own, and keep its board and songs with it.',
+                confirmText: 'Save project only',
+                cancelText: 'Cancel',
+                danger: false,
+                onConfirm: () => { void saveProjectJson(); },
+            });
+            return;
+        }
         console.error('Save all failed:', err);
         alert(`The project could not be saved in one file: ${err instanceof Error ? err.message : String(err)}`);
         return;
@@ -10244,8 +10257,9 @@ let packageLimits: Readonly<PackageLimits> = PACKAGE_LIMITS;
 async function openPackageFile(file: File, mine: number) {
     const refuse = (message: string) =>
         alert(`The package ${file.name} was not opened. ${message} Nothing in your open project changed.`);
-    if (file.size > packageLimits.fileBytes) {
-        refuse(`It is ${Math.round(file.size / 1_048_576)} MB; a package may be at most ${Math.round(packageLimits.fileBytes / 1_048_576)} MB.`);
+    const tooLarge = fileSizeProblem(file.size, packageLimits);
+    if (tooLarge !== null) {
+        refuse(tooLarge);
         return;
     }
     const stop = new AbortController();

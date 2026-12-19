@@ -6,10 +6,10 @@ import JSZip from 'jszip';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-    PACKAGE_FORMAT, PACKAGE_LIMITS, readPackage, sniffProjectFile, writePackage,
+    PACKAGE_FORMAT, PACKAGE_LIMITS, PackageTooLarge, fileSizeProblem, readPackage, sniffProjectFile, writePackage,
     type PackageContents, type PackageLimits,
 } from '../../src/project';
-import { crc32, readZip, writeZip, type ZipInput } from '../../src/project/zip';
+import { crc32, readZip, writeZip, zipSize, type ZipInput } from '../../src/project/zip';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -385,6 +385,67 @@ describe('the limits are explicit: at the limit it opens, one byte over it is re
         const pkg = await writePackage({ ...contents(), extras: [{ path, kind: 'teaching', data: bytes('x') }] }, { created: CREATED });
         expect((await readPackage(pkg)).ok).toBe(true);
         expect(await refusal(pkg, { pathBytes: 199 })).toMatchObject({ code: 'package.bad-path', entry: path });
+    });
+});
+
+describe('a package its readers would refuse is not written: it could not be opened again (KD84)', () => {
+    /** What writePackage threw, or what it gave when it threw nothing. */
+    const outcome = (c: PackageContents, limits: Partial<PackageLimits>) => writePackage(c, { created: CREATED, limits }).catch((e: unknown) => e);
+
+    it('the size of a ZIP is known before it is made', () => {
+        const sets: ZipInput[][] = [
+            [],
+            [{ path: 'a', data: new Uint8Array(0) }],
+            [{ path: 'project.json', data: bytes('{"version":"0.2.1"}') }, { path: `assets/${'f'.repeat(64)}`, data: blob(4, 12_345) }, { path: 'manifest.json', data: bytes('{}') }],
+        ];
+        for (const files of sets) expect(zipSize(files)).toBe(writeZip(files).length);
+    });
+
+    it('the file: at the limit it is written; one byte over, PackageTooLarge says how large it would be', async () => {
+        const pkg = await writePackage(contents(), { created: CREATED });
+        expect(await outcome(contents(), { fileBytes: pkg.length })).toEqual(pkg);
+        const err = await outcome(contents(), { fileBytes: pkg.length - 1 });
+        expect(err).toBeInstanceOf(PackageTooLarge);
+        expect(err).toMatchObject({ limit: 'fileBytes', size: pkg.length, most: pkg.length - 1 });
+    });
+
+    it('the number of files, the manifest and a path, each as a reader would refuse it', async () => {
+        const pkg = await writePackage(contents(), { created: CREATED });   // three assets, the project and the manifest
+        expect(await outcome(contents(), { entries: 5 })).toEqual(pkg);
+        expect(await outcome(contents(), { entries: 4 })).toMatchObject({ limit: 'entries', size: 5, most: 4 });
+        const manifest = (await filesOf(pkg)).find((f) => f.path === 'manifest.json')!.data.length;
+        expect(await outcome(contents(), { manifestBytes: manifest })).toEqual(pkg);
+        expect(await outcome(contents(), { manifestBytes: manifest - 1 })).toMatchObject({ limit: 'manifestBytes', size: manifest, most: manifest - 1 });
+        const path = `teaching/${'a'.repeat(95)}/${'b'.repeat(95)}`;   // 200 bytes
+        const extras = [{ path, kind: 'teaching' as const, data: bytes('x') }];
+        expect(await outcome({ ...contents(), extras }, { pathBytes: 200 })).toBeInstanceOf(Uint8Array);
+        await expect(writePackage({ ...contents(), extras }, { created: CREATED, limits: { pathBytes: 199 } }))
+            .rejects.toThrow(`${path} cannot go in a package: its path is longer than 199 bytes.`);
+    });
+
+    it('is refused before any asset is hashed', async () => {
+        // Bytes that do not match their name are found only by hashing them: a package too large is refused first.
+        const c = contents();
+        const wrong = { ...c, assets: [{ ...c.assets[0], data: blob(9, PDF.length) }, ...c.assets.slice(1)] };
+        await expect(writePackage(wrong, { created: CREATED })).rejects.toThrow(/do not match their name/);
+        expect(await outcome(wrong, { fileBytes: 1000 })).toBeInstanceOf(PackageTooLarge);
+    });
+
+    it('sizes are said to a tenth of a megabyte, a size rounded up and a limit down, so one over is never said as no more', async () => {
+        expect(new PackageTooLarge('fileBytes', 1_048_577, 1_048_576).phrase).toBe('would make a file of 1.1 MB, more than the 1 MB a package may be');
+        expect(new PackageTooLarge('fileBytes', 1_048_577, 1_048_576).message)
+            .toBe('The project with its board and songs would make a file of 1.1 MB, more than the 1 MB a package may be, so See Song could not open it again.');
+        expect(new PackageTooLarge('fileBytes', 300 * 1_048_576 + 1, PACKAGE_LIMITS.fileBytes).phrase)
+            .toBe('would make a file of 300.1 MB, more than the 256 MB a package may be');
+        expect(new PackageTooLarge('entries', 4097, 4096).phrase).toBe('would make a package of 4097 files, more than the 4096 a package may hold');
+        expect(new PackageTooLarge('manifestBytes', 1_048_577, 1_048_576).phrase)
+            .toBe('would make a package whose manifest is 1.1 MB, more than the 1 MB a manifest may be');
+        expect(fileSizeProblem(PACKAGE_LIMITS.fileBytes)).toBeNull();
+        expect(fileSizeProblem(PACKAGE_LIMITS.fileBytes + 1)).toBe('It is 256.1 MB; a package may be at most 256 MB.');
+        expect(fileSizeProblem(1_572_864, { fileBytes: 1_100_000 })).toBe('It is 1.5 MB; a package may be at most 1 MB.');
+        // Reading says the same.
+        const pkg = await writePackage(contents(), { created: CREATED });
+        expect((await refusal(pkg, { fileBytes: pkg.length - 1 })).message).toBe(fileSizeProblem(pkg.length, { fileBytes: pkg.length - 1 }));
     });
 });
 
