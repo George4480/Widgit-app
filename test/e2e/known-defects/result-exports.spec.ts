@@ -10,6 +10,7 @@ import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
 import { analyseVideo, exportOutcome, FPS } from '../support/exports';
 import { buildProject } from '../support/project';
+import { armFault, exportFaults, faultsFired, hidePage } from '../support/export-faults';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
     openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
@@ -303,6 +304,103 @@ test('in a browser with no MediaRecorder, a real-time export is made frame by fr
     const again = await exportOutcome(page, '#download-backing', { timeoutSec: 45 });
     expect(again.file?.name, 'the next video').toMatch(/_backing\.webm$/);
     expect((await recordingMark(page)).captures, 'canvas captures made by the next export').toBe(mark.captures);
+});
+
+// ---- Row 11: exports that fail or are interrupted -------------------------
+// Found by trying each fault the plan's criterion B3.5 names on main (support/export-faults.ts): the encoder failing
+// partway, no encoder or recorder taking the video, a song that cannot be decoded, the browser not taking the file, a
+// video that cannot be read back, and the page hidden during a recording. The Full, Backing and stage videos already
+// recovered from each but the last (their messages are B3.5's); the progressive video, which runs outside their
+// wrapper, did not.
+
+/** Whether the export has ended, however it ended: the page holds no export, and its screen is gone. */
+async function exportEnded(page: Page, timeout: number): Promise<void> {
+    await expect.poll(async () => (await hook(page, 'getUi')).exporting, { timeout, message: 'the export has ended' }).toBe(false);
+    await expect(page.locator('#rendering-overlay')).toBeHidden();
+}
+
+test.fail('a video recorded as it plays is not offered when See Song is hidden partway: the page says why', {
+    tag: ['@known-defect', '@KD90', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'A hidden page draws nothing (its animation frames stop), but the recording goes on with the sound, so renderJobRealtime\'s file holds the last picture for as long as the page was hidden, and it is offered with no word: hidden for 2 s, 2.03 s of the video stood still. Found by the B3.5 fault sweep.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    await hook(page, 'forceExportPath', 'realtime');
+    const downloads = collectDownloads(page);
+    await page.locator('#download-full-mix').click();
+    await renderUnderWay(page, 10);
+    await hidePage(page, 2000);
+    await exportEnded(page, 60_000);
+    await page.waitForTimeout(500);
+    expect(downloads.map((d) => d.name), 'no video is offered').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says why').toContainText(/hidden/i);
+});
+
+test.fail('a progressive video whose file the browser does not take closes its screen and says so', {
+    tag: ['@known-defect', '@KD91', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'renderProgressiveVideo hands its file over inside the recorder\'s stop event, and only then closes its screen (index.tsx 9516-9526), so when the handover throws, the error escapes the event and the screen stays up for good: the export never ends, its pictures stay held, and a second export cannot be made. Found by the B3.5 fault sweep.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    const downloads = collectDownloads(page);
+    await armFault(page, 'handover');
+    await page.locator('#btn-export-progressive').click();
+    await expect.poll(() => faultsFired(page), { timeout: 90_000, message: 'the file was handed over' }).toEqual(['handover']);
+    await exportEnded(page, 10_000);
+    expect(downloads, 'no file').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says the file was not saved').toContainText(/not saved/i);
+    expect((await hook(page, 'getTileCache')).exporting, 'the pictures are let go').toEqual([]);
+});
+
+test.fail('a progressive video whose song cannot be read is not made silent: the page says why', {
+    tag: ['@known-defect', '@KD92', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'renderProgressiveVideo catches a song that will not decode with a console warning and goes on without it (index.tsx 9462-9465), so a practice video with no sound is offered with no word. The other exports stop and say so. Found by the B3.5 fault sweep.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    const downloads = collectDownloads(page);
+    await armFault(page, 'decode');
+    await page.locator('#btn-export-progressive').click();
+    await exportEnded(page, 90_000);
+    await page.waitForTimeout(500);
+    expect(await faultsFired(page)).toEqual(['decode']);
+    expect(downloads.map((d) => d.name), 'no silent video').toEqual([]);
+    await expect(page.getByRole('alertdialog'), 'the page says the song could not be read').toContainText(/song/i);
+});
+
+test.fail('a recording that stops partway lets go of its sound once, with no error', {
+    tag: ['@known-defect', '@KD93', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'When a recording fails, the browser fires its error and then stops it (MediaStream Recording, "fatal error"); renderJobRealtime closes its AudioContext on each (cleanup, index.tsx 9067-9070, called at 9087 and 9091), and closing it again throws "InvalidStateError: Cannot close a closed AudioContext." in the page, uncaught. Found by the B3.5 fault sweep.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(exportFaults());
+    await buildProject(page, 'micro');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const downloads = collectDownloads(page);
+    await hook(page, 'forceExportPath', 'realtime');
+    await armFault(page, 'recorder');
+    await page.locator('#download-full-mix').click();
+    await exportEnded(page, 60_000);
+    await page.waitForTimeout(1_000);
+    expect(await faultsFired(page)).toEqual(['recorder']);
+    expect(downloads, 'no file').toEqual([]);
+    expect(errors, 'errors in the page').toEqual([]);
 });
 
 // ---- Row 10: the Result view ---------------------------------------------
