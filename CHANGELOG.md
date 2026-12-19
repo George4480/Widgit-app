@@ -4,6 +4,60 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The code review's findings on #87 to #100 answered: nine defects fixed (KD81 to KD89)
+
+**Where these come from:** the automated code review of #87 to #100 left fifteen findings. Each was checked against
+`main`. Nine held: each was recorded as a known defect with a test that failed for the reason it gives, then fixed in a
+commit of its own. Five had been fixed already, and one did not hold (touch scrolling in a long load report, #100: a
+finger swipe scrolls the report, not the page).
+- **Undo and Redo leave the board pointing at what is there (KD81; review of #88).** After Add tile and Undo, the
+  removed tile stayed selected, so a press on the board failed and a picture chosen for it was lost. After Add page and
+  Undo on a symbol board, the view stayed on the removed page ("Page 2 / 2" with one page), and Redo brought the page
+  back grey. Now the view goes back to a page that is there, and its label says so; a tile stays selected only while it
+  is there, known by its id, so one that Undo moves along stays selected; and a page Redo brings back is white.
+- **No waveform from the last project (KD82; review of #90).** A project whose song could not be read showed the last
+  project's waveform in the Sync view. Without a song, the timeline is now drawn empty.
+- **A made board's marks survive its audio being made again (KD83; review of #87).** A new tempo or sound in Create's
+  Audio panel, or opening a saved board again, cleared the round loop marked on the video. The round loop and the
+  canon's marks now go with their cards. A mark is never moved onto another card: one whose card has gone, or that the
+  board's order puts out of order, is cleared, and the note under the app bar says so (without promising that Undo puts
+  it back: a video made again begins its own history).
+- **Save all does not write a package too large to open again (KD84; review of #90).** A package over See Song's
+  limits (256 MB, 4096 files, a 1 MB manifest) is not written: a dialog says how large it would be, "Too large to save in
+  one file", and offers Save project only. Sizes are said to a tenth of a megabyte, a size rounded up and a limit down,
+  so "It is 1 MB; a package may be at most 1 MB" can no longer be said of a package that is too large.
+- **An SVG board comes back from its package (KD85; review of #90).** Its original was given back labelled as a PNG,
+  which the browser could not draw.
+- **A leader singing on alone is seen singing its ending (KD86; review of #96).** With every following voice's entry
+  cleared, the leader still sings its ending loop (or the unison pass) after its line, but the preview and the video held
+  the last tile. Its own lane is now drawn through the ending. With no ending, the last tile is held after the line, as
+  before. **Unchanged, for the owner to decide:** the leader's ending still does not count towards the video's length,
+  as Release 0 recorded (C11), so a video whose song ends with the line cuts the ending short.
+- **The notes under the app bar stack (KD87; review of #98).** A save note shown while the board note (Putting the
+  pictures back) was up covered it and its Cancel. The save note now goes first and the board note under it, whichever
+  came up first, and the board note moves up when the save note goes.
+- **Music that does not suit its cards is left out, not a failed load (KD88; review of #87).** A board whose file named
+  rhythm cards but held a tune replaced the open project, then said "Failed to parse project file". Its music is now left
+  out and the load report says why, and what can still be done: a rhythm board's audio can be made again from its cards
+  on the Audio panel; a board of held cards (bells, hand signs, stave or pitch cards) cannot, as its notes are known only
+  from the music. This also corrects the report's earlier promise, made for every board, that its audio could be made
+  again.
+- **Checking a package lets the page answer (KD89; review of #90).** Where the browser has no `crypto.subtle` (See Song
+  opened from a file, or over plain HTTP), checking a package ran without a break: its progress was not drawn and its
+  Cancel could not be pressed. The checks now pause after each file and after each mebibyte of a long hash, and Cancel
+  stops them there. **Still in one go:** the ZIP's CRC-32 check before them, about 0.8 s for a 256 MB package.
+
+Tests: the nine became normal tests in `known-defects/project-undo-settings.spec.ts` (KD81, KD82, KD87),
+`known-defects/order-sync-stages.spec.ts` (KD86), `rhythm-make.spec.ts` (KD83, KD88), `pitch-make.spec.ts` (KD88) and
+`package.spec.ts` (KD84, KD85, KD89). New with them: a second KD81 test (after Undo puts a tile back in front of the one
+selected, Delete still takes away the one selected), a second KD87 test (a board note that comes up while the save note
+is showing goes under it), a KD83 test for a canon entry, and KD86's case with no ending. The
+C11 test (`export.spec.ts`, the leader's ending does not count) is unchanged. Unit tests: `project-package.test.ts` (a
+ZIP's size known before it is made, each limit at and one over, refused before any asset is hashed, the sizes' words,
+the pauses and a Cancel within a long hash), `assets.test.ts` (a long plain hash pauses between its pieces),
+`compile-board.test.ts` (marks followed by card, cleared and said), `project-resources.test.ts` (each set's music, and
+what is said without it) and `marks.test.ts` (no Undo promised after a video made again).
+
 ## Unreleased — Opening a project says what came back, what was repaired and what is missing (KD75 to KD80)
 
 **From the owner's review of 18 December:** "Make loading tell you exactly what survived ... Show what was restored,

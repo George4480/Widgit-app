@@ -176,6 +176,10 @@ describe('compileBoard made again: the marks on the video go with their cards (K
         const lost = board([p], { marks: marks({ round: { start: 0, end: 2 }, order: [at(0), at(1), null, at(3), at(4)] }) });
         expect(lost.project.round).toEqual({ start: -1, end: -1 });
         expect(lost.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
+        // A mark on no tile is never put on a card, not even the first one, when that card is not in the video.
+        const first = board([p], { marks: marks({ round: { start: 0, end: 2 }, order: [null, at(1), at(2), at(3), at(4)] }) });
+        expect(first.project.round).toEqual({ start: -1, end: -1 });
+        expect(first.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
     });
 
     it('a canon entry whose card has gone is cleared and said, as an edit clears it', () => {

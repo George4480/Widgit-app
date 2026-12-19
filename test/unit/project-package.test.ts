@@ -401,6 +401,9 @@ describe('the limits are explicit: at the limit it opens, one byte over it is re
         expect((await readPackage(pkg, { limits: { manifestBytes: size } })).ok).toBe(true);
         expect(await refusal(pkg, { manifestBytes: size - 1 })).toMatchObject({ code: 'package.bad-manifest', entry: 'manifest.json' });
         expect(PACKAGE_LIMITS.manifestBytes).toBe(1024 * 1024);
+        // Its size said to a tenth of a megabyte, rounded up, and the limit rounded down (KD84): one over is never said as no more.
+        const big = (await filesOf(pkg)).map((f) => (f.path === 'manifest.json' ? { path: f.path, data: bytes(`{"padding":"${'a'.repeat(1_048_576)}"}`) } : f));
+        expect((await refusal(writeZip(big))).message).toBe('Its manifest is 1.1 MB; it may be at most 1 MB.');
     });
 
     it('a path', async () => {

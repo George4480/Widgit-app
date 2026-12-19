@@ -493,6 +493,29 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
     });
 
+    // Fixed (pending release): the marks on a made board's video go with their cards into the video made again.
+    test('a canon entry marked on the video stays on its card when the Audio panel makes its audio again', {
+        tag: ['@KD83', '@C07'],
+    }, async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await revealSettings(page);
+        await page.locator('#style-canon-enabled').check();
+        // Voice 2 comes in on Shh, the third card.
+        await page.locator('#canon-pick-strip .trigger-tile').nth(2).click();
+        expect((await hook(page, 'getCanon')).entries[0]).toBe(2);
+        // A new tempo times the same four cards again: voice 2 still comes in on Shh, and nothing was cleared.
+        await setAudio(page, { tempo: 120 });
+        const canon = await hook(page, 'getCanon');
+        expect(canon.enabled).toBe(true);
+        expect(canon.entries[0]).toBe(2);
+        // The note under the app bar says nothing (it stays in the page for screen readers, out of sight).
+        await expect(page.locator('#marks-note-text')).toHaveText('');
+        await expect(page.locator('#marks-note')).toHaveClass(/\bvh\b/);
+    });
+
     test('a round loop whose cards are out of order on the board is cleared when the audio is made again, and said', {
         tag: ['@KD83', '@C07'],
     }, async ({ page }) => {

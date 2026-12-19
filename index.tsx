@@ -11780,8 +11780,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         const selected = appState.interaction.selectedIndices;
         selected.clear();
         appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });
-        updatePageLabels();
-        updateToolbarUI();
+        updatePageLabels();   // the toolbar is refreshed with the view, below
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.

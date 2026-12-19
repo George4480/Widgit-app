@@ -241,6 +241,13 @@ test('a project whose song cannot be read shows no waveform, not the last projec
     expect(await waveformPixels(page), 'no waveform drawn: micro\'s song is not this project\'s').toBe(0);
 });
 
+/** Whether a button is the thing a press at its middle reaches: no note lies over it. */
+const onTop = async (button: ReturnType<Page['locator']>): Promise<boolean> => button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+});
+
 // Fixed (pending release): the notes under the app bar are stacked one under the other whenever one shows or goes, so a
 // save note that comes up while the board is being put back does not cover the board note or its Cancel.
 test('a save note shown while the board is being put back leaves the board note and its Cancel in view', {
@@ -265,11 +272,6 @@ test('a save note shown while the board is being put back leaves the board note 
     const [a, b] = [(await board.boundingBox())!, (await note.boundingBox())!];
     const apart = a.y >= b.y + b.height || b.y >= a.y + a.height || a.x >= b.x + b.width || b.x >= a.x + a.width;
     expect(apart, `board note ${JSON.stringify(a)}, save note ${JSON.stringify(b)}`).toBe(true);
-    const onTop = async (button: ReturnType<Page['locator']>) => button.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return !!hit && (hit === el || el.contains(hit));
-    });
     expect(await onTop(board.getByRole('button', { name: 'Cancel' })), 'the board note\'s Cancel is on top').toBe(true);
     expect(await onTop(note.getByRole('button', { name: 'OK' })), 'the save note\'s OK is on top').toBe(true);
     // The save note's OK takes it away, and the board note moves up into its place.
@@ -279,6 +281,40 @@ test('a save note shown while the board is being put back leaves the board note 
     await board.getByRole('button', { name: 'Cancel' }).click();
     await expect(board).toHaveCount(0);
     await hold.release();
+    expect(said).toEqual([]);
+});
+
+// Fixed (pending release): the other way round. A board note that comes up while the save note is showing goes under
+// it, rather than just under the app bar, where it covered the save note and its OK.
+test('a board note shown while a save note is up goes under it, and both its Cancel and the save note\'s OK stay in view', {
+    tag: ['@KD87', '@C12'],
+}, async ({ page }) => {
+    await openApp(page);
+    await loadAndWait(page, fixture021('micro'), { name: 'micro.json' });
+    await settle(page);
+    const said = acceptAllDialogs(page);
+    // The project is saved first: its file does not hold the board or the songs, and a note says so.
+    await captureDownload(page, () => saveButton(page).click());
+    const note = page.locator('#save-note');
+    await expect(note).toContainText('This file holds the project, not its board or songs');
+    const before = (await note.boundingBox())!;
+    // Then the board is offered, and held while it is read, so its note stays up.
+    const hold = await holdFileRead(page, 'a4p-4x4.pdf', 0);
+    expect(await dropFiles(page, '#result-view', [{ path: fixtureFile('boards/a4p-4x4.pdf'), name: 'a4p-4x4.pdf', mimeType: 'application/pdf' }])).toBe(true);
+    await hold.reached();
+    const board = page.locator('#board-progress');
+    await expect(board).toBeVisible({ timeout: 5_000 });
+    // The save note stays where it was, and the board note goes under it.
+    const [a, b] = [(await board.boundingBox())!, (await note.boundingBox())!];
+    expect(b, 'the save note, where it was').toEqual(before);
+    expect(a.y, `board note ${JSON.stringify(a)}, save note ${JSON.stringify(b)}`).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(await onTop(note.getByRole('button', { name: 'OK' })), 'the save note\'s OK is on top').toBe(true);
+    expect(await onTop(board.getByRole('button', { name: 'Cancel' })), 'the board note\'s Cancel is on top').toBe(true);
+    await board.getByRole('button', { name: 'Cancel' }).click();
+    await expect(board).toHaveCount(0);
+    await hold.release();
+    await expect(note, 'the save note is still up, where it was').toBeVisible();
+    expect((await note.boundingBox())!).toEqual(before);
     expect(said).toEqual([]);
 });
 

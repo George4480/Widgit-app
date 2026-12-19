@@ -611,6 +611,11 @@ test('with no voice left to come in, the leader still sings its ending loop, and
     await page.locator('#style-canon-unison').uncheck();
     await segButton(page, 'canonLoopRepeats', 2).click();
     await ending('the ending loop twice', { lead: 18, leader: 26 });
+    // With no ending (the repeats worked out for no other voice, and no unison pass), the line is all the leader sings:
+    // after it, the conveyor holds its last tile, as it always did.
+    await segButton(page, 'canonLoopRepeats', 0).click();
+    expect({ lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) }, 'no ending').toEqual({ lead: 18, leader: 18 });
+    expect((await bandsAt(page, 18.5)).voices, 'no ending: the frame after the line').toEqual([]);
 });
 
 // ---- Row 8: Sync -----------------------------------------------------------
