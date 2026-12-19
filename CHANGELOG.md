@@ -33,7 +33,8 @@ seventh (KD96).
   that stopped making frames, and Cancel did not end the wait, so with the page behind it inert only reloading See
   Song would have got out. Now Cancel ends it at once, while the encoder is measured too, and an encoder that makes
   nothing for ten seconds of a wait is taken to have failed: the video is recorded as it plays instead, as when the
-  encoder fails outright, and nothing is said.
+  encoder fails outright, and nothing is said. Only time See Song is running and not hidden counts towards the ten
+  seconds, so a computer that sleeps, or See Song left behind another tab, does not use them up.
 - **Cancel while the practice videos are packed (KD96).** Pressed while the practice videos were being put into one
   ZIP file, Cancel said "Cancelling…" and the file was offered anyway, with a note that it was saved. Now nothing is
   offered once Cancel is pressed, whether the packing then ends or fails, and nothing is said; the packing runs to its

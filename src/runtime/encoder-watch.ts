@@ -8,11 +8,20 @@
 //
 // The export now waits through a watch. Cancel ends the wait at once. An encoder that makes nothing for
 // ENCODER_STALL_MS of a wait is taken to have failed (EncoderStalled), as one that throws is, so the video is then
-// recorded as it plays instead (index.tsx, renderJob). While See Song is hidden the clock does not run: a hidden page's
-// timers are slowed, and the wait would seem longer than it was.
+// recorded as it plays instead (index.tsx, renderJob).
+//
+// Only time See Song is running and shown counts towards ENCODER_STALL_MS. A hidden page's timers are held back, for a
+// minute at a time in some browsers; a hidden page may be frozen; and a computer may sleep with See Song open. The time
+// between two looks would otherwise count as time the encoder had and made nothing in, and a working encoder would be
+// given up on: the video, and later ones of the session at that size, recorded as it plays instead. While See Song runs
+// the watch looks every few milliseconds, so a gap longer than RESUME_GAP_MS between two looks is time it was not
+// running, and is not counted.
 
 /** How long an encoder may go on making nothing while the export waits on it before it is taken to have stopped. */
 export const ENCODER_STALL_MS = 10_000;
+
+/** A gap between two looks longer than this is time See Song was not running. */
+export const RESUME_GAP_MS = 1_000;
 
 /** The encoder holds the frames given it and has stopped making anything from them. */
 export class EncoderStalled extends Error {
@@ -33,7 +42,7 @@ export interface WatchClock {
     now(): number;
     /** Let other work run for about `ms`. */
     pause(ms: number): Promise<void>;
-    /** Whether the page is hidden: then the stall clock does not run. */
+    /** Whether the page is hidden: time then is not counted. */
     hidden(): boolean;
 }
 
@@ -50,8 +59,10 @@ export function timerClock(hidden: () => boolean): WatchClock {
 }
 
 export class EncoderWatch {
-    /** When the wait under way began, or the encoder last made something, or the page was last seen hidden. */
-    private last: number;
+    /** How long the wait under way has gone with the encoder making nothing, counting only time See Song ran shown. */
+    private waited = 0;
+    /** When the watch last looked, or the wait began, or the encoder last made something. */
+    private looked: number;
 
     /** `cancelled` gives what to throw once `signal` is aborted: each caller ends a cancelled export its own way. */
     constructor(
@@ -60,17 +71,17 @@ export class EncoderWatch {
         private readonly cancelled: () => Error,
         private readonly clock: WatchClock,
     ) {
-        this.last = clock.now();
+        this.looked = clock.now();
     }
 
     /** The encoder made something: a slow encoder still making things is not taken to have stopped. */
     made(): void {
-        this.last = this.clock.now();
+        this.restart();
     }
 
     /** Wait until no more than `most` frames wait for the encoder: ended by Cancel, or failed once the encoder stalls. */
     async drain(most: number): Promise<void> {
-        this.last = this.clock.now();
+        this.restart();
         while (this.encoder.encodeQueueSize > most) {
             this.check();
             await this.clock.pause(0);
@@ -82,7 +93,7 @@ export class EncoderWatch {
      * given up on is left to fail when the encoder is closed, with nothing listening for it then.
      */
     async flush(): Promise<void> {
-        this.last = this.clock.now();
+        this.restart();
         let settled = false;
         let failure: { error: unknown } | null = null;
         this.encoder.flush().then(
@@ -96,14 +107,19 @@ export class EncoderWatch {
         if (failure) throw (failure as { error: unknown }).error;
     }
 
+    /** Time from here is held against the encoder: drawing frames before a wait is not. */
+    private restart(): void {
+        this.waited = 0;
+        this.looked = this.clock.now();
+    }
+
     /** Between pauses of a wait: Cancel first, then the encoder having made nothing for ENCODER_STALL_MS of it. */
     private check(): void {
         if (this.signal?.aborted) throw this.cancelled();
         const now = this.clock.now();
-        if (this.clock.hidden()) {
-            this.last = now;
-            return;
-        }
-        if (now - this.last > ENCODER_STALL_MS) throw new EncoderStalled();
+        const gap = now - this.looked;
+        this.looked = now;
+        if (gap <= RESUME_GAP_MS && !this.clock.hidden()) this.waited += gap;
+        if (this.waited > ENCODER_STALL_MS) throw new EncoderStalled();
     }
 }

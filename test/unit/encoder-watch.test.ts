@@ -2,7 +2,7 @@
 // nothing for ENCODER_STALL_MS of a wait is taken to have failed. Its clock here is the test's.
 
 import { describe, expect, it } from 'vitest';
-import { ENCODER_STALL_MS, EncoderStalled, EncoderWatch } from '../../src/runtime/encoder-watch';
+import { ENCODER_STALL_MS, EncoderStalled, EncoderWatch, RESUME_GAP_MS } from '../../src/runtime/encoder-watch';
 
 class Cancelled extends Error {}
 
@@ -24,7 +24,8 @@ function testClock() {
         async pause(ms: number) {
             c.pauses++;
             c.t += Math.max(ms, 1);
-            if (c.t > GIVE_UP_MS) throw new Error(`still waiting after ${GIVE_UP_MS} ms`);
+            // Written so a clock gone to NaN also gives up.
+            if (!(c.t <= GIVE_UP_MS)) throw new Error(`still waiting after ${GIVE_UP_MS} ms`);
             for (const d of due.filter((d) => d.at <= c.t)) {
                 due.splice(due.indexOf(d), 1);
                 d.run();
@@ -151,19 +152,20 @@ describe('waiting for the encoder to finish (flush)', () => {
 describe('the stall clock', () => {
     it('starts when a wait does: time spent drawing frames before it is not held against the encoder', async () => {
         const { watch, encoder, clock } = watchOf();
-        clock.t = 60_000;
+        // Under RESUME_GAP_MS: only the wait's start keeps it from counting.
+        clock.t = 900;
         encoder.encodeQueueSize = 9;
-        clock.when(60_000 + ENCODER_STALL_MS - 10, () => { encoder.encodeQueueSize = 4; });
+        clock.when(900 + ENCODER_STALL_MS - 10, () => { encoder.encodeQueueSize = 4; });
         await watch.drain(4);
-        expect(clock.t).toBe(60_000 + ENCODER_STALL_MS - 10);
+        expect(clock.t).toBe(900 + ENCODER_STALL_MS - 10);
     });
 
     it('starts when a flush does, too', async () => {
         const { watch, encoder, clock } = watchOf();
-        clock.t = 60_000;
-        clock.when(60_000 + ENCODER_STALL_MS - 10, () => encoder.finish());
+        clock.t = 900;
+        clock.when(900 + ENCODER_STALL_MS - 10, () => encoder.finish());
         await watch.flush();
-        expect(clock.t).toBe(60_000 + ENCODER_STALL_MS - 10);
+        expect(clock.t).toBe(900 + ENCODER_STALL_MS - 10);
     });
 
     it('starts again at each wait', async () => {
@@ -175,5 +177,66 @@ describe('the stall clock', () => {
         clock.when(2 * ENCODER_STALL_MS - 20, () => { encoder.encodeQueueSize = 4; });
         await watch.drain(4);
         expect(clock.t).toBe(2 * ENCODER_STALL_MS - 20);
+    });
+});
+
+describe('only time See Song is running and shown counts', () => {
+    it('not a minute with no look, from a look while hidden to the next, shown again: a hidden page\'s timers can be held back that long', async () => {
+        const { watch, encoder, clock } = watchOf();
+        encoder.encodeQueueSize = 9;
+        clock.hiddenNow = true;
+        let shown = 0;
+        clock.when(1, () => { clock.t += 60_000; clock.hiddenNow = false; shown = clock.t; });
+        await expect(watch.drain(4)).rejects.toBeInstanceOf(EncoderStalled);
+        // From when it is seen shown again, the encoder holds the frames for ENCODER_STALL_MS.
+        expect(clock.t).toBe(shown + ENCODER_STALL_MS + 1);
+    });
+
+    it('nor five minutes with no look while shown, as when the computer sleeps; the time before it still counts', async () => {
+        const { watch, encoder, clock } = watchOf();
+        encoder.encodeQueueSize = 9;
+        let woke = 0;
+        clock.when(3000, () => { clock.t += 300_000; woke = clock.t; });
+        await expect(watch.drain(4)).rejects.toBeInstanceOf(EncoderStalled);
+        // The watch had looked until 2999 ms before it slept: those count, and the rest of ENCODER_STALL_MS comes after.
+        expect(clock.t).toBe(woke + ENCODER_STALL_MS + 1 - 2999);
+    });
+
+    it('nor in a flush', async () => {
+        const { watch, clock } = watchOf();
+        let woke = 0;
+        clock.when(10, () => { clock.t += 300_000; woke = clock.t; });
+        await expect(watch.flush()).rejects.toBeInstanceOf(EncoderStalled);
+        expect(clock.t).toBeGreaterThan(woke + ENCODER_STALL_MS);
+        expect(clock.t).toBeLessThanOrEqual(woke + ENCODER_STALL_MS + 10);
+    });
+
+    it('time shown before the page was hidden still counts', async () => {
+        const { watch, encoder, clock } = watchOf();
+        encoder.encodeQueueSize = 9;
+        clock.when(6000, () => { clock.hiddenNow = true; });
+        clock.when(66_000, () => { clock.hiddenNow = false; });
+        await expect(watch.drain(4)).rejects.toBeInstanceOf(EncoderStalled);
+        // 5999 ms shown before it was hidden, then the rest of ENCODER_STALL_MS once shown again.
+        expect(clock.t).toBe(66_000 + ENCODER_STALL_MS + 1 - 6000);
+    });
+
+    /** A watch whose every pause takes `ms`, shown throughout, on an encoder that holds the frames and makes nothing. */
+    async function stallWithPausesOf(ms: number) {
+        const clock = testClock();
+        const encoder = testEncoder();
+        const slow = { now: clock.now, hidden: clock.hidden, pause: () => clock.pause(ms) };
+        const watch = new EncoderWatch(encoder, new AbortController().signal, () => new Cancelled(), slow);
+        encoder.encodeQueueSize = 9;
+        await expect(watch.drain(4)).rejects.toBeInstanceOf(EncoderStalled);
+        return clock.t;
+    }
+
+    it('but looks a quarter of a second apart, shown, as on a busy computer, still add up to a stall', async () => {
+        expect(await stallWithPausesOf(250)).toBe(ENCODER_STALL_MS + 250);
+    });
+
+    it('and so do looks RESUME_GAP_MS apart', async () => {
+        expect(await stallWithPausesOf(RESUME_GAP_MS)).toBe(ENCODER_STALL_MS + RESUME_GAP_MS);
     });
 });
