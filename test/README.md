@@ -219,19 +219,19 @@ expected-fail test, and a fixed one only normal tests.
 | KD07 | fixed (pending release) | C03 | After Create from a video, the captured frames and their object URLs are kept. | `known-defects/upload-define.spec.ts` |
 | KD08 | open | C03 | The crop editor's sensitivity slider doesn't change which tiles are found: detection always uses a fixed margin. | `known-defects/upload-define.spec.ts` |
 | KD09 | open | C03 | Reconstruct recovers 2 of the 8 steps of a sheet-mode video. | `known-defects/upload-define.spec.ts` |
-| KD10 | open | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
+| KD10 | fixed (pending release) | C04 | Re-detecting keeps selections past the new last tile, so the next press on the Define canvas throws. | `known-defects/upload-define.spec.ts` |
 | KD11 | fixed (pending release) | C05 | At desktop widths (1280 px), zoom doesn't enlarge the board on screen: a CSS rule holds the canvas at the container's width. | `known-defects/upload-define.spec.ts` |
 | KD12 | fixed (pending release) | C05 | A press on stacked tiles selects the oldest tile, not the topmost one drawn. | `known-defects/upload-define.spec.ts` |
 | KD13 | fixed (pending release) | C06 | With timings recorded and nothing ordered, Finish asks to rebuild the tiles and discards the timings although nothing has changed (also after an Undo, which put each picture back as two different ones). | `characterisation/c06-order.spec.ts`, `undo-pictures.spec.ts` |
 | KD14 | fixed (pending release) | C06 | Pictures are cached by tile position: a replaced picture doesn't reach the video (except in sheet mode), the Order thumbnail or the mask colours, and a moved or resized tile keeps its old thumbnail. | `known-defects/order-sync-stages.spec.ts`, `known-defects/result-exports.spec.ts` |
-| KD15 | open | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
-| KD16 | open | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
+| KD15 | fixed (pending release) | C07 | Auto order moves the round loop past the end of the order. | `known-defects/order-sync-stages.spec.ts` |
+| KD16 | fixed (pending release) | C07 | Clear (page) keeps a round loop whose steps it removed. | `known-defects/order-sync-stages.spec.ts` |
 | KD17 | open | C07 | In the Sync view, the nav strip's loop marks aren't redrawn after a start-only mark or Clear. | `known-defects/order-sync-stages.spec.ts` |
-| KD18 | open | C08 | In the Sync view, Enter and Space reach the recording handler even when a confirmation, a button or a nav-strip tile has them: they start a recording that wipes the timings, or take a tap. | `known-defects/order-sync-stages.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
-| KD19 | open | C08 | A press after a finished recording starts a new one and clears every timing without asking. | `known-defects/order-sync-stages.spec.ts` |
-| KD20 | open | C08 | With every tile timed and tile 1 at 0 s, the record button says START RECORDING. | `known-defects/order-sync-stages.spec.ts` |
-| KD21 | open | C08 | Nudges and timeline drags can move a tile's start past its own end. | `known-defects/order-sync-stages.spec.ts` |
-| KD22 | open | C08 | A timeline drag can move a tile's start before the previous tile's start. | `known-defects/order-sync-stages.spec.ts` |
+| KD18 | fixed (pending release) | C08 | In the Sync view, Enter and Space reach the recording handler even when a confirmation, a button or a nav-strip tile has them: they start a recording that wipes the timings, or take a tap. | `known-defects/order-sync-stages.spec.ts`, `known-defects/project-undo-settings.spec.ts` |
+| KD19 | fixed (pending release) | C08 | A press after a finished recording starts a new one and clears every timing without asking. | `known-defects/order-sync-stages.spec.ts` |
+| KD20 | fixed (pending release) | C08 | With every tile timed and tile 1 at 0 s, the record button says START RECORDING. | `known-defects/order-sync-stages.spec.ts` |
+| KD21 | fixed (pending release) | C08 | Nudges and timeline drags can move a tile's start past its own end. | `known-defects/order-sync-stages.spec.ts` |
+| KD22 | fixed (pending release) | C08 | A timeline drag can move a tile's start before the previous tile's start. | `known-defects/order-sync-stages.spec.ts` |
 | KD23 | open | C09 | Pressed stage, preview and mode buttons lose their highlight, although aria-pressed is right. | `known-defects/order-sync-stages.spec.ts` |
 | KD24 | open | C10 | The latency slider runs the wrong way: towards "Later", every picture appears earlier than its tap. | `known-defects/result-exports.spec.ts` |
 | KD25 | open | C10 | Undo restores the latency but leaves the slider and its read-out at the undone value. | `known-defects/result-exports.spec.ts` |
@@ -248,10 +248,10 @@ expected-fail test, and a fixed one only normal tests.
 | KD36 | fixed (pending release) | C12 | A reopened project shows grey placeholder pages instead of its pictures, even with the board uploaded first, and dropping the board in afterwards is ignored although the message asks for it. | `reopen.spec.ts` |
 | KD37 | fixed (pending release) | C12 | On a project loaded without its song, Pause on the Result view raises an uncaught error. | `characterisation/c12-save-load.spec.ts` |
 | KD38 | fixed (pending release) | C13 | One Undo after an edit that took no snapshot (a recording, Finish, a Define-view edit) discards that edit and the one before it, and Redo doesn't bring them back. Each now takes its own snapshot (a drag one, when it ends). | `known-defects/project-undo-settings.spec.ts` |
-| KD39 | open | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
+| KD39 | fixed (pending release) | C13 | Undo restores the detected tiles but leaves the sensitivity slider and its label at the undone value. | `known-defects/project-undo-settings.spec.ts` |
 | KD40 | fixed (pending release) | C13 | The first edit after creating a project can't be undone: there is no starting snapshot. There is now, for a karaoke project, a board and a board made from cards; the owner's case, a detected box deleted before the order was set, is a test of its own. | `known-defects/project-undo-settings.spec.ts` |
-| KD41 | open | C13 | One drag of the word-strip slider takes a snapshot for every movement, so it can push the whole history out. | `known-defects/project-undo-settings.spec.ts` |
-| KD42 | open | C13 | Undo during a recording resets the recording, but the song keeps playing. | `known-defects/project-undo-settings.spec.ts` |
+| KD41 | fixed (pending release) | C13 | One drag of the word-strip slider takes a snapshot for every movement, so it can push the whole history out. | `known-defects/project-undo-settings.spec.ts` |
+| KD42 | fixed (pending release) | C13 | Undo during a recording resets the recording, but the song keeps playing. | `known-defects/project-undo-settings.spec.ts` |
 | KD43 | fixed (pending release) | C14 | The stepper doesn't tell screen readers which step is the current one (no aria-current). | `known-defects/project-undo-settings.spec.ts` |
 | KD44 | fixed (pending release) | C15 | The Motion button calms only the page's CSS: the canvas (beat pulse) and the app's scripted smooth scrolling ignore it. | `known-defects/project-undo-settings.spec.ts` |
 | KD45 | fixed (pending release) | C15 | The Motion setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
@@ -259,7 +259,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD47 | fixed (the Contrast button was removed, 2026-12-14) | C15 | The Contrast setting isn't remembered after a reload. | `known-defects/project-undo-settings.spec.ts` |
 | KD48 | fixed (the Contrast and theme buttons were removed, 2026-12-14) | C15 | The Contrast and theme buttons don't report their state to screen readers. | `known-defects/project-undo-settings.spec.ts` |
 | KD49 | fixed in the UI overhaul | C15 | At phone width, a click on Contrast or Motion replaces its label text and drops the span that hides the words, so the words appear. | `known-defects/project-undo-settings.spec.ts` |
-| KD50 | open | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
+| KD50 | fixed (pending release) | C16 | Ctrl+Z and Ctrl+Y do nothing while a slider has the focus: the key handler skips every input, not only text fields. | `known-defects/project-undo-settings.spec.ts` |
 | KD51 | open | C16 | The sync-issues warning doesn't take the focus or close on Escape, and Enter behind it opens a second warning. | `known-defects/project-undo-settings.spec.ts` |
 | KD52 | fixed (pending release) | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 | KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
@@ -279,6 +279,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD67 | fixed (pending release) | C10 | In rounds and canons the highlighted card was taller than its lane: its picture, padding and ring crossed the dashed line into the lanes either side, by 6 to 10 px of a 360p frame, and the top lane's off the frame. Split from KD28 on 18 December, when the owner's live check found it in a four-voice canon. | `known-defects/result-exports.spec.ts` |
 | KD68 | fixed (pending release) | C10 | In a canon's ending (its repeats of the loop and the unison pass), the lane of a voice whose own phrase did not cover the loop stopped on the last tile of that phrase, or showed "coming in…" before its first, while the voice sang the loop's other tiles: a unison finish was not in unison on screen. Found checking the owner's four-voice canon, 18 December. | `export.spec.ts` |
 | KD69 | open | C02 | A destructive confirmation's title ("Clear all uploads?", "Clear all tiles on this page?", the export warning) is the stylesheet's red on the themed dialog: about 1.9:1, below the 3:1 large text needs. Found building the package's dialogs, 18 December; the neutral confirmation's title, 1.4:1, was fixed then. | `known-defects/upload-define.spec.ts` |
+| KD70 | fixed (pending release) | C13 | An edit made in the Sync view (a nudge, a timeline drag, a loop mark or its Clear, a tile's direction) or the Result view (any setting, or a pick in the round and canon pickers) took no undo snapshot, so one Undo after it went back past it and past the edit before it, and Redo brought back only the earlier edit. Found and fixed in B3. | `known-defects/project-undo-settings.spec.ts` |
 
 ## Golden frames
 

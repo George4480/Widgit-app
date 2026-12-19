@@ -345,6 +345,8 @@ export interface AppState {
         marqueeCurrent: { x: number; y: number };
         timelineZoom: number;
         timelineDragIndex: number;
+        /** Whether the tile being dragged on the Sync timeline has moved since it was grabbed (its undo step is taken on release). */
+        timelineMoved?: boolean;
         selectedSyncIndex: number;
         syncScrollX: number;
         lastTouchDistance: number;

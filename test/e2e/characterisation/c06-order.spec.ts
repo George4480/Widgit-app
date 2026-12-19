@@ -475,14 +475,14 @@ test.describe('@C06 Order view: Finish', () => {
         expect(await timings(page)).toEqual(recorded);
     });
 
-    test('Finish with nothing ordered still rebuilds the list when a tile has another picture', {
+    test('Finish with nothing ordered shows a tile\'s new picture in the Sync view', {
         tag: ['@KD13', '@C06'],
     }, async ({ page }) => {
         await freshProject(page);
         await openOrder(page);
         await finishOrder(page);
-        // A new picture on tile 1, then straight on again with the order untouched: the list is rebuilt, so the
-        // new picture is what Sync shows (keeping the old list would keep the old picture).
+        // A new picture on tile 1, then straight on again with the order untouched: the list still matches the order,
+        // so it is kept, and the Sync view takes each tile's picture into it as it opens (refreshFlatPictures).
         await page.locator('#back-to-order-from-sync').click();
         await orderReady(page);
         await backToDefine(page);
@@ -491,6 +491,30 @@ test.describe('@C06 Order view: Finish', () => {
         await finishOrder(page);
         expect(colourDistance(await thumbCentre(navItems(page).nth(0)), CUSTOM1_PINK)).toBeLessThanOrEqual(3);
         expect(colourDistance(await thumbCentre(navItems(page).nth(1)), CUSTOM1_PINK), 'tile 2 is still the board\'s own picture').toBeGreaterThan(40);
+    });
+
+    // B3: with timings recorded the same holds, and the timings stay. Finish used to compare pictures too when nothing
+    // was ordered, so a new picture made it offer to rebuild the list and discard the timings.
+    test('Finish with nothing ordered keeps the timings when a tile has another picture, and shows the new picture', {
+        tag: ['@KD13', '@C06'],
+    }, async ({ page }) => {
+        await freshProject(page);
+        await openOrder(page);
+        await finishOrder(page);
+        await recordTaps(page, range(0, 16).map((k) => 0.4 + 0.4 * k));
+        const recorded = await timings(page);
+        expect(recorded.every(([s, e]) => e > s)).toBe(true);
+        await page.locator('#back-to-order-from-sync').click();
+        await orderReady(page);
+        await backToDefine(page);
+        await replacePicture(page, 0, 'pictures/custom-1.png');
+        await openOrder(page);
+        await page.locator('#btn-finish-order').click();
+        await syncReady(page);
+        await expect(confirmModal(page).overlay, 'nothing to ask: the list still matches the order').toHaveCount(0);
+        expect(await timings(page)).toEqual(recorded);
+        await expect(page.locator('#sync-fine-tuning')).toBeVisible();
+        expect(colourDistance(await thumbCentre(navItems(page).nth(0)), CUSTOM1_PINK)).toBeLessThanOrEqual(3);
     });
 
     test('with no tiles on any page, Finish alerts and stays in the Order view', async ({ page }) => {

@@ -267,18 +267,10 @@ test('after Reconstruct, the picker lets go of the captured frames too', { tag: 
 });
 
 test.describe('re-detection and the selection', () => {
-    // Today the canvas press throws a TypeError in handleDefineCanvasDown (reading 'x' of a missing tile).
-    test.use({ allowPageErrors: true });
-
-    test.fail('re-detection drops selected tiles that no longer exist, so the next canvas press does not throw', {
-        tag: ['@known-defect', '@KD10', '@C04'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Re-detection (the sensitivity slider or Fill; runGridDetection, index.tsx 3124) replaces the '
-                + 'page\'s tiles but keeps the selected tile numbers. When they point past the new last tile, the next press '
-                + 'on the canvas throws in handleDefineCanvasDown\'s resize-handle loop (3170-3175). '
-                + 'Found in Release 0.',
-        },
+    // KD10, fixed (pending release) in B3: re-detection kept the selected tile numbers, so a press after it could throw
+    // on a tile that had gone. runGridDetection clears the selection on the page it re-detects.
+    test('re-detection drops selected tiles that no longer exist, so the next canvas press does not throw', {
+        tag: ['@KD10', '@C04'],
     }, async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));

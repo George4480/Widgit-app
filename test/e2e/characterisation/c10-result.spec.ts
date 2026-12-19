@@ -678,9 +678,7 @@ test.describe('@C10 Result view: settings drop-down', () => {
         await toResultAsOpened(page);
         await page.locator('#btn-toggle-settings').click();
         await chooseGroup(page, 'drawer-presentation');
-        await setMode(page, 'spotlight');
-        await chooseGroup(page, 'drawer-scaffold');
-        await page.locator('#scaffold-result-enabled').check();   // takes a step, with Spotlight in it
+        await setMode(page, 'spotlight');                          // a step of its own, as every Result setting is (KD70)
         await page.locator('#btn-global-undo').click();            // back to the conveyor, as it was before
         await expect.poll(async () => (await style(page)).presentationMode).toBe('conveyor');
         await chooseGroup(page, 'drawer-next');

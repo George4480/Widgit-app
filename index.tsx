@@ -216,6 +216,7 @@ const appState: AppState = {
         marqueeCurrent: { x: 0, y: 0 },
         timelineZoom: 100, // pixels per second
         timelineDragIndex: -1,
+        timelineMoved: false,
         selectedSyncIndex: -1, // Currently selected tile in timeline
         syncScrollX: 0, // TIME at left edge of timeline
         lastTouchDistance: 0, // For pinch zoom
@@ -802,6 +803,7 @@ function setupEventListeners() {
     dom.upload.titleInput.addEventListener('input', (e: Event) => {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
+    dom.upload.titleInput.addEventListener('change', commitEdit);   // a new title is an undo step, taken as the field is left
     dom.upload.btnGenerate.addEventListener('click', startProject);
     dom.upload.btnCreateBoard.addEventListener('click', startBoardMode);
 
@@ -939,7 +941,7 @@ function setupEventListeners() {
     dom.define.inputSensitivity.addEventListener('input', (e: Event) => {
         const val = parseInt((e.target as HTMLInputElement).value);
         appState.gridConfig.contentThreshold = val;
-        dom.define.labelSensitivity.textContent = val > 245 ? "Very High" : val > 230 ? "High" : val > 200 ? "Medium" : "Low";
+        dom.define.labelSensitivity.textContent = sensitivityLabel(val);
         runGridDetection(); // Auto re-detect on slider change
     });
     // Re-detection replaces the page's tiles and drops their ordering and any
@@ -980,7 +982,7 @@ function setupEventListeners() {
         // survive the round trip — continue silently. Only when the two have
         // drifted apart (e.g. tiles were redefined) does finishing rebuild the
         // list and wipe timings, which deserves a warning.
-        const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
+        const hasTimings = hasRecordedTimings();
         if (!hasTimings || flatIsCurrent()) { finishOrderingSymbols(); return; }
         showConfirm({
             title: '⏱️ Rebuild tiles and discard recorded timings?',
@@ -998,7 +1000,7 @@ function setupEventListeners() {
     // --- Sync View (Waveform) ---
     dom.sync.btnRecord.addEventListener('click', handleSyncTapAction); 
     dom.sync.btnReset.addEventListener('click', () => {
-        const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
+        const hasTimings = hasRecordedTimings();
         if (!hasTimings) { resetSync(); return; }
         showConfirm({
             title: '⏱️ Reset all recorded timings?',
@@ -1046,6 +1048,7 @@ function setupEventListeners() {
     dom.sync.btnRoundClear.addEventListener('click', () => {
         appState.round = { start: -1, end: -1 };
         updateRoundUI(); drawSyncTimeline();
+        commitEdit();
     });
 
     // Staged scaffold removal controls.
@@ -1056,7 +1059,9 @@ function setupEventListeners() {
     if (dom.scaffold.clearLevel) dom.scaffold.clearLevel.addEventListener('click', clearScaffoldSelectedLevel);
     if (dom.scaffold.clearAll) dom.scaffold.clearAll.addEventListener('click', clearAllScaffold);
     [dom.scaffold.wordBand, dom.scaffold.resultWordBand].forEach(el => {
-        if (el) el.addEventListener('input', () => setScaffoldWordBand(Number(el.value) / 100));
+        if (!el) return;
+        el.addEventListener('input', () => setScaffoldWordBand(Number(el.value) / 100));
+        el.addEventListener('change', commitEdit);   // one drag is one undo step, taken as it is let go (KD41)
     });
     if (dom.scaffold.btnProgressive) dom.scaffold.btnProgressive.addEventListener('click', () => confirmExport(() => renderProgressiveVideo()));
     if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', () => confirmExport(() => renderStageVideos()));
@@ -1212,6 +1217,7 @@ function setupEventListeners() {
             group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             updateStyle();
+            commitEdit();   // each pick is an undo step (KD70)
         });
     });
 
@@ -1276,14 +1282,31 @@ function setupEventListeners() {
     // Canvas Events
     setupCanvasInteractions();
     
+    // An edit made with a control on the Sync or Result view (a slider let go, a switch, a list, the direction field)
+    // takes its undo step as the control is let go (KD70). An event that changed nothing takes none.
+    for (const view of [dom.views.sync, dom.views.result]) view?.addEventListener('change', commitEdit);
+
     // Global Keyboard
     window.addEventListener('keydown', (e) => {
-        // Prevent shortcuts if user is typing in a text field
-        const activeTag = document.activeElement?.tagName.toLowerCase();
-        if (activeTag === 'input' || activeTag === 'textarea') {
+        // An open dialog has the keys: its buttons answer Enter and Space, and it closes on Escape (KD18).
+        if (dialogOpen()) return;
+        const focus = document.activeElement;
+        // Typing in a text field keeps every key for the field, its own undo included.
+        if (isTextEntry(focus)) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            historyUndo();
             return;
         }
-
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            historyRedo();
+            return;
+        }
+        // A slider or a switch keeps the focus after it is used, so Undo and Redo pass it (KD50); its other keys are its
+        // own, as they always were (Delete on a focused slider deletes no tile).
+        if (focus instanceof HTMLInputElement) return;
         if (appState.currentView === 'define-symbols-view' && (e.key === 'Delete' || e.key === 'Backspace')) {
             deleteSelectedSymbols();
         }
@@ -1291,10 +1314,14 @@ function setupEventListeners() {
             // [ and ] mark the round loop start/end — works while tapping too.
             if (e.key === '[') { e.preventDefault(); setRoundMarker('start'); return; }
             if (e.key === ']') { e.preventDefault(); setRoundMarker('end'); return; }
-            // Space / Enter still taps to record.
             if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                handleSyncTapAction();
+                // During a recording every press is a tap, wherever the focus is, taken as the key goes down. Otherwise
+                // the key presses the button, tile or switch that has the focus, as it does anywhere else (KD18), and
+                // only a press on the page itself starts a recording.
+                if (appState.isRecordingSync || !isControl(focus)) {
+                    e.preventDefault();
+                    handleSyncTapAction();
+                }
                 return;
             }
             // Don't hijack arrows mid-recording (only tapping matters then).
@@ -1320,15 +1347,45 @@ function setupEventListeners() {
                 else nudgeSelectedTile(e.shiftKey ? 0.5 : 0.01);
             }
         }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-            e.preventDefault();
-            historyUndo();
-        }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-            e.preventDefault();
-            historyRedo();
-        }
     });
+}
+
+/** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`). */
+function dialogOpen(): boolean {
+    for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay')) {
+        if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
+    }
+    return false;
+}
+
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'datetime-local', 'month', 'time', 'week']);
+/** A field the keys type into: its keys are its own, undo included. */
+function isTextEntry(el: Element | null): boolean {
+    if (el instanceof HTMLTextAreaElement) return true;
+    if (el instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(el.type);
+    return el instanceof HTMLElement && el.isContentEditable;
+}
+
+/** A control Enter or Space presses (or opens, or toggles) by itself. */
+function isControl(el: Element | null): boolean {
+    return !!el && el !== document.body && el.matches(
+        'a[href], button, input, select, textarea, summary, audio, video, [contenteditable], '
+        + '[role="button"], [role="link"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"], '
+        + '[role="option"], [role="menuitem"], [role="slider"], [role="combobox"]');
+}
+
+/** The words beside the Define view's sensitivity slider, for a detection threshold. */
+function sensitivityLabel(val: number): string {
+    return val > 245 ? "Very High" : val > 230 ? "High" : val > 200 ? "Medium" : "Low";
+}
+
+/** The Define view's sensitivity slider and its words, set to the detection threshold the project has (after Undo, KD39). */
+function syncSensitivitySlider() {
+    const slider = dom.define?.inputSensitivity as HTMLInputElement | undefined;
+    if (!slider) return;
+    slider.value = String(appState.gridConfig.contentThreshold);
+    // The words follow the slider as it shows the value (it keeps to its steps), as they do when it is dragged.
+    if (dom.define.labelSensitivity) dom.define.labelSensitivity.textContent = sensitivityLabel(parseInt(slider.value, 10));
 }
 
 // Helper for unified touch/mouse coordinates
@@ -2983,6 +3040,8 @@ function switchView(viewId: string) {
     // Pause audio when switching
     if (dom.order.audio) dom.order.audio.pause();
     if (dom.sync.audio) dom.sync.audio.pause();
+    // A recording left for another view ends there, with what was tapped (endRecordingEarly).
+    if (viewId !== 'sync-view') endRecordingEarly();
 
     // Insert mode is an order-stage gesture — leaving the stage disarms it.
     if (viewId !== 'order-view') orderInsertAt = -1;
@@ -3716,6 +3775,9 @@ function runGridDetection(pageIndex: number = appState.currentPageIndex, draw: b
     page.symbols = []; // Clear previous
     page.sequence = [];
     invalidatePageBoxes(pageIndex);
+    // The selection named the old tiles by number; those tiles are gone, so it goes too, or a number past the new
+    // last tile makes the next press on the canvas throw (KD10).
+    if (pageIndex === appState.currentPageIndex) appState.interaction.selectedIndices.clear();
 
     // Object detection first (handles coloured backgrounds, staggered rows,
     // touching tiles, and ignores titles/logos); the legacy row-band scan only
@@ -3940,6 +4002,7 @@ function globalPositionsFor(pageIdx: number, symIdx: number): number[] {
 // indices after a deleted symbol on that page. Used by delete/clear/redetect.
 function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clearPage?: boolean } = {}) {
     const mirror = flatMirrorsSequence();
+    const before = appState.globalSequence.length;
     const keptIdx: number[] = [];
     appState.globalSequence = appState.globalSequence.filter((step, i) => {
         const keep = step.page !== pageIdx
@@ -3958,6 +4021,16 @@ function pruneGlobalSequence(pageIdx: number, opts: { removedSym?: number; clear
     if (mirror) {
         appState.symbols = keptIdx.map(i => appState.symbols[i]);
         appState.symbols.forEach((s, i) => s.globalIndex = i);
+    }
+    // The round loop names steps by their place in the order: it follows its steps to their new places, and goes
+    // with them when the step it starts or ends on is removed (KD15: Auto, which removes the page's steps before it
+    // adds them again; KD16: Clear). Undo brings it back with the steps.
+    if (keptIdx.length < before) {
+        const place = new Map(keptIdx.map((old, now) => [old, now]));
+        const r = appState.round;
+        const start = r.start === -1 ? -1 : place.get(r.start);
+        const end = r.end === -1 ? -1 : place.get(r.end);
+        appState.round = start === undefined || end === undefined ? { start: -1, end: -1 } : { start, end };
     }
 }
 
@@ -4220,15 +4293,15 @@ function flatMirrorsSequence(): boolean {
 // Whether Finish has anything to rebuild: the flat list already is the song Finish would
 // build from the reading order, tile for tile. With no order drawn that song is every tile
 // on every page in page order (effectiveSequence), so a list built from it is as current
-// as one built from a drawn order (KD13), provided no tile has been given another picture
-// since: a rebuild is how a replaced picture reaches the video, and a drawn order keeps
-// its list only because it always did (KD14). Edits use flatMatchesSequence, which is about
-// the drawn order alone: adding a first step to an empty order does change the song.
+// as one built from a drawn order (KD13). A tile given another picture since does not make
+// it out of date, with or without a drawn order: the Sync view takes each tile's picture
+// into the list as it opens (refreshFlatPictures, since slice B1), so Finish keeps the
+// recorded timings and the new picture reaches the video all the same. Edits use
+// flatMatchesSequence, which is about the drawn order alone: adding a first step to an
+// empty order does change the song.
 function flatIsCurrent(): boolean {
     if (appState.globalSequence.length > 0) return flatMatchesSequence();
-    const implicit = effectiveSequence();
-    return flatMatchesSequence(implicit)
-        && implicit.every((step, i) => appState.pages[step.page]?.symbols[step.sym]?.customImage === appState.symbols[i].customImage);
+    return flatMatchesSequence(effectiveSequence());
 }
 
 // Insert steps into the reading order at slot `at` (0-based), downshifting
@@ -4664,6 +4737,7 @@ function autoOrderPage() {
         saveHistoryState();
         drawOrderCanvas();
         renderOrderSequenceStrip();
+        updateOrderLoopUI();   // a loop on the steps removed went with them
     }
 }
 
@@ -4677,6 +4751,7 @@ function resetOrderPage() {
     saveHistoryState();
     drawOrderCanvas();
     renderOrderSequenceStrip();
+    updateOrderLoopUI();   // a loop on the steps removed went with them (KD16)
 }
 // The reading order to flatten into the Sync/Result list. Uses the continuous
 // cross-page sequence; if none was defined, falls back to every tile on every
@@ -5269,13 +5344,14 @@ function finishOrderingSymbols() {
 function setupSyncView() {
     appState.currentSyncIndex = -1; // -1 means Waiting for First Tap (Intro Mode)
     appState.isRecordingSync = false;
+    updateUndoRedoUI();
     appState.interaction.selectedSyncIndex = -1;
     appState.interaction.syncScrollX = 0; // Reset scroll
 
     // With timings already recorded (a back-to-Order round trip, a resumed
     // project) open straight in fine-tune mode — re-recording stays one click
     // away. Otherwise start in recording mode with the visual cue.
-    const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
+    const hasTimings = hasRecordedTimings();
     dom.sync.visualCue.style.display = hasTimings ? 'none' : 'flex';
     dom.sync.containerFineTuning.style.display = hasTimings ? 'block' : 'none';
     updateNavStripVisibility();
@@ -5323,7 +5399,7 @@ function setupSyncView() {
 // available even before the first recording pass finishes.
 function updateNavStripVisibility() {
     if (!dom.sync.navStrip) return;
-    const hasTimings = appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
+    const hasTimings = hasRecordedTimings();
     const show = hasTimings || appState.scaffold.enabled;
     (dom.sync.navStrip as HTMLElement).style.display = show ? 'flex' : 'none';
 }
@@ -5599,7 +5675,7 @@ function setScaffoldLevelMode(level: number, mode: ScaffoldMaskMode) {
 
 function setScaffoldWordBand(fraction: number) {
     appState.scaffold.wordBand = clampWordBand(fraction);
-    saveHistoryState();   // persisted field: without a snapshot, a later Undo silently reverts it
+    // A persisted field, so it takes an undo step: one per drag, when the slider is let go (its change event).
     renderScaffoldControls();
     redrawScaffoldPreview();
 }
@@ -5899,25 +5975,26 @@ function drawSyncTimeline() {
     }
 }
 
+/** Whether any tile has a recorded time: tile 1 may start at 0 s and still be timed (KD20). */
+function hasRecordedTimings(): boolean {
+    return appState.symbols.some(s => (s.startTime || 0) > 0 || (s.endTime || 0) > 0);
+}
+
 function handleSyncTapAction() {
     if (!appState.isRecordingSync) {
-        // Start Recording
-        appState.isRecordingSync = true;
-        appState.currentSyncIndex = -1; // Wait for first tap (Intro mode)
-        
-        // UI: Recording Mode Active
-        dom.sync.visualCue.style.display = 'flex';
-        dom.sync.containerFineTuning.style.display = 'none';
-        updateNavStripVisibility();
-
-        dom.sync.audio.currentTime = 0;
-        dom.sync.audio.playbackRate = syncPlaybackRate;
-        dom.sync.audio.play();
-
-        // Reset timings to 0 (will be overwritten). Undo after the recording comes back to the timings before it.
-        saveHistoryState();
-        appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });
-        updateSyncButtonUI();
+        // A new recording replaces the timings there are, so with some recorded it asks first, as Reset Recording does:
+        // one press of the button, or of Space, must not wipe them (KD19).
+        if (hasRecordedTimings()) {
+            showConfirm({
+                title: 'Record the song again?',
+                message: 'A new recording replaces the timings you recorded for this song. When it ends, Undo brings the old ones back.',
+                confirmText: 'Record again',
+                danger: false,
+                onConfirm: beginRecording,
+            });
+            return;
+        }
+        beginRecording();
     } else {
         // Tap to Advance
         const time = dom.sync.audio.currentTime;
@@ -5941,13 +6018,48 @@ function handleSyncTapAction() {
                 appState.symbols[idx + 1].startTime = adjustedTime;
             }
             appState.currentSyncIndex++;
-            
+
             if (appState.currentSyncIndex >= appState.symbols.length) {
                 finishSync();
             }
         }
         updateSyncButtonUI();
     }
+}
+
+/** Start a recording: the song from the top, every tile untimed until its tap. */
+function beginRecording() {
+    if (appState.isRecordingSync || appState.currentView !== 'sync-view') return;
+    // The project as it was is the step Undo comes back to once the recording ends (taken before it starts, so the
+    // recording's own state is never a step of its own).
+    saveHistoryState();
+    appState.isRecordingSync = true;
+    appState.currentSyncIndex = -1; // Wait for first tap (Intro mode)
+
+    // UI: Recording Mode Active
+    dom.sync.visualCue.style.display = 'flex';
+    dom.sync.containerFineTuning.style.display = 'none';
+    updateNavStripVisibility();
+
+    dom.sync.audio.currentTime = 0;
+    dom.sync.audio.playbackRate = syncPlaybackRate;
+    dom.sync.audio.play();
+
+    // Reset timings to 0 (will be overwritten).
+    appState.symbols.forEach(s => { s.startTime = 0; s.endTime = 0; });
+    updateSyncButtonUI();
+    updateUndoRedoUI();   // unavailable until the recording ends (KD42)
+}
+
+/**
+ * A recording left before its last tap, by going to another view: the song stops (switchView pauses it), what was
+ * tapped stays, and that is one undo step, so Undo brings back the timings from before the recording.
+ */
+function endRecordingEarly() {
+    if (!appState.isRecordingSync) return;
+    appState.isRecordingSync = false;
+    appState.currentSyncIndex = -1;
+    saveHistoryState();
 }
 
 function updateSyncButtonUI() {
@@ -5990,8 +6102,8 @@ function updateSyncButtonUI() {
         btn.classList.add('recording');
     } else {
         // Not recording
-        // If we have data (post-sync), show "Re-record"
-        if (appState.symbols.length > 0 && appState.symbols[0].startTime > 0) {
+        // With any timing recorded (tile 1 may start at 0 s), show "Re-record" (KD20)
+        if (hasRecordedTimings()) {
              setRecordTile('restart', "RE-RECORD SYNC", 'again');
         } else {
              setRecordTile('record', "START RECORDING (TAP)", 'start');
@@ -6003,7 +6115,7 @@ function updateSyncButtonUI() {
 function finishSync() {
     appState.isRecordingSync = false;
     dom.sync.audio.pause();
-    saveHistoryState();   // the recording is one undo step
+    saveHistoryState();   // the recording is one undo step (and Undo is back, KD42)
     
     // Transition to Edit Mode
     dom.sync.visualCue.style.display = 'none';
@@ -6031,7 +6143,7 @@ function resetSync() {
     updateNavStripVisibility();
 
     updateSyncButtonUI();
-    saveHistoryState();   // clearing the timings is one undo step
+    saveHistoryState();   // clearing the timings is one undo step (and Undo is back, KD42)
 }
 
 // Timeline Navigation Functions
@@ -6079,6 +6191,7 @@ function setRoundMarker(which: 'start' | 'end') {
     }
     updateRoundUI();
     drawSyncTimeline();
+    commitEdit();   // each mark is an undo step (KD70); during a recording, the recording's own steps hold it
 }
 
 // Show the current loop range and the round interval it implies.
@@ -6425,22 +6538,38 @@ function roundPhraseSpan(): { startT: number; dur: number } | null {
     return dur > 0.05 ? { startT, dur } : null;
 }
 
+/** The closest a tile's start may come to the previous tile's start, or to its own end. */
+const SYNC_MIN_GAP = 0.01;
+
+/**
+ * Where a tile's start may go: at or after 0 s, at least SYNC_MIN_GAP after the previous tile's start, and at least
+ * SYNC_MIN_GAP before its own end, so no tile is left ending before it starts (KD21, KD22). A tile with no end yet
+ * (its time not recorded) has no upper bound. Null when the tile has no room to move at all.
+ */
+function syncStartBounds(idx: number): { lo: number; hi: number } | null {
+    const sym = appState.symbols[idx];
+    if (!sym) return null;
+    const lo = idx > 0 ? Math.max(0, (appState.symbols[idx - 1].startTime || 0) + SYNC_MIN_GAP) : 0;
+    const hi = (sym.endTime || 0) > 0 ? sym.endTime - SYNC_MIN_GAP : Infinity;
+    return hi >= lo ? { lo, hi } : null;
+}
+
+/** Move a tile's start to `t`, kept within its bounds; the previous tile ends where it now starts. */
+function setSyncStart(idx: number, t: number) {
+    const bounds = syncStartBounds(idx);
+    if (!bounds) return;
+    const start = Math.min(bounds.hi, Math.max(bounds.lo, t));
+    appState.symbols[idx].startTime = start;
+    if (idx > 0) appState.symbols[idx - 1].endTime = start;
+}
+
 function nudgeSelectedTile(dt: number) {
     const idx = appState.interaction.selectedSyncIndex;
     if (idx === -1) return;
-    
     const sym = appState.symbols[idx];
-    let newStart = sym.startTime + dt;
-    if (newStart < 0) newStart = 0;
-    
-    // Check previous end
-    if (idx > 0) {
-        if (newStart <= appState.symbols[idx-1].startTime) newStart = appState.symbols[idx-1].startTime + 0.01;
-    }
-    
-    sym.startTime = newStart;
-    // Update prev end
-    if (idx > 0) appState.symbols[idx-1].endTime = newStart;
+    if (!sym) return;
+    setSyncStart(idx, (sym.startTime || 0) + dt);
+    saveHistoryStateSoon();   // a run of nudges is one undo step (KD70)
 
     ensureSyncTileVisible(idx);
     updateTimelineToolsUI();
@@ -6548,16 +6677,11 @@ function handleTimelineMouseMove(e: MouseEvent | TouchEvent) {
         const x = pos.x;
         const time = Math.max(0, appState.interaction.syncScrollX + (x / zoom));
         const idx = appState.interaction.timelineDragIndex;
-        
-        // Adjust start time of clicked symbol
-        appState.symbols[idx].startTime = time;
-        // And end time of previous
-        if (idx > 0) appState.symbols[idx-1].endTime = time;
-        
-        // Don't overlap next
-        if (idx < appState.symbols.length - 1 && time > appState.symbols[idx+1].startTime) {
-             appState.symbols[idx+1].startTime = time + 0.01;
-        }
+
+        // The tile's start follows the pointer within its bounds (after the previous start, before its own end, so
+        // it never reaches the next tile either); the previous tile ends where it starts.
+        setSyncStart(idx, time);
+        appState.interaction.timelineMoved = true;
         updateTimelineToolsUI();
     }
     
@@ -6565,9 +6689,12 @@ function handleTimelineMouseMove(e: MouseEvent | TouchEvent) {
 }
 
 function handleTimelineMouseUp() {
+    const moved = appState.interaction.timelineDragIndex !== -1 && appState.interaction.timelineMoved;
     appState.interaction.isDragging = false;
     appState.interaction.timelineDragIndex = -1;
+    appState.interaction.timelineMoved = false;
     appState.interaction.dragAction = 'none';
+    if (moved) commitEdit();   // one drag of a tile's start is one undo step, taken as it is let go (KD70)
 }
 
 // --- Preview Logic ---
@@ -6888,6 +7015,7 @@ function clearCanonLoop() {
 
 // Refresh everything that reflects the trigger points, after a pick/clear.
 function afterTriggerPointChange() {
+    commitEdit();   // a pick or a clear in the round and canon pickers is an undo step (KD70)
     refreshTriggerBadges();
     updateRoundCanonStatus();
     (dom.result.styleRoundGap as HTMLInputElement).disabled = !appState.styleConfig.roundEnabled || hasRoundLoop();
@@ -10736,7 +10864,34 @@ function pruneUndoPictures(): void {
     undoPictures.retain(keep);
 }
 
+/**
+ * A burst of nudges (an arrow key held down, the nudge buttons pressed in quick succession) is one undo step: its
+ * snapshot is taken once the nudges pause, or at once when Undo or Redo is pressed first, or another edit is made.
+ */
+let pendingSnapshot: ReturnType<typeof setTimeout> | null = null;
+function saveHistoryStateSoon() {
+    if (appState.isRecordingSync) return;
+    if (pendingSnapshot !== null) clearTimeout(pendingSnapshot);
+    pendingSnapshot = setTimeout(() => { pendingSnapshot = null; saveHistoryState(); }, 400);
+    updateUndoRedoUI();
+}
+/** Take a snapshot that is waiting, now, so Undo and Redo read a history that has the latest edit in it. */
+function flushPendingSnapshot() {
+    if (pendingSnapshot !== null) saveHistoryState();
+}
+
+/**
+ * An edit made with a control, as it is let go: a slider released, a switch or a list set, a field left. Not during a
+ * recording, whose own snapshots stand either side of it, nor before there is a project. An event that changed
+ * nothing takes no step (saveHistoryState keeps only a snapshot that differs).
+ */
+function commitEdit() {
+    if (appState.isRecordingSync || appState.pages.length === 0) return;
+    saveHistoryState();
+}
+
 function saveHistoryState() {
+    if (pendingSnapshot !== null) { clearTimeout(pendingSnapshot); pendingSnapshot = null; }
     ensureIds();   // a snapshot is how an id comes back after undo, so it must hold every id
     const pagesData = appState.pages.map(p => {
         return {
@@ -10797,8 +10952,8 @@ function saveHistoryState() {
         }
         redoStack.length = 0; // Clear redo
         pruneUndoPictures();
-        updateUndoRedoUI();
     }
+    updateUndoRedoUI();   // also when nothing new was kept: a nudge waiting for its snapshot may have enabled Undo
 }
 
 /**
@@ -10813,14 +10968,20 @@ function beginHistory() {
 
 function updateUndoRedoUI() {
     if (dom.global) {
-        if (dom.global.btnUndo) dom.global.btnUndo.disabled = undoStack.length <= 1;
-        if (dom.global.btnRedo) dom.global.btnRedo.disabled = redoStack.length === 0;
+        // Not during a recording (KD42): Undo would end it with the song still playing. A nudge waiting for its
+        // snapshot is an edit already, so it can be undone, and leaves nothing to redo.
+        const recording = appState.isRecordingSync;
+        const pending = pendingSnapshot !== null;
+        if (dom.global.btnUndo) dom.global.btnUndo.disabled = recording || (undoStack.length <= 1 && !pending);
+        if (dom.global.btnRedo) dom.global.btnRedo.disabled = recording || pending || redoStack.length === 0;
         if (dom.global.btnSave) dom.global.btnSave.disabled = appState.pages.length === 0;
         if (dom.global.btnSavePackage) dom.global.btnSavePackage.disabled = appState.pages.length === 0;
     }
 }
 
 async function historyUndo() {
+    if (appState.isRecordingSync) return;   // KD42: a recording is ended by its own controls, not by Undo
+    flushPendingSnapshot();
     if (undoStack.length <= 1) return;
     const current = undoStack.pop()!;
     redoStack.push(current);
@@ -10831,6 +10992,8 @@ async function historyUndo() {
 }
 
 async function historyRedo() {
+    if (appState.isRecordingSync) return;
+    flushPendingSnapshot();   // an edit waiting for its snapshot is newer than anything left to redo
     if (redoStack.length === 0) return;
     const next = redoStack.pop()!;
     undoStack.push(next);
@@ -10861,6 +11024,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         normalizeRoundConfig(data.styleConfig);
         normalizePresentationMode();
         appState.gridConfig = data.gridConfig || appState.gridConfig;
+        syncSensitivitySlider();   // the slider moves with the tiles it detected (KD39)
         appState.interaction.latencyOffset = data.latencyOffset || 0;
         appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];
         appState.round = (data.round && typeof data.round.start === 'number') ? data.round : { start: -1, end: -1 };
@@ -10963,7 +11127,14 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         syncFlatRemovalLevels();
         scaffoldLastTile = -1;   // flat indices may have shifted under the snapshot
 
+        // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
+        // none), so a nudge that was undone can be tried again on the same tile with the same keys.
+        const syncSelected = appState.interaction.selectedSyncIndex;
         refreshActiveView();
+        if (appState.currentView === 'sync-view' && syncSelected >= 0 && syncSelected < appState.symbols.length) {
+            appState.interaction.selectedSyncIndex = syncSelected;
+            selectTimelineTile(0);
+        }
     } catch (e) {
         console.error("Undo/Redo apply state failed:", e);
     }

@@ -9,8 +9,9 @@ import { hook, openApp, undoInfo } from '../support/app';
 import { fixtureFile } from '../support/fixtures';
 import {
     SONG8_TIMINGS, UNTIMED4, confirmModal, finishOrder, freshProject, openOrder, settleSync, startRecording, stagesSwitch,
-    syncAudio, syncState, tapTiles, timedProject, timings, untimedSync,
+    syncAudio, syncState, tapAt, tapTiles, timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
+import { segButton, toResult } from '../characterisation/c10-11-helpers';
 import {
     clickTile, deleteButton, dragCanvas, gradedBoard, startBoard, startKaraoke, tileCentre,
 } from '../characterisation/upload-define-helpers';
@@ -133,12 +134,10 @@ test('one Undo after a Define-view edit puts back the tiles from before it, and 
     expect(got, 'after Undo, each reading from before the edit; after Redo, from after it').toEqual(want);
 });
 
-test.fail('Undo moves the sensitivity slider and its label back with the tiles it restores', {
-    tag: ['@known-defect', '@KD39', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Undo restores the detection threshold (gridConfig) and the tiles found with it, but the Define view\'s slider and its label keep the value from before the Undo: applyHistorySnapshot (index.tsx 8229) redraws only the canvas and the delete button there (8340-8343). A later Fill then detects at a value the slider does not show. Found in Release 0.',
-    },
+// KD39, fixed (pending release) in B3: Undo restored the threshold and the tiles found with it, but not the slider and
+// its label. They follow the restored threshold now (syncSensitivitySlider).
+test('Undo moves the sensitivity slider and its label back with the tiles it restores', {
+    tag: ['@KD39', '@C13'],
 }, async ({ page }) => {
     // Rows of dark, mid and pale tiles: 3 found at 200 ("Low"), 6 at 230 ("Medium").
     await startKaraoke(page, { board: [gradedBoard()] });
@@ -184,12 +183,10 @@ test('the first edit after creating a project can be undone', {
         .toEqual({ undoEnabled: true, steps: 0 });
 });
 
-test.fail('one drag of the word-strip slider adds one undo snapshot', {
-    tag: ['@known-defect', '@KD41', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The word-strip slider takes a snapshot on every input event (setScaffoldWordBand, index.tsx 4451-4453, wired at 930), so one drag adds one snapshot per position it passes and can push the whole history out of the 50-snapshot stack. Plan: known defect.',
-    },
+// KD41, fixed (pending release) in B3: the word-strip slider took a snapshot on every input event. It takes one when
+// the drag ends (the change event).
+test('one drag of the word-strip slider adds one undo snapshot', {
+    tag: ['@KD41', '@C13'],
 }, async ({ page }) => {
     await untimedSync(page);
     await stagesSwitch(page).check();
@@ -211,25 +208,111 @@ test.fail('one drag of the word-strip slider adds one undo snapshot', {
     expect((await undoInfo(page)).depth - before).toBe(1);
 });
 
-test.fail('Undo during a recording is unavailable, or stops the song', {
-    tag: ['@known-defect', '@KD42', '@C13'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The Undo button stays enabled while a recording runs (Ctrl+Z is ignored then, index.tsx 1154). Pressing it restores the previous snapshot and reopens the Sync view, which ends the recording (setupSyncView, 4133) but does not pause the song. Plan: known defect.',
-    },
+// KD70, found and fixed (pending release) in B3: an edit made in the Sync or Result view took no undo snapshot, so one
+// Undo after it went back past it and past the edit before it, and Redo brought back only the earlier edit. A run of
+// nudges is one step now, a timeline drag or a slider one step as it is let go, and every other control one per change.
+test('one Undo after a Sync or Result edit puts back the state from before it, and Redo brings the edit back', {
+    tag: ['@KD70', '@C13'],
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    const got: Record<string, { afterUndo: unknown; afterRedo: unknown }> = {};
+    const want: typeof got = {};
+    /** One edit, then Undo and Redo, each if enabled; as in 'one Undo after a Define-view edit …'. */
+    async function undoRedo(name: string, read: () => Promise<unknown>, edit: () => Promise<unknown>): Promise<void> {
+        const before = await read();
+        await edit();
+        const edited = await read();
+        expect(edited, `${name} changed something`).not.toEqual(before);
+        if (await undoButton(page).isEnabled()) {
+            await undoButton(page).click();
+            await expect(redoButton(page)).toBeEnabled();
+        }
+        const afterUndo = await read();
+        if (await redoButton(page).isEnabled()) {
+            await redoButton(page).click();
+            await expect(redoButton(page)).toBeDisabled();
+        }
+        got[name] = { afterUndo, afterRedo: await read() };
+        want[name] = { afterUndo: before, afterRedo: edited };
+    }
+
+    // The Sync view, with tile 1 selected.
+    await timedProject(page);
+    const tile = async (i: number) => (await hook(page, 'getTimings'))[i];
+    const loop = async () => { const r = await hook(page, 'getRound'); return [r.start, r.end]; };
+    await undoRedo('five nudges in a row', () => tile(0), async () => {
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    });
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'Undo and Redo keep the selected tile').toBe(0);
+    await undoRedo('a direction', async () => (await tile(0)).direction, async () => {
+        await page.locator('#input-sync-direction').fill('Softly');
+        await page.locator('#input-sync-direction').press('Enter');
+    });
+    await undoRedo('a timeline drag', () => tile(2), () => timelineDrag(page, 4.05, 4.6));
+    await undoRedo('a loop start', loop, () => page.locator('#btn-round-set-start').click());
+    await undoRedo('a loop end', loop, async () => {
+        await page.keyboard.press('ArrowDown');
+        await page.locator('#btn-round-set-end').click();
+    });
+    await undoRedo('Clear loop', loop, () => page.locator('#btn-round-clear').click());
+
+    // The Result view: a switch, a picker and a slider.
+    await toResult(page);
+    const style = () => hook(page, 'getStyle');
+    await undoRedo('a switch', async () => (await style()).durationFill, () => page.locator('#style-duration-fill').check());
+    await undoRedo('a picker', async () => (await style()).nextCount, () => segButton(page, 'nextCount', 4).click());
+    await undoRedo('a slider', async () => (await style()).spacing, () => page.locator('#style-spacing').fill('300'));
+    // A pick in the canon picker, which takes its snapshot as the round picker's do (afterTriggerPointChange).
+    await page.locator('#style-canon-enabled').check();
+    await undoRedo('a canon entry', async () => (await hook(page, 'getCanon')).entries,
+        () => page.locator('#canon-pick-strip .trigger-tile').nth(2).click());
+    expect(got).toEqual(want);
+});
+
+// B3, with KD42's fix: a recording left for another view ends there with what was tapped, as one undo step, so Undo,
+// which is off while a recording runs, comes back on, and one Undo brings back the timings from before it.
+test('a recording left for another view is one undo step, and Undo brings the old timings back', {
+    tag: ['@KD42', '@C13'],
+}, async ({ page }) => {
+    await timedProject(page);
+    await page.locator('#record-tap-button').click();
+    await confirmModal(page).button('Record again').click();
+    await expect.poll(async () => (await hook(page, 'getUi')).isRecordingSync).toBe(true);
+    await expect(undoButton(page), 'Undo while the new recording runs').toBeDisabled();
+    await tapAt(page, 1.15);
+    await tapAt(page, 2.15);
+    await page.locator('#back-to-order-from-sync').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('order-view');
+    expect((await hook(page, 'getUi')).isRecordingSync, 'the recording ended on leaving').toBe(false);
+    const left = await timings(page);
+    expect(left.slice(0, 2).map(([s]) => s), 'the taps made before leaving').toEqual([1, 2]);
+    await expect(undoButton(page)).toBeEnabled();
+    await undoButton(page).click();
+    await expect(redoButton(page)).toBeEnabled();
+    expect(await timings(page), 'one Undo: the timings from before the new recording').toEqual(SONG8_TIMINGS);
+    await redoButton(page).click();
+    await expect(redoButton(page)).toBeDisabled();
+    expect(await timings(page), 'Redo: what was tapped before leaving').toEqual(left);
+});
+
+// KD42, fixed (pending release) in B3: Undo stayed enabled while a recording ran, and pressing it ended the recording
+// with the song still playing. Undo and Redo are unavailable while a recording runs; a recording ended by leaving the
+// view takes its own snapshot.
+test('Undo during a recording is unavailable, or stops the song', {
+    tag: ['@KD42', '@C13'],
 }, async ({ page }) => {
     await freshProject(page, 'a4p-4x4', SONG30);
     await openOrder(page);
     await tapTiles(page, [0, 1, 2, 3]);
     await finishOrder(page);
+    await expect(undoButton(page), 'Undo before the recording').toBeEnabled();
     await startRecording(page);
-    if (await undoButton(page).isEnabled()) {
-        await undoButton(page).click();
-        await expect(redoButton(page)).toBeEnabled();
-    }
+    await expect(undoButton(page), 'Undo while the recording runs').toBeDisabled();
+    await expect(redoButton(page), 'Redo while the recording runs').toBeDisabled();
+    await page.keyboard.press('Control+z');
     // The 30 s song is still far from its end, so a song that plays here has not been stopped.
     const after = { recording: (await hook(page, 'getUi')).isRecordingSync, playing: !(await syncAudio(page)).paused };
-    expect([{ recording: true, playing: true }, { recording: false, playing: false }]).toContainEqual(after);
+    expect(after, 'the recording runs on after Ctrl+Z').toEqual({ recording: true, playing: true });
 });
 
 // ---- Row 14: the stepper -----------------------------------------------------
@@ -325,12 +408,10 @@ test('at phone width, the Motion button still shows only its icon after a click'
 
 // ---- Row 16: keyboard --------------------------------------------------------
 
-test.fail('Enter and Space on a focused button in the Sync view press that button', {
-    tag: ['@known-defect', '@KD18', '@C16'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In the Sync view the window keydown handler takes Enter and Space for tapping whatever has the focus (index.tsx 1148-1152; it only skips text fields), and cancels them, so a focused button is never pressed: here the zoom buttons do nothing and a new recording starts that clears every timing. Found in Release 0.',
-    },
+// KD18, fixed (pending release) in B3: the Sync view's key handler took Enter and Space from a focused button. It
+// leaves them to any focused control.
+test('Enter and Space on a focused button in the Sync view press that button', {
+    tag: ['@KD18', '@C16'],
 }, async ({ page }) => {
     await timedProject(page);
     const zoom = async () => (await hook(page, 'getUi')).timelineZoom;
@@ -349,12 +430,10 @@ test.fail('Enter and Space on a focused button in the Sync view press that butto
     });
 });
 
-test.fail('Ctrl+Z undoes a sensitivity change while the slider still has the focus', {
-    tag: ['@known-defect', '@KD50', '@C16'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The window keydown handler returns whenever an <input> has the focus (index.tsx 1134-1138), though its comment says this is for typing in a text field. A slider or checkbox keeps the focus after it is used, so Ctrl+Z, Ctrl+Y and Delete then do nothing until something else is clicked. Found in Release 0.',
-    },
+// KD50, fixed (pending release) in B3: the key handler skipped every input, not only text fields, so Ctrl+Z did nothing
+// while a slider had the focus. It skips only text entry now (isTextEntry).
+test('Ctrl+Z undoes a sensitivity change while the slider still has the focus', {
+    tag: ['@KD50', '@C16'],
 }, async ({ page }) => {
     // Rows of dark, mid and pale tiles: 3 found at 200, 6 at 230.
     await startKaraoke(page, { board: [gradedBoard()] });
