@@ -312,6 +312,8 @@ test.describe('@C11 rendering overlay', () => {
         await expect(page.locator('#rendering-title')).toHaveText('Cancelling…');
         await expect(overlay).toBeHidden();
         expect((await hook(page, 'getUi')).exporting).toBe(false);
+        // A cancel is not a failure: See Song says nothing of it.
+        await expect(page.getByRole('alertdialog'), 'no message after Cancel').toHaveCount(0);
         // Recorded as it is: the preview goes back to 0 after an export, cancelled or not.
         expect((await hook(page, 'getPreview')).time).toBe(0);
         await expect(page.locator('#preview-canvas')).toHaveJSProperty('width', 640);

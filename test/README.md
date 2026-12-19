@@ -156,7 +156,7 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; and the render screen holding the page behind it still | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `characterisation/overlay-lock.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; and an export that fails or is cancelled leaving the page as it found it | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
@@ -307,10 +307,10 @@ expected-fail test, and a fixed one only normal tests.
 | KD87 | fixed (pending release) | C12 | A save note that appeared while the board note (Putting the pictures back) was up went on top of it and hid its Cancel. Found by the owner's code review of #98. The notes under the app bar are now stacked one under the other whenever one shows or goes: the save note first, the board note under it, whichever came up first, and a note that goes lets the one under it move up. | `known-defects/project-undo-settings.spec.ts` |
 | KD88 | fixed (pending release) | C12 | A made board whose file said it was made from rhythm cards but whose music was a tune replaced the open project, then said "Failed to parse project file", with no load report. Found by the owner's code review of #87. Music must now suit the cards it names, a rhythm the Fruit characters or Syllables and a tune the other four sets. Music that does not is left out, and the load report says why and what can still be done: a rhythm board's audio can be made again from its cards on the Audio panel, but a held card (a bell, hand sign, stave or pitch card) is known only from the music, so a board of them cannot have its audio made again. Cards this build does not know are not checked against, and nothing is promised of them. | `rhythm-make.spec.ts`, `pitch-make.spec.ts` |
 | KD89 | fixed (pending release) | C12 | Where the browser has no crypto.subtle (See Song opened from a file, or over plain HTTP), opening a package checked every file in it without letting the page answer: its progress was not drawn and its Cancel could not be pressed until the check was over. Found by the owner's code review of #90. The checks now pause for the page after each file and after each mebibyte of a long hash, and a Cancel stops them at the next pause. The ZIP's own CRC-32 check, before the files are checked, still runs in one go (about 0.8 s for a 256 MB package on the test machine). | `package.spec.ts` |
-| KD90 | open | C11 | A video recorded as it plays goes on recording while See Song is hidden (another tab or window in front), though a hidden page draws nothing: the file holds the last picture for as long as the page was hidden (2 s hidden, 2.03 s of the video stands still), and it is offered with no word. Found by trying B3.5's faults on main. | `known-defects/result-exports.spec.ts` |
-| KD91 | open | C11 | A progressive video whose file the browser does not take leaves the "Rendering…" screen up for good: the error escapes, so the export never ends, its pictures stay held, and no other export can be made. Found by trying B3.5's faults on main. | `known-defects/result-exports.spec.ts` |
-| KD92 | open | C11 | A progressive video whose song cannot be read is made without sound, and offered with no word; the other videos stop and say so. Found by trying B3.5's faults on main. | `known-defects/result-exports.spec.ts` |
-| KD93 | open | C11 | A recording that fails partway lets go of its sound twice, once for the failure and once as the recorder stops, and the second throws an error in the page ("Cannot close a closed AudioContext"). Found by trying B3.5's faults on main. | `known-defects/result-exports.spec.ts` |
+| KD90 | fixed (pending release) | C11 | A video recorded as it plays went on recording while See Song was hidden (another tab or window in front), though a hidden page draws nothing: the file held the last picture for as long as the page was hidden (2 s hidden, 2.03 s of the video stood still), and it was offered with no word. Found by trying B3.5's faults on main. The recording now stops at once when See Song is hidden, nothing is offered, and the page says why and to keep See Song in front until the video is made. | `known-defects/result-exports.spec.ts` |
+| KD91 | fixed (pending release) | C11 | A progressive video whose file the browser did not take left the "Rendering…" screen up for good: the error escaped, so the export never ended, its pictures stayed held, and no other export could be made. Found by trying B3.5's faults on main. It now hands its file over inside the same wrapper as the other exports, so it ends as they do, and the page says the video was not saved. | `known-defects/result-exports.spec.ts` |
+| KD92 | fixed (pending release) | C11 | A progressive video whose song could not be read was made without sound, and offered with no word; the other videos stopped and said so. Found by trying B3.5's faults on main. It now stops as they do, and the page says the song could not be read and how to add it again. | `known-defects/result-exports.spec.ts` |
+| KD93 | fixed (pending release) | C11 | A recording that failed partway let go of its sound twice, once for the failure and once as the recorder stopped, and the second threw an error in the page ("Cannot close a closed AudioContext"). Found by trying B3.5's faults on main. Its sound is now closed once, however the recording ends, and the page says the video stopped partway. | `known-defects/result-exports.spec.ts` |
 
 ## Golden frames
 
@@ -557,9 +557,31 @@ the app's muxer made at such a millisecond.
 browser (the frame-by-frame encoder, the recorder, `decodeAudioData`, the handover
 of the finished file, reading a recorded video back), so the app meets each fault
 where it would meet it and no app code changes for the test. A fault does nothing
-until a test arms it and goes off once, so the export after it is a fair retry.
-`hidePage` hides the page as a tab put behind another does: `document.hidden` says
-so, `visibilitychange` fires, and no animation frame runs until it is shown again.
+until a test arms it and goes off once, so the export after it is a fair retry; no
+encoder or recorder taking the video holds until it is disarmed, since an export
+asks them more than once. `hidePage` hides the page as a tab put behind another
+does: `document.hidden` says so, `visibilitychange` fires, and no animation frame
+runs until it is shown again.
+
+`test/e2e/export-recovery.spec.ts` makes each fault happen during an export it can
+stop, on `micro` (criterion B3.5): no encoder or recorder taking the Full video;
+its song not decoded; the browser not taking the Full video, or the practice
+videos' ZIP file; the recording stopping partway, for a Full video and for the
+progressive one; the practice videos not read back to be packed; the frame-by-frame
+encoder failing at its 10th frame; See Song hidden while a video records; and
+Cancel half way. After each it checks:
+
+- no file, or only a whole video where another way still made it (when the
+  frame-by-frame encoder fails, the video is recorded as it plays instead, and
+  nothing is said);
+- See Song's own message (`readExportMessage`, `support/exports.ts`): its title,
+  and that no video was saved; none after Cancel, or where the video was made;
+- once the message is closed, the focus on the button the export was asked from;
+- no export running, nothing left inert, no picture held for it, and no canvas
+  capture or sound left open (`recordingProbe`);
+- the project unchanged: saved before and after, the two have no differences;
+- the same export, asked for again, a whole video: as long as it should be
+  (±200 ms), the song heard in it, and a picture at each end.
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**

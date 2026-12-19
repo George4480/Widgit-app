@@ -69,25 +69,45 @@ export async function exportFile(
     return file;
 }
 
+/** What See Song said instead of a video: its message's title and text (showExportMessage). */
+export interface ExportSaid { alert: string; text: string }
+
 /**
- * Click an export button and wait for whichever comes first: the file it downloads, or the alert the page shows
- * instead (dismissed here). Neither, within the time, gives neither. `path` pins the export engine first, as
- * exportFile's does. For an export that is meant to fail, and one that may.
+ * Read the message See Song shows when an export makes no video (role alertdialog), then close it with OK, as a teacher
+ * would. Waits up to `timeout` ms for it.
+ */
+export async function readExportMessage(page: Page, timeout = 10_000): Promise<ExportSaid> {
+    const message = page.getByRole('alertdialog');
+    await message.waitFor({ state: 'visible', timeout });
+    const alert = (await message.getByRole('heading').innerText()).trim();
+    const text = (await message.locator('.warning-modal-body').innerText()).trim();
+    await message.getByRole('button', { name: 'OK' }).click();
+    await expect(message, 'the message closes on OK').toHaveCount(0);
+    return { alert, text };
+}
+
+/**
+ * Click an export button and wait for whichever comes first: the file it downloads, or the message See Song shows
+ * instead (read and closed here: `alert` is its title, `text` what it says). The browser's own pop-up would be a step
+ * back: one comes back as an `alert` that says so. Neither, within the time, gives neither. `path` pins the export
+ * engine first, as exportFile's does. For an export that is meant to fail, and one that may.
  */
 export async function exportOutcome(
     page: Page, button: string, opts: { path?: 'fast' | 'realtime'; timeoutSec: number },
-): Promise<{ file?: Downloaded; alert?: string }> {
+): Promise<{ file?: Downloaded; alert?: string; text?: string }> {
     if (opts.path) await hook(page, 'forceExportPath', opts.path);
     const timeout = opts.timeoutSec * 1000;
     const download = page.waitForEvent('download', { timeout })
         .then(async (d): Promise<{ file: Downloaded }> => ({ file: { name: d.suggestedFilename(), buffer: fs.readFileSync((await d.path())!) } }));
-    const dialog = page.waitForEvent('dialog', { timeout })
-        .then(async (d): Promise<{ alert: string }> => { const alert = d.message(); await d.dismiss(); return { alert }; });
-    // The one that loses waits on, then times out or ends with the page: nothing is listening by then.
+    const said = readExportMessage(page, timeout);
+    const popup = page.waitForEvent('dialog', { timeout })
+        .then(async (d): Promise<{ alert: string }> => { const alert = `the browser's own pop-up: ${d.message()}`; await d.dismiss(); return { alert }; });
+    // The ones that lose wait on, then time out or end with the page: nothing is listening by then.
     download.catch(() => {});
-    dialog.catch(() => {});
+    said.catch(() => {});
+    popup.catch(() => {});
     await page.locator(button).click();
-    return Promise.race([download, dialog]).catch(() => ({}));
+    return Promise.race([download, said, popup]).catch(() => ({}));
 }
 
 /**

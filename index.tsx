@@ -10,6 +10,7 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
+import { ExportFailure, exportMessage, type ExportAsked, type ExportMessage } from "./src/runtime/export-failure";
 import { AssetStore, type StoredAsset } from "./src/assets";
 import type { SetDoor } from "./src/workspace/open-made";
 import {
@@ -1370,7 +1371,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay')) {
+    for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
     return false;
@@ -8978,7 +8979,12 @@ async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' |
         ? (appState.files.audioVocal || appState.files.audioBacking)
         : appState.files.audioBacking;
     if (track) {
-        buffer = await track.arrayBuffer().then(ab => audioCtx.decodeAudioData(ab));
+        // A song that cannot be read stops the export: a video made without it would be silent (B3.5).
+        try {
+            buffer = await track.arrayBuffer().then(ab => audioCtx.decodeAudioData(ab));
+        } catch (e) {
+            throw new ExportFailure('decode', e);
+        }
         dur = Math.max(dur, buffer.duration);
     }
     // The video must span the whole synced song even for a backing render with no
@@ -9010,20 +9016,17 @@ function tileTimelineDuration(): number {
 }
 
 async function renderVideo(mode: 'full' | 'backing') {
-    if (!appState.files.audioVocal && !appState.files.audioBacking) { alert("No audio!"); return; }
+    if (!appState.files.audioVocal && !appState.files.audioBacking) { showExportMessage(exportMessage(new ExportFailure('no-song'))); return; }
     // A normal export renders the single scaffold stage currently previewed (full support when the stages are off).
-    appState.scaffold.exportMode = 'single';
     scaffoldRenderLevelOverride = null;
     // The stage previewed as the export starts is the one every frame draws and the name says, whatever happens
     // meanwhile (KD31): the rendered file bakes it in, so a stage-2 video must not be named as the full-support one.
     const stage = appState.scaffold.enabled ? (appState.scaffold.previewLevel || 0) : null;
     const stageTag = stage ? `_stage${stage}` : '';
 
-    await runRenderBatch('Rendering video…', async (ctx) => {
-        const probe = new AudioContext();
-        const { buffer, dur } = await exportAudioAndDuration(probe, mode);
-        probe.close();
-        if (dur <= 0) throw new Error('Nothing to render yet — add an audio track or sync some tiles first.');
+    await runExport('Rendering video…', {}, async (ctx) => {
+        const { buffer, dur } = await decodeForExport(mode);
+        if (dur <= 0) throw new ExportFailure('nothing');
         const job = await renderJob({
             mode, stage, dur, audioBuffer: buffer, signal: ctx.signal,
             onProgress: ctx.progress,
@@ -9033,9 +9036,28 @@ async function renderVideo(mode: 'full' | 'backing') {
     });
 }
 
-/** Hand a finished blob to the browser as a download, then release the URL. */
+/** The song an export plays, and how long its video runs: decoded in a context of its own, closed however it ends. */
+async function decodeForExport(mode: 'full' | 'backing') {
+    const probe = new AudioContext();
+    try {
+        return await exportAudioAndDuration(probe, mode);
+    } finally {
+        void probe.close().catch(() => undefined);
+    }
+}
+
+/**
+ * Hand a finished blob to the browser as a download, then release the URL. Only a whole file is ever handed over, so
+ * an export that fails offers nothing. A browser that will not take it is named (B3.5): the export says it was not
+ * saved.
+ */
 function downloadBlob(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob);
+    let url: string;
+    try {
+        url = URL.createObjectURL(blob);
+    } catch (e) {
+        throw new ExportFailure('handover', e);
+    }
     const a = document.createElement('a');
     a.href = url; a.download = filename;
     a.click();
@@ -9044,10 +9066,17 @@ function downloadBlob(blob: Blob, filename: string) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-// Everything an export shares: the overlay, cancellation, error reporting and
-// putting the preview canvas back however it ends.
-async function runRenderBatch(
+/**
+ * Everything an export shares (B3.5): the overlay and the lock, cancelling, and how it ends. However it ends, made,
+ * cancelled or failed, the encoders and the recording have stopped and nothing partial is offered (a file is handed
+ * over only once it is whole); the pictures held for it, the lock and the overlay are let go, and the focus is back
+ * on the button it was asked from. A failure is then told in See Song's own message, saying what happened and what to
+ * try (showExportMessage); a cancel says nothing. An export does not change the project, so it can be asked for
+ * again at once.
+ */
+async function runExport(
     title: string,
+    asked: ExportAsked,
     work: (ctx: { signal: AbortSignal; progress: (frac: number, eta?: string) => void }) => Promise<void>,
 ) {
     const signal = beginRenderUI(title);
@@ -9055,13 +9084,15 @@ async function runRenderBatch(
     dom.sync.audio.currentTime = 0;
     const started = Date.now();
     const progress = (frac: number) => setRenderProgress(frac, etaText(Date.now() - started, frac));
+    let failed: { error: unknown } | null = null;
     try {
         await Promise.all(appState.symbols.map(prepareTile));   // every picture it draws, made before the first frame
         await work({ signal, progress });
-    } catch (e: any) {
-        if (!(e instanceof RenderCancelled)) {
-            console.error('Render failed:', e);
-            alert(e && e.message ? e.message : 'The render failed. Please try again.');
+    } catch (e) {
+        // After Cancel, whatever the export met on its way out is not news.
+        if (!(e instanceof RenderCancelled) && !signal.aborted) {
+            console.error('[render] the export failed:', e);
+            failed = { error: e };
         }
     } finally {
         endHiResRender();     // put the preview canvas back to its own size
@@ -9071,6 +9102,92 @@ async function runRenderBatch(
         scaffoldRenderLevelOverride = null;
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime || 0);
     }
+    // Told once the page is the person's again: the message takes the focus, and OK gives it back to the button.
+    if (failed) showExportMessage(exportMessage(failed.error, asked));
+}
+
+/**
+ * A dialog keeps the keys while it is open: Tab and Shift+Tab go round its own controls (its buttons, and a part of it
+ * that scrolls), and Escape calls `escape`. Neither goes on to the page. Returns what lets the keys go again.
+ */
+function keepDialogKeys(content: HTMLElement, escape: () => void): () => void {
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            escape();
+        } else if (e.key === 'Tab') {
+            const stops = [...content.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
+            const at = stops.indexOf(document.activeElement as HTMLElement);
+            const next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
+            e.preventDefault();
+            e.stopPropagation();
+            stops[next]?.focus();
+        }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+}
+
+/** Closes the export message that is open, if one is, without moving the focus. */
+let closeExportMessage: (() => void) | null = null;
+
+/**
+ * Tell the person why a video was not made (B3.5): what happened, that no video was saved, and what to try. It is See
+ * Song's own alert dialog, not the browser's pop-up, which a page can be stopped from showing and which says only
+ * what the browser said: it opens with the focus on OK, keeps the keys while it is open, and OK or Escape closes it,
+ * with the focus back where it was, on the export's button. One is open at a time.
+ */
+function showExportMessage(msg: ExportMessage) {
+    closeExportMessage?.();
+    const focused = document.activeElement;
+    const before = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    const overlay = document.createElement('div');
+    overlay.className = 'export-message-overlay';
+    const content = document.createElement('div');
+    content.id = 'export-message';
+    content.className = 'warning-modal-content export-message';
+    content.setAttribute('role', 'alertdialog');
+    content.setAttribute('aria-modal', 'true');
+    content.setAttribute('aria-labelledby', 'export-message-title');
+    content.setAttribute('aria-describedby', 'export-message-body');
+    const title = document.createElement('h3');
+    title.id = 'export-message-title';
+    title.className = 'warning-modal-title';
+    title.textContent = msg.title;
+    const body = document.createElement('div');
+    body.id = 'export-message-body';
+    body.className = 'warning-modal-body';
+    const happened = document.createElement('p');
+    happened.textContent = msg.happened;
+    const tryThis = document.createElement('p');
+    tryThis.textContent = msg.tryThis;
+    body.append(happened, tryThis);
+    const buttons = document.createElement('div');
+    buttons.className = 'warning-modal-buttons';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'button';
+    ok.style.margin = '0';
+    ok.textContent = 'OK';
+    buttons.appendChild(ok);
+    content.append(title, body, buttons);
+    overlay.appendChild(content);
+
+    let letKeysGo = () => {};
+    const close = (focusBack: boolean) => {
+        if (!overlay.isConnected) return;
+        letKeysGo();
+        overlay.remove();
+        if (closeExportMessage === shut) closeExportMessage = null;
+        if (focusBack && before?.isConnected) before.focus();
+    };
+    const shut = () => close(false);
+    ok.addEventListener('click', () => close(true));
+    letKeysGo = keepDialogKeys(content, () => close(true));
+    closeExportMessage = shut;
+    document.body.appendChild(overlay);
+    ok.focus();
 }
 
 /**
@@ -9093,69 +9210,114 @@ async function renderJobRealtime(opts: {
 }): Promise<{ blob: Blob; ext: VideoFileKind }> {
     // The recording is timed by this context's clock: one that never starts
     // would leave it waiting for good (KD65). Firefox on CI kept it suspended.
+    // It is closed once, however the recording ends (KD93).
     const audioCtx = new AudioContext();
-    if (!(await soundRuns(audioCtx))) {
-        const stayed = audioCtx.state;
-        audioCtx.close();
-        throw new RecorderUnavailable([`the sound would not start: its AudioContext stayed ${stayed}`], NO_SOUND);
-    }
-    // Every tile's picture at the size this video draws it (slice B2), made before the recording starts.
-    beginHiResRender();
-    await holdExportPictures(opts.dur);
-    return new Promise((resolve, reject) => {
-        const dest = audioCtx.createMediaStreamDestination();
-
+    try {
+        if (!(await soundRuns(audioCtx))) {
+            throw new RecorderUnavailable([`the sound would not start: its AudioContext stayed ${audioCtx.state}`], NO_SOUND);
+        }
+        // Every tile's picture at the size this video draws it (slice B2), made before the recording starts.
         beginHiResRender();
+        await holdExportPictures(opts.dur);
+        beginHiResRender();
+        scaffoldRenderLevelOverride = opts.stage;
+        return await recordAsItPlays(audioCtx, {
+            dur: opts.dur,
+            signal: opts.signal,
+            // Start the audio only now, with the recorder running. Starting it before
+            // the recorder existed left it running through the canvas resize,
+            // captureStream and the (~40 ms) MediaRecorder constructor, so the
+            // finished video lagged its own audio.
+            startSound: (dest) => {
+                if (!opts.audioBuffer) return;
+                const s = audioCtx.createBufferSource();
+                s.buffer = opts.audioBuffer; s.connect(dest); s.start(0);
+            },
+            draw: (t) => {
+                drawPreviewFrame(t);
+                opts.onProgress(t / opts.dur);
+            },
+        });
+    } finally {
+        void audioCtx.close().catch(() => undefined);
+    }
+}
+
+/**
+ * Record the canvas and the sound as they play, for `dur` seconds of the sound's clock, and resolve with the whole
+ * file. `startSound` starts the sound once the recorder runs (given the moment the video starts, on that clock), and
+ * `draw` paints each moment. However the recording ends, its canvas capture is let go. It stops at once, with nothing
+ * offered, and rejects with what stopped it, when the recorder fails partway (its encoder: KD93's error, then its
+ * stop), when a frame cannot be drawn, when Cancel is pressed, or when See Song is hidden: a hidden page draws nothing
+ * while the sound goes on, so the video would stand still for as long as it was hidden (KD90). Throws
+ * RecorderUnavailable when no recorder will start.
+ */
+function recordAsItPlays(audioCtx: AudioContext, opts: {
+    dur: number;
+    signal: AbortSignal;
+    startSound: (dest: MediaStreamAudioDestinationNode, startT: number) => void;
+    draw: (t: number) => void;
+}): Promise<{ blob: Blob; ext: VideoFileKind }> {
+    return new Promise((resolve, reject) => {
+        // A page hidden as the recording would start would record its last picture and nothing else.
+        if (document.hidden) { reject(new ExportFailure('hidden')); return; }
+        const dest = audioCtx.createMediaStreamDestination();
         const canvasStream = dom.result.canvas.captureStream(30);
         const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-        const cleanup = () => {
+        let ended = false;
+        let recorder: MediaRecorder | null = null;
+        const letGo = () => {
+            ended = true;
             canvasStream.getTracks().forEach(t => t.stop());
-            audioCtx.close();
+            document.removeEventListener('visibilitychange', onVisibility);
         };
-
-        scaffoldRenderLevelOverride = opts.stage;
-        let recorder: MediaRecorder;
+        const fail = (e: unknown) => {
+            if (ended) return;
+            letGo();
+            if (recorder && recorder.state !== 'inactive') {
+                try { recorder.stop(); } catch { /* it is stopping already: nothing it holds is used */ }
+            }
+            reject(e);
+        };
+        const onVisibility = () => { if (document.hidden) fail(new ExportFailure('hidden')); };
         try {
             recorder = openRecorder(combined);
         } catch (e) {
-            // Nothing is recording: let go of the capture and the sound now, as a stopped recorder would (KD64).
-            cleanup();
-            reject(e);
+            // Nothing is recording: let go of the capture now, as a stopped recorder would (KD64).
+            fail(e);
             return;
         }
-
+        const started = recorder;
         const chunks: BlobPart[] = [];
-        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-        // A mid-render encoder failure used to produce a silently truncated file.
-        recorder.onerror = (e: any) => {
-            cleanup();
-            reject(new Error('The video encoder stopped partway through: ' + (e?.error?.message || 'unknown error')));
-        };
-        recorder.onstop = () => {
-            cleanup();
+        started.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        // A mid-render encoder failure used to produce a silently truncated file. The browser fires the error and then
+        // stops the recorder: the error is what is told, once.
+        started.onerror = (e: any) => fail(new ExportFailure('stopped', e?.error ?? e));
+        started.onstop = () => {
+            if (ended) return;
+            letGo();
             if (opts.signal.aborted) { reject(new RenderCancelled()); return; }
-            const type = recorder.mimeType || 'video/webm';
+            const type = started.mimeType || 'video/webm';
             resolve({ blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm' });
         };
+        document.addEventListener('visibilitychange', onVisibility);
 
         const startT = audioCtx.currentTime;
-        // Start the audio only now, with the recorder running. Starting it before
-        // the recorder existed left it running through the canvas resize,
-        // captureStream and the (~40 ms) MediaRecorder constructor, so the
-        // finished video lagged its own audio.
-        if (opts.audioBuffer) {
-            const s = audioCtx.createBufferSource();
-            s.buffer = opts.audioBuffer; s.connect(dest); s.start(0);
-        }
-        const renderLoop = () => {
-            if (opts.signal.aborted) { recorder.stop(); return; }
+        opts.startSound(dest, startT);
+        const frame = () => {
+            if (ended) return;
+            if (opts.signal.aborted) { started.stop(); return; }
             const t = audioCtx.currentTime - startT;
-            if (t >= opts.dur) { recorder.stop(); return; }
-            drawPreviewFrame(t);
-            opts.onProgress(t / opts.dur);
-            requestAnimationFrame(renderLoop);
+            if (t >= opts.dur) { started.stop(); return; }
+            try {
+                opts.draw(t);
+            } catch (e) {
+                fail(e);
+                return;
+            }
+            requestAnimationFrame(frame);
         };
-        renderLoop();
+        frame();
     });
 }
 
@@ -9272,14 +9434,20 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
         });
         return { blob, ext: format.kind };
     } catch (e) {
-        if (e instanceof FastRenderCancelled) throw new RenderCancelled();
+        if (e instanceof FastRenderCancelled || opts.signal.aborted) throw new RenderCancelled();
         // A fast render that breaks should cost the teacher a slower export, not
         // the export. Take the proven path and stop offering the fast one.
         console.warn('[render] fast path failed, falling back to real-time recording:', e);
         fastPathVerdicts.set(verdictKey(size, format.video), false);
         if (exportPathPin === 'fast') exportPathPin = null;
         scaffoldRenderLevelOverride = restoreLevel;
-        return renderJobRealtime(opts);
+        try {
+            return await renderJobRealtime(opts);
+        } catch (again) {
+            // This browser cannot record as it plays either, so no way is left: what stopped the video is the encoder.
+            if (again instanceof RecorderUnavailable) throw new ExportFailure('stopped', e);
+            throw again;
+        }
     }
 }
 
@@ -9349,16 +9517,13 @@ function updateStageExportNote() {
  * More than one file comes back as a ZIP so it is still a single download.
  */
 async function renderStageVideos() {
-    if (!appState.files.audioVocal && !appState.files.audioBacking) { alert("No audio!"); return; }
+    if (!appState.files.audioVocal && !appState.files.audioBacking) { showExportMessage(exportMessage(new ExportFailure('no-song'))); return; }
     const stages = selectedExportStages();
-    if (!stages.length) { alert('Tick at least one stage to export.'); return; }
-    appState.scaffold.exportMode = 'progressive';
+    if (!stages.length) { showExportMessage(exportMessage(new ExportFailure('no-stage'))); return; }
 
-    await runRenderBatch('Rendering practice videos…', async (ctx) => {
-        const probe = new AudioContext();
-        const { buffer, dur } = await exportAudioAndDuration(probe, 'full');
-        probe.close();
-        if (dur <= 0) throw new Error('Nothing to render yet — add an audio track or sync some tiles first.');
+    await runExport('Rendering practice videos…', { videos: stages.length }, async (ctx) => {
+        const { buffer, dur } = await decodeForExport('full');
+        if (dur <= 0) throw new ExportFailure('nothing');
 
         const files: { name: string; blob: Blob; kind: VideoFileKind }[] = [];
         for (let i = 0; i < stages.length; i++) {
@@ -9386,8 +9551,14 @@ async function renderStageVideos() {
         // STORE, not DEFLATE: video is already compressed, so deflating it is a
         // long pass over hundreds of megabytes that saves nothing.
         files.forEach(f => zip.file(f.name, f.blob, { compression: 'STORE' }));
-        const bundle = await zip.generateAsync({ type: 'blob', compression: 'STORE' },
-            (m) => setRenderProgress(m.percent / 100, 'Packaging…'));
+        let bundle: Blob;
+        try {
+            bundle = await zip.generateAsync({ type: 'blob', compression: 'STORE' },
+                (m) => setRenderProgress(m.percent / 100, 'Packaging…'));
+        } catch (e) {
+            // The videos are made, but they are read back to be packed, and that can fail (a disk that is full).
+            throw new ExportFailure('storage', e);
+        }
         downloadBlob(bundle, `${projectFileBase()} - practice videos.zip`);
         showSaveNote(savedVideoNote(files.map(f => f.kind)));
     });
@@ -9472,137 +9643,97 @@ function drawScaffoldTitleCard(ctx: CanvasRenderingContext2D, w: number, h: numb
 // canons, count-ins and the sheet mode all keep working) by overriding the
 // scaffold render level for that section only — no app state is duplicated.
 async function renderProgressiveVideo() {
-    if (!appState.scaffold.enabled) { renderVideo('full'); return; }
-    if (!appState.files.audioVocal && !appState.files.audioBacking) { alert("No audio!"); return; }
-    appState.scaffold.exportMode = 'progressive';
-
+    if (!appState.scaffold.enabled) return renderVideo('full');
+    if (!appState.files.audioVocal && !appState.files.audioBacking) {
+        showExportMessage(exportMessage(new ExportFailure('no-song'), { continuous: true }));
+        return;
+    }
     // Real-time by necessity (one continuous MediaRecorder take across the
     // stages), but on the shared overlay: live bar, ETA text and a Cancel that
     // actually stops it — this used to drive the overlay by hand, so Cancel
-    // said "Cancelling…" forever and an encoder error hung the screen.
-    const signal = beginRenderUI('Rendering the progressive practice video…');
-    pausePreview();
-    dom.sync.audio.currentTime = 0;
-    await Promise.all(appState.symbols.map(prepareTile));   // every picture it draws, made before the first frame
+    // said "Cancelling…" forever and an encoder error hung the screen. It ends as every other export does (runExport):
+    // its file is handed over only once it is whole, and a failure, the browser not taking the file among them, is
+    // told (KD91).
+    await runExport('Rendering the progressive practice video…', { continuous: true }, async (ctx) => {
+        const { blob, ext } = await recordProgressive(ctx.signal);
+        downloadBlob(blob, `${projectFileBase()}_progressive.${ext}`);
+        showSaveNote(savedVideoNote([ext]));
+    });
+}
 
+/** Record the progressive practice video and resolve with the whole file: the song at full support, then once a stage. */
+async function recordProgressive(signal: AbortSignal): Promise<{ blob: Blob; ext: VideoFileKind }> {
+    // The video is timed by this context's clock. It is closed once, however the video ends.
     const audioCtx = new AudioContext();
-    let done = false;
-    const finish = () => {
-        if (done) return;
-        done = true;
-        scaffoldRenderLevelOverride = null;
-        endHiResRender();
-        endRenderUI();
-        audioCtx.close();
-        if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime || 0);
-    };
-
-    const levels: number[] = [];
-    for (let n = 0; n <= appState.scaffold.levelCount; n++) levels.push(n);
-
-    const dest = audioCtx.createMediaStreamDestination();
-    const track = appState.files.audioVocal || appState.files.audioBacking;
-    let buffer: AudioBuffer | null = null;
-    if (track) {
-        try { buffer = await track.arrayBuffer().then(ab => audioCtx.decodeAudioData(ab)); }
-        catch (e) { console.warn('Could not decode audio for progressive export:', e); }
-    }
-
-    const perfDur = Math.max(buffer ? buffer.duration : 0, tileTimelineDuration());
-    if (perfDur <= 0) {
-        finish();
-        alert('Nothing to render yet — add an audio track or sync some tiles first.');
-        return;
-    }
-
-    const TITLE_DUR = 2.5;               // seconds per title card
-    const sectionDur = TITLE_DUR + perfDur;
-    const total = sectionDur * levels.length;
-
-    const size = beginHiResRender();
-    if (dom.rendering.title) {
-        dom.rendering.title.textContent = `Rendering the progressive practice video at ${size.w}x${size.h}…`;
-    }
-    // The video is timed by this context's clock: one that never starts would
-    // leave it waiting for good (KD65). It has no other way to be made, so say so.
-    if (!(await soundRuns(audioCtx))) {
-        console.warn('[render] the sound would not start: its AudioContext stayed', audioCtx.state);
-        finish();
-        alert(NO_SOUND);
-        return;
-    }
-    // Every tile's picture at the size this video draws it (slice B2): each stage draws the tiles at the same sizes.
-    await holdExportPictures(perfDur);
-    const canvasStream = dom.result.canvas.captureStream(30);
-    const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    // However the video ends, made, cancelled or never started, the capture ends with it (KD64).
-    const stopCapture = () => canvasStream.getTracks().forEach(t => t.stop());
-
-    let recorder: MediaRecorder;
     try {
-        // Started here, inside the try: a recorder that refuses to start must
-        // close this screen and say so, not escape and leave it up (KD64).
-        recorder = openRecorder(combined);
-    } catch (e) {
-        stopCapture();
-        finish();
-        alert("Recording not supported or codec missing.");
-        return;
-    }
+        const levels: number[] = [];
+        for (let n = 0; n <= appState.scaffold.levelCount; n++) levels.push(n);
 
-    const chunks: BlobPart[] = [];
-    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    recorder.onerror = (e: any) => {
-        stopCapture();
-        finish();
-        alert('The video encoder stopped partway through: ' + (e?.error?.message || 'unknown error'));
-    };
-    recorder.onstop = () => {
-        const cancelled = signal.aborted;
-        if (!cancelled) {
-            const type = recorder.mimeType || "video/webm";
-            const ext: VideoFileKind = type.includes("mp4") ? "mp4" : "webm";
-            downloadBlob(new Blob(chunks, { type }), `${projectFileBase()}_progressive.${ext}`);
-            showSaveNote(savedVideoNote([ext]));
+        const track = appState.files.audioVocal || appState.files.audioBacking;
+        let buffer: AudioBuffer | null = null;
+        if (track) {
+            // A song that cannot be read stops the video: made without it, the practice video would be silent (KD92).
+            try {
+                buffer = await track.arrayBuffer().then(ab => audioCtx.decodeAudioData(ab));
+            } catch (e) {
+                throw new ExportFailure('decode', e);
+            }
         }
-        stopCapture();
-        finish();
-    };
 
-    const startT = audioCtx.currentTime;
-    const started = Date.now();
+        const perfDur = Math.max(buffer ? buffer.duration : 0, tileTimelineDuration());
+        if (perfDur <= 0) throw new ExportFailure('nothing');
 
-    // Schedule one audio playback per section, each starting when its title card
-    // ends, and stopped before the next card so tracks don't bleed across.
-    if (buffer) {
-        for (let i = 0; i < levels.length; i++) {
-            const when = startT + i * sectionDur + TITLE_DUR;
-            const src = audioCtx.createBufferSource();
-            src.buffer = buffer; src.connect(dest);
-            try { src.start(when); src.stop(when + perfDur + 0.05); } catch { /* ignore */ }
+        const TITLE_DUR = 2.5;               // seconds per title card
+        const sectionDur = TITLE_DUR + perfDur;
+        const total = sectionDur * levels.length;
+
+        const size = beginHiResRender();
+        if (dom.rendering.title) {
+            dom.rendering.title.textContent = `Rendering the progressive practice video at ${size.w}x${size.h}…`;
         }
-    }
-
-    function renderLoop() {
-        if (signal.aborted) { recorder.stop(); return; }
-        const t = audioCtx.currentTime - startT;
-        if (t >= total) { recorder.stop(); return; }
-        const si = Math.min(levels.length - 1, Math.floor(t / sectionDur));
-        const localT = t - si * sectionDur;
-        const lvl = levels[si];
-        if (localT < TITLE_DUR) {
-            scaffoldRenderLevelOverride = null;
-            drawScaffoldTitleCard(dom.result.canvas.getContext('2d')!, dom.result.canvas.width, dom.result.canvas.height, lvl, localT / TITLE_DUR);
-        } else {
-            scaffoldRenderLevelOverride = lvl;      // mask cumulative to this level
-            drawPreviewFrame(localT - TITLE_DUR);   // audio for this section also starts at 0
+        // A clock that never starts would leave the video waiting for good (KD65). It has no other way to be made, so
+        // it says so.
+        if (!(await soundRuns(audioCtx))) {
+            console.warn('[render] the sound would not start: its AudioContext stayed', audioCtx.state);
+            throw new RecorderUnavailable([`the sound would not start: its AudioContext stayed ${audioCtx.state}`], NO_SOUND);
         }
-        const frac = t / total;
-        const label = lvl === 0 ? 'Full support' : `Stage ${lvl}`;
-        setRenderProgress(frac, `${label} · ` + etaText(Date.now() - started, frac));
-        requestAnimationFrame(renderLoop);
+        // Every tile's picture at the size this video draws it (slice B2): each stage draws the tiles at the same sizes.
+        await holdExportPictures(perfDur);
+
+        const started = Date.now();
+        return await recordAsItPlays(audioCtx, {
+            dur: total,
+            signal,
+            // One playback per section, each starting when its title card ends, and stopped before the next card so
+            // the tracks don't bleed across.
+            startSound: (dest, startT) => {
+                if (!buffer) return;
+                for (let i = 0; i < levels.length; i++) {
+                    const when = startT + i * sectionDur + TITLE_DUR;
+                    const src = audioCtx.createBufferSource();
+                    src.buffer = buffer; src.connect(dest);
+                    try { src.start(when); src.stop(when + perfDur + 0.05); } catch { /* ignore */ }
+                }
+            },
+            draw: (t) => {
+                const si = Math.min(levels.length - 1, Math.floor(t / sectionDur));
+                const localT = t - si * sectionDur;
+                const lvl = levels[si];
+                if (localT < TITLE_DUR) {
+                    scaffoldRenderLevelOverride = null;
+                    drawScaffoldTitleCard(dom.result.canvas.getContext('2d')!, dom.result.canvas.width, dom.result.canvas.height, lvl, localT / TITLE_DUR);
+                } else {
+                    scaffoldRenderLevelOverride = lvl;      // mask cumulative to this level
+                    drawPreviewFrame(localT - TITLE_DUR);   // audio for this section also starts at 0
+                }
+                const frac = t / total;
+                const label = lvl === 0 ? 'Full support' : `Stage ${lvl}`;
+                setRenderProgress(frac, `${label} · ` + etaText(Date.now() - started, frac));
+            },
+        });
+    } finally {
+        void audioCtx.close().catch(() => undefined);
     }
-    renderLoop();
 }
 
 // --- Project Persistence & Manifest Export ---
@@ -9847,24 +9978,11 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     btnProceed.style.margin = '0';
     btnProceed.textContent = 'Export Anyway';
 
+    let letKeysGo = () => {};
     const close = (focusBack: boolean) => {
-        document.removeEventListener('keydown', onKey, true);
+        letKeysGo();
         overlay.remove();
         if (focusBack && before?.isConnected) before.focus();
-    };
-    const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            close(true);
-        } else if (e.key === 'Tab') {
-            const stops = [...content.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
-            const at = stops.indexOf(document.activeElement as HTMLElement);
-            const next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
-            e.preventDefault();
-            e.stopPropagation();
-            stops[next]?.focus();
-        }
     };
     btnFix.addEventListener('click', () => {
         if (!issues.length) {
@@ -9905,7 +10023,7 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
         if (e.target === overlay) close(true);
     });
 
-    document.addEventListener('keydown', onKey, true);
+    letKeysGo = keepDialogKeys(content, () => close(true));
     document.body.appendChild(overlay);
     // A list of issues too long for its box scrolls there, and the keyboard can reach it to scroll it.
     const list = body.querySelector<HTMLElement>('.warning-issue-list');

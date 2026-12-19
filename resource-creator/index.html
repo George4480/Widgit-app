@@ -833,7 +833,7 @@
         }
 
         /* Custom Warning Modal Styling */
-        .warning-modal-overlay, .load-report-overlay {
+        .warning-modal-overlay, .load-report-overlay, .export-message-overlay {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -890,7 +890,7 @@
         .save-note[hidden] { display: none; }
         .save-note p { margin: 0; }
         .save-note .button { flex: none; margin: 0; }
-        .warning-modal-overlay, .load-report-overlay, #video-processing-overlay, #rendering-overlay {
+        .warning-modal-overlay, .load-report-overlay, .export-message-overlay, #video-processing-overlay, #rendering-overlay {
             overscroll-behavior: contain;
             touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
         }
@@ -2215,6 +2215,11 @@
         .load-report-body [data-part="repaired"] h4 { color: var(--amber); }
         .load-report-body [data-part="missing"] h4 { color: var(--danger); }
         .load-report-body [data-part="notes"] h4 { color: var(--primary-text); }
+        /* An export that did not make its video says so here: what happened, that no video was saved, and what to try. */
+        .warning-modal-content.export-message { border-top-color: var(--danger); }
+        .export-message .warning-modal-title { color: var(--danger); }
+        .export-message .warning-modal-body p { margin: 0; color: var(--text); }
+        .export-message .warning-modal-body p + p { margin-top: 10px; }
         #error-box { border-radius: var(--radius); font-weight: 700; }
 
         /* ================================================================
