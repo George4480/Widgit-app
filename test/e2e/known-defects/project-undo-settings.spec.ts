@@ -63,7 +63,7 @@ test('a canon voice whose entry comes after the song\'s last tile is left out an
     expect(voice3, 'Voice 3 has no entry, and the canon leaves it out').toEqual({ entry: -1, comesIn: false });
     const canon = JSON.parse(fixture021('canon'));
     expect(messages).toEqual([reportOf('Canon', {
-        repaired: ["Voice 3's entry was on tile 21, but the song has 16 tiles, so it was cleared. Voice 3 is left out of the canon until you pick its entry again."],
+        repaired: ["Voice 3's entry was on cue 21, but the song has 16 cues, so it was cleared. Voice 3 is left out of the canon until you pick its entry again."],
         missing: [
             SAID.picturesToDrop([canon.sourceFiles.pdfName]),
             SAID.tracksToAdd({ vocal: canon.sourceFiles.audioVocalName, backing: canon.sourceFiles.audioBackingName }),
@@ -149,18 +149,18 @@ test('a board file that cannot be read is skipped, and the pictures come from th
 test('a recorded timing that cannot be read is said, not dropped without a word', {
     tag: ['@KD79', '@C12'],
 }, async ({ page }) => {
-    // One of the repairs that drop data with nothing said: step 2's times written as text, as another tool might.
+    // One of the repairs that drop data with nothing said: cue 2's times written as text, as another tool might.
     const file = JSON.parse(fixture021('micro'));
     file.timings[1] = { id: 'o2', st: '2.5', et: '4', dir: '' };
     await openApp(page);
     const messages = await loadAndWait(page, JSON.stringify(file), { name: 'micro.json' });
     await settle(page);
-    // The step opens untimed (its times cannot be known), and the report says so. (Its first line of Restored, "4
-    // steps, 3 of them timed.", is checked against the timings by the report's reader.)
+    // The cue opens untimed (its times cannot be known), and the report says so in the owner's words. (Its first line
+    // of Restored, "4 cues, 3 of them timed.", is checked against the timings by the report's reader.)
     const timed = (await hook(page, 'getTimings')).map((t: { start: number; end: number }) => t.end > t.start);
     expect(timed).toEqual([true, false, true, true]);
     expect(messages).toEqual([reportOf('Micro', {
-        repaired: ['The recorded timing of step 2 could not be read, so the step is untimed.'],
+        repaired: ['Cue 2 is now untimed: its recorded timing could not be read.'],
         missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS)],
     })]);
 });

@@ -24,7 +24,7 @@ export const SHOWN_OF_A_KIND = 3;
 export interface LoadReport {
     /** What opened: `Project "Micro" is open.` */
     title: string;
-    /** What came back: the steps and how many are timed, then the pictures and the songs. Never empty. */
+    /** What came back: the cues and how many are timed, then the pictures and the songs. Never empty. */
     restored: string[];
     /** What the file held that could not be used as it was, each saying what it is now. */
     repaired: string[];
@@ -118,14 +118,14 @@ const NOTHING: Lines = { restored: [], missing: [], notes: [] };
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** What the file itself gave back: its tiles, or its steps and how many are timed. */
+/** What the file itself gave back: its tiles, or its cues (the steps of its reading order) and how many are timed. */
 export function stepsLine(s: StepFacts): string {
     if (s.mode === 'board') return `${plural(s.tiles, 'tile')} on ${plural(s.pages, 'page')}.`;
-    if (s.steps === 0) return 'No steps yet.';
+    if (s.steps === 0) return 'No cues yet.';
     const timing = s.timed >= s.steps ? (s.steps === 1 ? 'timed' : 'all timed')
         : s.timed <= 0 ? (s.steps === 1 ? 'not timed yet' : 'none timed yet')
             : `${s.timed} of them timed`;
-    return `${plural(s.steps, 'step')}, ${timing}.`;
+    return `${plural(s.steps, 'cue')}, ${timing}.`;
 }
 
 /** Where the board's pictures stand: which pages have them back, which do not, and how to put them back. */

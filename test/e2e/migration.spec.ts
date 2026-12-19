@@ -5,7 +5,7 @@
 // the save code at the commits named in its expected file), plus four malformed
 // files; expected/<name>.json is the state each must load as, read through the
 // test hook, and the report the load ends with (its `report`: reportOf's parts,
-// without the line that counts the steps, which every load checks against the
+// without the line that counts the cues, which every load checks against the
 // project as it opened). The round trips save
 // every reference project, load it in a fresh page and save it again, and commit
 // the first file under test/fixtures/formats/<version>/, so each later release's
@@ -95,9 +95,9 @@ test.describe('@migration malformed files', () => {
         + 'To put the picture back, select the tile in the Define view and use "Add your own image as a tile".';
     // m2 and m3 are 4-tile songs with the canon of f13-current, an 8-step song: its marks past tile 4 are cleared, and said.
     const CANON_CLEARED = [
-        "Voice 3's entry was on tile 5, but the song has 4 tiles, so it was cleared. Voice 3 is left out of the canon until you pick its entry again.",
-        "Voice 2's phrase reached past the song's last tile (tile 4), so it was cleared, and Voice 2 sings the whole line.",
-        "The canon's ending loop reached past the song's last tile (tile 4), so it was cleared.",
+        "Voice 3's entry was on cue 5, but the song has 4 cues, so it was cleared. Voice 3 is left out of the canon until you pick its entry again.",
+        "Voice 2's phrase reached past the song's last cue (cue 4), so it was cleared, and Voice 2 sings the whole line.",
+        "The canon's ending loop reached past the song's last cue (cue 4), so it was cleared.",
     ];
     const missingSongs = (fixture: string) => SAID.tracksToAdd({ vocal: `fixture-${fixture}-full.wav`, backing: `fixture-${fixture}-backing.wav` });
 
@@ -153,7 +153,7 @@ test.describe('@migration malformed files', () => {
         const text = fixtureText('m3-bad-steps');
         await openApp(page);
         expect(await loadAndWait(page, text, { name: 'm3-bad-steps.json' })).toEqual([reportOf(titleOf(text), {
-            repaired: ['2 steps of the reading order pointed at a tile that does not exist and were left out, with their recorded timing.', ...CANON_CLEARED],
+            repaired: ['2 cues were left out, with their recorded timings: they pointed at tiles that do not exist.', ...CANON_CLEARED],
             missing: [SAID.picturesToDrop(['fixture-m3.pdf']), missingSongs('m3')],
         })]);
         await settle(page);

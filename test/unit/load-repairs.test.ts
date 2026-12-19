@@ -7,10 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-    LEGACY_SCAFFOLD_DEFAULTS, LEGACY_STYLE_DEFAULTS, migrate, normalizeScaffold, normalizeStyle, parseSave, serialize, songLength, upgrade,
+    buildModel, LEGACY_SCAFFOLD_DEFAULTS, LEGACY_STYLE_DEFAULTS, migrate, normalizeScaffold, normalizeStyle, parseSave, serialize, songLength, toDraft, upgrade,
     type Issue, type MigrateResult, type ProjectModel,
 } from '../../src/project';
-import { stepsNamed } from '../../src/project/parse';
+import { LIMITS } from '../../src/project/limits';
+import { cuesNamed } from '../../src/project/parse';
 import { canonOnSong, offSongNote, type CanonMarks } from '../../src/project/marks';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -91,20 +92,20 @@ describe('settings a file holds that the loader changes are said', () => {
     });
 });
 
-describe('repairs to the project itself are said, by the step a person would count', () => {
-    it('names steps as a person counts them', () => {
-        expect(stepsNamed([2])).toBe('step 2');
-        expect(stepsNamed([2, 5])).toBe('steps 2 and 5');
-        expect(stepsNamed([2, 5, 9])).toBe('steps 2, 5 and 9');
-        expect(stepsNamed([1, 2, 3, 4, 5, 6, 7, 8])).toBe('steps 1, 2, 3, 4, 5, 6 and 2 more');
+describe('repairs to the project itself are said, by the cue a person would count, leading with what it is now', () => {
+    it('names cues as a person counts them, from 1, to begin a sentence', () => {
+        expect(cuesNamed([2])).toBe('Cue 2');
+        expect(cuesNamed([2, 5])).toBe('Cues 2 and 5');
+        expect(cuesNamed([2, 5, 9])).toBe('Cues 2, 5 and 9');
+        expect(cuesNamed([1, 2, 3, 4, 5, 6, 7, 8])).toBe('Cues 1, 2, 3, 4, 5, 6 and 2 more');
     });
 
-    it('a recorded timing that cannot be read: the step is untimed, and said (KD79)', () => {
+    it('a recorded timing that cannot be read: the cue is untimed, and said in the owner\'s words (KD79)', () => {
         const f = micro();
         f.timings[1] = { st: '2.5', et: '4', dir: '' };
         const r = ok(f);
         expect(timed(r.model)).toEqual([true, false, true, true]);
-        expect(said(r.issues, 'timings.unreadable').map((i) => i.message)).toEqual(['The recorded timing of step 2 could not be read, so the step is untimed.']);
+        expect(said(r.issues, 'timings.unreadable').map((i) => i.message)).toEqual(['Cue 2 is now untimed: its recorded timing could not be read.']);
     });
 
     it('a timing with one time unreadable is not half kept (a start with no end is no timing)', () => {
@@ -113,44 +114,100 @@ describe('repairs to the project itself are said, by the step a person would cou
         f.timings[3] = { st: null, et: 7, dir: '' };
         const r = ok(f);
         expect(timed(r.model)).toEqual([false, true, true, false]);
-        expect(said(r.issues, 'timings.unreadable')[0].message).toBe('The recorded timings of steps 1 and 4 could not be read, so those steps are untimed.');
+        expect(said(r.issues, 'timings.unreadable')[0].message).toBe('Cues 1 and 4 are now untimed: their recorded timings could not be read.');
     });
 
-    it('pairs by id in the current format, and still counts the step a person sees', () => {
+    it('pairs by id in the current format, and still counts the cue a person sees', () => {
         const f = micro02();
         expect(f.timings.every((t: any) => typeof t.id === 'string')).toBe(true);
         f.timings.reverse();                       // listed in another order: paired by id, not by place
         f.timings.find((t: any) => t.id === f.globalSequence[2].id).et = 'later';
         const r = ok(f);
         expect(timed(r.model)).toEqual([true, true, false, true]);
-        expect(said(r.issues, 'timings.unreadable')[0].message).toMatch(/of step 3 could not be read/);
+        expect(said(r.issues, 'timings.unreadable')[0].message).toMatch(/^Cue 3 is now untimed/);
     });
 
-    it('counts only the steps that are kept: a step left out is said once, with its timing', () => {
+    it('counts only the cues that are kept: a cue left out is said once, with its timing', () => {
         const f = micro();
         f.globalSequence.splice(1, 0, { page: 0, sym: 99 });
         f.timings.splice(1, 0, { st: 'x', et: 'y', dir: '' });
-        f.timings[3] = { st: 'x', et: 4, dir: '' };    // the third kept step
+        f.timings[3] = { st: 'x', et: 4, dir: '' };    // the third kept cue
         const r = ok(f);
-        expect(said(r.issues, 'sequence.invalid-steps')).toHaveLength(1);
-        expect(said(r.issues, 'timings.unreadable').map((i) => i.message)).toEqual(['The recorded timing of step 3 could not be read, so the step is untimed.']);
+        expect(said(r.issues, 'sequence.invalid-steps').map((i) => i.message))
+            .toEqual(['A cue was left out, with its recorded timing: it pointed at a tile that does not exist.']);
+        expect(said(r.issues, 'timings.unreadable').map((i) => i.message)).toEqual(['Cue 3 is now untimed: its recorded timing could not be read.']);
+        const two = micro();
+        two.globalSequence.push({ page: 0, sym: 99 }, { page: 7, sym: 0 });
+        expect(said(ok(two).issues, 'sequence.invalid-steps').map((i) => i.message))
+            .toEqual(['2 cues were left out, with their recorded timings: they pointed at tiles that do not exist.']);
     });
 
-    it('a direction that cannot be read is left out, the timing kept, and said', () => {
+    it('a musical direction that cannot be read is left out, the timing kept, and said', () => {
         const f = micro();
         f.timings[2].dir = 4;
         const r = ok(f);
         expect(r.model.sequence[2].timing).toEqual({ start: 4, end: 5.5, direction: '' });
-        expect(said(r.issues, 'timings.direction').map((i) => i.message)).toEqual(['The direction recorded on step 3 could not be read, and was left out.']);
+        expect(said(r.issues, 'timings.direction').map((i) => i.message)).toEqual(['Cue 3 now has no musical direction: the one recorded could not be read.']);
+        f.timings[0].dir = ['loud'];
+        expect(said(ok(f).issues, 'timings.direction').map((i) => i.message))
+            .toEqual(['Cues 1 and 3 now have no musical direction: the ones recorded could not be read.']);
     });
 
-    it('a stage that cannot be read: the step shows at every stage, and said', () => {
+    it('a stage that cannot be read: the cue shows at every stage, and said', () => {
         const f = micro();
         f.globalSequence[1].removalLevel = 'two';
         f.globalSequence[3].removalLevel = {};
         const r = ok(f);
         expect(r.model.sequence.map((o) => o.removalLevel ?? 0)).toEqual([0, 0, 2, 0]);
-        expect(said(r.issues, 'steps.stage').map((i) => i.message)).toEqual(['The stages of steps 2 and 4 could not be read, so they show at every stage.']);
+        expect(said(r.issues, 'steps.stage').map((i) => i.message)).toEqual(['Cues 2 and 4 now show at every stage: their stages could not be read.']);
+        const one = micro();
+        one.globalSequence[1].removalLevel = 'two';
+        expect(said(ok(one).issues, 'steps.stage').map((i) => i.message)).toEqual(['Cue 2 now shows at every stage: its stage could not be read.']);
+    });
+
+    it('timings past the last cue of the reading order are left out, and said', () => {
+        const f = micro();
+        f.timings.push({ st: 9, et: 10, dir: '' });
+        const r = ok(f);
+        expect(r.model.sequence).toHaveLength(4);
+        expect(said(r.issues, 'timings.extra').map((i) => i.message)).toEqual(["A recorded timing comes after the song's last cue, and was left out."]);
+        f.timings.push({ st: 10, et: 11, dir: '' }, { st: 11, et: 12, dir: '' });
+        expect(said(ok(f).issues, 'timings.extra').map((i) => i.message)).toEqual(["3 recorded timings come after the song's last cue, and were left out."]);
+    });
+
+    it('a project built from its parts says a cue on no tile, and ids it could not use, in cues', () => {
+        // The parser leaves such a cue out before (above); a project put together another way is checked again.
+        const draft = toDraft(ok(micro()).model);
+        draft.steps.splice(1, 0, { page: 0, sym: 99 });
+        expect(said(buildModel(draft).issues, 'sequence.dangling').map((i) => i.message))
+            .toEqual(['Cue 2 was left out: it pointed at a tile that does not exist.']);
+        const f = micro02();
+        f.globalSequence[0].id = 'banana';
+        expect(said(ok(f).issues, 'ids.occurrences').map((i) => i.message))
+            .toEqual(['The cue ids in this file could not be used and have been reassigned.']);
+    });
+
+    it('a reading order too long to open is refused, in cues', () => {
+        const f = micro();
+        f.globalSequence = Array.from({ length: LIMITS.steps + 1 }, () => ({ page: 0, sym: 0 }));
+        const r = migrate(f);
+        expect(r.ok).toBe(false);
+        expect(said(r.issues, 'sequence.too-long').map((i) => i.message)).toEqual([`The reading order has more than ${LIMITS.steps} cues.`]);
+    });
+
+    it('a round loop end past the last cue is cleared, and said by the cue a person counts', () => {
+        const f = micro();
+        f.round = { start: 1, end: 4 };            // a place in the file, from 0: the fifth cue of four
+        const r = ok(f);
+        expect(r.model.round).toEqual({ start: r.model.sequence[1].id, end: null });
+        expect(said(r.issues, 'round.range').map((i) => i.message)).toEqual(["The round loop's end was on cue 5, but the song has 4 cues, so it was cleared."]);
+        f.round = { start: -3, end: 2 };
+        expect(said(ok(f).issues, 'round.range').map((i) => i.message)).toEqual(["The round loop's start could not be read, so it was cleared."]);
+        f.pages[0].symbols = [];                   // no tiles: a song with no cues
+        f.globalSequence = [];
+        f.timings = [];
+        f.round = { start: 0, end: -1 };
+        expect(said(ok(f).issues, 'round.range').map((i) => i.message)).toEqual(["The round loop's start was on cue 1, but the song has no cues, so it was cleared."]);
     });
 
     it('a round loop with an end that cannot be read is cleared whole, and said', () => {
@@ -188,7 +245,7 @@ describe('repairs to the project itself are said, by the step a person would cou
         f.pages[0].sequence = [0, 1];
         const r = ok(f);
         expect(timed(r.model).slice(0, 2)).toEqual([true, true]);
-        expect(said(r.issues, 'timings.extra').map((i) => i.message)).toEqual(["2 recorded timings come after the song's last tile, and were left out."]);
+        expect(said(r.issues, 'timings.extra').map((i) => i.message)).toEqual(["2 recorded timings come after the song's last cue, and were left out."]);
     });
 
     it('a track record, a title, a kind of project or file names that cannot be read are said', () => {
@@ -270,13 +327,16 @@ describe("the canon's marks are checked against the song as a file opens (KD76)"
         }
     });
 
-    it('says what it cleared, and that the voice is left out until its entry is picked again', () => {
+    it('says what it cleared, by the cue a person counts, and that the voice is left out until its entry is picked again', () => {
         expect(offSongNote({ mark: 'entry', voice: 3, at: 20, why: 'past' }, 16))
-            .toBe("Voice 3's entry was on tile 21, but the song has 16 tiles, so it was cleared. Voice 3 is left out of the canon until you pick its entry again.");
-        expect(offSongNote({ mark: 'entry', voice: 2, at: 0, why: 'first' }, 16)).toMatch(/^Voice 2's entry was on the first tile, where the leader starts, so it was cleared\./);
+            .toBe("Voice 3's entry was on cue 21, but the song has 16 cues, so it was cleared. Voice 3 is left out of the canon until you pick its entry again.");
+        expect(offSongNote({ mark: 'entry', voice: 2, at: 0, why: 'first' }, 16)).toMatch(/^Voice 2's entry was on the first cue, where the leader starts, so it was cleared\./);
         expect(offSongNote({ mark: 'entry', voice: 4, at: 'x', why: 'unreadable' }, 16)).toMatch(/^Voice 4's entry could not be read, so it was cleared\./);
-        expect(offSongNote({ mark: 'phrase', voice: 2, why: 'past' }, 1)).toBe("Voice 2's phrase reached past the song's last tile (tile 1), so it was cleared, and Voice 2 sings the whole line.");
+        expect(offSongNote({ mark: 'phrase', voice: 2, why: 'past' }, 1)).toBe("Voice 2's phrase reached past the song's last cue (cue 1), so it was cleared, and Voice 2 sings the whole line.");
         expect(offSongNote({ mark: 'loop', why: 'order' }, 16)).toBe("The canon's ending loop ended before it began, so it was cleared.");
+        // A song with no cues has no last cue to reach past.
+        expect(offSongNote({ mark: 'entry', voice: 2, at: 3, why: 'past' }, 0)).toMatch(/^Voice 2's entry was on cue 4, but the song has no cues, so it was cleared\./);
+        expect(offSongNote({ mark: 'loop', why: 'past' }, 0)).toBe("The canon's ending loop was set, but the song has no cues, so it was cleared.");
     });
 
     /** micro (four steps) with its canon on, three voices and each its own phrase. */
@@ -294,8 +354,8 @@ describe("the canon's marks are checked against the song as a file opens (KD76)"
         expect([style.canonStarts, style.canonEnds]).toEqual([[0, 0, 0], [-1, -1, -1]]);
         expect([style.canonLoopStart, style.canonLoopEnd]).toEqual([2, 3]);
         expect(r.issues.filter((i) => i.code.startsWith('canon.')).map((i) => [i.code, i.path, i.message])).toEqual([
-            ['canon.entry', 'styleConfig.canonEntries[1]', "Voice 3's entry was on tile 21, but the song has 4 tiles, so it was cleared. Voice 3 is left out of the canon until you pick its entry again."],
-            ['canon.phrase', 'styleConfig.canonStarts[0]', "Voice 2's phrase reached past the song's last tile (tile 4), so it was cleared, and Voice 2 sings the whole line."],
+            ['canon.entry', 'styleConfig.canonEntries[1]', "Voice 3's entry was on cue 21, but the song has 4 cues, so it was cleared. Voice 3 is left out of the canon until you pick its entry again."],
+            ['canon.phrase', 'styleConfig.canonStarts[0]', "Voice 2's phrase reached past the song's last cue (cue 4), so it was cleared, and Voice 2 sings the whole line."],
         ]);
     });
 

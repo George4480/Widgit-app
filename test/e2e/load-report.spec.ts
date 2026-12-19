@@ -22,11 +22,12 @@ const MICRO_SONGS = { vocal: 'song8-full-44k.wav', backing: 'song8-backing-44k.w
 const BASIC_SONGS = { vocal: 'song30-full-44k.wav', backing: 'song30-backing-44k.wav' };
 const songFile = (name: string): string => fixtureFile(`audio/${name}`);
 const MICRO_TITLE = 'Project "Micro" is open.';
-const STEP_2_UNREADABLE = 'The recorded timing of step 2 could not be read, so the step is untimed.';
+/** The owner's words (19 December): "say 'Cue 2 is now untimed'", then why. */
+const CUE_2_UNTIMED = 'Cue 2 is now untimed: its recorded timing could not be read.';
 const unknownSection = (key: string) => `The file has a section this version does not know (${key}); it will not be kept if you save.`;
 
 /**
- * Micro with step 2's times written as text, as another tool might (they cannot be read, so the step opens untimed),
+ * Micro with cue 2's times written as text, as another tool might (they cannot be read, so the cue opens untimed),
  * and `sections` sections this version does not know, each said under Notes.
  */
 function microToRepair(sections = 1): string {
@@ -76,13 +77,13 @@ test.describe('@C12 the report a project opens with', () => {
         await expect(dialog).toHaveAttribute('aria-modal', 'true');
         // Its parts in order, each a region named by its heading.
         await expect(dialog.locator('section h4')).toHaveText(['Restored', 'Repaired', 'Missing', 'Notes']);
-        await expect(linesOf(dialog, 'Restored')).toHaveText(['4 steps, 3 of them timed.']);
-        await expect(linesOf(dialog, 'Repaired')).toHaveText([STEP_2_UNREADABLE]);
+        await expect(linesOf(dialog, 'Restored')).toHaveText(['4 cues, 3 of them timed.']);
+        await expect(linesOf(dialog, 'Repaired')).toHaveText([CUE_2_UNTIMED]);
         await expect(linesOf(dialog, 'Missing')).toHaveText([SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS)]);
         await expect(linesOf(dialog, 'Notes')).toHaveText([unknownSection('laterSection1')]);
         // The parts are its description too: a screen reader says them as it opens, not only that the project is open.
         await expect(dialog).toHaveAccessibleDescription([
-            'Restored', '4 steps, 3 of them timed.', 'Repaired', STEP_2_UNREADABLE,
+            'Restored', '4 cues, 3 of them timed.', 'Repaired', CUE_2_UNTIMED,
             'Missing', SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS), 'Notes', unknownSection('laterSection1'),
         ].join(' '));
 
@@ -238,7 +239,7 @@ test.describe('@C12 what the report says of the songs held as a project opens', 
         expect(said).toEqual([
             reportOf('Basic', { missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(BASIC_SONGS)] }),
             reportOf('Micro', {
-                repaired: [STEP_2_UNREADABLE],
+                repaired: [CUE_2_UNTIMED],
                 missing: [SAID.picturesToDrop(['a4p-4x4.pdf']), SAID.tracksToAdd(MICRO_SONGS)],
             }),
         ]);

@@ -15,24 +15,24 @@ const songs = (s: Partial<SongFacts> = {}): SongFacts => ({
 });
 const warn = (code: string, message: string, path = ''): Issue => issueWarning(code, path, message);
 
-describe('the steps line: what the file itself gave back', () => {
-    it('counts the steps and says how many are timed', () => {
-        expect(stepsLine(karaoke(4, 4))).toBe('4 steps, all timed.');
-        expect(stepsLine(karaoke(4, 3))).toBe('4 steps, 3 of them timed.');
-        expect(stepsLine(karaoke(4, 1))).toBe('4 steps, 1 of them timed.');
-        expect(stepsLine(karaoke(4, 0))).toBe('4 steps, none timed yet.');
+describe('the cues line: what the file itself gave back', () => {
+    it('counts the cues (the steps of the reading order) and says how many are timed', () => {
+        expect(stepsLine(karaoke(4, 4))).toBe('4 cues, all timed.');
+        expect(stepsLine(karaoke(4, 3))).toBe('4 cues, 3 of them timed.');
+        expect(stepsLine(karaoke(4, 1))).toBe('4 cues, 1 of them timed.');
+        expect(stepsLine(karaoke(4, 0))).toBe('4 cues, none timed yet.');
     });
 
-    it('speaks of one step as one', () => {
-        expect(stepsLine(karaoke(1, 1))).toBe('1 step, timed.');
-        expect(stepsLine(karaoke(1, 0))).toBe('1 step, not timed yet.');
+    it('speaks of one cue as one', () => {
+        expect(stepsLine(karaoke(1, 1))).toBe('1 cue, timed.');
+        expect(stepsLine(karaoke(1, 0))).toBe('1 cue, not timed yet.');
     });
 
-    it('says when there are no steps yet', () => {
-        expect(stepsLine({ mode: 'karaoke', pages: 1, tiles: 0, steps: 0, timed: 0 })).toBe('No steps yet.');
+    it('says when there are no cues yet', () => {
+        expect(stepsLine({ mode: 'karaoke', pages: 1, tiles: 0, steps: 0, timed: 0 })).toBe('No cues yet.');
     });
 
-    it('counts the tiles and pages of a printable board, which has no steps', () => {
+    it('counts the tiles and pages of a printable board, which has no cues', () => {
         expect(stepsLine({ mode: 'board', pages: 2, tiles: 12, steps: 0, timed: 0 })).toBe('12 tiles on 2 pages.');
         expect(stepsLine({ mode: 'board', pages: 1, tiles: 1, steps: 0, timed: 0 })).toBe('1 tile on 1 page.');
     });
@@ -213,7 +213,7 @@ describe('the songs', () => {
 describe('the warnings', () => {
     it('each go to one part: a tile picture or a song not read is missing, a caution is a note, the rest are repairs', () => {
         const issues = [
-            warn('timings.unreadable', 'The recorded timing of step 2 could not be read, so the step is untimed.'),
+            warn('timings.unreadable', 'Cue 2 is now untimed: its recorded timing could not be read.'),
             warn('version.newer', 'This project was saved by a newer version of See Song (format 0.9.0). Parts of it this version does not know will not be kept if you save.'),
             warn(UNREADABLE_PICTURE, 'The picture on tile 3 of page 1 could not be read, so a placeholder was put there.', 'pages[0].symbols[2]'),
             warn(UNREADABLE_SONG, '"broken.wav" could not be read as a song, so the project opens without sound.', 'audio'),
@@ -223,7 +223,7 @@ describe('the warnings', () => {
         ];
         expect(issueLines(issues)).toEqual({
             repaired: [
-                'The recorded timing of step 2 could not be read, so the step is untimed.',
+                'Cue 2 is now untimed: its recorded timing could not be read.',
                 'The round loop could not be read, so it was cleared.',
             ],
             pictures: ['The picture on tile 3 of page 1 could not be read, so a placeholder was put there. To put the picture back, select the tile in the Define view and use "Add your own image as a tile".'],
@@ -267,7 +267,7 @@ describe('the report', () => {
     it('names the project, and says what came back, what was repaired and what is missing, in that order', () => {
         const report = loadReport(facts({
             issues: [
-                warn('timings.unreadable', 'The recorded timing of step 2 could not be read, so the step is untimed.'),
+                warn('timings.unreadable', 'Cue 2 is now untimed: its recorded timing could not be read.'),
                 warn(UNREADABLE_PICTURE, 'The picture on tile 1 of page 1 could not be read, so a placeholder was put there.', 'pages[0].symbols[0]'),
                 warn('version.newer', 'This project was saved by a newer version of See Song (format 0.9.0). Parts of it this version does not know will not be kept if you save.'),
             ],
@@ -276,8 +276,8 @@ describe('the report', () => {
         }));
         expect(report).toEqual({
             title: 'Project "Micro" is open.',
-            restored: ['4 steps, 3 of them timed.'],
-            repaired: ['The recorded timing of step 2 could not be read, so the step is untimed.'],
+            restored: ['4 cues, 3 of them timed.'],
+            repaired: ['Cue 2 is now untimed: its recorded timing could not be read.'],
             missing: [
                 'The pictures. Drop "a4p-4x4.pdf" on the page to put them back.',
                 'The picture on tile 1 of page 1 could not be read, so a placeholder was put there. To put the picture back, select the tile in the Define view and use "Add your own image as a tile".',
@@ -296,7 +296,7 @@ describe('the report', () => {
             songs: songs({ named: { vocal: 'song8-full-44k.wav', backing: null }, held: { vocal: 'song8-full-44k.wav', backing: null } }),
         }))).toEqual({
             title: 'Project "Micro" is open.',
-            restored: ['4 steps, all timed.', 'The pictures, from "a4p-4x4.pdf".', 'The vocal track, "song8-full-44k.wav".'],
+            restored: ['4 cues, all timed.', 'The pictures, from "a4p-4x4.pdf".', 'The vocal track, "song8-full-44k.wav".'],
             repaired: [], missing: [], notes: [],
         });
     });
@@ -306,7 +306,7 @@ describe('the report', () => {
             songs: songs({ named: { vocal: 'song8-full-44k.wav', backing: 'b.wav' }, held: { vocal: 'broken.wav', backing: null }, unreadable: 'vocal' }),
             issues: [warn(UNREADABLE_SONG, '"broken.wav" could not be read as a song, so the project opens without sound.', 'audio')],
         }));
-        expect(report.restored).toEqual(['4 steps, all timed.']);
+        expect(report.restored).toEqual(['4 cues, all timed.']);
         expect(report.missing).toEqual([
             'The pictures. Drop "a4p-4x4.pdf" on the page to put them back.',
             '"broken.wav" could not be read as a song, so the project opens without sound.',

@@ -177,7 +177,7 @@ export type ReportPart = (typeof REPORT_PARTS)[number][0];
 
 /**
  * The report on a project that opened, as the tests compare it: its title, then one line for each part with anything
- * in it, its items joined by " | " ("Missing: a | b"). Restored's first item, which counts the steps, is left out:
+ * in it, its items joined by " | " ("Missing: a | b"). Restored's first item, which counts the cues, is left out:
  * readReport checks it against the project that opened before it gives the rest.
  */
 export function reportOf(title: string, parts: Partial<Record<ReportPart, readonly string[]>> = {}): string {

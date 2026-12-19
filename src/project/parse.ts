@@ -67,13 +67,22 @@ function readNames(raw: unknown, issues: Issue[]): SourceNames {
     return names;
 }
 
-/** "step 2", "steps 2 and 5", "steps 2, 5 and 9", "steps 2, 3, 4, 5, 6, 7 and 3 more": steps as a person counts them. */
-export function stepsNamed(numbers: readonly number[]): string {
-    if (numbers.length === 1) return `step ${numbers[0]}`;
+/**
+ * "Cue 2", "Cues 2 and 5", "Cues 2, 5 and 9", "Cues 2, 3, 4, 5, 6, 7 and 3 more": the places in the reading order as a
+ * person counts them, from 1, in the owner's word for them (19 December: say "Cue 2 is now untimed"). Each sentence
+ * that names them begins with them, saying what each one is now.
+ */
+export function cuesNamed(numbers: readonly number[]): string {
+    if (numbers.length === 1) return `Cue ${numbers[0]}`;
     const shown = numbers.slice(0, 6);
     const rest = numbers.length - shown.length;
-    if (rest > 0) return `steps ${shown.join(', ')} and ${rest} more`;
-    return `steps ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+    if (rest > 0) return `Cues ${shown.join(', ')} and ${rest} more`;
+    return `Cues ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+}
+
+/** Recorded timings past the song's last cue, which are left out. */
+function extraTimings(n: number): string {
+    return `${n === 1 ? 'A recorded timing comes' : `${n} recorded timings come`} after the song's last cue, and ${n === 1 ? 'was' : 'were'} left out.`;
 }
 
 /** A recorded timing that is there and cannot be used: not a timing at all, or times that are not numbers. */
@@ -103,16 +112,17 @@ function readTiming(raw: unknown): ModelTiming | undefined {
     });
 }
 
-/** Say which steps' recorded timings could not be read (they are untimed), and which steps' directions. */
+/** Say which cues are now untimed (their recorded timings could not be read), and which have lost their musical direction. */
 function sayTimings(issues: Issue[], path: string, unread: readonly number[], undirected: readonly number[]) {
     if (unread.length > 0) {
         issues.push(issueWarning('timings.unreadable', path, unread.length === 1
-            ? `The recorded timing of ${stepsNamed(unread)} could not be read, so the step is untimed.`
-            : `The recorded timings of ${stepsNamed(unread)} could not be read, so those steps are untimed.`));
+            ? `${cuesNamed(unread)} is now untimed: its recorded timing could not be read.`
+            : `${cuesNamed(unread)} are now untimed: their recorded timings could not be read.`));
     }
     if (undirected.length > 0) {
-        issues.push(issueWarning('timings.direction', path,
-            `The direction recorded on ${stepsNamed(undirected)} could not be read, and was left out.`));
+        issues.push(issueWarning('timings.direction', path, undirected.length === 1
+            ? `${cuesNamed(undirected)} now has no musical direction: the one recorded could not be read.`
+            : `${cuesNamed(undirected)} now have no musical direction: the ones recorded could not be read.`));
     }
 }
 
@@ -207,7 +217,7 @@ export function parseSave(raw: unknown): ParseResult {
         issues.push(issueWarning('sequence.not-list', 'globalSequence', 'The reading order is not a list, so it was ignored.'));
     }
     const rawSteps: unknown[] = Array.isArray(raw.globalSequence) ? raw.globalSequence : [];
-    if (rawSteps.length > LIMITS.steps) return fail('sequence.too-long', 'globalSequence', `The reading order has more than ${LIMITS.steps} steps.`);
+    if (rawSteps.length > LIMITS.steps) return fail('sequence.too-long', 'globalSequence', `The reading order has more than ${LIMITS.steps} cues.`);
     // Steps, by their place in the file, whose stage or recorded timing could not be read (said once the steps that
     // are kept are numbered).
     const stageUnread: number[] = [];
@@ -268,8 +278,7 @@ export function parseSave(raw: unknown): ParseResult {
                 if (i < rawTimings.length) pairTiming(s, i, rawTimings[i]);
             });
             if (rawTimings.length > rawSteps.length) {
-                issues.push(issueWarning('timings.extra', 'timings',
-                    `There are ${rawTimings.length - rawSteps.length} more recorded timings than steps in the reading order; the extra ones were left out.`));
+                issues.push(issueWarning('timings.extra', 'timings', extraTimings(rawTimings.length - rawSteps.length)));
             }
         }
     }
@@ -277,10 +286,11 @@ export function parseSave(raw: unknown): ParseResult {
     let steps: DraftStep[] = parsed.filter((s, i): s is DraftStep => s !== null && resolves[i]);
     const droppedCount = rawSteps.length - steps.length;
     if (droppedCount > 0) {
-        issues.push(issueWarning('sequence.invalid-steps', 'globalSequence',
-            `${droppedCount} step${droppedCount === 1 ? '' : 's'} of the reading order pointed at a tile that does not exist and ${droppedCount === 1 ? 'was' : 'were'} left out, with ${droppedCount === 1 ? 'its' : 'their'} recorded timing.`));
+        issues.push(issueWarning('sequence.invalid-steps', 'globalSequence', droppedCount === 1
+            ? 'A cue was left out, with its recorded timing: it pointed at a tile that does not exist.'
+            : `${droppedCount} cues were left out, with their recorded timings: they pointed at tiles that do not exist.`));
     }
-    // Steps as a person counts them: the kept ones, from 1. A step that was left out is said above, with its timing.
+    // Cues as a person counts them: the kept ones, from 1. A cue that was left out is said above, with its timing.
     const keptNumber = new Map<number, number>();
     parsed.forEach((s, i) => { if (s !== null && resolves[i]) keptNumber.set(i, keptNumber.size + 1); });
     const kept = (at: number[]) => at.map((i) => keptNumber.get(i)).filter((n): n is number => n !== undefined);
@@ -288,8 +298,8 @@ export function parseSave(raw: unknown): ParseResult {
     const stages = kept(stageUnread);
     if (stages.length > 0) {
         issues.push(issueWarning('steps.stage', 'globalSequence', stages.length === 1
-            ? `The stage of ${stepsNamed(stages)} could not be read, so it shows at every stage.`
-            : `The stages of ${stepsNamed(stages)} could not be read, so they show at every stage.`));
+            ? `${cuesNamed(stages)} now shows at every stage: its stage could not be read.`
+            : `${cuesNamed(stages)} now show at every stage: their stages could not be read.`));
     }
 
     // ---- the round loop ----
@@ -352,10 +362,7 @@ export function parseSave(raw: unknown): ParseResult {
             });
             sayTimings(issues, 'timings', unread, undirected);
             const beyond = unpaired.slice(order.length).filter((t) => readTiming(t) !== undefined).length;
-            if (beyond > 0) {
-                issues.push(issueWarning('timings.extra', 'timings',
-                    `${beyond === 1 ? 'A recorded timing comes' : `${beyond} recorded timings come`} after the song's last tile, and ${beyond === 1 ? 'was' : 'were'} left out.`));
-            }
+            if (beyond > 0) issues.push(issueWarning('timings.extra', 'timings', extraTimings(beyond)));
         }
     }
 
