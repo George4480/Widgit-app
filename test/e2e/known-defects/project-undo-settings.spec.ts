@@ -4,6 +4,7 @@
 // defect and passes once the defect is fixed. The steps before each final
 // assertion are covered by normal tests in ../characterisation/c12-c16.
 
+import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
 import { hook, openApp, undoInfo } from '../support/app';
 import { fixtureFile } from '../support/fixtures';
@@ -267,6 +268,143 @@ test('one Undo after a Sync or Result edit puts back the state from before it, a
     await undoRedo('a canon entry', async () => (await hook(page, 'getCanon')).entries,
         () => page.locator('#canon-pick-strip .trigger-tile').nth(2).click());
     expect(got).toEqual(want);
+});
+
+/**
+ * Keys pressed at once, in one task of the page's: no timer can run between them, as one could between page.keyboard's
+ * presses, which each wait on a round trip. So a step that waits for a pause of 0.4 s is sure not to be taken between.
+ */
+async function pressAtOnce(page: Page, keys: string[]): Promise<void> {
+    await page.evaluate((ks) => {
+        for (const key of ks) {
+            const target = document.activeElement ?? document.body;
+            target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+        }
+    }, keys);
+}
+
+/** Tile n's start, and the round loop, after each Undo of `undos`. */
+async function afterUndos(page: Page, undos: number): Promise<{ starts: number[]; loop: number[]; directions: string[] }[]> {
+    const read = async () => {
+        const t = await hook(page, 'getTimings');
+        const r = await hook(page, 'getRound');
+        return { starts: t.map((x) => x.start), loop: [r.start, r.end], directions: t.map((x) => x.direction) };
+    };
+    const out = [];
+    for (let i = 0; i < undos; i++) {
+        await expect(undoButton(page)).toBeEnabled();
+        await undoButton(page).click();
+        await expect(redoButton(page)).toBeEnabled();
+        out.push(await read());
+    }
+    return out;
+}
+
+// KD72, found reviewing B3's first part (#92): a run of nudges takes its undo step once the nudges pause for 0.4 s. An edit
+// made before then went into the same step, so one Undo took back the edit and the nudges with it.
+test.fail('an edit made within 0.4 s of a nudge is an undo step of its own: one Undo takes back the edit, not the nudges', {
+    tag: ['@known-defect', '@KD72', '@C13'],
+    annotation: {
+        type: 'known-defect',
+        description: 'saveHistoryState (index.tsx) clears the timer a run of nudges is waiting on and saves the project once, so the nudges and the next edit are one undo step.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
+    const before = (await hook(page, 'getTimings')).map((t) => t.start);
+    const loop = await hook(page, 'getRound');
+    // Two nudges to tile 1, then [ marks the round loop's start on it: as quickly as a held key and the next can come.
+    await pressAtOnce(page, ['ArrowRight', 'ArrowRight', '[']);
+    const nudged = [before[0] + 0.02, ...before.slice(1)];
+    expect((await hook(page, 'getTimings'))[0].start).toBeCloseTo(nudged[0], 5);
+    expect((await hook(page, 'getRound')).start, 'the loop starts on tile 1').toBe(0);
+    const undone = await afterUndos(page, 2);
+    expect(undone.map((u) => ({ starts: u.starts.map((s) => Math.round(s * 1000)), loop: u.loop }))).toEqual([
+        { starts: nudged.map((s) => Math.round(s * 1000)), loop: [loop.start, loop.end] },   // the mark, and only the mark
+        { starts: before.map((s) => Math.round(s * 1000)), loop: [loop.start, loop.end] },   // then the nudges
+    ]);
+});
+
+// KD72: the step was taken when the pause came, from the project as it was then, so an edit under way at that moment
+// went into the nudges' step half done: here a direction being typed, whose first letter came within the 0.4 s.
+test.fail('an edit under way when the nudges pause stays out of their undo step', {
+    tag: ['@known-defect', '@KD72', '@C13'],
+    annotation: {
+        type: 'known-defect',
+        description: 'saveHistoryStateSoon (index.tsx) saves the project when its 0.4 s timer fires, not as the last nudge left it, so a direction typed meanwhile is taken in half typed.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
+    const before = (await hook(page, 'getTimings')).map((t) => t.start);
+    const typed = (value: string, commit: boolean) => page.evaluate(([v, c]) => {
+        const field = document.querySelector<HTMLInputElement>('#input-sync-direction')!;
+        field.value = v as string;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        if (c) field.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [value, commit] as const);
+    // A nudge, and the direction's first letter at once; the rest after the nudges' pause, and then the field is left.
+    await pressAtOnce(page, ['ArrowRight']);
+    await typed('S', false);
+    await page.waitForTimeout(700);
+    await typed('Softly', true);
+    expect((await hook(page, 'getTimings'))[0].direction).toBe('Softly');
+    const undone = await afterUndos(page, 2);
+    expect(undone.map((u) => ({ start: Math.round(u.starts[0] * 1000), direction: u.directions[0] }))).toEqual([
+        { start: Math.round((before[0] + 0.01) * 1000), direction: '' },   // the direction, all of it; the nudge stays
+        { start: Math.round(before[0] * 1000), direction: '' },            // then the nudge
+    ]);
+});
+
+// KD72: nudges to two tiles, one run straight after the other, were one undo step.
+test.fail('nudges to another tile, made within 0.4 s, are an undo step of their own', {
+    tag: ['@known-defect', '@KD72', '@C13'],
+    annotation: {
+        type: 'known-defect',
+        description: 'saveHistoryStateSoon (index.tsx) restarts one timer for every nudge, whichever tile it moves, so two tiles\' runs of nudges are one undo step.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 1 is selected').toBe(0);
+    const before = (await hook(page, 'getTimings')).map((t) => Math.round(t.start * 1000));
+    // Tile 1 later by 0.01 s, then the next tile selected and moved later by 0.01 s.
+    await pressAtOnce(page, ['ArrowRight', 'ArrowDown', 'ArrowRight']);
+    expect((await hook(page, 'getUi')).selectedSyncIndex, 'tile 2 is selected').toBe(1);
+    const undone = await afterUndos(page, 2);
+    expect(undone.map((u) => u.starts.map((s) => Math.round(s * 1000)))).toEqual([
+        [before[0] + 10, ...before.slice(1)],   // tile 2's nudge alone
+        before,                                  // then tile 1's
+    ]);
+});
+
+// KD73, found reviewing B3's first part (#92): Undo and Redo put back the timing correction, but the Result view's slider
+// and its number went on showing the value they had, so the preview and the slider disagreed.
+test.fail('Undo and Redo move the timing correction slider and its number with the correction they put back', {
+    tag: ['@known-defect', '@KD73', '@C13'],
+    annotation: {
+        type: 'known-defect',
+        description: 'applyHistorySnapshotNow (index.tsx) puts back interaction.latencyOffset but not #latency-slider or #latency-val; opening a project sets both.',
+    },
+}, async ({ page }) => {
+    await timedProject(page);
+    await toResult(page);
+    const shown = async () => ({
+        correction: (await hook(page, 'getTiming')).latencyOffset,
+        slider: await page.locator('#latency-slider').inputValue(),
+        number: ((await page.locator('#latency-val').textContent()) ?? '').trim(),
+    });
+    const before = await shown();
+    expect(before).toEqual({ correction: 0, slider: '0', number: '0.00' });
+    await page.locator('#latency-slider').fill('200');
+    const moved = await shown();
+    expect(moved).toEqual({ correction: 0.2, slider: '200', number: '0.20' });
+    await undoButton(page).click();
+    await expect(redoButton(page)).toBeEnabled();
+    const undone = await shown();
+    await redoButton(page).click();
+    await expect(redoButton(page)).toBeDisabled();
+    expect({ undone, redone: await shown() }).toEqual({ undone: before, redone: moved });
 });
 
 // B3, with KD42's fix: a recording left for another view ends there with what was tapped, as one undo step, so Undo,
