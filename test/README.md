@@ -28,6 +28,14 @@ the same rate. `test/e2e/environment.spec.ts` checks all of this, locally and in
   Liberation Sans and Liberation Serif. Licences are beside the fonts.
 - **Audio.** An init script makes the app's default `AudioContext` run at 44.1 kHz.
   Timing tests render through an `OfflineAudioContext` at an explicit rate.
+- **Video encoders.** This Chromium encodes H.264 (the High, Main and Constrained
+  Baseline profiles) at 720p and 1080p, VP9 and VP8, and Opus, but not AAC. Chromium
+  encodes AAC with the system's encoder, and Linux offers none. It decodes AAC and
+  H.264. Its recorder records MP4 with H.264, but not with AAC. So here a video with
+  sound is a WebM, and a silent one is an MP4. `environment.spec.ts` records this.
+- **FFmpeg** stands in for the missing AAC encoder in one export test
+  (`support/aac.ts`). CI installs it. Without it, a local run skips that test; on
+  CI the test fails instead.
 - **Network.** Every browser test fails if the page requests another origin. The
   analytics script, which the app requests from its own origin, gets an empty
   response.
@@ -506,14 +514,22 @@ breaks of the check were each caught.
 ## Exports
 
 `test/e2e/export.spec.ts` makes each video through its own button and reads the
-file back: `support/webm.ts` parses the WebM, and `support/exports.ts` decodes it
-in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
-48 kHz for audio).
+file back: `support/webm.ts` parses a WebM and `support/mp4.ts` an MP4, and
+`support/exports.ts` decodes it in the page (WebCodecs `VideoDecoder` for frames,
+an `OfflineAudioContext` at 48 kHz for audio). Each test expects the format this
+browser makes (`expectedKind`, `expectedRecordingKind`), from what its encoders
+take: an MP4 (H.264, AAC) where both encode, a WebM (VP9, Opus) otherwise. After
+each save it checks the note naming that format, inside the window
+(`expectSavedNote`), on a phone too. The MP4 reader
+reads boxes, sample tables, edit lists, and the fragments Chrome's recorder writes.
+It was checked against FFmpeg's reading of the same files (packets, key frames,
+sizes).
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**
-  - a VP9 track of 1280×720, and an Opus track; a Backing video with no backing
-    file has no audio track (a silent video of the Full length);
+  - a picture track of 1280×720 and a sound track in the expected format. A
+    Backing video with no backing file has no sound track: a silent video of the
+    Full length, which is an MP4 here;
   - `ceil(length × 30)` frames ±1, where length is the longer of the song and
     the last tile's end + 1.5 s, or a canon's following voices;
   - first and last frames not blank, and the frame mid-way through tile 3 at
@@ -540,6 +556,16 @@ in the page (WebCodecs `VideoDecoder` for frames, an `OfflineAudioContext` at
 - **Stage videos (fast path), `micro`:** one stage as one file, with the stage's
   masking checked against `exportFrameAt` and its audio against micro's Full
   entry in `pcm.json`; every stage as a zip, with the file names inside it.
+- **MP4 with AAC sound (fast path), `micro`'s Full video**, the file Chrome and
+  Edge make on Windows and macOS. This Chromium has no AAC encoder, so
+  `support/aac.ts` installs one in the page that encodes with FFmpeg. Like a system
+  encoder, it begins with 1024 samples of its own and doesn't declare them. The
+  test checks:
+  - the index before the media (a fast start), with every sample listed in it;
+  - the frames and pictures, as on the fast path above;
+  - the sound: an edit list that skips exactly those 1024 samples, the sound on
+    its source to within 5 ms, and its loudness within the envelope tolerance of
+    the WebM's in `pcm.json`.
 
 Recorded as they are on the real-time path, not treated as defects:
 
@@ -1237,7 +1263,8 @@ on Node 22:
   every repository check), `npm run build` and `npm run test:unit`.
   `npm audit --omit=dev` runs as a report that doesn't fail the build.
 - **Chromium tests, in three shards:** the Playwright headless shell
-  (`npx playwright install --with-deps --only-shell chromium`), then every
+  (`npx playwright install --with-deps --only-shell chromium`) and FFmpeg (for
+  the stand-in AAC encoder, `support/aac.ts`), then every
   browser test except those tagged `@slow`, split three ways (`--shard=1/3` to
   `3/3`) and run side by side. In one job they take about 11 minutes on a 4-core
   machine with CI's 2 workers. Each shard uploads its report and results if

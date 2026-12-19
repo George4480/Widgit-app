@@ -4,6 +4,50 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Videos save as MP4 wherever the browser can make one, and a note says which format was saved
+
+**For playback outside See Song.** The videos were all WebM, which many players outside a browser don't open.
+- **MP4 first.** The Full, Backing, stage and progressive videos are MP4 files (H.264 pictures, AAC sound) wherever
+  the browser encodes both. Chrome and Edge on Windows and macOS have the AAC encoder this needs. Where it is missing,
+  in Firefox and in Chromium on Linux, a video with sound is a WebM as before (VP9 or VP8 pictures, Opus sound). A
+  video without sound (a Backing video with no backing track) is an MP4 wherever H.264 encodes. The frame-by-frame
+  export chooses from what the browser's encoders take (`pickExportFormat`, `src/render.ts`). The real-time recorder
+  asks for MP4 with AAC first (`src/runtime/recorder.ts`). A file's ending is its own format.
+- **The MP4 starts fast:** its index comes before the pictures and sound, so a player can start before it has the
+  whole file. An AAC encoder begins with 1024 samples of its own, and the file's edit list skips them, so the sound
+  starts with the pictures (within 5 ms of the source, tested). The pictures get the higher bitrate the recorder's
+  MP4 files always had: H.264 needs more bits than VP9 for the same look.
+- **A note names the format,** under the app bar where the Save project note shows: "Saved as an MP4 video: the
+  format most video players open." Windows hides a file's ending unless asked, so the name may not show it. For a
+  WebM, the note says that this browser can't make the video as MP4, that WebM plays in Chrome, Edge, Firefox and VLC,
+  and that Chrome or Edge on Windows or a Mac make MP4. A ZIP of stage videos says what it holds. On a phone, where the
+  page scrolls the app bar out of the window to reach the video buttons, the note goes at the top of the window: under
+  the bar, as the Save project note sits, it would have been out of sight. On a window that narrow it keeps the same
+  gap from the left edge as from the right; it had met the left edge.
+- **Not verified (no device here):** that Chrome and Edge on Windows and macOS make the MP4 with sound, and that it
+  plays on a classroom Windows computer and an iPad, in the teacher's player. `docs/verification/export-devices.md`
+  lists the checks.
+
+Tests:
+- **New readers and a stand-in encoder.**
+  - `support/mp4.ts` reads MP4 files: boxes, sample tables, edit lists, and the fragments Chrome's recorder writes. It
+    matched FFmpeg's reading of the same files (packets, key frames, sizes).
+  - `support/aac.ts` stands in for the AAC encoder that this Chromium lacks, as CI's does, using FFmpeg's.
+- **New tests** in `export.spec.ts`:
+  - micro's Full video as an MP4 with AAC sound, through the stand-in encoder. It checks the fast start, every sample
+    listed in the index, the frames and pictures, and the edit list skipping the encoder's 1024 samples. It also checks
+    the sound's lag against its source and its loudness against the WebM's.
+  - On a phone, the note after a save from the foot of the page shows inside the window, with a gap either side.
+- **Changed tests.**
+  - The export tests expect the format this browser can make, read MP4 and WebM alike, and check the note after each
+    save. In this Chromium, a silent Backing video is an MP4 and a video with sound is a WebM.
+  - `export-smoke.spec.ts` reads an MP4's timing too.
+  - `rhythm-make.spec.ts` names the files by their format.
+  - `environment.spec.ts` records H.264 at 720p and 1080p, no AAC encoder, and the recorder's MP4 formats.
+  - `hooks.spec.ts`: `forceExportPath` gives the codec of the open project's Full video.
+- **Unit tests:** `recorder.test.ts` (MP4 first) and the new `export-format.test.ts` (the format choice and the note).
+- **CI:** the Chromium shards install FFmpeg for the stand-in encoder.
+
 ## Unreleased — Editing keeps what was recorded: every Sync and Result edit can be undone, and no key or press wipes the timings by mistake (B3, first part)
 
 **Slice B3, first part: "recorded timings survive editing".** Fixes KD10, KD15, KD16, KD18 to KD22, KD39, KD41, KD42 and

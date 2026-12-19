@@ -1,6 +1,6 @@
 # See Song: delivery plan (amended)
 
-> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. See "Where things stand" for what is merged (updated 2026-12-18).
+> Status: approved in principle on 2026-12-11 with the eight amendments below. This document is the sequence of record; `docs/plan.md` stays the specification of the See Song engine. See "Where things stand" for what is merged (updated 2026-12-19).
 
 ## Context
 
@@ -38,7 +38,7 @@ What is wanted, in order:
 
 ## Where things stand
 
-*Updated 2026-12-18. Earlier updates: 2026-12-11 (slices 0 and A), 2026-12-12 (the start menu, the project-format document, the first Rhythm sets, the Result drop-down) and 2026-12-17.*
+*Updated 2026-12-19. Earlier updates: 2026-12-11 (slices 0 and A), 2026-12-12 (the start menu, the project-format document, the first Rhythm sets, the Result drop-down), 2026-12-17 and 2026-12-18.*
 
 - **Done, on `main`:**
   - Release 0, slice 0 (#41, #42, #40) and slice A: reopening projects with one model, one loader and pictures that come back (#43).
@@ -147,10 +147,10 @@ What is wanted, in order:
 - **The owner's review of 18 December (second message): trust before new features.** Three ways an edit, a load or a file could quietly let a teacher down, and the next teaching feature:
   1. **Loading says exactly what survived:** what was restored, what was repaired and what is missing; matching a board skips an unreadable file and can be cancelled. The owner would have done this before packaging. Packaging had already shipped (#90), and a package opens through the same loader, so the report covers both.
   2. **A round or canon is retested after editing, not only after making it:** delete the entry cue, shorten the order, undo, reopen, export. The app keeps a valid loop or clears it and says so; it never starts a voice in the wrong place. Bundled with the four-voice lane and unison checks. Checked against the code, this found more than the register held: the canon's entries, phrases and ending loop are positions in the line and follow no edit, so deleting a step moves a voice's entry to whichever tile takes its place (KD71, recorded with its test in that PR).
-  3. **Playback outside See Song:** a Full and Backing pair tried on a classroom Windows computer and an iPad, in the player the teacher uses; if playback is the blocker, a compatible download comes before more export styles. Every export path writes WebM first (VP9 video, Opus sound). Microsoft recommends MP4 with H.264 video and AAC sound for PowerPoint, though it lists WebM; whether an iPad's own apps open WebM is not known. The test browsers here encode H.264 but not AAC (Chromium 158 on Linux; per MDN, Firefox and desktop Linux have no AAC encoder), so only the owner's device check can show a file with AAC sound playing (`docs/verification/export-devices.md`).
+  3. **Playback outside See Song:** a Full and Backing pair tried on a classroom Windows computer and an iPad, in the player the teacher uses; if playback is the blocker, a compatible download comes before more export styles. Every export path wrote WebM first (VP9 video, Opus sound). Microsoft recommends MP4 with H.264 video and AAC sound for PowerPoint, though it lists WebM; whether an iPad's own apps open WebM is not known. **The compatible download is built (19 December, PR #93):** every video is an MP4 (H.264, AAC) wherever the browser encodes both, a WebM elsewhere, and a note names the format. The test browsers here encode H.264 but not AAC (Chromium 153 on Linux; per MDN, Firefox and desktop Linux have no AAC encoder). So the MP4 with sound is tested through a stand-in AAC encoder, FFmpeg's, and only the owner's device check can show one made by Windows' or macOS's encoder playing (`docs/verification/export-devices.md`, "The classroom pair").
   4. **The next teaching feature: named versions of the same song:** the same pictures and cue times with the vocals changed (a reduced vocal lead, or the backing only), without cloning or retiming the project. In the owner's words, "the feature I'd put behind the £30 pilot, not another activity type". It is this plan's practice versions (Release 3b's voice level), narrowed and brought forward. It needs the alignment check first (Release 1b). The Backing video already reuses the cue times recorded against the Full song, with no check that the two recordings line up; a reduced vocal mixes the two, which only sounds right when they line up to a few milliseconds.
 - **Now, in this order, each its own PR from `main`:**
-  1. MP4 download: H.264 video and AAC sound wherever the browser says it can encode both, WebM elsewhere; the finished message names the format. First, because it is small, so the owner's one device check can try the file teachers will actually get.
+  1. ~~MP4 download~~ **Done (PR #93):** H.264 video and AAC sound wherever the browser says it can encode both, WebM elsewhere; the note after a save names the format. First, because it is small, so the owner's one device check can try the file teachers will actually get.
   2. Rounds and canons survive editing (KD71): each mark follows its tile through removals, insertions, reorders and undo; a mark whose tile is gone is cleared, and the canon picker and the export warning say so. Tested as the owner described, with the four-voice lane and unison checks.
   3. The load report.
   4. B3's second part: one export at a time, undisturbed, recovering from failures (KD29 to KD31, KD51; B3.4 to B3.6 and B3.9).

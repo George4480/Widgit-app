@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { captureDownload, hook, undoInfo } from './support/app';
-import { analyseVideo, exportFile, frameCount, FPS, setExportSize, songSec } from './support/exports';
+import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, TRACK_CODES } from './support/exports';
 import { openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
@@ -410,13 +410,16 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await setExportSize(page, 720);
         const song = await songSec(page);
         const pcm: Record<string, { peak: number; duration: number }> = {};
+        // Both tracks have sound: an MP4 where this browser encodes H.264 and AAC, a WebM otherwise.
+        const kind = await expectedKind(page, { sound: true });
         for (const track of ['full', 'backing'] as const) {
             const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', { path: 'fast', timeoutSec: 180 });
             const a = await analyseVideo(page, file.buffer, [], {});
-            expect(a.video).toMatchObject({ codec: 'V_VP9', width: 1280, height: 720 });
+            expect(a.kind, `${track}: ${file.name}`).toBe(kind);
+            expect(a.video).toMatchObject({ codec: TRACK_CODES[kind].video, width: 1280, height: 720 });
             expect(Math.abs(a.video.frames - frameCount(song)), `${track}: frames`).toBeLessThanOrEqual(1);
             expect(a.firstFrame.lumaStd, `${track}: first frame is not blank`).toBeGreaterThan(2);
-            expect(a.audio?.codec, `${track}: audio track`).toBe('A_OPUS');
+            expect(a.audio?.codec, `${track}: audio track`).toBe(TRACK_CODES[kind].audio);
             expect(a.pcm!.peak, `${track}: audio is not silent`).toBeGreaterThan(0.05);
             expect(Math.abs(a.pcm!.duration - song), `${track}: audio length`).toBeLessThanOrEqual(1 / FPS);
             pcm[track] = { peak: a.pcm!.peak, duration: a.pcm!.duration };

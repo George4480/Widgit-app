@@ -2,8 +2,12 @@
 // the frame-by-frame encoder, on machines where that encoder is slower than the song, and always for the progressive
 // practice video (index.tsx: renderJobRealtime and renderProgressiveVideo).
 //
-// Which format to ask for. MediaRecorder.isTypeSupported says which formats a browser records in, but a yes there is
-// not the whole answer:
+// Which format to ask for. MP4 first, with H.264 pictures and, for a stream with sound, AAC sound: the kind of file the
+// most players take, as the frame-by-frame export makes wherever it can (src/render.ts, pickExportFormat). Chrome and
+// Edge record it where they have an AAC encoder, as on Windows and macOS; Chromium on Linux does not offer it, and
+// records the WebM it always did. A browser offering MP4 only with other sound (Chromium on Linux offers H.264 with
+// Opus) is not asked for that: few players outside a browser play Opus in an MP4. MediaRecorder.isTypeSupported says
+// which formats a browser records in, but a yes there is not the whole answer:
 //   - A list of codecs must name one for every kind of track the stream carries. Firefox accepts
 //     "video/webm;codecs=vp8", then at start() refuses to record a sound track under it ("An audio track cannot be
 //     recorded: video/webm;codecs=vp8 indicates an unsupported codec"; CI, 18 December 2026). So a stream with sound
@@ -38,10 +42,15 @@ export interface RecorderApi<R extends RecorderLike> {
 /** The format to try last: none named, so the browser records in its own. */
 export const OWN_FORMAT = '';
 
+/** MP4 with H.264 pictures and AAC sound: the format the real-time export asks for first, for a stream with sound. */
+export const MP4_WITH_AAC = 'video/mp4;codecs=avc1,mp4a.40.2';
+/** MP4 with H.264 pictures, for a stream without sound. */
+export const MP4_SILENT = 'video/mp4;codecs=avc1';
+
 /** The formats to ask for, best first, ending with the browser's own. */
 export function recorderFormats(withSound: boolean): string[] {
     const codecs = withSound ? ['vp9,opus', 'vp8,opus'] : ['vp9', 'vp8'];
-    return [...codecs.map((c) => `video/webm;codecs=${c}`), 'video/webm', 'video/mp4', OWN_FORMAT];
+    return [withSound ? MP4_WITH_AAC : MP4_SILENT, ...codecs.map((c) => `video/webm;codecs=${c}`), 'video/webm', 'video/mp4', OWN_FORMAT];
 }
 
 /** What the person is told when no recorder will start. */

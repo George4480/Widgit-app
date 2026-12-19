@@ -10,11 +10,17 @@ cannot record (no MediaRecorder, no format it will start, or sound that will not
 videos are encoded frame by frame instead, more slowly. The progressive video cannot be made there, and the app says
 why (KD66).
 
+**Which file.** Either way, a video is an MP4 (H.264 pictures, AAC sound) wherever the browser encodes both, and a WebM
+(VP9 or VP8 pictures, Opus sound) where it does not. A video without sound needs only H.264 for an MP4. Chromium has
+AAC where the system provides an encoder, as Windows and macOS do. Chromium on Linux, CI's included, has none, so
+there a video with sound is a WebM. Once a video is saved, a note names its format. For a WebM it says where WebM
+plays and how to get an MP4.
+
 ## Checked automatically, on every pull request
 
 | Browser | How | What is checked | Blocks a merge |
 |---|---|---|---|
-| Chromium | the whole browser suite (`test/e2e/export.spec.ts`, the characterisation suites) | frame-by-frame and real-time exports: frame count or length, size, codec, sound, pictures against the golden frames | yes |
+| Chromium | the whole browser suite (`test/e2e/export.spec.ts`, the characterisation suites) | frame-by-frame and real-time exports: frame count or length, size, codec, sound, pictures against the golden frames, and the note naming the format. MP4 too: a silent Backing video is an MP4 here, and one test makes an MP4 with AAC sound through a stand-in for the AAC encoder this Chromium lacks (FFmpeg's), checking the sound's timing against its source | yes |
 | Firefox | `test/e2e/export-smoke.spec.ts`, in the "Firefox and WebKit smoke tests" job | the `micro` project's Full video made each way, each pinned, and its progressive video: a WebM or MP4 file, the right length (within a frame when encoded frame by frame, within 0.2 s when recorded as it plays), a sound track, and first and last pictures that are neither blank nor the same picture, as Chromium decodes the file. Where the browser cannot record, the progressive video must be refused with the app's message, its reason in the console, and the screen closed | no: it reports |
 | WebKit (Playwright's, on Linux) | the same | the same | no: it reports |
 
@@ -77,12 +83,24 @@ From each browser's file in the report; both took the frame-by-frame way:
   to encode frame by frame (a 1080p export, or a slow laptop), and always for the progressive video. CI cannot run it
   (above). The format is known to be accepted; the file is not known to be right.
 - Playing an exported file in other players (QuickTime, VLC, a classroom's media system) is not checked.
-- **A risk for Apple devices, unverified.** The app saves WebM (VP9, or VP8) whenever the browser can encode it, and MP4
-  only where a browser can neither encode nor record WebM; Firefox and WebKit both saved WebM. Apple's own players have not
-  traditionally opened WebM, so if Safari saves WebM too, a video made on a Mac or an iPad may need another player
-  there. Only a device can settle this (the check below, step 3).
+- **MP4 with sound from a real AAC encoder: unverified.** Chrome and Edge on Windows and macOS should make one: Chromium
+  encodes AAC with the system's encoder there. No such machine has run it. The MP4 checked here had its sound encoded by
+  FFmpeg standing in for that encoder. That proves how the app puts the sound in the file and times it, not how Windows'
+  or macOS's encoder behaves.
+- **Apple devices: unverified.** Apple's own players have not traditionally opened WebM. A video saved as MP4 avoids
+  that, but whether Safari makes an MP4 or a WebM is not known without a device. Its recorder records MP4, and its
+  frame-by-frame encoders have not been checked. The classroom check below settles what matters: whether the files
+  play where they will be used.
 
 ## If a device becomes available
+
+**The classroom pair (the owner's check, first):** on the Windows computer a video will be made on, in Chrome or Edge:
+1. Make the four-note warm-up's 720p Full and Backing videos (steps 1 and 2 below).
+2. Pass if each note says "Saved as an MP4 video", or record what it says instead.
+3. Play both in the player the teacher will use: on the classroom Windows computer, and on an iPad (copied to Files or
+   Photos). Pass if each plays from start to end, the Full video's sound starts with its first picture and stays with
+   the cue pictures, and the Backing video's pictures match the Full video's.
+4. Add a row to the table at the end, one for each player.
 
 **Firefox, on a computer with sound:** make the four-note warm-up's progressive video (as below, steps 1 and 3, with
 the progressive video in place of the Full video). It is recorded as it plays, so this checks the way CI cannot.

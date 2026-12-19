@@ -3,15 +3,15 @@
 // report. Safari itself is unverified: there is no device (docs/verification/export-devices.md).
 //
 // Each way the app can make a video is taken on purpose. The app chooses between encoding frame by frame and recording
-// the canvas as it plays by timing the machine (chooseFastCodec, index.tsx), so a run left to choose takes whichever
+// the canvas as it plays by timing the machine (chooseFastFormat, index.tsx), so a run left to choose takes whichever
 // way the machine's speed that day decides: CI's runners took the frame-by-frame way until 18 December 2026, then the
 // recording way, which failed in both browsers (Firefox refused the format asked for, KD63, then its sound never
 // started, KD65; WebKit has no MediaRecorder). So the Full video is made both ways, each pinned, and the progressive
 // video, which always records as it plays. Where a browser cannot record as it plays, the pinned recording way goes on
 // frame by frame (KD66) and its note says so; the progressive video cannot be made there, and the app must say why.
 //
-// The file is judged as that browser made it, whichever container it chose (WebM, or MP4 where a browser records
-// that): it has a video and a sound track, it lasts as long as it should (within a frame when encoded frame by frame,
+// The file is judged as that browser made it, whichever container it chose (an MP4 where the browser encodes H.264 and
+// AAC, or records them as it plays; a WebM otherwise): it has a video and a sound track, it lasts as long as it should (within a frame when encoded frame by frame,
 // within the real-time recorder's 0.2 s when recorded as it plays), and its first and last pictures are not blank and
 // not the same picture (a video that froze on its first frame is not an export). Chromium decodes the pictures, whichever
 // browser made the file: Playwright's WebKit on Linux drew a flat picture from its own file (CI, 18 December 2026),
@@ -24,6 +24,7 @@ import { manifest } from './support/fixtures';
 import { buildProject } from './support/project';
 import { exportFile, FPS, TITLE_SEC } from './support/exports';
 import { recordingProbe, recordingStatus } from './characterisation/c10-11-helpers';
+import { parseMp4, trackSamples } from './support/mp4';
 import { parseWebm, trackBlocks } from './support/webm';
 import { expect, test } from './support/test';
 
@@ -38,23 +39,10 @@ const MIN_CHANGE = 2;
 
 interface Facts { kind: 'webm' | 'mp4'; seconds: number; video: boolean; audio: boolean; frameByFrame: boolean; codecs: string }
 
-/** The 32-bit big-endian boxes of an MP4 file, at one level: their type, where their body starts and ends. */
-function boxes(buf: Buffer, start: number, end: number): { type: string; body: number; end: number }[] {
-    const out: { type: string; body: number; end: number }[] = [];
-    for (let at = start; at + 8 <= end;) {
-        let size = buf.readUInt32BE(at);
-        let body = at + 8;
-        if (size === 1) { size = Number(buf.readBigUInt64BE(at + 8)); body = at + 16; }
-        if (size === 0) size = end - at;
-        if (size < 8 || at + size > end) break;
-        out.push({ type: buf.toString('latin1', at + 4, at + 8), body, end: at + size });
-        at += size;
-    }
-    return out;
-}
-
 /** What the file says about itself: its container, length, tracks, and whether its frames were encoded one by one. */
 function factsOf(buf: Buffer): Facts {
+    // The app's frame-by-frame encoder writes a frame each thirtieth of a second exactly; a recorder does not.
+    const everyFrame = (times: number[]) => times.every((t, i) => Math.abs(t - times[0] - i * FRAME) < 0.002);
     if (buf.readUInt32BE(0) === 0x1a45dfa3) {
         const file = parseWebm(buf);
         const video = trackBlocks(file, 'video');
@@ -63,26 +51,20 @@ function factsOf(buf: Buffer): Facts {
         return {
             kind: 'webm', seconds, video: true, audio: file.tracks.some((t) => t.type === 'audio'),
             codecs: file.tracks.map((t) => t.codec).join(' + '),
-            // The app's frame-by-frame encoder writes a frame each thirtieth of a second exactly; a recorder does not.
-            frameByFrame: video.every((b, i) => Math.abs(b.time - video[0].time - i * FRAME) < 0.002),
+            frameByFrame: everyFrame(video.map((b) => b.time)),
         };
     }
-    const top = boxes(buf, 0, buf.length);
-    expect(top.some((b) => b.type === 'ftyp'), 'a WebM or an MP4 file').toBe(true);
-    const moov = top.find((b) => b.type === 'moov')!;
-    const inMoov = boxes(buf, moov.body, moov.end);
-    const mvhd = inMoov.find((b) => b.type === 'mvhd')!;
-    const v1 = buf[mvhd.body] === 1;
-    const timescale = buf.readUInt32BE(mvhd.body + (v1 ? 20 : 12));
-    const duration = v1 ? Number(buf.readBigUInt64BE(mvhd.body + 24)) : buf.readUInt32BE(mvhd.body + 16);
-    const handlers = inMoov.filter((b) => b.type === 'trak').flatMap((trak) => {
-        const mdia = boxes(buf, trak.body, trak.end).find((b) => b.type === 'mdia');
-        const hdlr = mdia && boxes(buf, mdia.body, mdia.end).find((b) => b.type === 'hdlr');
-        return hdlr ? [buf.toString('latin1', hdlr.body + 8, hdlr.body + 12)] : [];
-    });
+    expect(buf.toString('latin1', 4, 8), 'a WebM or an MP4 file').toBe('ftyp');
+    // An MP4: made frame by frame (one moov listing every sample, before the media) or by a recorder (fragments).
+    const file = parseMp4(buf);
+    const video = trackSamples(file, 'video');
+    expect(video.length, 'video frames').toBeGreaterThan(0);
+    const last = video[video.length - 1];
     return {
-        kind: 'mp4', seconds: duration / timescale, video: handlers.includes('vide'), audio: handlers.includes('soun'), frameByFrame: false,
-        codecs: handlers.join(' + '),
+        kind: 'mp4', seconds: last.time + last.duration - video[0].time,
+        video: true, audio: file.tracks.some((t) => t.type === 'audio'),
+        codecs: file.tracks.map((t) => t.codec).join(' + '),
+        frameByFrame: everyFrame(video.map((x) => x.time)),
     };
 }
 

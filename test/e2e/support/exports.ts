@@ -1,10 +1,14 @@
 // Exporting videos through the Result view, and reading them back.
 //
 // A video is checked in two places. Node reads the file's structure
-// (support/webm.ts): tracks, block times, keyframes. The page decodes it: chosen
-// video frames through WebCodecs, and the audio through an OfflineAudioContext at
-// 48 kHz, whose PCM is hashed and summarised. The file reaches the page through a
-// route, so a large video never passes through page.evaluate.
+// (support/webm.ts for a WebM, support/mp4.ts for an MP4): tracks, frame times,
+// keyframes. The page decodes it: chosen video frames through WebCodecs, and the
+// audio through an OfflineAudioContext at 48 kHz, whose PCM is hashed and
+// summarised. Chromium's decodeAudioData honours an MP4's edit list, so an AAC
+// encoder's first silence, which the list skips, is not heard there either (an
+// FFmpeg-made M4A decoded to its exact length, its sound in place, 19 December
+// 2026). The file reaches the page through a route, so a large video never passes
+// through page.evaluate.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +17,7 @@ import { captureDownload, hook, type Downloaded } from './app';
 import { ROOT } from './fixtures';
 import { GOLDEN_EXACT } from './golden';
 import { expect } from './test';
+import { avcCodecString, parseMp4, trackSamples, type Mp4File, type Mp4Track } from './mp4';
 import { parseWebm, trackBlocks, type WebmFile, type WebmTrack } from './webm';
 
 export const FPS = 30;
@@ -85,6 +90,64 @@ export async function exportOutcome(
     return Promise.race([download, dialog]).catch(() => ({}));
 }
 
+/**
+ * The file a frame-by-frame export should be, asked of this browser's own encoders rather than of the app: an MP4
+ * where it encodes H.264 at the size and, for a video with sound, AAC too (as the app asks, at the test environment's
+ * 44.1 kHz, in stereo, at 128 kbit/s); a WebM otherwise (src/render.ts, pickExportFormat).
+ */
+export async function expectedKind(page: Page, opts: { sound: boolean; height?: 720 | 1080 }): Promise<VideoKind> {
+    const height = opts.height ?? 720;
+    return page.evaluate(async ({ sound, width, height }) => {
+        const yes = async (asked: () => Promise<{ supported?: boolean }>) => {
+            try { return !!(await asked()).supported; } catch { return false; }
+        };
+        if (typeof VideoEncoder === 'undefined') return 'webm' as const;
+        let h264 = false;
+        for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
+            h264 ||= await yes(() => VideoEncoder.isConfigSupported({ codec, width, height, bitrate: 2_500_000, framerate: 30 }));
+        }
+        if (!h264) return 'webm' as const;
+        if (!sound) return 'mp4' as const;
+        const aac = typeof AudioEncoder !== 'undefined' && await yes(() => AudioEncoder.isConfigSupported({
+            codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 128_000,
+        }));
+        return aac ? 'mp4' as const : 'webm' as const;
+    }, { sound: opts.sound, width: Math.round((height * 16) / 9), height });
+}
+
+/** The file a video recorded as it plays should be: an MP4 where the browser records H.264 with AAC, a WebM otherwise (src/runtime/recorder.ts). */
+export async function expectedRecordingKind(page: Page): Promise<VideoKind> {
+    return page.evaluate(() => (MediaRecorder.isTypeSupported('video/mp4;codecs=avc1,mp4a.40.2') ? 'mp4' as const : 'webm' as const));
+}
+
+/**
+ * The note See Song shows once videos are saved (savedVideoNote, src/render.ts): it names the format, since a file's
+ * name may not show it, and for a WebM says where it plays. Checked straight after the download: it goes after 12 s.
+ * The wording is written out here, not taken from the app, so a change to it is a change a test sees.
+ */
+export async function expectSavedNote(page: Page, kind: VideoKind, files: 'one' | 'zip' = 'one'): Promise<void> {
+    const note = page.locator('#save-note');
+    const name = kind === 'mp4' ? 'MP4' : 'WebM';
+    await expect(note, 'a note names the format').toBeVisible();
+    await expect(note, 'inside the window, where it can be read').toBeInViewport({ ratio: 1 });
+    await expect(note).toContainText(files === 'zip' ? `The ZIP holds ${name} videos` : `Saved as ${kind === 'mp4' ? 'an' : 'a'} ${name} video`);
+    if (kind === 'webm') {
+        await expect(note).toContainText('WebM plays in Chrome, Edge, Firefox and VLC. For a player that needs MP4, make the video in Chrome or Edge on Windows or a Mac.');
+    } else {
+        await expect(note, 'an MP4 needs no word on where it plays').not.toContainText('WebM');
+    }
+}
+
+/** How many frames and blocks of sound a WebM or an MP4 holds: for files read without decoding them (a ZIP's videos). */
+export function trackCounts(bytes: Buffer): { kind: VideoKind; frames: number; sound: number } {
+    if (containerOf(bytes) === 'webm') {
+        const file = parseWebm(bytes);
+        return { kind: 'webm', frames: trackBlocks(file, 'video').length, sound: trackBlocks(file, 'audio').length };
+    }
+    const file = parseMp4(bytes);
+    return { kind: 'mp4', frames: trackSamples(file, 'video').length, sound: trackSamples(file, 'audio').length };
+}
+
 export interface FrameStats { width: number; height: number; lumaMean: number; lumaStd: number }
 export interface Pcm {
     sampleRate: number; channels: number; duration: number; peak: number; sha256: string;
@@ -92,10 +155,19 @@ export interface Pcm {
     envelope: number[];
 }
 export interface VideoAnalysis {
-    file: WebmFile;
+    kind: VideoKind;
+    file: WebmFile | Mp4File;
+    /**
+     * The track's code in its container (V_VP9, V_VP8, avc1…), its size, its frames, and the times its first and
+     * last frames are shown.
+     */
     video: { codec: string; width: number; height: number; frames: number; first: number; last: number };
-    /** null when the file has no audio track. */
-    audio: { codec: string; first: number; last: number; blocks: number } | null;
+    /**
+     * null when the file has no audio track. first: when the sound starts in the movie (a WebM's first block; an
+     * MP4's edit list, or its first sample when it has none); last: when its last block or sample starts; trimmed:
+     * how much of the track's own start an MP4's edit list skips (an AAC encoder's first silence), 0 in a WebM.
+     */
+    audio: { codec: string; first: number; last: number; blocks: number; trimmed: number } | null;
     firstFrame: FrameStats;
     lastFrame: FrameStats;
     /** PSNR (dB) of each compared frame against its PNG; Infinity when identical. */
@@ -117,6 +189,83 @@ const MAX_LAG_MS = 200;
 
 const DECODER_CODECS: Record<string, string> = { V_VP9: 'vp09.00.10.08', V_VP8: 'vp8' };
 
+export type VideoKind = 'webm' | 'mp4';
+
+/** The container a file is, by its first bytes: a WebM's EBML header, or an MP4's ftyp box. */
+export function containerOf(bytes: Buffer): VideoKind {
+    if (bytes.length >= 4 && bytes.readUInt32BE(0) === 0x1a45dfa3) return 'webm';
+    if (bytes.length >= 8 && bytes.toString('latin1', 4, 8) === 'ftyp') return 'mp4';
+    throw new Error('the file is neither a WebM nor an MP4');
+}
+
+/** The codes each container gives the app's tracks: H.264 and AAC in an MP4, VP9 and Opus in a WebM. */
+export const TRACK_CODES = {
+    mp4: { video: 'avc1', audio: 'mp4a' },
+    webm: { video: 'V_VP9', audio: 'A_OPUS' },
+} as const;
+
+/** A frame or a block of sound, where it lies in the file and when it is shown. */
+interface Unit { offset: number; length: number; time: number; key: boolean }
+
+/** What a file holds, as the page's decoders need it. */
+interface Contents {
+    kind: VideoKind;
+    file: WebmFile | Mp4File;
+    video: {
+        codec: string; decoder: string; width: number; height: number; units: Unit[];
+        description?: number[]; colorSpace?: VideoColorSpaceInit;
+    };
+    audio: { codec: string; units: Unit[]; first: number; trimmed: number } | null;
+}
+
+function contentsOf(bytes: Buffer): Contents {
+    const unit = (data: Buffer, time: number, key: boolean): Unit => ({
+        offset: data.byteOffset - bytes.byteOffset, length: data.length, time, key,
+    });
+    if (containerOf(bytes) === 'webm') {
+        const file = parseWebm(bytes);
+        const v = file.tracks.find((t) => t.type === 'video');
+        const a = file.tracks.find((t) => t.type === 'audio');
+        expect(v, 'a video track').toBeTruthy();
+        const ab = trackBlocks(file, 'audio');
+        return {
+            kind: 'webm', file,
+            video: {
+                codec: v!.codec, decoder: DECODER_CODECS[v!.codec] ?? v!.codec, width: v!.width!, height: v!.height!,
+                units: trackBlocks(file, 'video').map((b) => unit(b.data, b.time, b.keyframe)),
+                colorSpace: colourSpace(v!.colour),
+            },
+            audio: a && ab.length
+                ? { codec: a.codec, units: ab.map((b) => unit(b.data, b.time, b.keyframe)), first: ab[0].time, trimmed: 0 }
+                : null,
+        };
+    }
+    const file = parseMp4(bytes);
+    const v = file.tracks.find((t) => t.type === 'video');
+    const a = file.tracks.find((t) => t.type === 'audio');
+    expect(v, 'a video track').toBeTruthy();
+    expect(v!.codec, 'an H.264 video track').toBe('avc1');
+    expect(v!.avcC, 'its decoder settings (avcC)').toBeTruthy();
+    // When a sample is shown: its own time, moved by the track's edit list.
+    const shown = (t: Mp4Track, time: number) => time + (t.edit?.emptySec ?? 0) - (t.edit?.mediaStartSec ?? 0);
+    const as = trackSamples(file, 'audio');
+    return {
+        kind: 'mp4', file,
+        video: {
+            codec: v!.codec, decoder: avcCodecString(v!.avcC!), width: v!.width!, height: v!.height!,
+            units: trackSamples(file, 'video').map((x) => unit(x.data, shown(v!, x.time), x.keyframe)),
+            description: [...v!.avcC!],
+        },
+        audio: a && as.length
+            ? {
+                codec: a.codec, units: as.map((x) => unit(x.data, shown(a, x.time), x.keyframe)),
+                first: a.edit ? a.edit.emptySec : as[0].time,
+                trimmed: a.edit ? Math.max(0, a.edit.mediaStartSec - as[0].time) : 0,
+            }
+            : null,
+    };
+}
+
 /**
  * The container's colour codes as a WebCodecs colour space. Chromium's
  * VideoDecoder doesn't take the range from a VP9 stream: told nothing, it reads
@@ -135,43 +284,39 @@ function colourSpace(c: WebmTrack['colour']): VideoColorSpaceInit | undefined {
 export const ENVELOPE_SEC = 0.1;
 
 /**
- * Parse a WebM, decode its first and last frames (and any frames to compare
- * with PNGs, by frame index) and its audio, in the page. With `source` (the
- * audio file the export's track was made from), also find where the export's
- * audio sits against it.
+ * Read a WebM or an MP4, decode its first and last frames (and any frames to
+ * compare with PNGs, by frame index) and its audio, in the page. With `source`
+ * (the audio file the export's track was made from), also find where the
+ * export's audio sits against it.
  */
 export async function analyseVideo(
     page: Page, bytes: Buffer, compare: { frame: number; png: string }[] = [],
     opts: { source?: Buffer } = {},
 ): Promise<VideoAnalysis> {
-    const file = parseWebm(bytes);
-    const v = file.tracks.find((t) => t.type === 'video');
-    const a = file.tracks.find((t) => t.type === 'audio');
-    expect(v, 'a video track').toBeTruthy();
-    const vb = trackBlocks(file, 'video');
-    const ab = trackBlocks(file, 'audio');
+    const contents = contentsOf(bytes);
+    const v = contents.video;
+    const vb = v.units;
+    const ab = contents.audio?.units ?? [];
     expect(vb.length, 'video frames').toBeGreaterThan(0);
-    expect(vb[0].keyframe, 'the first frame is a keyframe').toBe(true);
+    expect(vb[0].key, 'the first frame is a keyframe').toBe(true);
 
     // To show frame i, decode from the keyframe at or before it.
     const run = (i: number) => {
         let k = Math.min(i, vb.length - 1);
-        while (k > 0 && !vb[k].keyframe) k--;
-        return vb.slice(k, i + 1).map((b) => ({
-            offset: b.data.byteOffset - bytes.byteOffset, length: b.data.length, time: b.time, key: b.keyframe,
-        }));
+        while (k > 0 && !vb[k].key) k--;
+        return vb.slice(k, i + 1);
     };
     for (const c of compare) expect(c.frame, 'compared frame is in the video').toBeLessThan(vb.length);
 
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const url = `/__export__/${id}.webm`;
+    const url = `/__export__/${id}.${contents.kind}`;
     const sourceUrl = opts.source ? `/__export__/${id}-source.wav` : null;
-    await page.route(`**${url}`, (route) => route.fulfill({ status: 200, contentType: 'video/webm', body: bytes }));
+    await page.route(`**${url}`, (route) => route.fulfill({ status: 200, contentType: `video/${contents.kind}`, body: bytes }));
     if (sourceUrl) {
         await page.route(`**${sourceUrl}`, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: opts.source! }));
     }
     try {
-        const decoded = await page.evaluate(async ({ url, codec, width, height, colorSpace, runs, pngs, hasAudio, envelopeSec, sourceUrl, maxLagMs }) => {
+        const decoded = await page.evaluate(async ({ url, codec, width, height, description, colorSpace, runs, pngs, hasAudio, envelopeSec, sourceUrl, maxLagMs }) => {
             type Chunk = { offset: number; length: number; time: number; key: boolean };
             const buf = await (await fetch(url)).arrayBuffer();
 
@@ -179,7 +324,11 @@ export async function analyseVideo(
                 const frames: VideoFrame[] = [];
                 let failure: unknown = null;
                 const decoder = new VideoDecoder({ output: (f) => frames.push(f), error: (e) => { failure = e; } });
-                decoder.configure({ codec, codedWidth: width, codedHeight: height, ...(colorSpace ? { colorSpace } : {}) });
+                decoder.configure({
+                    codec, codedWidth: width, codedHeight: height,
+                    ...(description ? { description: new Uint8Array(description) } : {}),
+                    ...(colorSpace ? { colorSpace } : {}),
+                });
                 for (const c of chunks) {
                     decoder.decode(new EncodedVideoChunk({
                         type: c.key ? 'key' : 'delta', timestamp: Math.round(c.time * 1e6),
@@ -299,19 +448,21 @@ export async function analyseVideo(
             }
             return { first, last, compared, pcm, sourceLag };
         }, {
-            url, codec: DECODER_CODECS[v!.codec] ?? v!.codec, width: v!.width!, height: v!.height!,
-            colorSpace: colourSpace(v!.colour),
+            url, codec: v.decoder, width: v.width, height: v.height, description: v.description ?? null,
+            colorSpace: v.colorSpace,
             runs: [run(0), run(vb.length - 1), ...compare.map((c) => run(c.frame))],
             pngs: compare.map((c) => c.png), hasAudio: ab.length > 0, envelopeSec: ENVELOPE_SEC,
             sourceUrl, maxLagMs: MAX_LAG_MS,
         });
+        const a = contents.audio;
         return {
-            file,
+            kind: contents.kind,
+            file: contents.file,
             video: {
-                codec: v!.codec, width: v!.width!, height: v!.height!, frames: vb.length,
+                codec: v.codec, width: v.width, height: v.height, frames: vb.length,
                 first: vb[0].time, last: vb[vb.length - 1].time,
             },
-            audio: a && ab.length ? { codec: a.codec, first: ab[0].time, last: ab[ab.length - 1].time, blocks: ab.length } : null,
+            audio: a ? { codec: a.codec, first: a.first, last: ab[ab.length - 1].time, blocks: ab.length, trimmed: a.trimmed } : null,
             firstFrame: decoded.first,
             lastFrame: decoded.last,
             psnr: decoded.compared,

@@ -1,8 +1,11 @@
 // Exports: the videos the Result view's buttons make, read back as files.
 //
 // Fast path (WebCodecs) at 1280×720, Full and Backing, for every reference project:
-//   - a VP9 track at 1280×720 and an Opus track. A Backing video with no
-//     backing file has no audio track: it is a silent video of the Full length;
+//   - an MP4 (H.264 pictures, AAC sound) where this browser encodes both, a WebM
+//     (VP9 and Opus) otherwise, as the browser's own encoders say, not the app.
+//     This Chromium encodes H.264 and not AAC, so a video with sound is a WebM
+//     and a silent one an MP4. A Backing video with no backing file has no audio
+//     track: it is a silent video of the Full length;
 //   - ceil(length × 30) frames ±1, where length is the longer of the track and
 //     the tiles (the last tile's end + 1.5 s, or a canon's following voices);
 //   - first and last frames not blank, and the frame mid-way through tile 3
@@ -16,8 +19,13 @@
 //     SOURCE_LAG_MAX, at a clear peak in the correlation of their loudness;
 //   - the decoded audio against test/expected/pcm.json (see support/exports.ts).
 // Real-time path (MediaRecorder): micro's Full video, length ±200 ms, audio
-//   start within two frames. It is timed by the live audio clock, so its frames
-//   are never compared.
+//   start within two frames, an MP4 where the recorder makes H.264 with AAC and
+//   a WebM otherwise. It is timed by the live audio clock, so its frames are
+//   never compared.
+// MP4 with sound (fast path): micro's Full video through a stand-in AAC encoder,
+//   FFmpeg's own (support/aac.ts), as Chrome and Edge make it on Windows and
+//   macOS: a fast-start MP4 whose edit list skips the encoder's first silence,
+//   so the sound sits on its source file as the WebM's does.
 // Progressive video (always real time): micro, (stages + 1) × (2.5 s + song)
 //   ±200 ms, audio start within two frames.
 // Stage videos (fast path): micro, one stage as one file, every stage as a zip.
@@ -33,16 +41,17 @@ import fs from 'node:fs';
 import JSZip from 'jszip';
 import type { Page } from '@playwright/test';
 import { hook } from './support/app';
+import { AAC_PRIMING, hasFfmpeg, installAacStandIn } from './support/aac';
 import {
-    analyseVideo, exportFile, fileBase, FPS, frameCount, matchPcm, setExportSize, songSec, TITLE_SEC,
-    type VideoAnalysis,
+    analyseVideo, ENVELOPE_TOLERANCE, expectedKind, expectedRecordingKind, expectSavedNote, exportFile, fileBase, FPS, frameCount, matchPcm,
+    PCM_FILE, setExportSize, songSec, TITLE_SEC, trackCounts, TRACK_CODES, type VideoAnalysis,
 } from './support/exports';
 import { segButton } from './characterisation/c10-11-helpers';
 import { openSaved, savedJson } from './characterisation/c12-16-helpers';
 import { fixtureFile, manifest } from './support/fixtures';
+import type { Mp4File } from './support/mp4';
 import { buildProject, type ProjectSpec } from './support/project';
 import { expect, test } from './support/test';
-import { parseWebm, trackBlocks } from './support/webm';
 import type { PictureDraw } from '../../src/testing/hooks';
 
 const FRAME = 1 / FPS;
@@ -136,17 +145,20 @@ test.describe('exports', () => {
 
             for (const track of ['full', 'backing'] as const) {
                 const what = `${project} ${track}`;
+                const kind = await expectedKind(page, { sound: track === 'full' || !!spec.audio!.backing });
                 const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', {
                     path: 'fast', timeoutSec: slow ? 540 : 180,
                 });
-                expect(file.name).toBe(`${base}_${track}.webm`);
+                expect(file.name).toBe(`${base}_${track}.${kind}`);
+                await expectSavedNote(page, kind);
                 const sourceName = spec.audio![track];
                 const a = await analyseVideo(page, file.buffer, [
                     { frame: mid, png },
                     { frame: change - 1, png: before }, { frame: change - 1, png: after },
                     { frame: change + 1, png: after }, { frame: change + 1, png: before },
                 ], { source: sourceName ? fs.readFileSync(fixtureFile(sourceName)) : undefined });
-                expect(a.video).toMatchObject({ codec: 'V_VP9', width: 1280, height: 720 });
+                expect(a.kind, `${what}: the file is what its name says`).toBe(kind);
+                expect(a.video).toMatchObject({ codec: TRACK_CODES[kind].video, width: 1280, height: 720 });
                 // The muxer starts every track at 0 (see the top of this file).
                 expect(a.video.first, `${what}: video starts at 0`).toBe(0);
                 expect(Math.abs(a.video.frames - frameCount(song)), `${what}: frames`).toBeLessThanOrEqual(1);
@@ -155,7 +167,7 @@ test.describe('exports', () => {
                 if (track === 'backing' && !spec.audio!.backing) {
                     expect(a.audio, `${what}: no backing file, so no audio track`).toBeNull();
                 } else {
-                    expect(a.audio?.codec, `${what}: audio track`).toBe('A_OPUS');
+                    expect(a.audio?.codec, `${what}: audio track`).toBe(TRACK_CODES[kind].audio);
                     expect(a.audio!.first, `${what}: audio starts at 0`).toBe(0);
                     const lag = a.sourceLag!;
                     test.info().annotations.push({ type: 'audio lag',
@@ -180,16 +192,19 @@ test.describe('exports', () => {
         const spec = await buildProject(page, 'micro');
         await setExportSize(page, 720);
         const song = await expectedSongSec(page, spec);
+        const kind = await expectedRecordingKind(page);
         const file = await exportFile(page, '#download-full-mix', { path: 'realtime', timeoutSec: 120 });
-        expect(file.name).toBe(`${await title(page)}_full.webm`);
+        expect(file.name).toBe(`${await title(page)}_full.${kind}`);
+        await expectSavedNote(page, kind);
         const a = await analyseVideo(page, file.buffer);
+        expect(a.kind, 'the file is what its name says').toBe(kind);
         expect(a.video).toMatchObject({ width: 1280, height: 720 });
-        expect(['V_VP9', 'V_VP8']).toContain(a.video.codec);
+        expect(kind === 'mp4' ? ['avc1'] : ['V_VP9', 'V_VP8']).toContain(a.video.codec);
         // Frames come when the canvas is painted, so the length is the last
         // frame's time plus one frame.
         const length = a.video.last + FRAME - a.video.first;
         expect(Math.abs(length - song), `video length ${length.toFixed(3)} s`).toBeLessThanOrEqual(REALTIME_TOLERANCE);
-        expect(a.audio?.codec).toBe('A_OPUS');
+        expect(a.audio?.codec).toBe(TRACK_CODES[kind].audio);
         test.info().annotations.push({ type: 'audio start', description: `${Math.round((a.audio!.first - a.video.first) * 1000)} ms after the video` });
         expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_AV_START);
         // Recorded as it is: the audio track ends with the song's audio, not
@@ -201,6 +216,67 @@ test.describe('exports', () => {
         expectNotBlank(a, 'real-time');
     });
 
+    // The file Chrome and Edge make on Windows and macOS, where the system has an AAC encoder: this Chromium has none,
+    // so a stand-in takes its place (support/aac.ts). Its frames are FFmpeg's and, as a system encoder's do, start
+    // with 1024 samples of its own that it doesn't declare. The sound must still sit on its source file to the
+    // millisecond: the edit list skips those samples, and a player that follows it hears the song in time.
+    test('micro: Full video as an MP4 with AAC sound, through a stand-in AAC encoder (FFmpeg\'s)', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        test.skip(!hasFfmpeg() && !process.env.CI, 'needs FFmpeg for the stand-in AAC encoder (CI installs it)');
+        const encoder = await installAacStandIn(page);
+        const spec = await buildProject(page, 'micro');
+        await setExportSize(page, 720);
+        const song = await expectedSongSec(page, spec);
+        expect(await expectedKind(page, { sound: true }), 'with the stand-in, this browser encodes H.264 and AAC').toBe('mp4');
+        const timings = await hook(page, 'getTimings');
+        const mid = midFrame(timings[2]);
+        const png = await hook(page, 'exportFrameAt', 'single', mid / FPS, 720);
+        const change = Math.round(timings[3].start * FPS);
+        const before = await hook(page, 'exportFrameAt', 'single', (change - 1) / FPS, 720);
+        const after = await hook(page, 'exportFrameAt', 'single', (change + 1) / FPS, 720);
+
+        const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
+        expect(file.name).toBe(`${await title(page)}_full.mp4`);
+        await expectSavedNote(page, 'mp4');
+        // One stream to find the encoder's priming (mediabunny encodes a click first), one for the song.
+        expect(encoder.streams(), 'the sound went through the stand-in').toBeGreaterThanOrEqual(2);
+        const a = await analyseVideo(page, file.buffer, [
+            { frame: mid, png },
+            { frame: change - 1, png: before }, { frame: change - 1, png: after },
+            { frame: change + 1, png: after }, { frame: change + 1, png: before },
+        ], { source: fs.readFileSync(fixtureFile(spec.audio!.full!)) });
+        const mp4 = a.file as Mp4File;
+        expect(a.kind).toBe('mp4');
+        expect(mp4.fastStart, 'the moov before the media, so a player can start before it has the whole file').toBe(true);
+        expect(mp4.fragmented, 'every sample listed in the moov').toBe(false);
+        expect(a.video).toMatchObject({ codec: 'avc1', width: 1280, height: 720, first: 0 });
+        expect(Math.abs(a.video.frames - frameCount(song)), 'frames').toBeLessThanOrEqual(1);
+        expect(Math.abs(mp4.duration - song), `the movie's length, ${mp4.duration} s`).toBeLessThanOrEqual(FRAME);
+        expect(a.psnr[1] - a.psnr[2], 'tile 3 shows until the change').toBeGreaterThan(CLEARLY);
+        expect(a.psnr[3] - a.psnr[4], 'tile 4 shows from the change').toBeGreaterThan(CLEARLY);
+        expect(a.psnr[0], 'mid tile 3 is what exportFrameAt draws').toBeGreaterThanOrEqual(MIN_PSNR);
+        expectNotBlank(a, 'MP4');
+
+        // The sound: AAC at the song's own rate, which starts at the movie's 0 after the encoder's 1024 samples.
+        const sound = mp4.tracks.find((t) => t.type === 'audio')!;
+        expect(a.audio?.codec).toBe('mp4a');
+        expect({ sampleRate: sound.sampleRate, channels: sound.channels }).toEqual({ sampleRate: 44100, channels: 1 });
+        expect(sound.edit, 'an edit list').toBeTruthy();
+        expect(a.audio!.first, 'the sound starts at 0').toBe(0);
+        expect(Math.round(a.audio!.trimmed * 44100), 'samples the edit list skips: the encoder\'s own').toBe(AAC_PRIMING);
+        const lag = a.sourceLag!;
+        test.info().annotations.push({ type: 'audio lag', description: `${lag.sec * 1000} ms, correlation ${lag.corr}, next best ${lag.runnerUp}` });
+        expect(lag.corr, 'the audio follows its source file').toBeGreaterThan(SOURCE_MIN_CORR);
+        expect(lag.corr - lag.runnerUp, `a clear peak (${lag.corr} against ${lag.runnerUp})`).toBeGreaterThan(SOURCE_MIN_CLEARNESS);
+        expect(Math.abs(lag.sec), `audio lag against its source, ${lag.sec * 1000} ms`).toBeLessThanOrEqual(SOURCE_LAG_MAX);
+        expect(Math.abs(a.pcm!.duration - song), `audio length ${a.pcm!.duration.toFixed(3)} s`).toBeLessThanOrEqual(FRAME);
+        // As loud, window by window, as the WebM's Opus sound recorded in pcm.json: the same song, another codec.
+        const webm = JSON.parse(fs.readFileSync(PCM_FILE, 'utf8')).micro.full as { envelope: number[] };
+        expect(Math.abs(a.pcm!.envelope.length - webm.envelope.length), 'envelope windows').toBeLessThanOrEqual(1);
+        const worst = webm.envelope.reduce((m, x, i) => Math.max(m, Math.abs(x - (a.pcm!.envelope[i] ?? 0))), 0);
+        expect(worst, 'largest loudness difference from the WebM in a 100 ms window').toBeLessThanOrEqual(ENVELOPE_TOLERANCE);
+    });
+
     test('micro: progressive video', { tag: ['@export', '@C11'] }, async ({ page }) => {
         test.setTimeout(300_000);
         const spec = await buildProject(page, 'micro');
@@ -208,13 +284,16 @@ test.describe('exports', () => {
         const song = await expectedSongSec(page, spec);
         const total = (spec.stages!.count + 1) * (TITLE_SEC + song);
         expect(await hook(page, 'progressiveDurationSec')).toBeCloseTo(total, 6);
+        const kind = await expectedRecordingKind(page);
         const file = await exportFile(page, '#btn-export-progressive', { timeoutSec: total + 90 });
-        expect(file.name).toBe(`${await title(page)}_progressive.webm`);
+        expect(file.name).toBe(`${await title(page)}_progressive.${kind}`);
+        await expectSavedNote(page, kind);
         const a = await analyseVideo(page, file.buffer);
+        expect(a.kind, 'the file is what its name says').toBe(kind);
         expect(a.video).toMatchObject({ width: 1280, height: 720 });
         const length = a.video.last + FRAME - a.video.first;
         expect(Math.abs(length - total), `video length ${length.toFixed(3)} s`).toBeLessThanOrEqual(REALTIME_TOLERANCE);
-        expect(a.audio?.codec).toBe('A_OPUS');
+        expect(a.audio?.codec).toBe(TRACK_CODES[kind].audio);
         test.info().annotations.push({ type: 'audio start', description: `${Math.round((a.audio!.first - a.video.first) * 1000)} ms after the video` });
         expect(Math.abs(a.audio!.first - a.video.first), 'audio start').toBeLessThanOrEqual(REALTIME_AV_START);
         // As in the real-time single export, the audio track ends when the
@@ -245,11 +324,14 @@ test.describe('exports', () => {
         const atFull = await hook(page, 'exportFrameAt', 'stage', frame / FPS, 720, { stage: 0 });
         expect(atStage, 'the stage hides a tile there').not.toBe(atFull);
         for (let i = 0; i <= count; i++) await boxes.nth(i).setChecked(i === stage);
+        const kind = await expectedKind(page, { sound: true });
         const one = await exportFile(page, '#btn-export-stages', { path: 'fast', timeoutSec: 120 });
-        expect(one.name).toBe(`${base} - Stage ${stage}.webm`);
+        expect(one.name).toBe(`${base} - Stage ${stage}.${kind}`);
+        await expectSavedNote(page, kind);
         const a = await analyseVideo(page, one.buffer, [{ frame, png: atStage }, { frame, png: atFull }]);
+        expect(a.kind, 'the file is what its name says').toBe(kind);
         expect(Math.abs(a.video.frames - frameCount(song)), 'frames').toBeLessThanOrEqual(1);
-        expect(a.audio?.codec, 'an audio track').toBe('A_OPUS');
+        expect(a.audio?.codec, 'an audio track').toBe(TRACK_CODES[kind].audio);
         // The same track over the same length as micro's Full video.
         matchPcm('micro', 'full', a.pcm);
         expect(a.psnr[0], `the stage ${stage} video draws stage ${stage}`).toBeGreaterThanOrEqual(MIN_PSNR);
@@ -259,16 +341,38 @@ test.describe('exports', () => {
         for (let i = 0; i <= count; i++) await boxes.nth(i).setChecked(true);
         const zip = await exportFile(page, '#btn-export-stages', { timeoutSec: 240 });
         expect(zip.name).toBe(`${base} - practice videos.zip`);
+        await expectSavedNote(page, kind, 'zip');
         const entries = (await JSZip.loadAsync(zip.buffer)).files;
         const names = ['Full support', ...Array.from({ length: count }, (_, i) => `Stage ${i + 1}`)]
-            .map((n) => `${base} - ${n}.webm`);
+            .map((n) => `${base} - ${n}.${kind}`);
         expect(Object.keys(entries).sort()).toEqual([...names].sort());
         for (const name of names) {
-            const video = parseWebm(Buffer.from(await entries[name].async('uint8array')));
-            const frames = trackBlocks(video, 'video').length;
-            expect(Math.abs(frames - frameCount(song)), `${name}: frames`).toBeLessThanOrEqual(1);
-            expect(trackBlocks(video, 'audio').length, `${name}: audio`).toBeGreaterThan(0);
+            const video = trackCounts(Buffer.from(await entries[name].async('uint8array')));
+            expect(video.kind, `${name}: the file is what its name says`).toBe(kind);
+            expect(Math.abs(video.frames - frameCount(song)), `${name}: frames`).toBeLessThanOrEqual(1);
+            expect(video.sound, `${name}: audio`).toBeGreaterThan(0);
         }
+    });
+});
+
+// On a phone the page scrolls the app bar out of the window to reach the video buttons. The note is fixed to the
+// window, so there it goes at the top of the window, not under the bar: under the bar it was out of sight.
+test.describe('the note after a save, on a phone', () => {
+    test('micro: saved from the foot of the page, the note shows inside the window', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        await page.setViewportSize({ width: 390, height: 800 });
+        await buildProject(page, 'micro');
+        await setExportSize(page, 720);
+        const kind = await expectedKind(page, { sound: true });
+        await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
+        const bar = (await page.locator('.app-bar').boundingBox())!;
+        expect(bar.y + bar.height, 'the page has scrolled the app bar out of the window').toBeLessThan(0);
+        await expectSavedNote(page, kind);
+        const note = (await page.locator('#save-note').boundingBox())!;
+        expect(note.y, 'at the top of the window').toBeLessThanOrEqual(8.5);
+        // With the same gap either side: the window is narrower than the note would be, and the note once met its left edge.
+        expect(note.x, 'a gap on the left').toBeGreaterThanOrEqual(15.5);
+        expect(390 - (note.x + note.width), 'a gap on the right').toBeGreaterThanOrEqual(15.5);
     });
 });
 
