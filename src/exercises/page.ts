@@ -302,21 +302,28 @@ function drawRound(startAtOnce: boolean): void {
         cell.dataset.yours = yours;
         cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${PITCH_NAME[yours as StaveNote] ?? yours}`);
     };
-    /** A card of a Pitch tune answered wrongly: the right card at its step, and the pupil's see-through at its own, so both shapes show. */
+    /**
+     * A card of a Pitch tune answered wrongly: the right card at its step, and the pupil's see-through at its own, so both
+     * shapes show. How far the pupil's card is from the right one sets its shade (data-off: 1, 2, or 3 for three steps or
+     * more, styled in exercises.css): the further off, the fainter, and grey beyond two steps. The label says how far.
+     */
     const showStairBoth = (i: number, right: string, yours: string) => {
         const cell = cells()[i];
         cell.classList.remove('waiting');
         rise(cell, right);
         const shown: Node[] = [picture(look, right)];
+        const shift = stepOf(yours) - stepOf(right), off = Math.abs(shift);
         if (yours !== right) {
             const ghost = picture(look, yours);
             ghost.classList.add('yours');
-            ghost.style.setProperty('--shift', String(stepOf(yours) - stepOf(right)));
+            ghost.style.setProperty('--shift', String(shift));
+            ghost.dataset.off = String(Math.min(off, 3));
             shown.push(ghost);
         }
         cell.replaceChildren(...shown);
         cell.dataset.yours = yours;
-        cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${nameOf(look, yours)}`);
+        const away = off === 0 ? '' : `, ${off} ${off === 1 ? 'step' : 'steps'} ${shift > 0 ? 'higher' : 'lower'}`;
+        cell.setAttribute('aria-label', right === yours ? `${nameOf(look, right)}, as you chose` : `${nameOf(look, right)}; you chose ${nameOf(look, yours)}${away}`);
     };
     const answerWithYours = (i: number) => (stairs ? showStairBoth : showBoth)(i, round.sequence[i], p.answer[i]);
     const light = (i: number | null) => {

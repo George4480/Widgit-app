@@ -997,8 +997,9 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
   saying both notes; answered rightly, the notes alone;
 - Pitch's staircase (bells and hand signs): each card at its step from do (measured as each slot's rise against one
   step: the slot's width × `--lift` ÷ the range), a slot still to find at the foot and back there after Undo; answered
-  wrongly, the right cards at their steps and the pupil's see-through at theirs, kept through the replay; answered
-  rightly, the cards alone;
+  wrongly, the right cards at their steps and in full, and the pupil's see-through at theirs, shaded by how far off
+  they are (a step off muted, two steps paler and fainter, more than two grey and fainter still, but seen), each slot
+  saying how far and which way, kept through the replay; answered rightly, the cards alone;
 - reading (the note shown with no pitch written, the clock starting then, answered with the pitch cards C to High C;
   a kept link to it in the bells opening it with the pitch cards; no Notation screen saying "letter") and writing a
   tune with stave cards (each with its pitch and black, even where an old record chose the bells' colours: do is

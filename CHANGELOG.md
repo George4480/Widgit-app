@@ -4,6 +4,27 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pitch: the further off the pupil's card, the fainter it is shown over the right one
+
+**The owner's request of 19 December:** "It's still quite hard to tell which one is which when you can't see which one
+you selected from the grid underneath", and how it should look: "It's the shape, and the further away they are from
+being correct denotes the shade, more than 2 steps away it's grey transparent".
+- **The shade says how far off.** A Pitch tune or note answered wrongly (Aural perception and Melodic dictation, with
+  the bells or the hand signs) still shows the pupil's card over the right one, see-through, at its own step, so the
+  two shapes are seen together. Its shade now says how far it is from the right card:
+  - one step off: see-through as before (45%), its colours a little muted;
+  - two steps off: fainter (35%) and paler;
+  - three steps or more: fainter still (25%) and grey.
+
+  The right card is shown as before. Nothing is tinted: a colour marks a scale point.
+- **Said as well as shown.** A screen reader hears how far off the pupil's card is and which way, for example "Fa; you
+  chose Mi, 1 step lower".
+
+Tests: `resources.spec.ts`'s wrong-answer staircase test answers one card a step off (above the right one), one two
+steps off (below it) and one as far off as the cards go, and expects the right card in full, each of the pupil's at its
+own step, fainter and paler the further off (grey beyond two steps, but still seen), and each slot saying how far and
+which way. It no longer expects every pupil's card between 30% and 60% opaque.
+
 ## Unreleased — The Sync view's recording cue says just Now and Next
 
 **The owner's request of 19 December:** "Simplify the words to Now, Next."
