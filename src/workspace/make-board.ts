@@ -13,10 +13,11 @@
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
+import type { ClearedMark } from '../project/marks';
 import type { Box } from '../geometry/keep-shape';
 import { KEYS, isKey, keyName, scalePointOf, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
-import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
+import { BoardError, compileBoard, readingOrder, type BoardMarks, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
@@ -38,6 +39,13 @@ export interface MakeDoor {
     settings(): Promise<import('../teach/compile-board').BoardInput['settings'] | undefined>;
     /** The board as it is: each page and each tile's box and picture (a data URL). */
     snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
+    /**
+     * The round loop and the canon's marks on the video now, and the tile of `snapshot()` at each place they name: for a
+     * board made again from the Result view, whose marks go with their cards into the video made again.
+     */
+    marks(): BoardMarks;
+    /** Say which marks could not go with their cards into a video made again (the note under the app bar). */
+    marksCleared(cleared: readonly ClearedMark[]): void;
     /** The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view. */
     openDoor(): SetDoor;
     /** What a person using a screen reader should hear. */
@@ -346,6 +354,9 @@ function learnCards(door: MakeDoor, set: ResourceSet, music: BoardResource): boo
  */
 async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<boolean> {
     const board = door.snapshot();
+    // The marks on the video now, taken with the board whose tiles they name, go with their cards into the one made
+    // again: a round loop or a canon's marks were lost each time the audio was made again (KD83).
+    const marks = again ? door.marks() : undefined;
     // On the board a held card says its length in words ("2 beats"); in the video it is the note that long (a crotchet, a minim...), so the pictures the project is made from carry the notes.
     let pages: BoardPage[];
     try {
@@ -370,7 +381,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
         made = compileBoard({
             title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, pages, tempo: audio.tempo,
             instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
-            ...(settings ? { settings } : {}),
+            ...(settings ? { settings } : {}), ...(settings && marks ? { marks } : {}),
         });
     } catch (e) {
         door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
@@ -381,6 +392,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
     const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
     const result: SetOpenResult = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
     if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); return false; }
+    if (made.cleared.length) door.marksCleared(made.cleared);
     return true;
 }
 

@@ -467,12 +467,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
     }
 
-    test.fail('a round loop marked on the video stays when the Audio panel makes its audio again', {
-        tag: ['@known-defect', '@KD83', '@C07'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A round loop marked on a made board\'s video is cleared when the board\'s audio is made again: by a new tempo or sound in the Audio panel, and as soon as a saved board is opened again (its audio is made again at once), so the loop its file keeps is lost too. The maker makes the project again from the board (build, src/workspace/make-board.ts 347), and compileBoard gives it a round with no loop (src/teach/compile-board.ts 164); only the video\'s look is carried over. Found by the owner\'s code review of #87.',
-        },
+    // Fixed (pending release): the marks on a made board's video go with their cards into the video made again.
+    test('a round loop marked on the video stays when the Audio panel makes its audio again', {
+        tag: ['@KD83', '@C07'],
     }, async ({ page }) => {
         await boardWithLoop(page);
         // A new tempo times the same four cards again: the loop is on the same two.
@@ -480,12 +477,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
     });
 
-    test.fail('a round loop saved with a board stays when the board is opened again and its audio is made again', {
-        tag: ['@known-defect', '@KD83', '@C07'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A round loop marked on a made board\'s video is cleared when the board\'s audio is made again: by a new tempo or sound in the Audio panel, and as soon as a saved board is opened again (its audio is made again at once), so the loop its file keeps is lost too. The maker makes the project again from the board (build, src/workspace/make-board.ts 347), and compileBoard gives it a round with no loop (src/teach/compile-board.ts 164); only the video\'s look is carried over. Found by the owner\'s code review of #87.',
-        },
+    // Fixed (pending release): the marks on a made board's video go with their cards into the video made again.
+    test('a round loop saved with a board stays when the board is opened again and its audio is made again', {
+        tag: ['@KD83', '@C07'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         await boardWithLoop(page);
@@ -497,6 +491,26 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await openAudio(page);
         await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
         expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
+    });
+
+    test('a round loop whose cards are out of order on the board is cleared when the audio is made again, and said', {
+        tag: ['@KD83', '@C07'],
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await boardWithLoop(page);
+        const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        // The song's order edited elsewhere, as See Song's Order view leaves it: Shh before Cherry, the loop from Shh to Cherry.
+        [saved.globalSequence[1], saved.globalSequence[2]] = [saved.globalSequence[2], saved.globalSequence[1]];
+        [saved.timings[1], saved.timings[2]] = [saved.timings[2], saved.timings[1]];
+        expect(saved.round, 'the loop, on the second and third steps').toEqual({ start: 1, end: 2 });
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(saved), { name: 'board.json' });
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        // Made again, the cards play in the order they are on the board, where the loop's last card comes before its
+        // first: it is cleared, never put on other cards, and the note says so (Undo cannot bring back a video made again).
+        expect(await hook(page, 'getRound')).toMatchObject({ start: -1, end: -1 });
+        await expect(page.locator('#marks-note-text')).toHaveText('The round loop was cleared: its last tile now comes before its first.');
     });
 
     // Fixed (pending release): music that does not suit the cards a board names is left out when it is opened, and said.

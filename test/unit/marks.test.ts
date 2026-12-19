@@ -219,6 +219,14 @@ describe('clearedMarksNote', () => {
                 + 'Voices 2 and 3 are left out of the canon until you pick their entries again. Undo puts back what was cleared.');
     });
 
+    it('after a video made again, does not say that Undo puts them back: it begins its own history', () => {
+        expect(clearedMarksNote([{ mark: 'round', why: 'order' }], { ...on, undo: false }))
+            .toBe('The round loop was cleared: its last tile now comes before its first.');
+        expect(clearedMarksNote([{ mark: 'entry', voice: 2, why: 'removed' }], { ...on, undo: false }))
+            .toBe('Voice 2\'s entry was cleared: its tile was removed. Voice 2 is left out of the canon until you pick its entry again.');
+        expect(clearedMarksNote([{ mark: 'round', why: 'order' }], { ...on, undo: true })).toMatch(/ Undo puts back what was cleared\.$/);
+    });
+
     it('mentions the canon\'s marks only while it is on, for voices in use, and phrases only while each voice has its own', () => {
         const all = [{ mark: 'entry', voice: 4, why: 'removed' }, { mark: 'phrase', voice: 2, why: 'removed' }, { mark: 'loop', why: 'removed' }] as const;
         expect(clearedMarksNote(all, { ...on, canonOn: false })).toBe('');

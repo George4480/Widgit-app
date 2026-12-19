@@ -18,6 +18,7 @@ import { encodeWav } from '../audio/wav.mjs';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type SaveFile } from '../project';
+import { followCanon, followRound, placesByIdentity, type CanonMarks, type ClearedMark, type EntryKeys, type RoundLoop } from '../project/marks';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
@@ -59,7 +60,29 @@ export interface BoardInput {
     readonly countIn?: number;
     /** The cards the board is made from (a resource set's id), recorded with its music; the area's name if left out. */
     readonly set?: string;
+    /**
+     * The round loop and the canon's marks on the video a board is made again from (the Result view), and the tile each
+     * place they name is on. Each mark goes with its tile into the video made again; one whose tile is not a card of
+     * the board, or that the cards' order leaves out of order, is cleared and listed in `cleared`.
+     */
+    readonly marks?: BoardMarks;
     readonly date?: string;
+}
+
+/** Where a tile is on the board: its page, and its number among that page's tiles as `pages` lists them. */
+export interface TilePlace {
+    readonly page: number;
+    readonly tile: number;
+}
+
+/** The marks on a video: places in its two lists of tiles, and the tile of the board at each place (null for none). */
+export interface BoardMarks {
+    /** Places in the drawn order, `order`. */
+    readonly round: RoundLoop;
+    /** Places in the song's list of tiles, `list`. */
+    readonly canon: CanonMarks;
+    readonly order: readonly (TilePlace | null)[];
+    readonly list: readonly (TilePlace | null)[];
 }
 
 export class BoardError extends Error {
@@ -75,6 +98,8 @@ export interface CompiledBoard {
     /** How many cards were timed, and how many tiles were left out because they are not cards. */
     readonly timed: number;
     readonly skipped: number;
+    /** The marks (`marks`) that could not go with their tiles, to be said; none where no marks were given. */
+    readonly cleared: readonly ClearedMark[];
 }
 
 /** Where the tiles of a page fall in reading order: rows from the top (tiles whose middles are within 0.6 of a tile's height share a row), each row left to right. Returns indexes into `tiles`. */
@@ -156,13 +181,34 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         { id: backingId, kind: 'audio', bytes: backing.length, name: fileNames.backing },
     ];
 
+    // The marks on the video it is made again from go with their cards (KD83). Made again from the same board, every card
+    // is where it was; a mark is never moved onto another card, so one that cannot follow its own is cleared, and said.
+    let round: RoundLoop = { start: -1, end: -1 };
+    let settings = input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
+    const cleared: ClearedMark[] = [];
+    if (input.marks) {
+        const steps: EntryKeys[] = ordered.map((o) => ({ tile: `${o.page}/${o.tile}` }));
+        const keys = (tiles: readonly (TilePlace | null)[]): EntryKeys[] => tiles.map((t) => (t ? { tile: `${t.page}/${t.tile}` } : {}));
+        const r = followRound(input.marks.round, placesByIdentity(keys(input.marks.order), steps));
+        const c = followCanon(input.marks.canon, placesByIdentity(keys(input.marks.list), steps), input.marks.list.length);
+        round = r.round;
+        settings = {
+            ...settings,
+            style: {
+                ...settings.style, canonEntries: c.marks.entries, canonStarts: c.marks.starts, canonEnds: c.marks.ends,
+                canonLoopStart: c.marks.loopStart, canonLoopEnd: c.marks.loopEnd,
+            },
+        };
+        cleared.push(...r.cleared, ...c.cleared);
+    }
+
     const draft: ProjectDraft = {
         title: input.title,
         mode: 'karaoke',
         pages: input.pages.map((p) => ({ width: p.width, height: p.height, legacySequence: [], tiles: p.tiles.map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: t.picture })) })),
         steps: ordered.map((o, i) => ({ page: o.page, sym: o.tile, timing: { start: sched.events[i].start, end: sched.events[i].end, direction: '' } })),
-        round: { start: -1, end: -1 },
-        settings: input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
+        round,
+        settings,
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
         audio: { full: fullId, backing: backingId },
@@ -177,5 +223,5 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: ordered.length, skipped };
+    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: ordered.length, skipped, cleared };
 }

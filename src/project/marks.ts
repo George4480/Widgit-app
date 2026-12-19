@@ -219,6 +219,11 @@ export interface MarksNoteContext {
     voices: number;
     /** Each voice has its own phrase. Phrases are mentioned only then. */
     phrasesOn: boolean;
+    /**
+     * Whether Undo puts back what was cleared, as it does after an edit (the default). A video made again begins its own
+     * history, so after one it does not, and the note does not say so.
+     */
+    undo?: boolean;
 }
 
 const WHY: Record<ClearedWhy, string> = {
@@ -229,7 +234,7 @@ const WHY: Record<ClearedWhy, string> = {
 
 /**
  * What the app says when an edit clears marks: one sentence for each mark in use, then which voices are left out of
- * the canon, then that Undo puts them back. '' when nothing in use was cleared. The round loop is always mentioned; the
+ * the canon, then (unless `undo` is false) that Undo puts them back. '' when nothing in use was cleared. The round loop is always mentioned; the
  * canon's marks only while the canon is on, and only for voices in use (phrases only while each voice has its own).
  */
 export function clearedMarksNote(cleared: readonly ClearedMark[], ctx: MarksNoteContext): string {
@@ -266,7 +271,7 @@ export function clearedMarksNote(cleared: readonly ClearedMark[], ctx: MarksNote
         const names = `${leftOut.slice(0, -1).join(', ')} and ${leftOut[leftOut.length - 1]}`;
         said.push(`Voices ${names} are left out of the canon until you pick their entries again.`);
     }
-    said.push('Undo puts back what was cleared.');
+    if (ctx.undo !== false) said.push('Undo puts back what was cleared.');
     return said.join(' ');
 }
 

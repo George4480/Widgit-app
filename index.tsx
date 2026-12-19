@@ -3517,6 +3517,34 @@ const makeDoor: MakeDoor = {
             tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: getBase64Image(t.customImage as HTMLImageElement) })),
         }));
     },
+    marks() {
+        // Each place the marks name, as the tile `snapshot` lists it: a tile with a picture, numbered among its page's.
+        const placeOf = (page: number, sym: number) => {
+            const tiles = appState.pages[page]?.symbols;
+            if (!tiles?.[sym]?.customImage) return null;
+            return { page, tile: tiles.slice(0, sym).filter((t) => t.customImage).length };
+        };
+        // An entry of the song's list is its step's tile, or (an order nobody set has no steps) its own tile.
+        const placeOfEntry = (f: SymbolTile) => {
+            const step = f.occurrenceId ? appState.globalSequence.find((s) => s.id === f.occurrenceId) : undefined;
+            if (step) return placeOf(step.page, step.sym);
+            const page = f.pageIndex ?? -1;
+            const sym = f.id ? (appState.pages[page]?.symbols.findIndex((t) => t.id === f.id) ?? -1) : -1;
+            return sym >= 0 ? placeOf(page, sym) : null;
+        };
+        const c = appState.styleConfig;
+        return {
+            round: { start: appState.round.start, end: appState.round.end },
+            canon: {
+                entries: [...(c.canonEntries ?? [])], starts: [...(c.canonStarts ?? [])], ends: [...(c.canonEnds ?? [])],
+                loopStart: c.canonLoopStart ?? -1, loopEnd: c.canonLoopEnd ?? -1,
+            },
+            order: appState.globalSequence.map((s) => placeOf(s.page, s.sym)),
+            list: appState.symbols.map(placeOfEntry),
+        };
+    },
+    // A video made again begins its own history, so Undo does not put back what it cleared.
+    marksCleared: (cleared) => showMarksNote(cleared, false),
     openDoor() {
         const door = setDoor(++projectsBegun);
         return {
@@ -4105,10 +4133,10 @@ function noteClearedMarks(cleared: readonly ClearedMark[]) {
  * status region that is always on the page (only out of sight while there is nothing to say), so a screen reader hears
  * them when they change.
  */
-function showMarksNote(cleared: readonly ClearedMark[]) {
+function showMarksNote(cleared: readonly ClearedMark[], undo = true) {
     const c = appState.styleConfig;
     const text = clearedMarksNote(cleared, {
-        canonOn: !!c.canonEnabled, voices: Math.max(2, Math.min(4, c.canonVoices || 2)), phrasesOn: !!c.canonPhrasesEnabled,
+        canonOn: !!c.canonEnabled, voices: Math.max(2, Math.min(4, c.canonVoices || 2)), phrasesOn: !!c.canonPhrasesEnabled, undo,
     });
     const box = document.getElementById('marks-note');
     const said = document.getElementById('marks-note-text');
