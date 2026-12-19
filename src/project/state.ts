@@ -21,10 +21,16 @@
 // - A reading order nobody set stays unset. If a timing or a round loop was
 //   recorded against it, the order is written out in full (every tile, page by
 //   page), because a mark needs an occurrence to belong to.
+// - The canon's marks (entries, phrases, ending loop), and with no order drawn
+//   the round loop, are places in the flat list. They go with the entry they are
+//   on to its step's place in the order the file plays, the way its timing does,
+//   or are cleared when its step has gone (src/project/marks.ts). Where the list
+//   still matches the order, that changes nothing.
 //
 // Pure data in, pure data out: nothing here touches the page.
 
 import { effectiveOrder, isUntimed, tidyTiming, type DraftStep, type ProjectDraft } from './draft';
+import { followCanon, followRound, type PlaceMap } from './marks';
 import type { AssetRecord, IdCounters, ModelAudio, ModelSettings, PageSource, SourceNames } from './model';
 import type { BoardResource } from './resources';
 
@@ -91,7 +97,7 @@ export interface AppSnapshot {
 function entriesOfSteps(s: AppSnapshot, steps: readonly DraftStep[], drawn: boolean): (StateTiming | undefined)[] {
     const stepKey = (step: DraftStep): string | undefined => (drawn ? step.id : s.pages[step.page]?.tiles[step.sym]?.id);
     const entryKey = (f: StateTiming): string | undefined => (drawn ? f.occurrence : f.tile);
-    if (!s.flat.some((f) => entryKey(f)) || !steps.some((step) => stepKey(step))) {
+    if (!pairedByKey(s, steps, drawn)) {
         return steps.map((_, i) => s.flat[i]);
     }
     const byKey = new Map<string, StateTiming>();
@@ -105,6 +111,28 @@ function entriesOfSteps(s: AppSnapshot, steps: readonly DraftStep[], drawn: bool
         if (key) byKey.delete(key);   // an entry is the timing of one step
         return f;
     });
+}
+
+/** Whether the flat list's entries and the steps say what they are, so they are paired by that and not by position. */
+function pairedByKey(s: AppSnapshot, steps: readonly DraftStep[], drawn: boolean): boolean {
+    const stepKey = (step: DraftStep): string | undefined => (drawn ? step.id : s.pages[step.page]?.tiles[step.sym]?.id);
+    const entryKey = (f: StateTiming): string | undefined => (drawn ? f.occurrence : f.tile);
+    return s.flat.some((f) => entryKey(f)) && steps.some((step) => stepKey(step));
+}
+
+/**
+ * Where each place of the flat list is in the list the file plays (`played`), by the pairing its timings go by; undefined
+ * for an entry whose step has gone. Null where the entries are paired by position, as the loader has always read a list
+ * that does not say what its entries are: then a place stays the place it was.
+ */
+function placesInPlayed(s: AppSnapshot, played: readonly DraftStep[], drawn: boolean): PlaceMap | null {
+    if (!s.flat.length || !pairedByKey(s, played, drawn)) return null;
+    const placeOf = new Map<StateTiming, number>();
+    entriesOfSteps(s, played, drawn).forEach((f, i) => { if (f) placeOf.set(f, i); });
+    return (p) => {
+        const f = s.flat[p];
+        return f ? placeOf.get(f) : undefined;
+    };
 }
 
 export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
@@ -134,6 +162,32 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
         if (timing) step.timing = timing;
     });
 
+    // The marks go with the entries they are on (see the notes at the top). The file plays its written order, or, when
+    // it writes none, every tile page by page.
+    const played = steps.length ? steps : effectiveOrder(s.pages).map(({ page, sym }) => ({ page, sym }));
+    const place = placesInPlayed(s, played, drawn);
+    let settings = s.settings;
+    let round = { start: s.round.start, end: s.round.end };
+    if (place) {
+        // A copy: the snapshot's style is the open project's own.
+        const style = s.settings.style;
+        const was = {
+            entries: style.canonEntries ?? [], starts: style.canonStarts ?? [], ends: style.canonEnds ?? [],
+            loopStart: style.canonLoopStart ?? -1, loopEnd: style.canonLoopEnd ?? -1,
+        };
+        const canon = followCanon(was, place, s.flat.length).marks;
+        if (JSON.stringify(canon) !== JSON.stringify(was)) {
+            const next = { ...style };
+            if (Array.isArray(style.canonEntries)) next.canonEntries = canon.entries;
+            if (Array.isArray(style.canonStarts)) next.canonStarts = canon.starts;
+            if (Array.isArray(style.canonEnds)) next.canonEnds = canon.ends;
+            if (typeof style.canonLoopStart === 'number') next.canonLoopStart = canon.loopStart;
+            if (typeof style.canonLoopEnd === 'number') next.canonLoopEnd = canon.loopEnd;
+            settings = { ...s.settings, style: next };
+        }
+        if (!drawn) round = followRound(round, place).round;
+    }
+
     const draft: ProjectDraft = {
         title: s.title,
         mode: s.mode,
@@ -149,8 +203,8 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
             })),
         })),
         steps,
-        round: { start: s.round.start, end: s.round.end },
-        settings: s.settings,
+        round,
+        settings,
         names: { ...s.names, imageNames: [...s.names.imageNames] },
         ids: { ...s.ids },
     };
