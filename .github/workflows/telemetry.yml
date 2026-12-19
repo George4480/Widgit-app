@@ -1,0 +1,126 @@
+# Telemetry for the See Song Development Intelligence widget.
+# Once a day it scores this repository with the OpenSSF criticality_score tool and adds the reading to
+# dev-telemetry.json on the branch "telemetry", which the widget reads. It changes nothing on main.
+#
+# What the score measures: how widely a project is used and kept up (its age, contributors and their
+# organisations, commits, releases, issue activity, mentions). It does not measure the quality or the security
+# of the code, and a young project with one author scores low however well it is made.
+#
+# Why two jobs: "score" runs the downloaded tool with a token that can only read, and passes on nothing but a
+# checked number; "record" writes that number to the telemetry branch and runs no downloaded code.
+name: Telemetry
+
+on:
+  schedule:
+    - cron: "41 5 * * *"   # every day at 05:41 UTC
+  workflow_dispatch:       # adds a "Run workflow" button under Actions
+
+permissions: {}            # each job asks for only what it needs
+
+concurrency:
+  group: telemetry
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      score: ${{ steps.read.outputs.score }}
+    steps:
+      - name: Set up Go
+        uses: actions/setup-go@v6   # v6 like the other actions in ci.yml
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install the OpenSSF criticality_score tool
+        # A fixed release: Go's checksum database makes sure it is exactly the code published as v2.0.4.
+        run: go install github.com/ossf/criticality_score/v2/cmd/criticality_score@v2.0.4
+
+      - name: Score this repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          "$(go env GOPATH)/bin/criticality_score" -depsdev-disable "https://github.com/${GITHUB_REPOSITORY}" > score.out
+          cat score.out
+
+      - name: Read the score
+        id: read
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          text = open("score.out", encoding="utf-8").read()
+          found = re.search(r'default_score"?\s*:\s*([0-9]*\.?[0-9]+)', text)
+          if not found:
+              sys.exit("The tool printed no default_score, so nothing is recorded.")
+          score = round(float(found.group(1)), 5)
+          if not 0 <= score <= 1:
+              sys.exit(f"The score {score} is outside 0 to 1, so nothing is recorded.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"score={score:.5f}\n")
+          print(f"{score:.5f}")
+          PY
+
+  record:
+    needs: score
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write      # needed only to push the telemetry branch
+    steps:
+      - name: Fetch the telemetry branch, or start it
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q telemetry
+          cd telemetry
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # 2 means the branch does not exist yet. Anything else means GitHub could not be read, and starting
+          # a new branch then would lose the readings already kept.
+          set +e
+          git ls-remote --exit-code --heads origin telemetry > /dev/null
+          found=$?
+          set -e
+          case "$found" in
+            0) git fetch -q --depth 1 origin telemetry
+               git checkout -q -b telemetry FETCH_HEAD ;;
+            2) git checkout -q --orphan telemetry ;;
+            *) echo "The telemetry branch could not be read, so nothing is recorded."
+               exit 1 ;;
+          esac
+
+      - name: Add the reading
+        env:
+          SCORE: ${{ needs.score.outputs.score }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, pathlib, re, sys
+          text = os.environ.get("SCORE", "")
+          if not re.fullmatch(r"[01]\.[0-9]{5}", text) or float(text) > 1:
+              sys.exit(f"The score {text!r} is not a number from 0 to 1, so nothing is recorded.")
+          score = float(text)
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          path = pathlib.Path("telemetry/dev-telemetry.json")
+          data = json.loads(path.read_text()) if path.exists() else {}
+          history = data.get("openssf", {}).get("history", [])
+          history.append([now, score])
+          data["generated_at"] = now
+          data["openssf"] = {"history": history[-400:], "tool": "ossf/criticality_score v2.0.4, deps.dev disabled"}
+          path.write_text(json.dumps(data, indent=1) + "\n")
+          # Keeps Vercel from building this branch, which holds no app.
+          pathlib.Path("telemetry/vercel.json").write_text('{"git": {"deploymentEnabled": false}}\n')
+          print(now, score)
+          PY
+
+      - name: Push the telemetry branch
+        working-directory: telemetry
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dev-telemetry.json vercel.json
+          git commit -q -m "Telemetry: OpenSSF reading"
+          git push -q origin telemetry
