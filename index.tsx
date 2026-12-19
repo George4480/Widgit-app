@@ -10231,7 +10231,7 @@ function showLoadReport(report: LoadReport): Promise<void> {
 function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
     const ext = (name ?? '').toLowerCase().split('.').pop() ?? '';
     const byExt: Record<string, string> = {
-        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
         wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac',
     };
     return byExt[ext] ?? (kind === 'pdf' ? 'application/pdf' : kind === 'image' ? 'image/png' : 'audio/wav');

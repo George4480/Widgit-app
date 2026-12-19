@@ -342,12 +342,9 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         ]);
     });
 
-    test.fail('a board drawn as an SVG picture comes back from its package as that picture', {
-        tag: ['@known-defect', '@KD85'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A board made from an SVG picture is saved in its package but does not come back from it: the load report says the picture could not be read and asks for it to be dropped on the page. mimeOfOriginal (index.tsx 10231) knows no .svg, so the original is given back as a PNG, which the browser cannot draw. Found by the owner\'s code review of #90.',
-        },
+    // Fixed (pending release): an original's type is read from its name, and .svg is now known (it came back labelled as a PNG).
+    test('a board drawn as an SVG picture comes back from its package as that picture', {
+        tag: ['@KD85'],
     }, async ({ page, browser }) => {
         // Four outlined cells, each with a blue disc: a board a teacher might draw and save as an SVG.
         const cells = [0, 1].flatMap((r) => [0, 1].map((c) => `<rect x="${60 + c * 270}" y="${80 + r * 340}" width="210" height="280" fill="#fff" stroke="#000" stroke-width="6"/>`
