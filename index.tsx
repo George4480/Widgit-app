@@ -9472,6 +9472,9 @@ async function renderJob(opts: Parameters<typeof renderJobRealtime>[0]): Promise
             signal: opts.signal,
             hidden: () => document.hidden,
         });
+        // Cancel pressed as its last steps ran (its sound put in, the file closed), which do not look at Cancel: the
+        // video is not offered (KD96).
+        if (opts.signal.aborted) throw new RenderCancelled();
         return { blob, ext: format.kind };
     } catch (e) {
         if (e instanceof FastRenderCancelled || opts.signal.aborted) throw new RenderCancelled();
@@ -9596,6 +9599,8 @@ async function renderStageVideos() {
             // The videos are made, but they are read back to be packed, and that can fail (a disk that is full).
             throw new ExportFailure('storage', e);
         }
+        // Cancel pressed while they were packed: they are not offered (KD96). The packing cannot be stopped partway.
+        if (ctx.signal.aborted) throw new RenderCancelled();
         downloadBlob(bundle, `${projectFileBase()} - practice videos.zip`);
         showSaveNote(savedVideoNote(files.map(f => f.kind)));
     });

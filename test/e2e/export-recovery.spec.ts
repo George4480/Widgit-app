@@ -22,7 +22,7 @@ import { hook } from './support/app';
 import {
     analyseVideo, expectedRecordingKind, exportFile, FPS, frameCount, readExportMessage, setExportSize, songSec,
 } from './support/exports';
-import { armFault, exportFaults, faultsFired, hidePage, type ExportFault } from './support/export-faults';
+import { armFault, exportFaults, faultsFired, hidePage, letRead, type ExportFault } from './support/export-faults';
 import { buildProject } from './support/project';
 import { saveAnyway } from './migration/helpers';
 import {
@@ -48,12 +48,27 @@ async function expectWhole(page: Page, bytes: Buffer, length: number, what: stri
  * Micro, open, with the recording probe and the faults ready and its videos at 720p, as export.spec.ts makes them; and
  * the project as it is saved before anything is exported. Returns how long its Full video runs.
  */
-async function ready(page: Page): Promise<{ song: number; saved: unknown }> {
+async function ready(page: Page, browser: Parameters<typeof recordingProbe>[0] = {}): Promise<{ song: number; saved: unknown }> {
     await page.addInitScript(exportFaults());
-    await page.addInitScript(recordingProbe());
+    await page.addInitScript(recordingProbe(browser));
     await buildProject(page, 'micro');
     await setExportSize(page, 720);
     return { song: await songSec(page), saved: await saveAnyway(page) };
+}
+
+/** Practice videos: the first two stages ticked, so they come as one ZIP file. The ticks are the page's, not saved. */
+async function tickTwoStages(page: Page): Promise<void> {
+    const boxes = page.locator('#stage-export-picker input[type=checkbox]');
+    const count = await boxes.count();
+    for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(i < 2);
+}
+
+/** Two whole practice videos of `song` seconds, in one ZIP file. */
+async function expectTwoWhole(page: Page, zip: { name: string; buffer: Buffer }, song: number): Promise<void> {
+    expect(zip.name, 'the practice videos, in one ZIP file').toMatch(/ - practice videos\.zip$/);
+    const entries = Object.values((await JSZip.loadAsync(zip.buffer)).files);
+    expect(entries.map((e) => e.name), 'two videos').toHaveLength(2);
+    for (const entry of entries) await expectWhole(page, Buffer.from(await entry.async('uint8array')), song, entry.name);
 }
 
 /**
@@ -99,12 +114,7 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
         test(`${c.what}: nothing is offered, the page says "${c.says}", and the export then works`, { tag: ['@C11', '@export'] }, async ({ page }) => {
             test.setTimeout(300_000);
             const { song, saved } = await ready(page);
-            if (c.zip) {
-                // The ticks are the page's, not the project's: they are not saved.
-                const boxes = page.locator('#stage-export-picker input[type=checkbox]');
-                const count = await boxes.count();
-                for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(i < 2);
-            }
+            if (c.zip) await tickTwoStages(page);
             if (c.path) await hook(page, 'forceExportPath', c.path);
             const downloads = collectDownloads(page);
             const mark = await recordingMark(page);
@@ -122,10 +132,7 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
             // Asked for again, the same export makes its video.
             const again = await exportFile(page, c.button, { timeoutSec: 180 });
             if (c.zip) {
-                expect(again.name, 'the practice videos, in one ZIP file').toMatch(/ - practice videos\.zip$/);
-                const entries = Object.values((await JSZip.loadAsync(again.buffer)).files);
-                expect(entries.map((e) => e.name), 'two videos').toHaveLength(2);
-                for (const entry of entries) await expectWhole(page, Buffer.from(await entry.async('uint8array')), song, entry.name);
+                await expectTwoWhole(page, again, song);
             } else if (c.button === '#btn-export-progressive') {
                 expect(again.name, 'the progressive video').toMatch(/_progressive\.(webm|mp4)$/);
                 await expectWhole(page, again.buffer, await hook(page, 'progressiveDurationSec'), again.name);
@@ -147,6 +154,26 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
         if (await expectedRecordingKind(page) === 'webm') expect(muxingApp(file.buffer), 'recorded as it played').toBe(REALTIME_MUXER);
         await expectWhole(page, file.buffer, song, file.name);
         await expect(page.getByRole('alertdialog'), 'nothing to tell: the video was made').toHaveCount(0);
+        await leftAsItWas(page, '#download-full-mix', mark, saved);
+
+        const again = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
+        await expectWhole(page, again.buffer, song, again.name);
+    });
+
+    test('the frame-by-frame encoder fails at its tenth frame where the browser cannot record either: no way is left, so the page says the video stopped partway, and the export then works frame by frame', { tag: ['@C11', '@export'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const { song, saved } = await ready(page, { recorder: 'none' });
+        await hook(page, 'forceExportPath', 'fast');
+        const downloads = collectDownloads(page);
+        const mark = await recordingMark(page);
+        await armFault(page, 'encode');
+        await page.locator('#download-full-mix').click();
+        const said = await readExportMessage(page, 150_000);
+        expect(said.alert, 'what stopped the video: the encoder, not that this browser cannot record').toBe('The video stopped partway');
+        expect(said.text, 'that no video was saved').toMatch(/no video was saved|none was saved|it was not saved/);
+        expect(await faultsFired(page), 'the encoder failed').toEqual(['encode']);
+        await page.waitForTimeout(500);
+        expect(downloads.map((d) => d.name), 'nothing offered').toEqual([]);
         await leftAsItWas(page, '#download-full-mix', mark, saved);
 
         const again = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
@@ -205,6 +232,8 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
         const mark = await recordingMark(page);
         // The measuring waits on the encoder twice: for its eight warm-up frames, then for the rest.
         for (const [n, atFrame] of [5, 10].entries()) {
+            // leftAsItWas saves the project each time: only what this export offers counts.
+            const before = downloads.length;
             await armFault(page, 'stall', atFrame);
             await page.locator('#download-full-mix').click();
             await expect.poll(() => faultsFired(page), { message: `the encoder stopped at frame ${atFrame} as it was measured` })
@@ -216,7 +245,7 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
                 .toBeHidden({ timeout: ENCODER_STALL_MS / 2 });
             await page.waitForTimeout(500);
             await expect(page.getByRole('alertdialog'), 'nothing to tell').toHaveCount(0);
-            expect(downloads.map((d) => d.name), 'nothing offered').toEqual([]);
+            expect(downloads.slice(before).map((d) => d.name), 'nothing offered').toEqual([]);
             await leftAsItWas(page, '#download-full-mix', mark, saved);
             expect(measured, 'no measure taken from an export cancelled').toEqual([]);
         }
@@ -263,5 +292,37 @@ test.describe('an export that fails leaves See Song as it found it (B3.5)', () =
 
         const again = await exportFile(page, '#download-full-mix', { timeoutSec: 150 });
         await expectWhole(page, again.buffer, song, again.name);
+    });
+
+    // KD96, found by mutation testing these tests and fixed (pending release): Cancel pressed while the practice videos
+    // were packed into one file still saved the file, and said it was saved.
+    test('Cancel while the practice videos are packed into one file: nothing is offered or said, whether the packing then ends or fails, and the export then works', { tag: ['@KD96', '@C11', '@export'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const { song, saved } = await ready(page);
+        await tickTwoStages(page);
+        const downloads = collectDownloads(page);
+        const mark = await recordingMark(page);
+        // The packing reads the videos back; the first is read only when the test lets it, so Cancel comes as it packs.
+        for (const [n, packed] of [true, false].entries()) {
+            // leftAsItWas saves the project each time: only what this export offers counts.
+            const before = downloads.length;
+            await armFault(page, 'held-read');
+            await page.locator('#btn-export-stages').click();
+            await expect.poll(() => faultsFired(page), { message: 'the packing waits to read the first video', timeout: 150_000 })
+                .toEqual(Array(n + 1).fill('held-read'));
+            await expect(page.locator('#rendering-title')).toHaveText('Packaging the videos…');
+            await page.locator('#btn-cancel-render').click();
+            await expect(page.locator('#rendering-title')).toHaveText('Cancelling…');
+            await letRead(page, packed);
+            await expect(page.locator('#rendering-overlay'), packed ? 'packed, then let go' : 'failed, then let go').toBeHidden();
+            await page.waitForTimeout(500);
+            await expect(page.getByRole('alertdialog'), 'nothing to tell after Cancel').toHaveCount(0);
+            expect(downloads.slice(before).map((d) => d.name), 'nothing offered after Cancel').toEqual([]);
+            expect(await page.evaluate(() => document.getElementById('save-note')?.textContent ?? ''), 'no ZIP said to be saved')
+                .not.toMatch(/ZIP holds/);
+            await leftAsItWas(page, '#btn-export-stages', mark, saved);
+        }
+
+        await expectTwoWhole(page, await exportFile(page, '#btn-export-stages', { timeoutSec: 180 }), song);
     });
 });

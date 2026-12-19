@@ -14,16 +14,18 @@
 //  - 'decode':      the song cannot be decoded (decodeAudioData rejects, as it does for a damaged file).
 //  - 'handover':    the browser does not take the finished file (URL.createObjectURL throws for it).
 //  - 'storage':     a recorded video cannot be read back (FileReader fails, as when the disk is full).
+//  - 'held-read':   a recorded video is read back only when the test lets it (letRead): then it is read, or it fails
+//                   as 'storage' does. The practice videos are packed into one file while it waits.
 //
 // The page being hidden during a recording is not a fault of an API: hidePage() hides it.
 
 import type { Page } from '@playwright/test';
 
-export type ExportFault = 'encode' | 'stall' | 'recorder' | 'unsupported' | 'decode' | 'handover' | 'storage';
+export type ExportFault = 'encode' | 'stall' | 'recorder' | 'unsupported' | 'decode' | 'handover' | 'storage' | 'held-read';
 
 export function exportFaults(): string {
     return `(() => {
-        const faults = { armed: null, fired: [], encodes: 0, at: 10 };
+        const faults = { armed: null, fired: [], encodes: 0, at: 10, letRead: null };
         Object.defineProperty(window, '__exportFaults', { value: faults });
         const fire = (name) => { faults.fired.push(name); if (name !== 'unsupported') faults.armed = null; };
         const armed = (name) => faults.armed === name;
@@ -117,10 +119,22 @@ export function exportFaults(): string {
         };
         const read = FileReader.prototype.readAsArrayBuffer;
         FileReader.prototype.readAsArrayBuffer = function (blob) {
+            const failRead = () => {
+                Object.defineProperty(this, 'error', { value: new DOMException('test: the file could not be read', 'NotReadableError') });
+                this.dispatchEvent(new ProgressEvent('error'));
+            };
             if (armed('storage') && blob instanceof Blob && /^video\\//.test(blob.type)) {
                 fire('storage');
-                Object.defineProperty(this, 'error', { value: new DOMException('test: the file could not be read', 'NotReadableError') });
-                setTimeout(() => this.dispatchEvent(new ProgressEvent('error')), 0);
+                setTimeout(failRead, 0);
+                return;
+            }
+            if (armed('held-read') && blob instanceof Blob && /^video\\//.test(blob.type)) {
+                fire('held-read');
+                faults.letRead = (ok) => {
+                    faults.letRead = null;
+                    if (ok) read.call(this, blob);
+                    else failRead();
+                };
                 return;
             }
             return read.call(this, blob);
@@ -139,6 +153,11 @@ export async function armFault(page: Page, fault: ExportFault | null, atFrame = 
         faults.encodes = 0;
         faults.at = at;
     }, [fault, atFrame] as const);
+}
+
+/** Let the video read back held by 'held-read' be read (ok), or fail as 'storage' does. */
+export async function letRead(page: Page, ok: boolean): Promise<void> {
+    await page.evaluate((read) => { (window as any).__exportFaults.letRead(read); }, ok);
 }
 
 /** The faults that have gone off, in order. */

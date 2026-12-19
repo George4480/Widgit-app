@@ -313,6 +313,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD93 | fixed (pending release) | C11 | A recording that failed partway let go of its sound twice, once for the failure and once as the recorder stopped, and the second threw an error in the page ("Cannot close a closed AudioContext"). Found by trying B3.5's faults on main. Its sound is now closed once, however the recording ends, and the page says the video stopped partway. | `known-defects/result-exports.spec.ts` |
 | KD94 | fixed (pending release) | C12, C11, C16 | A double click on Save, Save all or Export Manifest made the file twice, two downloads of the same project. And the second click of a double click closed a dialog the first click had opened, since it landed beside it: the sync-issues warning that any export or save button opens first, and, at a person's pace, the dialog Save all opens when the project's board is not open here. Nothing was made, and nothing was said. Found by testing B3.6. The second click of a double click is now not a second save; it leaves an open dialog open, with the focus where it was, and so do the other confirmations, which share the code. A single click beside a dialog still closes it. | `known-defects/project-undo-settings.spec.ts` |
 | KD95 | fixed (pending release) | C11 | A video made frame by frame waited for good on an encoder that stopped making frames, and Cancel did not end the wait: the export waited for the encoder to take the frames given it, or to finish, and looked at nothing else. Safari's H.264 encoder is reported to stop like that in the profiles the app no longer asks it for (`docs/verification/export-devices.md`); no encoder the app uses is known to. With the page behind an export inert (KD29 to KD31), only reloading See Song would have got out, losing any work not saved. Found with B3.5. Cancel now ends the wait at once, the encoder's measuring included, and an encoder that makes nothing for ten seconds of a wait is taken to have failed, so the video is recorded as it plays instead. | `export-recovery.spec.ts`, `test/unit/encoder-watch.test.ts` |
+| KD96 | fixed (pending release) | C11 | Cancel pressed while the practice videos were packed into one ZIP file did not stop it: the screen said "Cancelling…", then the file was offered, and the note said it was saved. Found by mutation testing B3.5's tests: the check that nothing a cancelled export meets on its way out is told had no test that reached it. Once Cancel is pressed the videos are not offered, whether the packing then ends or fails, and nothing is said. The packing itself cannot be stopped partway: what it makes is let go. The same check now follows a video made frame by frame, whose last steps (putting its sound in, closing the file) did not look at Cancel either; that window is too short for a test to reach. | `export-recovery.spec.ts` |
 
 ## Golden frames
 
@@ -560,7 +561,9 @@ browser (the frame-by-frame encoder, the recorder, `decodeAudioData`, the handov
 of the finished file, reading a recorded video back), so the app meets each fault
 where it would meet it and no app code changes for the test. An encoder that stops
 making anything (KD95) holds the frames given it from the one the test names, and
-its flush ends only when it is closed. A fault does nothing
+its flush ends only when it is closed; a held read-back (KD96) waits until the test
+lets it be read, or fail, so Cancel can be pressed while the practice videos are
+packed. A fault does nothing
 until a test arms it and goes off once, so the export after it is a fair retry; no
 encoder or recorder taking the video holds until it is disarmed, since an export
 asks them more than once. `hidePage` hides the page as a tab put behind another
@@ -576,7 +579,8 @@ encoder failing at its 10th frame; the encoder stopping, making nothing more, as
 makes the video (Cancel ends it at once; left alone, after ten seconds the video is
 recorded as it plays instead) and as See Song measures it (Cancel ends it at once,
 and the next export measures it again: KD95); See Song hidden while a video
-records; and Cancel half way. After each it checks:
+records; Cancel half way; and Cancel while the practice videos are packed, the
+packing then ending or failing (KD96). After each it checks:
 
 - no file, or only a whole video where another way still made it (when the
   frame-by-frame encoder fails, the video is recorded as it plays instead, and
