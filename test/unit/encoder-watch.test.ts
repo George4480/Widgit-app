@@ -6,6 +6,12 @@ import { ENCODER_STALL_MS, EncoderStalled, EncoderWatch } from '../../src/runtim
 
 class Cancelled extends Error {}
 
+/**
+ * A wait this long has gone wrong: the test fails, rather than waiting for good. The clock's pause settles at once, so a
+ * watch that never ends its wait would hold the test where its own time limit cannot end it.
+ */
+const GIVE_UP_MS = 100 * ENCODER_STALL_MS;
+
 /** A clock that moves only when the watch pauses, and runs what is due at each time it reaches. */
 function testClock() {
     const due: { at: number; run: () => void }[] = [];
@@ -18,6 +24,7 @@ function testClock() {
         async pause(ms: number) {
             c.pauses++;
             c.t += Math.max(ms, 1);
+            if (c.t > GIVE_UP_MS) throw new Error(`still waiting after ${GIVE_UP_MS} ms`);
             for (const d of due.filter((d) => d.at <= c.t)) {
                 due.splice(due.indexOf(d), 1);
                 d.run();
@@ -50,10 +57,10 @@ function watchOf(encoder = testEncoder(), clock = testClock(), controller = new 
 }
 
 describe('waiting for the encoder to take the frames given it (drain)', () => {
-    it('ends once no more than the number asked for wait', async () => {
+    it('ends once no more than the number asked for wait, and not while one more does', async () => {
         const { watch, encoder, clock } = watchOf();
         encoder.encodeQueueSize = 9;
-        clock.when(30, () => { encoder.encodeQueueSize = 6; watch.made(); });
+        clock.when(30, () => { encoder.encodeQueueSize = 5; watch.made(); });
         clock.when(60, () => { encoder.encodeQueueSize = 4; watch.made(); });
         await watch.drain(4);
         expect(clock.t).toBe(60);
