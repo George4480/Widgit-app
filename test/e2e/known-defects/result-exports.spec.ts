@@ -11,6 +11,7 @@ import { captureDownload, hook, undoInfo } from '../support/app';
 import { analyseVideo, exportOutcome, FPS } from '../support/exports';
 import { buildProject } from '../support/project';
 import { armFault, exportFaults, faultsFired, hidePage } from '../support/export-faults';
+import { revealSettings } from '../support/settings';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
     openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
@@ -37,14 +38,41 @@ async function rendersSettled(page: Page, downloads: unknown[]): Promise<void> {
     }, { timeout: 45_000 }).toBe(true);
 }
 
+/** What an export of the project as it is draws at each frame (exportFrameAt, 720p). */
+async function framesNow(page: Page, frames: number[], stage?: number): Promise<string[]> {
+    const out: string[] = [];
+    for (const f of frames) {
+        out.push(await hook(page, 'exportFrameAt', stage === undefined ? 'single' : 'stage', f / FPS, 720, stage === undefined ? {} : { stage }));
+    }
+    return out;
+}
+
+/**
+ * What is amiss with a video's frames: each must be the frame `right` holds (30 dB or more, as export.spec.ts judges a
+ * frame) and clearly nearer it than what each of `wrong` would have drawn instead (by more than 3 dB). Empty when all
+ * is as it should be; a wrong frame identical to the right one is amiss too, since it shows nothing.
+ */
+async function framesUnlike(page: Page, file: Buffer, frames: number[], right: string[], wrong: Record<string, string[]>): Promise<string[]> {
+    const sets = [right, ...Object.values(wrong)];
+    const { psnr } = await analyseVideo(page, file, sets.flatMap((pngs) => pngs.map((png, i) => ({ frame: frames[i], png }))));
+    const amiss: string[] = [];
+    frames.forEach((f, i) => {
+        const r = psnr[i];
+        if (!(r >= 30)) amiss.push(`frame ${f}: ${r.toFixed(1)} dB against what the export draws`);
+        Object.keys(wrong).forEach((name, w) => {
+            const o = psnr[(w + 1) * frames.length + i];
+            if (!(r - o > 3)) amiss.push(`frame ${f}: ${r.toFixed(1)} dB against what the export draws, ${o.toFixed(1)} dB against ${name}`);
+        });
+    });
+    return amiss;
+}
+
 // ---- Row 11: exports -----------------------------------------------------
 
-test.fail('Ctrl+Z during an export leaves the project as it was', {
-    tag: ['@known-defect', '@KD29', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The rendering overlay stops the mouse but not the keyboard: the export button keeps the focus and the global keydown handler (index.tsx 1133-1184) still runs, so Ctrl+Z undoes (historyUndo, index.tsx 8211) while the video is being drawn; here the undone snapshot has no tiles, so the rest of the video is drawn without them. beginRenderUI (index.tsx 7017) neither moves the focus nor blocks keys. Plan: known defect.',
-    },
+// Fixed (pending release): while an export runs, the page behind its overlay is inert, the focus is on the overlay, and
+// the app's keys are not taken.
+test('Ctrl+Z during an export leaves the project as it was', {
+    tag: ['@KD29', '@C11'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -58,12 +86,10 @@ test.fail('Ctrl+Z during an export leaves the project as it was', {
         .toEqual(before);
 });
 
-test.fail('Enter during an export does not start another render', {
-    tag: ['@known-defect', '@KD29', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The export button keeps the keyboard focus under the rendering overlay, so Enter clicks it again and confirmExport starts a second renderVideo (index.tsx 980, 7096) while the first runs: nothing checks whether an export is already running (renderAbort, index.tsx 7016). Plan: known defect.',
-    },
+// Fixed (pending release): the focus leaves the export button for the overlay as the export starts, so Enter presses
+// nothing, and an export asked for while one runs does not start.
+test('Enter during an export does not start another render', {
+    tag: ['@KD29', '@C11'],
 }, async ({ page }) => {
     await page.addInitScript(encoderProbe());
     await timedProject(page);
@@ -77,60 +103,118 @@ test.fail('Enter during an export does not start another render', {
     expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
 });
 
-test.fail('a second export started during the first cannot start, or both files come out right', {
-    tag: ['@known-defect', '@KD30', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Two renders share the result canvas. When the first ends, runRenderBatch\'s finally (index.tsx 7149-7156) calls endHiResRender (index.tsx 6106) and hides the overlay, so the second goes on drawing 640 x 360 frames into its 1280 x 720 video (about 34 dB against what it should draw), with no overlay and no working Cancel. The second starts from the keyboard (Tab to Backing, Enter), which the overlay does not block. Plan: known defect.',
-    },
+// Fixed (pending release): one export at a time. Behind the overlay the page is inert, so neither the keyboard nor the
+// mouse reaches another export button, and a click made on one by a script starts nothing while an export runs.
+test('a second export asked for during the first does not start, and the first comes out right', {
+    tag: ['@KD30', '@C11'],
 }, async ({ page }) => {
     test.setTimeout(90_000);
     await page.addInitScript(encoderProbe());
     await timedProject(page);
     await toResult(page);
     await hook(page, 'forceExportPath', 'fast');
-    const downloads = collectDownloads(page);
-    await page.locator('#download-full-mix').click();
-    // Half way, so that much of the second video is drawn after the first ends.
-    await renderUnderWay(page, 50);
-    // The mouse can't reach Backing under the overlay; the keyboard can.
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter');
-    await rendersSettled(page, downloads);
-    const renders = (await encoderCounts(page)).videoEncoders;
-
-    // What every frame of either video should be.
+    // What the video's frames should be, as it is asked for.
     const FRAMES = [30, 120, 200, 254];
     const expected = [];
     for (const f of FRAMES) expected.push({ frame: f, png: await hook(page, 'exportFrameAt', 'single', f / 30, 720) });
-    const wrong: string[] = [];
-    for (const file of downloads) {
-        const a = await analyseVideo(page, file.buffer, expected);
-        a.psnr.forEach((p, i) => { if (p < 40) wrong.push(`${file.name} frame ${FRAMES[i]}: ${p.toFixed(1)} dB`); });
-    }
-    expect(renders === 1 ? [] : wrong, `frames of ${renders} videos unlike what the export draws (PSNR under 40 dB)`).toEqual([]);
+    const downloads = collectDownloads(page);
+    const backing = page.locator('#download-backing');
+    const at = (await backing.boundingBox())!;
+    await page.locator('#download-full-mix').click();
+    // Half way, so that much of a second video would be drawn after the first ends.
+    await renderUnderWay(page, 50);
+    // The keyboard: Tab goes to the overlay's Cancel, not on to Backing (as it did, KD30).
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id), 'the focus after Tab').toBe('btn-cancel-render');
+    // The mouse: a click where Backing is lands on the overlay.
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    // A script: a click on Backing itself.
+    await backing.evaluate((b) => (b as HTMLElement).click());
+    expect((await hook(page, 'getUi')).exporting, 'the first export is still running').toBe(true);
+    await rendersSettled(page, downloads);
+    expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
+    expect(downloads.map((d) => d.name), 'files made').toHaveLength(1);
+    const a = await analyseVideo(page, downloads[0].buffer, expected);
+    const wrong = a.psnr.flatMap((p, i) => (p < 40 ? [`frame ${FRAMES[i]}: ${p.toFixed(1)} dB`] : []));
+    expect(wrong, 'frames unlike what the export draws (PSNR under 40 dB)').toEqual([]);
 });
 
-test.fail('a video\'s file name tags the stage that was previewed when its export started', {
-    tag: ['@known-defect', '@KD31', '@C11'],
-    annotation: {
-        type: 'known-defect',
-        description: 'renderVideo works out the stage tag for the name only after the render (index.tsx 7114-7116), and the stage buttons still work during an export from the keyboard, so choosing another stage while a video renders names it after the new stage (and the frames after the change draw that stage too). Plan: known defect.',
-    },
+// Fixed (pending release): the stage previewed as an export starts is fixed then, for its name and for every frame it
+// draws. A person cannot choose another stage meanwhile (the page is inert); a stage chosen some other way, here by a
+// script's click, reaches neither.
+test('a video\'s file name tags the stage that was previewed when its export started', {
+    tag: ['@KD31', '@C11'],
 }, async ({ page }) => {
     await buildProject(page, 'micro');
     await resultReady(page);
     const STAGES = '#scaffold-result-preview-buttons';
     await previewButton(page, 'Stage 1', STAGES).click();
     expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
+    // Frames late in the song, where Stage 1 and Stage 2 draw differently.
+    const FRAMES = [150, 180];
+    const stage1 = await framesNow(page, FRAMES, 1);
+    const stage2 = await framesNow(page, FRAMES, 2);
     await hook(page, 'forceExportPath', 'fast');
     const file = await captureDownload(page, async () => {
         await page.locator('#download-full-mix').click();
         await renderUnderWay(page, 5);
         await previewButton(page, 'Stage 2', STAGES).focus();
         await page.keyboard.press('Enter');
+        await previewButton(page, 'Stage 2', STAGES).evaluate((b) => (b as HTMLElement).click());
+        expect((await hook(page, 'getUi')).exporting, 'the export is still running').toBe(true);
     });
     expect(file.name).toBe('Micro_stage1_full.webm');
+    expect(await framesUnlike(page, file.buffer, FRAMES, stage1, { 'Stage 2': stage2 }), 'the video draws Stage 1 throughout').toEqual([]);
+});
+
+// B3.4: an export cannot be disturbed. Each key the criterion names is pressed as a person would, part of the way
+// through, where it would otherwise do something: Ctrl+Z with an edit to undo, Ctrl+Y with one to redo, Enter and Space
+// with the focus where it was when the export was asked for.
+test('keys pressed during an export change nothing in it and start no other (B3.4)', {
+    tag: ['@KD29', '@KD31', '@C11'],
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(encoderProbe());
+    await buildProject(page, 'micro');
+    await resultReady(page);
+    await revealSettings(page);
+    await previewButton(page, 'Stage 1', '#scaffold-result-preview-buttons').click();
+    // An edit to undo and one to redo, and what the video would draw after each.
+    const FRAMES = [30, 90, 150, 210];
+    const undone = await framesNow(page, FRAMES);
+    await setMode(page, 'sheet');
+    const right = await framesNow(page, FRAMES);
+    await setMode(page, 'spotlight');
+    const redone = await framesNow(page, FRAMES);
+    await page.keyboard.press('Control+z');
+    const state = async () => ({ undo: await undoInfo(page), timings: await timings(page), style: await hook(page, 'getStyle') });
+    const before = await state();
+    expect(before.style.presentationMode, 'after one undo').toBe('sheet');
+    expect(before.undo.redoDepth, 'an edit to redo').toBe(1);
+
+    await hook(page, 'forceExportPath', 'fast');
+    const downloads = collectDownloads(page);
+    const full = page.locator('#download-full-mix');
+    await full.click();
+    await renderUnderWay(page, 5);
+    // The page behind the overlay is inert, and the focus is on the overlay.
+    expect(await page.evaluate(() => document.activeElement?.id), 'the focus during the export').toBe('rendering-overlay');
+    expect(await full.evaluate((b) => b.closest('[inert]') !== null), 'the export button is inert').toBe(true);
+    for (const key of ['Control+z', 'Control+y', 'Enter', 'Space']) {
+        await page.keyboard.press(key);
+        expect((await hook(page, 'getUi')).exporting, `the export is running after ${key}`).toBe(true);
+        expect(await state(), `the project after ${key}`).toEqual(before);
+    }
+    await rendersSettled(page, downloads);
+
+    expect((await encoderCounts(page)).videoEncoders, 'renders made (one video encoder each)').toBe(1);
+    expect(downloads.map((d) => d.name), 'files made').toEqual(['Micro_stage1_full.webm']);
+    expect(await framesUnlike(page, downloads[0].buffer, FRAMES, right, { 'the edit undone': undone, 'the edit redone': redone }),
+        'the video draws the project as it was asked for').toEqual([]);
+    expect(await state(), 'the project after the export').toEqual(before);
+    // The page is the person's again, with the focus back where the export was asked from.
+    expect(await full.evaluate((b) => b.closest('[inert]') === null), 'the export button is no longer inert').toBe(true);
+    await expect(full).toBeFocused();
 });
 
 // ---- Row 11: the real-time recording ---------------------------------------

@@ -716,8 +716,8 @@ function setupEventListeners() {
     if (dom.global) {
         dom.global.btnUndo.addEventListener('click', historyUndo);
         dom.global.btnRedo.addEventListener('click', historyRedo);
-        dom.global.btnSave.addEventListener('click', () => confirmExport(saveProjectJson));
-        dom.global.btnSavePackage?.addEventListener('click', () => confirmExport(savePackage));
+        dom.global.btnSave.addEventListener('click', (e) => confirmExport(saveProjectJson, { from: e.currentTarget as HTMLElement }));
+        dom.global.btnSavePackage?.addEventListener('click', (e) => confirmExport(savePackage, { from: e.currentTarget as HTMLElement }));
         dom.global.btnLoad.addEventListener('click', triggerProjectLoad);
         dom.global.inputLoad.addEventListener('change', handleProjectLoadFile);
         
@@ -747,7 +747,7 @@ function setupEventListeners() {
             dom.global.btnHelp.style.color = isHidden ? '#fff' : 'var(--primary-text)';
         });
 
-        dom.global.btnExportManifest.addEventListener('click', () => confirmExport(exportProjectManifest));
+        dom.global.btnExportManifest.addEventListener('click', (e) => confirmExport(exportProjectManifest, { from: e.currentTarget as HTMLElement }));
     }
 
     // --- Upload View ---
@@ -1080,8 +1080,8 @@ function setupEventListeners() {
         el.addEventListener('input', () => setScaffoldWordBand(Number(el.value) / 100));
         el.addEventListener('change', commitEdit);   // one drag is one undo step, taken as it is let go (KD41)
     });
-    if (dom.scaffold.btnProgressive) dom.scaffold.btnProgressive.addEventListener('click', () => confirmExport(() => renderProgressiveVideo(), { video: true }));
-    if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', () => confirmExport(() => renderStageVideos(), { video: true }));
+    if (dom.scaffold.btnProgressive) dom.scaffold.btnProgressive.addEventListener('click', (e) => confirmExport(() => renderProgressiveVideo(), { video: true, from: e.currentTarget as HTMLElement }));
+    if (dom.scaffold.btnExportStages) dom.scaffold.btnExportStages.addEventListener('click', (e) => confirmExport(() => renderStageVideos(), { video: true, from: e.currentTarget as HTMLElement }));
     if (dom.rendering.btnCancel) dom.rendering.btnCancel.addEventListener('click', () => {
         if (renderAbort) renderAbort.abort();
         else exportWaiting?.abort();
@@ -1138,8 +1138,8 @@ function setupEventListeners() {
         dom.result.settingsPanel.addEventListener('toggle', showStyleButton);
         setupStylePicker();
     }
-    dom.result.btnDownloadFull.addEventListener('click', () => confirmExport(() => renderVideo('full'), { video: true }));
-    dom.result.btnDownloadBacking.addEventListener('click', () => confirmExport(() => renderVideo('backing'), { video: true }));
+    dom.result.btnDownloadFull.addEventListener('click', (e) => confirmExport(() => renderVideo('full'), { video: true, from: e.currentTarget as HTMLElement }));
+    dom.result.btnDownloadBacking.addEventListener('click', (e) => confirmExport(() => renderVideo('backing'), { video: true, from: e.currentTarget as HTMLElement }));
     // Latency Slider (Global Correction)
     dom.result.latencySlider.addEventListener('input', (e: Event) => {
         const val = parseInt((e.target as HTMLInputElement).value);
@@ -1305,8 +1305,9 @@ function setupEventListeners() {
 
     // Global Keyboard
     window.addEventListener('keydown', (e) => {
+        // While an export runs, no key changes the project or starts another (KD29): the page behind it is inert.
         // An open dialog has the keys: its buttons answer Enter and Space, and it closes on Escape (KD18).
-        if (dialogOpen()) return;
+        if (exportLocked() || dialogOpen()) return;
         const focus = document.activeElement;
         // Typing in a text field keeps every key for the field, its own undo included.
         if (isTextEntry(focus)) return;
@@ -8875,6 +8876,48 @@ function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w
 // A practice-video batch can run for minutes, so "is this worth waiting for?"
 // has to be answerable from the screen.
 let renderAbort: AbortController | null = null;
+
+/** Whether an export is running, or waiting under the overlay to start: no other may start meanwhile (KD30). */
+function exportLocked(): boolean {
+    return renderAbort !== null || exportWaiting !== null;
+}
+/** The control the export now starting was asked from, until the lock takes it: the focus goes back to it at the end. */
+let exportFrom: HTMLElement | null = null;
+/** What the lock made inert, and where the focus goes back to. */
+let pageLock: { inert: HTMLElement[]; from: HTMLElement | null } | null = null;
+
+/**
+ * While an export runs, or waits to start, everything behind its overlay is inert: no click, tap, key or focus reaches
+ * it, so nothing can change the project, the stage or the style part of the way through, or start a second export
+ * (KD29 to KD31). The focus goes to the overlay itself, so Enter and Space press nothing; Cancel is a Tab away.
+ */
+function lockPage() {
+    if (pageLock) return;
+    const focused = document.activeElement;
+    const from = exportFrom ?? (focused instanceof HTMLElement && focused !== document.body ? focused : null);
+    exportFrom = null;
+    // Everything but the overlay and the elements it sits in: the siblings of each, up to the body.
+    const inert: HTMLElement[] = [];
+    for (let node: HTMLElement = dom.rendering.overlay; node !== document.body && node.parentElement; node = node.parentElement) {
+        for (const el of Array.from(node.parentElement.children)) {
+            if (el !== node && el instanceof HTMLElement && !el.inert) {
+                el.inert = true;
+                inert.push(el);
+            }
+        }
+    }
+    pageLock = { inert, from };
+    dom.rendering.overlay.focus();
+}
+/** The page is the person's again, with the focus back on the control the export was asked from, where it still is. */
+function unlockPage() {
+    if (!pageLock) return;
+    const { inert, from } = pageLock;
+    pageLock = null;
+    for (const el of inert) el.inert = false;
+    if (from?.isConnected) from.focus();
+}
+
 function beginRenderUI(title: string) {
     renderAbort = new AbortController();
     // Reduce animation is decided once for the whole export, so a video is either calm or not throughout.
@@ -8887,6 +8930,7 @@ function beginRenderUI(title: string) {
     if (dom.rendering.title) dom.rendering.title.textContent = title;
     dom.rendering.progressText.textContent = 'Initializing…';
     setRenderProgress(0, '');
+    lockPage();
     return renderAbort.signal;
 }
 function endRenderUI() {
@@ -8896,6 +8940,7 @@ function endRenderUI() {
     endExportPictures();
     dom.rendering.overlay.style.display = 'none';
     renderAbort = null;
+    unlockPage();
 }
 let _lastProgressPct = -1;
 function setRenderProgress(frac: number, eta: string) {
@@ -8966,10 +9011,13 @@ function tileTimelineDuration(): number {
 
 async function renderVideo(mode: 'full' | 'backing') {
     if (!appState.files.audioVocal && !appState.files.audioBacking) { alert("No audio!"); return; }
-    // A normal export renders the single scaffold stage currently previewed
-    // (currentScaffoldLevel() reads scaffold.previewLevel; full support when off).
+    // A normal export renders the single scaffold stage currently previewed (full support when the stages are off).
     appState.scaffold.exportMode = 'single';
     scaffoldRenderLevelOverride = null;
+    // The stage previewed as the export starts is the one every frame draws and the name says, whatever happens
+    // meanwhile (KD31): the rendered file bakes it in, so a stage-2 video must not be named as the full-support one.
+    const stage = appState.scaffold.enabled ? (appState.scaffold.previewLevel || 0) : null;
+    const stageTag = stage ? `_stage${stage}` : '';
 
     await runRenderBatch('Rendering video…', async (ctx) => {
         const probe = new AudioContext();
@@ -8977,13 +9025,9 @@ async function renderVideo(mode: 'full' | 'backing') {
         probe.close();
         if (dur <= 0) throw new Error('Nothing to render yet — add an audio track or sync some tiles first.');
         const job = await renderJob({
-            mode, stage: null, dur, audioBuffer: buffer, signal: ctx.signal,
+            mode, stage, dur, audioBuffer: buffer, signal: ctx.signal,
             onProgress: ctx.progress,
         });
-        // The rendered file bakes in the previewed stage; the name must say so
-        // or a stage-2 video is indistinguishable from the full-support one.
-        const stageTag = (appState.scaffold.enabled && (appState.scaffold.previewLevel || 0) > 0)
-            ? `_stage${appState.scaffold.previewLevel}` : '';
         downloadBlob(job.blob, `${projectFileBase()}${stageTag}${mode === 'backing' ? '_backing' : '_full'}.${job.ext}`);
         showSaveNote(savedVideoNote([job.ext]));
     });
@@ -9681,15 +9725,22 @@ function exportWhenSettled(onConfirm: () => void, opts: ExportCheck) {
     if (progressBar) (progressBar as HTMLElement).style.width = '0%';
     if (eta) eta.textContent = '';
     overlay.style.display = 'flex';
+    // Locked while it waits too: an edit now would change the project the audio is being made for.
+    exportFrom = opts.from ?? null;
+    lockPage();
     void Promise.allSettled([...projectWork]).then(() => {
         exportWaiting = null;
         overlay.style.display = 'none';
+        unlockPage();
         if (!waiting.signal.aborted) confirmExport(onConfirm, opts);
     });
 }
 
-/** What an export is, for the checks before it: a video shows the canon, so a voice left out of it is worth saying. */
-interface ExportCheck { video?: boolean }
+/**
+ * What an export is, for the checks before it: a video shows the canon, so a voice left out of it is worth saying.
+ * `from` is the control it was asked from, where the focus goes back once it ends.
+ */
+interface ExportCheck { video?: boolean; from?: HTMLElement }
 
 /**
  * The canon's following voices that a video leaves out: the voices in use with no entry (KD71), while the canon is
@@ -9717,11 +9768,17 @@ function openCanonEntryPicker(v: number) {
 }
 
 function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
+    // One export at a time (KD30): the page is inert while one runs, and a click made some other way starts nothing.
+    if (exportLocked()) return;
     if (projectWork.size > 0) { exportWhenSettled(onConfirm, opts); return; }
     const issues = getSyncIssues();
     const leftOut = opts.video ? canonVoicesLeftOut() : [];
+    const go = () => {
+        exportFrom = opts.from ?? null;   // an export takes it as it starts, before its first wait
+        try { onConfirm(); } finally { exportFrom = null; }
+    };
     if (issues.length === 0 && leftOut.length === 0) {
-        onConfirm();
+        go();
         return;
     }
 
@@ -9784,7 +9841,7 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     btnProceed.textContent = 'Export Anyway';
     btnProceed.addEventListener('click', () => {
         document.body.removeChild(overlay);
-        onConfirm();
+        go();
     });
 
     btnContainer.appendChild(btnFix);

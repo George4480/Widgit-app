@@ -894,6 +894,8 @@
             overscroll-behavior: contain;
             touch-action: none;   /* a backdrop is not somewhere to scroll, zoom or pull from */
         }
+        /* The export overlay takes the focus as a whole (its Cancel is a Tab away), so it draws no ring round the window. */
+        #rendering-overlay:focus { outline: none; }
         /* A dialog still scrolls its own contents, but a drag past either end stops there. */
         .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
@@ -3793,7 +3795,9 @@
     </div>
     
     <!-- Rendering Overlay -->
-    <div id="rendering-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
+    <!-- While an export runs, the page behind this is inert and the focus is here: the keys reach nothing that could
+         change the video or start another (KD29 to KD31). Cancel is its only control. -->
+    <div id="rendering-overlay" role="dialog" aria-modal="true" aria-labelledby="rendering-title" tabindex="-1" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
         <div class="loader" style="border-top-color: var(--primary-text); width: 60px; height: 60px;"></div>
         <h3 id="rendering-title" style="color: white; margin-top: 20px;">Rendering video…</h3>
         <p id="rendering-progress-text" style="color: #ddd; margin: 0 0 10px;">0%</p>
