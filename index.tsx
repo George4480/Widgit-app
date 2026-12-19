@@ -10426,6 +10426,8 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
             ctx.close();
         } catch (audioErr) {
             console.warn('Could not wire audio on project load:', audioErr);
+            // Said, not left as a player with nothing to play (KD78).
+            loading.report(issueWarning('song.unreadable', 'audio', `"${syncFile.name}" could not be read as a song, so the project opens without sound.`));
         }
         audio = { file: syncFile, buffer };
     }

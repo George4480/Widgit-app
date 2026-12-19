@@ -8,10 +8,13 @@
 // the spacing of the project that was open before it (KD35).
 //
 // The normalisers below are the loader's rules for old files, as they were in
-// index.tsx, applied to these defaults instead of the live settings.
+// index.tsx, applied to these defaults instead of the live settings. A value a file
+// holds that they change (one of the wrong kind, or out of the app's range) is said,
+// as a warning that names the setting, what the file held and what it is now; a
+// setting the file does not hold (or holds as null) takes its default unsaid.
 
 import type { GridConfig, ScaffoldConfig, StyleConfig } from '../types';
-import { clampWordBand, levelMaskMode, WORD_BAND_DEFAULT } from '../scaffold';
+import { clampWordBand, levelMaskMode, WORD_BAND_DEFAULT, WORD_BAND_MAX, WORD_BAND_MIN } from '../scaffold';
 import { hasOwn, isRecord } from './guards';
 import { issueWarning, type Issue } from './issues';
 
@@ -79,6 +82,11 @@ export const LEGACY_SCAFFOLD_DEFAULTS: Readonly<ScaffoldConfig> = deepFreeze<Sca
 
 export const PRESENTATION_MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
 
+/** Each presentation mode as the Result view names it. */
+export const PRESENTATION_NAMES: Readonly<Record<(typeof PRESENTATION_MODES)[number], string>> = {
+    conveyor: 'Conveyor', sheet: 'Follow the sheet', spotlight: 'Spotlight', phraseLine: 'Phrase line', nowNext: 'Now/Next', vertical: 'Vertical',
+};
+
 export const defaultStyle = (): StyleConfig => clone(LEGACY_STYLE_DEFAULTS) as StyleConfig;
 export const defaultGrid = (): GridConfig => clone(LEGACY_GRID_DEFAULTS) as GridConfig;
 export const defaultScaffold = (): ScaffoldConfig => clone(LEGACY_SCAFFOLD_DEFAULTS) as ScaffoldConfig;
@@ -88,6 +96,25 @@ function clampOr(v: unknown, lo: number, hi: number, fallback: number): number {
     const n = Number(v) || fallback;
     return Math.max(lo, Math.min(hi, n));
 }
+
+/** Whether a file holds a value for `key`: null counts as not holding one. */
+const holds = (raw: Record<string, unknown> | undefined, key: string): raw is Record<string, unknown> =>
+    !!raw && hasOwn(raw, key) && raw[key] !== null && raw[key] !== undefined;
+
+/** A value as a message quotes it: text in quotes, anything else as JSON would write it, cut short. */
+function quoted(v: unknown): string {
+    const text = typeof v === 'string' ? `"${v}"` : JSON.stringify(v) ?? String(v);
+    return text.length > 24 ? `${text.slice(0, 21)}...` : text;
+}
+
+/** "(7) is not one the app has (2 to 4), so it is 4" or "could not be read, so it is 2", for a count a file holds. */
+function countSaid(name: string, raw: unknown, now: number, lo: number, hi: number): string {
+    return typeof raw === 'number' && Number.isFinite(raw)
+        ? `${name} (${raw}) is not one the app has (${lo} to ${hi}), so it is ${now}.`
+        : `${name} could not be read, so it is ${now}.`;
+}
+
+const settingSaid = (issues: Issue[], path: string, message: string) => { issues.push(issueWarning('settings.value', path, message)); };
 
 /**
  * A file's `styleConfig` laid over the frozen defaults, then the rules the loader
@@ -108,10 +135,28 @@ export function normalizeStyle(saved: unknown, issues: Issue[] = [], path = 'sty
     // and would look "already set", so this reads the raw file instead.
     if (had && !hasOwn(had, 'presentationMode')) c.presentationMode = c.sheetMode ? 'sheet' : 'conveyor';
 
-    if (!Array.isArray(c.canonEntries)) c.canonEntries = [2, 4, 6];
     if (typeof c.canonEnabled !== 'boolean') c.canonEnabled = false;
+    if (holds(had, 'canonEnabled') && typeof had.canonEnabled !== 'boolean') {
+        settingSaid(issues, `${path}.canonEnabled`, 'Whether the canon is on could not be read, so it is off.');
+    }
+    if (!Array.isArray(c.canonEntries)) {
+        // Unreadable entries are not guessed at: a canon that is on would bring its voices in at the defaults, tiles the
+        // teacher never chose, so its voices are left out until their entries are picked again.
+        c.canonEntries = c.canonEnabled ? [-1, -1, -1] : [2, 4, 6];
+        if (holds(had, 'canonEntries')) {
+            settingSaid(issues, `${path}.canonEntries`, c.canonEnabled
+                ? "The canon's entries could not be read, so they were cleared: its voices are left out until you pick their entries again."
+                : "The canon's entries could not be read, so they were set to their defaults.");
+        }
+    }
     c.roundVoices = clampOr(c.roundVoices, 2, 3, 2);
     c.canonVoices = clampOr(c.canonVoices, 2, 4, 2);
+    if (holds(had, 'roundVoices') && Number(had.roundVoices) !== c.roundVoices) {
+        settingSaid(issues, `${path}.roundVoices`, countSaid("The round's number of voices", had.roundVoices, c.roundVoices, 2, 3));
+    }
+    if (holds(had, 'canonVoices') && Number(had.canonVoices) !== c.canonVoices) {
+        settingSaid(issues, `${path}.canonVoices`, countSaid("The canon's number of voices", had.canonVoices, c.canonVoices, 2, 4));
+    }
 
     // Per-voice phrases became opt-in after they shipped always-on. A file from
     // before the switch has no flag, so it is inferred from the picks: anything
@@ -123,19 +168,51 @@ export function normalizeStyle(saved: unknown, issues: Issue[] = [], path = 'sty
         c.canonPhrasesEnabled = starts.some((s: number) => (s ?? 0) > 0) || ends.some((e: number) => (e ?? -1) >= 0);
     } else if (typeof c.canonPhrasesEnabled !== 'boolean') {
         c.canonPhrasesEnabled = false;
+        if (holds(had, 'canonPhrasesEnabled')) {
+            settingSaid(issues, `${path}.canonPhrasesEnabled`, 'Whether each canon voice sings its own phrase could not be read, so every voice sings the whole line.');
+        }
+    }
+    // Each voice's phrase is a first and a last tile. Lists that cannot be read are not half kept: every voice sings the
+    // whole line, rather than a phrase that ends where the teacher never chose.
+    if (!Array.isArray(c.canonStarts) || !Array.isArray(c.canonEnds)) {
+        c.canonStarts = [0, 0, 0];
+        c.canonEnds = [-1, -1, -1];
+        if (c.canonPhrasesEnabled && (holds(had, 'canonStarts') || holds(had, 'canonEnds'))) {
+            settingSaid(issues, `${path}.canonStarts`, "The canon voices' phrases could not be read, so every voice sings the whole line.");
+        }
     }
     // The unison finish has no older equivalent to infer: a file that predates it
     // never had one.
     if (had && !hasOwn(had, 'canonUnisonFinish')) c.canonUnisonFinish = false;
-    else if (typeof c.canonUnisonFinish !== 'boolean') c.canonUnisonFinish = false;
+    else if (typeof c.canonUnisonFinish !== 'boolean') {
+        c.canonUnisonFinish = false;
+        if (holds(had, 'canonUnisonFinish')) settingSaid(issues, `${path}.canonUnisonFinish`, "The canon's unison ending could not be read, so it is off.");
+    }
+    // How many times the leader repeats the ending loop: 0 is Auto, as many as every voice needs to finish together.
+    const repeats: unknown = c.canonLoopRepeats;
+    if (typeof repeats !== 'number' || !Number.isFinite(repeats) || repeats < 0) {
+        c.canonLoopRepeats = 0;
+        if (holds(had, 'canonLoopRepeats')) {
+            settingSaid(issues, `${path}.canonLoopRepeats`, "How many times the canon's ending loop repeats could not be read, so it is Auto.");
+        }
+    }
 
     // Reduce animation for this video: only its three values are kept; anything else is as if it were not there (the
     // device decides), as it is in every file from before it existed.
     const reduce: unknown = c.reduceAnimation;
-    if (reduce !== undefined && reduce !== 'device' && reduce !== 'on' && reduce !== 'off') delete c.reduceAnimation;
+    if (reduce !== undefined && reduce !== 'device' && reduce !== 'on' && reduce !== 'off') {
+        delete c.reduceAnimation;
+        if (holds(had, 'reduceAnimation')) {
+            settingSaid(issues, `${path}.reduceAnimation`, "Reduce animation for this video could not be read, so it follows the device's setting.");
+        }
+    }
 
     if (!(PRESENTATION_MODES as readonly string[]).includes(c.presentationMode)) {
         c.presentationMode = c.sheetMode ? 'sheet' : 'conveyor';
+        if (holds(had, 'presentationMode')) {
+            settingSaid(issues, `${path}.presentationMode`,
+                `The presentation mode (${quoted(had.presentationMode)}) is not one this version has, so it is ${PRESENTATION_NAMES[c.presentationMode]}.`);
+        }
     }
     c.sheetMode = c.presentationMode === 'sheet';
     return c;
@@ -153,22 +230,56 @@ export function normalizeGrid(saved: unknown, issues: Issue[] = [], path = 'grid
  * section, or missing newer keys) keep sane values, and the transient bits that
  * must never carry across a load are reset.
  */
-export function normalizeScaffold(saved: unknown): ScaffoldConfig {
+export function normalizeScaffold(saved: unknown, issues: Issue[] = [], path = 'scaffold'): ScaffoldConfig {
     const hadScaffold = isRecord(saved);
-    const s = { ...defaultScaffold(), ...(hadScaffold ? saved : {}) } as ScaffoldConfig;
+    if (saved !== undefined && saved !== null && !hadScaffold) {
+        issues.push(issueWarning('settings.scaffold', path, 'The stage settings are not readable and have been reset to their defaults.'));
+    }
+    const had = hadScaffold ? saved : undefined;
+    const s = { ...defaultScaffold(), ...(had ?? {}) } as ScaffoldConfig;
     s.enabled = !!s.enabled;
+    if (holds(had, 'enabled') && typeof had.enabled !== 'boolean') {
+        settingSaid(issues, `${path}.enabled`, `Whether the stages are on could not be read, so they are ${s.enabled ? 'on' : 'off'}.`);
+    }
     s.levelCount = Math.max(1, Math.min(SCAFFOLD_MAX_LEVELS, Math.round(s.levelCount) || 3));
+    if (holds(had, 'levelCount') && Number(had.levelCount) !== s.levelCount) {
+        settingSaid(issues, `${path}.levelCount`, countSaid('The number of stages', had.levelCount, s.levelCount, 1, SCAFFOLD_MAX_LEVELS));
+    }
     s.previewLevel = Math.max(0, Math.min(s.levelCount, Math.round(s.previewLevel) || 0));
     s.selectedAssignmentLevel = 0; // never resume in an armed assignment mode
-    if (s.exportMode !== 'progressive') s.exportMode = 'single';
+    if (s.exportMode !== 'progressive') {
+        if (holds(had, 'exportMode') && had.exportMode !== 'single') {
+            settingSaid(issues, `${path}.exportMode`, 'How the stages are exported could not be read, so each stage is exported as its own video.');
+        }
+        s.exportMode = 'single';
+    }
     // A project saved before mask modes existed blanked every masked tile. Keep it
     // looking as it was left, rather than applying the new default progression to
     // somebody's finished work.
     if (hadScaffold && !Array.isArray((saved as Record<string, unknown>).levelModes)) {
         s.levelModes = Array(SCAFFOLD_MAX_LEVELS).fill('blank');
+        if (holds(had, 'levelModes')) {
+            settingSaid(issues, `${path}.levelModes`, 'What each stage shows could not be read, so every stage blanks its tiles, as older versions did.');
+        }
+    } else if (had && Array.isArray(had.levelModes)) {
+        const unread = had.levelModes.slice(0, SCAFFOLD_MAX_LEVELS)
+            .map((m, i) => (m !== null && m !== undefined && levelMaskMode(had.levelModes as ScaffoldConfig['levelModes'], i + 1) !== m ? i + 1 : 0))
+            .filter((n) => n > 0);
+        if (unread.length === 1) settingSaid(issues, `${path}.levelModes`, `What stage ${unread[0]} shows could not be read, so it blanks its tiles.`);
+        if (unread.length > 1) {
+            settingSaid(issues, `${path}.levelModes`,
+                `What stages ${unread.slice(0, -1).join(', ')} and ${unread[unread.length - 1]} show could not be read, so they blank their tiles.`);
+        }
     }
     s.levelModes = Array.from({ length: SCAFFOLD_MAX_LEVELS }, (_, i) => levelMaskMode(s.levelModes, i + 1));
     s.wordBand = clampWordBand(Number(s.wordBand));
+    if (holds(had, 'wordBand') && Number(had.wordBand) !== s.wordBand) {
+        const pct = (v: number) => `${Math.round(v * 100)}%`;
+        const raw = had.wordBand;
+        settingSaid(issues, `${path}.wordBand`, typeof raw === 'number' && Number.isFinite(raw) && raw > 0
+            ? `The word strip (${pct(raw)} of a tile) is outside the ${pct(WORD_BAND_MIN)} to ${pct(WORD_BAND_MAX)} the app has, so it is ${pct(s.wordBand)}.`
+            : `The word strip could not be read, so it is ${pct(s.wordBand)} of a tile.`);
+    }
     return s;
 }
 
