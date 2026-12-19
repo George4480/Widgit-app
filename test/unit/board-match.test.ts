@@ -578,6 +578,12 @@ describe('the song a project was timed against', () => {
         expect(songNotice(model, full)).toBeNull();
     });
 
+    it('is not mentioned when the song held is the project\'s own backing track: the same song without the voice', () => {
+        expect(songNotice(model, backing)).toBeNull();
+        // A project that names only its backing track was timed against it, and a full mix it never named is another recording.
+        expect(songNotice({ ...model, audio: { backing } }, full)).not.toBeNull();
+    });
+
     it('is mentioned, with its name, when the song held is another recording', () => {
         expect(songNotice(model, id(5))).toBe(
             'The song loaded now is not the recording this project was timed against ("song8-full-44k.wav"), so its cues may not line up with it.');
