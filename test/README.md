@@ -156,7 +156,7 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; and an export that fails or is cancelled leaving the page as it found it | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `characterisation/overlay-lock.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; an export that fails or is cancelled leaving the page as it found it; one export at a time, with every export button right throughout; and what an export says reaching a screen reader | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `export-states.spec.ts`, `characterisation/overlay-lock.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
@@ -311,6 +311,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD91 | fixed (pending release) | C11 | A progressive video whose file the browser did not take left the "Rendering…" screen up for good: the error escaped, so the export never ended, its pictures stayed held, and no other export could be made. Found by trying B3.5's faults on main. It now hands its file over inside the same wrapper as the other exports, so it ends as they do, and the page says the video was not saved. | `known-defects/result-exports.spec.ts` |
 | KD92 | fixed (pending release) | C11 | A progressive video whose song could not be read was made without sound, and offered with no word; the other videos stopped and said so. Found by trying B3.5's faults on main. It now stops as they do, and the page says the song could not be read and how to add it again. | `known-defects/result-exports.spec.ts` |
 | KD93 | fixed (pending release) | C11 | A recording that failed partway let go of its sound twice, once for the failure and once as the recorder stopped, and the second threw an error in the page ("Cannot close a closed AudioContext"). Found by trying B3.5's faults on main. Its sound is now closed once, however the recording ends, and the page says the video stopped partway. | `known-defects/result-exports.spec.ts` |
+| KD94 | fixed (pending release) | C12, C11, C16 | A double click on Save, Save all or Export Manifest made the file twice, two downloads of the same project. And the second click of a double click closed a dialog the first click had opened, since it landed beside it: the sync-issues warning that any export or save button opens first, and, at a person's pace, the dialog Save all opens when the project's board is not open here. Nothing was made, and nothing was said. Found by testing B3.6. The second click of a double click is now not a second save; it leaves an open dialog open, with the focus where it was, and so do the other confirmations, which share the code. A single click beside a dialog still closes it. | `known-defects/project-undo-settings.spec.ts` |
 
 ## Golden frames
 
@@ -582,6 +583,25 @@ Cancel half way. After each it checks:
 - the project unchanged: saved before and after, the two have no differences;
 - the same export, asked for again, a whole video: as long as it should be
   (±200 ms), the song heard in it, and a picture at each end.
+
+`test/e2e/export-states.spec.ts` checks the export buttons and what is said
+around an export (criteria B3.6 and B3.9). Through a video recorded as it plays,
+a video made frame by frame, a failure and two Cancels, every export and save
+button is enabled except while an export runs, when each is inert behind the
+render screen; a click on each then starts nothing, and only one file comes out.
+A stage video with no stage ticked stays disabled throughout. Afterwards the
+focus is back on the button the export was asked from. An export's render screen
+is a dialog named by what it is making, with a progress bar of the same name and
+a status region. Its accessibility tree is checked as a snapshot, and so is See
+Song's message when an export fails. `support/live-regions.ts` keeps a log of
+what each live region (`role` status or alert, or `aria-live`) says, and whether
+a screen reader would hear it: a region that is on the page, shown, and not inert
+or hidden from it, since one put on the page or shown with its words already in
+it is often not read out. The tests check the log: each stage of a practice-video
+export is said as it starts, then the save note once the page is let go;
+Cancel says "Cancelling…" and nothing else, and the next export's screen holds
+nothing the last one said; a second video's note, in the same words as the
+first's, is said again.
 
 - **Fast path (WebCodecs), every reference project, Full and Backing at
   1280×720:**

@@ -660,8 +660,10 @@ function init() {
             overlay: document.getElementById('rendering-overlay'),
             progressText: document.getElementById('rendering-progress-text'),
             title: document.getElementById('rendering-title'),
+            progress: document.getElementById('rendering-progress'),
             progressBar: document.getElementById('rendering-progress-bar'),
             eta: document.getElementById('rendering-eta'),
+            status: document.getElementById('rendering-status'),
             btnCancel: document.getElementById('btn-cancel-render'),
         },
         loadingMessage: document.getElementById('loading-message'),
@@ -717,8 +719,15 @@ function setupEventListeners() {
     if (dom.global) {
         dom.global.btnUndo.addEventListener('click', historyUndo);
         dom.global.btnRedo.addEventListener('click', historyRedo);
-        dom.global.btnSave.addEventListener('click', (e) => confirmExport(saveProjectJson, { from: e.currentTarget as HTMLElement }));
-        dom.global.btnSavePackage?.addEventListener('click', (e) => confirmExport(savePackage, { from: e.currentTarget as HTMLElement }));
+        // A double click saves once (KD94): its second click (a click's `detail` counts them) is not a second file.
+        dom.global.btnSave.addEventListener('click', (e) => {
+            if (e.detail > 1) return;
+            confirmExport(saveProjectJson, { from: e.currentTarget as HTMLElement });
+        });
+        dom.global.btnSavePackage?.addEventListener('click', (e) => {
+            if (e.detail > 1) return;
+            confirmExport(savePackage, { from: e.currentTarget as HTMLElement });
+        });
         dom.global.btnLoad.addEventListener('click', triggerProjectLoad);
         dom.global.inputLoad.addEventListener('change', handleProjectLoadFile);
         
@@ -748,7 +757,10 @@ function setupEventListeners() {
             dom.global.btnHelp.style.color = isHidden ? '#fff' : 'var(--primary-text)';
         });
 
-        dom.global.btnExportManifest.addEventListener('click', (e) => confirmExport(exportProjectManifest, { from: e.currentTarget as HTMLElement }));
+        dom.global.btnExportManifest.addEventListener('click', (e) => {
+            if (e.detail > 1) return;   // once for a double click, as Save is (KD94)
+            confirmExport(exportProjectManifest, { from: e.currentTarget as HTMLElement });
+        });
     }
 
     // --- Upload View ---
@@ -1086,7 +1098,7 @@ function setupEventListeners() {
     if (dom.rendering.btnCancel) dom.rendering.btnCancel.addEventListener('click', () => {
         if (renderAbort) renderAbort.abort();
         else exportWaiting?.abort();
-        if (dom.rendering.title) dom.rendering.title.textContent = 'Cancelling…';
+        renderStep('Cancelling…');
     });
 
 
@@ -8928,8 +8940,8 @@ function beginRenderUI(title: string) {
     exportTileKeys = songTileKeys();
     for (const k of exportTileKeys) tileRasters.pin(k);
     dom.rendering.overlay.style.display = 'flex';
-    if (dom.rendering.title) dom.rendering.title.textContent = title;
-    dom.rendering.progressText.textContent = 'Initializing…';
+    // Its title is read out as the dialog's name, once it has the focus.
+    renderStep(title, false);
     setRenderProgress(0, '');
     lockPage();
     return renderAbort.signal;
@@ -8952,8 +8964,19 @@ function setRenderProgress(frac: number, eta: string) {
         _lastProgressPct = pct;
         dom.rendering.progressText.textContent = pct + '%';
         if (dom.rendering.progressBar) (dom.rendering.progressBar as HTMLElement).style.width = pct + '%';
+        dom.rendering.progress?.setAttribute('aria-valuenow', String(pct));
     }
     if (dom.rendering.eta && dom.rendering.eta.textContent !== eta) dom.rendering.eta.textContent = eta;
+}
+/**
+ * Name what the export is doing now. The overlay's title says it on the screen. A step that comes part of the way
+ * through (the stage being made, packing the videos, cancelling) is also said in the overlay's status, since a screen
+ * reader reads the dialog's name as it opens and not when it changes (B3.9). `say` is false for a name it reads then,
+ * which leaves the status empty: nothing an earlier step or export said is left there to be read again.
+ */
+function renderStep(text: string, say = true) {
+    if (dom.rendering.title) dom.rendering.title.textContent = text;
+    if (dom.rendering.status) dom.rendering.status.textContent = say ? text : '';
 }
 function etaText(elapsedMs: number, frac: number): string {
     if (frac <= 0.02) return '';
@@ -9104,6 +9127,20 @@ async function runExport(
     }
     // Told once the page is the person's again: the message takes the focus, and OK gives it back to the button.
     if (failed) showExportMessage(exportMessage(failed.error, asked));
+}
+
+/**
+ * A click beside a dialog, on its overlay, closes it, but the second click of a double click does not (a click's
+ * `detail` counts them): the first click may have opened the dialog, and the second lands beside it (KD94). Pressing
+ * beside it leaves the focus in the dialog.
+ */
+function closeOnClickBeside(overlay: HTMLElement, close: () => void) {
+    overlay.addEventListener('mousedown', (e) => {
+        if (e.target === overlay) e.preventDefault();
+    });
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay && e.detail < 2) close();
+    });
 }
 
 /**
@@ -9528,10 +9565,7 @@ async function renderStageVideos() {
         const files: { name: string; blob: Blob; kind: VideoFileKind }[] = [];
         for (let i = 0; i < stages.length; i++) {
             const stage = stages[i];
-            if (dom.rendering.title) {
-                dom.rendering.title.textContent =
-                    `Rendering ${stageFileLabel(stage)} (${i + 1} of ${stages.length})…`;
-            }
+            renderStep(`Rendering ${stageFileLabel(stage)} (${i + 1} of ${stages.length})…`);
             const job = await renderJob({
                 mode: 'full', stage, dur, audioBuffer: buffer, signal: ctx.signal,
                 // Each stage is one slice of the whole batch's progress.
@@ -9545,7 +9579,7 @@ async function renderStageVideos() {
             showSaveNote(savedVideoNote([files[0].kind]));
             return;
         }
-        if (dom.rendering.title) dom.rendering.title.textContent = 'Packaging the videos…';
+        renderStep('Packaging the videos…');
         const { default: JSZip } = await import("jszip");
         const zip = new JSZip();
         // STORE, not DEFLATE: video is already compressed, so deflating it is a
@@ -9688,9 +9722,8 @@ async function recordProgressive(signal: AbortSignal): Promise<{ blob: Blob; ext
         const total = sectionDur * levels.length;
 
         const size = beginHiResRender();
-        if (dom.rendering.title) {
-            dom.rendering.title.textContent = `Rendering the progressive practice video at ${size.w}x${size.h}…`;
-        }
+        // Said at once as the export starts: the size adds nothing worth saying again.
+        renderStep(`Rendering the progressive practice video at ${size.w}x${size.h}…`, false);
         // A clock that never starts would leave the video waiting for good (KD65). It has no other way to be made, so
         // it says so.
         if (!(await soundRuns(audioCtx))) {
@@ -9850,10 +9883,14 @@ let exportWaiting: AbortController | null = null;
 function exportWhenSettled(onConfirm: () => void, opts: ExportCheck) {
     if (exportWaiting) return;   // the overlay covers the buttons; a second click in the same moment starts nothing
     const waiting = exportWaiting = new AbortController();
-    const { overlay, title, progressText, progressBar, eta } = dom.rendering;
-    if (title) title.textContent = 'Making the audio again…';
+    const { overlay, progress, progressText, progressBar, eta } = dom.rendering;
+    renderStep('Making the audio again…', false);
     progressText.textContent = 'Your download starts as soon as it is ready.';
+    // How long the audio takes is not known: the bar is empty and has no value until the export itself starts, which
+    // writes its 0% afresh (setRenderProgress writes only a change).
     if (progressBar) (progressBar as HTMLElement).style.width = '0%';
+    progress?.removeAttribute('aria-valuenow');
+    _lastProgressPct = -1;
     if (eta) eta.textContent = '';
     overlay.style.display = 'flex';
     // Locked while it waits too: an edit now would change the project the audio is being made for.
@@ -10019,9 +10056,7 @@ function confirmExport(onConfirm: () => void, opts: ExportCheck = {}) {
     content.appendChild(btnContainer);
     overlay.appendChild(content);
 
-    overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) close(true);
-    });
+    closeOnClickBeside(overlay, () => close(true));
 
     letKeysGo = keepDialogKeys(content, () => close(true));
     document.body.appendChild(overlay);
@@ -10110,9 +10145,7 @@ function showConfirm(opts: {
     content.appendChild(btnContainer);
     overlay.appendChild(content);
 
-    overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) close();
-    });
+    closeOnClickBeside(overlay, close);
 
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
@@ -10290,6 +10323,8 @@ function stackNotes() {
 /**
  * A short note under the app bar that stops nothing: it goes by itself after a while, or when closed. It says what a
  * saved file holds: a project file's missing board and songs, and a video's format (savedVideoNote, src/render.ts).
+ * Screen readers are told it through the page's own status region (sayDone), not through the note: the note is added,
+ * or shown again, with its words already in it, which is often not read out.
  */
 function showSaveNote(text: string) {
     let note = document.getElementById('save-note');
@@ -10297,7 +10332,6 @@ function showSaveNote(text: string) {
         note = document.createElement('div');
         note.id = 'save-note';
         note.className = 'save-note';
-        note.setAttribute('role', 'status');
         document.body.appendChild(note);
     }
     const el = note;
@@ -10315,6 +10349,22 @@ function showSaveNote(text: string) {
     stackNotes();
     window.clearTimeout(saveNoteTimer);
     saveNoteTimer = window.setTimeout(hide, 12_000);
+    sayDone(text);
+}
+
+let sayDoneTimer = 0;
+/**
+ * Say what a save or an export has done to screen readers, through a status region that is on the page from the start
+ * (#saved-said): a region is read out when its words change, not when it is added or shown with them (B3.9). The words
+ * go in a moment later, once an export has let the page go (a region behind its overlay is inert, and is not read), and
+ * the same words said twice are read twice.
+ */
+function sayDone(text: string) {
+    const region = document.getElementById('saved-said');
+    if (!region) return;
+    region.textContent = '';
+    window.clearTimeout(sayDoneTimer);
+    sayDoneTimer = window.setTimeout(() => { region.textContent = text; }, 150);
 }
 
 /** The originals these records name, with their bytes, and the records of any the app does not hold. */

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { captureDownload, confirmDialog, dropFiles, hook, openApp, openFile, reportOf, undoInfo } from '../support/app';
+import { captureDownload, confirmDialog, dropFiles, hook, openApp, openFile, reportOf, saveProject, undoInfo } from '../support/app';
 import { ROOT, fixtureFile } from '../support/fixtures';
 import { acceptAllDialogs, holdFileRead } from '../support/hold';
 import { writePackage } from '../../../src/project';
@@ -17,12 +17,13 @@ import {
     SONG8_TIMINGS, UNTIMED4, confirmModal, finishOrder, freshProject, openOrder, settleSync, startRecording, stagesSwitch,
     syncAudio, syncState, tapAt, tapTiles, timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
-import { segButton, toResult } from '../characterisation/c10-11-helpers';
+import { collectDownloads, segButton, toResult } from '../characterisation/c10-11-helpers';
 import {
     clickTile, deleteButton, dragCanvas, gradedBoard, startBoard, startKaraoke, tileCentre,
 } from '../characterisation/upload-define-helpers';
 import { appReloaded, openSaved, redoButton, saveButton, savedText, undoButton } from '../characterisation/c12-16-helpers';
 import { loadAndWait, SAID, settle } from '../migration/helpers';
+import { buildProject } from '../support/project';
 
 const SONG30 = 'audio/song30-full-44k.wav';
 
@@ -35,6 +36,82 @@ test('Save is enabled as soon as a karaoke project has been created', {
     await freshProject(page);
     expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(16);
     await expect(saveButton(page)).toBeEnabled({ timeout: 2_000 });
+});
+
+// Fixed (pending release): a double click saves once (B3.6). Its second click is not a second file in Downloads.
+test('a double click on Save, Save all or Export Manifest makes one file', {
+    tag: ['@KD94', '@C12', '@C11'],
+}, async ({ page }) => {
+    await buildProject(page, 'micro');
+    const downloads = collectDownloads(page);
+    for (const [button, file] of [
+        ['#btn-global-save', 'Micro_project.json'], ['#btn-global-save-package', 'Micro.seesong'], ['#btn-export-manifest', 'Micro_manifest.json'],
+    ]) {
+        downloads.length = 0;
+        await page.locator(button).dblclick();
+        await expect.poll(() => downloads.length, { message: `${button}: its file` }).toBeGreaterThanOrEqual(1);
+        await page.waitForTimeout(1_000);   // a second file would be here by now
+        expect(downloads.map((d) => d.name), `${button}, clicked twice`).toEqual([file]);
+    }
+});
+
+// Fixed (pending release): where a project has sync issues, an export or save asks first. The second click of a double
+// click on its button used to land beside the warning the first had opened, and close it: nothing was made, and nothing
+// said why. It now leaves the warning open, with the focus on it.
+test('a double click on an export or save button leaves the sync-issues warning it opened in view', {
+    tag: ['@KD94', '@C11', '@C16'],
+}, async ({ page }) => {
+    await untimedSync(page);
+    await toResult(page);
+    const downloads = collectDownloads(page);
+    const modal = confirmModal(page);
+    for (const button of ['#btn-global-save', '#btn-global-save-package', '#btn-export-manifest', '#download-full-mix', '#download-backing']) {
+        await page.locator(button).dblclick();
+        await expect(modal.overlay, `${button}: the warning, still open`).toHaveCount(1);
+        await expect(modal.button('Go Back & Fix'), button).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(modal.overlay).toHaveCount(0);
+        await expect(page.locator(button), button).toBeFocused();
+    }
+    // And Export Anyway then makes the one file.
+    await page.locator('#btn-global-save').dblclick();
+    await modal.button('Export Anyway').click();
+    await expect.poll(() => downloads.map((d) => d.name)).toEqual(['see-song_project.json']);
+    await page.waitForTimeout(1_000);
+    expect(downloads.map((d) => d.name), 'one file').toEqual(['see-song_project.json']);
+});
+
+// Fixed (pending release): Save all asks first when the project's board is not open here, after a moment's work. A
+// person's double click is slower than a script's: its second click can come once that dialog is up, and land beside
+// it, which closed it, so nothing was saved and nothing said. Its second click now leaves the dialog open.
+test('the second click of a double click, landing beside the dialog Save all opened, leaves it open', {
+    tag: ['@KD94', '@C12'],
+}, async ({ page }) => {
+    await buildProject(page, 'micro');
+    const { json } = await saveProject(page);
+    await openApp(page);
+    await openFile(page, { name: 'micro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    const downloads = collectDownloads(page);
+    const box = (await page.locator('#btn-global-save-package').boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    const dialog = page.locator('body > .warning-modal-overlay');
+    await expect(dialog.locator('.warning-modal-title')).toHaveText('Not everything is here to save in one file');
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toBeFocused();
+    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className, [x, y]), 'the second click lands beside it')
+        .toBe('warning-modal-overlay');
+    // The second click of the double click: the same press again, counted as the second.
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await page.waitForTimeout(500);
+    await expect(dialog, 'still open').toHaveCount(1);
+    await expect(cancel, 'with the focus where it was').toBeFocused();
+    expect(downloads, 'nothing saved yet').toEqual([]);
+    // A click beside it closes it, as it always has.
+    await page.mouse.click(x, y);
+    await expect(dialog).toHaveCount(0);
+    expect(downloads).toEqual([]);
 });
 
 // Opening a project says exactly what survived (the owner's review of 18 December). Each of these was found checking
