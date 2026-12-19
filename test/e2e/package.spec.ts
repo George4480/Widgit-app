@@ -368,12 +368,10 @@ test.describe('@C12 Save all: the project with its board and songs, in one file'
         }
     });
 
-    test.fail('a package checked without the browser\'s own SHA-256 lets the page answer while it is checked: its Cancel works then', {
-        tag: ['@known-defect', '@KD89'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Where the browser has no crypto.subtle (See Song opened from a file, or over plain HTTP), opening a package checks every file in it with See Song\'s own SHA-256 without letting the page answer: its progress is not drawn and its Cancel cannot be pressed until every file has been checked. readPackage (src/project/package.ts 393) checks one entry after another with no pause, and the plain hash runs to the end in one go. Found by the owner\'s code review of #90.',
-        },
+    // Fixed (pending release): the checks pause for the page after each file and after each mebibyte of a long plain
+    // hash, and a Cancel stops them at the next pause.
+    test('a package checked without the browser\'s own SHA-256 lets the page answer while it is checked: its Cancel works then', {
+        tag: ['@KD89'],
     }, async ({ page }) => {
         test.setTimeout(180_000);
         await buildProject(page, 'micro');

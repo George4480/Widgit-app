@@ -249,6 +249,30 @@ describe('a package', () => {
         const r = await readPackage(pkg, { signal: stop.signal });
         expect(r.ok === false && r.problem.code).toBe('package.cancelled');
     });
+
+    it('with a pause, lets the page answer after each entry and within a long hash, and a Cancel stops the checks there (KD89)', async () => {
+        const extras = [{ path: 'definitions/big.bin', kind: 'definition' as const, data: blob(5, 3 * 1_048_576) }];
+        const pkg = await writePackage({ ...contents(), extras }, { created: CREATED });
+        const told: string[] = [];
+        let pauses = 0;
+        const plain = { subtle: null };
+        const r = await readPackage(pkg, { hashing: plain, pause: async () => { pauses++; }, onProgress: (d, t) => told.push(`${d}/${t}`) });
+        expect(r.ok).toBe(true);
+        expect(told).toEqual(['1/5', '2/5', '3/5', '4/5', '5/5']);
+        expect(pauses, 'after each of the five entries, and twice within the 3 MiB one').toBe(5 + 2);
+        // Entries in path order: three assets, then definitions/big.bin. Cancel is pressed at the first pause within
+        // its hash, and the checks stop there: it is never told as checked.
+        const stop = new AbortController();
+        told.length = 0;
+        let n = 0;
+        const stopped = await readPackage(pkg, {
+            hashing: plain, signal: stop.signal, onProgress: (d, t) => told.push(`${d}/${t}`),
+            pause: async () => { if (++n === 4) stop.abort(); },
+        });
+        expect(stopped.ok === false && stopped.problem.code).toBe('package.cancelled');
+        expect(told).toEqual(['1/5', '2/5', '3/5']);
+        expect(n, 'stopped at the pause where Cancel was pressed').toBe(4);
+    });
 });
 
 describe('a package is refused, whole, naming the entry at fault (A+.3)', () => {

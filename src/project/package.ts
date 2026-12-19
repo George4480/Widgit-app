@@ -127,8 +127,14 @@ export interface ReadOptions {
     hashing?: HashOptions;
     /** Told after each entry's SHA-256 has been checked. */
     onProgress?: (done: number, total: number) => void;
-    /** Stops the checks between entries. */
+    /** Stops the checks: between entries, and between the pieces of a long hash when there is a `pause`. */
     signal?: AbortSignal;
+    /**
+     * Awaited after each entry is checked, and between the pieces of a long plain hash, so the page can draw the
+     * progress and answer a Cancel while a package is checked. The app passes a yield to the page; with none, the
+     * checks run without a break.
+     */
+    pause?: () => Promise<void>;
 }
 
 // --- Telling what a file is ---
@@ -449,18 +455,36 @@ export async function readPackage(bytes: Uint8Array, opts: ReadOptions = {}): Pr
     }
     if (!listed.has('project.json')) return refuse('package.missing', 'It has no project.json, so there is no project in it.', 'project.json');
 
-    // 4. Every entry is intact: its size, then its SHA-256.
+    // 4. Every entry is intact: its size, then its SHA-256. With a pause, the page answers after each entry and within
+    //    a long hash, and a Cancel stops the checks there.
+    const cancelled = () => refuse('package.cancelled', 'It was stopped while it was being checked.');
+    const pause = opts.pause;
+    const hashing: HashOptions = pause === undefined ? { ...opts.hashing } : {
+        ...opts.hashing,
+        pause: async () => {
+            await pause();
+            if (opts.signal?.aborted) throw new Error('The checks were stopped.');
+        },
+    };
     const total = manifest.entries.length;
     let done = 0;
     for (const e of manifest.entries) {
-        if (opts.signal?.aborted) return refuse('package.cancelled', 'It was stopped while it was being checked.');
+        if (opts.signal?.aborted) return cancelled();
         const data = files.get(e.path)!;
-        if (data.length !== e.size || (await sha256Hex(data, opts.hashing)) !== e.sha256) {
+        let intact: boolean;
+        try {
+            intact = data.length === e.size && (await sha256Hex(data, hashing)) === e.sha256;
+        } catch (err) {
+            if (opts.signal?.aborted) return cancelled();
+            throw err;
+        }
+        if (!intact) {
             return refuse('package.changed', `${shown(e.path, e.name)} has been changed or damaged: its contents do not match the manifest.`, e.path);
         }
         opts.onProgress?.(++done, total);
+        await pause?.();
     }
-    if (opts.signal?.aborted) return refuse('package.cancelled', 'It was stopped while it was being checked.');
+    if (opts.signal?.aborted) return cancelled();
 
     // The project inside says it is the format the manifest says.
     const project = files.get('project.json')!;

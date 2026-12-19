@@ -10253,6 +10253,18 @@ function mimeOfOriginal(kind: AssetKind, name: string | undefined): string {
 /** The limits a package is held to (docs/project-format.md section 7.6); the tests lower them to try a package that is too large. */
 let packageLimits: Readonly<PackageLimits> = PACKAGE_LIMITS;
 
+/**
+ * Lets the page draw and answer a click, then carries on. A posted message, not a timer: a timer may wait a second in
+ * a tab in the background.
+ */
+function yieldToPage(): Promise<void> {
+    return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+        channel.port2.postMessage(null);
+    });
+}
+
 /** Open a package: check it whole, then load its project with its board and songs. Nothing changes unless all of it opens. */
 async function openPackageFile(file: File, mine: number) {
     const refuse = (message: string) =>
@@ -10273,6 +10285,7 @@ async function openPackageFile(file: File, mine: number) {
                 limits: packageLimits,
                 signal: stop.signal,
                 onProgress: (done, total) => progress.checking(done, total),
+                pause: yieldToPage,
             });
         } catch (err) {
             endProgress();
