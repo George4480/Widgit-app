@@ -1388,6 +1388,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
+    if (document.querySelector('#rhythm-practice[open]')) return true;
     for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
