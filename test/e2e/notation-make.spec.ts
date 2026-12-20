@@ -83,8 +83,15 @@ function nameArea(index: number, layout: StaveLayout = IN_C): Rect {
     return { x: b.rect.x, y: staveTop(b.line) + 6.2 * s, width: b.rect.width, height: 1.5 * s };
 }
 
-/** Where a point of the board's page is on the screen. */
+/** Where a point of the board's page is on the screen, read once the board has stopped moving. The view slides up
+ *  10 px as it is shown (fadeIn, 0.3 s); a point read during the slide is off by up to that much by the time the
+ *  pointer arrives, and half a step of the stave is 4.5 px on screen, so a click meant for A wrote G. */
 async function onScreen(page: Page, p: { x: number; y: number }): Promise<{ x: number; y: number }> {
+    await page.locator('#stave-canvas').evaluate((c) => {
+        const running: Animation[] = [];
+        for (let el: Element | null = c; el; el = el.parentElement) running.push(...el.getAnimations());
+        return Promise.all(running.filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)));
+    });
     const r = (await page.locator('#stave-canvas').boundingBox())!;
     return { x: r.x + (p.x / STAVE_PAGE.width) * r.width, y: r.y + (p.y / STAVE_PAGE.height) * r.height };
 }

@@ -1197,6 +1197,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
   wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing.
 
+A point of the board is read only once the board has stopped moving (`onScreen`). The view slides up 10 px over
+0.3 s as it is shown, and half a step of the stave is 4.5 px on screen, so a point read during the slide could
+write the step below.
+
 `test/e2e/pitches-make.spec.ts` (`@notation-make`) tests the pitch-card board maker at `/resource-creator-pitches/`: the
 eight pitch cards C to High C in order, no box to hide anything, and no switch to other cards (Notation's Create is the
 stave); held for the length chosen and timed from the tempo; the length ("4 beats") drawn in the top-left corner without
