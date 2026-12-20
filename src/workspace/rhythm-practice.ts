@@ -1,6 +1,7 @@
 // A read-only Rhythm view over Notation. It owns no editor, route, project or saved audio.
 import { Player, type Cue } from '../exercises/player';
 import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
+import { beatCellsOf, type BeatKind } from '../music/beat-cells';
 import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
@@ -8,6 +9,12 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): 
     if (text !== undefined) node.textContent = text;
     return node;
 }
+
+/** How each kind of beat is named in the view. */
+const KIND_LABEL: Record<BeatKind, string> = { strike: 'Strike', hold: 'Hold', rest: 'Rest' };
+
+/** The view opened, or why it was not: what the tune has that the view cannot show, in musical words. */
+export type PractiseShown = { ok: true } | { ok: false; message: string };
 
 export function rhythmPractice(dialog: HTMLDialogElement) {
     const title = dialog.querySelector<HTMLElement>('#rhythm-practice-title')!;
@@ -43,31 +50,28 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
 
     return {
         close,
-        open(input: RhythmDefinition, pulse: boolean) {
+        /** Show `input`, a tune's rhythm, with the beat clicks on or off to begin with; nothing sounds until Play. */
+        open(input: RhythmDefinition, pulse: boolean): PractiseShown {
             const def = parseRhythm(input);
-            // This stave view represents one attack at the start of a held note, or silence.
-            if (![2, 3, 4].includes(def.beatsPerBar) || def.events.some(({ onsets }) =>
-                onsets.length > 1 || (onsets.length === 1 && onsets[0][0] !== 0))) {
-                throw new Error('Unsupported stave rhythm.');
-            }
+            // Each beat struck, held or resting, from the rhythm's own spans; what the view cannot show is said, not guessed.
+            const shown = beatCellsOf(def);
+            if (shown.ok === false) return { ok: false, message: shown.problem };
             const timing = schedule(def);
             const cells: HTMLElement[] = [];
             const content = document.createDocumentFragment();
-            const kinds = timing.events.flatMap((event) => Array.from({ length: event.beats }, (_, beat) =>
-                event.onsets.length === 0 ? 'Rest' : beat === 0 ? 'Strike' : 'Hold'));
-            for (let start = 0; start < kinds.length; start += def.beatsPerBar) {
+            for (const { bar: n, cells: beats } of shown.bars) {
                 const bar = element('div');
                 bar.className = 'practice-bar';
-                const heading = element('h3', `Bar ${1 + start / def.beatsPerBar}`);
+                const heading = element('h3', `Bar ${n}`);
                 const list = element('ol');
                 list.setAttribute('aria-label', heading.textContent!);
-                kinds.slice(start, start + def.beatsPerBar).forEach((kind, index) => {
+                for (const { beat, kind } of beats) {
                     const cell = element('li');
-                    cell.dataset.kind = kind.toLowerCase();
-                    cell.append(element('span', `Beat ${index + 1}`), element('strong', kind));
+                    cell.dataset.kind = kind;
+                    cell.append(element('span', `Beat ${beat}`), element('strong', KIND_LABEL[kind]));
                     cells.push(cell);
                     list.append(cell);
-                });
+                }
                 bar.append(heading, list);
                 content.append(bar);
             }
@@ -93,6 +97,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             };
             dialog.showModal();
             title.focus();
+            return { ok: true };
         },
     };
 }

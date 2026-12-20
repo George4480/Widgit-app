@@ -88,7 +88,8 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             try {
                 const board = music(editor.state.tune);
                 if (!board) { say('Write a note on the stave first.'); return; }
-                practice.open(toRhythm(board.definition as PitchDefinition), shared.audio.beat);
+                const shown = practice.open(toRhythm(board.definition as PitchDefinition), shared.audio.beat);
+                if (shown.ok === false) say(shown.message);
             } catch (error) {
                 say(error instanceof BoardError ? error.message : 'This tune cannot be shown as a rhythm here.');
             }

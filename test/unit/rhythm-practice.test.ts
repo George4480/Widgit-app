@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { midiOf, toRhythm, type PitchDefinition } from '../../src/music/pitch';
 import { parseRhythm, schedule, type RhythmDefinition, type RhythmEvent } from '../../src/music/rhythm';
+import { beatCellsOf, type BeatCell } from '../../src/music/beat-cells';
 import { phraseTrack, countInOf, SAMPLE_RATE } from '../../src/exercises/sound';
 import { click } from '../../src/audio/synth';
 import { musicOf } from '../../src/teach/compile-stave';
@@ -27,6 +28,8 @@ function deepFreeze<T>(value: T): T {
     }
     return value;
 }
+
+const kindsOf = (bars: readonly { cells: readonly BeatCell[] }[]) => bars.map((b) => b.cells.map((c) => c.kind));
 
 it('projects the stave fixture without changing its music, and schedules the hold as one attack', () => {
     const pitch = fixture();
@@ -136,6 +139,83 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
         const rhythm = deepFreeze(toRhythm(fixture()));
         const before = structuredClone(rhythm);
         phraseTrack(rhythm, { beat: true });
+        expect(rhythm).toEqual(before);
+    });
+});
+
+describe('beatCellsOf: each beat struck, held or resting, bar by bar', () => {
+    it('the gate fixture: the F sharp held over the barline, the rest on bar 2 beat 2', () => {
+        const cells = beatCellsOf(toRhythm(fixture()));
+        if (cells.ok === false) throw new Error(cells.problem);
+        expect(cells.beats).toBe(8);
+        expect(cells.bars.map((b) => b.bar)).toEqual([1, 2]);
+        expect(kindsOf(cells.bars)).toEqual([['strike', 'strike', 'hold', 'strike'], ['hold', 'rest', 'strike', 'hold']]);
+        const [one, two] = cells.bars;
+        expect(one.cells.map((c) => [c.bar, c.beat])).toEqual([[1, 1], [1, 2], [1, 3], [1, 4]]);
+        expect(two.cells[0]).toEqual({ bar: 2, beat: 1, kind: 'hold', event: 'note-3', from: { bar: 1, beat: 4 } });
+        expect(two.cells[1]).toEqual({ bar: 2, beat: 2, kind: 'rest', event: 'note-4' });
+        expect(one.cells[2]).toEqual({ bar: 1, beat: 3, kind: 'hold', event: 'note-2', from: { bar: 1, beat: 2 } });
+    });
+
+    it('every event of the source is there, in order, with as many beats as it lasts, and a strike for each note', () => {
+        const pitch = fixture();
+        const cells = beatCellsOf(toRhythm(pitch));
+        if (cells.ok === false) throw new Error(cells.problem);
+        const all = cells.bars.flatMap((b) => b.cells);
+        expect([...new Set(all.map((c) => c.event))]).toEqual(pitch.events.map((e) => e.id));
+        for (const e of pitch.events) expect(all.filter((c) => c.event === e.id), e.id).toHaveLength(e.beats);
+        expect(all.filter((c) => c.kind === 'strike').map((c) => c.event)).toEqual(pitch.events.filter((e) => e.degree !== null).map((e) => e.id));
+    });
+
+    it('bars of three and of two, as the tune is written, and a short last bar where the tune ends', () => {
+        const waltz = beatCellsOf(toRhythm(musicOf({ time: 3, tonic: 60, colours: false, names: true, notes: [
+            { at: 0, step: 0, beats: 2 }, { at: 2, step: 1, beats: 2 }, { at: 4, step: null, beats: 1 }, { at: 5, step: 2, beats: 1 },
+        ] }, 'Waltz', 100, 3)));
+        if (waltz.ok === false) throw new Error(waltz.problem);
+        expect(kindsOf(waltz.bars)).toEqual([['strike', 'hold', 'strike'], ['hold', 'rest', 'strike']]);
+        expect(waltz.bars[1].cells[0].from).toEqual({ bar: 1, beat: 3 });
+
+        const march = beatCellsOf(toRhythm(musicOf({ time: 2, tonic: 60, colours: false, names: true, notes: [
+            { at: 0, step: 0, beats: 3 }, { at: 3, step: 1, beats: 1 }, { at: 4, step: 2, beats: 1 },
+        ] }, 'March', 80, 2)));
+        if (march.ok === false) throw new Error(march.problem);
+        expect(kindsOf(march.bars)).toEqual([['strike', 'hold'], ['hold', 'strike'], ['strike']]);
+        expect(march.bars.map((b) => b.cells.length)).toEqual([2, 2, 1]);
+        expect(march.beats).toBe(5);
+
+        const short = beatCellsOf(toRhythm(musicOf({ ...FIXTURE, notes: [{ at: 0, step: 0, beats: 4 }, { at: 4, step: 1, beats: 2 }] }, 'Short', 80, 4)));
+        if (short.ok === false) throw new Error(short.problem);
+        expect(kindsOf(short.bars)).toEqual([['strike', 'hold', 'hold', 'hold'], ['strike', 'hold']]);
+    });
+
+    it('silence before a sound in its event is a rest, and each sound in an event holds until the next', () => {
+        const cells = beatCellsOf(rhythmOf([{ beats: 2, onsets: [[1, 1]] }, { beats: 4, onsets: [[0, 1], [2, 1]] }], { beatsPerBar: 3 }));
+        if (cells.ok === false) throw new Error(cells.problem);
+        expect(kindsOf(cells.bars)).toEqual([['rest', 'strike', 'strike'], ['hold', 'strike', 'hold']]);
+        expect(cells.bars[1].cells.map((c) => c.from)).toEqual([{ bar: 1, beat: 3 }, undefined, { bar: 2, beat: 2 }]);
+    });
+
+    it('says, in musical words, what it cannot show, and shows nothing then', () => {
+        expect(beatCellsOf(rhythmOf([{ beats: 1, onsets: [[0, 1]] }], { beatsPerBar: 5 }))).toEqual({
+            ok: false, problem: 'This view shows bars of 2, 3 or 4 beats, and this tune has 5 beats in a bar.',
+        });
+        expect(beatCellsOf(rhythmOf([{ beats: 1, onsets: [[0, 1]] }], { beatsPerBar: 1 }))).toMatchObject({ ok: false });
+        expect(beatCellsOf(rhythmOf([{ beats: 4, onsets: [] }, { beats: 2, onsets: [] }]))).toEqual({
+            ok: false, problem: 'This tune has no notes yet, so it has no rhythm to practise.',
+        });
+        // A sound half way through the second beat of an event that starts on bar 1, beat 3: bar 1, beat 4.
+        expect(beatCellsOf(rhythmOf([{ beats: 2, onsets: [[0, 1]] }, { beats: 2, onsets: [[0, 1], [3, 2]] }]))).toEqual({
+            ok: false, problem: 'Bar 1, beat 4 has a sound part of the way through the beat. This view shows whole beats only.',
+        });
+        expect(beatCellsOf(rhythmOf([{ beats: 4, onsets: [[0, 1]] }, { beats: 1, onsets: [[0, 1], [1, 2]] }]))).toEqual({
+            ok: false, problem: 'Bar 2, beat 1 has a sound part of the way through the beat. This view shows whole beats only.',
+        });
+    });
+
+    it('reads the rhythm and never changes it', () => {
+        const rhythm = deepFreeze(toRhythm(fixture()));
+        const before = structuredClone(rhythm);
+        expect(beatCellsOf(rhythm).ok).toBe(true);
         expect(rhythm).toEqual(before);
     });
 });
