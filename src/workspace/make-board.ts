@@ -315,6 +315,8 @@ function learnCards(door: MakeDoor, set: ResourceSet, music: BoardResource): boo
  * the video's look.
  */
 async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<boolean> {
+    // The door is taken as the making begins: a video made again then opens only while this board is still the one open.
+    const openDoor = door.openDoor(again);
     const board = door.snapshot();
     // The marks on the video now, taken with the board whose tiles they name, go with their cards into the one made
     // again: a round loop or a canon's marks were lost each time the audio was made again (KD83).
@@ -337,7 +339,6 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
         return false;
     }
     const settings = again ? await door.settings() : undefined;
-    const openDoor = door.openDoor();
     let made;
     try {
         made = compileBoard({
@@ -390,6 +391,8 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
     // Whether the board on show is the own maker's (the stave's), made again by it rather than from the board's cards.
     let ownBoard = false;
+    // How many other projects have opened: one that opens while a video is made again says what it is itself.
+    let opens = 0;
     // From a change until the audio is made from the last one, saving and exporting wait: a video asked for in between
     // would be made from the project as it was, at the old tempo, or have it replaced while it is being made.
     let settled: (() => void) | null = null;
@@ -400,10 +403,11 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     const run = async () => {
         if (running) { queued = true; return; }
         running = true;
+        const before = opens;
         status.textContent = 'Making the audio again...';
         let made = false;
         try { made = own && ownBoard ? await own.again() : await build(door, set, true); } catch (e) { console.error('The audio could not be made again:', e); } finally { running = false; }
-        status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
+        if (opens === before) status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
         if (queued) { queued = false; void run(); return; }
         // A change made meanwhile is still to come: what waits, waits for that one too.
         if (timer === undefined && settled) { const done = settled; settled = null; done(); }
@@ -437,12 +441,14 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     };
     // A board opened from a file comes back as it was made: its tempo, sound, count-in, beat and key on the panel (it
     // came back at the first choices, 80 beats a minute and Clap, before), and, where its tracks did not come with it,
-    // the tracks made again from them. What this panel makes itself opens the same way and is left alone.
-    door.onOpened(({ music, songs, view }) => {
-        if (running) return;
+    // the tracks made again from them. A video this panel makes again opens the same way and is left alone.
+    door.onOpened(({ music, songs, view, again }) => {
+        // Every other project is heard, even one that opens while the video is made again (which then does not open over
+        // it), so the panel, and the stave, hold nothing of the board before for it.
+        if (again) return;
+        opens++;
         ownBoard = false;
-        // A maker with a page of its own (Notation's stave) hears every project that opens, so that what it held for the
-        // board before does not go into one that is not its own.
+        status.textContent = '';
         if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
             own?.opened(null);
@@ -459,7 +465,6 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         else audio.instrument = INSTRUMENTS.some((i) => i.id === music.sound.instrument) ? music.sound.instrument! : DEFAULT_INSTRUMENT;
         if (keyed && 'tonic' in def && isKey(def.tonic)) audio.tonic = def.tonic;
         showAudio();
-        status.textContent = '';
         ownBoard = own?.opened(music) ?? false;
         if (!songs && view === 'result-view') {
             if (!ownBoard && !learnCards(door, set, music)) {

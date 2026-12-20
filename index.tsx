@@ -3400,6 +3400,8 @@ function changePage(delta: number) {
 let makeActive = false;
 /** The board maker hears each project that opens (src/workspace/make-board.ts): a board made from cards comes back as it was made. */
 let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
+/** True while the project that opens is the open one's video made again by a board maker (`MakeDoor.openDoor(true)`). */
+let openingAgain = false;
 /**
  * The Undo and Redo of a maker that writes its board on a page of its own (Notation's stave, src/workspace/stave-maker.ts),
  * which the app bar's buttons and Ctrl+Z take on the Define view; null for every other maker and for See Song.
@@ -3569,8 +3571,11 @@ const makeDoor: MakeDoor = {
     },
     // A video made again begins its own history, so Undo does not put back what it cleared.
     marksCleared: (cleared) => showMarksNote(cleared, false),
-    openDoor() {
-        const door = setDoor(++projectsBegun);
+    openDoor(again = false) {
+        // Make my video begins a project of its own. A video made again is the open project's: it takes that project's
+        // number, so it opens only while that project is still the one open, and a project chosen meanwhile is not
+        // dropped for it.
+        const door = setDoor(again ? latestOpened : ++projectsBegun, again);
         return {
             ...door,
             // While it is made the loading view shows; if it cannot be opened the board comes back as it was.
@@ -11053,7 +11058,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             ? c.view
             : 'define-symbols-view';
         switchView(targetView);
-        madeOpened?.({ music: boardResourceOf(c.origin.resources), songs: c.audio !== null, view: targetView });
+        madeOpened?.({ music: boardResourceOf(c.origin.resources), songs: c.audio !== null, view: targetView, again: openingAgain });
     },
 };
 
@@ -11733,7 +11738,7 @@ async function handleProjectLoadFile(e: Event) {
 // code that makes a set, and decides what to do when it cannot be opened, is a separate file, fetched only
 // when the address asks for one, so See Song itself is no bigger for a teacher who never opens a set. What
 // is here is only what that file cannot reach: the app's own slots, loader and Upload view.
-const setDoor = (mine: number): SetDoor => ({
+const setDoor = (mine: number, again = false): SetDoor => ({
     files: appState.files,
     hold: (file) => { void assetOfFile(file, 'audio'); },
     refresh: () => { renderUploadedFilesList(); checkReadyToStart(); },
@@ -11750,7 +11755,8 @@ const setDoor = (mine: number): SetDoor => ({
             commit(candidate, loading) {
                 if (mine < latestOpened) { dropped = true; return; }
                 latestOpened = mine;
-                seeSongHost.commit(candidate, loading);
+                openingAgain = again;
+                try { seeSongHost.commit(candidate, loading); } finally { openingAgain = false; }
             },
         });
         return { outcome, dropped };

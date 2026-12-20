@@ -4,7 +4,7 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Notation's Create: the tune written on the stave (KD97)
+## Unreleased — Notation's Create: the tune written on the stave (KD97, KD98)
 
 **Where this comes from:** the owner asked for Notation's Create to be reworked "as small hashed tiles on the stave",
 much closer together, each box a little wider than its note, with a switch that turns the note heads the colour of their
@@ -46,6 +46,13 @@ scale point in the key being used; they approved the third mock-up on 20 Decembe
   the accents on another beat of every bar. The tune's bars now begin on its first beat: a count-in of whole bars begins
   with an accent, as before, and one shorter than a bar has none. A board made before with such a count-in now sounds
   that way when its audio is made again.
+- **A project opened while the Audio panel makes the video again is the one open (KD98).** On a board made from
+  cards, a project opened while the panel was making the video again was not heard by the panel: it kept the board
+  before's tempo, sound, count-in and beat, and its next change made the video again with those. And the video made
+  again could open over a project chosen before it was ready, or keep that project from opening, with nothing said. The
+  panel now shows the project's audio, the video made again opens only while its board is still the one open, and a
+  project chosen meanwhile opens, whichever is ready first. The stave's Audio panel does the same, and the stave then
+  holds the project's tune.
 - Tests whose expectations changed: `notation-make.spec.ts` (rewritten for the stave); `pitch-make.spec.ts` (a tune on
   the stave takes its own key); `pitches-make.spec.ts` and `make-kinds.spec.ts` (no switch between the stave and pitch
   cards); `test/unit/stave.test.ts` (the pairing removed); `rhythm-make.spec.ts` and `test/unit/rhythm.test.ts` (KD97).

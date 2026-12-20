@@ -375,19 +375,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
     });
 
-    // Known defect: a project that opens while the Audio panel makes the video again is not heard by the panel, and the
-    // video made again can open over a project chosen before it, or keep it from opening.
-    test.fail('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
-        tag: ['@known-defect', '@KD98', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'The Audio panel of a board made from cards does not hear a project that opens while it makes the video '
-                + 'again (wireAudio, src/workspace/make-board.ts: onOpened returns while running), so the panel keeps the board '
-                + 'before\'s tempo, sound, count-in and beat, and its next change makes the video again with those. And the '
-                + 'video made again takes a new project number as it opens (build: door.openDoor() after the settings are '
-                + 'read), so a project chosen before it is covered by it if ready first, and is not opened, without a word, '
-                + 'if ready after it. Found by an independent review of the stave board\'s Audio panel.',
-        },
+    test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
+        tag: ['@KD98', '@C12'],
     }, async ({ page }) => {
         test.setTimeout(240_000);
         /** A board of `cards`, made into its video and saved from it, at 80 beats a minute. */
@@ -421,6 +410,16 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
             await status.evaluate((el) => { el.textContent = ''; });
             await page.locator('#audio-tempo').fill(String(tempo));
         };
+        /** Save, as a teacher does; a save waits for a video being made again, so this is what is open once it has ended. */
+        const saveOpen = async () => {
+            const file = await captureDownload(page, async () => {
+                await page.locator('#btn-global-save').click();
+                await expect(page.locator('#rendering-overlay')).toBeHidden({ timeout: 30_000 });
+            });
+            const board = JSON.parse(file.buffer.toString('utf8')).resources.find((r: { id: string }) => r.id === 'board');
+            return [board.definition.events, board.definition.tempo];
+        };
+        const beetsAt80 = [JSON.parse(beets).resources[0].definition.events, 80];
 
         // The video of Cherry and Shh made again at 120, and the beets chosen meanwhile and ready first: the beets open,
         // and the video made again, ready after them, does not open over them.
@@ -434,6 +433,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await showing(beets, 80);
         await expect(status, 'nothing said of the video made again').toHaveText('');
         await songs.stop();
+        expect(await saveOpen(), 'the beets saved once the video made again has ended').toEqual(beetsAt80);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
         // A change now makes the beets again.
         await setAudio(page, { tempo: 100 });
         await showing(beets, 100);
@@ -465,6 +466,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await showing(beets, 80);
         await expect(status, 'nothing said of the video made again').toHaveText('');
         await songs.stop();
+        expect(await saveOpen(), 'the beets saved once the video made again has ended').toEqual(beetsAt80);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
         await setAudio(page, { tempo: 100 });
         await showing(beets, 100);
     });

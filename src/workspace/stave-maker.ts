@@ -25,7 +25,7 @@ import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-b
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
 import type { ResourceSet } from '../teach/resource-sets';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
-import { openMade } from './open-made';
+import { openMade, type SetDoor } from './open-made';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -218,9 +218,10 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
 
     /**
      * Make the tune into a video and open it: the first time from the board (Make my video), and again, in place, each
-     * time the audio is changed on the Result view (`again`), which keeps what the person chose for the video's look.
+     * time the audio is changed on the Result view (`again`, through the door taken as that began), which keeps what the
+     * person chose for the video's look.
      */
-    const make = async (tune: StaveTune, again?: { settings?: BoardInput['settings']; marks?: BoardMarks }): Promise<boolean> => {
+    const make = async (tune: StaveTune, again?: { openDoor: SetDoor; settings?: BoardInput['settings']; marks?: BoardMarks }): Promise<boolean> => {
         // What is wrong with the tune (no note yet, too long) is said on the board, before anything else happens.
         try {
             staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo });
@@ -228,7 +229,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             say(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
             return false;
         }
-        const openDoor = door.openDoor();
+        const openDoor = again?.openDoor ?? door.openDoor();
         if (!again) {
             openDoor.busy('Making your video...');
             await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -268,11 +269,15 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
 
     const own: OwnMaker = {
         async again() {
-            if (!shown) return false;
+            const tune = shown;
+            if (!tune) return false;
+            // The door is taken as the making begins, so the video made again opens only while this board is still the
+            // one open: a project that opens meanwhile is not replaced by it.
+            const openDoor = door.openDoor(true);
             // The marks on the video now, taken with the board whose boxes they name, go with their boxes into the one made again.
             const marks = door.marks();
             const settings = await door.settings();
-            return make(shown, { ...(settings ? { settings } : {}), marks });
+            return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;

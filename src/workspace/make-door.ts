@@ -30,17 +30,22 @@ export interface MakeDoor {
     marks(): BoardMarks;
     /** Say which marks could not go with their cards into a video made again (the note under the app bar). */
     marksCleared(cleared: readonly ClearedMark[]): void;
-    /** The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view. */
-    openDoor(): SetDoor;
+    /**
+     * The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view.
+     * `again`: the video on show made again, which opens only while its project is still the one open (a project that
+     * opens meanwhile is not replaced by it) and holds back no project chosen meanwhile. Take it as the remaking begins.
+     */
+    openDoor(again?: boolean): SetDoor;
     /** What a person using a screen reader should hear. */
     say(text: string): void;
     /** Saving and exporting wait until `work` settles: the audio being made again after a change on the Result view. */
     holdExports(work: Promise<unknown>): void;
     /**
      * Hear each project that opens: the music a board made from cards was made with (its file's, format 0.2.1), whether
-     * its tracks came with it (they are held already), and the view it opened on.
+     * its tracks came with it (they are held already), the view it opened on, and whether it is the video on show made
+     * again (through `openDoor(true)`).
      */
-    onOpened(listener: (opened: { music?: BoardResource; songs: boolean; view: string }) => void): void;
+    onOpened(listener: (opened: { music?: BoardResource; songs: boolean; view: string; again: boolean }) => void): void;
     /**
      * A maker that writes its board on a page of its own (Notation's stave) keeps its own Undo and Redo there: the app
      * bar's buttons and Ctrl+Z take these on the Define view. Returns what to call after each change, so the buttons say

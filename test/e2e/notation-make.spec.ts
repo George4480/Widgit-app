@@ -10,10 +10,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Locator, Page } from '@playwright/test';
-import { captureDownload, hook, pngSize, undoInfo } from './support/app';
+import type { Dialog, Locator, Page } from '@playwright/test';
+import { captureDownload, hook, loadProject, pngSize, undoInfo, untilOpened } from './support/app';
 import { ROOT } from './support/fixtures';
-import { loudestNote, openAudio, setAudio } from './support/audio';
+import { holdDecodes, loudestNote, openAudio, setAudio } from './support/audio';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
@@ -702,6 +702,114 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect((await boardMusic(page)).definition.tempo).toBe(120);
         await setAudio(page, { countIn: 0 });
         expect((await timings(page))[0]).toEqual([0, 0.5]);
+    });
+
+    test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the stave and the panel hold its tune and audio, and the video made again neither opens over it nor keeps it from opening', async ({ page }) => {
+        test.setTimeout(240_000);
+        /** Two crotchets written on the stave, made into their video and saved from it, at 80 beats a minute. */
+        const tuneOf = async (first: string, second: string) => {
+            await startMaking(page);
+            await pitchKey(page, first).click();
+            await pitchKey(page, second).click();
+            await makeVideo(page);
+            return JSON.stringify(await saveAnyway(page));
+        };
+        const ag = await tuneOf('A', 'G');
+        const ce = await tuneOf('C', 'E');
+        const AG = [[6, 1], [5, 1]], CE = [[1, 1], [3, 1]];
+        const status = page.locator('#audio-status');
+        /** The video open is of the tune `events` (scale point and beats) at `tempo`, and the Audio panel says its tempo. */
+        const showing = async (events: number[][], tempo: number) => {
+            expect((await hook(page, 'getView')).view).toBe('result-view');
+            await expect.poll(async () => { const music = await boardMusic(page); return [eventsOf(music), music.definition.tempo]; }, 'its tune, at its tempo')
+                .toEqual([events, tempo]);
+            await openAudio(page);
+            await expect(page.locator('#audio-tempo'), 'the panel says its tempo').toHaveValue(String(tempo));
+        };
+        /** Back on the stave, the same tune of two crotchets, `first` first; then its video again. */
+        const onTheStave = async (first: string) => {
+            await backToStave(page);
+            await blueBox(page, 'bar 1, beat 3: empty.');
+            await stave(page).focus();
+            await page.keyboard.press('Home');
+            await expect(said(page)).toHaveText(`Bar 1, beat 1: ${first}.`);
+            await makeVideo(page);
+        };
+        // What the page says as a project chosen opens: any alert, then its load report.
+        let messages: string[] = [];
+        page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
+        /** Choose the project saved as `text` with Load, as a teacher does. */
+        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Make the video on show again at `tempo`, from the Audio panel. */
+        const remake = async (tempo: number) => {
+            await openAudio(page);
+            await status.evaluate((el) => { el.textContent = ''; });
+            await page.locator('#audio-tempo').fill(String(tempo));
+        };
+        /** Save, as a teacher does; a save waits for a video being made again, so this is what is open once it has ended. */
+        const saveOpen = async () => {
+            const file = await captureDownload(page, async () => {
+                await page.locator('#btn-global-save').click();
+                await expect(page.locator('#rendering-overlay')).toBeHidden({ timeout: 30_000 });
+                const proceed = page.locator('.warning-modal-overlay .warning-modal-buttons button', { hasText: 'Export Anyway' });
+                if (await proceed.isVisible()) await proceed.click();
+            });
+            const music = JSON.parse(file.buffer.toString('utf8')).resources.find((r: { id: string }) => r.id === 'board');
+            return [eventsOf(music), music.definition.tempo];
+        };
+
+        // The video of C and E made again at 120, and A and G chosen meanwhile and ready first: A and G open, and the
+        // video made again, ready after them, does not open over them.
+        let songs = await holdDecodes(page);
+        await remake(120);
+        await songs.held(1);
+        await choose(ag, 'ag.json');
+        await songs.held(2);
+        await songs.release(2);
+        await untilOpened(page, messages, 15_000);
+        await showing(AG, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'A and G saved once the video made again has ended').toEqual([AG, 80]);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        // A change now makes A and G again, not C and E.
+        await setAudio(page, { tempo: 100 });
+        await showing(AG, 100);
+        await onTheStave('A');
+
+        // C and E chosen, and the video of A and G made again at 60 meanwhile and ready first: it opens, and C and E open
+        // after it all the same.
+        songs = await holdDecodes(page);
+        await choose(ce, 'ce.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(2);
+        await expect(status).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect((await boardMusic(page)).definition.tempo, 'A and G made again at 60').toBe(60);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await songs.stop();
+        await showing(CE, 80);
+        await onTheStave('C');
+
+        // A and G chosen, and the video of C and E made again at 60 meanwhile, A and G ready first: A and G open, and the
+        // video made again, ready after them, does not open over them.
+        songs = await holdDecodes(page);
+        await choose(ag, 'ag.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await showing(AG, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'A and G saved once the video made again has ended').toEqual([AG, 80]);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        await setAudio(page, { tempo: 100 });
+        await showing(AG, 100);
+        await onTheStave('A');
     });
 
     test('a tune written on the stave is shown as its sheet only: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style', async ({ page }) => {
