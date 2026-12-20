@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Locator, Page } from '@playwright/test';
-import { captureDownload, hook, loadProject, pngSize, undoInfo, untilOpened } from './support/app';
+import { captureDownload, hook, loadProject, openApp, pngSize, undoInfo, untilOpened } from './support/app';
 import { ROOT } from './support/fixtures';
 import { holdDecodes, loudestNote, openAudio, setAudio } from './support/audio';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
@@ -880,6 +880,25 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // And the board written on the stave, opened again over it: the sheet only once more.
         await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
         await sheetOnly('opened over a board of stave cards');
+    });
+
+    test('a tune written on the stave stays a sheet when a stage of the scaffold is chosen on the Sync view: opened there in See Song, a pick does not take the style from the Result view\'s buttons', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const pitch of ['C', 'D', 'E', 'F']) await pitchKey(page, pitch).click();
+        await makeVideo(page);
+        const saved = await saveAnyway(page);
+        // Opened in See Song on the Sync view: the Result view's style buttons have not been shown since See Song opened,
+        // so they still say Conveyor, the first style.
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'on-sync.json' });
+        expect((await hook(page, 'getView')).view).toBe('sync-view');
+        expect((await hook(page, 'getStyle')).presentationMode, 'opened as its sheet').toBe('sheet');
+        await page.locator('#scaffold-enabled').check();
+        await page.locator('#scaffold-level-buttons').getByRole('button', { name: 'Assign stage 1', exact: true }).click();
+        await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+        expect((await hook(page, 'getStyle')).presentationMode, 'still its sheet').toBe('sheet');
+        expect((await saveAnyway(page)).styleConfig, 'and saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
     });
 
     test('a tune lasts at most 192 beats, so it is music at every tempo: at 40 beats a minute with a count-in of 8, 48 notes of 4 beats are kept and made into 300 seconds of video, and a 49th is refused and said', async ({ page }) => {

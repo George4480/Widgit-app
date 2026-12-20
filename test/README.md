@@ -1159,11 +1159,12 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   beat (yellow, or pale in a gold frame with Bell colours), timed from the tempo; Back and made again; the Audio panel
   making it again with the style kept (its quality, undone and redone); shown as its sheet only, the other five styles
   not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening and
-  saving as its sheet, and a stave-card board keeping all six; a project opened while the panel makes the video again
-  (each order, as KD98's test) the one open, its tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a
-  count-in of 8 made into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the
-  stave before it, opening on the stave as written and made again the same; an old stave-card board opening as it was
-  made, its audio from its cards, its tune on the stave;
+  saving as its sheet, a stage of the scaffold chosen on the Sync view leaving it its sheet, and a stave-card board
+  keeping all six; a project opened while the panel makes the video again (each order, as KD98's test) the one open, its
+  tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a count-in of 8 made
+  into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
+  opening on the stave as written and made again the same; an old stave-card board opening as it was made, its audio
+  from its cards, its tune on the stave;
 - Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as

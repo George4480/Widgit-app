@@ -1210,7 +1210,9 @@ function setupEventListeners() {
         if (dom.result.styleCanonUnison) {
             appState.styleConfig.canonUnisonFinish = (dom.result.styleCanonUnison as HTMLInputElement).checked;
         }
-        appState.styleConfig.presentationMode = PRESENTATION_MODES[segGet('displayMode')] || 'conveyor';
+        // A tune written on the stave is only ever its sheet. Its presentation is not read from the Result view's
+        // buttons, which may not have been shown since the project opened: a pick on the Sync view reads every control.
+        appState.styleConfig.presentationMode = staveSheetOnly() ? 'sheet' : (PRESENTATION_MODES[segGet('displayMode')] || 'conveyor');
         appState.styleConfig.sheetMode = appState.styleConfig.presentationMode === 'sheet';
         // Export resolution only affects the rendered file, never the preview.
         appState.styleConfig.canonLoopRepeats = segGet('canonLoopRepeats');
