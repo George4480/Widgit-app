@@ -6,16 +6,17 @@
 //
 // The grid and the choice of the next slot are tested without a browser in test/unit/grid-slots.test.ts.
 
+import { createHash } from 'node:crypto';
 import type { Dialog, Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { captureDownload, hook, loadProject, saveAll, undoInfo, untilOpened } from './support/app';
-import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, TRACK_CODES } from './support/exports';
+import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, SOURCE_MIN_CORR, TRACK_CODES } from './support/exports';
 import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { expectA4Sheet, readPapers } from './support/pdf';
 import { setMode } from './characterisation/c10-11-helpers';
-import { loadAndWait } from './migration/helpers';
+import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { readZip } from '../../src/project/zip';
 import { expect, test } from './support/test';
@@ -40,6 +41,49 @@ async function startMaking(page: Page): Promise<void> {
 async function cellsFilled(page: Page): Promise<number[][]> {
     const pages = await hook(page, 'getPages');
     return pages.map((p) => p.tiles.map((t) => CELLS.findIndex((c) => t.x === c.x && t.y === c.y)));
+}
+
+/** Place `cards` on the board and make its video; at `tempo` if one is given. */
+async function makeBoard(page: Page, cards: string[], tempo?: number): Promise<void> {
+    for (const name of cards) await card(page, name).click();
+    await page.locator('#btn-make-video').click();
+    await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+    if (tempo !== undefined) await setAudio(page, { tempo });
+}
+
+/** Back to the board of cards, if the video is on show, and clear its page, as a teacher begins another board. */
+async function clearBoard(page: Page): Promise<void> {
+    if ((await hook(page, 'getView')).view === 'result-view') await page.locator('#back-to-sync-from-result').click();
+    await expect(page.locator('#define-symbols-view')).toBeVisible();
+    await page.locator('#btn-clear-page').click();
+    await page.locator('.warning-modal-overlay:not([id])').getByRole('button', { name: 'Clear tiles' }).click();
+    await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(0);
+}
+
+/** The song in the player, by its content as a project names it ('sha256:…'); null where the player has none. */
+function playerSong(page: Page): Promise<string | null> {
+    return page.evaluate(async () => {
+        const url = document.getElementById('sync-audio-player')!.getAttribute('src');
+        if (!url) return null;
+        const digest = await crypto.subtle.digest('SHA-256', await (await fetch(url)).arrayBuffer());
+        return 'sha256:' + [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    });
+}
+
+/** The pictures on the tiles, page by page, each by its content: the same pictures give the same list. */
+async function picturesOf(page: Page): Promise<(string | null)[][]> {
+    const pictures: (string | null)[][] = await hook(page, 'getTilePictures');
+    return pictures.map((p) => p.map((url) => (url ? createHash('sha256').update(url).digest('hex') : null)));
+}
+
+/** The Full and Backing tracks a package holds for its project, by the project's own record of them. */
+function tracksOf(pkg: Buffer): Record<'full' | 'backing', Buffer> {
+    const zip = readZip(new Uint8Array(pkg), { entries: 100 });
+    if (zip.ok === false) throw new Error(zip.problem.message);
+    const files = new Map(zip.entries.map((e) => [e.path, Buffer.from(e.data)]));
+    const project = JSON.parse(files.get('project.json')!.toString('utf8'));
+    const track = (id: string) => files.get(`assets/${id.replace(/^sha256:/, '')}`)!;
+    return { full: track(project.audio.full), backing: track(project.audio.backing) };
 }
 
 test.describe('make your own Rhythm board @rhythm-make', () => {
@@ -388,6 +432,82 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await openAudio(page);
         await expect(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
+    });
+
+    // Two boards made in one sitting: B made and saved, then A made on the same page, then B's file opened over A. B's
+    // tracks are made from its music; the tracks held for A are not B's, whatever their names (both boards' are
+    // my-board-full.wav and my-board-backing.wav).
+    test.fail('a board opened from its project file, over another made on the same page, plays its own song and has it in its Full and Backing videos', {
+        tag: ['@known-defect', '@KD100', '@C12'],
+        annotation: {
+            type: 'known-defect',
+            description: 'B opens with its pictures, cues and tempo, but the player plays A\'s song and the Full and Backing videos have A\'s tracks, at A\'s length; '
+                + 'the load report says to add B\'s songs at the Upload step, which a maker page does not have. seeSongHost.prepare decodes whatever song is held, '
+                + 'here the tracks made for A, so the maker is told the board has its songs and does not make them again.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(300_000);
+        const AT = 3.3;   // a moment on B's second card, Shh (3 to 3.6 s); A has a Beet there
+        await startMaking(page);
+        await makeBoard(page, ['Cherry', 'Shh'], 100);
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const tracks = tracksOf((await saveAll(page)).buffer);
+        const b = {
+            song: await playerSong(page), sec: await songSec(page), pictures: await picturesOf(page),
+            cues: await hook(page, 'getTimings'), frame: await hook(page, 'exportFrameAt', 'single', AT, 720),
+        };
+        expect(b.song, 'B plays its own Full track').toBe(JSON.parse(text).audio.full);
+        await clearBoard(page);
+        await makeBoard(page, ['Beet', 'Beet', 'Beet'], 80);
+        expect(await playerSong(page), 'A plays its own song').not.toBe(b.song);
+
+        const status = page.locator('#audio-status');
+        await status.evaluate((el) => { el.textContent = ''; });
+        const said = (await loadAndWait(page, text, { name: 'board-b.json' })).join('\n');
+        expect.soft(said, 'B\'s songs are being made again').toContain('Its audio is being made again, as it was made: at its tempo, with its sound.');
+        expect.soft(said, 'no word of adding songs at an Upload step').not.toContain('Upload step');
+        expect.soft(said, 'no word of a song loaded that is not B\'s').not.toContain('loaded now');
+        await openAudio(page);
+        await expect.soft(status, 'B\'s tracks made again').toHaveText('The audio is ready.', { timeout: 30_000 });
+        await expect.soft(page.locator('#audio-tempo'), 'at B\'s tempo').toHaveValue('100');
+        expect.soft(await playerSong(page), 'the player plays B\'s song').toBe(b.song);
+        expect.soft(await picturesOf(page), 'B\'s pictures').toEqual(b.pictures);
+        expect.soft(await hook(page, 'getTimings'), 'B\'s cues').toEqual(b.cues);
+        await setExportSize(page, 720);
+        for (const track of ['full', 'backing'] as const) {
+            const file = await exportFile(page, track === 'full' ? '#download-full-mix' : '#download-backing', { path: 'fast', timeoutSec: 180 });
+            const a = await analyseVideo(page, file.buffer, [{ frame: Math.round(AT * FPS), png: b.frame }], { source: tracks[track] });
+            expect.soft(a.sourceLag?.corr ?? 0, `the ${track} video has B's ${track} track`).toBeGreaterThan(SOURCE_MIN_CORR);
+            expect.soft(Math.abs(a.video.frames - frameCount(b.sec)), `the ${track} video is B's length, ${frameCount(b.sec)} frames, not ${a.video.frames}`).toBeLessThanOrEqual(1);
+            expect.soft(a.psnr[0], `the ${track} video shows B's cards`).toBeGreaterThan(30);
+        }
+    });
+
+    test.fail('a board saved before its video was made, opened over another made on the same page, holds none of that board\'s songs, and saved again names none', {
+        tag: ['@known-defect', '@KD100', '@C12'],
+        annotation: {
+            type: 'known-defect',
+            description: 'B opens on its board of cards with A\'s tracks held and A\'s song in the player, and the load report says the tracks are restored; '
+                + 'saved again, its file names A\'s tracks as its songs '
+                + '(collectSources takes the songs held where a project records none), and Save all would put them in its package.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Cherry', 'Shh']) await card(page, name).click();
+        const saved = await saveAnyway(page);
+        expect(saved.audio ?? {}, 'B, saved from its board of cards, has no songs').toEqual({});
+        await clearBoard(page);
+        await makeBoard(page, ['Beet', 'Beet', 'Beet']);
+        expect(await playerSong(page), 'A plays its song').not.toBeNull();
+
+        const said = (await loadAndWait(page, JSON.stringify(saved), { name: 'board-b.json' })).join('\n');
+        expect((await hook(page, 'getView')).view, 'B opens on its board of cards').toBe('define-symbols-view');
+        expect.soft(await hook(page, 'getFiles'), 'none of A\'s tracks held for B').toMatchObject({ vocal: null, backing: null });
+        expect.soft(await playerSong(page), 'nothing in the player').toBeNull();
+        expect.soft(said, 'no word of songs B does not have').not.toMatch(/track|song/i);
+        // Its tiles have no cues yet, so the Save button warns first; Export Anyway saves, as a teacher would.
+        expect.soft((await saveAnyway(page)).audio ?? {}, 'B saved again names no songs').toEqual({});
     });
 
     test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
