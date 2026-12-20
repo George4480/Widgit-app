@@ -5,7 +5,7 @@ import {
 } from '../../src/notation/stave-page';
 import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
 import {
-    BELL_COLOURS, NEW_TUNE, STAVE_PAGE, barLinesOf, boxOf, keyOfTune, layoutOf, staveTop, stepY, write, type StaveTune,
+    BELL_COLOURS, NEW_TUNE, STAVE_PAGE, barLinesOf, boxOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write, type StaveTune,
 } from '../../src/notation/stave-board';
 
 const S = STAVE_PAGE.space;
@@ -460,5 +460,84 @@ describe('a stave board page: painting it', () => {
             expect(calls.at(-1)!.name).toBe('restore');
         }
         expect(LIT_LOOK.colours.width).toBeGreaterThan(LIT_LOOK.plain.width);
+    });
+});
+
+describe('a stave board page: the pictures the video is made from', () => {
+    /** The extent of a shape given as points (or a path's numbers, its curves' control points included), in spaces about (0, 0). */
+    const extent = (points: readonly (readonly [number, number])[]) => ({
+        left: Math.min(...points.map((p) => p[0])), right: Math.max(...points.map((p) => p[0])),
+        top: Math.min(...points.map((p) => p[1])), bottom: Math.max(...points.map((p) => p[1])),
+    });
+    const pointsOf = (path: string): [number, number][] => {
+        const n = path.replace(/[A-Za-z]/g, ' ').trim().split(/[\s,]+/).map(Number);
+        return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]);
+    };
+    const ball = CLEF_BALL;
+    const CLEF = extent([...pointsOf(CLEF_PATH), [ball.x - ball.r, ball.y - ball.r], [ball.x + ball.r, ball.y + ball.r]]);
+    const SHARP = extent(SHARP_PARTS.flat()), FLAT = extent(pointsOf(FLAT_PATH)), REST = extent(pointsOf(REST_PATH));
+    type Ink = { what: string; left: number; right: number; top: number; bottom: number };
+    const around = (what: string, x: number, y: number, e: ReturnType<typeof extent>): Ink =>
+        ({ what, left: x + e.left * S, right: x + e.right * S, top: y + e.top * S, bottom: y + e.bottom * S });
+
+    it('cuts each line of a page into a band of its own, the bands meeting, all inside the page', () => {
+        for (let line = 0; line < STAVE_PAGE.lines; line++) {
+            const band = lineBandOf(line);
+            expect(band.height).toBe(STAVE_PAGE.lineHeight);
+            if (line > 0) expect(band.y, `line ${line} starts where the line above ends`).toBeCloseTo(lineBandOf(line - 1).y + STAVE_PAGE.lineHeight, 9);
+            expect(band.x).toBeGreaterThanOrEqual(0);
+            expect(band.x + band.width).toBeLessThanOrEqual(STAVE_PAGE.width);
+        }
+        expect(lineBandOf(0).y).toBeGreaterThanOrEqual(0);
+        expect(lineBandOf(STAVE_PAGE.lines - 1).y + STAVE_PAGE.lineHeight).toBeLessThanOrEqual(STAVE_PAGE.height);
+    });
+
+    it('holds in each line\'s band all that is drawn for the line: clef, sharps or flats, time, boxes, notes, ties off its ends, rests and pitches', () => {
+        // The lowest note and the highest, by turns, each held over a bar line, every line's end and the page's end, pitches shown.
+        const list: [number | null, number][] = [[null, 1], [-2, 1]];
+        for (let i = 0; i < 24; i++) list.push([i % 2 ? 5 : -2, 4]);
+        for (const tonic of [KEY.D, KEY.Bb]) {
+            const t = tune(list, { tonic, colours: true });
+            const layout = layoutOf(4, keyOfTune(t));
+            for (const page of [0, 1]) {
+                const scene = staveScene(t, page, { next: page * 96 + 3, ghost: { index: page * 96 + 5, step: -2, beats: 4 } });
+                const inks: { line: number; ink: Ink }[] = [];
+                const lineAt = (y: number) => Math.floor((y - lineBandOf(0).y) / STAVE_PAGE.lineHeight);
+                for (const st of scene.staves) {
+                    inks.push({ line: st.line, ink: around('clef', st.clefX, st.top, CLEF) });
+                    for (const sg of st.signs) inks.push({ line: st.line, ink: around(sg.sharp ? 'sharp' : 'flat', sg.x, sg.y, sg.sharp ? SHARP : FLAT) });
+                    if (st.time) {
+                        const size = TIME_DIGITS.size * S;
+                        inks.push({ line: st.line, ink: { what: 'time', left: st.time.x - size / 2, right: st.time.x + size / 2, top: st.time.baselines[0] - 0.8 * size, bottom: st.time.baselines[1] + 0.05 * size } });
+                    }
+                    inks.push({ line: st.line, ink: { what: 'stave', left: st.left, right: st.right, top: st.top, bottom: st.top + 4 * S } });
+                }
+                for (const b of scene.boxes) inks.push({ line: boxOf(layout, b.index).line, ink: { what: `box ${b.index}`, left: b.rect.x, right: b.rect.x + b.rect.width, top: b.rect.y, bottom: b.rect.y + b.rect.height } });
+                for (const h of scene.heads) {
+                    const shape = h.kind === 'semibreve' ? NOTE.wide : NOTE.head;
+                    const half = (h.kind === 'semibreve' ? NOTE.ledger.wide : NOTE.ledger.half) * S;
+                    const ys = [h.y - shape.ry * S, h.y + shape.ry * S, ...(h.stem ? [h.stem.from, h.stem.to] : [])];
+                    inks.push({ line: lineAt(h.y), ink: { what: `head at ${h.at}`, left: h.x - Math.max(shape.rx * S, half), right: h.x + Math.max(shape.rx * S, half) + (h.dot ? (shape.rx + NOTE.dot.gap + NOTE.dot.r) * S : 0), top: Math.min(...ys), bottom: Math.max(...ys) } });
+                    expect(lineAt(h.y), `the head at ${h.at} is on its box's line`).toBe(boxOf(layout, h.at).line);
+                }
+                for (const h of scene.holds) inks.push({ line: lineAt(h.y), ink: { what: 'hold', left: h.from, right: h.to, top: h.y - HOLD.height * S / 2, bottom: h.y + HOLD.height * S / 2 } });
+                for (const tie of scene.ties) inks.push({ line: lineAt(tie.y), ink: { what: 'tie', left: tie.from, right: tie.to, top: Math.min(tie.y, tie.y - tie.depth), bottom: Math.max(tie.y, tie.y + tie.depth) } });
+                for (const r of scene.rests) inks.push({ line: lineAt(r.y), ink: around(`rest at ${r.at}`, r.x, r.y, REST) });
+                const size = STAVE_PAGE.name.size * S;
+                for (const n of scene.names) inks.push({ line: lineAt(n.y - size / 2), ink: { what: `the pitch ${n.text}`, left: n.x - 1.2 * size, right: n.x + 1.2 * size, top: n.y - 0.8 * size, bottom: n.y + 0.3 * size } });
+                if (page === 0) {
+                    expect(scene.ties.some((tie) => tie.to > STAVE_PAGE.right), 'a tie goes off a line\'s end').toBe(true);
+                    expect(scene.names.length).toBeGreaterThan(20);
+                } else expect(scene.ties.some((tie) => tie.from < layout.firstBox), 'a tie comes in from the page before').toBe(true);
+                for (const { line, ink } of inks) {
+                    const band = lineBandOf(line);
+                    const where = `${ink.what} on line ${line} of page ${page}, key ${tonic}`;
+                    expect(ink.left, where).toBeGreaterThanOrEqual(band.x);
+                    expect(ink.right, where).toBeLessThanOrEqual(band.x + band.width);
+                    expect(ink.top, where).toBeGreaterThanOrEqual(band.y);
+                    expect(ink.bottom, where).toBeLessThanOrEqual(band.y + band.height);
+                }
+            }
+        }
     });
 });

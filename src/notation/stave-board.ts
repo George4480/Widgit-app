@@ -138,6 +138,12 @@ export const STAVE_PAGE = {
     box: { top: -1.3, height: 7.3, radius: 0.3 },
     /** The pitch under a note: its baseline, and its size. */
     name: { y: 7.45, size: 1.45 },
+    /**
+     * The band a line is drawn in, for the video (a line's picture): from this far above its top line (its clef reaches
+     * 1.6 spaces up) to a line's height further down, so the bands of a page meet without overlapping; and this far
+     * either side of the stave (a tie held over the line's end reaches past its closing bar line).
+     */
+    band: { above: 2.35, side: 0.5 },
 } as const;
 
 /** Bars a line holds, so a line is about as long in each time and the beats of one line sit under the next's. */
@@ -179,6 +185,12 @@ export function boxLeft(layout: StaveLayout, k: number): number {
 
 /** The top line of line `line` (0 first) of a page. */
 export const staveTop = (line: number): number => STAVE_PAGE.top + line * STAVE_PAGE.lineHeight;
+
+/** The band of the page line `line` is drawn in: its clef, its boxes and notes, the ties off its end, and its pitches. */
+export function lineBandOf(line: number): Rect {
+    const P = STAVE_PAGE, s = P.space;
+    return { x: P.left - P.band.side * s, y: staveTop(line) - P.band.above * s, width: P.right - P.left + 2 * P.band.side * s, height: P.lineHeight };
+}
 
 /** Where a line or space of a stave is, its top line at `top`. */
 export const stepY = (top: number, step: number): number => top + 4 * STAVE_PAGE.space - (step * STAVE_PAGE.space) / 2;

@@ -6,7 +6,11 @@
 // what it was made with and can be made again from it, at that tempo, in that key, with that sound. The owner found a
 // reopened board back at the defaults (80 beats a minute, Clap) when it had been made at 40 on the wood block.
 //
-// Pure: checked here, used by the maker (src/workspace/make-board.ts) and the compiler (src/teach/compile-board.ts).
+// A tune written on the stave (Notation's Create, src/workspace/stave-maker.ts) is kept the same way, with how its notes
+// are shown (`stave`): it opens on the stave as it was written.
+//
+// Pure: checked here, used by the makers (src/workspace/make-board.ts, stave-maker.ts) and the compilers
+// (src/teach/compile-board.ts, compile-stave.ts).
 
 import { validatePitch, type PitchDefinition } from '../music/pitch';
 import { validateRhythm, type RhythmDefinition } from '../music/rhythm';
@@ -23,6 +27,12 @@ export interface ResourceSound {
     beat: boolean;
 }
 
+/** How a board written on the stave (Notation's Create) shows its notes: in their bells' colours, and with their pitches under them. */
+export interface StaveLook {
+    colours: boolean;
+    names: boolean;
+}
+
 /** The music a board made from cards was made with. */
 export interface BoardResource {
     /** Names it in the project: lower-case words joined by hyphens. A board's is "board". */
@@ -33,6 +43,11 @@ export interface BoardResource {
     /** The tune it was timed from: its tempo, count-in, key (a tune) and every card as an event, in reading order. */
     definition: RhythmDefinition | PitchDefinition;
     sound: ResourceSound;
+    /**
+     * A tune written on the stave rather than made from cards (Notation's Create, set "notation"): how its notes are
+     * shown. Its key and time are the definition's tonic and bar; each event a note or a rest of the board's boxes.
+     */
+    stave?: StaveLook;
 }
 
 /** More than this many and the rest are left out: a project made in Create has one. */
@@ -66,6 +81,11 @@ export function resourceProblem(raw: unknown): string | null {
     const s = raw.sound;
     if (!isRecord(s) || typeof s.beat !== 'boolean') return 'how it was played is not given';
     if (raw.kind === 'rhythm' ? !isName(s.instrument, 40) : !isName(s.sound, 40)) return 'its sound is not named';
+    if (raw.stave !== undefined) {
+        // A rhythm is not written on the stave; a tune is, with a yes or no for each way its notes can be shown.
+        const look = raw.stave;
+        if (raw.kind !== 'pitch' || !isRecord(look) || typeof look.colours !== 'boolean' || typeof look.names !== 'boolean') return 'how its stave shows the notes is not given';
+    }
     return null;
 }
 
@@ -76,7 +96,10 @@ function cleaned(r: BoardResource): BoardResource {
     const sound: ResourceSound = r.kind === 'rhythm'
         ? { instrument: r.sound.instrument as string, beat: r.sound.beat }
         : { sound: r.sound.sound as string, beat: r.sound.beat };
-    return { id: r.id, kind: r.kind, set: r.set, definition: clone(r.definition), sound };
+    return {
+        id: r.id, kind: r.kind, set: r.set, definition: clone(r.definition), sound,
+        ...(r.stave ? { stave: { colours: r.stave.colours, names: r.stave.names } } : {}),
+    };
 }
 
 /**
