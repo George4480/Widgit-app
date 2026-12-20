@@ -55,10 +55,17 @@ no selection yet, so the whole tune is shown. Rhythm itself is unchanged and ope
    Hiding the page (another tab, a locked tablet) or leaving it stops it too and keeps the view open, so a page the
    browser keeps and shows again comes back to the view, and Back still closes it.
 6. **The browser's Back closes the view.** Opening it adds a history entry at the same address, carrying no tune data;
-   closing it another way takes that entry back. Nothing goes in the address.
+   closing it another way takes that entry back. Nothing goes in the address. Two edges remain, found on a local
+   production build: after Back has closed the view, Forward returns to its entry without opening it; and after a
+   reload with the view open, the page comes back without the view but keeps its entry. Either way the next Back stays
+   on the page and changes nothing visible; nothing is lost (a tune written after the reload survived it). A reload
+   still loses a tune that was never saved, as it did before: nothing keeps a draft.
 7. **A file dropped on the open view is refused,** as anywhere else with no drop target; it is never taken as a board.
 8. **Words as well as drawing.** Each beat says Strike, Hold or Rest; a held beat is dashed, a rest is on the darker
-   ground, and the beat being heard is ringed. "Strike" is the owner's word to confirm.
+   ground, and the beat being heard is ringed. "Strike" is the owner's word to confirm. The words carry the meaning:
+   measured against the view, the ring is 7.9:1, but a beat's border is 2.7:1 (a rest's 1.7:1), and a held beat's
+   ground is almost a struck beat's (1.1:1). For a reader who cannot yet read the words, a held beat differs from a
+   struck one only by its dashes, so a stronger border is the owner's call.
 
 ## Constraints for Phases 2 to 7
 
