@@ -17,6 +17,7 @@ import { loudestNote, openAudio, setAudio } from './support/audio';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
+import { setExportSize } from './support/exports';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
@@ -687,20 +688,90 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await pitchKey(page, 'C').click();
         await pitchKey(page, 'E').click();
         await makeVideo(page);
-        await revealSettings(page);
-        await setMode(page, 'spotlight');
+        // The style chosen is its quality here: a tune written on the stave is shown as its sheet only.
+        await setExportSize(page, 1080);
         // On the video, Undo and Redo are the video's (its style here), not the stave's notes.
         await page.locator('#btn-global-undo').click();
-        await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe('sheet');
+        await expect.poll(async () => (await hook(page, 'getStyle')).exportRes).toBe('720');
         await page.locator('#btn-global-redo').click();
-        await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe('spotlight');
+        await expect.poll(async () => (await hook(page, 'getStyle')).exportRes).toBe('1080');
         await setAudio(page, { tempo: 120 });
         // 120 beats a minute: half a second a beat after a four-beat count-in (2 s).
         expect(await timings(page)).toEqual([[2, 2.5], [2.5, 3]]);
-        expect((await hook(page, 'getStyle')).presentationMode, 'the style chosen is kept').toBe('spotlight');
+        expect((await hook(page, 'getStyle')).exportRes, 'the style chosen is kept').toBe('1080');
         expect((await boardMusic(page)).definition.tempo).toBe(120);
         await setAudio(page, { countIn: 0 });
         expect((await timings(page))[0]).toEqual([0, 0.5]);
+    });
+
+    test('a tune written on the stave is shown as its sheet only: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style', async ({ page }) => {
+        test.setTimeout(150_000);
+        const styles = page.locator('.seg-group[data-style="displayMode"] button');
+        const note = page.locator('#stave-sheet-only');
+        /** Each presentation style's name, and whether it is offered. */
+        const offered = () => styles.evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled]));
+        const NAMES = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical'];
+        const SHEET_ONLY = NAMES.map((name) => [name, name === 'Follow the sheet']);
+        /** How a style's button looks: its shadow, its picture's opacity and the pointer over it. */
+        const look = (i: number) => styles.nth(i).evaluate((b) => ({
+            shadow: getComputedStyle(b).boxShadow === 'none' ? 'none' : 'a shadow',
+            picture: getComputedStyle(b.querySelector('svg')!).opacity,
+            pointer: getComputedStyle(b).cursor,
+        }));
+        const sheetOnly = async (what: string) => {
+            await revealSettings(page);
+            expect((await hook(page, 'getStyle')).presentationMode, what).toBe('sheet');
+            expect(await offered(), what).toEqual(SHEET_ONLY);
+            await expect(styles.nth(1), what).toHaveClass(/\bactive\b/);
+            expect(await look(2), 'a style not offered looks it: flat, its picture faded').toEqual({ shadow: 'none', picture: '0.4', pointer: 'not-allowed' });
+            expect(await look(1), 'the sheet as ever').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+            await expect(note, what).toBeVisible();
+            await expect(note).toHaveText('A tune written on the stave is shown as its sheet, with each beat\'s box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
+        };
+
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await pitchKey(page, 'E').click();
+        await makeVideo(page);
+        await sheetOnly('made from the stave');
+        // A click that reaches the picture or name inside a style not offered is no pick either: no change, no undo step.
+        await styles.nth(2).locator('.tile-label').dispatchEvent('click');
+        await styles.nth(2).locator('svg').dispatchEvent('click');
+        expect((await hook(page, 'getStyle')).presentationMode, 'still the sheet').toBe('sheet');
+        await expect(styles.nth(2)).not.toHaveClass(/\bactive\b/);
+        await expect(page.locator('#btn-global-undo'), 'no undo step').toBeDisabled();
+
+        // Saved in Spotlight (as a build before this could save it): it opens as its sheet, and is saved so again.
+        const saved = await saveAnyway(page);
+        const spotlight = { ...saved, styleConfig: { ...saved.styleConfig, presentationMode: 'spotlight', sheetMode: false } };
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        await sheetOnly('saved in Spotlight');
+        await expect(page.locator('#btn-global-undo'), 'opened as its sheet, not changed to it').toBeDisabled();
+        expect((await saveAnyway(page)).styleConfig, 'saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
+
+        // A board of stave cards: each card is a whole stave, so every style is offered and nothing is said.
+        const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
+        const cards = compileBoard({
+            title: 'My Notation board', area: 'pitch', set: 'notation', tempo: 60,
+            pages: [{ width: 794, height: 1123, tiles: [
+                { x: 40, y: 40, width: 150, height: 150, picture: card('staff-c4'), card: 'staff-c4', beats: 1 },
+                { x: 220, y: 40, width: 150, height: 150, picture: card('staff-g4'), card: 'staff-g4', beats: 2 },
+            ] }],
+        });
+        await loadAndWait(page, JSON.stringify(cards.project), { name: 'stave-cards.json' });
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        expect((await hook(page, 'getStyle')).presentationMode, 'in the style it was made with').toBe('conveyor');
+        await revealSettings(page);
+        expect(await offered(), 'every style offered').toEqual(NAMES.map((name) => [name, true]));
+        expect(await look(2), 'and looks it').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+        await expect(note).toBeHidden();
+        await setMode(page, 'spotlight');
+
+        // And the board written on the stave, opened again over it: the sheet only once more.
+        await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
+        await sheetOnly('opened over a board of stave cards');
     });
 
     test('a tune lasts at most 192 beats, so it is music at every tempo: at 40 beats a minute with a count-in of 8, 48 notes of 4 beats are kept and made into 300 seconds of video, and a 49th is refused and said', async ({ page }) => {

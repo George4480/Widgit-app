@@ -1244,7 +1244,8 @@ function setupEventListeners() {
     document.querySelectorAll('.seg-group').forEach(group => {
         group.addEventListener('click', (e) => {
             const btn = (e.target as HTMLElement).closest('button');
-            if (!btn || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
+            // A button not offered (a stave board's other presentations) is no pick, even where a click reaches its picture or name.
+            if (!btn || btn.disabled || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
             group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             updateStyle();
@@ -6923,6 +6924,13 @@ function syncStyleControls() {
     segSet('nextCount', c.nextCount);
     segSet('prevCount', c.prevCount);
     segSet('displayMode', Math.max(0, PRESENTATION_MODES.indexOf(c.presentationMode)));
+    // A tune written on the stave is shown as its sheet only (staveSheetOnly): the other presentations are not offered.
+    const sheetOnly = staveSheetOnly();
+    document.querySelectorAll<HTMLButtonElement>('.seg-group[data-style="displayMode"] button').forEach((b) => {
+        b.disabled = sheetOnly && PRESENTATION_MODES[Number(b.dataset.value)] !== 'sheet';
+    });
+    const sheetNote = document.getElementById('stave-sheet-only');
+    if (sheetNote) sheetNote.hidden = !sheetOnly;
     segSet('exportRes', parseInt(c.exportRes || '720', 10));
     segSet('canonLoopRepeats', c.canonLoopRepeats || 0);
     // Conveyor-only settings (Main tile, Next/Previous tiles, Extra cues) only
@@ -8431,6 +8439,16 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
     ctx.beginPath(); ctx.moveTo(w * 0.12, yMark); ctx.lineTo(w * 0.88, yMark); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+}
+
+/**
+ * Whether the board open is a tune written on the stave (Notation's Create, src/workspace/stave-maker.ts). It is shown as
+ * its sheet only: its tiles are the boxes of the beats, and a box has no clef of its own, so its note could not be read in
+ * a presentation that shows the boxes one at a time. Its music's `stave` says so; a board made from the stave cards has
+ * none, as each of its cards is a whole stave.
+ */
+function staveSheetOnly(): boolean {
+    return boardResourceOf(appState.origin.resources)?.stave !== undefined;
 }
 
 // "Follow the sheet": draw the current page cropped to its content, glow-
@@ -11001,6 +11019,9 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         appState.symbols = c.symbols;
         appState.ids = c.ids;
         appState.origin = c.origin;
+        // A tune written on the stave is shown as its sheet (staveSheetOnly), whatever presentation it was saved with. (The
+        // old sheetMode flag follows the mode where it is kept: normalizePresentationMode, and normalizeStyle on saving.)
+        if (staveSheetOnly()) appState.styleConfig.presentationMode = 'sheet';
         // What the last project had selected points at tiles and steps this one may not
         // have: a tile 9 that is not there makes the next press on the board throw.
         appState.interaction.selectedIndices.clear();

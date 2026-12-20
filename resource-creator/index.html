@@ -2822,6 +2822,9 @@
         }
         .seg-group.seg-pics button:hover { background: var(--pt-lav-h); }
         .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        /* Not offered for this board (a tune written on the stave is shown as its sheet only): the app's disabled look. */
+        .seg-group.seg-pics button:disabled { background: var(--surface-3); box-shadow: none; cursor: not-allowed; }
+        .seg-group.seg-pics button:disabled .pi { opacity: 0.4; filter: grayscale(0.85); }
         .seg-group.seg-pics .pm-pi { width: 100%; max-width: 104px; height: auto; aspect-ratio: 96 / 60; }
 
         /* ---- Choice groups: small tiles with the word inside, the ring on the chosen one ---- */
@@ -3589,6 +3592,7 @@
                         <button type="button" data-value="5"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-vertical"/></svg><span class="tile-label">Vertical</span><span class="vh"> — rising past a mark</span></button>
                     </div>
                     <p class="section-note vh">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time.</p>
+                    <p class="section-note" id="stave-sheet-only" hidden>A tune written on the stave is shown as its sheet, with each beat's box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.</p>
                 </div>
             </details>
 
