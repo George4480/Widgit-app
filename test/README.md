@@ -1127,9 +1127,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   C that is red, in G it is G; the same tune the same colours in any key);
 - the page: whole bars on a line (four of 4/4, five of 3/4, eight of 2/4), six lines a page, each box a little wider than
   its note, and every box and line or space found under a point;
-- the tune: a note in as many boxes as its beats, a rest in one, at most 64 notes and rests; as music (each note its
-  scale point in the key, each empty box before the end a rest) and back, in every key and time; a board of stave or
-  pitch cards opened on the stave; ties over bar lines; the count-in in whole bars of the time;
+- the tune: a note in as many boxes as its beats, a rest in one, at most 64 notes and rests and at most 192 beats (so
+  the longest is music within 300 seconds at every tempo and count-in, and no longer one opens on the stave); as music
+  (each note its scale point in the key, each empty box before the end a rest) and back, in every key and time; a board
+  of stave or pitch cards opened on the stave; ties over bar lines; the count-in in whole bars of the time;
 - what each pitch key, Rest, arrow, click, key typed and setting does and says, and Undo and Redo (settings too; at most
   200 changes kept);
 - the drawing: the staves, clef, key signatures, time, the dashed boxes and the blue one, heads, stems, ledger lines,
@@ -1147,15 +1148,20 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   PageDown), each said; keys left alone with Ctrl, in a menu, on a control outside the stave and under a dialog; a key
   the board uses stopping the browser's own;
 - Undo and Redo, on the app bar and as Ctrl+Z and Ctrl+Y, settings included, the project's own history untouched, and
-  kept through making the video; on the video, Undo and Redo the video's;
+  kept through making the video; on the video, Undo and Redo the video's; a project that opens with no tune the stave
+  can write (none, another set's, one in another key) emptying the stave in its key and time, with nothing to undo and
+  the tune before kept out of it;
 - Key (F sharp in G, B flat and E flat in B flat, on the keys and heard), Bell colours (in G, G red, the same note teal
   in C; kept with the board and opened again), Time (the count-in whole bars, on the Audio panel and undone with it), and
   Show the pitch (on the stave and in the video);
 - the video: on the sheet, a picture of each line and of each box over it where `stavePlaces` puts them, a box lit a
   beat (yellow, or pale in a gold frame with Bell colours), timed from the tempo; Back and made again; the Audio panel
-  making it again with the style kept; a board saved with its video, or on the stave before it, opening on the stave as
-  written and made again the same; an old stave-card board opening as it was made, its audio from its cards, its tune on
-  the stave;
+  making it again with the style kept (its quality, undone and redone); shown as its sheet only, the other five styles
+  not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening and
+  saving as its sheet, and a stave-card board keeping all six; a tune of 48 notes of 4 beats at 40 a minute with a
+  count-in of 8 made into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the
+  stave before it, opening on the stave as written and made again the same; an old stave-card board opening as it was
+  made, its audio from its cards, its tune on the stave;
 - Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as

@@ -17,7 +17,8 @@ scale point in the key being used; they approved the third mock-up on 20 Decembe
   for high C), R, the arrows, Delete, Backspace, Home, End, PageUp and PageDown work on the board. On a phone, a tap
   moves the blue box and the pitch keys write. "Hold each new note for" 1 to 4 beats: a held note fills its boxes,
   keeps its shape, and is tied over a bar line. An empty box before the last note is a rest. Each change is said, and is
-  one step of Undo.
+  one step of Undo. A tune has up to 64 notes and rests and lasts up to 192 beats (48 bars of 4/4), so its music is
+  within a board's 300 seconds at any tempo and count-in; a note that would go over is refused, and the stave says why.
 - **Time and Key.** Time is 4/4, 3/4 or 2/4, and the count-in becomes whole bars of it (a bar of 3/4; two bars of 2/4),
   unless none was chosen. Key is C, G, D, F or B♭: its key signature is on every line, and the pitch keys and the sound
   follow it (F♯ in G). Changing the key keeps each note on its line or space.
@@ -26,10 +27,15 @@ scale point in the key being used; they approved the third mock-up on 20 Decembe
   that is red; the pitch keys show the same colours. Stems, pitches and lines stay black.
 - **Show the pitch** writes each note's pitch under it, on the stave and in the video.
 - **The video.** Make my video opens it on the sheet: the lines of the stave, each beat's box lit in turn (yellow; with
-  Bell colours, a pale box in a gold frame, so a yellow mi is not lost), timed from the tempo. The Audio panel makes it
-  again with the style kept, and Back returns to the stave as it was, Undo included. A board saved, with its video or
-  before it, opens on the stave as it was written; a board made from the stave cards before opens as it was made, with
-  its tune on the stave.
+  Bell colours, a pale box in a gold frame, so a yellow mi is not lost), timed from the tempo. It is shown as its sheet
+  only: the other presentation styles show one box at a time, and a box has no clef of its own, so its note could not
+  be read. They are not offered for it, a note under them says why, and a board saved in another style opens as its
+  sheet. Round and Canon, which need the conveyor, are not offered for it either. A board made from the stave cards
+  keeps every style, as each card is a whole stave. The Audio panel makes the video again with the style kept, and
+  Back returns to the stave as it was, Undo included. A board saved, with its video or before it, opens on the stave as
+  it was written; a board made from the stave cards before opens as it was made, with its tune on the stave. A project
+  that opens with no tune the stave can write (one made in See Song, or from other cards) leaves the stave empty, in
+  the key and time it had, with nothing to undo: the tune written before does not go into it.
 - **Download PDF** saves the board as A4 pages, without the blue box. The stave has no ZIP of pictures; the card makers
   keep theirs.
 - **The stave cards and pitch cards are no longer a pair.** Notation's Create has no card tray, so it has no switch to
