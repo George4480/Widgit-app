@@ -51,8 +51,9 @@ no selection yet, so the whole tune is shown. Rhythm itself is unchanged and ope
 3. **Beats, not cards** (the matrix says why).
 4. **Rhythm's own sounds,** so a held beat is heard (the hum) and a rest is silent. Clapping every note, as the first
    version did, made a held beat and a rest sound the same.
-5. **One sound at a time.** Stop, the steady-beat switch, Back to the tune, Escape, the browser's Back and leaving the
-   page all stop it; so does hiding the page (another tab, a locked tablet).
+5. **One sound at a time.** Stop, the steady-beat switch, Back to the tune, Escape and the browser's Back all stop it.
+   Hiding the page (another tab, a locked tablet) or leaving it stops it too and keeps the view open, so a page the
+   browser keeps and shows again comes back to the view, and Back still closes it.
 6. **The browser's Back closes the view.** Opening it adds a history entry at the same address, carrying no tune data;
    closing it another way takes that entry back. Nothing goes in the address.
 7. **A file dropped on the open view is refused,** as anywhere else with no drop target; it is never taken as a board.

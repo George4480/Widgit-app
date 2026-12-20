@@ -164,6 +164,8 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['Bar 1', 'Bar 2']);
     // The tune's own metre, tempo, count-in and steady beat: nothing put in their place.
     await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    // A screen reader hears that line as the view opens: it describes the view.
+    await expect(view(page)).toHaveAccessibleDescription("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
     await expect(steadyBeat(page)).toBeChecked();
     expect(page.url()).toBe(originalUrl);
     expect((await tape(page)).starts).toBe(0);
@@ -175,10 +177,19 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     expect(await view(page).getByRole('button', { name: 'Play rhythm' }).evaluate((b) => { const s = getComputedStyle(b); return [s.outlineStyle, parseFloat(s.outlineWidth) >= 3]; }))
         .toEqual(['solid', true]);
     await page.keyboard.press('Space');
+    await expect(view(page).getByRole('status')).toHaveText('Count-in.');
     await expect.poll(async () => (await tape(page)).active).toBe(1);
     // The brief's attacks, after the count-in: 0, 0.75, 2.25 and 4.5 s (beats 0, 1, 3 and 6 at 80 beats a minute).
     await expectTrack(page, 0, { bpm: 80, metre: 4, countIn: 4, beats: 8, notes: [[0, 1], [1, 2], [3, 2], [6, 2]] }, true);
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('[aria-current=step]')).toContainText('Beat 1');
+    await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
+    // The beat being heard is ringed, a shape and not a colour alone; no other beat is.
+    const rings = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((li) => {
+        const s = getComputedStyle(li);
+        return li.hasAttribute('aria-current') ? `heard: ${s.outlineStyle} ${s.outlineWidth}` : s.outlineStyle;
+    }));
+    expect(rings.filter((ring) => ring.startsWith('heard'))).toEqual(['heard: solid 4px']);
+    expect(rings.filter((ring) => !ring.startsWith('heard'))).toEqual(Array(7).fill('none'));
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
@@ -213,6 +224,10 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(steadyBeat(page)).not.toBeChecked();
     const parts = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.kind));
     expect(parts).toEqual(['rest', 'rest', 'strike', 'strike', 'hold', 'rest', 'strike', 'hold']);
+    // A bar of three fills its row: its third beat ends where the row does, not three-quarters of the way along.
+    const waltz = view(page).getByRole('list', { name: 'Bar 1' });
+    const [row, third] = [(await waltz.boundingBox())!, (await waltz.getByRole('listitem').nth(2).boundingBox())!];
+    expect(Math.abs(row.x + row.width - (third.x + third.width))).toBeLessThanOrEqual(1);
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(2);
     await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
@@ -229,19 +244,25 @@ test('a completed phrase does not supply the audio for the next handoff', async 
     await open(page);
     await key(page, 'C').click();
     await trigger(page).click();
+    // Stop rhythm stops the sound at once and says so; Play then starts it again from the count-in, never a second sound.
+    await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+    await expect.poll(async () => (await tape(page)).active).toBe(1);
+    await view(page).getByRole('button', { name: 'Stop rhythm' }).click();
+    await expect(view(page).getByRole('status')).toHaveText('Playback stopped.');
+    expect(await tape(page)).toMatchObject({ active: 0, starts: 1 });
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.');
-    expect(await tape(page)).toMatchObject({ active: 0, starts: 1 });
+    expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
     await view(page).getByRole('button', { name: 'Back to the tune' }).click();
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await key(page, 'E').click();
     await trigger(page).click();
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
-    await expect.poll(async () => (await tape(page)).starts).toBe(2);
+    await expect.poll(async () => (await tape(page)).starts).toBe(3);
     // Three beats, shorter than the count-in: counted in by knocks, and every note a beat, so clapped.
-    await expectTrack(page, 1, { bpm: 80, metre: 4, countIn: 4, beats: 3, notes: [[0, 1], [2, 1]] }, true);
+    await expectTrack(page, 2, { bpm: 80, metre: 4, countIn: 4, beats: 3, notes: [[0, 1], [2, 1]] }, true);
     await view(page).getByRole('button', { name: 'Back to the tune' }).click();
-    expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
+    expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 3 });
 });
 
 test.describe('touch and empty input', () => {
@@ -306,10 +327,13 @@ test.describe('the steady beat and the bars', () => {
         // Nothing was written back: not the tune's music, not its Audio setting.
         expect(await source(page)).toEqual(before);
         expect(await page.locator('#audio-beat').evaluate((box) => (box as HTMLInputElement).checked)).toBe(true);
-        // Turned off in the view and closed, it opens again as the tune has it.
+        // Turned off in the view and closed, the tune's Audio setting is still on, and the view opens again as the tune has it.
         await trigger(page).click();
         await steadyBeat(page).click();
         await page.keyboard.press('Escape');
+        await expect(view(page)).toHaveCount(0);
+        expect(await page.locator('#audio-beat').evaluate((box) => (box as HTMLInputElement).checked)).toBe(true);
+        expect(await source(page)).toEqual(before);
         await trigger(page).click();
         await expect(steadyBeat(page)).toBeChecked();
         expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
@@ -482,6 +506,41 @@ test.describe('leaving the view', () => {
         await expect(view(page)).toHaveCount(0);
         expect(await onEntry(page)).toBe(false);
         await expect(trigger(page)).toBeVisible();
+    });
+
+    test('hiding the page or leaving it stops the sound and keeps the view, so a page shown again comes back to it, and Back closes it (simulated)', async ({ page }) => {
+        // Simulated: headless Chromium never hides a page or keeps one in its back-forward cache, so the page is told it is
+        // hidden, then that it is being left and kept. A real tab, a locked tablet and the cache itself are not tested here.
+        await observeAudio(page);
+        await open(page);
+        await key(page, 'C').click();
+        await trigger(page).click();
+        const play = view(page).getByRole('button', { name: 'Play rhythm' });
+        await play.click();
+        await expect.poll(async () => (await tape(page)).active).toBe(1);
+        await page.evaluate(() => {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        // Stopped there and then, not left to finish: this tune would end by itself 4.35 s after Play.
+        await expect.poll(async () => (await tape(page)).active, { timeout: 1000 }).toBe(0);
+        expect((await tape(page)).stops).toBe(1);
+        await expect(view(page)).toBeVisible();
+        await page.evaluate(() => { delete (document as { hidden?: boolean }).hidden; });
+        expect(await page.evaluate(() => document.hidden)).toBe(false);
+
+        await play.click();
+        await expect.poll(async () => (await tape(page)).active).toBe(1);
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+        await expect.poll(async () => (await tape(page)).active, { timeout: 1000 }).toBe(0);
+        expect((await tape(page)).stops).toBe(2);
+        // Kept as it was, on its own history entry: shown again, Back closes it rather than doing nothing.
+        await expect(view(page)).toBeVisible();
+        expect(await onEntry(page)).toBe(true);
+        await page.goBack();
+        await expect(view(page)).toHaveCount(0);
+        expect(await onEntry(page)).toBe(false);
+        expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2, stops: 2 });
     });
 
     test('a file dropped on the open view is refused: it is not taken as the board, and nothing changes', async ({ page }) => {

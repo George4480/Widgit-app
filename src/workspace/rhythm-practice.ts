@@ -52,7 +52,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     let stepping = false;
     const addEntry = () => { history.pushState({ rhythmPractice: true }, ''); entry = true; };
 
-    /** Close the view and stop its sound. `stepBack`: take its history entry away (not when Back already has, or the page is going). */
+    /** Close the view and stop its sound. `stepBack`: take its history entry away (not when Back already has). */
     const close = (stepBack = true) => {
         stop();
         run = undefined;
@@ -72,7 +72,9 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     });
     back.onclick = () => close();
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
-    window.addEventListener('pagehide', () => close(false));
+    // Hiding the page, or leaving it, stops the sound and leaves the view open: a page the browser keeps and shows again
+    // comes back to the view on its own history entry, so Back still closes it.
+    window.addEventListener('pagehide', () => stop());
     document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) stop(); });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
     beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };

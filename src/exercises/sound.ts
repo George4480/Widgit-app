@@ -182,6 +182,7 @@ export interface PhraseHit {
 export interface PhraseTrack {
     readonly schedule: Schedule;
     readonly voice: RhythmVoice;
+    /** Every sound in the track, in the order it is heard. */
     readonly hits: readonly PhraseHit[];
     readonly samples: Float64Array;
     /** Seconds from the start of the track to the end of the phrase's last beat. */

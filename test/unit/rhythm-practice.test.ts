@@ -80,6 +80,9 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
         const track = phraseTrack(toRhythm(fixture()), { beat: true });
         const beats = track.hits.filter((h) => h.kind === 'beat');
         expect(beats.map((h) => h.beat - 4)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        // Every sound is listed in the order it is heard: the count-in, then the beats' clicks with the notes among them.
+        const times = track.hits.map((h) => h.at);
+        expect(times).toEqual([...times].sort((a, b) => a - b));
         expect(beats.map((h) => h.sound)).toEqual(['accent', 'click', 'click', 'click', 'accent', 'click', 'click', 'click']);
         // The notes are as with the clicks off.
         expect(notes(track)).toEqual(notes(phraseTrack(toRhythm(fixture()), { beat: false })));
@@ -127,6 +130,9 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
         // Quavers: two sounds in the beat, half a beat apart.
         const quavers = phraseTrack(rhythmOf([{ beats: 1, onsets: [[0, 1], [1, 2]] }, { beats: 1, onsets: [[0, 1]] }]), { beat: false });
         expect(notes(quavers).map((h) => [h.at - 4, h.beat - 4])).toEqual([[0, 0], [0.5, 0.5], [1, 1]]);
+        // A sound of a sixteenth of a beat before a long one is still hummed for Rhythm's least, 0.08 s, so it is heard.
+        const grace = phraseTrack(rhythmOf([{ beats: 2, onsets: [[0, 1], [1, 16]] }]), { beat: false });
+        expect(notes(grace).map((h) => h.seconds)).toEqual([0.08, expect.closeTo(31 / 16 * 0.88, 12)]);
     });
 
     it('a rhythm with no count-in starts on its first note; a rest makes no sound at all', () => {

@@ -1223,22 +1223,25 @@ and `phraseTrack` (`src/exercises/sound.ts`):
   beat; and input frozen and left unchanged;
 - the sound: one hummed attack a note at 0, 0.75, 2.25 and 4.5 s after a 3 s count-in, each held for 0.88 of its length,
   none on the rest and silence after each hum; the count-in accented on the first beat of a bar, and knocked when the
-  tune is shorter than it; the steady beat's clicks, a rest then a click alone; the voice chosen by how long each sound
-  lasts, not its event; no count-in.
+  tune is shorter than it; the steady beat's clicks, a rest then a click alone, and every sound listed in the order it
+  is heard; the voice chosen by how long each sound lasts, not its event, and a very short sound before a long one
+  still hummed for Rhythm's least, 0.08 s; no count-in.
 
 `test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls:
 - the brief's tune, written with the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
-  "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in, and the steady beat
-  as the tune has it; Ctrl+Z inside the view changing nothing; the focus ring on Play; the samples given to the audio
-  node compared with a track built in the test from the brief's numbers (within 1e-6), then beat by beat: a note's first
-  beat and each held beat sounding, the rest silent or a click alone;
+  "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in (and describing the
+  view, so a screen reader hears it), and the steady beat as the tune has it; Ctrl+Z inside the view changing nothing;
+  the focus ring on Play; the samples given to the audio node compared with a track built in the test from the brief's
+  numbers (within 1e-6), then beat by beat: a note's first beat and each held beat sounding, the rest silent or a click
+  alone; "Count-in." said as it plays, then "Playing rhythm." as beat 1 is heard, that beat ringed (4 px) and no other;
 - the #107 check: tune A playing when Escape closes the view, then B written (3/4, 100 a minute, the steady beat off on
-  the Audio panel), and only B heard; the tune, its spelling, the blue box and Undo and Redo as they were; a finished
-  rhythm not heard again in the next;
-- a tune shorter than its count-in, knocked in and clapped;
+  the Audio panel), and only B heard, each bar of three filling its row; the tune, its spelling, the blue box and Undo
+  and Redo as they were; a finished rhythm not heard again in the next;
+- Stop rhythm stopping the sound at once and saying so, and Play then starting it again, one sound at a time; a tune
+  shorter than its count-in, knocked in and clapped;
 - the steady beat switch (by the keyboard and by a click): its exact tracks with and without clicks, a change while
-  playing stopping the sound and saying so, nothing written back to the tune or its Audio setting, and as the tune has
-  it when opened again;
+  playing stopping the sound and saying so, nothing written back to the tune or its Audio setting (whether the switch
+  was left on or off), and as the tune has it when opened again;
 - a short last bar keeping the width of its beats; a held beat dashed and a rest on another ground, not colour alone;
 - each beat lit in time: on the page's clock, beat b lights 3 + 0.75 b s after the sound is first heard (never before,
   within 0.1 s; 2 to 4 ms here), none in the count-in, the last going out as the tune ends, and the beats lit at the
@@ -1250,7 +1253,9 @@ and `phraseTrack` (`src/exercises/sound.ts`):
   played, stopped by the switch and closed by taps, the focus back on the button that opened it;
 - leaving: the browser's Back while it plays (the view shut, the sound stopped, the page, its address, the tune and its
   undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a view opened
-  again before the last one's step back lands; a file dropped on the open view refused, no alert and nothing changed.
+  again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound and keeping
+  the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps one in its
+  back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
 
 ## Rhythm: the tapping activities
 

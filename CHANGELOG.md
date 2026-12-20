@@ -16,12 +16,14 @@ to Rhythm. The owner supplied a first version of the view; this builds on it (`d
   nothing.
 - **Heard as Rhythm sounds it.** Play rhythm counts in, then sounds each note once: hummed for as long as it lasts when
   any note is longer than a beat, clapped when every note is a beat, as Rhythm's activities do. A rest is silent, and a
-  count-in longer than the tune is knocked on the woodblock. Each beat is ringed as it is heard. "Play the steady beat"
-  adds a click on every beat, for this view only: it starts as the tune's Audio setting has it, is never saved or
-  written back, and changing it while the rhythm plays stops the sound.
+  count-in longer than the tune is knocked on the woodblock. Each beat is ringed as it is heard, and Play rhythm reads
+  Stop rhythm while it plays. "Play the steady beat" adds a click on every beat, for this view only: it starts as
+  the tune's Audio setting has it, is never saved or written back, and changing it while the rhythm plays stops the
+  sound.
 - **Back to the tune.** Back to the tune, Escape or the browser's Back closes the view and stops the sound, and the stave
-  is as it was: its notes, their spelling, the blue box and Undo. Nothing plays until Play is pressed, the address does
-  not change, and a file dropped on the open view is refused.
+  is as it was: its notes, their spelling, the blue box and Undo. Hiding the page (another tab, a locked tablet) or
+  leaving it stops the sound and keeps the view. Nothing plays until Play is pressed, the address does not change, and a
+  file dropped on the open view is refused.
 - Nothing is saved differently: no new project field, format or migration.
 - Tests whose expectations changed: `notation-make.spec.ts` (the maker's buttons include Practise the rhythm). New:
   `rhythm-practice.spec.ts` and `test/unit/rhythm-practice.test.ts`.
