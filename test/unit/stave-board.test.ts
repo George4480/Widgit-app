@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { midiOf, scalePointOf, SOLFEGE } from '../../src/music/pitch';
 import { CARD_PITCHES } from '../../src/teach/resource-sets';
 import {
-    BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES,
-    barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, hitOf, keyLabelOf, layoutOf, lengthOf, midiOfStep,
+    BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES, STAVE_KEYS,
+    STAVE_PAGE, STEPS, TIMES, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
+    layoutOf, lengthOf, midiOfStep,
     noteAt, pagesOf, partsOf, pitchNameOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
     type StaveKey, type StaveTune,
 } from '../../src/notation/stave-board';
@@ -323,6 +324,16 @@ describe('writing a tune', () => {
         expect(pagesOf(write(NEW_TUNE, L.perPage - 1, 0, 1), L)).toBe(2);
         expect(pagesOf(NEW_TUNE, L, L.perPage + 3), 'the next box is on page 2').toBe(2);
         expect(MAX_BOXES, 'the box after the last beat a tune can last').toBe(MAX_TUNE_BEATS);
+    });
+});
+
+describe('a note, by its length', () => {
+    it('is written as a crotchet, a minim, a dotted minim or a semibreve, for 1, 2, 3 or 4 beats, and named as a teacher says it', () => {
+        expect(MAX_BEATS_A_NOTE).toBe(4);
+        expect([1, 2, 3, 4].map(headKindOf)).toEqual(['crotchet', 'minim', 'dotted', 'semibreve']);
+        expect([1, 2, 3, 4].map((b) => NOTE_NAMES[headKindOf(b)])).toEqual(['crotchet', 'minim', 'dotted minim', 'semibreve']);
+        // A tune's notes are 1 to 4 beats long; anything else is drawn as the nearest note there is, never as nothing.
+        expect([0, -1, Number.NaN, 2.5, 5, 99].map(headKindOf)).toEqual(['crotchet', 'crotchet', 'crotchet', 'minim', 'semibreve', 'semibreve']);
     });
 });
 

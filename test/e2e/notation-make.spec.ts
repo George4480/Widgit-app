@@ -1,7 +1,8 @@
 // Notation's Create: the tune is written on the stave (src/workspace/stave-maker.ts, the owner's third mock-up, approved on
 // 20 December 2026). Each beat is a small dashed box; the blue box is where the next note goes. The pitch keys write,
-// Rest writes a rest, ◀ ▶ move the blue box; "Hold each new note for", Time, Key, Bell colours and "Show the pitch" are
-// on the panel, and each change is one step of Undo. Make my video lights the box of each beat in turn, on the sheet,
+// Rest writes a rest, ◀ ▶ move the blue box. A note's length is chosen before its pitch, from the four notes over the
+// pitch keys (crotchet, minim, dotted minim, semibreve); it, Time, Key, Bell colours and "Show the pitch" are on the
+// panel, and each change to the tune is one step of Undo. Make my video lights the box of each beat in turn, on the sheet,
 // and the tune is kept with the project as it is written, so it opens on the stave again.
 //
 // What each key, button and click does to the tune is tested without a browser in test/unit/stave-editor.test.ts, the
@@ -22,6 +23,7 @@ import { expectA4Sheet, readPapers } from './support/pdf';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
+import { NOTE } from '../../src/notation/stave-page';
 import { stavePlaces } from '../../src/teach/compile-stave';
 import { compileBoard } from '../../src/teach/compile-board';
 import { expect, test } from './support/test';
@@ -35,6 +37,11 @@ const IN_C = layoutOf(4, C_MAJOR);
 const keys = (page: Page) => page.locator('#stave-keys');
 /** A pitch key by the name it is read out by: "C" to "B", "High C", "F sharp" in G. */
 const pitchKey = (page: Page, name: string) => keys(page).getByRole('button', { name, exact: true });
+/** The notes over the pitch keys, one for each length a note can be, by the name each is given. */
+const NOTE_LENGTHS = ['Crotchet, 1 beat', 'Minim, 2 beats', 'Dotted minim, 3 beats', 'Semibreve, 4 beats'] as const;
+const lengths = (page: Page) => page.getByRole('radiogroup', { name: 'Note length' });
+/** The note of `beats` beats (1 to 4), chosen before its pitch. */
+const noteLength = (page: Page, beats: number) => lengths(page).getByRole('radio', { name: NOTE_LENGTHS[beats - 1], exact: true });
 const said = (page: Page) => page.locator('#stave-said');
 const stave = (page: Page) => page.locator('#stave-board');
 const back = (page: Page) => page.getByRole('button', { name: 'Move the blue box back a beat' });
@@ -202,8 +209,16 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(page.getByRole('navigation', { name: 'Cards' })).toHaveCount(0);
         expect(await keys(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C']);
         expect(await keys(page).getByRole('button').allTextContents()).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'HighC']);
-        await expect(page.locator('#stave-hold')).toHaveValue('1');
-        expect(await page.locator('#stave-hold option').allTextContents()).toEqual(['1 beat', '2 beats', '3 beats', '4 beats']);
+        // The four notes a note can be, over the pitch keys, each drawn with its beats under it: a crotchet chosen.
+        await expect(lengths(page).getByRole('radio')).toHaveCount(4);
+        for (const [i, name] of NOTE_LENGTHS.entries()) await expect(lengths(page).getByRole('radio').nth(i)).toHaveAccessibleName(name);
+        await expect(lengths(page).getByRole('img'), 'each drawing is hidden from a screen reader').toHaveCount(0);
+        expect(await lengths(page).locator('svg').evaluateAll((svgs) => svgs.map((s) => s.getAttribute('data-kind')))).toEqual(['crotchet', 'minim', 'dotted', 'semibreve']);
+        expect(await lengths(page).locator('.stave-length-face').evaluateAll((fs) => fs.map((f) => [...f.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''))))
+            .toEqual(['1 beat', '2 beats', '3 beats', '4 beats']);
+        await expect(noteLength(page, 1)).toBeChecked();
+        const over = (await lengths(page).boundingBox())!, under = (await keys(page).boundingBox())!;
+        expect(over.y + over.height, 'the notes are over the pitch keys').toBeLessThanOrEqual(under.y);
         await expect(page.locator('#stave-time')).toHaveValue('4');
         expect(await page.locator('#stave-time option').allTextContents()).toEqual(['4/4', '3/4', '2/4']);
         await expect(page.locator('#stave-key')).toHaveValue('60');
@@ -218,6 +233,39 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Write a note on the stave first.');
         await expect(page.locator('#resource-live')).toContainText('Write a note on the stave first.');
         expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
+    });
+
+    test('each of the four notes is drawn as the stave draws it: a crotchet\'s head filled, the others\' hollow, a stem on all but the semibreve, the dotted minim\'s dot', async ({ page }) => {
+        await startMaking(page);
+        // Each note's picture drawn by itself (ink where it is drawn), and looked at where its parts are, in stave spaces
+        // from the middle of its head: the middle, the rim (along the head's length), halfway up the stem, and the dot.
+        const at = (rx: number, tilt: number) => [0.85 * rx * Math.cos(tilt), 0.85 * rx * Math.sin(tilt)];
+        const stemX = NOTE.head.rx * NOTE.stem.inset;
+        const points = {
+            middle: [0, 0], rim: at(NOTE.head.rx, NOTE.head.tilt), wideRim: at(NOTE.wide.rx, NOTE.wide.tilt),
+            stem: [stemX, -NOTE.stem.length / 2], dot: [NOTE.head.rx + NOTE.dot.gap, 0],
+        };
+        const inked = await lengths(page).locator('svg').evaluateAll(async (svgs, pts) => {
+            const out: Record<string, boolean>[] = [];
+            for (const svg of svgs) {
+                const [x0, y0, w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+                const k = 40;
+                const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+                const img = new Image();
+                img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+                await img.decode();
+                const ctx = canvas.getContext('2d')!;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const ink = ([x, y]: number[]) => ctx.getImageData(Math.round((x - x0) * k), Math.round((y - y0) * k), 1, 1).data[3] > 128;
+                out.push(Object.fromEntries(Object.entries(pts).map(([name, p]) => [name, ink(p)])));
+            }
+            return out;
+        }, points);
+        expect(inked.map((n) => n.middle), 'filled: the crotchet only').toEqual([true, false, false, false]);
+        expect(inked.slice(0, 3).map((n) => n.rim), 'the rim of each head').toEqual([true, true, true]);
+        expect(inked[3].wideRim, 'the rim of the semibreve\'s wider head').toBe(true);
+        expect(inked.map((n) => n.stem), 'a stem on all but the semibreve').toEqual([true, true, true, false]);
+        expect(inked.map((n) => n.dot), 'a dot on the dotted minim only').toEqual([false, false, true, false]);
     });
 
     test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it', async ({ page }) => {
@@ -251,19 +299,42 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(music.definition.events.map((e: { octave: number }) => e.octave).filter((o: number) => o !== 0), 'all in the octave from middle C').toEqual([]);
     });
 
-    test('"Hold each new note for": a held note fills its boxes; the video lights each of them for a beat and sounds the note for as long', async ({ page }) => {
+    test('a note\'s length is chosen before its pitch, one of the four notes at a time: a held note fills its boxes; the video lights each of them for a beat and sounds the note for as long', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#stave-hold').selectOption('2');
-        await expect(said(page)).toHaveText('New notes are held for 2 beats.');
+        const chosen = () => lengths(page).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).checked));
+        // The note chosen is yellow and edged in ink, so it is not told by its colour alone; the others are lilac.
+        const looks = () => lengths(page).locator('.stave-length-face').evaluateAll((fs) => fs.map((f) => {
+            const c = getComputedStyle(f);
+            return [c.backgroundColor, c.boxShadow !== 'none'];
+        }));
+        const LILAC = ['rgb(201, 196, 251)', false], YELLOW = ['rgb(255, 228, 94)', true];
+        expect(await looks()).toEqual([YELLOW, LILAC, LILAC, LILAC]);
+        await noteLength(page, 2).click();
+        await expect(said(page)).toHaveText('Minim: each new note lasts 2 beats.');
+        expect(await chosen(), 'one chosen at a time').toEqual([false, true, false, false]);
+        expect(await looks()).toEqual([LILAC, YELLOW, LILAC, LILAC]);
         await pitchKey(page, 'E').click();
         await expect(said(page)).toHaveText('E, held 2 beats, in bar 1, beat 1.');
         await blueBox(page, 'bar 1, beat 3: empty.');
-        await page.locator('#stave-hold').selectOption('1');
+        expect(await chosen(), 'the minim stays chosen for the next note').toEqual([false, true, false, false]);
+        await noteLength(page, 1).click();
+        await expect(said(page)).toHaveText('Crotchet: each new note lasts 1 beat.');
         await pitchKey(page, 'G').click();
         await expect(said(page)).toHaveText('G in bar 1, beat 3.');
-        await page.locator('#stave-hold').selectOption('3');
+        await noteLength(page, 3).click();
+        await expect(said(page)).toHaveText('Dotted minim: each new note lasts 3 beats.');
         await pitchKey(page, 'High C').click();
         await expect(said(page)).toHaveText('High C, held 3 beats, in bar 1, beat 4.');
+        // Choosing a length is not a change to the tune: Undo takes back the high C, and the dotted minim stays chosen.
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: High C, held 3 beats, in bar 1, beat 4.');
+        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 1]]);
+        expect(await chosen()).toEqual([false, false, true, false]);
+        await page.locator('#btn-global-redo').click();
+        await expect(said(page)).toHaveText('Redone: High C, held 3 beats, in bar 1, beat 4.');
+        await noteLength(page, 4).click();
+        await expect(said(page)).toHaveText('Semibreve: each new note lasts 4 beats.');
+        expect(await chosen()).toEqual([false, false, false, true]);
         await back(page).click();
         await expect(said(page)).toHaveText('Bar 2, beat 2: high C, held on.');
         const music = await boardMusic(page);
@@ -330,6 +401,137 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await type('f', 'F in bar 1, beat 3.');
         expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [3, 1], [4, 1]]);
     });
+
+    test('a note\'s length by the keys: 1 2 3 4 choose it; Tab reaches the notes, the arrows move between them and the focus shows; a pitch typed there writes it', async ({ page }) => {
+        await startMaking(page);
+        const chosen = () => lengths(page).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).checked));
+        await stave(page).focus();
+        const type = async (key: string, text: string) => { await page.keyboard.press(key); await expect(said(page)).toHaveText(text); };
+        await type('2', 'Minim: each new note lasts 2 beats.');
+        expect(await chosen()).toEqual([false, true, false, false]);
+        await type('e', 'E, held 2 beats, in bar 1, beat 1.');
+        await type('4', 'Semibreve: each new note lasts 4 beats.');
+        await type('3', 'Dotted minim: each new note lasts 3 beats.');
+        await type('1', 'Crotchet: each new note lasts 1 beat.');
+        expect(await chosen()).toEqual([true, false, false, false]);
+        await expect(stave(page), 'the board keeps the focus').toBeFocused();
+        expect(await prevented(page, '3'), 'a length is the board\'s key').toBe(true);
+        expect(await prevented(page, '5'), 'no note is 5 beats long: 5 is left to the page').toBe(false);
+        expect(await prevented(page, '0')).toBe(false);
+        expect(await chosen(), '5 and 0 choose nothing').toEqual([false, false, true, false]);
+        // Tab from the board reaches the notes, at the one chosen, and its tile shows the focus.
+        await page.keyboard.press('Tab');
+        await expect(noteLength(page, 3)).toBeFocused();
+        const ring = await lengths(page).locator('.stave-length-face').nth(2).evaluate((f) => {
+            const c = getComputedStyle(f);
+            return [c.outlineStyle, c.outlineWidth];
+        });
+        expect(ring, 'the focus is seen on the tile').toEqual(['solid', '3px']);
+        expect(await lengths(page).locator('.stave-length-face').nth(1).evaluate((f) => getComputedStyle(f).outlineStyle), 'and not on the others').toBe('none');
+        // The arrows choose between the notes, and do not move the blue box.
+        await type('ArrowRight', 'Semibreve: each new note lasts 4 beats.');
+        await expect(noteLength(page, 4)).toBeFocused();
+        await type('ArrowLeft', 'Dotted minim: each new note lasts 3 beats.');
+        await type('ArrowLeft', 'Minim: each new note lasts 2 beats.');
+        await blueBox(page, 'bar 1, beat 3: empty.');
+        // A pitch typed on the notes writes it, at the length chosen; a number moves the choice, and the focus with it.
+        await type('g', 'G, held 2 beats, in bar 1, beat 3.');
+        await type('1', 'Crotchet: each new note lasts 1 beat.');
+        await expect(noteLength(page, 1)).toBeFocused();
+        await type('r', 'Rest in bar 2, beat 1.');
+        await type('Home', 'Bar 1, beat 1: E, held 2 beats.');
+        // Space only chooses the note it is on.
+        await noteLength(page, 3).focus();
+        await page.keyboard.press(' ');
+        await expect(said(page)).toHaveText('Dotted minim: each new note lasts 3 beats.');
+        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 2], [null, 1]]);
+    });
+
+    // Windows' high-contrast themes come both ways round: dark words on a light page and light words on a dark one.
+    for (const scheme of ['light', 'dark'] as const) {
+        test(`forced colours (Windows' high contrast, the ${scheme} page): each note is edged in the text colour and the note chosen is filled with the highlight colour, its words seen on it`, async ({ page }) => {
+            await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+            await startMaking(page);
+            const system = (name: string) => page.evaluate((n) => {
+                const probe = document.createElement('i');
+                probe.style.color = n;
+                document.body.append(probe);
+                const colour = getComputedStyle(probe).color;
+                probe.remove();
+                return colour;
+            }, name);
+            const canvas = await system('Canvas');
+            const text = await system('CanvasText');
+            const highlight = await system('Highlight');
+            const onHighlight = await system('HighlightText');
+            expect(new Set([text, highlight, onHighlight]).size, 'the text, the highlight and its text are three colours').toBe(3);
+            expect(text, 'and the text is not the page\'s colour').not.toBe(canvas);
+            // Each tile: its edge, its ground, its words, the ink of its note and any shadow.
+            const looks = () => lengths(page).locator('.stave-length-face').evaluateAll((faces) => faces.map((face) => {
+                const c = getComputedStyle(face);
+                return [`${c.borderTopWidth} ${c.borderTopStyle} ${c.borderTopColor}`, c.backgroundColor, c.color, getComputedStyle(face.querySelector('svg')!).fill, c.boxShadow];
+            }));
+            const plain = (await looks())[1];
+            expect(plain[0], 'a note not chosen is edged in the text colour').toBe(`3px solid ${text}`);
+            expect([plain[2], plain[3]], 'and its words and note are in the text colour').toEqual([text, text]);
+            expect(plain[1], 'on the page\'s ground, not the highlight').not.toBe(highlight);
+            const chosen = [`3px solid ${highlight}`, highlight, onHighlight, onHighlight, 'none'];
+            expect(await looks(), 'the crotchet, chosen at first, with no colour but the system\'s').toEqual([chosen, plain, plain, plain]);
+            await noteLength(page, 3).click();
+            expect(await looks(), 'the dotted minim').toEqual([plain, plain, chosen, plain]);
+            // What is seen, not only what is asked for: in forced colours the browser may paint a ground of its own (the
+            // page's colour) behind words, and words in the highlight's text colour would be lost on it. So each tile's words
+            // ("3 beats") are read from the screen: the colour most of their box is (the ground they are on) and how much of
+            // it is in their own colour.
+            const seen = async (n: number, words: string) => {
+                const box = await lengths(page).locator('.stave-length-face').nth(n).evaluate((face) => {
+                    const label = [...face.childNodes].find((c) => c.nodeType === Node.TEXT_NODE)!;
+                    const range = document.createRange();
+                    range.selectNodeContents(label);
+                    const r = range.getBoundingClientRect();
+                    return { x: r.x, y: r.y, width: r.width, height: r.height };
+                });
+                const png = (await page.screenshot({ clip: box, animations: 'disabled' })).toString('base64');
+                return page.evaluate(async ([src, ink]) => {
+                    const im = new Image(); im.src = src; await im.decode();
+                    const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+                    const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0);
+                    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+                    const [r, g, b] = ink.match(/\d+/g)!.map(Number);
+                    const counts = new Map<string, number>();
+                    let inked = 0;
+                    for (let i = 0; i < d.length; i += 4) {
+                        const key = `rgb(${d[i]}, ${d[i + 1]}, ${d[i + 2]})`;
+                        counts.set(key, (counts.get(key) ?? 0) + 1);
+                        if (Math.abs(d[i] - r) <= 24 && Math.abs(d[i + 1] - g) <= 24 && Math.abs(d[i + 2] - b) <= 24) inked++;
+                    }
+                    return { ground: [...counts].sort((x, y) => y[1] - x[1])[0][0], ink: inked / (d.length / 4) };
+                }, [`data:image/png;base64,${png}`, words] as const);
+            };
+            // A ground the page shows is its colour laid over the page's own (Chromium's highlight is a little see-through).
+            const laid = (css: string): Rgba => {
+                const top = parseColour(css), under = parseColour(canvas);
+                const mix = (a: number, z: number) => a * top.a + z * (1 - top.a);
+                return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+            };
+            const apart = (a: Rgba, z: Rgba) => Math.max(Math.abs(a.r - z.r), Math.abs(a.g - z.g), Math.abs(a.b - z.b));
+            for (const [n, words, ground, what] of [[2, onHighlight, highlight, 'the note chosen'], [1, text, plain[1], 'a note not chosen']] as const) {
+                const { ground: under, ink } = await seen(n, words);
+                expect(apart(parseColour(under), laid(ground)), `the words of ${what} are on its own ground (${under} seen), not one the browser paints behind them`).toBeLessThanOrEqual(6);
+                expect(ink, `and drawn in their colour (${words})`).toBeGreaterThan(0.03);
+                expect(contrastRatio(parseColour(words), parseColour(under)), 'which stands out from it').toBeGreaterThanOrEqual(4.5);
+            }
+            // The focus ring, in the text colour.
+            await stave(page).focus();
+            await page.keyboard.press('Tab');
+            await expect(noteLength(page, 3)).toBeFocused();
+            const ring = await lengths(page).locator('.stave-length-face').nth(2).evaluate((face) => {
+                const c = getComputedStyle(face);
+                return `${c.outlineWidth} ${c.outlineStyle} ${c.outlineColor}`;
+            });
+            expect(ring, 'the focus is seen in forced colours').toBe(`3px solid ${text}`);
+        });
+    }
 
     test('a click on a line or space of a box writes that pitch there; before it, a see-through note and the pitch beside the pointer show what it would write', async ({ page }) => {
         await startMaking(page);
@@ -513,7 +715,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await pitchKey(page, 'C').click();
         await page.getByRole('button', { name: 'Rest' }).click();
-        await page.locator('#stave-hold').selectOption('2');
+        await noteLength(page, 2).click();
         await pitchKey(page, 'G').click();
         await makeVideo(page);
         expect(await hook(page, 'getStyle')).toMatchObject({ presentationMode: 'sheet', sheetMode: true });
@@ -566,9 +768,9 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await page.locator('#stave-key').selectOption('50');
         await page.locator('#stave-time').selectOption('3');
-        await page.locator('#stave-hold').selectOption('2');
+        await noteLength(page, 2).click();
         await pitchKey(page, 'D').click();
-        await page.locator('#stave-hold').selectOption('1');
+        await noteLength(page, 1).click();
         await pitchKey(page, 'F sharp').click();
         await page.getByRole('button', { name: 'Rest' }).click();
         await pitchKey(page, 'A').click();
@@ -580,6 +782,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(saved.resources[0].definition).toMatchObject({ tempo: 50, tonic: 50, beatsPerBar: 3, countIn: 3 });
 
         await startMaking(page);
+        await noteLength(page, 3).click();
         await loadAndWait(page, text, { name: 'tune.json' });
         await openAudio(page);
         await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
@@ -589,6 +792,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
         expect(differences(again, saved), 'the same board, made again from the stave').toEqual([]);
         await backToStave(page);
+        await expect(noteLength(page, 3), 'a board opened keeps the note chosen before it').toBeChecked();
         await expect(page.locator('#stave-key')).toHaveValue('50');
         await expect(page.locator('#stave-time')).toHaveValue('3');
         await blueBox(page, 'bar 2, beat 3: empty.');
@@ -925,7 +1129,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await setAudio(page, { tempo: 40, countIn: 8 });
         await backToStave(page);
         // Over the C, 48 notes of 4 beats: 192 beats, and 8 of count-in, at a beat and a half each, is 300 seconds.
-        await page.locator('#stave-hold').selectOption('4');
+        await noteLength(page, 4).click();
         await stave(page).focus();
         await page.keyboard.press('Home');
         for (let i = 0; i < 48; i++) await page.keyboard.press('e');
@@ -956,7 +1160,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('The board is saved as a PDF.');
         await expect(page.locator('#stave-pages')).toBeHidden();
         // Then 24 notes of 4 beats: 97 beats, past the 96 of a page of 4/4.
-        await page.locator('#stave-hold').selectOption('4');
+        await noteLength(page, 4).click();
         await stave(page).focus();
         for (let i = 0; i < 20; i++) await page.keyboard.press('e');
         await expect(said(page)).toHaveText('E, held 4 beats, in bar 20, beat 2.');
@@ -997,7 +1201,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(one, 'a score of one page').toHaveLength(1);
         expectA4Sheet(one[0], drawn, 'a one-page score');
         // Then 24 notes of 4 beats: 97 beats with the C, past the 96 of a page of 4/4.
-        await page.locator('#stave-hold').selectOption('4');
+        await noteLength(page, 4).click();
         await stave(page).focus();
         for (let i = 0; i < 24; i++) await page.keyboard.press('e');
         await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
@@ -1011,10 +1215,12 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         const maker = page.locator('#stave-maker');
         expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
             .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF', 'Practise the rhythm']);
-        for (const name of ['Hold each new note for', 'Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
+        for (const name of ['Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
+        await expect(maker.getByRole('combobox')).toHaveCount(2);
+        for (const name of NOTE_LENGTHS) await expect(lengths(page).getByRole('radio', { name, exact: true })).toBeVisible();
         await expect(maker.getByRole('switch', { name: 'Bell colours' })).toBeVisible();
         await expect(maker.getByRole('checkbox', { name: 'Show the pitch' })).toBeVisible();
-        await expect(maker.getByRole('application')).toHaveAccessibleDescription(/Press a pitch to write it in the blue box/);
+        await expect(maker.getByRole('application')).toHaveAccessibleDescription(/Choose a note's length, then press a pitch to write it in the blue box/);
         // A switch or a box is pressed by its whole row, its label too.
         const targets = maker.locator('button:visible, select:visible, label:has(input):visible');
         for (const t of await targets.all()) {
@@ -1054,5 +1260,34 @@ test.describe('Notation Create on a phone @notation-make', () => {
             const box = (await b.boundingBox())!;
             expect(Math.min(box.width, box.height), `${await b.getAttribute('aria-label')}: at least 24 px each way`).toBeGreaterThanOrEqual(24);
         }
+    });
+
+    test('a note is tapped, then a pitch: it is written at that length; each note is at least 44 px each way, all four in a row over the keys', async ({ page }) => {
+        await startMaking(page);
+        await noteLength(page, 2).tap();
+        await expect(said(page)).toHaveText('Minim: each new note lasts 2 beats.');
+        await pitchKey(page, 'G').tap();
+        await expect(said(page)).toHaveText('G, held 2 beats, in bar 1, beat 1.');
+        await noteLength(page, 3).tap();
+        await pitchKey(page, 'A').tap();
+        await expect(said(page)).toHaveText('A, held 3 beats, in bar 1, beat 3.');
+        expect(eventsOf(await boardMusic(page)), 'G, scale point 5, a minim; A, scale point 6, a dotted minim').toEqual([[5, 2], [6, 3]]);
+        const tiles = await lengths(page).locator('.stave-length').evaluateAll((ts) => ts.map((t) => {
+            const r = t.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+        }));
+        const under = (await keys(page).boundingBox())!;
+        for (const [i, t] of tiles.entries()) {
+            expect(Math.min(t.w, t.h), `${NOTE_LENGTHS[i]}: at least 44 px each way`).toBeGreaterThanOrEqual(44);
+            expect(await noteLength(page, i + 1).boundingBox(), `${NOTE_LENGTHS[i]}: the radio button is the whole tile`).toEqual({ x: t.x, y: t.y, width: t.w, height: t.h });
+            expect(t.y, `${NOTE_LENGTHS[i]}: in one row`).toBe(tiles[0].y);
+            expect(t.y + t.h, `${NOTE_LENGTHS[i]}: over the keys`).toBeLessThanOrEqual(under.y);
+            expect(t.x + t.w, `${NOTE_LENGTHS[i]}: on the screen`).toBeLessThanOrEqual(390);
+        }
+        // A tap anywhere on a tile chooses it: its picture or its words, not only the middle.
+        const minim = tiles[1];
+        await page.touchscreen.tap(minim.x + 6, minim.y + minim.h - 6);
+        await expect(noteLength(page, 2)).toBeChecked();
+        expect(await page.evaluate(() => document.scrollingElement!.scrollWidth), 'no sideways scrolling').toBeLessThanOrEqual(390);
     });
 });

@@ -4,6 +4,37 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: a note's length chosen by the note itself
+
+**Where this comes from:** the owner asked for "Hold each new note for" to become a choice of the note itself, so the
+note is chosen first and then the pitch (20 December 2026).
+- **The four notes over the pitch keys.** "Hold each new note for" and its drop-down are gone. Over the pitch keys is a
+  row of four notes, each drawn as the stave draws it, with its beats under it: a crotchet (1 beat), a minim (2), a
+  dotted minim (3) and a semibreve (4). The note chosen is yellow with a dark edge and the others lilac, so it is not
+  told by colour alone. It stays chosen until another is: choose a note, then press a pitch key (or click a line or
+  space of the stave), and that pitch is written at that length. Choosing one is said ("Minim: each new note lasts 2
+  beats.") and changes nothing in the tune, so it is not a step of Undo, and Undo and Redo leave it chosen. A crotchet
+  is chosen when the page opens, and a board opened keeps the note chosen.
+- **By the keys.** 1, 2, 3 and 4 choose a crotchet, a minim, a dotted minim and a semibreve wherever the board takes its
+  keys. The four are one stop for Tab, which reaches the note chosen; the arrows move between them, as in any group of
+  radio buttons, and a ring shows the focus. Any other key of the board typed there works as it does on the board, so a
+  note can be chosen with an arrow and its pitch typed without leaving them.
+- **Read out.** Each is a radio button named by its note and beats ("Minim, 2 beats"), in a group named "Note length";
+  the drawing is hidden from a screen reader.
+- **In high contrast.** Forced colours (Windows' high contrast) take away the yellow and its dark edge, so there each
+  note is edged in the text colour and the note chosen is filled with the highlight colour, its words and note in the
+  highlight's text colour, as a chosen item is in the system's own lists. An edge in the highlight colour alone was not
+  enough: in some themes it is near the text colour. The browser is told to leave the chosen note's colours as they
+  are, since it would otherwise paint the page's colour behind its words and they would be lost on it; its dark inner
+  edge is taken off there by hand, so only the system's colours are seen. The focus ring is in the text colour.
+- **On a phone.** The four sit in one row over the pitch keys, each at least 44 px each way, the whole tile a target.
+- Rest still writes a rest of one beat. The tune, how it is saved, the video and its sound are unchanged.
+- Tests whose expectations changed: `notation-make.spec.ts` and `rhythm-practice.spec.ts` (a note chosen in place of
+  the drop-down) and `test/unit/stave-editor.test.ts` (what choosing says). New: in `notation-make.spec.ts`, each note
+  drawn as the stave draws it, the length by the keys, in forced colours (a light and a dark page, the words read
+  from the screen) and on a phone by a tap; in
+  `test/unit/stave-page.test.ts`, `noteIcon`; in `test/unit/stave-board.test.ts`, `headKindOf` and `NOTE_NAMES`.
+
 ## Unreleased — Notation's Create: Practise the rhythm
 
 **Where this comes from:** the owner's brief "See Song — Unified Musical Phrase Architecture" (20 December) asks for

@@ -8,6 +8,9 @@ import { expect, test } from './support/test';
 const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the rhythm' });
 const view = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
 const key = (page: Page, name: string) => page.locator('#stave-keys').getByRole('button', { name, exact: true });
+/** The note of `beats` beats (1 to 4), chosen over the pitch keys before its pitch. */
+const noteLength = (page: Page, beats: 1 | 2 | 3 | 4) => page.getByRole('radiogroup', { name: 'Note length' })
+    .getByRole('radio', { name: ['Crotchet, 1 beat', 'Minim, 2 beats', 'Dotted minim, 3 beats', 'Semibreve, 4 beats'][beats - 1], exact: true });
 const source = async (page: Page) => (await hook(page, 'getSources')).origin.resources;
 const steadyBeat = (page: Page) => view(page).getByRole('switch', { name: 'Play the steady beat' });
 
@@ -22,15 +25,14 @@ async function open(page: Page) {
  */
 async function writeGateTune(page: Page, by: 'click' | 'tap' = 'click') {
     const press = (target: Locator) => (by === 'tap' ? target.tap() : target.click());
-    const hold = (beats: string) => page.locator('#stave-hold').selectOption(beats);
     await page.locator('#stave-key').selectOption({ label: 'G' });
     await press(key(page, 'G'));
-    await hold('2');
+    await press(noteLength(page, 2));
     await press(key(page, 'A'));
     await press(key(page, 'F sharp'));
-    await hold('1');
+    await press(noteLength(page, 1));
     await press(page.getByRole('button', { name: 'Rest', exact: true }));
-    await hold('2');
+    await press(noteLength(page, 2));
     await press(key(page, 'G'));
 }
 
@@ -240,7 +242,7 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await page.keyboard.press('Home');
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
-    await page.locator('#stave-hold').selectOption('1');
+    await noteLength(page, 1).click();
     await key(page, 'G').click();
     await page.locator('#stave-time').selectOption('3');
     await page.locator('#btn-stave-video').click();
@@ -330,9 +332,9 @@ test.describe('the steady beat and the bars', () => {
     test('the steady beat starts as the tune has it, is for this view\'s playing only, and changing it while playing stops the sound', async ({ page }) => {
         await observeAudio(page);
         await open(page);
-        await page.locator('#stave-hold').selectOption('2');
+        await noteLength(page, 2).click();
         await key(page, 'C').click();
-        await page.locator('#stave-hold').selectOption('1');
+        await noteLength(page, 1).click();
         await page.getByRole('button', { name: 'Rest', exact: true }).click();
         await key(page, 'E').click();
         const before = await source(page);
@@ -374,9 +376,9 @@ test.describe('the steady beat and the bars', () => {
 
     test('a short last bar keeps the width of its beats, and every beat is named in words as well as drawn', async ({ page }) => {
         await open(page);
-        await page.locator('#stave-hold').selectOption('4');
+        await noteLength(page, 4).click();
         await key(page, 'C').click();
-        await page.locator('#stave-hold').selectOption('1');
+        await noteLength(page, 1).click();
         await key(page, 'D').click();
         await page.getByRole('button', { name: 'Rest', exact: true }).click();
         await trigger(page).click();
@@ -485,7 +487,7 @@ test.describe('leaving the view', () => {
         await observeAudio(page);
         await open(page);
         await key(page, 'G').click();
-        await page.locator('#stave-hold').selectOption('2');
+        await noteLength(page, 2).click();
         await key(page, 'A').click();
         const before = await source(page);
         const address = page.url();
