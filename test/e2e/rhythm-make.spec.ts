@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import type { Dialog, Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
-import { captureDownload, hook, loadProject, saveAll, undoInfo, untilOpened } from './support/app';
+import { captureDownload, hook, openFile, saveAll, undoInfo, untilOpened } from './support/app';
 import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, SOURCE_MIN_CORR, TRACK_CODES } from './support/exports';
 import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
@@ -70,17 +70,37 @@ function playerSong(page: Page): Promise<string | null> {
     });
 }
 
+/**
+ * The Sync view's player, then the Order view's: the song each is given (its src attribute) and how far it has loaded
+ * one (readyState, 0 where it holds none: a player that lost its src without being loaded again still plays the old song).
+ */
+function players(page: Page): Promise<{ src: string | null; ready: number }[]> {
+    return page.evaluate(() => ['sync-audio-player', 'order-audio-player'].map((id) => {
+        const a = document.getElementById(id) as HTMLAudioElement;
+        return { src: a.getAttribute('src'), ready: a.readyState };
+    }));
+}
+const EMPTY_PLAYERS = [{ src: null, ready: 0 }, { src: null, ready: 0 }];
+
 /** The pictures on the tiles, page by page, each by its content: the same pictures give the same list. */
 async function picturesOf(page: Page): Promise<(string | null)[][]> {
     const pictures: (string | null)[][] = await hook(page, 'getTilePictures');
     return pictures.map((p) => p.map((url) => (url ? createHash('sha256').update(url).digest('hex') : null)));
 }
 
-/** The Full and Backing tracks a package holds for its project, by the project's own record of them. */
-function tracksOf(pkg: Buffer): Record<'full' | 'backing', Buffer> {
+/** The files a package holds, by their paths in it. */
+function packageFiles(pkg: Buffer): Map<string, Buffer> {
     const zip = readZip(new Uint8Array(pkg), { entries: 100 });
     if (zip.ok === false) throw new Error(zip.problem.message);
-    const files = new Map(zip.entries.map((e) => [e.path, Buffer.from(e.data)]));
+    return new Map(zip.entries.map((e) => [e.path, Buffer.from(e.data)]));
+}
+
+/** The project a package holds. */
+const projectOf = (pkg: Buffer) => JSON.parse(packageFiles(pkg).get('project.json')!.toString('utf8'));
+
+/** The Full and Backing tracks a package holds for its project, by the project's own record of them. */
+function tracksOf(pkg: Buffer): Record<'full' | 'backing', Buffer> {
+    const files = packageFiles(pkg);
     const project = JSON.parse(files.get('project.json')!.toString('utf8'));
     const track = (id: string) => files.get(`assets/${id.replace(/^sha256:/, '')}`)!;
     return { full: track(project.audio.full), backing: track(project.audio.backing) };
@@ -434,17 +454,38 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
     });
 
+    // The same, over a board made there: that board's songs are not this board's, so they are let go, and none are made
+    // from the wrong cards (KD100).
+    test('a board opened where other cards are made, over a board made there, holds none of that board\'s songs', {
+        tag: ['@KD100', '@C12'],
+    }, async ({ page }) => {
+        await startMaking(page);
+        await makeBoard(page, ['Beet', 'Cherry']);
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+
+        await page.goto('/resource-creator-syllables/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        for (const id of ['ta', 'ta-a']) await tray(page).locator(`[data-card="${id}"]`).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        expect(await playerSong(page), 'the syllable board plays its song').not.toBeNull();
+        await expect.poll(async () => (await players(page)).map((p) => p.ready > 0), 'its song loaded in both players').toEqual([true, true]);
+
+        const said = (await loadAndWait(page, text, { name: 'board.json' })).join('\n');
+        expect.soft(said, 'where to make its audio').toContain('This board was made from cards in Create. Open it there, from the same cards, to make its audio again.');
+        expect.soft(said, 'no word of the syllable board\'s songs').not.toContain('loaded now');
+        await openAudio(page);
+        await expect.soft(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
+        expect.soft(await hook(page, 'getFiles'), 'none of the syllable board\'s tracks held for it').toMatchObject({ vocal: null, backing: null });
+        expect.soft(await players(page), 'nothing in either player').toEqual(EMPTY_PLAYERS);
+    });
+
     // Two boards made in one sitting: B made and saved, then A made on the same page, then B's file opened over A. B's
     // tracks are made from its music; the tracks held for A are not B's, whatever their names (both boards' are
     // my-board-full.wav and my-board-backing.wav).
-    test.fail('a board opened from its project file, over another made on the same page, plays its own song and has it in its Full and Backing videos', {
-        tag: ['@known-defect', '@KD100', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'B opens with its pictures, cues and tempo, but the player plays A\'s song and the Full and Backing videos have A\'s tracks, at A\'s length; '
-                + 'the load report says to add B\'s songs at the Upload step, which a maker page does not have. seeSongHost.prepare decodes whatever song is held, '
-                + 'here the tracks made for A, so the maker is told the board has its songs and does not make them again.',
-        },
+    test('a board opened from its project file, over another made on the same page, plays its own song and has it in its Full and Backing videos', {
+        tag: ['@KD100', '@C12'],
     }, async ({ page }) => {
         test.setTimeout(300_000);
         const AT = 3.3;   // a moment on B's second card, Shh (3 to 3.6 s); A has a Beet there
@@ -483,52 +524,138 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         }
     });
 
-    test.fail('a board saved before its video was made, opened over another made on the same page, holds none of that board\'s songs, and saved again names none', {
-        tag: ['@known-defect', '@KD100', '@C12'],
-        annotation: {
-            type: 'known-defect',
-            description: 'B opens on its board of cards with A\'s tracks held and A\'s song in the player, and the load report says the tracks are restored; '
-                + 'saved again, its file names A\'s tracks as its songs '
-                + '(collectSources takes the songs held where a project records none), and Save all would put them in its package.',
-        },
+    // The board before's tracks are let go however the board is opened: a package that brings no tracks used the songs
+    // held, as a project file did.
+    for (const how of ['project file', 'package'] as const) {
+        test(`a board saved before its video was made, opened from its ${how} over another made on the same page, holds none of that board's songs, and saved again names none`, {
+            tag: ['@KD100', '@C12'],
+        }, async ({ page }) => {
+            test.setTimeout(120_000);
+            await startMaking(page);
+            for (const name of ['Cherry', 'Shh']) await card(page, name).click();
+            const saved = how === 'package' ? null : await saveAnyway(page);
+            const pkg = how === 'package' ? (await saveAll(page)).buffer : null;
+            const project = saved ?? projectOf(pkg!);
+            expect(project.audio ?? {}, 'B, saved from its board of cards, has no songs').toEqual({});
+            await clearBoard(page);
+            await makeBoard(page, ['Beet', 'Beet', 'Beet']);
+            expect(await playerSong(page), 'A plays its song').not.toBeNull();
+            await expect.poll(async () => (await players(page)).map((p) => p.ready > 0), 'A\'s song loaded in both players').toEqual([true, true]);
+
+            const said = (how === 'package'
+                ? await openFile(page, { name: 'board-b.seesong', mimeType: 'application/octet-stream', buffer: pkg! }, 15_000)
+                : await loadAndWait(page, JSON.stringify(saved), { name: 'board-b.json' })).join('\n');
+            expect((await hook(page, 'getView')).view, 'B opens on its board of cards').toBe('define-symbols-view');
+            expect.soft(await hook(page, 'getFiles'), 'none of A\'s tracks held for B').toMatchObject({ vocal: null, backing: null });
+            expect.soft(await players(page), 'nothing in either player').toEqual(EMPTY_PLAYERS);
+            expect.soft(said, 'no word of songs B does not have').not.toMatch(/track|song/i);
+            // Its tiles have no cues yet, so the Save button warns first; Export Anyway saves, as a teacher would.
+            expect.soft((await saveAnyway(page)).audio ?? {}, 'B saved again names no songs').toEqual({});
+        });
+    }
+
+    test('a board opened from its package, over another made on the same page, opens with the tracks it brings', {
+        tag: ['@KD100', '@C12'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
-        for (const name of ['Cherry', 'Shh']) await card(page, name).click();
-        const saved = await saveAnyway(page);
-        expect(saved.audio ?? {}, 'B, saved from its board of cards, has no songs').toEqual({});
+        await makeBoard(page, ['Cherry', 'Shh'], 100);
+        const pkg = (await saveAll(page)).buffer;
+        const song = await playerSong(page);
         await clearBoard(page);
-        await makeBoard(page, ['Beet', 'Beet', 'Beet']);
-        expect(await playerSong(page), 'A plays its song').not.toBeNull();
+        await makeBoard(page, ['Beet', 'Beet', 'Beet'], 80);
+        const status = page.locator('#audio-status');
+        await status.evaluate((el) => { el.textContent = ''; });
 
-        const said = (await loadAndWait(page, JSON.stringify(saved), { name: 'board-b.json' })).join('\n');
-        expect((await hook(page, 'getView')).view, 'B opens on its board of cards').toBe('define-symbols-view');
-        expect.soft(await hook(page, 'getFiles'), 'none of A\'s tracks held for B').toMatchObject({ vocal: null, backing: null });
-        expect.soft(await playerSong(page), 'nothing in the player').toBeNull();
-        expect.soft(said, 'no word of songs B does not have').not.toMatch(/track|song/i);
-        // Its tiles have no cues yet, so the Save button warns first; Export Anyway saves, as a teacher would.
-        expect.soft((await saveAnyway(page)).audio ?? {}, 'B saved again names no songs').toEqual({});
+        const said = (await openFile(page, { name: 'board-b.seesong', mimeType: 'application/octet-stream', buffer: pkg }, 15_000)).join('\n');
+        expect(said, 'its own tracks are back').toContain('Restored: The vocal track, "my-board-full.wav". | The backing track, "my-board-backing.wav".');
+        expect(await playerSong(page), 'the player plays the Full track it brings').toBe(song);
+        await openAudio(page);
+        await expect(page.locator('#audio-tempo'), 'at its tempo').toHaveValue('100');
+        await expect(status, 'nothing made again').toHaveText('');
+    });
+
+    // The tracks a Create page holds for the board on show are that board's own: opened from its file again there, it
+    // keeps them, as it would a song chosen for it at See Song's Upload step.
+    test('a board opened from its project file on the page that holds its tracks keeps them: they are restored, and nothing is made again', {
+        tag: ['@KD100', '@C12'],
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await makeBoard(page, ['Cherry', 'Shh'], 100);
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const song = await playerSong(page);
+        expect(song, 'its file names the song it plays').toBe(JSON.parse(text).audio.full);
+        const status = page.locator('#audio-status');
+        await status.evaluate((el) => { el.textContent = ''; });
+
+        const said = (await loadAndWait(page, text, { name: 'board.json' })).join('\n');
+        expect(said, 'its own tracks are back').toContain('Restored: The vocal track, "my-board-full.wav". | The backing track, "my-board-backing.wav".');
+        expect(await hook(page, 'getFiles'), 'both its tracks held').toMatchObject({ vocal: 'my-board-full.wav', backing: 'my-board-backing.wav' });
+        expect(await playerSong(page), 'the player plays its Full track').toBe(song);
+        await openAudio(page);
+        await expect(page.locator('#audio-tempo'), 'at its tempo').toHaveValue('100');
+        await expect(status, 'nothing made again').toHaveText('');
+    });
+
+    // The board before's video made again, and B chosen meanwhile: B opens at once, holding none of A's tracks, and its
+    // own are made once the video made again has ended, which does not open over it (KD98).
+    test('a board opened from its project file while the video on show is made again holds none of that video\'s tracks, and its own are made after it', {
+        tag: ['@KD100', '@KD98', '@C12'],
+    }, async ({ page }) => {
+        test.setTimeout(180_000);
+        await startMaking(page);
+        await makeBoard(page, ['Cherry', 'Shh'], 100);
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const own = JSON.parse(text).audio;
+        await clearBoard(page);
+        await makeBoard(page, ['Beet', 'Beet', 'Beet'], 80);
+
+        const status = page.locator('#audio-status');
+        const songs = await holdDecodes(page);
+        await openAudio(page);
+        await status.evaluate((el) => { el.textContent = ''; });
+        await page.locator('#audio-tempo').fill('120');
+        await songs.held(1);
+        const said = (await loadAndWait(page, text, { name: 'board-b.json' })).join('\n');
+        expect(said, 'B\'s songs are to be made again').toContain('Its audio is being made again, as it was made: at its tempo, with its sound.');
+        expect(await hook(page, 'getFiles'), 'none of A\'s tracks held for B').toMatchObject({ vocal: null, backing: null });
+        expect(await playerSong(page), 'nothing in the player yet').toBeNull();
+        await expect(page.locator('#audio-tempo'), 'the panel has B\'s tempo').toHaveValue('100');
+
+        // A's video made again goes on, and does not open; B's tracks are made after it.
+        await songs.stop();
+        await expect(status).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect(((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board')?.definition.tempo, 'B is open').toBe(100);
+        expect(await playerSong(page), 'the player plays B\'s song').toBe(own.full);
+        const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(again.audio, 'B saved again names its own songs').toEqual(own);
     });
 
     test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
         tag: ['@KD98', '@C12'],
     }, async ({ page }) => {
         test.setTimeout(240_000);
-        /** A board of `cards`, made into its video and saved from it, at 80 beats a minute. */
+        /**
+         * A board of `cards`, made into its video and saved from it with Save all, at 80 beats a minute. It is chosen as
+         * its package, which brings its tracks: they are decoded as it opens, so it can be held part of the way through
+         * opening, as a video made again can. (A project file opened on a maker page brings no song, and decodes none of
+         * the board before's, KD100: it opens before a video made again can be held.)
+         */
         const boardOf = async (cards: string[]) => {
             await startMaking(page);
             for (const name of cards) await card(page, name).click();
             await page.locator('#btn-make-video').click();
             await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
-            return (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+            return (await saveAll(page)).buffer;
         };
         const music = async () => ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
         const status = page.locator('#audio-status');
         /** The video open is the board `saved` at `tempo`, and the Audio panel says its tempo. */
-        const showing = async (saved: string, tempo: number) => {
+        const showing = async (saved: Buffer, tempo: number) => {
             expect((await hook(page, 'getView')).view).toBe('result-view');
             await expect.poll(async () => { const now = await music(); return [now.definition.events, now.definition.tempo]; }, 'its cards, at its tempo')
-                .toEqual([JSON.parse(saved).resources[0].definition.events, tempo]);
+                .toEqual([projectOf(saved).resources[0].definition.events, tempo]);
             await openAudio(page);
             await expect(page.locator('#audio-tempo'), 'the panel says its tempo').toHaveValue(String(tempo));
         };
@@ -537,8 +664,11 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // What the page says as a project chosen opens: any alert, then its load report.
         let messages: string[] = [];
         page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
-        /** Choose the project saved as `text` with Load, as a teacher does. */
-        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Choose the package `pkg` with Load, as a teacher does. */
+        const choose = async (pkg: Buffer, name: string) => {
+            messages = [];
+            await page.locator('#input-global-load').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: pkg });
+        };
         /** Make the video on show again at `tempo`, from the Audio panel. */
         const remake = async (tempo: number) => {
             await openAudio(page);
@@ -554,14 +684,14 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
             const board = JSON.parse(file.buffer.toString('utf8')).resources.find((r: { id: string }) => r.id === 'board');
             return [board.definition.events, board.definition.tempo];
         };
-        const beetsAt80 = [JSON.parse(beets).resources[0].definition.events, 80];
+        const beetsAt80 = [projectOf(beets).resources[0].definition.events, 80];
 
         // The video of Cherry and Shh made again at 120, and the beets chosen meanwhile and ready first: the beets open,
         // and the video made again, ready after them, does not open over them.
         let songs = await holdDecodes(page);
         await remake(120);
         await songs.held(1);
-        await choose(beets, 'beets.json');
+        await choose(beets, 'beets.seesong');
         await songs.held(2);
         await songs.release(2);
         await untilOpened(page, messages, 15_000);
@@ -577,7 +707,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // Cherry and Shh chosen, and the beets made again at 60 meanwhile and ready first: they open, and Cherry and Shh
         // open after them all the same.
         songs = await holdDecodes(page);
-        await choose(cherry, 'cherry.json');
+        await choose(cherry, 'cherry.seesong');
         await songs.held(1);
         await remake(60);
         await songs.held(2);
@@ -592,7 +722,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // The beets chosen, and Cherry and Shh made again at 60 meanwhile, the beets ready first: the beets open, and the
         // video made again, ready after them, does not open over them.
         songs = await holdDecodes(page);
-        await choose(beets, 'beets.json');
+        await choose(beets, 'beets.seesong');
         await songs.held(1);
         await remake(60);
         await songs.held(2);

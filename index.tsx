@@ -10746,17 +10746,19 @@ async function openPackageFile(file: File, mine: number) {
                 const images = pdf ? [] : boards.filter(isImageFile);
                 // What the package does not hold is what the Upload view holds, as for a project file: a board held
                 // there is offered, and a song held there is used. Adding a song there, then opening the package again,
-                // is how the report says to bring one back.
+                // is how the report says to bring one back. On a page for making boards a song held is used only where
+                // it is the project's own (heldSongsFor).
                 const ownBoard = pdf !== null || images.length > 0;
+                const held = await heldSongsFor(model);
                 slots = {
                     pdf: ownBoard ? pdf : appState.files.pdf,
                     images: ownBoard ? images : [...appState.files.images],
-                    audioVocal: fileOf(model.audio?.full) ?? appState.files.audioVocal,
-                    audioBacking: fileOf(model.audio?.backing) ?? appState.files.audioBacking,
+                    audioVocal: fileOf(model.audio?.full) ?? held.vocal,
+                    audioBacking: fileOf(model.audio?.backing) ?? held.backing,
                 };
                 const c = await prepareProject(model, loading, slots.audioVocal || slots.audioBacking);
                 if (extras.length > 0) c.origin.extras = extras.map(x => ({ ...x }));
-                return c;
+                return makeVariant === null ? c : { ...c, songs: { vocal: slots.audioVocal, backing: slots.audioBacking } };
             },
             commit(candidate, loading) {
                 if (stop.signal.aborted) { cancelled = true; return; }
@@ -10836,8 +10838,13 @@ interface PreparedProject {
     view: string;
     /** What the file says the project was made from. */
     origin: ProjectOrigin;
-    /** The song the Upload view already holds, decoded; null when there is none. */
+    /** The song it opens with, decoded; null when there is none. */
     audio: { file: File; buffer: AudioBuffer | null } | null;
+    /**
+     * On a page for making boards, the tracks it opens with (heldSongsFor): any other track held there is let go as it
+     * opens. Absent on See Song, where the songs the Upload view holds are the person's, and stay.
+     */
+    songs?: { vocal: File | null; backing: File | null };
 }
 
 function decodeImage(src: string): Promise<HTMLImageElement> {
@@ -10887,9 +10894,25 @@ function missingPicture(width: number, height: number): Promise<HTMLImageElement
 }
 
 /**
+ * The tracks held now that the project `model` may open with. On See Song, the ones the Upload view holds: a project
+ * file brings no songs, and its songs are added there. A page for making boards has no Upload view: a track held there
+ * was made for the board before, or came in a package, so a project opens with it only where it is that project's own
+ * recording of that track, by content. Any other was the board before's, and a board that took it played that board's
+ * song, and had it in its videos and its saved file (KD100).
+ */
+async function heldSongsFor(model: ProjectModel): Promise<{ vocal: File | null; backing: File | null }> {
+    const f = appState.files;
+    if (makeVariant === null) return { vocal: f.audioVocal, backing: f.audioBacking };
+    const own = async (file: File | null, id: string | undefined): Promise<File | null> =>
+        (file && id && (await assetOfFile(file, 'audio'))?.id === id ? file : null);
+    const [vocal, backing] = await Promise.all([own(f.audioVocal, model.audio?.full), own(f.audioBacking, model.audio?.backing)]);
+    return { vocal, backing };
+}
+
+/**
  * Build a project from its model without touching the open one: pages with a plain backdrop and each tile's own
  * picture, the flat list with its timings, and the song wired to the players. `syncFile` is that song: for a project
- * file, the one the Upload view holds; for a package, the package's own.
+ * file, the one held for it (heldSongsFor); for a package, the package's own, else the one held for it.
  */
 async function prepareProject(model: ProjectModel, loading: LoadContext, syncFile: File | null): Promise<PreparedProject> {
     const draft = toDraft(model);
@@ -11016,7 +11039,11 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
 }
 
 const seeSongHost: ProjectHost<PreparedProject> = {
-    prepare: (model, loading) => prepareProject(model, loading, appState.files.audioVocal || appState.files.audioBacking),
+    async prepare(model, loading) {
+        const songs = await heldSongsFor(model);
+        const c = await prepareProject(model, loading, songs.vocal || songs.backing);
+        return makeVariant === null ? c : { ...c, songs };
+    },
     commit(c) {
         makeActive = makeVariant !== null;   // a project that opens replaces a board being made, except in a version of the app that is for making boards
         projectGeneration++;
@@ -11059,6 +11086,16 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         // Re-save history starting state
         beginHistory();
 
+        // On a page for making boards it holds its own tracks only. Another track held there was the board before's: it is
+        // let go, and the players with it, so this board's tracks are made again, as on a page that held none (KD100).
+        // Set here, as it opens, not as it was prepared: a video made again meanwhile may have changed what is held.
+        if (c.songs) {
+            appState.files.audioVocal = c.songs.vocal;
+            appState.files.audioBacking = c.songs.backing;
+            renderUploadedFilesList();
+            checkReadyToStart();
+        }
+
         // This project's song for the waveform, or none: a song that could not be read leaves no waveform of the last
         // project's under this one's cues (KD82).
         appState.audioBuffer = c.audio?.buffer ?? null;
@@ -11066,6 +11103,12 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             const url = createLocalUrl(c.audio.file);
             dom.sync.audio.src = url;
             if (dom.order.audio) dom.order.audio.src = url;
+        } else if (c.songs) {
+            for (const player of [dom.sync.audio, dom.order.audio]) {
+                if (!player) continue;
+                player.removeAttribute('src');
+                player.load();
+            }
         }
 
         // Resume on the stage the project was saved at, so a fully-synced
