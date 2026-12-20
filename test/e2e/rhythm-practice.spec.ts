@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../../src/audio/synth';
 import { clamp } from '../../src/exercises/sound';
 import { hook } from './support/app';
@@ -16,6 +16,24 @@ async function open(page: Page) {
     await expect(trigger(page)).toBeVisible();
 }
 
+/**
+ * Write the brief's tune in G major, 4/4 at 80 beats a minute: G for a beat, A for 2, F sharp for 2 (over the barline),
+ * a beat's rest, then G for 2. By pointer, or by touch.
+ */
+async function writeGateTune(page: Page, by: 'click' | 'tap' = 'click') {
+    const press = (target: Locator) => (by === 'tap' ? target.tap() : target.click());
+    const hold = (beats: string) => page.locator('#stave-hold').selectOption(beats);
+    await page.locator('#stave-key').selectOption({ label: 'G' });
+    await press(key(page, 'G'));
+    await hold('2');
+    await press(key(page, 'A'));
+    await press(key(page, 'F sharp'));
+    await hold('1');
+    await press(page.getByRole('button', { name: 'Rest', exact: true }));
+    await hold('2');
+    await press(key(page, 'G'));
+}
+
 // Observe the sample data submitted to the actual audio node and its lifecycle.
 // The native start/stop still run; no clock, scheduler or audio is stubbed.
 async function observeAudio(page: Page) {
@@ -24,13 +42,17 @@ async function observeAudio(page: Page) {
         const start = proto.start;
         const stop = proto.stop;
         const live = new Set<AudioBufferSourceNode>();
-        const tape = { active: 0, max: 0, starts: [] as { rate: number; samples: Float32Array }[], stops: 0 };
+        const tape = { active: 0, max: 0, starts: [] as { rate: number; samples: Float32Array; heardAt: number }[], stops: 0 };
         Object.assign(window, { practiceAudio: tape });
         const remove = (node: AudioBufferSourceNode) => { live.delete(node); tape.active = live.size; };
         proto.start = function (...args) {
             start.apply(this, args);
             if (!this.buffer) return;
-            tape.starts.push({ rate: this.buffer.sampleRate, samples: this.buffer.getChannelData(0).slice() });
+            // When its first sample is heard, on the page's clock: the time it starts at, from the audio clock's time now,
+            // after the delay the browser reports for its output.
+            const context = this.context as AudioContext;
+            const wait = Math.max(0, (args[0] ?? 0) - context.currentTime) + (context.outputLatency || 0) + (context.baseLatency || 0);
+            tape.starts.push({ rate: this.buffer.sampleRate, samples: this.buffer.getChannelData(0).slice(), heardAt: performance.now() + wait * 1000 });
             live.add(this);
             tape.active = live.size;
             tape.max = Math.max(tape.max, tape.active);
@@ -125,15 +147,7 @@ async function expectTrack(page: Page, index: number, phrase: Phrase, beatClicks
 test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B', async ({ page }) => {
     await observeAudio(page);
     await open(page);
-    await page.locator('#stave-key').selectOption({ label: 'G' });
-    await key(page, 'G').click();
-    await page.locator('#stave-hold').selectOption('2');
-    await key(page, 'A').click();
-    await key(page, 'F sharp').click();
-    await page.locator('#stave-hold').selectOption('1');
-    await page.getByRole('button', { name: 'Rest', exact: true }).click();
-    await page.locator('#stave-hold').selectOption('2');
-    await key(page, 'G').click();
+    await writeGateTune(page);
     const stave = page.locator('#stave-board');
     const before = await source(page);
     expect(before[0].definition.events.map((e: { beats: number }) => e.beats)).toEqual([1, 2, 2, 1, 2]);
@@ -157,6 +171,9 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     expect(await source(page)).toEqual(before);
     await page.keyboard.press('Tab');
     await expect(view(page).getByRole('button', { name: 'Play rhythm' })).toBeFocused();
+    // The focus can be seen: a ring around the button reached by the keyboard.
+    expect(await view(page).getByRole('button', { name: 'Play rhythm' }).evaluate((b) => { const s = getComputedStyle(b); return [s.outlineStyle, parseFloat(s.outlineWidth) >= 3]; }))
+        .toEqual(['solid', true]);
     await page.keyboard.press('Space');
     await expect.poll(async () => (await tape(page)).active).toBe(1);
     // The brief's attacks, after the count-in: 0, 0.75, 2.25 and 4.5 s (beats 0, 1, 3 and 6 at 80 beats a minute).
@@ -232,12 +249,19 @@ test.describe('touch and empty input', () => {
     test('empty stave is explained, then a short phrase fits and returns without autoplay', async ({ page }) => {
         await observeAudio(page);
         await open(page);
+        const empty = await source(page);
         await trigger(page).tap();
         await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
         await expect(view(page)).toHaveCount(0);
+        expect(await source(page)).toEqual(empty);
+        // A rest alone has no rhythm to practise either: it is said, and the tune is left as it is.
         await page.getByRole('button', { name: 'Rest', exact: true }).tap();
+        await expect(page.locator('#stave-said')).not.toHaveText('Write a note on the stave first.');
+        const rest = await source(page);
         await trigger(page).tap();
+        await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
         await expect(view(page)).toHaveCount(0);
+        expect(await source(page)).toEqual(rest);
         await key(page, 'G').tap();
         await trigger(page).tap();
         await expect(view(page).locator('strong')).toHaveText(['Rest', 'Strike']);
@@ -313,6 +337,88 @@ test.describe('the steady beat and the bars', () => {
         expect(rest[1]).not.toBe(strike[1]);
     });
 });
+
+test.describe('in time with the sound', () => {
+    /** Record, on the page's clock, each change of the beat that is lit: its place among all the beats, or -1 for none. */
+    const watchLights = (page: Page) => page.evaluate(() => {
+        const bars = document.querySelector('#rhythm-practice-bars')!;
+        const lights: { t: number; lit: number }[] = [];
+        Object.assign(window, { practiceLights: lights });
+        new MutationObserver(() => {
+            const lit = [...bars.querySelectorAll('li[data-kind]')].findIndex((cell) => cell.hasAttribute('aria-current'));
+            if (lights.length === 0 || lights[lights.length - 1].lit !== lit) lights.push({ t: performance.now(), lit });
+        }).observe(bars, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+    });
+
+    test('each beat lights as it is heard, none in the count-in, and the last goes out as the tune ends', async ({ page }) => {
+        await observeAudio(page);
+        await open(page);
+        await writeGateTune(page);
+        await trigger(page).click();
+        await watchLights(page);
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.', { timeout: 20_000 });
+        const { heardAt, lights, kinds } = await page.evaluate(() => ({
+            heardAt: (window as any).practiceAudio.starts[0].heardAt as number,
+            lights: (window as any).practiceLights as { t: number; lit: number }[],
+            kinds: [...document.querySelectorAll<HTMLElement>('#rhythm-practice-bars li[data-kind]')].map((cell) => cell.dataset.kind),
+        }));
+        // Each of the 8 beats in turn, then none; nothing is lit while the count-in plays.
+        expect(lights.map(({ lit }) => lit)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, -1]);
+        // At 80 beats a minute a beat is 0.75 s and the count-in 3 s: beat b lights 3 + 0.75 b s after the sound is first
+        // heard, never before, and within a few frames (0.1 s, past which a light would be seen to trail its sound); the
+        // last goes out at 9 s, as the tune ends, not as its sound dies away.
+        const late = lights.map(({ t }, k) => t - heardAt - (4 + k) * 750);
+        for (const [k, ms] of late.entries()) {
+            const what = k < 8 ? `beat ${k + 1}` : 'the light going out';
+            expect(ms, `${what}: ${ms.toFixed(1)} ms after it is heard`).toBeGreaterThanOrEqual(-1);
+            expect(ms, `${what}: ${ms.toFixed(1)} ms after it is heard`).toBeLessThan(100);
+        }
+        // The brief's attacks after the count-in, at 0, 0.75, 2.25 and 4.5 s, are heard as struck beats light.
+        const litAt = (s: number) => lights.find(({ t }) => Math.abs(t - heardAt - 3000 - s * 1000) < 100)!.lit;
+        expect([0, 0.75, 2.25, 4.5].map((s) => kinds[litAt(s)])).toEqual(['strike', 'strike', 'strike', 'strike']);
+        test.info().annotations.push({ type: 'lit after heard (ms)', description: late.map((ms) => ms.toFixed(1)).join(', ') });
+    });
+});
+
+for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tablet', { width: 768, height: 1024 }]] as const) {
+    test.describe(`by touch on a ${device}`, () => {
+        test.use({ hasTouch: true, isMobile: true, viewport });
+        test(`the brief's tune, written by taps, opens in a view that fits, with controls of at least 44 px; it plays, stops and closes by taps (${viewport.width}x${viewport.height})`, async ({ page }) => {
+            await observeAudio(page);
+            await open(page);
+            await writeGateTune(page, 'tap');
+            const before = await source(page);
+            await trigger(page).tap();
+            await expect(view(page)).toBeVisible();
+            await expect(view(page).locator('li[data-kind]')).toHaveCount(8);
+            // The view is on the screen, with no sideways scrolling, and every beat of the tune is in it.
+            const box = (await view(page).boundingBox())!;
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+            expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+            expect(await view(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+            const play = view(page).getByRole('button', { name: 'Play rhythm' });
+            const beatSwitch = view(page).locator('label[for="rhythm-practice-beat"]');
+            const back = view(page).getByRole('button', { name: 'Back to the tune' });
+            for (const [name, target] of [['Practise the rhythm', trigger(page)], ['Play rhythm', play], ['the steady beat switch', beatSwitch], ['Back to the tune', back]] as const) {
+                const size = (await target.boundingBox())!;
+                expect(Math.min(size.width, size.height), `${name}: ${size.width} x ${size.height} px`).toBeGreaterThanOrEqual(44);
+            }
+            await play.tap();
+            await expect.poll(async () => (await tape(page)).active).toBe(1);
+            await beatSwitch.tap();
+            await expect(steadyBeat(page)).not.toBeChecked();
+            await expect.poll(async () => (await tape(page)).active).toBe(0);
+            await expect(view(page).getByRole('status')).toHaveText('Stopped. Play again to hear the change.');
+            await back.tap();
+            await expect(view(page)).toHaveCount(0);
+            await expect(trigger(page)).toBeFocused();
+            expect(await source(page)).toEqual(before);
+            expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 1 });
+        });
+    });
+}
 
 test.describe('leaving the view', () => {
     /** The history entry the page is on is the view's own. */
