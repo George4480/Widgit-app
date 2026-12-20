@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: Practise the rhythm
+
+**Where this comes from:** the owner's brief "See Song — Unified Musical Phrase Architecture" (20 December) asks for
+one musical language across the four areas with no compulsory workflow, starting with a read-only handoff from Notation
+to Rhythm. The owner supplied a first version of the view; this builds on it (`docs/phrase-handoff.md`).
+- **Practise the rhythm.** A new button on Notation's Create, under Download PDF. It opens a view over the stave with the
+  tune's rhythm, without its pitches: bar by bar, each beat says Strike, Hold or Rest (a held beat dashed, a rest on the
+  darker ground), and a note held over a barline says which bar it was struck in. A line above names the tune's bars,
+  metre, tempo and count-in. An empty stave, or one with only rests, says "Write a note on the stave first." and opens
+  nothing.
+- **Heard as Rhythm sounds it.** Play rhythm counts in, then sounds each note once: hummed for as long as it lasts when
+  any note is longer than a beat, clapped when every note is a beat, as Rhythm's activities do. A rest is silent, and a
+  count-in longer than the tune is knocked on the woodblock. Each beat is ringed as it is heard. "Play the steady beat"
+  adds a click on every beat, for this view only: it starts as the tune's Audio setting has it, is never saved or
+  written back, and changing it while the rhythm plays stops the sound.
+- **Back to the tune.** Back to the tune, Escape or the browser's Back closes the view and stops the sound, and the stave
+  is as it was: its notes, their spelling, the blue box and Undo. Nothing plays until Play is pressed, the address does
+  not change, and a file dropped on the open view is refused.
+- Nothing is saved differently: no new project field, format or migration.
+- Tests whose expectations changed: `notation-make.spec.ts` (the maker's buttons include Practise the rhythm). New:
+  `rhythm-practice.spec.ts` and `test/unit/rhythm-practice.test.ts`.
+
 ## Unreleased — A board opened from its file on a Create page plays its own song, not the last board's (KD100)
 
 **Where this comes from:** the owner asked for the reopen check that #105 noted: make two card boards, open the second
