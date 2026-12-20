@@ -68,8 +68,11 @@ export interface MakerHistory {
 export interface OwnMaker {
     /** Make the video on show again with the audio chosen now; false where it could not be made. */
     again(): Promise<boolean>;
-    /** A project opened with its music: true where it is this maker's board (it then makes its video again itself). */
-    opened(music: BoardResource): boolean;
+    /**
+     * A project opened: its music, or null where it has none made from this maker's cards. True where it is this maker's
+     * board (it then makes its video again itself); otherwise the maker keeps nothing of the board before it.
+     */
+    opened(music: BoardResource | null): boolean;
 }
 
 /** What Notation's stave shares with the other makers: the audio chosen on the Result view, and the Audio panel. */

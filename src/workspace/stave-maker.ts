@@ -275,12 +275,19 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             return make(shown, { ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
-            const tune = tuneOf(opened.definition as PitchDefinition, opened.stave ?? {});
+            const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
             if (making && tune && tuneKey(tune) === tuneKey(making)) return true;
             if (!tune) {
+                // A project with no tune of this stave: the stave starts again, empty, in the key and time it had, with
+                // nothing to undo, so the tune written before goes into neither this board nor the next video made.
+                editor = newEditor({ ...editor.state.tune, notes: [] }, editor.state.hold);
+                ghost = undefined;
                 shown = null;
-                say('This board\'s tune cannot be written on the stave here, so the board is as it was.');
+                refreshHistory();
+                show(true);
+                if (opened) say('This board\'s tune cannot be written on the stave here, so the board is as it was.');
+                else said.textContent = '';
                 return false;
             }
             // A board opened from a file: its tune on the stave, to change and make again. A board made from the stave

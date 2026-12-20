@@ -441,8 +441,11 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     door.onOpened(({ music, songs, view }) => {
         if (running) return;
         ownBoard = false;
-        if (!music) return;
+        // A maker with a page of its own (Notation's stave) hears every project that opens, so that what it held for the
+        // board before does not go into one that is not its own.
+        if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
+            own?.opened(null);
             const other = RESOURCE_SETS.find((s) => s.id === music.set);
             status.textContent = `This board was made from ${other ? `the ${other.kind} cards` : 'other cards'}. Open it from those cards in Create to change its audio.`;
             door.say(status.textContent);

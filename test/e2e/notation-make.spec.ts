@@ -601,6 +601,60 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5]]);
     });
 
+    test('a project that opens without a tune the stave can write empties the stave, with nothing to undo, so the tune written before does not go into it', async ({ page }) => {
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await pitchKey(page, 'G').click();
+        await pitchKey(page, 'E').click();
+        const saved = await saveAnyway(page);
+        const board = saved.resources[0];
+        // The stave in G and 3/4 now: a project that opens without a tune leaves it in them.
+        await page.locator('#stave-key').selectOption('55');
+        await page.locator('#stave-time').selectOption('3');
+        /**
+         * A note more on the stave, then the project opened over it: the stave is empty, nothing is said of the tune before
+         * (`saying` is what is said instead), and Undo has nothing to take back.
+         */
+        const opens = async (project: unknown, name: string, saying: string) => {
+            await pitchKey(page, 'C').click();
+            await expect(said(page)).toHaveText(/^C in bar /);
+            await loadAndWait(page, JSON.stringify(project), { name });
+            expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
+            await blueBox(page, 'bar 1, beat 1: empty.');
+            await expect(page.locator('#stave-key'), 'the key kept').toHaveValue('55');
+            await expect(page.locator('#stave-time'), 'the time kept').toHaveValue('3');
+            await expect(said(page)).toHaveText(saying);
+            await expect(page.locator('#btn-global-undo'), 'nothing to undo').toBeDisabled();
+            await stave(page).focus();
+            await page.keyboard.press('Control+z');
+            await expect(said(page)).toHaveText('There is nothing to undo.');
+            await blueBox(page, 'bar 1, beat 1: empty.');
+        };
+
+        // No music: a project made in See Song, or a board from before boards kept their tune. None is written into it.
+        const { resources: _none, ...none } = saved;
+        await opens(none, 'no-tune.json', '');
+        expect(await boardMusic(page), 'no music written into it').toBeUndefined();
+        await page.locator('#btn-stave-video').click();
+        await expect(said(page)).toHaveText('Write a note on the stave first.');
+        expect(await boardMusic(page)).toBeUndefined();
+
+        // Music from other cards: the Audio panel says where to open it; its music is as it was.
+        await opens({ ...saved, resources: [{ ...board, set: 'pitch' }] }, 'bells.json', '');
+        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Bells cards. Open it from those cards in Create to change its audio.');
+        expect(await boardMusic(page), 'its music as it was').toEqual({ ...board, set: 'pitch' });
+
+        // A tune the stave cannot write (in D an octave up, a key the menu does not offer): said, and its music as it was.
+        const high = { ...board, definition: { ...board.definition, tonic: 62 } };
+        await opens({ ...saved, resources: [high] }, 'high-d.json', 'This board\'s tune cannot be written on the stave here, so the board is as it was.');
+        expect(await boardMusic(page), 'its music as it was').toEqual(high);
+        await pitchKey(page, 'A').click();
+        await expect(said(page)).toHaveText('A in bar 1, beat 1.');
+        const now = await boardMusic(page);
+        expect(now.definition, 'in the key and time the stave kept').toMatchObject({ tonic: 55, beatsPerBar: 3 });
+        expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G').toEqual([[2, 1]]);
+    });
+
     test('a board made from the stave cards before the stave opens as it was made, its audio made again from its cards, with its tune on the stave', async ({ page }) => {
         test.setTimeout(120_000);
         const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
