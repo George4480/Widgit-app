@@ -1,0 +1,374 @@
+// A tune written on the stave: the board Notation → Create makes (src/workspace/stave-maker.ts takes the writing and
+// draws it with src/notation/stave-page.ts).
+//
+// The board is an A4 page of treble staves. Each beat is a small dashed box on the stave, a little wider than a note:
+// a note fills as many boxes as it has beats, and an empty box before the last note is a rest. A line holds whole bars
+// (four of 4/4, five of 3/4, eight of 2/4), so the beats of one line sit under the beats of the next.
+//
+// The teacher writes in a key (C, G, D, F or B flat): its key signature is drawn on every line and the notes sound in it,
+// F as F sharp in G. A note stays on its line or space whatever the key, so it is named, and sounds, by its pitch in
+// that key. Bell colours, when they are on, colour each note head by its scale point in the key (the bells' colours:
+// do red, re orange …), so in G it is G that is red: a colour is a scale point, never a pitch.
+//
+// The tune is kept as music (src/music/pitch.ts, the format's 0.2.1 `resources`), so a saved board opens again on the
+// stave as it was written: the key is the music's tonic, the time its bar length, and each note its scale point.
+//
+// Pure: the page's geometry, the tune and how it is written, its music and back. Nothing here draws.
+
+import { BOARD_GRID } from '../geometry/grid-slots';
+import { PITCH_LIMITS, scalePointOf, type PitchDefinition } from '../music/pitch';
+
+/** Beats in a bar, each a crotchet: 4/4, 3/4 or 2/4. */
+export type BeatsPerBar = 2 | 3 | 4;
+/** The times the Time menu offers, in its order. */
+export const TIMES: readonly BeatsPerBar[] = [4, 3, 2];
+export const isBeatsPerBar = (v: unknown): v is BeatsPerBar => v === 2 || v === 3 || v === 4;
+
+/** A sharp or a flat of a key signature, on the line or space of the treble stave it is drawn on. */
+export interface KeySign {
+    readonly step: number;
+    readonly sharp: boolean;
+}
+
+/** A key a stave board is written in. */
+export interface StaveKey {
+    /** As the Key menu names it. */
+    readonly name: string;
+    /** As a teacher says it, for a screen reader. */
+    readonly spoken: string;
+    /** The MIDI note do sounds on: the do at or below middle C, so every note from middle C to the C above is above it. */
+    readonly tonic: number;
+    /** Where that do is, in half-spaces above the bottom line of the treble stave (it can be below the stave). */
+    readonly tonicStep: number;
+    /** The key signature, in the order it is written. */
+    readonly signs: readonly KeySign[];
+}
+
+/** The keys the Key menu offers: at most two sharps or flats, so the key signature stays easy to read. */
+export const STAVE_KEYS: readonly StaveKey[] = [
+    { name: 'C', spoken: 'C', tonic: 60, tonicStep: -2, signs: [] },
+    { name: 'G', spoken: 'G', tonic: 55, tonicStep: -5, signs: [{ step: 8, sharp: true }] },
+    { name: 'D', spoken: 'D', tonic: 50, tonicStep: -8, signs: [{ step: 8, sharp: true }, { step: 5, sharp: true }] },
+    { name: 'F', spoken: 'F', tonic: 53, tonicStep: -6, signs: [{ step: 4, sharp: false }] },
+    { name: 'B♭', spoken: 'B flat', tonic: 58, tonicStep: -3, signs: [{ step: 4, sharp: false }, { step: 7, sharp: false }] },
+];
+/** The key a stave board is in by its tonic (the music's), or undefined for one the Key menu does not offer. */
+export const staveKeyOf = (tonic: number): StaveKey | undefined => STAVE_KEYS.find((k) => k.tonic === tonic);
+
+/** The lines and spaces a note can be written on: middle C (on its ledger line, -2) to the C in the third space (5). */
+export const LOWEST_STEP = -2;
+export const HIGHEST_STEP = 5;
+export const STEPS: readonly number[] = Array.from({ length: HIGHEST_STEP - LOWEST_STEP + 1 }, (_, i) => LOWEST_STEP + i);
+
+/** The pitches in order up from C, and the semitone each is above C. */
+const PITCHES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+const SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
+/** Which of PITCHES a line or space is (0 for C), whatever its octave. */
+const pitchIndexOf = (step: number) => (((step + 2) % 7) + 7) % 7;
+
+/** How a key moves a line or space's pitch: +1 a sharp, -1 a flat, 0 neither. */
+export function alterationOf(step: number, key: StaveKey): number {
+    const sign = key.signs.find((s) => pitchIndexOf(s.step) === pitchIndexOf(step));
+    return sign ? (sign.sharp ? 1 : -1) : 0;
+}
+
+/** The MIDI note a line or space sounds in a key (60 is middle C). */
+export function midiOfStep(step: number, key: StaveKey): number {
+    const octave = 4 + Math.floor((step + 2) / 7);
+    return 12 * (octave + 1) + SEMITONES[pitchIndexOf(step)] + alterationOf(step, key);
+}
+
+/** The pitch a line or space is in a key, as it is written under the note: "C", "F♯", "B♭". */
+export function pitchNameOf(step: number, key: StaveKey): string {
+    const a = alterationOf(step, key);
+    return PITCHES[pitchIndexOf(step)] + (a > 0 ? '♯' : a < 0 ? '♭' : '');
+}
+
+/** The same, as a teacher says it: "F sharp", "B flat". */
+export function spokenPitchOf(step: number, key: StaveKey): string {
+    const a = alterationOf(step, key);
+    return PITCHES[pitchIndexOf(step)] + (a > 0 ? ' sharp' : a < 0 ? ' flat' : '');
+}
+
+/** A pitch key's label: the pitch, and "High" for the C (or C sharp) above middle C. */
+export const keyLabelOf = (step: number, key: StaveKey): string => (step === HIGHEST_STEP ? `High ${pitchNameOf(step, key)}` : pitchNameOf(step, key));
+
+/** The scale point a line or space is in a key: 1 (do) to 7 (ti), and the octave above the key's do (0 or more). */
+export function scalePointOfStep(step: number, key: StaveKey): { degree: number; octave: number } {
+    const above = step - key.tonicStep;
+    return { degree: (((above % 7) + 7) % 7) + 1, octave: Math.floor(above / 7) };
+}
+
+/**
+ * The bells' colours, by scale point (do to ti): sampled from the owner's bell cards (src/teach/cards/do.jpg … ti.jpg,
+ * whose provenance names them do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink).
+ */
+export const BELL_COLOURS = ['#f04e5d', '#fe9033', '#fcc641', '#5ec660', '#26b0a4', '#704de7', '#ea4e97'] as const;
+/** The colour of a note head with Bell colours on: its scale point's bell, in the board's key. */
+export const bellColourOf = (step: number, key: StaveKey): string => BELL_COLOURS[scalePointOfStep(step, key).degree - 1];
+
+// ---- The page ----
+
+/**
+ * Where everything is on a board's A4 page, in the page's own pixels (794 by 1123, as a card board's page) and in stave
+ * spaces (the distance between two lines of the stave, `space`). Six lines of stave a page.
+ */
+export const STAVE_PAGE = {
+    width: BOARD_GRID.width,
+    height: BOARD_GRID.height,
+    left: 40,
+    right: 754,
+    space: 16,
+    /** The top line of the first stave. */
+    top: 62,
+    /** From one stave to the next. */
+    lineHeight: 176,
+    lines: 6,
+    /** Room for the clef, for each sharp or flat of the key signature (and a little before them), and for the time signature, in spaces. */
+    clef: 3.0,
+    sign: 1.1,
+    signPad: 0.3,
+    time: 2.7,
+    /** After the last box of a line, before its closing bar line. */
+    endPad: 0.5,
+    /** Between two boxes, and between two bars (where the bar line is, in the middle). */
+    gap: 0.25,
+    barGap: 0.9,
+    /** A box, from above the stave (room for a stem) to below it (room for middle C's ledger line). */
+    box: { top: -1.3, height: 7.3, radius: 0.3 },
+    /** The pitch under a note: its baseline, and its size. */
+    name: { y: 7.45, size: 1.45 },
+} as const;
+
+/** Bars a line holds, so a line is about as long in each time and the beats of one line sit under the next's. */
+export const BARS_PER_LINE: Readonly<Record<BeatsPerBar, number>> = { 4: 4, 3: 5, 2: 8 };
+
+export interface Rect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+/** The geometry of a board's pages in one time and key. */
+export interface StaveLayout {
+    readonly time: BeatsPerBar;
+    readonly key: StaveKey;
+    /** Beats (boxes) a line holds, and a page. */
+    readonly perLine: number;
+    readonly perPage: number;
+    /** Where the first box of every line starts, and how wide each box is. */
+    readonly firstBox: number;
+    readonly boxWidth: number;
+    /** Where a line's closing bar line is. */
+    readonly lineEnd: number;
+}
+
+export function layoutOf(time: BeatsPerBar, key: StaveKey): StaveLayout {
+    const P = STAVE_PAGE, s = P.space;
+    const perLine = time * BARS_PER_LINE[time];
+    const signs = key.signs.length === 0 ? 0 : P.signPad + P.sign * key.signs.length;
+    const firstBox = P.left + (P.clef + signs + P.time) * s;
+    const bars = BARS_PER_LINE[time];
+    const room = P.right - P.endPad * s - firstBox;
+    const boxWidth = (room - (perLine - bars) * P.gap * s - (bars - 1) * P.barGap * s) / perLine;
+    return { time, key, perLine, perPage: perLine * P.lines, firstBox, boxWidth, lineEnd: P.right };
+}
+
+/** Where beat `k` of a line (0 first) starts on the page. */
+export function boxLeft(layout: StaveLayout, k: number): number {
+    const s = STAVE_PAGE.space;
+    const bars = Math.floor(k / layout.time);
+    return layout.firstBox + k * layout.boxWidth + (k - bars) * STAVE_PAGE.gap * s + bars * STAVE_PAGE.barGap * s;
+}
+
+/** The top line of line `line` (0 first) of a page. */
+export const staveTop = (line: number): number => STAVE_PAGE.top + line * STAVE_PAGE.lineHeight;
+
+/** Where a line or space of a stave is, its top line at `top`. */
+export const stepY = (top: number, step: number): number => top + 4 * STAVE_PAGE.space - (step * STAVE_PAGE.space) / 2;
+
+/** Where the bar lines inside a line are (between its bars), across the page. */
+export function barLinesOf(layout: StaveLayout): number[] {
+    const out: number[] = [];
+    for (let k = layout.time; k < layout.perLine; k += layout.time) out.push(boxLeft(layout, k) - (STAVE_PAGE.barGap * STAVE_PAGE.space) / 2);
+    return out;
+}
+
+/** Where beat `index` of the tune (0 first, across lines and pages) is: its page, its line, its place in the line, and its box. */
+export function boxOf(layout: StaveLayout, index: number): { page: number; line: number; k: number; rect: Rect } {
+    const page = Math.floor(index / layout.perPage);
+    const onPage = index - page * layout.perPage;
+    const line = Math.floor(onPage / layout.perLine);
+    const k = onPage - line * layout.perLine;
+    const s = STAVE_PAGE.space;
+    return {
+        page, line, k,
+        rect: { x: boxLeft(layout, k), y: staveTop(line) + STAVE_PAGE.box.top * s, width: layout.boxWidth, height: STAVE_PAGE.box.height * s },
+    };
+}
+
+/**
+ * Which box, and which line or space, a point of a page (`page`, in the page's pixels) is over: the box it is in or
+ * nearest across (the gaps between boxes are shared out), on a line whose box or pitch it is level with, and the line
+ * or space it is nearest (middle C to the C above). Null for a point beside every line.
+ */
+export function hitOf(layout: StaveLayout, page: number, x: number, y: number): { index: number; step: number } | null {
+    const s = STAVE_PAGE.space;
+    const line = Math.floor((y - (STAVE_PAGE.top + STAVE_PAGE.box.top * s)) / STAVE_PAGE.lineHeight);
+    if (line < 0 || line >= STAVE_PAGE.lines) return null;
+    const top = staveTop(line);
+    if (y > top + (STAVE_PAGE.name.y + 0.4) * s) return null;
+    if (x < layout.firstBox - STAVE_PAGE.gap * s || x > layout.lineEnd) return null;
+    let k = 0;
+    for (let j = 1; j < layout.perLine; j++) {
+        const between = (boxLeft(layout, j - 1) + layout.boxWidth + boxLeft(layout, j)) / 2;
+        if (x >= between) k = j;
+    }
+    // `|| 0`: just below the bottom line Math.round gives -0, which is the bottom line all the same.
+    const step = Math.max(LOWEST_STEP, Math.min(HIGHEST_STEP, Math.round((top + 4 * s - y) / (s / 2)))) || 0;
+    return { index: page * layout.perPage + line * layout.perLine + k, step };
+}
+
+// ---- The tune ----
+
+/** A note (or a rest, `step` null) written on the board: its first beat, how many beats it fills, and its line or space. */
+export interface TuneNote {
+    readonly at: number;
+    readonly beats: number;
+    readonly step: number | null;
+}
+
+/** What a board holds: the tune, its time and key, and how its notes are shown. */
+export interface StaveTune {
+    readonly time: BeatsPerBar;
+    /** The key's tonic (STAVE_KEYS). */
+    readonly tonic: number;
+    /** Bell colours: each note head in its scale point's colour. */
+    readonly colours: boolean;
+    /** Show the pitch: each note's pitch written under it. */
+    readonly names: boolean;
+    /** In order of `at`, none overlapping. */
+    readonly notes: readonly TuneNote[];
+}
+
+export const NEW_TUNE: StaveTune = { time: 4, tonic: 60, colours: false, names: true, notes: [] };
+
+/** The music a tune can be: at most this many notes and rests (as a board can be this many cards long), each held 1 to 4 beats. */
+export const MAX_EVENTS = PITCH_LIMITS.events.max;
+export const MAX_BEATS_A_NOTE = PITCH_LIMITS.eventBeats.max;
+/** The furthest box the next note can go in. */
+export const MAX_BOXES = MAX_EVENTS * MAX_BEATS_A_NOTE;
+
+export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
+
+/** Where the tune ends: the end of its last note or rest. Boxes after it are empty, not rests. */
+export const lengthOf = (tune: StaveTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
+
+/** The note (or rest) sounding in box `at`: one that starts there or is held through it. */
+export const noteAt = (tune: StaveTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
+
+/**
+ * Write a note (`step`) in box `at`, filling `beats` boxes, or a rest (`step` null), which fills one box whatever
+ * `beats` is: a rest is a box left silent. Whatever started in those boxes goes, and a note held into the first of
+ * them is cut short there.
+ */
+export function write(tune: StaveTune, at: number, step: number | null, beats: number): StaveTune {
+    const span = step === null ? 1 : beats;
+    const end = at + span;
+    const notes: TuneNote[] = [];
+    for (const n of tune.notes) {
+        if (n.at >= at && n.at < end) continue;
+        if (n.at < at && n.at + n.beats > at) notes.push({ ...n, beats: at - n.at });
+        else notes.push(n);
+    }
+    notes.push({ at, beats: span, step });
+    notes.sort((a, b) => a.at - b.at);
+    return { ...tune, notes };
+}
+
+/** Take out the note (or rest) sounding in box `at`; its boxes are empty again. */
+export function erase(tune: StaveTune, at: number): StaveTune {
+    const n = noteAt(tune, at);
+    return n ? { ...tune, notes: tune.notes.filter((m) => m !== n) } : tune;
+}
+
+/** Move the note sounding in box `at` up (+1) or down (-1) a line or space, as far as the board goes. A rest stays. */
+export function shift(tune: StaveTune, at: number, by: number): StaveTune {
+    const n = noteAt(tune, at);
+    if (!n || n.step === null) return tune;
+    const step = Math.max(LOWEST_STEP, Math.min(HIGHEST_STEP, n.step + by));
+    return step === n.step ? tune : { ...tune, notes: tune.notes.map((m) => (m === n ? { ...m, step } : m)) };
+}
+
+/** A sound or a silence of the tune's music, each box of a gap a rest of its own. */
+export interface TuneEvent {
+    readonly degree: number | null;
+    readonly octave: number;
+    readonly beats: number;
+}
+
+/** The tune as music, from its first box to the end of its last note: each note its scale point in the key, each empty box before it a rest. */
+export function eventsOf(tune: StaveTune): TuneEvent[] {
+    const key = keyOfTune(tune);
+    const out: TuneEvent[] = [];
+    let b = 0;
+    for (const n of tune.notes) {
+        for (; b < n.at; b++) out.push({ degree: null, octave: 0, beats: 1 });
+        out.push(n.step === null ? { degree: null, octave: 0, beats: n.beats } : { ...scalePointOfStep(n.step, key), beats: n.beats });
+        b = n.at + n.beats;
+    }
+    return out;
+}
+
+/**
+ * Whether a tune's music is within what a board's music can hold: at most MAX_EVENTS notes and rests, an empty box
+ * before the end counting as a rest. (How long it may run, in seconds, depends on the tempo, so the video checks that.)
+ */
+export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS;
+
+/** The boxes the video lights, one a beat: every box from the first to the end of the tune. */
+export const cueCount = lengthOf;
+
+/**
+ * The tune written in a board's music, or null where the music cannot be written on this stave: a key or a time the
+ * menus do not offer, or a note off it (below middle C or above the C above). Every rest becomes a rest a box.
+ */
+export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
+    const key = staveKeyOf(def.tonic);
+    if (!key || !isBeatsPerBar(def.beatsPerBar)) return null;
+    const notes: TuneNote[] = [];
+    let at = 0;
+    for (const e of def.events) {
+        if (e.degree === null) {
+            for (let j = 0; j < e.beats; j++) notes.push({ at: at + j, beats: 1, step: null });
+        } else {
+            const step = key.tonicStep + (e.degree - 1) + 7 * e.octave;
+            if (step < LOWEST_STEP || step > HIGHEST_STEP) return null;
+            notes.push({ at, beats: e.beats, step });
+        }
+        at += e.beats;
+    }
+    return { time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false, notes };
+}
+
+/**
+ * The parts a note is drawn in: split at each bar line it is held over (a line ends at a bar line too), each part tied
+ * to the next. A note held three beats from the last beat of a bar of 4/4 is a crotchet tied to a minim.
+ */
+export function partsOf(note: Pick<TuneNote, 'at' | 'beats'>, time: BeatsPerBar): { at: number; beats: number }[] {
+    const parts: { at: number; beats: number }[] = [];
+    let at = note.at, left = note.beats;
+    while (left > 0) {
+        const n = Math.min(time - (at % time), left);
+        parts.push({ at, beats: n });
+        at += n;
+        left -= n;
+    }
+    return parts;
+}
+
+/** The pages a tune needs on the board, with room for the box after its end (where the next note goes) and for `cursor`. */
+export const pagesOf = (tune: StaveTune, layout: StaveLayout, cursor = 0): number =>
+    Math.max(1, Math.floor(Math.max(lengthOf(tune), cursor) / layout.perPage) + 1);
+
+/**
+ * A count-in that fits a time: kept when it is whole bars (or none), otherwise one bar (two of 2/4), so the count-in
+ * leads into the first bar.
+ */
+export const countInFor = (time: BeatsPerBar, countIn: number): number => (countIn % time === 0 ? countIn : time === 2 ? 4 : time);
