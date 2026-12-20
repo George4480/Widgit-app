@@ -27,6 +27,34 @@ export async function setAudio(page: Page, o: { tempo?: number; sound?: string; 
     await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
 }
 
+/**
+ * Hold each song the page decodes, from now until `stop`, until it is let go: a project's song is decoded as the project
+ * opens, so this holds a project chosen, or a video being made again, part of the way through opening. `held(n)` waits
+ * until n songs are held; `release(n)` lets the nth go on; `stop` lets every one go on and holds no more.
+ */
+export async function holdDecodes(page: Page): Promise<{ held(n: number): Promise<void>; release(n: number): Promise<void>; stop(): Promise<void> }> {
+    await page.evaluate(() => {
+        const w = window as any;
+        w.__decode ??= BaseAudioContext.prototype.decodeAudioData;
+        w.__held = [];
+        (BaseAudioContext.prototype as any).decodeAudioData = async function (this: BaseAudioContext, ...args: unknown[]) {
+            await new Promise<void>((resolve) => { w.__held.push(resolve); });
+            return w.__decode.apply(this, args);
+        };
+    });
+    return {
+        held: async (n) => { await page.waitForFunction((count) => (window as any).__held.length >= count, n); },
+        release: async (n) => { await page.evaluate((nth) => (window as any).__held[nth - 1](), n); },
+        stop: async () => {
+            await page.evaluate(() => {
+                const w = window as any;
+                BaseAudioContext.prototype.decodeAudioData = w.__decode;
+                for (const go of w.__held) go();
+            });
+        },
+    };
+}
+
 /** The MIDI note that sounds strongest in the made board's full song between two times (the Goertzel algorithm, notes 52 to 81). */
 export async function loudestNote(page: Page, from: number, to: number): Promise<number> {
     const got = await hook(page, 'fullSongSamples', from, to);

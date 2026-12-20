@@ -6,12 +6,12 @@
 //
 // The grid and the choice of the next slot are tested without a browser in test/unit/grid-slots.test.ts.
 
-import type { Page } from '@playwright/test';
+import type { Dialog, Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
-import { captureDownload, hook, saveAll, undoInfo } from './support/app';
+import { captureDownload, hook, loadProject, saveAll, undoInfo, untilOpened } from './support/app';
 import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, TRACK_CODES } from './support/exports';
-import { openAudio, setAudio } from './support/audio';
+import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
 import { loadAndWait } from './migration/helpers';
@@ -373,6 +373,100 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await openAudio(page);
         await expect(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
+    });
+
+    // Known defect: a project that opens while the Audio panel makes the video again is not heard by the panel, and the
+    // video made again can open over a project chosen before it, or keep it from opening.
+    test.fail('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
+        tag: ['@known-defect', '@KD98', '@C12'],
+        annotation: {
+            type: 'known-defect',
+            description: 'The Audio panel of a board made from cards does not hear a project that opens while it makes the video '
+                + 'again (wireAudio, src/workspace/make-board.ts: onOpened returns while running), so the panel keeps the board '
+                + 'before\'s tempo, sound, count-in and beat, and its next change makes the video again with those. And the '
+                + 'video made again takes a new project number as it opens (build: door.openDoor() after the settings are '
+                + 'read), so a project chosen before it is covered by it if ready first, and is not opened, without a word, '
+                + 'if ready after it. Found by an independent review of the stave board\'s Audio panel.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(240_000);
+        /** A board of `cards`, made into its video and saved from it, at 80 beats a minute. */
+        const boardOf = async (cards: string[]) => {
+            await startMaking(page);
+            for (const name of cards) await card(page, name).click();
+            await page.locator('#btn-make-video').click();
+            await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+            return (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        };
+        const music = async () => ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
+        const status = page.locator('#audio-status');
+        /** The video open is the board `saved` at `tempo`, and the Audio panel says its tempo. */
+        const showing = async (saved: string, tempo: number) => {
+            expect((await hook(page, 'getView')).view).toBe('result-view');
+            await expect.poll(async () => { const now = await music(); return [now.definition.events, now.definition.tempo]; }, 'its cards, at its tempo')
+                .toEqual([JSON.parse(saved).resources[0].definition.events, tempo]);
+            await openAudio(page);
+            await expect(page.locator('#audio-tempo'), 'the panel says its tempo').toHaveValue(String(tempo));
+        };
+        const beets = await boardOf(['Beet', 'Beet', 'Beet']);
+        const cherry = await boardOf(['Cherry', 'Shh']);
+        // What the page says as a project chosen opens: any alert, then its load report.
+        let messages: string[] = [];
+        page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
+        /** Choose the project saved as `text` with Load, as a teacher does. */
+        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Make the video on show again at `tempo`, from the Audio panel. */
+        const remake = async (tempo: number) => {
+            await openAudio(page);
+            await status.evaluate((el) => { el.textContent = ''; });
+            await page.locator('#audio-tempo').fill(String(tempo));
+        };
+
+        // The video of Cherry and Shh made again at 120, and the beets chosen meanwhile and ready first: the beets open,
+        // and the video made again, ready after them, does not open over them.
+        let songs = await holdDecodes(page);
+        await remake(120);
+        await songs.held(1);
+        await choose(beets, 'beets.json');
+        await songs.held(2);
+        await songs.release(2);
+        await untilOpened(page, messages, 15_000);
+        await showing(beets, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        // A change now makes the beets again.
+        await setAudio(page, { tempo: 100 });
+        await showing(beets, 100);
+
+        // Cherry and Shh chosen, and the beets made again at 60 meanwhile and ready first: they open, and Cherry and Shh
+        // open after them all the same.
+        songs = await holdDecodes(page);
+        await choose(cherry, 'cherry.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(2);
+        await expect(status).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect((await music()).definition.tempo, 'the beets made again at 60').toBe(60);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await songs.stop();
+        await showing(cherry, 80);
+
+        // The beets chosen, and Cherry and Shh made again at 60 meanwhile, the beets ready first: the beets open, and the
+        // video made again, ready after them, does not open over them.
+        songs = await holdDecodes(page);
+        await choose(beets, 'beets.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await showing(beets, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        await setAudio(page, { tempo: 100 });
+        await showing(beets, 100);
     });
 
     test('with the beat off the Full video has the sounds alone; the Backing video is still the beat', async ({ page }) => {
