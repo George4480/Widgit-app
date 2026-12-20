@@ -656,6 +656,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         const one = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
         expect(one.name).toBe('my-tune.pdf');
         expect(pdfPages(one.buffer)).toBe(1);
+        // Its picture is deflated: left raw, a page of A4 at twice its size is 10.7 MB.
+        expect(one.buffer.length, 'a page is not megabytes of raw pixels').toBeLessThan(1_000_000);
         await expect(said(page)).toHaveText('The board is saved as a PDF.');
         await expect(page.locator('#stave-pages')).toBeHidden();
         // Then 24 notes of 4 beats: 97 beats, past the 96 of a page of 4/4.
@@ -676,6 +678,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
         const two = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
         expect(pdfPages(two.buffer)).toBe(2);
+        expect(two.buffer.length, 'two pages are not megabytes of raw pixels').toBeLessThan(2_000_000);
         await expect(said(page)).toHaveText('The board is saved as a PDF of 2 pages.');
         await page.getByRole('button', { name: 'Next page' }).click();
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');

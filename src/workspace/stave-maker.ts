@@ -352,7 +352,8 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             if (n > 0) doc.addPage([W, H], 'portrait');
             pctx.setTransform(k, 0, 0, k, 0, 0);
             paintScene(pctx, staveScene(tune, n));
-            doc.addImage(page.toDataURL('image/png'), 'PNG', 0, 0, W, H);
+            // Deflated, as a PNG's pixels are: left as they are, an A4 page at twice its size is 10.7 MB of raw pixels.
+            doc.addImage(page.toDataURL('image/png'), 'PNG', 0, 0, W, H, undefined, 'FAST');
         }
         doc.save('my-tune.pdf');
         say(pages === 1 ? 'The board is saved as a PDF.' : `The board is saved as a PDF of ${pages} pages.`);

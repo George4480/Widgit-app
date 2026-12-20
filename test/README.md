@@ -1156,8 +1156,8 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   making it again with the style kept; a board saved with its video, or on the stave before it, opening on the stave as
   written and made again the same; an old stave-card board opening as it was made, its audio from its cards, its tune on
   the stave;
-- Download PDF: a page of A4 for each page the tune reaches; Previous and Next page; the board scrolling to keep the
-  blue box in sight;
+- Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
+  raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
   wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing.
 
