@@ -7,6 +7,7 @@ import { soundsOf } from './rhythm-time';
 import { frequencyOf, frequencyOfMidi } from '../music/pitch';
 import { CARD_NOTES } from '../teach/resource-sets';
 import { MIDI, isStaveNote } from '../notation/stave';
+import { schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
 
 export { SAMPLE_RATE };
 
@@ -52,12 +53,14 @@ export function countInOf(patternBeats: number, countIn: number): CountBeat[] {
 
 /** How loud a count-in's knock is: as loud as the pupil's own tap (tapSound). */
 const KNOCK_GAIN = 0.5;
+/** How loud a click is, accented or not (the accent is in the click itself). */
+const CLICK_GAIN = 0.35;
 
 /** A count-in's sounds, from beat 0: a knock, or a click (the first of each four accented). */
 function countInHits(plan: readonly CountBeat[], beat: number): Hit[] {
     return plan.map((c, b) => (c.knock
         ? { at: b * beat, voice: woodblock(), gain: KNOCK_GAIN }
-        : { at: b * beat, voice: click(b % 4 === 0), gain: 0.35 }));
+        : { at: b * beat, voice: click(b % 4 === 0), gain: CLICK_GAIN }));
 }
 
 /**
@@ -77,6 +80,12 @@ export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDL
 export type RhythmVoice = 'clap' | 'hum';
 /** The hum's pitch: G above middle C, comfortable to sing along to. */
 const HUM_HZ = 392;
+/** How loud a hummed note and a clap are. */
+const HUM_GAIN = 0.45;
+const CLAP_GAIN = 0.6;
+/** A hummed note stops a little before the next (this share of its length, and never shorter than the least), so each one is heard to start. */
+const HUM_SHARE = 0.88;
+const HUM_LEAST = 0.08;
 
 /** The sounds of rhythm cards, starting `lead` seconds in: claps, or hummed notes as long as each sound lasts. */
 function rhythmHits(ids: readonly string[], lead: number, beat: number, voice: RhythmVoice): { hits: Hit[]; starts: number[]; beats: number } {
@@ -84,8 +93,8 @@ function rhythmHits(ids: readonly string[], lead: number, beat: number, voice: R
     const hits: Hit[] = sounds.map((s, k) => ({
         at: lead + s.at * beat,
         // A hummed note stops a little before the next, so each one is heard to start.
-        voice: voice === 'hum' ? organ(HUM_HZ, Math.max(0.08, s.length * beat * 0.88)) : clap(k + 1),
-        gain: voice === 'hum' ? 0.45 : 0.6,
+        voice: voice === 'hum' ? organ(HUM_HZ, Math.max(HUM_LEAST, s.length * beat * HUM_SHARE)) : clap(k + 1),
+        gain: voice === 'hum' ? HUM_GAIN : CLAP_GAIN,
     }));
     return { hits, starts: cardStarts.map((b) => lead + b * beat), beats };
 }
@@ -93,7 +102,7 @@ function rhythmHits(ids: readonly string[], lead: number, beat: number, voice: R
 /** Clicks on beats `from` up to (not including) `to`, counted from `lead`, the first of each four accented; `keep` picks which sound. */
 function clicks(from: number, to: number, beat: number, keep: (b: number) => boolean = () => true): Hit[] {
     const out: Hit[] = [];
-    for (let b = from; b < to; b++) if (keep(b)) out.push({ at: b * beat, voice: click(b % 4 === 0), gain: 0.35 });
+    for (let b = from; b < to; b++) if (keep(b)) out.push({ at: b * beat, voice: click(b % 4 === 0), gain: CLICK_GAIN });
     return out;
 }
 
@@ -152,6 +161,73 @@ export function echoTrack(ids: readonly string[], countIn: number, beat: number,
         samples: mixHits(hits, total * beat + 0.6), starts, countIn: plan.map((_, b) => b * beat), shown: plan.map((c) => c.shown),
         end: total * beat, tapFrom, beatTimes,
     };
+}
+
+/** One sound of a phrase's track: when it starts, what it is, and the beat it falls on. */
+export interface PhraseHit {
+    /** Seconds from the start of the track. */
+    readonly at: number;
+    /** A beat of the count-in, a click on a beat of the phrase (with the beat clicks on), or a note. A rest has none. */
+    readonly kind: 'count-in' | 'beat' | 'note';
+    /** A woodblock's knock, a click (accented on the first beat of a bar), a clap, or a hummed note. */
+    readonly sound: 'knock' | 'click' | 'accent' | 'clap' | 'hum';
+    /** Beats from the start of the track, the count-in's first. */
+    readonly beat: number;
+    /** A note's event (its id in the rhythm), and how long it sounds: a hum is held, a clap is not. */
+    readonly event?: string;
+    readonly seconds?: number;
+}
+
+/** A phrase's rhythm as sound: when everything falls (the schedule), how it is voiced, every sound, and the samples. */
+export interface PhraseTrack {
+    readonly schedule: Schedule;
+    readonly voice: RhythmVoice;
+    readonly hits: readonly PhraseHit[];
+    readonly samples: Float64Array;
+    /** Seconds from the start of the track to the end of the phrase's last beat. */
+    readonly end: number;
+}
+
+/**
+ * A phrase's own rhythm (a rhythm definition, such as a tune's from toRhythm) as Rhythm sounds its cards, but timed by
+ * the phrase's schedule, not made again from cards: the count-in as countInOf has it (a woodblock knocks where the phrase
+ * is shorter than the count-in), then one sound at each onset. A held note sounds once, however many beats and barlines
+ * it lasts across, and a rest is silence. The notes are hummed where any of them lasts more than a beat (a clap cannot be
+ * held, so only a held sound tells a long note from a short one and a rest), clapped otherwise, as Rhythm's levels are;
+ * none of the phrase's pitches is used. With `beat`, a click on every beat of the phrase too. Clicks are accented on the
+ * first beat of each bar, as the schedule counts bars, so 3/4 and 2/4 are heard as they are written.
+ */
+export function phraseTrack(def: RhythmDefinition, { beat: withBeat }: { beat: boolean }): PhraseTrack {
+    const sched = schedule(def);
+    // How long each sound lasts, in beats: to the next sound in its event, or to the event's end.
+    const lengths = def.events.map((e) => e.onsets.map(([n, d], j) => {
+        const next = e.onsets[j + 1];
+        return (next ? next[0] / next[1] : e.beats) - n / d;
+    }));
+    const voice: RhythmVoice = lengths.some((ls) => ls.some((l) => l > 1)) ? 'hum' : 'clap';
+    const plan = countInOf(sched.totalBeats - def.countIn, def.countIn);
+    const hits: PhraseHit[] = [];
+    const sounds: Hit[] = [];
+    for (const c of sched.clicks) {
+        const tick = c.accent ? 'accent' : 'click';
+        if (c.beat < def.countIn) {
+            const knock = plan[c.beat].knock;
+            hits.push({ at: c.at, kind: 'count-in', sound: knock ? 'knock' : tick, beat: c.beat });
+            sounds.push(knock ? { at: c.at, voice: woodblock(), gain: KNOCK_GAIN } : { at: c.at, voice: click(c.accent), gain: CLICK_GAIN });
+        } else if (withBeat) {
+            hits.push({ at: c.at, kind: 'beat', sound: tick, beat: c.beat });
+            sounds.push({ at: c.at, voice: click(c.accent), gain: CLICK_GAIN });
+        }
+    }
+    let k = 0;
+    sched.events.forEach((e, i) => def.events[i].onsets.forEach(([n, d], j) => {
+        const at = e.onsets[j];
+        const seconds = voice === 'hum' ? Math.max(HUM_LEAST, lengths[i][j] * sched.beatSeconds * HUM_SHARE) : undefined;
+        hits.push({ at, kind: 'note', sound: voice, beat: e.startBeat + n / d, event: e.id, ...(seconds === undefined ? {} : { seconds }) });
+        sounds.push(seconds === undefined ? { at, voice: clap(++k), gain: CLAP_GAIN } : { at, voice: organ(HUM_HZ, seconds), gain: HUM_GAIN });
+    }));
+    hits.sort((a, b) => a.at - b.at || a.beat - b.beat);
+    return { schedule: sched, voice, hits, samples: mixHits(sounds, sched.endsAt + 0.6), end: sched.endsAt };
 }
 
 /** Samples kept in range for a sound card. */

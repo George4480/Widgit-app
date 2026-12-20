@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { click, mixHits, SAMPLE_RATE } from '../../src/audio/synth';
+import { clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../../src/audio/synth';
+import { clamp } from '../../src/exercises/sound';
 import { hook } from './support/app';
 import { setAudio } from './support/audio';
 import { expect, test } from './support/test';
@@ -42,27 +43,82 @@ const tape = (page: Page) => page.evaluate(() => {
     return { active: state.active, max: state.max, starts: state.starts.length, stops: state.stops };
 });
 
-async function expectTrack(page: Page, index: number, bpm: number, metre: number, countIn: number, phraseBeats: number, attackBeats: number[], pulse: boolean) {
-    const beat = 60 / bpm;
-    const fullBeats = countIn + phraseBeats;
-    const hitStarts = [...Array(fullBeats).keys()].map((b) => Math.round(b * beat * SAMPLE_RATE));
-    const clicks = mixHits(hitStarts.slice(0, pulse ? fullBeats : countIn).map((_, b) => {
-        const accent = (b - countIn) % metre === 0;
-        return { at: b * beat, voice: click(accent), gain: accent ? 0.4 : 0.3 };
-    }), fullBeats * beat + 0.6);
-    const audio = await page.evaluate(({ index, hitStarts }) => {
-        const { rate, samples } = (window as any).practiceAudio.starts[index];
-        return { rate, length: samples.length, windows: hitStarts.map((at) => Array.from(samples.slice(at, at + 1800))) as number[][] };
-    }, { index, hitStarts });
-    expect(audio.rate).toBe(SAMPLE_RATE);
-    expect(audio.length / SAMPLE_RATE).toBeCloseTo(fullBeats * beat + 0.6, 4);
-    const attacks: number[] = [];
-    audio.windows.forEach((window, b) => {
-        const deviation = Math.max(...window.map((sample, i) => Math.abs(sample - clicks[hitStarts[b] + i])));
-        if (deviation > 0.01) attacks.push(b - countIn);
-        if (!attackBeats.includes(b - countIn)) expect(deviation, `pulse/silence alone on beat ${b}`).toBeLessThan(1e-6);
-    });
-    expect(attacks).toEqual(attackBeats);
+/** A phrase as the brief writes it: beats a minute, beats in a bar, the count-in, how many beats it lasts, and each note's first beat and length. */
+interface Phrase {
+    readonly bpm: number;
+    readonly metre: number;
+    readonly countIn: number;
+    readonly beats: number;
+    readonly notes: readonly (readonly [at: number, beats: number])[];
+}
+
+/**
+ * The track Rhythm's sounds make of `phrase`, built here from its numbers alone, not by the app's code: the count-in
+ * (clicks at 0.35, the first beat of a bar accented; a woodblock's knocks at 0.5 where the phrase is shorter than the
+ * count-in), a click on each of the phrase's beats with the beat clicks on, then one sound a note, at its first beat:
+ * hummed at 392 Hz for 0.88 of its length (at 0.45) where any note lasts more than a beat, clapped (at 0.6) otherwise.
+ * A rest has no sound, and a note held over a barline sounds once.
+ */
+function expected(p: Phrase, beatClicks: boolean): Float32Array {
+    const beat = 60 / p.bpm;
+    const accent = (b: number) => (b - p.countIn) % p.metre === 0;
+    const knocks = p.beats < p.countIn;
+    const hits: Hit[] = [];
+    for (let b = 0; b < p.countIn; b++) hits.push(knocks ? { at: b * beat, voice: woodblock(), gain: 0.5 } : { at: b * beat, voice: click(accent(b)), gain: 0.35 });
+    if (beatClicks) for (let b = p.countIn; b < p.countIn + p.beats; b++) hits.push({ at: b * beat, voice: click(accent(b)), gain: 0.35 });
+    const hum = p.notes.some(([, n]) => n > 1);
+    p.notes.forEach(([at, n], k) => hits.push(hum
+        ? { at: (p.countIn + at) * beat, voice: organ(392, n * beat * 0.88), gain: 0.45 }
+        : { at: (p.countIn + at) * beat, voice: clap(k + 1), gain: 0.6 }));
+    return clamp(mixHits(hits, (p.countIn + p.beats) * beat + 0.6));
+}
+
+/** The samples given to the audio node for its `index`th sound, exactly (sent across as their bytes). */
+async function heard(page: Page, index: number): Promise<{ rate: number; samples: Float32Array }> {
+    const { rate, data } = await page.evaluate((i) => {
+        const { rate, samples } = (window as any).practiceAudio.starts[i] as { rate: number; samples: Float32Array };
+        const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
+        let text = '';
+        for (let k = 0; k < bytes.length; k += 0x8000) text += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+        return { rate, data: btoa(text) };
+    }, index);
+    return { rate, samples: new Float32Array(new Uint8Array(Buffer.from(data, 'base64')).buffer) };
+}
+
+/**
+ * The page's `index`th sound is `phrase` as Rhythm sounds it, sample for sample; and, read beat by beat as a class hears
+ * it, each note's first beat starts a sound, each held beat is still sounding as it starts, and each rest is silent (a
+ * click alone, with the beat clicks on).
+ */
+async function expectTrack(page: Page, index: number, phrase: Phrase, beatClicks: boolean) {
+    const { rate, samples } = await heard(page, index);
+    expect(rate).toBe(SAMPLE_RATE);
+    const want = expected(phrase, beatClicks);
+    expect(samples.length / SAMPLE_RATE).toBeCloseTo((phrase.countIn + phrase.beats) * 60 / phrase.bpm + 0.6, 4);
+    expect(samples.length).toBe(want.length);
+    let worst = 0;
+    let where = 0;
+    for (let i = 0; i < want.length; i++) {
+        const d = Math.abs(samples[i] - want[i]);
+        if (d > worst) { worst = d; where = i; }
+    }
+    expect(worst, `the sound as Rhythm makes it (the largest difference is at ${(where / SAMPLE_RATE).toFixed(3)} s)`).toBeLessThan(1e-6);
+
+    const beat = 60 / phrase.bpm;
+    const from = (b: number, s = 0) => Math.round(((phrase.countIn + b) * beat + s) * SAMPLE_RATE);
+    const peak = (a: number, z: number) => { let p = 0; for (let i = a; i < z; i++) p = Math.max(p, Math.abs(samples[i])); return p; };
+    for (let b = 0; b < phrase.beats; b++) {
+        const struck = phrase.notes.some(([at]) => at === b);
+        const held = phrase.notes.some(([at, n]) => at < b && b < at + n);
+        if (struck) expect(peak(from(b), from(b, 0.04)), `beat ${b}: a note starts`).toBeGreaterThan(0.1);
+        else if (held) expect(peak(from(b), from(b, 0.04)), `beat ${b}: the note is held`).toBeGreaterThan(0.1);
+        else {
+            const tick = click(b % phrase.metre === 0);
+            let off = 0;
+            for (let i = from(b); i < from(b + 1); i++) off = Math.max(off, Math.abs(samples[i] - (beatClicks ? 0.35 * tick.at((i - from(b)) / SAMPLE_RATE) : 0)));
+            expect(off, `beat ${b}: a rest, ${beatClicks ? 'a click alone' : 'silent'}`).toBeLessThan(1e-6);
+        }
+    }
 }
 
 test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B', async ({ page }) => {
@@ -95,7 +151,8 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).getByRole('button', { name: 'Play rhythm' })).toBeFocused();
     await page.keyboard.press('Space');
     await expect.poll(async () => (await tape(page)).active).toBe(1);
-    await expectTrack(page, 0, 80, 4, 4, 8, [0, 1, 3, 6], true);
+    // The brief's attacks, after the count-in: 0, 0.75, 2.25 and 4.5 s (beats 0, 1, 3 and 6 at 80 beats a minute).
+    await expectTrack(page, 0, { bpm: 80, metre: 4, countIn: 4, beats: 8, notes: [[0, 1], [1, 2], [3, 2], [6, 2]] }, true);
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('[aria-current=step]')).toContainText('Beat 1');
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
@@ -132,7 +189,7 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     expect(parts).toEqual(['rest', 'rest', 'strike', 'strike', 'hold', 'rest', 'strike', 'hold']);
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(2);
-    await expectTrack(page, 1, 100, 3, 3, 8, [2, 3, 6], false);
+    await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
     await view(page).getByRole('button', { name: 'Back to Notation' }).click();
     expect(await tape(page)).toEqual({ active: 0, max: 1, starts: 2, stops: 2 });
     await trigger(page).click();
@@ -155,7 +212,8 @@ test('a completed phrase does not supply the audio for the next handoff', async 
     await trigger(page).click();
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(2);
-    await expectTrack(page, 1, 80, 4, 4, 3, [0, 2], true);
+    // Three beats, shorter than the count-in: counted in by knocks, and every note a beat, so clapped.
+    await expectTrack(page, 1, { bpm: 80, metre: 4, countIn: 4, beats: 3, notes: [[0, 1], [2, 1]] }, true);
     await view(page).getByRole('button', { name: 'Back to Notation' }).click();
     expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
 });

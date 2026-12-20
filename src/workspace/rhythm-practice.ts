@@ -1,8 +1,7 @@
 // A read-only Rhythm view over Notation. It owns no editor, route, project or saved audio.
-import { mixHits } from '../audio/synth';
 import { Player, type Cue } from '../exercises/player';
+import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
 import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
-import { hitsOf } from '../teach/compile';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -77,8 +76,9 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             summary.textContent = `${def.beatsPerBar}/4 · ${def.tempo} beats per minute · ${def.countIn ? `${def.countIn}-beat count-in` : 'No count-in'} · ${pulse ? 'Pulse on' : 'Pulse off after count-in'}`;
             bars.replaceChildren(content);
             run = () => {
-                const { clicks, claps, seconds } = hitsOf(def);
-                const samples = mixHits([...(pulse ? clicks : clicks.slice(0, def.countIn)), ...claps], seconds);
+                // Rhythm's own sounds, timed by the tune: its count-in, and each note hummed for as long as it lasts.
+                const { samples } = phraseTrack(def, { beat: pulse });
+                const seconds = samples.length / SAMPLE_RATE;
                 const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
                     active?.removeAttribute('aria-current');
                     active = cells[beat - def.countIn];
