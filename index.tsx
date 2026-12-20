@@ -26,7 +26,8 @@ import {
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
-import type { MakeDoor } from "./src/workspace/make-board";
+import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
+import { paintLitBox } from "./src/notation/stave-page";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
 import { carryOverCalm, keepReduce, keptReduce, reduceOnDevice, resolveReduce } from "./src/ui/reduce-animation";
@@ -1338,7 +1339,7 @@ function setupEventListeners() {
         // A slider or a switch keeps the focus after it is used, so Undo and Redo pass it (KD50); its other keys are its
         // own, as they always were (Delete on a focused slider deletes no tile).
         if (focus instanceof HTMLInputElement) return;
-        if (appState.currentView === 'define-symbols-view' && (e.key === 'Delete' || e.key === 'Backspace')) {
+        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')) {
             deleteSelectedSymbols();
         }
         if (appState.currentView === 'sync-view') {
@@ -3116,6 +3117,8 @@ function switchView(viewId: string) {
     if (viewId === 'result-view') { shutResultSettings(); setupResultView(); }
 
     updateStepper(viewId);
+    // A maker with its own Undo (Notation's stave) has it on the Define view only: the buttons say which history is here.
+    if (makerHistory) updateUndoRedoUI();
 }
 
 // --- Workflow Progress Stepper ---
@@ -3397,6 +3400,13 @@ let makeActive = false;
 /** The board maker hears each project that opens (src/workspace/make-board.ts): a board made from cards comes back as it was made. */
 let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
 /**
+ * The Undo and Redo of a maker that writes its board on a page of its own (Notation's stave, src/workspace/stave-maker.ts),
+ * which the app bar's buttons and Ctrl+Z take on the Define view; null for every other maker and for See Song.
+ */
+let makerHistory: MakerHistory | null = null;
+/** The maker's own history where it is the one in use: on the Define view. */
+const makerHistoryHere = (): MakerHistory | null => (appState.currentView === 'define-symbols-view' ? makerHistory : null);
+/**
  * Which version of the app this address is: /resource-creator-rhythm/ is the Rhythm version (the board maker, with the
  * tray of Rhythm cards), /resource-creator/ is the main app (null). The version is the address, so Back and Start over
  * stay in it, and a version has no Set Order or Sync step: the tempo does their job.
@@ -3572,6 +3582,18 @@ const makeDoor: MakeDoor = {
     say: announceMake,
     holdExports: (work) => holdExportsUntil(work),
     onOpened: (listener) => { madeOpened = listener; },
+    ownHistory(history) {
+        makerHistory = history;
+        updateUndoRedoUI();
+        return updateUndoRedoUI;
+    },
+    keepMusic(music) {
+        // Replaces the board's music, leaving any other resource the project has; a board with none has no list.
+        const { resources, ...rest } = appState.origin;
+        const kept = [...(resources ?? []).filter((r) => r.id !== 'board'), ...(music ? [music] : [])];
+        appState.origin = kept.length > 0 ? { ...rest, resources: kept } : rest;
+    },
+    keysTaken: () => exportLocked() || dialogOpen(),
 };
 
 function openRequestedMake() {
@@ -8548,26 +8570,33 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         });
     }
 
-    // Glow highlight around the active tile (skip before the song starts).
+    // Glow highlight around the active tile (skip before the song starts). A board written on the stave lights its
+    // beat's box instead, as the mock-up the owner approved shows (src/notation/stave-page.ts): filled yellow, or a pale
+    // middle in a gold frame where the notes are in their bells' colours (a yellow fill would hide mi, which is yellow).
     if (!preStart) {
         const hx = (sym.x - box.x) * scale;
         const hy = (sym.y - box.y) * scale - scroll;
         const hw = sym.width * scale;
         const hh = sym.height * scale;
-        // Gentle breathing glow (steady under Reduce animation).
-        const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
-        ctx.save();
-        ctx.strokeStyle = '#ffd21e';
-        ctx.lineWidth = 4 * k;
-        ctx.shadowColor = 'rgba(255, 210, 30, ' + pulse.toFixed(2) + ')';
-        ctx.shadowBlur = 26 * pulse * k;
-        roundRect(ctx, hx - 4 * k, hy - 4 * k, hw + 8 * k, hh + 8 * k, 10 * k);
-        ctx.stroke();
-        // A second pass thickens the glow without a hard edge.
-        ctx.shadowBlur = 44 * pulse * k;
-        ctx.globalAlpha = 0.5;
-        ctx.stroke();
-        ctx.restore();
+        const stave = boardResourceOf(appState.origin.resources)?.stave;
+        if (stave) {
+            paintLitBox(ctx, { x: hx, y: hy, width: hw, height: hh }, stave.colours, scale);
+        } else {
+            // Gentle breathing glow (steady under Reduce animation).
+            const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
+            ctx.save();
+            ctx.strokeStyle = '#ffd21e';
+            ctx.lineWidth = 4 * k;
+            ctx.shadowColor = 'rgba(255, 210, 30, ' + pulse.toFixed(2) + ')';
+            ctx.shadowBlur = 26 * pulse * k;
+            roundRect(ctx, hx - 4 * k, hy - 4 * k, hw + 8 * k, hh + 8 * k, 10 * k);
+            ctx.stroke();
+            // A second pass thickens the glow without a hard edge.
+            ctx.shadowBlur = 44 * pulse * k;
+            ctx.globalAlpha = 0.5;
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     // Musical direction caption for the active tile, if any.
@@ -11902,14 +11931,17 @@ function updateUndoRedoUI() {
         // snapshot is an edit already, so it can be undone, and leaves nothing to redo.
         const recording = appState.isRecordingSync;
         const pending = pendingSnapshot !== null;
-        if (dom.global.btnUndo) dom.global.btnUndo.disabled = recording || (undoStack.length <= 1 && !pending);
-        if (dom.global.btnRedo) dom.global.btnRedo.disabled = recording || pending || redoStack.length === 0;
+        const own = makerHistoryHere();
+        if (dom.global.btnUndo) dom.global.btnUndo.disabled = own ? !own.canUndo() : recording || (undoStack.length <= 1 && !pending);
+        if (dom.global.btnRedo) dom.global.btnRedo.disabled = own ? !own.canRedo() : recording || pending || redoStack.length === 0;
         if (dom.global.btnSave) dom.global.btnSave.disabled = appState.pages.length === 0;
         if (dom.global.btnSavePackage) dom.global.btnSavePackage.disabled = appState.pages.length === 0;
     }
 }
 
 async function historyUndo() {
+    const own = makerHistoryHere();
+    if (own) { own.undo(); return; }
     if (appState.isRecordingSync) return;   // KD42: a recording is ended by its own controls, not by Undo
     flushPendingSnapshot();
     if (undoStack.length <= 1) return;
@@ -11922,6 +11954,8 @@ async function historyUndo() {
 }
 
 async function historyRedo() {
+    const own = makerHistoryHere();
+    if (own) { own.redo(); return; }
     if (appState.isRecordingSync) return;
     flushPendingSnapshot();   // an edit waiting for its snapshot is newer than anything left to redo
     if (redoStack.length === 0) return;

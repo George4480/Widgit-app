@@ -86,15 +86,16 @@ describe('the stave cards', () => {
         }
     });
 
-    it('the pitch cards are a board maker of their own, paired with the stave cards: C to High C, held, each with its picture', () => {
+    it('the pitch cards are a board maker of their own, no longer paired with the stave cards (Notation is written on the stave): C to High C, held, each with its picture', () => {
         expect(resourceSetFor('pitches')).toBe(PITCH_CARD_RESOURCES);
         expect(RESOURCE_SETS).toContain(PITCH_CARD_RESOURCES);
         expect(PITCH_CARD_RESOURCES.timing).toBe('held');
         expect(PITCH_CARD_RESOURCES.title).toBe('Pitch cards');
         expect(PITCH_CARD_RESOURCES.cards.map((c) => c.id)).toEqual(STAVE_NOTES.map((n) => `pitch-${n}`));
         expect(PITCH_CARD_RESOURCES.cards.map((c) => c.name)).toEqual(STAVE_NOTES.map((n) => PITCH_NAME[n]));
-        expect(NOTATION_RESOURCES.other).toEqual({ id: 'pitches' });
-        expect(PITCH_CARD_RESOURCES.other).toEqual({ id: 'notation' });
+        // Neither offers the other by a switch: Notation's Create is the stave, and its cards only reopen old boards.
+        expect(NOTATION_RESOURCES.other).toBeUndefined();
+        expect(PITCH_CARD_RESOURCES.other).toBeUndefined();
         expect([NOTATION_RESOURCES.kind, PITCH_CARD_RESOURCES.kind]).toEqual(['Stave cards', 'Pitch cards']);
         for (const { id } of PITCH_CARD_RESOURCES.cards) {
             expect(CARD_PITCHES[id], `${id} sounds at its pitch`).toBe(MIDI[id.replace(/^pitch-/, '') as keyof typeof MIDI]);

@@ -125,10 +125,11 @@ const STAFF_CARDS: readonly Card[] = [
 ];
 
 /**
- * The stave cards, on a screen of their own: each note is held for the length chosen, as a bell is. The clef is on the
- * left of the card and the pitch at the bottom, so the length is said in its top-right corner, above the stave. The
- * notes are black: a bell's colour is a scale point (do is scale point 1, wherever the key puts it), and a note on the
- * stave is a pitch. Without its pitch a card shows the note alone. They pair with the pitch cards, a screen of their own.
+ * Notation's: the stave cards. Notation's Create writes its board on the stave itself (src/workspace/stave-maker.ts),
+ * one box a beat, since the owner's mock-up of 20 December 2026; a board made from these cards before then still opens,
+ * and its audio is made again from them. On a card the clef is on the left and the pitch at the bottom, so a held note's
+ * length was said in its top-right corner, above the stave. The notes are black: a bell's colour is a scale point (do is
+ * scale point 1, wherever the key puts it), and a note on a card is a pitch. Without its pitch a card shows the note alone.
  */
 export const NOTATION_RESOURCES: ResourceSet = {
     id: 'notation',
@@ -140,7 +141,6 @@ export const NOTATION_RESOURCES: ResourceSet = {
     badge: 'top-right',
     cards: STAFF_CARDS,
     kind: 'Stave cards',
-    other: { id: 'pitches' },
 };
 
 /** The pitch cards, middle C to the C above: the pitch alone, drawn by the app (src/notation/stave.ts, drawPitchCard). */
@@ -156,8 +156,9 @@ const PITCH_CARDS: readonly Card[] = [
 ];
 
 /**
- * The pitch cards, on a screen of their own, paired with the stave cards: each held for the length chosen, which is said
- * in the top-left corner, in the band each card keeps free above its pitch.
+ * The pitch cards, on a screen of their own (/resource-creator-pitches/): each held for the length chosen, which is said
+ * in the top-left corner, in the band each card keeps free above its pitch. Their switch to the stave cards went with
+ * the stave cards' tray, when Notation's board moved onto the stave.
  */
 export const PITCH_CARD_RESOURCES: ResourceSet = {
     id: 'pitches',
@@ -166,7 +167,6 @@ export const PITCH_CARD_RESOURCES: ResourceSet = {
     timing: 'held',
     cards: PITCH_CARDS,
     kind: 'Pitch cards',
-    other: { id: 'notation' },
 };
 
 export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES];

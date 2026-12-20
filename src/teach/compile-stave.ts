@@ -16,6 +16,7 @@ import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { schedule } from '../music/rhythm';
 import { STAVE_PAGE, boxOf, eventsOf, keyOfTune, layoutOf, lengthOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type ProjectDraft } from '../project';
+import type { BoardResource } from '../project/resources';
 import { BoardError, boardTracks, marksFollowing, type BoardMarks, type CompiledBoard } from './compile-board';
 import { GENERATED_AT } from './compile';
 import { pitchHitsOf } from './compile-pitch';
@@ -27,7 +28,7 @@ export interface StavePlace {
     readonly page: number;
     /** A line: which line of its page it is, 0 first. A box: which beat of the tune, 0 first. */
     readonly n: number;
-    /** In the page's pixels. */
+    /** In the page's pixels, on the pixels its picture is cut on (onPictureGrid). */
     readonly rect: Rect;
 }
 
@@ -52,6 +53,23 @@ export interface StaveBoardInput {
 }
 
 /**
+ * How many pixels of a picture a page pixel is: the maker draws the board this much larger and cuts each picture from it
+ * (src/workspace/stave-maker.ts). Enough for a page shown a whole screen high.
+ */
+export const PICTURE_SCALE = 2;
+
+/**
+ * A place on the pixels the pictures are cut on (a page pixel is PICTURE_SCALE of them), each edge to the nearest. A
+ * picture is then cut whole, its shape exactly its place's, so a box's picture lies exactly over its line's picture in
+ * the video, the stave lines meeting (a shape a sliver off was drawn a sliver smaller, inside a white edge).
+ */
+export function onPictureGrid(r: Rect): Rect {
+    const k = PICTURE_SCALE;
+    const x = Math.round(r.x * k) / k, y = Math.round(r.y * k) / k;
+    return { x, y, width: Math.round((r.x + r.width) * k) / k - x, height: Math.round((r.y + r.height) * k) / k - y };
+}
+
+/**
  * The pictures of the video a tune makes, page by page: on each page, the lines of stave the tune reaches, in order,
  * then each box from the first to the end of the tune. A line's picture is drawn first, so its boxes are over it.
  */
@@ -62,8 +80,8 @@ export function stavePlaces(tune: StaveTune): StavePlace[][] {
         const b = boxOf(layout, i);
         while (pages.length <= b.page) pages.push({ lines: [], boxes: [] });
         const p = pages[b.page];
-        if (!p.lines.some((l) => l.n === b.line)) p.lines.push({ kind: 'line', page: b.page, n: b.line, rect: lineBandOf(b.line) });
-        p.boxes.push({ kind: 'box', page: b.page, n: i, rect: b.rect });
+        if (!p.lines.some((l) => l.n === b.line)) p.lines.push({ kind: 'line', page: b.page, n: b.line, rect: onPictureGrid(lineBandOf(b.line)) });
+        p.boxes.push({ kind: 'box', page: b.page, n: i, rect: onPictureGrid(b.rect) });
     }
     return pages.map((p) => [...p.lines, ...p.boxes]);
 }
@@ -80,12 +98,24 @@ export function musicOf(tune: StaveTune, title: string, tempo: number, countIn: 
     }
 }
 
+/**
+ * The tune as the board's music, as a project keeps it (format 0.2.1 `resources`): its key, time, notes and rests, the
+ * sound it is played with, and how its notes are shown, so the board opens on the stave as it was written. Throws a
+ * BoardError where the tune cannot be music yet (no notes) or is too long.
+ */
+export function staveMusicOf(tune: StaveTune, input: Pick<StaveBoardInput, 'title' | 'tempo' | 'sound' | 'beat' | 'countIn'>): BoardResource {
+    if (!tune.notes.some((n) => n.step !== null)) throw new BoardError('Write a note on the stave first.');
+    const definition = musicOf(tune, input.title, input.tempo, input.countIn ?? 4);
+    const sound = pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND;
+    return { id: 'board', kind: 'pitch', set: 'notation', definition, sound: { sound, beat: input.beat !== false }, stave: { colours: tune.colours, names: tune.names } };
+}
+
 /** The project and tracks for a tune written on the stave. Throws a BoardError saying what is wrong (no notes, too long). */
 export function compileStave(input: StaveBoardInput): CompiledBoard {
     const { tune } = input;
-    if (!tune.notes.some((n) => n.step !== null)) throw new BoardError('Write a note on the stave first.');
-    const def = musicOf(tune, input.title, input.tempo, input.countIn ?? 4);
-    const sound = pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND;
+    const music = staveMusicOf(tune, input);
+    const def = music.definition as PitchDefinition;
+    const sound = music.sound.sound!;
     const sched = schedule(toRhythm(def));
     const { clicks, bells, seconds } = pitchHitsOf(def, sound);
     const { full, backing, fileNames, assets, audio } = boardTracks(clicks, bells, seconds, input.beat);
@@ -119,10 +149,7 @@ export function compileStave(input: StaveBoardInput): CompiledBoard {
         assets,
         audio,
         // The tune as it was written, so the board opens on the stave as it was (format 0.2.1, with how its notes are shown).
-        resources: [{
-            id: 'board', kind: 'pitch', set: 'notation', definition: JSON.parse(JSON.stringify(def)), sound: { sound, beat: input.beat !== false },
-            stave: { colours: tune.colours, names: tune.names },
-        }],
+        resources: [JSON.parse(JSON.stringify(music))],
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);

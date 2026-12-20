@@ -11,7 +11,7 @@ import {
 } from '../../src/notation/stave-board';
 import { defaultGrid, defaultScaffold, defaultStyle, migrate, readResources, type Issue } from '../../src/project';
 import { BoardError, compileBoard } from '../../src/teach/compile-board';
-import { compileStave, musicOf, stavePlaces, type StavePlace } from '../../src/teach/compile-stave';
+import { PICTURE_SCALE, compileStave, musicOf, onPictureGrid, stavePlaces, staveMusicOf, type StavePlace } from '../../src/teach/compile-stave';
 
 /** A picture that says where it is, so a test can tell which picture went where. */
 const picture = (p: StavePlace) => `data:image/png;base64,${p.kind}${p.page}x${p.n}`;
@@ -61,8 +61,8 @@ describe('the video of a tune written on the stave', () => {
         expect(made.project.pages).toHaveLength(1);
         // The line first, so its boxes are drawn over it; then the boxes, in the order of the beats.
         expect(page.symbols.map((s) => s.customImageBase64)).toEqual([picture({ kind: 'line', page: 0, n: 0, rect: lineBandOf(0) }), ...[0, 1, 2, 3].map((i) => picture({ kind: 'box', page: 0, n: i, rect: boxOf(layout, i).rect }))]);
-        expect(page.symbols[0]).toMatchObject(lineBandOf(0));
-        for (let i = 0; i < 4; i++) expect(page.symbols[1 + i]).toMatchObject(boxOf(layout, i).rect);
+        expect(page.symbols[0]).toMatchObject(onPictureGrid(lineBandOf(0)));
+        for (let i = 0; i < 4; i++) expect(page.symbols[1 + i]).toMatchObject(onPictureGrid(boxOf(layout, i).rect));
         expect(made.project.globalSequence.map((s) => [s.page, s.sym])).toEqual([[0, 1], [0, 2], [0, 3], [0, 4]]);
         expect(page).toMatchObject({ width: STAVE_PAGE.width, height: STAVE_PAGE.height });
     });
@@ -82,14 +82,14 @@ describe('the video of a tune written on the stave', () => {
         const layout = layoutOf(4, STAVE_KEYS[0]);
         // 20 beats: the first line's 16 and 4 of the second.
         const two = make(tuneFrom(Array.from({ length: 5 }, () => [G, 4] as [number, number])));
-        expect(two.project.pages[0].symbols.slice(0, 2)).toEqual([expect.objectContaining(lineBandOf(0)), expect.objectContaining(lineBandOf(1))]);
+        expect(two.project.pages[0].symbols.slice(0, 2)).toEqual([expect.objectContaining(onPictureGrid(lineBandOf(0))), expect.objectContaining(onPictureGrid(lineBandOf(1)))]);
         expect(two.project.pages[0].symbols).toHaveLength(2 + 20);
         expect(two.project.globalSequence[0]).toMatchObject({ page: 0, sym: 2 });
         // 97 beats: a whole page of six lines (96 beats), then the first box of the second page.
         const tune = tuneFrom([...Array.from({ length: 24 }, () => [G, 4] as [number, number]), [C, 1]]);
         const pages = stavePlaces(tune);
         expect(pages.map((p) => p.filter((q) => q.kind === 'line').map((q) => q.n))).toEqual([[0, 1, 2, 3, 4, 5], [0]]);
-        expect(pages[1]).toEqual([{ kind: 'line', page: 1, n: 0, rect: lineBandOf(0) }, { kind: 'box', page: 1, n: 96, rect: boxOf(layout, 96).rect }]);
+        expect(pages[1]).toEqual([{ kind: 'line', page: 1, n: 0, rect: onPictureGrid(lineBandOf(0)) }, { kind: 'box', page: 1, n: 96, rect: onPictureGrid(boxOf(layout, 96).rect) }]);
         const made = make(tune);
         expect(made.project.pages).toHaveLength(2);
         expect(made.project.globalSequence.at(-1)).toMatchObject({ page: 1, sym: 1 });
@@ -240,5 +240,53 @@ describe('a tune that cannot be made into a video', () => {
         let stave = '';
         try { make(long, { tempo: 40 }); } catch (e) { stave = (e as Error).message; }
         expect(stave).toBe(cards);
+    });
+});
+
+describe('the pictures are cut on whole pixels', () => {
+    it('every place is on the grid the pictures are cut on, each edge within a quarter of a page pixel of where the board draws it', () => {
+        for (const time of [4, 3, 2] as BeatsPerBar[]) for (const key of STAVE_KEYS) {
+            // Two notes far apart: every box of three pages between them, and the lines of each page.
+            const tune: StaveTune = { ...NEW_TUNE, time, tonic: key.tonic, notes: [{ at: 0, beats: 1, step: C }, { at: 250, beats: 1, step: C }] };
+            const layout = layoutOf(time, key);
+            const places = stavePlaces(tune).flat();
+            expect(places.filter((p) => p.kind === 'box')).toHaveLength(251);
+            for (const p of places) {
+                const exact = p.kind === 'box' ? boxOf(layout, p.n).rect : lineBandOf(p.n);
+                const { x, y, width, height } = p.rect;
+                for (const v of [x, y, x + width, y + height]) expect(Number.isInteger(Math.round(v * PICTURE_SCALE * 1e6) / 1e6), `${p.kind} ${p.n}`).toBe(true);
+                expect(Math.abs(x - exact.x)).toBeLessThanOrEqual(0.25);
+                expect(Math.abs(y - exact.y)).toBeLessThanOrEqual(0.25);
+                expect(Math.abs(x + width - (exact.x + exact.width))).toBeLessThanOrEqual(0.25);
+                expect(Math.abs(y + height - (exact.y + exact.height))).toBeLessThanOrEqual(0.25);
+            }
+        }
+    });
+
+    it('a place already on the grid stays as it is; each edge goes to its nearest, so two places that meet still meet', () => {
+        expect(onPictureGrid({ x: 10.5, y: 3, width: 20, height: 7.5 })).toEqual({ x: 10.5, y: 3, width: 20, height: 7.5 });
+        expect(onPictureGrid({ x: 10.3, y: 3.2, width: 20.1, height: 7.1 })).toEqual({ x: 10.5, y: 3, width: 20, height: 7.5 });
+        const left = onPictureGrid({ x: 1.1, y: 0, width: 2.3, height: 1 }), right = onPictureGrid({ x: 3.4, y: 0, width: 2.2, height: 1 });
+        expect(left.x + left.width).toBe(right.x);
+    });
+});
+
+describe('the tune kept as the board\'s music', () => {
+    it('is what the video\'s project keeps: the tune in its key and time, the sound, the beat, and how the notes are shown', () => {
+        const tune = tuneFrom([[G, 2], [null, 1], [E, 1]], { tonic: 55, time: 3, colours: true, names: false });
+        const input = { title: 'My tune', tempo: 72, sound: 'xylophone', beat: false, countIn: 3 };
+        const music = staveMusicOf(tune, input);
+        expect(music).toEqual(readResources(make(tune, input).project.resources, [])?.[0]);
+        expect(music).toMatchObject({ id: 'board', kind: 'pitch', set: 'notation', sound: { sound: 'xylophone', beat: false }, stave: { colours: true, names: false } });
+        expect(music.definition).toMatchObject({ tempo: 72, countIn: 3, beatsPerBar: 3, tonic: 55 });
+        expect(tuneOf(music.definition as Parameters<typeof tuneOf>[0], music.stave)).toEqual(tuneOf(musicOf(tune, 'My tune', 72, 3), { colours: true, names: false }));
+    });
+
+    it('with the sound unknown it is the bell, the beat on if not said, the count-in four; with no note there is no music yet', () => {
+        const music = staveMusicOf(tuneFrom([[C, 1]]), { title: 'T', tempo: 60, sound: 'kazoo' });
+        expect(music.sound).toEqual({ sound: 'bell', beat: true });
+        expect(music.definition.countIn).toBe(4);
+        expect(() => staveMusicOf(NEW_TUNE, { title: 'T', tempo: 60 })).toThrow(new BoardError('Write a note on the stave first.'));
+        expect(() => staveMusicOf(tuneFrom([[null, 1]]), { title: 'T', tempo: 60 })).toThrow(BoardError);
     });
 });
