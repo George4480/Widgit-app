@@ -103,7 +103,7 @@ describe('fixture generator', () => {
         const pdfs = Object.keys(a.files).filter((f) => f.endsWith('.pdf'));
         // The board PDFs and the page-area PDFs, and no other.
         const boardPdfs = Object.values(a.boards).filter((b) => b.kind === 'pdf').length;
-        expect(boardPdfs).toBe(5);
+        expect(boardPdfs).toBe(6);
         expect(Object.keys(a.pageAreas).length).toBe(9);
         expect(pdfs.length).toBe(boardPdfs + Object.keys(a.pageAreas).length);
         for (const rel of pdfs) {

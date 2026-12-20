@@ -18,6 +18,7 @@ import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
 import { setExportSize } from './support/exports';
+import { expectA4Sheet, readPapers } from './support/pdf';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
@@ -967,6 +968,32 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await inView(page, 1), 'back at the top').toBe(true);
         await page.keyboard.press('PageDown');
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+    });
+
+    test.fail('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
+        tag: ['@known-defect', '@KD101', '@C11'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Each page of the score\'s PDF is 1058.67 x 1497.33 pt (373 x 528 mm), not A4 (595.28 x 841.89 pt): '
+                + 'downloadPdf (src/workspace/stave-maker.ts) gives jsPDF the sheet\'s 794 x 1123 pixels in its \'px\' unit, which jsPDF takes as 4/3 of a point.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        // The page is drawn at twice the sheet's 794 x 1123 pixels, as before: 1588 x 2246.
+        const drawn = { width: 1588, height: 2246 };
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const one = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        expect(one, 'a score of one page').toHaveLength(1);
+        expectA4Sheet(one[0], drawn, 'a one-page score');
+        // Then 24 notes of 4 beats: 97 beats with the C, past the 96 of a page of 4/4.
+        await page.locator('#stave-hold').selectOption('4');
+        await stave(page).focus();
+        for (let i = 0; i < 24; i++) await page.keyboard.press('e');
+        await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
+        const two = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        expect(two, 'a score of two pages').toHaveLength(2);
+        two.forEach((paper, i) => expectA4Sheet(paper, drawn, `page ${i + 1} of a two-page score`));
     });
 
     test('every control is named, a target at least 24 px each way, its text can be read, and all of it is in the window at 1280 x 720', async ({ page }) => {

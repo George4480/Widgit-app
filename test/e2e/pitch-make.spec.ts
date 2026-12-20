@@ -8,6 +8,7 @@ import { hook, undoInfo } from './support/app';
 import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
 import { loudestNote, openAudio, setAudio } from './support/audio';
 import { captureDownload } from './support/app';
+import { expectA4Sheet, readPapers } from './support/pdf';
 import { loadAndWait } from './migration/helpers';
 import { differences } from '../../src/project';
 import { expect, test } from './support/test';
@@ -157,6 +158,26 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(files.vocal).toBe('my-board-full.wav');
         expect(files.backing).toBe('my-board-backing.wav');
         expect(page.url()).toMatch(/\/resource-creator-pitch\/$/);
+    });
+
+    test.fail('the printable board is A4: printed at Actual size, each page is 210 x 297 mm with the whole board on it, at the pixels it was drawn with', {
+        tag: ['@known-defect', '@KD101', '@C11'],
+        annotation: {
+            type: 'known-defect',
+            description: 'Each page of the board PDF is 1058.67 x 1497.33 pt (373 x 528 mm), not A4 (595.28 x 841.89 pt): '
+                + 'downloadBoardPdf gives jsPDF the board\'s 794 x 1123 pixels in its \'px\' unit, which jsPDF takes as 4/3 of a point.',
+        },
+    }, async ({ page }) => {
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await page.locator('#btn-add-page').click();
+        await page.locator('#make-beats').selectOption('2');
+        await card(page, 'Sol').click();
+        await expect.poll(async () => (await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([1, 1]);
+        const papers = await readPapers((await captureDownload(page, () => page.locator('#btn-download-pdf').click())).buffer);
+        expect(papers, 'a PDF page for each board page').toHaveLength(2);
+        // The board's sheet is 794 x 1123 pixels (A4 at 96 to the inch), and its picture in the PDF is that, as before.
+        papers.forEach((paper, i) => expectA4Sheet(paper, { width: 794, height: 1123 }, `page ${i + 1}`));
     });
 
     test('in the video a held card shows its note large and dark in a white badge, a fifth of the card wide, top left', async ({ page }) => {

@@ -5,7 +5,7 @@
 // a describe block or in a title count exactly as they do in a run):
 //
 //  - every checklist row (C01–C18) has at least one test tagged with its ID;
-//  - every open known defect (KDnn) has at least one expected-fail test
+//  - every open known defect (KDnn, or KDnnn past KD99) has at least one expected-fail test
 //    (test.fail) tagged with its ID, and a fixed one has only normal tests;
 //  - every expected-fail test is tagged with a listed known defect and carries a
 //    `known-defect` annotation that says what is wrong;
@@ -19,12 +19,13 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const README = 'test/README.md';
-const ID = /^(?:C|KD)\d{2}$/;
+// Known defects passed KD99, so their numbers have two digits or three.
+const ID = /^(?:C\d{2}|KD\d{2,3})$/;
 
 const readme = fs.readFileSync(README, 'utf8');
 const rows = [...readme.matchAll(/^\|\s*(C\d{2})\s*\|/gm)].map((m) => m[1]);
 const defects = new Map(
-    [...readme.matchAll(/^\|\s*(KD\d{2})\s*\|\s*(open|fixed\b[^|]*?)\s*\|/gm)].map((m) => [m[1], m[2]]),
+    [...readme.matchAll(/^\|\s*(KD\d{2,3})\s*\|\s*(open|fixed\b[^|]*?)\s*\|/gm)].map((m) => [m[1], m[2]]),
 );
 const failures = [];
 if (!rows.length) failures.push(`${README} lists no checklist rows (| C01 | …).`);
