@@ -18,6 +18,7 @@ import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
 import { setExportSize } from './support/exports';
+import { expectA4Sheet, readPapers } from './support/pdf';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
@@ -82,8 +83,15 @@ function nameArea(index: number, layout: StaveLayout = IN_C): Rect {
     return { x: b.rect.x, y: staveTop(b.line) + 6.2 * s, width: b.rect.width, height: 1.5 * s };
 }
 
-/** Where a point of the board's page is on the screen. */
+/** Where a point of the board's page is on the screen, read once the board has stopped moving. The view slides up
+ *  10 px as it is shown (fadeIn, 0.3 s); a point read during the slide is off by up to that much by the time the
+ *  pointer arrives, and half a step of the stave is 4.5 px on screen, so a click meant for A wrote G. */
 async function onScreen(page: Page, p: { x: number; y: number }): Promise<{ x: number; y: number }> {
+    await page.locator('#stave-canvas').evaluate((c) => {
+        const running: Animation[] = [];
+        for (let el: Element | null = c; el; el = el.parentElement) running.push(...el.getAnimations());
+        return Promise.all(running.filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)));
+    });
     const r = (await page.locator('#stave-canvas').boundingBox())!;
     return { x: r.x + (p.x / STAVE_PAGE.width) * r.width, y: r.y + (p.y / STAVE_PAGE.height) * r.height };
 }
@@ -967,6 +975,27 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await inView(page, 1), 'back at the top').toBe(true);
         await page.keyboard.press('PageDown');
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+    });
+
+    test('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
+        tag: ['@KD101', '@C11'],
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        // The page is drawn at twice the sheet's 794 x 1123 pixels, as before: 1588 x 2246.
+        const drawn = { width: 1588, height: 2246 };
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const one = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        expect(one, 'a score of one page').toHaveLength(1);
+        expectA4Sheet(one[0], drawn, 'a one-page score');
+        // Then 24 notes of 4 beats: 97 beats with the C, past the 96 of a page of 4/4.
+        await page.locator('#stave-hold').selectOption('4');
+        await stave(page).focus();
+        for (let i = 0; i < 24; i++) await page.keyboard.press('e');
+        await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
+        const two = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        expect(two, 'a score of two pages').toHaveLength(2);
+        two.forEach((paper, i) => expectA4Sheet(paper, drawn, `page ${i + 1} of a two-page score`));
     });
 
     test('every control is named, a target at least 24 px each way, its text can be read, and all of it is in the window at 1280 x 720', async ({ page }) => {

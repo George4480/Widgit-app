@@ -24,6 +24,7 @@ import type { BoardResource } from '../project/resources';
 import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
 import type { ResourceSet } from '../teach/resource-sets';
+import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { openMade, type SetDoor } from './open-made';
 
@@ -346,7 +347,10 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         try { await downloadPdf(editor.state.tune); } catch (e) { console.error(e); say('The PDF could not be made.'); } finally { pdf.disabled = false; }
     };
 
-    /** The board as a PDF, a page of A4 for each page the tune reaches, without the blue box. */
+    /**
+     * The board as a PDF, a page of A4 for each page the tune reaches, without the blue box. The sheet is drawn at
+     * twice its 794 x 1123 pixels and placed on A4 paper (src/runtime/paper.ts), so it prints at its size at Actual size.
+     */
     const downloadPdf = async (tune: StaveTune) => {
         const layout = layoutOf(tune.time, keyOfTune(tune));
         const pages = Math.max(1, Math.ceil(lengthOf(tune) / layout.perPage));
@@ -358,14 +362,15 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         page.height = STAVE_PAGE.height * k;
         const pctx = page.getContext('2d');
         if (!pctx) throw new Error('The board could not be drawn.');
-        const { width: W, height: H } = STAVE_PAGE;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'px', format: [W, H] });
+        const paper = printedPage(STAVE_PAGE.width, STAVE_PAGE.height, 'made');
+        const { x, y, width, height } = paper.picture;
+        const doc = new jsPDF({ orientation: paper.orientation, unit: 'pt', format: [paper.width, paper.height] });
         for (let n = 0; n < pages; n++) {
-            if (n > 0) doc.addPage([W, H], 'portrait');
+            if (n > 0) doc.addPage([paper.width, paper.height], paper.orientation);
             pctx.setTransform(k, 0, 0, k, 0, 0);
             paintScene(pctx, staveScene(tune, n));
             // Deflated, as a PNG's pixels are: left as they are, an A4 page at twice its size is 10.7 MB of raw pixels.
-            doc.addImage(page.toDataURL('image/png'), 'PNG', 0, 0, W, H, undefined, 'FAST');
+            doc.addImage(page.toDataURL('image/png'), 'PNG', x, y, width, height, undefined, 'FAST');
         }
         doc.save('my-tune.pdf');
         say(pages === 1 ? 'The board is saved as a PDF.' : `The board is saved as a PDF of ${pages} pages.`);

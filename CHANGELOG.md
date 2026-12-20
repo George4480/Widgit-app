@@ -4,6 +4,33 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The board PDF prints at its size: A4 for a board made in the app, its own paper for an uploaded one (KD101, KD102)
+
+**Where this comes from:** the owner downloaded fresh Rhythm and Pitch boards and a one- and a two-page Notation score,
+and every page measured 373 × 528 mm: they look like A4 on screen, but the file told the printer the paper was much
+bigger. They asked for generated pages on A4 that print correctly at Actual size, uploaded boards kept on their own
+paper, and tests that measure the downloaded file.
+- **A board made in the app prints on A4 (KD101).** The board PDF of a board made on a Create page from cards, of a
+  board begun with Create Symbol Board, and Notation's Download PDF: each page is now 210 × 297 mm (595.28 × 841.89 pt),
+  with the whole board on it, as large as the paper allows and in the middle. The pictures are the same (a card board's
+  page at 794 × 1123 pixels, the stave at twice that), and so are the margins, the notation and the colours. Printed at
+  Actual size, a sheet of A4 is the board as drawn; before, each page said it was 373 × 528 mm, 16/9 of A4's width and
+  height, so at Actual size a sheet of A4 held only part of the board, and only Fit to page printed it whole. A wide
+  page the app made (one built from a video) goes on A4 turned on its side.
+- **An uploaded board keeps its own paper (KD102).** A page from an uploaded PDF prints on that page's own paper, the
+  way up it is: a 16:9 slide (960 × 540 pt) is a wide page of 960 × 540 pt with the whole slide on it. Before, a page
+  from a PDF came out at 8/3 of its size, an A4 board at 560 × 792 mm, and every page was made portrait, so a wide one
+  was cut off. A page is read in whole pixels at 2 to the point, so its paper is within half a point of the original
+  (an A4 board's is 595 × 841.5 pt). A page from an uploaded picture prints at 96 pixels to the inch, the size a browser
+  shows it, since a picture says nothing about paper: a picture larger than 794 × 1123 pixels is larger than A4. A page
+  added to an uploaded board takes the first page's paper. An uploaded board reaches the board PDF where the board
+  tools show: on a Create page, in a project made from it.
+- Which paper a page gets follows where it came from, never its size in pixels. The board images ZIP and the videos
+  are unchanged.
+- Tests whose expectations changed: `characterisation/c11-exports-ui.spec.ts` (the board PDF of a board begun with
+  Create Symbol Board is a page of A4; it recorded 4/3 of the board's pixels in points). New: `board-pdf.spec.ts`, the
+  A4 tests in `rhythm-make.spec.ts`, `pitch-make.spec.ts` and `notation-make.spec.ts`, and `test/unit/paper.test.ts`.
+
 ## Unreleased — Notation's Create: the tune written on the stave (KD97, KD98)
 
 **Where this comes from:** the owner asked for Notation's Create to be reworked "as small hashed tiles on the stave",

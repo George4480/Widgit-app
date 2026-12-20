@@ -194,6 +194,8 @@ function rasterPicture(seed) {
 }
 
 const A4 = { w: 595.28, h: 841.89 };
+/** A 16:9 slide, 13.33 x 7.5 inches: the page a slide made in a presentation program is saved as. Landscape, and not A4. */
+const SLIDE = { w: 960, h: 540 };
 
 /**
  * A board page layout: a grid of bordered tiles, each a picture above its word.
@@ -524,6 +526,10 @@ function boardSpecs() {
         'a4p-4x4-alt': {
             description: 'The A4 portrait 4 x 4 layout and words with different pictures',
             pages: [{ size: A4, tiles: populate(portrait(4, 4), 0, 1) }],
+        },
+        'slide-16x9': {
+            description: 'A 16:9 slide (960 x 540 pt), 4 x 2 tiles',
+            pages: [{ size: SLIDE, tiles: populate(gridLayout(SLIDE, 4, 2), 0) }],
         },
     };
 }

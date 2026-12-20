@@ -16,6 +16,7 @@ import { captureDownload, hook, pngSize } from '../support/app';
 import { exportFile, setExportSize } from '../support/exports';
 import { buildProject } from '../support/project';
 import { parseWebm } from '../support/webm';
+import { expectA4Sheet, readPapers } from '../support/pdf';
 import {
     animationsDone, confirmModal, CUSTOM1_PINK, finishOrder, levelButton, navItems, orderReady, previewButton, stagesSwitch,
     stripButton, stripItems, syncReady, timedProject, timings, untimedSync,
@@ -32,41 +33,20 @@ const videoSize = (webm: Buffer) => {
 };
 
 test.describe('@C11 board downloads', () => {
-    test('the board PDF is one page, 4/3 of the board\'s pixel size in points, holding one picture of the whole board (read with pdf.js)', async ({ page }) => {
+    test('the board PDF is one page of A4 holding one picture of the whole board at its pixels, as large as the paper allows and in the middle (read with pdf.js)', {
+        tag: ['@KD101'],
+    }, async ({ page }) => {
         await buildProject(page, 'board-mode');
         const board = (await hook(page, 'getPages'))[0];
         expect([board.width, board.height]).toEqual([794, 1123]);
         const file = await captureDownload(page, () => page.locator('#btn-download-pdf').click());
         expect(file.name).toBe('symbol-board.pdf');
-
-        const mod = await import('pdfjs-dist/legacy/build/pdf.mjs');
-        const pdfjs = (mod as any).default ?? mod;
-        const task = pdfjs.getDocument({ data: new Uint8Array(file.buffer) });
-        const doc = await task.promise;
-        try {
-            expect(doc.numPages).toBe(1);
-            const pdfPage = await doc.getPage(1);
-            const [x0, y0, w, h] = pdfPage.view as number[];
-            // Recorded as it is: jsPDF's 'px' unit is 96/72 pt here, so the board's
-            // 794 x 1123 px page (A4 at 96 dpi) is a 1058.67 x 1497.33 pt PDF page,
-            // not A4 (595 x 842 pt).
-            expect([x0, y0]).toEqual([0, 0]);
-            expect(w).toBeCloseTo((board.width * 4) / 3, 2);
-            expect(h).toBeCloseTo((board.height * 4) / 3, 2);
-
-            const ops = await pdfPage.getOperatorList();
-            const images = (ops.fnArray as number[]).flatMap((fn, i) => (fn === pdfjs.OPS.paintImageXObject ? [i] : []));
-            expect(images.length, 'images painted on the page').toBe(1);
-            // One picture of the board at its pixel size...
-            expect(ops.argsArray[images[0]].slice(1)).toEqual([board.width, board.height]);
-            // ...stretched over the whole page by the transform before it.
-            const before = (ops.fnArray as number[]).slice(0, images[0]).lastIndexOf(pdfjs.OPS.transform);
-            expect(before).toBeGreaterThanOrEqual(0);
-            expect((ops.argsArray[before] as number[]).map((v) => Math.round(v * 100) / 100))
-                .toEqual([Math.round(w * 100) / 100, 0, 0, Math.round(h * 100) / 100, 0, 0]);
-        } finally {
-            await task.destroy();   // pdf.js 6 releases a document through the task that opened it
-        }
+        // A page the app made is printed on A4 (KD101). It was recorded here as 4/3 of the board's pixels in points
+        // (1058.67 x 1497.33 pt): jsPDF's 'px' unit is 4/3 of a point, and the board's 794 x 1123 pixels (A4 at 96 to
+        // the inch) were given to it as the paper.
+        const papers = await readPapers(file.buffer);
+        expect(papers).toHaveLength(1);
+        expectA4Sheet(papers[0], { width: board.width, height: board.height }, 'the board');
     });
 
     test('the board images ZIP holds one PNG per tile that decodes at the tile\'s size and shows that tile', async ({ page }) => {
