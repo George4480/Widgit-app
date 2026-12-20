@@ -66,6 +66,33 @@ const tape = (page: Page) => page.evaluate(() => {
     return { active: state.active, max: state.max, starts: state.starts.length, stops: state.stops };
 });
 
+/**
+ * Whether the practice's sound plays, read once its first beat is lit: by then the Player, which waits up to a second
+ * for the browser's sound to wake, has started it or gone on without it. In Chromium it must play. Firefox on CI keeps
+ * every AudioContext suspended (the export tests found it on 18 December 2026, KD65), and the Player then lights the
+ * beats in time without sound, as it does for Rhythm. That is taken only outside Chromium, and only where an
+ * AudioContext of the test's own, asked to run, stays suspended too, so a page that failed to start a sound the browser
+ * could play is not taken for a browser that cannot play one. The report then says the sound went unchecked.
+ */
+async function soundPlays(page: Page, browserName: string): Promise<boolean> {
+    const { active, starts } = await tape(page);
+    if (starts > 0) {
+        expect(active, 'one sound at a time').toBe(1);
+        return true;
+    }
+    expect(browserName, 'Chromium plays the sound').not.toBe('chromium');
+    const own = await page.evaluate(async () => {
+        const context = new AudioContext();
+        await Promise.race([context.resume().catch(() => {}), new Promise((done) => setTimeout(done, 2000))]);
+        const state = context.state;
+        void context.close().catch(() => {});
+        return state;
+    });
+    expect(own, "this browser's own sound will not start here either").toBe('suspended');
+    test.info().annotations.push({ type: 'no sound', description: `${browserName}: an AudioContext stays suspended here, so the practice was checked without its sound` });
+    return false;
+}
+
 /** A phrase as the brief writes it: beats a minute, beats in a bar, the count-in, how many beats it lasts, and each note's first beat and length. */
 interface Phrase {
     readonly bpm: number;
@@ -144,7 +171,7 @@ async function expectTrack(page: Page, index: number, phrase: Phrase, beatClicks
     }
 }
 
-test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B @smoke', async ({ page }) => {
+test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B @smoke', async ({ page, browserName }) => {
     await observeAudio(page);
     await open(page);
     await writeGateTune(page);
@@ -178,9 +205,6 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
         .toEqual(['solid', true]);
     await page.keyboard.press('Space');
     await expect(view(page).getByRole('status')).toHaveText('Count-in.');
-    await expect.poll(async () => (await tape(page)).active).toBe(1);
-    // The brief's attacks, after the count-in: 0, 0.75, 2.25 and 4.5 s (beats 0, 1, 3 and 6 at 80 beats a minute).
-    await expectTrack(page, 0, { bpm: 80, metre: 4, countIn: 4, beats: 8, notes: [[0, 1], [1, 2], [3, 2], [6, 2]] }, true);
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('[aria-current=step]')).toContainText('Beat 1');
     await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
     // The beat being heard is ringed, a shape and not a colour alone; no other beat is.
@@ -190,10 +214,14 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     }));
     expect(rings.filter((ring) => ring.startsWith('heard'))).toEqual(['heard: solid 4px']);
     expect(rings.filter((ring) => !ring.startsWith('heard'))).toEqual(Array(7).fill('none'));
+    // Its sound, wherever this browser can play one (soundPlays): the rest of the case checks it only there.
+    const sound = await soundPlays(page, browserName);
+    // The brief's attacks, after the count-in: 0, 0.75, 2.25 and 4.5 s (beats 0, 1, 3 and 6 at 80 beats a minute).
+    if (sound) await expectTrack(page, 0, { bpm: 80, metre: 4, countIn: 4, beats: 8, notes: [[0, 1], [1, 2], [3, 2], [6, 2]] }, true);
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
-    expect(await tape(page)).toMatchObject({ active: 0, starts: 1, stops: 1 });
+    expect(await tape(page)).toMatchObject(sound ? { active: 0, starts: 1, stops: 1 } : { active: 0, starts: 0, stops: 0 });
     expect(await source(page)).toEqual(before);
     await expect(stave).toHaveAttribute('aria-label', cursor!);
     await page.locator('#btn-global-undo').click();
@@ -229,14 +257,19 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     const [row, third] = [(await waltz.boundingBox())!, (await waltz.getByRole('listitem').nth(2).boundingBox())!];
     expect(Math.abs(row.x + row.width - (third.x + third.width))).toBeLessThanOrEqual(1);
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
-    await expect.poll(async () => (await tape(page)).starts).toBe(2);
-    await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
+    if (sound) {
+        await expect.poll(async () => (await tape(page)).starts).toBe(2);
+        await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
+    } else {
+        await expect(view(page).getByRole('status')).toHaveText('Count-in.');
+        await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
+    }
     await view(page).getByRole('button', { name: 'Back to the tune' }).click();
-    expect(await tape(page)).toEqual({ active: 0, max: 1, starts: 2, stops: 2 });
+    expect(await tape(page)).toEqual(sound ? { active: 0, max: 1, starts: 2, stops: 2 } : { active: 0, max: 0, starts: 0, stops: 0 });
     await trigger(page).click();
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.');
-    expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 3 });
+    expect(await tape(page)).toMatchObject(sound ? { active: 0, max: 1, starts: 3 } : { active: 0, max: 0, starts: 0 });
 });
 
 test('a completed phrase does not supply the audio for the next handoff', async ({ page }) => {

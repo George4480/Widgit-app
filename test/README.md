@@ -1229,7 +1229,11 @@ and `phraseTrack` (`src/exercises/sound.ts`):
 
 `test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls. Its first case, the brief's tune
 and the #107 check, is `@smoke`, so the Firefox and WebKit job runs it too; the touch cases emulate a phone, which
-Firefox cannot, so they run in Chromium only:
+Firefox cannot, so they run in Chromium only. Firefox on CI keeps every AudioContext suspended (as the export tests
+found, KD65), and the view then lights its beats in time without sound, as the Player does for Rhythm. So once beat 1
+is lit, the case reads whether the sound is playing: Chromium must play it; elsewhere, a silent view is taken only when
+an AudioContext the test makes itself also stays suspended, and the case then checks everything but the sound and says
+so in the report ("no sound"):
 - the brief's tune, written with the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
   "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in (and describing the
   view, so a screen reader hears it), and the steady beat as the tune has it; Ctrl+Z inside the view changing nothing;
