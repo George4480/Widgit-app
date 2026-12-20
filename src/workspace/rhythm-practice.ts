@@ -36,20 +36,43 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
         playing = false;
         play.textContent = 'Play rhythm';
     };
-    const close = () => {
+
+    // The view stands over the stave as a page of its own would, so the browser's Back (a phone's back gesture too)
+    // closes it and leaves the tune where it was, rather than leaving Notation and the unsaved tune. Opening it adds one
+    // history entry, at the same address and holding nothing of the tune; Back takes that entry away, and every other
+    // way of closing steps back over it, so the history is as it was. `entry`: the view's entry is the one the browser is
+    // on. `stepping`: a step back of the view's own is still to land; a view opened again before it lands waits for it
+    // before adding its entry, so the late step cannot close the new view.
+    let entry = false;
+    let stepping = false;
+    const addEntry = () => { history.pushState({ rhythmPractice: true }, ''); entry = true; };
+
+    /** Close the view and stop its sound. `stepBack`: take its history entry away (not when Back already has, or the page is going). */
+    const close = (stepBack = true) => {
         stop();
         run = undefined;
         bars.replaceChildren();
         if (dialog.open) dialog.close();
+        if (entry && stepBack) { stepping = true; history.back(); }
+        entry = false;
     };
-    back.onclick = close;
+    window.addEventListener('popstate', () => {
+        if (stepping) {
+            stepping = false;
+            if (dialog.open && !entry) addEntry();
+            return;
+        }
+        entry = false;
+        if (dialog.open) close(false);
+    });
+    back.onclick = () => close();
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
-    window.addEventListener('pagehide', close);
+    window.addEventListener('pagehide', () => close(false));
     document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) stop(); });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
 
     return {
-        close,
+        close: () => close(),
         /** Show `input`, a tune's rhythm, with the beat clicks on or off to begin with; nothing sounds until Play. */
         open(input: RhythmDefinition, pulse: boolean): PractiseShown {
             const def = parseRhythm(input);
@@ -96,6 +119,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                 void player.play(samples, cues);
             };
             dialog.showModal();
+            if (!stepping) addEntry();
             title.focus();
             return { ok: true };
         },

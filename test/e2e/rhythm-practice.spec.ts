@@ -238,3 +238,101 @@ test.describe('touch and empty input', () => {
         await expect(trigger(page)).toBeFocused();
     });
 });
+
+test.describe('leaving the view', () => {
+    /** The history entry the page is on is the view's own. */
+    const onEntry = (page: Page) => page.evaluate(() => history.state?.rhythmPractice === true);
+
+    test('browser Back closes the view and stops its sound; the page, its address, the tune and its undo stay', async ({ page }) => {
+        await observeAudio(page);
+        await open(page);
+        await key(page, 'G').click();
+        await page.locator('#stave-hold').selectOption('2');
+        await key(page, 'A').click();
+        const before = await source(page);
+        const address = page.url();
+        // A mark on this page: were Back to leave it, or load it again, the mark would be gone.
+        await page.evaluate(() => { (window as any).practiseMark = true; });
+        await trigger(page).click();
+        await expect(view(page)).toBeVisible();
+        expect(await onEntry(page)).toBe(true);
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect.poll(async () => (await tape(page)).active).toBe(1);
+
+        await page.goBack();
+        await expect(view(page)).toHaveCount(0);
+        expect(await tape(page)).toMatchObject({ active: 0, starts: 1, stops: 1 });
+        expect(page.url()).toBe(address);
+        expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
+        expect(await onEntry(page)).toBe(false);
+        expect(await source(page)).toEqual(before);
+        await page.locator('#btn-global-undo').click();
+        await expect(page.locator('#stave-said')).toContainText('Undone');
+        expect(await source(page)).not.toEqual(before);
+        await page.locator('#btn-global-redo').click();
+        expect(await source(page)).toEqual(before);
+
+        // Closed any other way, the view takes its entry back off the history: Back after it is the page's own Back again.
+        await trigger(page).click();
+        expect(await onEntry(page)).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(view(page)).toHaveCount(0);
+        await expect.poll(() => onEntry(page)).toBe(false);
+        await trigger(page).click();
+        await view(page).getByRole('button', { name: 'Back to Notation' }).click();
+        await expect(view(page)).toHaveCount(0);
+        await expect.poll(() => onEntry(page)).toBe(false);
+        expect(page.url()).toBe(address);
+        expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
+    });
+
+    test('a view opened again before the last one\'s step back lands keeps its own entry, and Back still closes it', async ({ page }) => {
+        await open(page);
+        await key(page, 'C').click();
+        await trigger(page).click();
+        // Close and open again in one go, before the browser has stepped back.
+        await page.evaluate(() => {
+            (document.querySelector('#rhythm-practice-back') as HTMLButtonElement).click();
+            (document.querySelector('#btn-stave-practise') as HTMLButtonElement).click();
+        });
+        await expect.poll(() => onEntry(page)).toBe(true);
+        await expect(view(page)).toBeVisible();
+        await page.goBack();
+        await expect(view(page)).toHaveCount(0);
+        expect(await onEntry(page)).toBe(false);
+        await expect(trigger(page)).toBeVisible();
+    });
+
+    test('a file dropped on the open view is refused: it is not taken as the board, and nothing changes', async ({ page }) => {
+        await open(page);
+        await key(page, 'E').click();
+        // A made video gives the page a project, whose board a dropped file would otherwise be offered as.
+        await page.locator('#btn-stave-video').click();
+        await expect(page.locator('#result-view')).toBeVisible();
+        await page.locator('#back-to-sync-from-result').click();
+        const alerts: string[] = [];
+        page.on('dialog', (d) => { alerts.push(d.message()); void d.dismiss(); });
+        const before = await source(page);
+        await trigger(page).click();
+        const outcome = await page.evaluate(() => {
+            const data = new DataTransfer();
+            data.items.add(new File(['not a board'], 'notes.txt', { type: 'text/plain' }));
+            const target = document.querySelector('#rhythm-practice-bars')!;
+            const out: Record<string, boolean | string> = {};
+            for (const type of ['dragenter', 'dragover', 'drop']) {
+                const event = new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true });
+                target.dispatchEvent(event);
+                out[type] = event.defaultPrevented;
+                if (type === 'dragover') out.effect = data.dropEffect;
+            }
+            return out;
+        });
+        // Cancelled, so the browser does not open the file, with the "not allowed" cursor: refused, not taken.
+        expect(outcome).toMatchObject({ dragover: true, effect: 'none', drop: true });
+        await page.waitForTimeout(300);
+        expect(alerts).toEqual([]);
+        await expect(page.locator('.warning-modal-overlay:visible')).toHaveCount(0);
+        await expect(view(page)).toBeVisible();
+        expect(await source(page)).toEqual(before);
+    });
+});

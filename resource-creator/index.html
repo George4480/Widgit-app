@@ -3281,16 +3281,6 @@
                         <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog">Practise the rhythm</button>
                         <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
                     </div>
-                    <dialog id="rhythm-practice" aria-labelledby="rhythm-practice-title" aria-describedby="rhythm-practice-summary">
-                        <h2 id="rhythm-practice-title" tabindex="-1" autofocus>Practise the rhythm</h2>
-                        <p id="rhythm-practice-summary"></p>
-                        <div class="practice-controls">
-                            <button id="rhythm-practice-play" type="button" class="stave-pdf">Play rhythm</button>
-                            <button id="rhythm-practice-back" type="button" class="stave-pdf">Back to Notation</button>
-                        </div>
-                        <p id="rhythm-practice-status" role="status"></p>
-                        <div id="rhythm-practice-bars"></div>
-                    </dialog>
                 </section>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>
 
@@ -4027,6 +4017,19 @@
             </div>
         </div>
     </div>
+
+    <!-- Practise the rhythm (Notation's Create): the tune's rhythm over the stave, opened by the stave panel's button.
+         It stands outside every stage, so a file dropped on it is refused (the window's refuseFiles), not taken as a board. -->
+    <dialog id="rhythm-practice" aria-labelledby="rhythm-practice-title" aria-describedby="rhythm-practice-summary">
+        <h2 id="rhythm-practice-title" tabindex="-1" autofocus>Practise the rhythm</h2>
+        <p id="rhythm-practice-summary"></p>
+        <div class="practice-controls">
+            <button id="rhythm-practice-play" type="button" class="stave-pdf">Play rhythm</button>
+            <button id="rhythm-practice-back" type="button" class="stave-pdf">Back to Notation</button>
+        </div>
+        <p id="rhythm-practice-status" role="status"></p>
+        <div id="rhythm-practice-bars"></div>
+    </dialog>
 
     <!-- Footer with Version Number & Branding -->
     <footer class="app-footer">
