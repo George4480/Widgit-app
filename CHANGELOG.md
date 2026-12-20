@@ -4,6 +4,34 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A board opened from its file on a Create page plays its own song, not the last board's (KD100)
+
+**Where this comes from:** the owner asked for the reopen check that #105 noted: make two card boards, open the second
+over the first in the same sitting, and see that its pictures, its player and its Full and Backing videos are all its
+own. On a Create page they were not.
+- **Its own song.** A board opened from its project file on the Create page it was made on, over another board made
+  there, now plays its own song, and its Full and Backing videos have its own tracks, at its own length: they are made
+  again from its music as it opens on the Result view, as they are when it is opened in a new page, and the load report
+  says so. Before, it came back with its own pictures, cues and tempo, but the player played the other board's song,
+  and its Full and Backing videos had the other board's tracks, at that board's length: its pictures over the other
+  board's sound. The report told the teacher to add its songs at the Upload step, which a Create page does not have,
+  and nothing was made again.
+- **No song that is not its own.** A board saved before its video was made, opened the same way, from its project file
+  or its package, now holds no song until its video is made, and saved again its file names none. Before, it held the
+  other board's tracks, the report said they were restored, and saved again its file named them as its own songs.
+- A song the Create page holds is kept for a board opened there only if it is that board's own recording, the same
+  content; any other is let go as the board opens, and the players are emptied. A package's own tracks are used, as
+  before. A board opened while the video on show is made again holds none of that video's tracks, and its own are made
+  after it. A board opened on another area's Create page, or one whose cards no longer match its music, now opens
+  without a song (the Audio panel says why), not with the last board's. See Song's own page is unchanged: a song chosen
+  at its Upload step stays for any project opened there.
+- Tests whose expectations changed: `rhythm-make.spec.ts` (KD100's two tests are normal tests; KD98's test, and the
+  same test in `notation-make.spec.ts`, choose packages, since a project file no longer decodes a song the page holds
+  and so cannot be held part of the way through opening). New: in `rhythm-make.spec.ts`, a board saved before its
+  video was made opened from its package, a package that brings its tracks opened over another board, a board
+  opened from its file on the page that holds its own tracks, a board opened while the video on show is made again,
+  and a board opened on another area's Create page over a board made there.
+
 ## Unreleased — The board PDF prints at its size: A4 for a board made in the app, its own paper for an uploaded one (KD101, KD102)
 
 **Where this comes from:** the owner downloaded fresh Rhythm and Pitch boards and a one- and a two-page Notation score,

@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Locator, Page } from '@playwright/test';
-import { captureDownload, hook, loadProject, openApp, pngSize, undoInfo, untilOpened } from './support/app';
+import { captureDownload, hook, openApp, pngSize, saveAll, undoInfo, untilOpened } from './support/app';
 import { ROOT } from './support/fixtures';
 import { holdDecodes, loudestNote, openAudio, setAudio } from './support/audio';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
@@ -714,13 +714,18 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 
     test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the stave and the panel hold its tune and audio, and the video made again neither opens over it nor keeps it from opening', async ({ page }) => {
         test.setTimeout(240_000);
-        /** Two crotchets written on the stave, made into their video and saved from it, at 80 beats a minute. */
+        /**
+         * Two crotchets written on the stave, made into their video and saved from it with Save all, at 80 beats a minute.
+         * It is chosen as its package, which brings its tracks: they are decoded as it opens, so it can be held part of the
+         * way through opening, as a video made again can. (A project file opened on a maker page brings no song, and
+         * decodes none of the tune before's, KD100: it opens before a video made again can be held.)
+         */
         const tuneOf = async (first: string, second: string) => {
             await startMaking(page);
             await pitchKey(page, first).click();
             await pitchKey(page, second).click();
             await makeVideo(page);
-            return JSON.stringify(await saveAnyway(page));
+            return (await saveAll(page)).buffer;
         };
         const ag = await tuneOf('A', 'G');
         const ce = await tuneOf('C', 'E');
@@ -746,8 +751,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // What the page says as a project chosen opens: any alert, then its load report.
         let messages: string[] = [];
         page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
-        /** Choose the project saved as `text` with Load, as a teacher does. */
-        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Choose the package `pkg` with Load, as a teacher does. */
+        const choose = async (pkg: Buffer, name: string) => {
+            messages = [];
+            await page.locator('#input-global-load').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: pkg });
+        };
         /** Make the video on show again at `tempo`, from the Audio panel. */
         const remake = async (tempo: number) => {
             await openAudio(page);
@@ -771,7 +779,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         let songs = await holdDecodes(page);
         await remake(120);
         await songs.held(1);
-        await choose(ag, 'ag.json');
+        await choose(ag, 'ag.seesong');
         await songs.held(2);
         await songs.release(2);
         await untilOpened(page, messages, 15_000);
@@ -788,7 +796,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // C and E chosen, and the video of A and G made again at 60 meanwhile and ready first: it opens, and C and E open
         // after it all the same.
         songs = await holdDecodes(page);
-        await choose(ce, 'ce.json');
+        await choose(ce, 'ce.seesong');
         await songs.held(1);
         await remake(60);
         await songs.held(2);
@@ -804,7 +812,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // A and G chosen, and the video of C and E made again at 60 meanwhile, A and G ready first: A and G open, and the
         // video made again, ready after them, does not open over them.
         songs = await holdDecodes(page);
-        await choose(ag, 'ag.json');
+        await choose(ag, 'ag.seesong');
         await songs.held(1);
         await remake(60);
         await songs.held(2);
