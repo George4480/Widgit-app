@@ -144,7 +144,7 @@ async function expectTrack(page: Page, index: number, phrase: Phrase, beatClicks
     }
 }
 
-test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B', async ({ page }) => {
+test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spelling and undo; A cannot play over B @smoke', async ({ page }) => {
     await observeAudio(page);
     await open(page);
     await writeGateTune(page);

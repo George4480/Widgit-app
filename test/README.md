@@ -1227,7 +1227,9 @@ and `phraseTrack` (`src/exercises/sound.ts`):
   is heard; the voice chosen by how long each sound lasts, not its event, and a very short sound before a long one
   still hummed for Rhythm's least, 0.08 s; no count-in.
 
-`test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls:
+`test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls. Its first case, the brief's tune
+and the #107 check, is `@smoke`, so the Firefox and WebKit job runs it too; the touch cases emulate a phone, which
+Firefox cannot, so they run in Chromium only:
 - the brief's tune, written with the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
   "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in (and describing the
   view, so a screen reader hears it), and the steady beat as the tune has it; Ctrl+Z inside the view changing nothing;
