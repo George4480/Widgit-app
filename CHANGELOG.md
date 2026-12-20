@@ -4,6 +4,46 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: the tune written on the stave (KD97)
+
+**Where this comes from:** the owner asked for Notation's Create to be reworked "as small hashed tiles on the stave",
+much closer together, each box a little wider than its note, with a switch that turns the note heads the colour of their
+scale point in the key being used; they approved the third mock-up on 20 December 2026.
+- **Written on the stave.** `/resource-creator-notation/` opens on a page of treble stave instead of a tray of stave
+  cards. Each beat is a small dashed box, a little wider than its note: four bars of 4/4 a line (five of 3/4, eight of
+  2/4), six lines a page, notes from middle C to the C above. A pitch key writes its note in the blue box and moves the
+  box on; Rest writes a rest; ◀ ▶ move the blue box, so a note is changed by writing over it. On a computer, a click on
+  a line or space writes that pitch there (a see-through note and its pitch show first), and the keys C to B (Shift+C
+  for high C), R, the arrows, Delete, Backspace, Home, End, PageUp and PageDown work on the board. On a phone, a tap
+  moves the blue box and the pitch keys write. "Hold each new note for" 1 to 4 beats: a held note fills its boxes,
+  keeps its shape, and is tied over a bar line. An empty box before the last note is a rest. Each change is said, and is
+  one step of Undo.
+- **Time and Key.** Time is 4/4, 3/4 or 2/4, and the count-in becomes whole bars of it (a bar of 3/4; two bars of 2/4),
+  unless none was chosen. Key is C, G, D, F or B♭: its key signature is on every line, and the pitch keys and the sound
+  follow it (F♯ in G). Changing the key keeps each note on its line or space.
+- **Bell colours.** A switch, off at first and saved with the board. On, each note head takes its bell's colour for its
+  scale point in the board's key (do red, re orange, mi yellow, fa green, sol teal, la violet, ti pink), so in G it is G
+  that is red; the pitch keys show the same colours. Stems, pitches and lines stay black.
+- **Show the pitch** writes each note's pitch under it, on the stave and in the video.
+- **The video.** Make my video opens it on the sheet: the lines of the stave, each beat's box lit in turn (yellow; with
+  Bell colours, a pale box in a gold frame, so a yellow mi is not lost), timed from the tempo. The Audio panel makes it
+  again with the style kept, and Back returns to the stave as it was, Undo included. A board saved, with its video or
+  before it, opens on the stave as it was written; a board made from the stave cards before opens as it was made, with
+  its tune on the stave.
+- **Download PDF** saves the board as A4 pages, without the blue box. The stave has no ZIP of pictures; the card makers
+  keep theirs.
+- **The stave cards and pitch cards are no longer a pair.** Notation's Create has no card tray, so it has no switch to
+  the pitch cards. The pitch cards' maker (`/resource-creator-pitches/`) still opens, with no switch. Resources' stave
+  cards are unchanged and stay black: they have no key.
+- **The beat accents the first beat of each bar of the tune (KD97).** A made board's beat accented every fourth click
+  from the start of its tracks, count-in included, so a count-in that was not whole bars (1, 2, 3 or 6 beats in 4/4) put
+  the accents on another beat of every bar. The tune's bars now begin on its first beat: a count-in of whole bars begins
+  with an accent, as before, and one shorter than a bar has none. A board made before with such a count-in now sounds
+  that way when its audio is made again.
+- Tests whose expectations changed: `notation-make.spec.ts` (rewritten for the stave); `pitch-make.spec.ts` (a tune on
+  the stave takes its own key); `pitches-make.spec.ts` and `make-kinds.spec.ts` (no switch between the stave and pitch
+  cards); `test/unit/stave.test.ts` (the pairing removed); `rhythm-make.spec.ts` and `test/unit/rhythm.test.ts` (KD97).
+
 ## Unreleased — Exports one at a time, undisturbed, and recovering from failures (B3's second part; KD29 to KD31, KD51, KD90 to KD96)
 
 **Where this comes from:** the delivery plan's slice B3, its second part (commits 5 to 7; criteria B3.4 to B3.7 and
