@@ -16,8 +16,8 @@
 
 import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
 import {
-    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, keyOfTune, layoutOf, lengthOf, noteAt, partsOf, pitchNameOf, staveTop, stepY,
-    type Rect, type StaveLayout, type StaveTune,
+    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, lengthOf, noteAt, partsOf, pitchNameOf, staveTop,
+    stepY, type HeadKind, type Rect, type StaveLayout, type StaveTune,
 } from './stave-board';
 
 const S = STAVE_PAGE.space;
@@ -74,8 +74,45 @@ export const GHOST_ALPHA = 0.42;
 /** The time signature's digits: their size, and how far left of their room's middle they sit. */
 export const TIME_DIGITS = { size: 2.85, nudge: 0.15 } as const;
 
-export type HeadKind = 'crotchet' | 'minim' | 'dotted' | 'semibreve';
-const KINDS: readonly HeadKind[] = ['crotchet', 'crotchet', 'minim', 'dotted', 'semibreve'];
+/**
+ * A note drawn by itself, for a button that chooses it: as the stave draws it on a space, stem up, in stave spaces about
+ * the middle of its head. The head is one path, a hollow head's hole cut out of it (fill it even-odd). The stem and the
+ * dotted minim's dot are apart from it, so the stem's foot, over the head's edge, is not cut out too.
+ */
+export interface NoteIcon {
+    readonly kind: HeadKind;
+    /** The same box for every note, so the heads line up side by side. */
+    readonly viewBox: string;
+    readonly head: string;
+    readonly stem: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
+    readonly dot: { readonly cx: number; readonly cy: number; readonly r: number } | null;
+}
+
+export const NOTE_ICON_BOX = '-0.95 -3.6 2.35 4.3';
+
+const r4 = (n: number) => Math.round(n * 10000) / 10000;
+
+/** An ellipse about (0, 0), turned by `tilt` (radians, as the canvas turns it), as four quarter arcs. */
+function ellipsePath(rx: number, ry: number, tilt: number): string {
+    const c = Math.cos(tilt), s = Math.sin(tilt), deg = r4((tilt * 180) / Math.PI);
+    const at = (t: number) => `${r4(rx * Math.cos(t) * c - ry * Math.sin(t) * s)} ${r4(rx * Math.cos(t) * s + ry * Math.sin(t) * c)}`;
+    const arc = (t: number) => `A${r4(rx)} ${r4(ry)} ${deg} 0 1 ${at(t)}`;
+    return `M${at(0)}${arc(Math.PI / 2)}${arc(Math.PI)}${arc((3 * Math.PI) / 2)}${arc(0)}Z`;
+}
+
+/** The note of `beats` beats (1 to 4), drawn as the stave draws it (NOTE's sizes), for a button. */
+export function noteIcon(beats: number): NoteIcon {
+    const kind = headKindOf(beats), wide = kind === 'semibreve';
+    const shape = wide ? NOTE.wide : NOTE.head;
+    let head = ellipsePath(shape.rx, shape.ry, shape.tilt);
+    if (kind !== 'crotchet') head += ellipsePath(shape.rx * NOTE.hole.rx, shape.ry * NOTE.hole.ry, shape.tilt + (wide ? NOTE.hole.wideTurn : NOTE.hole.turn));
+    const foot = -shape.ry * NOTE.stem.from;
+    const stem = wide ? null : {
+        x: r4(shape.rx * NOTE.stem.inset - NOTE.stem.width / 2), y: -NOTE.stem.length, width: NOTE.stem.width, height: r4(NOTE.stem.length + foot),
+    };
+    const dot = kind === 'dotted' ? { cx: r4(shape.rx + NOTE.dot.gap), cy: 0, r: NOTE.dot.r } : null;
+    return { kind, viewBox: NOTE_ICON_BOX, head, stem, dot };
+}
 
 export interface SceneStave {
     readonly line: number;
@@ -137,7 +174,7 @@ export interface SceneMarks {
 
 /** A head at (x, y) on line or space `step` of the stave whose top line is at `top`, of a note `beats` long in its bar. */
 function headOf(at: number, x: number, y: number, top: number, step: number, beats: number, colour: string | null, ghost: boolean): SceneHead {
-    const kind = KINDS[Math.max(1, Math.min(4, beats))];
+    const kind = headKindOf(beats);
     const wide = kind === 'semibreve';
     const shape = wide ? NOTE.wide : NOTE.head;
     const ledgers: number[] = [];

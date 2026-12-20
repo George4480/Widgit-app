@@ -13,13 +13,13 @@
 
 import { toRhythm, type PitchDefinition } from '../music/pitch';
 import {
-    HIGHEST_STEP, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, hitOf, isBeatsPerBar,
-    keyLabelOf, keyOfTune, layoutOf, lengthOf, lineBandOf, pagesOf, pitchNameOf, tuneOf, type StaveTune,
+    HIGHEST_STEP, NOTE_NAMES, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, headKindOf, hitOf,
+    isBeatsPerBar, keyLabelOf, keyOfTune, layoutOf, lengthOf, lineBandOf, pagesOf, pitchNameOf, tuneOf, type StaveTune,
 } from '../notation/stave-board';
 import {
     act, canRedo, canUndo, describeBox, newEditor, redo, spokenNoteOf, stepOfKey, undo, type Editor, type EditorAction,
 } from '../notation/stave-editor';
-import { REST_PATH, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
+import { REST_PATH, noteIcon, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
 import type { BoardResource } from '../project/resources';
 import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
@@ -32,6 +32,31 @@ import { rhythmPractice } from './rhythm-practice';
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const beatsText = (beats: number) => `${beats} ${beats === 1 ? 'beat' : 'beats'}`;
+const SVG = 'http://www.w3.org/2000/svg';
+/** A note of `beats` beats drawn by itself (src/notation/stave-page.ts noteIcon), for its note-length tile. */
+function noteSvg(beats: number): SVGSVGElement {
+    const icon = noteIcon(beats);
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', icon.viewBox);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.dataset.kind = icon.kind;
+    const head = document.createElementNS(SVG, 'path');
+    head.setAttribute('d', icon.head);
+    head.setAttribute('fill-rule', 'evenodd');
+    svg.append(head);
+    if (icon.stem) {
+        const stem = document.createElementNS(SVG, 'rect');
+        for (const [name, value] of Object.entries(icon.stem)) stem.setAttribute(name, String(value));
+        svg.append(stem);
+    }
+    if (icon.dot) {
+        const dot = document.createElementNS(SVG, 'circle');
+        for (const [name, value] of Object.entries(icon.dot)) dot.setAttribute(name, String(value));
+        svg.append(dot);
+    }
+    return svg;
+}
 /** The board's tune as it is compared: what it sounds like and how it is shown. */
 const tuneKey = (t: StaveTune) => JSON.stringify([t.time, t.tonic, t.colours, t.names, eventsOf(t)]);
 /** The largest the board is drawn on screen, page pixels to screen pixels. */
@@ -45,12 +70,12 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     const pageBack = byId<HTMLButtonElement>('stave-page-back'), pageOn = byId<HTMLButtonElement>('stave-page-on');
     const said = byId('stave-said'), keys = byId('stave-keys');
     const back = byId<HTMLButtonElement>('stave-back'), on = byId<HTMLButtonElement>('stave-on'), rest = byId<HTMLButtonElement>('stave-rest');
-    const hold = byId<HTMLSelectElement>('stave-hold'), time = byId<HTMLSelectElement>('stave-time'), key = byId<HTMLSelectElement>('stave-key');
+    const lengths = byId('stave-lengths'), time = byId<HTMLSelectElement>('stave-time'), key = byId<HTMLSelectElement>('stave-key');
     const colours = byId<HTMLInputElement>('stave-colours'), names = byId<HTMLInputElement>('stave-names');
     const go = byId<HTMLButtonElement>('btn-stave-video'), pdf = byId<HTMLButtonElement>('btn-stave-pdf');
     const ctx = canvas?.getContext('2d');
     if (!view || !root || !frame || !canvas || !ctx || !tip || !pagesRow || !pageLabel || !pageBack || !pageOn || !said || !keys
-        || !back || !on || !rest || !hold || !time || !key || !colours || !names || !go || !pdf) {
+        || !back || !on || !rest || !lengths || !time || !key || !colours || !names || !go || !pdf) {
         return { ok: false, message: 'This page cannot make a board.' };
     }
 
@@ -158,7 +183,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             b.setAttribute('aria-label', capital(spokenNoteOf(step, k)));
             b.style.setProperty('--bell', bellColourOf(step, k));
         }
-        hold.value = String(editor.state.hold);
+        for (const choice of lengths.querySelectorAll<HTMLInputElement>('input[name="stave-length"]')) choice.checked = Number(choice.value) === editor.state.hold;
         time.value = String(tune.time);
         key.value = String(tune.tonic);
         colours.checked = tune.colours;
@@ -351,8 +376,18 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     on.onclick = () => change({ type: 'move', by: 1 });
     pageBack.onclick = () => change({ type: 'page', by: -1 });
     pageOn.onclick = () => change({ type: 'page', by: 1 });
-    hold.replaceChildren(...[1, 2, 3, 4].map((b) => Object.assign(document.createElement('option'), { value: String(b), textContent: beatsText(b) })));
-    hold.onchange = () => change({ type: 'hold', beats: Number(hold.value) });
+    // The note lengths: each note the stave writes, drawn as it is written, its beats under it. One is chosen at a time,
+    // before its pitch: a pitch key then writes that note. The radio button is see-through over the whole tile.
+    lengths.replaceChildren(...[1, 2, 3, 4].map((beats) => {
+        const choice = Object.assign(document.createElement('input'), { type: 'radio', name: 'stave-length', value: String(beats) });
+        choice.onchange = () => { if (choice.checked) change({ type: 'hold', beats }); };
+        const face = Object.assign(document.createElement('span'), { className: 'stave-length-face' });
+        const name = Object.assign(document.createElement('span'), { className: 'vh', textContent: `${capital(NOTE_NAMES[headKindOf(beats)])}, ` });
+        face.append(noteSvg(beats), name, beatsText(beats));
+        const tile = Object.assign(document.createElement('label'), { className: 'stave-length' });
+        tile.append(choice, face);
+        return tile;
+    }));
     time.replaceChildren(...TIMES.map((t) => Object.assign(document.createElement('option'), { value: String(t), textContent: `${t}/4` })));
     time.onchange = () => { const t = Number(time.value); if (isBeatsPerBar(t)) change({ type: 'time', time: t }); };
     key.replaceChildren(...STAVE_KEYS.map((k) => Object.assign(document.createElement('option'), { value: String(k.tonic), textContent: k.name })));
@@ -443,13 +478,17 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         if (root.hidden || view.style.display === 'none' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         const target = e.target instanceof Element ? e.target : null;
         if (!(target && root.contains(target)) && target !== document.body) return;
-        if (target?.closest('select, input, textarea, [contenteditable="true"]')) return;
+        // A note-length tile keeps the arrows and Space, which choose between the tiles; the board takes its other keys,
+        // so a length clicked and then a pitch typed writes the note.
+        const onLength = target !== null && lengths.contains(target);
+        if (onLength ? e.key === ' ' || e.key.startsWith('Arrow') : target?.closest('select, input, textarea, [contenteditable="true"]')) return;
         if (door.keysTaken()) return;
         const step = stepOfKey(e.key, e.shiftKey);
         let action: EditorAction | null = step === undefined ? null : { type: 'pitch', step };
         if (!action) {
             switch (e.key) {
                 case 'r': case 'R': action = { type: 'rest' }; break;
+                case '1': case '2': case '3': case '4': action = { type: 'hold', beats: Number(e.key) }; break;
                 case 'ArrowLeft': action = { type: 'move', by: -1 }; break;
                 case 'ArrowRight': action = { type: 'move', by: 1 }; break;
                 case 'ArrowUp': action = { type: 'shift', by: 1 }; break;
@@ -465,6 +504,8 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         if (!action) return;
         e.preventDefault();
         change(action);
+        // A length chosen by its number from the tiles: the focus goes with it, as it would with an arrow.
+        if (onLength && action.type === 'hold') lengths.querySelector<HTMLInputElement>('input:checked')?.focus();
     });
 
     // ---- Open ----
