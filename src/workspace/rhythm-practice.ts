@@ -1,4 +1,7 @@
-// A read-only Rhythm view over Notation. It owns no editor, route, project or saved audio.
+// Practise the rhythm: a read-only view of a tune's rhythm, without its pitches, over Notation's stave. Each beat is shown
+// struck, held or resting, bar by bar (src/music/beat-cells.ts), and Play sounds it as Rhythm sounds its cards
+// (phraseTrack in src/exercises/sound.ts), lighting each beat as it is heard. It owns no editor, route, project or saved
+// audio: it reads the rhythm it is given and writes nothing back, so the tune, its cursor and its undo are as they were.
 import { Player, type Cue } from '../exercises/player';
 import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
 import { beatCellsOf, type BeatKind } from '../music/beat-cells';
@@ -23,6 +26,8 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     const status = dialog.querySelector<HTMLElement>('#rhythm-practice-status')!;
     const play = dialog.querySelector<HTMLButtonElement>('#rhythm-practice-play')!;
     const back = dialog.querySelector<HTMLButtonElement>('#rhythm-practice-back')!;
+    // The steady beat for this view's playing only: it starts as the tune's Audio setting is, and is never written back.
+    const beatSwitch = dialog.querySelector<HTMLInputElement>('#rhythm-practice-beat')!;
     const player = new Player();
     let active: HTMLElement | undefined;
     let run: (() => void) | undefined;
@@ -70,11 +75,12 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     window.addEventListener('pagehide', () => close(false));
     document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) stop(); });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
+    beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };
 
     return {
         close: () => close(),
-        /** Show `input`, a tune's rhythm, with the beat clicks on or off to begin with; nothing sounds until Play. */
-        open(input: RhythmDefinition, pulse: boolean): PractiseShown {
+        /** Show `input`, a tune's rhythm, with the steady beat on or off to begin with; nothing sounds until Play. */
+        open(input: RhythmDefinition, steadyBeat: boolean): PractiseShown {
             const def = parseRhythm(input);
             // Each beat struck, held or resting, from the rhythm's own spans; what the view cannot show is said, not guessed.
             const shown = beatCellsOf(def);
@@ -83,15 +89,23 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             const cells: HTMLElement[] = [];
             const content = document.createDocumentFragment();
             for (const { bar: n, cells: beats } of shown.bars) {
-                const bar = element('div');
+                const bar = element('section');
                 bar.className = 'practice-bar';
+                // The bar is named once, by its heading, and its list of beats takes that name.
                 const heading = element('h3', `Bar ${n}`);
+                heading.id = `rhythm-practice-bar-${n}`;
                 const list = element('ol');
-                list.setAttribute('aria-label', heading.textContent!);
-                for (const { beat, kind } of beats) {
+                list.setAttribute('aria-labelledby', heading.id);
+                for (const { beat, kind, from } of beats) {
                     const cell = element('li');
                     cell.dataset.kind = kind;
                     cell.append(element('span', `Beat ${beat}`), element('strong', KIND_LABEL[kind]));
+                    // A note held over the barline says where it was struck, so the tie is read as well as seen.
+                    if (kind === 'hold' && beat === 1 && from && from.bar !== n) {
+                        const tie = element('span', `from bar ${from.bar}`);
+                        tie.className = 'practice-from';
+                        cell.append(tie);
+                    }
                     cells.push(cell);
                     list.append(cell);
                 }
@@ -100,23 +114,33 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             }
 
             stop();
-            summary.textContent = `${def.beatsPerBar}/4 · ${def.tempo} beats per minute · ${def.countIn ? `${def.countIn}-beat count-in` : 'No count-in'} · ${pulse ? 'Pulse on' : 'Pulse off after count-in'}`;
+            const barCount = shown.bars.length;
+            summary.textContent = `Your tune's rhythm, without its pitches: ${barCount} bar${barCount === 1 ? '' : 's'} of ${def.beatsPerBar}/4 at ${def.tempo} beats a minute, `
+                + (def.countIn ? `after a count-in of ${def.countIn} beat${def.countIn === 1 ? '' : 's'}.` : 'with no count-in.');
+            beatSwitch.checked = steadyBeat;
+            // Every beat as wide as in a whole bar, so a short last bar is short, not stretched.
+            bars.style.setProperty('--beats', String(def.beatsPerBar));
             bars.replaceChildren(content);
             run = () => {
                 // Rhythm's own sounds, timed by the tune: its count-in, and each note hummed for as long as it lasts.
-                const { samples } = phraseTrack(def, { beat: pulse });
-                const seconds = samples.length / SAMPLE_RATE;
-                const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
+                const track = phraseTrack(def, { beat: beatSwitch.checked });
+                const seconds = track.samples.length / SAMPLE_RATE;
+                const light = (cell: HTMLElement | undefined) => {
                     active?.removeAttribute('aria-current');
-                    active = cells[beat - def.countIn];
+                    active = cell;
                     active?.setAttribute('aria-current', 'step');
+                };
+                const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
+                    light(cells[beat - def.countIn]);
                     if (beat === def.countIn) status.textContent = 'Playing rhythm.';
                 } }));
+                // The last beat goes out as the tune ends; the sound's tail dies away before it is finished.
+                cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Rhythm finished.') });
                 playing = true;
                 play.textContent = 'Stop rhythm';
                 status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
-                void player.play(samples, cues);
+                void player.play(track.samples, cues);
             };
             dialog.showModal();
             if (!stepping) addEntry();

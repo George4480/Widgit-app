@@ -9,6 +9,7 @@ const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the r
 const view = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
 const key = (page: Page, name: string) => page.locator('#stave-keys').getByRole('button', { name, exact: true });
 const source = async (page: Page) => (await hook(page, 'getSources')).origin.resources;
+const steadyBeat = (page: Page) => view(page).getByRole('switch', { name: 'Play the steady beat' });
 
 async function open(page: Page) {
     await page.goto('/resource-creator-notation/');
@@ -143,6 +144,13 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).getByRole('heading', { level: 2 })).toBeFocused();
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('strong')).toHaveText(['Strike', 'Strike', 'Hold', 'Strike']);
     await expect(view(page).getByRole('list', { name: 'Bar 2' }).locator('strong')).toHaveText(['Hold', 'Rest', 'Strike', 'Hold']);
+    // The F sharp held over the barline says where it was struck; each bar is named once, by its heading.
+    await expect(view(page).getByRole('list', { name: 'Bar 2' }).getByRole('listitem').first()).toHaveText('Beat 1Holdfrom bar 1');
+    await expect(view(page).locator('ol[aria-label]')).toHaveCount(0);
+    await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['Bar 1', 'Bar 2']);
+    // The tune's own metre, tempo, count-in and steady beat: nothing put in their place.
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    await expect(steadyBeat(page)).toBeChecked();
     expect(page.url()).toBe(originalUrl);
     expect((await tape(page)).starts).toBe(0);
     await page.keyboard.press('Control+z');
@@ -184,13 +192,14 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await setAudio(page, { tempo: 100, beat: false });
     await page.locator('#back-to-sync-from-result').click();
     await trigger(page).click();
-    await expect(view(page)).toContainText('3/4 · 100 beats per minute · 3-beat count-in · Pulse off after count-in');
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.");
+    await expect(steadyBeat(page)).not.toBeChecked();
     const parts = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.kind));
     expect(parts).toEqual(['rest', 'rest', 'strike', 'strike', 'hold', 'rest', 'strike', 'hold']);
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(2);
     await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
-    await view(page).getByRole('button', { name: 'Back to Notation' }).click();
+    await view(page).getByRole('button', { name: 'Back to the tune' }).click();
     expect(await tape(page)).toEqual({ active: 0, max: 1, starts: 2, stops: 2 });
     await trigger(page).click();
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
@@ -206,7 +215,7 @@ test('a completed phrase does not supply the audio for the next handoff', async 
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.');
     expect(await tape(page)).toMatchObject({ active: 0, starts: 1 });
-    await view(page).getByRole('button', { name: 'Back to Notation' }).click();
+    await view(page).getByRole('button', { name: 'Back to the tune' }).click();
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await key(page, 'E').click();
     await trigger(page).click();
@@ -214,7 +223,7 @@ test('a completed phrase does not supply the audio for the next handoff', async 
     await expect.poll(async () => (await tape(page)).starts).toBe(2);
     // Three beats, shorter than the count-in: counted in by knocks, and every note a beat, so clapped.
     await expectTrack(page, 1, { bpm: 80, metre: 4, countIn: 4, beats: 3, notes: [[0, 1], [2, 1]] }, true);
-    await view(page).getByRole('button', { name: 'Back to Notation' }).click();
+    await view(page).getByRole('button', { name: 'Back to the tune' }).click();
     expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
 });
 
@@ -234,8 +243,74 @@ test.describe('touch and empty input', () => {
         await expect(view(page).locator('strong')).toHaveText(['Rest', 'Strike']);
         expect(await view(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         expect((await tape(page)).starts).toBe(0);
-        await view(page).getByRole('button', { name: 'Back to Notation' }).tap();
+        await view(page).getByRole('button', { name: 'Back to the tune' }).tap();
         await expect(trigger(page)).toBeFocused();
+    });
+});
+
+test.describe('the steady beat and the bars', () => {
+    test('the steady beat starts as the tune has it, is for this view\'s playing only, and changing it while playing stops the sound', async ({ page }) => {
+        await observeAudio(page);
+        await open(page);
+        await page.locator('#stave-hold').selectOption('2');
+        await key(page, 'C').click();
+        await page.locator('#stave-hold').selectOption('1');
+        await page.getByRole('button', { name: 'Rest', exact: true }).click();
+        await key(page, 'E').click();
+        const before = await source(page);
+        const tuneBeat = before[0].sound.beat;
+        expect(tuneBeat).toBe(true);
+        await trigger(page).click();
+        await expect(steadyBeat(page)).toBeChecked();
+        // Off, by the keyboard, then played: the rest is silent.
+        await steadyBeat(page).focus();
+        await page.keyboard.press('Space');
+        await expect(steadyBeat(page)).not.toBeChecked();
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect.poll(async () => (await tape(page)).starts).toBe(1);
+        const phrase = { bpm: 80, metre: 4, countIn: 4, beats: 4, notes: [[0, 2], [3, 1]] } as const;
+        await expectTrack(page, 0, phrase, false);
+        // On again while it plays: the sound stops, and says why; played again, every beat clicks.
+        await steadyBeat(page).click();
+        await expect.poll(async () => (await tape(page)).active).toBe(0);
+        await expect(view(page).getByRole('status')).toHaveText('Stopped. Play again to hear the change.');
+        await expect(view(page).getByRole('button', { name: 'Play rhythm' })).toBeVisible();
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect.poll(async () => (await tape(page)).starts).toBe(2);
+        await expectTrack(page, 1, phrase, true);
+        await view(page).getByRole('button', { name: 'Back to the tune' }).click();
+        // Nothing was written back: not the tune's music, not its Audio setting.
+        expect(await source(page)).toEqual(before);
+        expect(await page.locator('#audio-beat').evaluate((box) => (box as HTMLInputElement).checked)).toBe(true);
+        // Turned off in the view and closed, it opens again as the tune has it.
+        await trigger(page).click();
+        await steadyBeat(page).click();
+        await page.keyboard.press('Escape');
+        await trigger(page).click();
+        await expect(steadyBeat(page)).toBeChecked();
+        expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
+    });
+
+    test('a short last bar keeps the width of its beats, and every beat is named in words as well as drawn', async ({ page }) => {
+        await open(page);
+        await page.locator('#stave-hold').selectOption('4');
+        await key(page, 'C').click();
+        await page.locator('#stave-hold').selectOption('1');
+        await key(page, 'D').click();
+        await page.getByRole('button', { name: 'Rest', exact: true }).click();
+        await trigger(page).click();
+        const one = view(page).getByRole('list', { name: 'Bar 1' }).getByRole('listitem');
+        const two = view(page).getByRole('list', { name: 'Bar 2' }).getByRole('listitem');
+        await expect(one.locator('strong')).toHaveText(['Strike', 'Hold', 'Hold', 'Hold']);
+        await expect(two.locator('strong')).toHaveText(['Strike', 'Rest']);
+        const width = async (cell: ReturnType<typeof one.nth>) => (await cell.boundingBox())!.width;
+        for (const i of [0, 1]) expect(Math.abs(await width(two.nth(i)) - await width(one.nth(i))), `bar 2, beat ${i + 1}`).toBeLessThanOrEqual(1);
+        // Not by colour alone: a held beat's border is dashed, a rest's ground differs, and each says what it is.
+        const look = (cell: ReturnType<typeof one.nth>) => cell.evaluate((li) => { const s = getComputedStyle(li); return [s.borderTopStyle, s.backgroundColor]; });
+        const [strike, hold, rest] = [await look(one.nth(0)), await look(one.nth(1)), await look(two.nth(1))];
+        expect(strike[0]).toBe('solid');
+        expect(hold[0]).toBe('dashed');
+        expect(rest[1]).not.toBe(strike[1]);
     });
 });
 
@@ -279,7 +354,7 @@ test.describe('leaving the view', () => {
         await expect(view(page)).toHaveCount(0);
         await expect.poll(() => onEntry(page)).toBe(false);
         await trigger(page).click();
-        await view(page).getByRole('button', { name: 'Back to Notation' }).click();
+        await view(page).getByRole('button', { name: 'Back to the tune' }).click();
         await expect(view(page)).toHaveCount(0);
         await expect.poll(() => onEntry(page)).toBe(false);
         expect(page.url()).toBe(address);
