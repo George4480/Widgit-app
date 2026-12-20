@@ -264,8 +264,14 @@ export const NEW_TUNE: StaveTune = { time: 4, tonic: 60, colours: false, names: 
 /** The music a tune can be: at most this many notes and rests (as a board can be this many cards long), each held 1 to 4 beats. */
 export const MAX_EVENTS = PITCH_LIMITS.events.max;
 export const MAX_BEATS_A_NOTE = PITCH_LIMITS.eventBeats.max;
+/**
+ * The most beats a tune can last: as many as play within a board's music's time (PITCH_LIMITS.seconds, its count-in
+ * included) at the slowest tempo with the longest count-in, so the tune is music at every tempo and count-in the Audio
+ * panel offers. 300 seconds at 40 beats a minute is 200 beats, 8 of them the count-in.
+ */
+export const MAX_TUNE_BEATS = Math.floor((PITCH_LIMITS.seconds * PITCH_LIMITS.tempo.min) / 60) - PITCH_LIMITS.countIn.max;
 /** The furthest box the next note can go in. */
-export const MAX_BOXES = MAX_EVENTS * MAX_BEATS_A_NOTE;
+export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS);
 
 export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
 
@@ -330,16 +336,17 @@ export function eventsOf(tune: StaveTune): TuneEvent[] {
 
 /**
  * Whether a tune's music is within what a board's music can hold: at most MAX_EVENTS notes and rests, an empty box
- * before the end counting as a rest. (How long it may run, in seconds, depends on the tempo, so the video checks that.)
+ * before the end counting as a rest, lasting at most MAX_TUNE_BEATS beats, so it plays at any tempo.
  */
-export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS;
+export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS && lengthOf(tune) <= MAX_TUNE_BEATS;
 
 /** The boxes the video lights, one a beat: every box from the first to the end of the tune. */
 export const cueCount = lengthOf;
 
 /**
  * The tune written in a board's music, or null where the music cannot be written on this stave: a key or a time the
- * menus do not offer, or a note off it (below middle C or above the C above). Every rest becomes a rest a box.
+ * menus do not offer, a note off it (below middle C or above the C above), or more than the stave holds (`fits`), as
+ * music made at a fast tempo can be. Every rest becomes a rest a box.
  */
 export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
     const key = staveKeyOf(def.tonic);
@@ -356,7 +363,8 @@ export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'eve
         }
         at += e.beats;
     }
-    return { time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false, notes };
+    const tune: StaveTune = { time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false, notes };
+    return fits(tune) ? tune : null;
 }
 
 /**

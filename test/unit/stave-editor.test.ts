@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_EVENTS, NEW_TUNE, STAVE_KEYS, eventsOf, layoutOf, write, type StaveTune } from '../../src/notation/stave-board';
+import { HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, eventsOf, layoutOf, lengthOf, write, type StaveTune } from '../../src/notation/stave-board';
 import {
     UNDO_LIMIT, act, apply, canRedo, canUndo, describeBox, newEditor, redo, spokenNoteOf, stepOfKey, undo, whereOf,
     type Editor, type EditorAction, type EditorState,
@@ -107,6 +107,33 @@ describe('writing on the stave', () => {
         expect(eventsOf(over.state.tune)).toHaveLength(MAX_EVENTS);
     });
 
+    it(`refuses a note that would make the tune last more than ${MAX_TUNE_BEATS} beats, though it has fewer than ${MAX_EVENTS} notes, and says why`, () => {
+        // 47 semibreves end on beat 188: a semibreve more ends on beat 192, the last a tune can last.
+        const long = tuneFrom(Array.from({ length: 47 }, () => [0, 4] as [number, number]));
+        const s = state(long, 188, 4);
+        const ok = apply(s, { type: 'pitch', step: 2 });
+        expect(ok.at).toBe(188);
+        expect(lengthOf(ok.state.tune)).toBe(MAX_TUNE_BEATS);
+        for (const action of [{ type: 'pitch', step: 0 }, { type: 'rest' }] as EditorAction[]) {
+            const r = apply(ok.state, action);
+            expect(r.state, action.type).toBe(ok.state);
+            expect(r.at).toBeNull();
+        }
+        expect(apply(ok.state, { type: 'rest' }).say).toBe(`A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${MAX_TUNE_BEATS + 1}. Take some out, or make a second board.`);
+        expect(apply(ok.state, { type: 'pitch', step: 0 }).say, 'a semibreve more').toContain(`this would make ${MAX_TUNE_BEATS + 4}.`);
+        // At exactly MAX_EVENTS notes and rests it is the beats that are too many, so it is said in beats: 42 semibreves
+        // and 21 crotchets are 63 notes and 189 beats, and a semibreve more would be 64 notes and 193 beats.
+        const most = tuneFrom([...Array.from({ length: 42 }, () => [0, 4] as [number, number]), ...Array.from({ length: 21 }, () => [0, 1] as [number, number])]);
+        expect([eventsOf(most).length, lengthOf(most)]).toEqual([MAX_EVENTS - 1, 189]);
+        expect(apply(state(most, 189, 4), { type: 'pitch', step: 0 }).say).toContain(`last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make 193.`);
+        // A semibreve a beat later would end on beat 193: refused too, and said in beats.
+        const late = apply(state(long, 189, 4), { type: 'pitch', step: 0 });
+        expect(late.at).toBeNull();
+        expect(late.say).toContain(`this would make ${MAX_TUNE_BEATS + 1}.`);
+        // Written over, a note is a change, not one more: still allowed at the end.
+        expect(apply(state(ok.state.tune, 4, 4), { type: 'pitch', step: 5 }).at).toBe(4);
+    });
+
     it('refuses a rest written over a long note when the boxes it leaves empty would make the tune too long', () => {
         // 61 crotchets, a semibreve, and one more crotchet: 63 notes. A rest at the semibreve leaves three empty boxes before the last note.
         const t = tuneFrom([...Array.from({ length: 61 }, () => [0, 1] as [number, number]), [2, 4], [0, 1]]);
@@ -120,9 +147,9 @@ describe('writing on the stave', () => {
         const r = apply(state(NEW_TUNE, MAX_BOXES - 1, 4), { type: 'go', index: MAX_BOXES + 50 });
         expect(r.state.cursor).toBe(MAX_BOXES);
         expect(apply(state(NEW_TUNE, 0), { type: 'go', index: -3 }).state.cursor).toBe(0);
-        // 63 semibreves end at box 252; a semibreve there ends the board.
-        const long = tuneFrom(Array.from({ length: 63 }, () => [0, 4] as [number, number]));
-        const last = apply(state(long, 252, 4), { type: 'pitch', step: 0 });
+        // 47 semibreves end at box 188; a semibreve there ends the board.
+        const long = tuneFrom(Array.from({ length: 47 }, () => [0, 4] as [number, number]));
+        const last = apply(state(long, 188, 4), { type: 'pitch', step: 0 });
         expect(last.state.cursor).toBe(MAX_BOXES);
         expect(apply(last.state, { type: 'pitch', step: 0 }).at).toBeNull();
     });

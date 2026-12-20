@@ -5,12 +5,12 @@
 // A pitch key writes its note in the blue box, held for the beats the teacher chose, and the blue box moves on past it;
 // Rest writes a rest there (a rest fills one box). ◀ ▶ move the blue box, so a note is changed by writing over it. A
 // change that would make the tune longer than a board's music can be (MAX_EVENTS notes and rests, each empty box before
-// a note counting as a rest) is refused, and said.
+// a note counting as a rest, or MAX_TUNE_BEATS beats, so it plays at any tempo) is refused, and said.
 //
 // Pure: src/workspace/stave-maker.ts draws the board and passes on what was pressed.
 
 import {
-    HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_EVENTS, NEW_TUNE,
+    HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE,
     erase, eventsOf, fits, keyOfTune, layoutOf, lengthOf, noteAt, pagesOf, shift, spokenPitchOf, staveKeyOf, write,
     type BeatsPerBar, type StaveKey, type StaveTune, type TuneNote,
 } from './stave-board';
@@ -101,9 +101,12 @@ export function describeBox(tune: StaveTune, index: number): string {
     return `${capital(whereOf(index, tune.time))}: ${what}.`;
 }
 
-/** Why a change is refused that would make the tune longer than a board's music can be. */
-const tooLong = (next: StaveTune): string =>
-    `A tune can have up to ${MAX_EVENTS} notes and rests (an empty box before a note counts as a rest), and this would make ${eventsOf(next).length}. Take some out, or make a second board.`;
+/** Why a change is refused that would make the tune longer than a board's music can be: too many notes and rests, or too many beats. */
+const tooLong = (next: StaveTune): string => {
+    const events = eventsOf(next).length;
+    if (events > MAX_EVENTS) return `A tune can have up to ${MAX_EVENTS} notes and rests (an empty box before a note counts as a rest), and this would make ${events}. Take some out, or make a second board.`;
+    return `A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${lengthOf(next)}. Take some out, or make a second board.`;
+};
 
 /** What a key's signature is, as it is said: "Key of G: F sharp." */
 function keyText(key: StaveKey): string {

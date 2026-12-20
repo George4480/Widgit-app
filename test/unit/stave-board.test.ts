@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { midiOf, scalePointOf, SOLFEGE } from '../../src/music/pitch';
 import { CARD_PITCHES } from '../../src/teach/resource-sets';
 import {
-    BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES,
+    BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES,
     barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, hitOf, keyLabelOf, layoutOf, lengthOf, midiOfStep,
     noteAt, pagesOf, partsOf, pitchNameOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
     type StaveKey, type StaveTune,
@@ -227,7 +227,16 @@ describe('writing a tune', () => {
         expect(fits(write(full, 64, 0, 1))).toBe(false);
         expect(fits(write(NEW_TUNE, 63, 0, 1)), 'one note after 63 empty boxes').toBe(true);
         expect(fits(write(NEW_TUNE, 64, 0, 1)), 'one note after 64 empty boxes').toBe(false);
-        expect(fits(tuneFrom(Array.from({ length: 64 }, () => [0, 4] as [number, number]))), 'the longest: 64 notes of 4 beats').toBe(true);
+    });
+
+    it('lasts at most 192 beats, so it plays at every tempo and count-in: 300 seconds at 40 beats a minute, less 8 of count-in', () => {
+        expect(MAX_TUNE_BEATS).toBe(192);
+        const semibreves = (n: number) => tuneFrom(Array.from({ length: n }, () => [0, 4] as [number, number]));
+        expect(fits(semibreves(48)), 'the longest: 48 semibreves').toBe(true);
+        expect(fits(semibreves(49)), '49 semibreves, 196 beats, though only 49 notes').toBe(false);
+        expect(fits(write(semibreves(47), 188, 0, 4)), 'a semibreve ending on beat 192').toBe(true);
+        expect(fits(write(semibreves(47), 189, 0, 4)), 'a semibreve ending on beat 193').toBe(false);
+        expect(fits(write(semibreves(48), 192, null, 1)), 'a rest after it is a beat too').toBe(false);
     });
 
     it('takes out the whole note under a box, and moves a note up or down a line or space as far as the board goes; a rest stays', () => {
@@ -290,6 +299,16 @@ describe('writing a tune', () => {
         expect(tuneOf({ tonic: 55, beatsPerBar: 3, events: [e(4), e(null)] })).not.toBeNull();
     });
 
+    it('does not open music longer than the stave holds, as music made at a faster tempo can be', () => {
+        const ev = (n: number, beats: number, degree: number | null = 1) => Array.from({ length: n }, (_, i) => ({ id: `e-${i}`, degree, octave: 0, beats }));
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: ev(48, 4) }), '192 beats').not.toBeNull();
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: ev(49, 4) }), '196 beats').toBeNull();
+        // A rest held 4 beats is a rest in each of 4 boxes: 13 of them and 13 notes are 65 notes and rests on the stave.
+        const rests = [...ev(13, 1), ...ev(13, 4, null).map((e) => ({ ...e, id: `r-${e.id}` }))];
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: rests }), '65 on the stave').toBeNull();
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: rests.slice(0, 25) }), '61 on the stave').not.toBeNull();
+    });
+
     it('splits a note at each bar line it is held over, tied', () => {
         expect(partsOf({ at: 3, beats: 3 }, 4)).toEqual([{ at: 3, beats: 1 }, { at: 4, beats: 2 }]);
         expect(partsOf({ at: 0, beats: 4 }, 3)).toEqual([{ at: 0, beats: 3 }, { at: 3, beats: 1 }]);
@@ -303,7 +322,7 @@ describe('writing a tune', () => {
         expect(pagesOf(write(NEW_TUNE, L.perPage - 2, 0, 1), L), 'the next box is the page\'s last').toBe(1);
         expect(pagesOf(write(NEW_TUNE, L.perPage - 1, 0, 1), L)).toBe(2);
         expect(pagesOf(NEW_TUNE, L, L.perPage + 3), 'the next box is on page 2').toBe(2);
-        expect(MAX_BOXES).toBe(256);
+        expect(MAX_BOXES, 'the box after the last beat a tune can last').toBe(MAX_TUNE_BEATS);
     });
 });
 

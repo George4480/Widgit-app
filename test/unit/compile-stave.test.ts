@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { sha256Bytes, toHex } from '../../src/assets/sha256';
 import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
-import { frequencyOfMidi } from '../../src/music/pitch';
+import { PITCH_LIMITS, frequencyOfMidi } from '../../src/music/pitch';
 import {
-    NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxOf, layoutOf, lineBandOf, midiOfStep, staveKeyOf, tuneOf, write,
+    MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxOf, fits, layoutOf, lineBandOf, midiOfStep, staveKeyOf, tuneOf, write,
     type BeatsPerBar, type StaveTune,
 } from '../../src/notation/stave-board';
 import { defaultGrid, defaultScaffold, defaultStyle, migrate, readResources, type Issue } from '../../src/project';
@@ -227,6 +227,26 @@ describe('a tune that cannot be made into a video', () => {
     it('with no note, or only rests, it says to write a note first', () => {
         expect(() => make(NEW_TUNE)).toThrow(new BoardError('Write a note on the stave first.'));
         expect(() => make(tuneFrom([[null, 1], [null, 1]]))).toThrow(/^Write a note on the stave first\.$/);
+    });
+
+    it('the longest tunes the stave writes are music at every tempo and count-in the Audio panel offers', () => {
+        const longest = {
+            [`${MAX_TUNE_BEATS / 4} semibreves`]: tuneFrom(Array.from({ length: MAX_TUNE_BEATS / 4 }, () => [G, 4] as [number, number])),
+            [`${MAX_EVENTS} crotchets`]: tuneFrom(Array.from({ length: MAX_EVENTS }, () => [G, 1] as [number, number])),
+        };
+        const { tempo: T, countIn: N } = PITCH_LIMITS;
+        for (const [what, tune] of Object.entries(longest)) {
+            expect(fits(tune), what).toBe(true);
+            for (const tempo of [T.min, T.min + 1, 80, T.max]) {
+                for (let countIn = N.min; countIn <= N.max; countIn++) {
+                    expect(() => staveMusicOf(tune, { title: 'T', tempo, countIn }), `${what} at ${tempo}, count-in ${countIn}`).not.toThrow();
+                }
+            }
+        }
+        // A beat more would not be, at the slowest tempo with the longest count-in: so the stave stops a beat before.
+        const over = write(Object.values(longest)[0], MAX_TUNE_BEATS, G, 1);
+        expect(fits(over)).toBe(false);
+        expect(() => staveMusicOf(over, { title: 'T', tempo: T.min, countIn: N.max })).toThrow(/300 seconds/);
     });
 
     it('too long at the tempo chosen, it says so, as any board too long does', () => {

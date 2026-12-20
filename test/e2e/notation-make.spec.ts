@@ -649,6 +649,33 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect((await timings(page))[0]).toEqual([0, 0.5]);
     });
 
+    test('a tune lasts at most 192 beats, so it is music at every tempo: at 40 beats a minute with a count-in of 8, 48 notes of 4 beats are kept and made into 300 seconds of video, and a 49th is refused and said', async ({ page }) => {
+        test.setTimeout(180_000);
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await makeVideo(page);
+        await setAudio(page, { tempo: 40, countIn: 8 });
+        await backToStave(page);
+        // Over the C, 48 notes of 4 beats: 192 beats, and 8 of count-in, at a beat and a half each, is 300 seconds.
+        await page.locator('#stave-hold').selectOption('4');
+        await stave(page).focus();
+        await page.keyboard.press('Home');
+        for (let i = 0; i < 48; i++) await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('E, held 4 beats, in bar 48, beat 1.');
+        const kept = await boardMusic(page);
+        expect(kept.definition, 'kept at the tempo and count-in on the Audio panel').toMatchObject({ tempo: 40, countIn: 8 });
+        expect(eventsOf(kept)).toEqual(Array.from({ length: 48 }, () => [3, 4]));
+        // A 49th would be 306 seconds of music, more than a board's music can be: refused, and the tune kept as it was.
+        await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('A tune can last up to 192 beats, so it plays at any tempo, and this would make 196. Take some out, or make a second board.');
+        expect(eventsOf(await boardMusic(page)), 'the board keeps its tune').toHaveLength(48);
+        await makeVideo(page);
+        const t = await timings(page);
+        expect(t, 'a box a beat').toHaveLength(192);
+        expect(t[0], 'after the count-in of 8 beats').toEqual([12, 13.5]);
+        expect(t[191][1], 'the last box ends at 300 seconds').toBe(300);
+    });
+
     test('Download PDF: a page of A4 for each page the tune reaches; a tune longer than a page turns over with Previous and Next page', async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);

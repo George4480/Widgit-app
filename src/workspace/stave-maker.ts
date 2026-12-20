@@ -70,13 +70,13 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     // The time signature and the pitches are Andika, bold: drawn once it is loaded (until then in the page's other fonts).
     const fonts = document.fonts?.load(`700 ${Math.round(STAVE_PAGE.name.size * STAVE_PAGE.space)}px Andika`).catch(() => undefined) ?? Promise.resolve();
 
-    const music = (tune: StaveTune): BoardResource | null => {
-        try {
-            return staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn });
-        } catch {
-            return null;
-        }
-    };
+    /**
+     * The tune as the board's music, kept with the project: none until a note is written. A tune the stave writes is
+     * music at every tempo and count-in (MAX_TUNE_BEATS), so no tune written is let go.
+     */
+    const music = (tune: StaveTune): BoardResource | null => (tune.notes.some((n) => n.step !== null)
+        ? staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
+        : null);
 
     // ---- Drawing the board ----
 
