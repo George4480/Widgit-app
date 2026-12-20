@@ -9,13 +9,14 @@
 import type { Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
-import { captureDownload, hook, undoInfo } from './support/app';
+import { captureDownload, hook, saveAll, undoInfo } from './support/app';
 import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, TRACK_CODES } from './support/exports';
 import { openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
 import { loadAndWait } from './migration/helpers';
 import { differences } from '../../src/project';
+import { readZip } from '../../src/project/zip';
 import { expect, test } from './support/test';
 
 const MAKE = '/resource-creator-rhythm/';
@@ -390,6 +391,66 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         }
         expect(peaks.full, 'the sounds are heard').toBeGreaterThan(0.05);
         expect(peaks.backing, 'the beat is heard').toBeGreaterThan(0.05);
+    });
+
+    /**
+     * The beats whose click is accented, read from the Backing track (the beat alone) of the board saved as a package. An
+     * accent is the louder click: a quarter again as loud as the others, and higher. Each click is read in the first
+     * 0.09 s of its beat, which it lasts.
+     */
+    async function accentedBeats(page: Page): Promise<number[]> {
+        const timings = await hook(page, 'getTimings');
+        const zip = readZip(new Uint8Array((await saveAll(page)).buffer), { entries: 100 });
+        if (zip.ok === false) throw new Error(zip.problem.message);
+        const files = new Map(zip.entries.map((e) => [e.path, e.data]));
+        const project = JSON.parse(Buffer.from(files.get('project.json')!).toString('utf8'));
+        const wav = files.get(`assets/${String(project.audio.backing).replace(/^sha256:/, '')}`)!;
+        const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+        expect(Buffer.from(wav.subarray(0, 4)).toString('latin1') + Buffer.from(wav.subarray(8, 12)).toString('latin1')).toBe('RIFFWAVE');
+        expect([view.getUint16(22, true), view.getUint16(34, true)], 'mono, 16-bit').toEqual([1, 16]);
+        const rate = view.getUint32(24, true);
+        const beatSeconds = 60 / project.resources[0].definition.tempo;
+        const beats = Math.round(timings[timings.length - 1].end / beatSeconds);
+        const peaks = Array.from({ length: beats }, (_, b) => {
+            let peak = 0;
+            const from = Math.round(b * beatSeconds * rate), to = Math.round((b * beatSeconds + 0.09) * rate);
+            for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(view.getInt16(44 + 2 * i, true)));
+            return peak;
+        });
+        const loud = Math.max(...peaks), quiet = Math.min(...peaks);
+        expect(loud / quiet, 'both kinds of click are on the track').toBeGreaterThan(1.2);
+        return peaks.flatMap((p, b) => (p > (loud + quiet) / 2 ? [b] : []));
+    }
+
+    // Known defect: the accent counts from the start of the track, not from the tune's first beat.
+    test.fail('the beat accents the first beat of each bar of the tune, after a count-in of any length', {
+        tag: ['@known-defect', '@KD97', '@C11'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A board\'s beat accents every fourth click from the start of its tracks, the count-in included '
+                + '(schedule, src/music/rhythm.ts: beat % beatsPerBar), so a count-in that is not whole bars (1, 2, 3 or 6 '
+                + 'beats in 4/4) puts the accent on another beat of every bar of the tune: after three beats of count-in, '
+                + 'on its second beat. Found building the stave board, whose count-in follows the time.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado', 'Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        // 60 beats a minute: a click a second. Three beats of count-in (beats 0 to 2), then eight cards of a beat, two bars.
+        await setAudio(page, { tempo: 60, countIn: 3 });
+        expect(await accentedBeats(page), 'the first card of each bar, and no click of the count-in').toEqual([3, 7]);
+    });
+
+    test('a count-in of whole bars is accented as the tune is: on the first beat of each bar', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado', 'Beet']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60, countIn: 4 });
+        expect(await accentedBeats(page)).toEqual([0, 4, 8]);
     });
 
     test('with no cards on the board, Make my video says so and changes nothing', async ({ page }) => {
