@@ -1,0 +1,429 @@
+// A stave board's page, drawn: the board Notation → Create writes (src/notation/stave-board.ts has the page's geometry and
+// the tune). As the approved mock-up draws it:
+//
+// - six treble staves, each with its clef and key signature, the time signature on the board's first line only (its
+//   room kept on every line, so the beats of one line sit under the next's), and a bar line between bars;
+// - a dashed box for each beat, a little wider than a note, behind the stave;
+// - each note in its boxes: a crotchet, minim, dotted minim or semibreve, as many beats as it fills of its bar, with a
+//   soft bar along the boxes it is held through; held over a bar line, it is drawn again after it and tied;
+// - a crotchet rest in each box left silent before the tune's end (the empty boxes after it are not rests);
+// - the pitch under each note when "Show the pitch" is on, and the note head in its scale point's bell colour when
+//   Bell colours is on (the colour follows the key: in G, G is red).
+//
+// staveScene is pure: what is drawn where, in the page's own pixels (794 by 1123). paintScene draws a scene on a 2D
+// context set up by the caller for its size. The clef, the sharps, the flats and the rest are drawn here, so no music
+// font is needed; the time signature and the pitches are Andika, bold, which the caller must have loaded.
+
+import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
+import {
+    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, keyOfTune, layoutOf, lengthOf, noteAt, partsOf, pitchNameOf, staveTop, stepY,
+    type Rect, type StaveLayout, type StaveTune,
+} from './stave-board';
+
+const S = STAVE_PAGE.space;
+
+/** The sizes of a note's parts, in stave spaces, as the mock-up draws them. */
+export const NOTE = {
+    /** A crotchet's or minim's head, and a semibreve's (wider, flatter, hardly tilted). */
+    head: { rx: 0.68, ry: 0.5, tilt: -0.35 },
+    wide: { rx: 0.84, ry: 0.55, tilt: -0.15 },
+    /** The hole in a hollow head, as a share of the head, and how much more it is turned. */
+    hole: { rx: 0.58, ry: 0.48, turn: -0.75, wideTurn: 1.2 },
+    /** Up from the right of the head below the middle line, down from the left of it on the middle line and above. */
+    stem: { length: 3.5, width: 0.13, inset: 0.93, from: 0.2 },
+    /** A dotted minim's dot: past the head, raised to the space above when the note is on a line. */
+    dot: { gap: 0.42, r: 0.17 },
+    /** Middle C's ledger line: either side of the head (a little more for a semibreve), a little heavier than a stave line. */
+    ledger: { half: 0.95, wide: 1.06, weight: 1.3 },
+    /** The ink edge round a coloured head. */
+    edge: 0.08,
+    /** The stave's lines, and its bar lines. */
+    line: LAYOUT.line / LAYOUT.space,
+    bar: 0.12,
+} as const;
+
+/** How a held note shows how long it is held: a soft bar along its boxes, from just past the head (or its dot) to the last box's end. */
+export const HOLD = { from: 0.85, fromDotted: 1.35, end: 0.25, height: 0.34, alpha: 0.22 } as const;
+
+/**
+ * A tie: from just right of one head to just left of the next, a crescent on the side away from the stems (flatter
+ * under the lowest notes, to keep clear of their pitches). Over a line's end it is drawn in two halves: out to just
+ * past the line's closing bar line, and in from before the next line's first box.
+ */
+export const TIE = { inset: 0.45, offset: 0.7, depth: 1.25, lowDepth: 0.9, inner: 0.76, out: 0.25, in: 1.2 } as const;
+
+/** A box's look: a beat's (dashed), and the one the next note goes in (the editor's, blue). */
+export const BOX_LOOK = {
+    beat: { fill: null, stroke: '#aaa5d3', width: 0.12, dash: [0.42, 0.28] },
+    next: { fill: '#e3edff', stroke: '#2f6fdf', width: 0.2, dash: null },
+} as const;
+export type BoxLook = keyof typeof BOX_LOOK;
+
+/**
+ * The box lit in the video, over the board: yellow, multiplied so the ink stays as dark. With Bell colours on, a pale
+ * fill and a firmer frame, so the heads keep their own colours.
+ */
+export const LIT_LOOK = {
+    plain: { fill: '#ffe45e', stroke: '#d9a800', width: 0.2 },
+    colours: { fill: '#fff7d6', stroke: '#e0a800', width: 0.36 },
+} as const;
+
+/** A note not yet written, shown where a click would write it: see-through. */
+export const GHOST_ALPHA = 0.42;
+
+/** The time signature's digits: their size, and how far left of their room's middle they sit. */
+export const TIME_DIGITS = { size: 2.85, nudge: 0.15 } as const;
+
+export type HeadKind = 'crotchet' | 'minim' | 'dotted' | 'semibreve';
+const KINDS: readonly HeadKind[] = ['crotchet', 'crotchet', 'minim', 'dotted', 'semibreve'];
+
+export interface SceneStave {
+    readonly line: number;
+    /** Its top line, and where its lines start and end (the closing bar line). */
+    readonly top: number;
+    readonly left: number;
+    readonly right: number;
+    /** Where the clef's drawing starts (its outline is in stave spaces from there, the top line at 0). */
+    readonly clefX: number;
+    readonly signs: readonly { readonly x: number; readonly y: number; readonly sharp: boolean }[];
+    /** The time signature, on the board's first line: its digits, their middle, and each one's baseline. */
+    readonly time: { readonly x: number; readonly digits: readonly [string, string]; readonly baselines: readonly [number, number] } | null;
+    /** The bar lines between its bars. */
+    readonly bars: readonly number[];
+}
+
+export interface SceneBox { readonly index: number; readonly rect: Rect; readonly look: BoxLook }
+
+export interface SceneHead {
+    /** The box it starts in, its centre, and its line or space. */
+    readonly at: number;
+    readonly x: number;
+    readonly y: number;
+    readonly step: number;
+    readonly kind: HeadKind;
+    /** Its bell colour, or null for ink. */
+    readonly colour: string | null;
+    readonly ledgers: readonly number[];
+    readonly stem: { readonly x: number; readonly from: number; readonly to: number } | null;
+    readonly dot: { readonly x: number; readonly y: number } | null;
+    /** A note not yet written (drawn see-through). */
+    readonly ghost: boolean;
+}
+
+export interface SceneHold { readonly from: number; readonly to: number; readonly y: number }
+/** A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. */
+export interface SceneTie { readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
+export interface SceneRest { readonly at: number; readonly x: number; readonly y: number }
+export interface SceneName { readonly x: number; readonly y: number; readonly text: string }
+
+export interface Scene {
+    readonly layout: StaveLayout;
+    readonly page: number;
+    readonly staves: readonly SceneStave[];
+    readonly boxes: readonly SceneBox[];
+    readonly holds: readonly SceneHold[];
+    readonly heads: readonly SceneHead[];
+    readonly ties: readonly SceneTie[];
+    readonly rests: readonly SceneRest[];
+    readonly names: readonly SceneName[];
+}
+
+export interface SceneMarks {
+    /** The box the next note goes in (the editor's): drawn blue. */
+    readonly next?: number;
+    /** A note not yet written, where a click would write it, held `beats` (1 unless said). */
+    readonly ghost?: { readonly index: number; readonly step: number; readonly beats?: number };
+}
+
+/** A head at (x, y) on line or space `step` of the stave whose top line is at `top`, of a note `beats` long in its bar. */
+function headOf(at: number, x: number, y: number, top: number, step: number, beats: number, colour: string | null, ghost: boolean): SceneHead {
+    const kind = KINDS[Math.max(1, Math.min(4, beats))];
+    const wide = kind === 'semibreve';
+    const shape = wide ? NOTE.wide : NOTE.head;
+    const ledgers: number[] = [];
+    for (let st = -2; st >= step; st -= 2) ledgers.push(stepY(top, st));
+    const up = step <= 3 ? 1 : -1;
+    const stem = wide ? null : {
+        x: x + up * shape.rx * NOTE.stem.inset * S,
+        from: y - up * shape.ry * NOTE.stem.from * S,
+        to: y - up * NOTE.stem.length * S,
+    };
+    const dot = kind === 'dotted' ? { x: x + (shape.rx + NOTE.dot.gap) * S, y: step % 2 === 0 ? y - S / 2 : y } : null;
+    return { at, x, y, step, kind, colour, ledgers, stem, dot, ghost };
+}
+
+/**
+ * What a page of a board shows, in the page's pixels: its staves, its boxes, and the tune's notes, rests, ties and
+ * pitches that fall on it. `marks` adds the editor's next box and ghost note.
+ */
+export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}): Scene {
+    const key = keyOfTune(tune);
+    const layout = layoutOf(tune.time, key);
+    const P = STAVE_PAGE;
+    const signsRoom = key.signs.length ? P.signPad + P.sign * key.signs.length : 0;
+    const first = page * layout.perPage;
+    const centre = (r: Rect) => r.x + r.width / 2;
+
+    const staves: SceneStave[] = [];
+    const boxes: SceneBox[] = [];
+    for (let line = 0; line < P.lines; line++) {
+        const top = staveTop(line);
+        staves.push({
+            line, top, left: P.left, right: layout.lineEnd,
+            clefX: P.left + 0.35 * S,
+            signs: key.signs.map((sign, j) => ({ x: P.left + (P.clef + 0.55 + j * P.sign) * S, y: stepY(top, sign.step), sharp: sign.sharp })),
+            time: page === 0 && line === 0
+                ? {
+                    x: P.left + (P.clef + signsRoom + P.time / 2 - TIME_DIGITS.nudge) * S,
+                    digits: [String(tune.time), '4'],
+                    baselines: [top + 2.02 * S, top + 4.02 * S],
+                }
+                : null,
+            bars: barLinesOf(layout),
+        });
+        for (let k = 0; k < layout.perLine; k++) {
+            const index = first + line * layout.perLine + k;
+            boxes.push({ index, rect: boxOf(layout, index).rect, look: index === marks.next ? 'next' : 'beat' });
+        }
+    }
+
+    // A rest in each box before the end that no note sounds in: a rest written there, or a box left empty.
+    const rests: SceneRest[] = [];
+    for (let i = first; i < Math.min(lengthOf(tune), first + layout.perPage); i++) {
+        if (noteAt(tune, i)?.step != null) continue;
+        const b = boxOf(layout, i);
+        rests.push({ at: i, x: centre(b.rect), y: staveTop(b.line) + 2 * S });
+    }
+
+    const holds: SceneHold[] = [], heads: SceneHead[] = [], ties: SceneTie[] = [], names: SceneName[] = [];
+    for (const note of tune.notes) {
+        if (note.step === null) continue;
+        const step = note.step;
+        const colour = tune.colours ? bellColourOf(step, key) : null;
+        const below = step <= 3;
+        const depth = (step <= -1 ? TIE.lowDepth : TIE.depth) * S;
+        const tieY = (y: number) => y + (below ? 1 : -1) * TIE.offset * S;
+        let prev: { x: number; y: number; line: number; page: number } | null = null;
+        partsOf(note, tune.time).forEach((part, j) => {
+            const start = boxOf(layout, part.at), end = boxOf(layout, part.at + part.beats - 1);
+            const top = staveTop(start.line);
+            const x = centre(start.rect), y = stepY(top, step);
+            const here = start.page === page;
+            if (here) {
+                if (part.beats > 1) holds.push({ from: x + (part.beats === 3 ? HOLD.fromDotted : HOLD.from) * S, to: end.rect.x + end.rect.width - HOLD.end * S, y });
+                heads.push(headOf(part.at, x, y, top, step, part.beats, colour, false));
+                if (j === 0 && tune.names) names.push({ x, y: top + P.name.y * S, text: pitchNameOf(step, key) });
+            }
+            if (prev) {
+                if (prev.page === start.page && prev.line === start.line) {
+                    if (here) ties.push({ from: prev.x + TIE.inset * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                } else {
+                    if (prev.page === page) ties.push({ from: prev.x + TIE.inset * S, to: layout.lineEnd + TIE.out * S, y: tieY(prev.y), below, depth });
+                    if (here) ties.push({ from: layout.firstBox - TIE.in * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                }
+            }
+            prev = { x, y, line: start.line, page: start.page };
+        });
+    }
+
+    if (marks.ghost) {
+        const g = marks.ghost;
+        const b = boxOf(layout, g.index);
+        if (b.page === page) {
+            const top = staveTop(b.line);
+            const beats = partsOf({ at: g.index, beats: g.beats ?? 1 }, tune.time)[0].beats;
+            heads.push(headOf(g.index, centre(b.rect), stepY(top, g.step), top, g.step, beats, tune.colours ? bellColourOf(g.step, key) : null, true));
+        }
+    }
+    return { layout, page, staves, boxes, holds, heads, ties, rests, names };
+}
+
+// ---- Drawing ----
+
+type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/**
+ * The crotchet rest, in stave spaces about its middle (put on the middle line): a pen line that zigzags down, heavy
+ * across its middle, and ends in a hook. Drawn as the clef is, a line whose width changes as a pen's does.
+ */
+export const REST_PATH = strokeOutline([
+    [-0.28, -1.5], [0.08, -1.02], [0.36, -0.66], [0.02, -0.16], [-0.22, 0.2], [0.08, 0.62], [0.3, 0.92],
+    [-0.06, 0.86], [-0.34, 1.12], [-0.12, 1.55],
+], [0.1, 0.2, 0.34, 0.5, 0.3, 0.2, 0.16, 0.2, 0.22, 0.12], 10);
+
+/**
+ * A flat, in stave spaces about the middle of its bowl (put on the line or space it flattens): a stem, and a bowl with
+ * a hole in it (filled even-odd).
+ */
+export const FLAT_PATH = 'M-0.36 -2.0 L-0.24 -2.0 L-0.24 -0.18 C0.05 -0.52 0.48 -0.62 0.52 -0.3 C0.56 0.02 0.15 0.36 -0.36 0.58 Z '
+    + 'M-0.24 0.34 C0.08 0.18 0.34 -0.04 0.33 -0.24 C0.32 -0.42 0.02 -0.36 -0.24 -0.08 Z';
+
+/** The sharp's strokes, in stave spaces about its middle: two uprights and two heavy slanted bars, all wound the same way so where they cross is filled. */
+export const SHARP_PARTS: readonly (readonly (readonly [number, number])[])[] = [
+    ...([[-0.22, -1.2, 1.45], [0.22, -1.45, 1.2]] as const).map(([x, from, to]) => {
+        const w = NOTE.bar / 2;
+        return [[x - w, from], [x + w, from], [x + w, to], [x - w, to]] as const;
+    }),
+    ...[-0.5, 0.5].map((middle) => {
+        const y = middle + 0.33;
+        return [[-0.55, y], [-0.55, y - 0.28], [0.55, y - 0.68], [0.55, y - 0.4]] as const;
+    }),
+];
+
+let paths: { clef: Path2D; rest: Path2D; flat: Path2D; sharp: Path2D } | null = null;
+function shapes() {
+    if (!paths) {
+        const sharp = new Path2D();
+        for (const part of SHARP_PARTS) {
+            sharp.moveTo(part[0][0], part[0][1]);
+            for (const [x, y] of part.slice(1)) sharp.lineTo(x, y);
+            sharp.closePath();
+        }
+        paths = { clef: new Path2D(CLEF_PATH), rest: new Path2D(REST_PATH), flat: new Path2D(FLAT_PATH), sharp };
+    }
+    return paths;
+}
+
+function line(ctx: Context, x1: number, y1: number, x2: number, y2: number, width: number): void {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+}
+
+/** A shape drawn in stave spaces, at (x, y) on the page. */
+function shape(ctx: Context, path: Path2D, x: number, y: number, rule: CanvasFillRule): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(S, S);
+    ctx.fill(path, rule);
+    ctx.restore();
+}
+
+function ellipse(ctx: Context, x: number, y: number, rx: number, ry: number, tilt: number): void {
+    ctx.moveTo(x + rx * Math.cos(tilt), y + rx * Math.sin(tilt));
+    ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+}
+
+function paintHead(ctx: Context, h: SceneHead): void {
+    const wide = h.kind === 'semibreve';
+    const look = wide ? NOTE.wide : NOTE.head;
+    const ledger = (wide ? NOTE.ledger.wide : NOTE.ledger.half) * S;
+    ctx.save();
+    if (h.ghost) ctx.globalAlpha = GHOST_ALPHA;
+    ctx.strokeStyle = INK;
+    for (const y of h.ledgers) line(ctx, h.x - ledger, y, h.x + ledger, y, NOTE.line * NOTE.ledger.weight * S);
+    ctx.beginPath();
+    ellipse(ctx, h.x, h.y, look.rx * S, look.ry * S, look.tilt);
+    if (h.kind !== 'crotchet') ellipse(ctx, h.x, h.y, look.rx * NOTE.hole.rx * S, look.ry * NOTE.hole.ry * S, look.tilt + (wide ? NOTE.hole.wideTurn : NOTE.hole.turn));
+    ctx.fillStyle = h.colour ?? INK;
+    ctx.fill('evenodd');
+    if (h.colour) {
+        ctx.lineWidth = NOTE.edge * S;
+        ctx.stroke();
+    }
+    if (h.stem) line(ctx, h.stem.x, h.stem.from, h.stem.x, h.stem.to, NOTE.stem.width * S);
+    if (h.dot) {
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(h.dot.x, h.dot.y, NOTE.dot.r * S, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function paintTie(ctx: Context, t: SceneTie): void {
+    const d = t.below ? 1 : -1, middle = (t.from + t.to) / 2;
+    ctx.beginPath();
+    ctx.moveTo(t.from, t.y);
+    ctx.quadraticCurveTo(middle, t.y + d * t.depth, t.to, t.y);
+    ctx.quadraticCurveTo(middle, t.y + d * t.depth * TIE.inner, t.from, t.y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+/** Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size), on white. */
+export function paintScene(ctx: Context, scene: Scene): void {
+    const P = STAVE_PAGE;
+    const sh = shapes();
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, P.width, P.height);
+
+    for (const b of scene.boxes) {
+        const look = BOX_LOOK[b.look];
+        ctx.beginPath();
+        ctx.roundRect(b.rect.x, b.rect.y, b.rect.width, b.rect.height, P.box.radius * S);
+        if (look.fill) {
+            ctx.fillStyle = look.fill;
+            ctx.fill();
+        }
+        ctx.strokeStyle = look.stroke;
+        ctx.lineWidth = look.width * S;
+        ctx.setLineDash(look.dash ? look.dash.map((d) => d * S) : []);
+        ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
+    ctx.lineCap = 'butt';
+    for (const st of scene.staves) {
+        for (let i = 0; i < 5; i++) line(ctx, st.left, st.top + i * S, st.right, st.top + i * S, NOTE.line * S);
+        for (const x of [...st.bars, st.right]) line(ctx, x, st.top, x, st.top + 4 * S, NOTE.bar * S);
+        ctx.save();
+        ctx.translate(st.clefX, st.top);
+        ctx.scale(S, S);
+        ctx.fill(sh.clef);
+        ctx.beginPath();
+        ctx.arc(CLEF_BALL.x, CLEF_BALL.y, CLEF_BALL.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        for (const s of st.signs) shape(ctx, s.sharp ? sh.sharp : sh.flat, s.x, s.y, s.sharp ? 'nonzero' : 'evenodd');
+        if (st.time) {
+            ctx.font = `700 ${TIME_DIGITS.size * S}px Andika, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            for (let i = 0; i < 2; i++) ctx.fillText(st.time.digits[i], st.time.x, st.time.baselines[i]);
+        }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = HOLD.alpha;
+    for (const h of scene.holds) {
+        ctx.beginPath();
+        ctx.roundRect(h.from, h.y - (HOLD.height / 2) * S, Math.max(0, h.to - h.from), HOLD.height * S, (HOLD.height / 2) * S);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    for (const h of scene.heads) paintHead(ctx, h);
+    for (const t of scene.ties) paintTie(ctx, t);
+    for (const r of scene.rests) shape(ctx, sh.rest, r.x, r.y, 'nonzero');
+
+    ctx.font = `700 ${P.name.size * S}px Andika, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (const n of scene.names) ctx.fillText(n.text, n.x, n.y);
+    ctx.restore();
+}
+
+/**
+ * Light a box in the video, over the board as drawn: its yellow multiplied onto the page (so the ink stays as dark),
+ * and its frame. `rect` is in the context's pixels, `k` of them to a page pixel.
+ */
+export function paintLitBox(ctx: Context, rect: Rect, colours: boolean, k = 1): void {
+    const look = colours ? LIT_LOOK.colours : LIT_LOOK.plain;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(rect.x, rect.y, rect.width, rect.height, STAVE_PAGE.box.radius * S * k);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = look.fill;
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = look.stroke;
+    ctx.lineWidth = look.width * S * k;
+    ctx.stroke();
+    ctx.restore();
+}

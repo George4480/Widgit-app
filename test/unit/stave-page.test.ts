@@ -1,0 +1,543 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+    BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, NOTE, REST_PATH, SHARP_PARTS, TIE, TIME_DIGITS,
+    paintLitBox, paintScene, staveScene,
+} from '../../src/notation/stave-page';
+import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
+import {
+    BELL_COLOURS, NEW_TUNE, STAVE_PAGE, barLinesOf, boxOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write, type StaveTune,
+} from '../../src/notation/stave-board';
+
+const S = STAVE_PAGE.space;
+const KEY = { C: 60, G: 55, D: 50, F: 53, Bb: 58 } as const;
+
+/** A tune written from the first box, one note (a line or space) or rest (null) after another: [step, beats]. */
+function tune(list: readonly (readonly [number | null, number])[], look: Partial<StaveTune> = {}): StaveTune {
+    let t: StaveTune = { ...NEW_TUNE, ...look, notes: [] };
+    let at = 0;
+    for (const [step, beats] of list) {
+        t = write(t, at, step, beats);
+        at += step === null ? 1 : beats;
+    }
+    return t;
+}
+
+const layout4 = layoutOf(4, keyOfTune(NEW_TUNE));
+const mid = (index: number, layout = layout4) => { const r = boxOf(layout, index).rect; return r.x + r.width / 2; };
+const end = (index: number, layout = layout4) => { const r = boxOf(layout, index).rect; return r.x + r.width; };
+const top0 = staveTop(0);
+
+describe('a stave board page: what goes where', () => {
+    it('draws six staves a page, each with its clef, key signature and bar lines, the time signature on the board\'s first line only', () => {
+        const t = tune([], { tonic: KEY.G });
+        const layout = layoutOf(4, keyOfTune(t));
+        const scene = staveScene(t, 0);
+        expect(scene.staves.map((s) => s.top)).toEqual([0, 1, 2, 3, 4, 5].map(staveTop));
+        for (const st of scene.staves) {
+            expect([st.left, st.right, st.clefX]).toEqual([STAVE_PAGE.left, STAVE_PAGE.right, STAVE_PAGE.left + 0.35 * S]);
+            expect(st.signs).toEqual([{ x: STAVE_PAGE.left + (STAVE_PAGE.clef + 0.55) * S, y: stepY(st.top, 8), sharp: true }]);
+            expect(st.bars).toEqual(barLinesOf(layout));
+            expect(st.bars).toHaveLength(3);
+        }
+        expect(scene.staves.map((s) => s.time !== null)).toEqual([true, false, false, false, false, false]);
+        const time = scene.staves[0].time!;
+        expect(time.digits).toEqual(['4', '4']);
+        expect(time.baselines).toEqual([top0 + 2.02 * S, top0 + 4.02 * S]);
+        // In its own room: right of the key signature's sharp, left of the first box.
+        expect(time.x).toBeCloseTo(STAVE_PAGE.left + (3 + 0.3 + 1.1 + 2.7 / 2 - 0.15) * S);
+        expect(time.x - 1.1 * S).toBeGreaterThan(scene.staves[0].signs[0].x + 0.55 * S);
+        expect(time.x + 1.1 * S).toBeLessThan(layout.firstBox);
+        expect(staveScene(t, 1).staves.every((s) => s.time === null)).toBe(true);
+        expect(staveScene(tune([], { time: 3 }), 0).staves[0].time!.digits).toEqual(['3', '4']);
+        expect(staveScene(tune([], { time: 2 }), 0).staves[0].time!.digits).toEqual(['2', '4']);
+        expect(staveScene(tune([], { time: 3 }), 0).staves[0].bars).toHaveLength(4);
+    });
+
+    it('writes each key\'s sharps or flats on their own lines and spaces, a little apart', () => {
+        const signs = (tonic: number) => staveScene(tune([], { tonic }), 0).staves[2].signs
+            .map((s) => ({ step: (staveTop(2) + 4 * S - s.y) / (S / 2), sharp: s.sharp, x: (s.x - STAVE_PAGE.left) / S - STAVE_PAGE.clef }));
+        expect(signs(KEY.C)).toEqual([]);
+        expect(signs(KEY.G).map((s) => [s.step, s.sharp])).toEqual([[8, true]]);
+        expect(signs(KEY.D).map((s) => [s.step, s.sharp])).toEqual([[8, true], [5, true]]);
+        expect(signs(KEY.F).map((s) => [s.step, s.sharp])).toEqual([[4, false]]);
+        expect(signs(KEY.Bb).map((s) => [s.step, s.sharp])).toEqual([[4, false], [7, false]]);
+        for (const tonic of [KEY.G, KEY.D, KEY.F, KEY.Bb]) expect(signs(tonic)[0].x).toBeCloseTo(0.55);
+        expect(signs(KEY.D)[1].x - signs(KEY.D)[0].x).toBeCloseTo(STAVE_PAGE.sign);
+        expect(signs(KEY.Bb)[1].x - signs(KEY.Bb)[0].x).toBeCloseTo(STAVE_PAGE.sign);
+        // The time signature moves right to make room for them.
+        const timeX = (tonic: number) => staveScene(tune([], { tonic }), 0).staves[0].time!.x;
+        expect(timeX(KEY.Bb) - timeX(KEY.F)).toBeCloseTo(STAVE_PAGE.sign * S);
+        expect(timeX(KEY.F) - timeX(KEY.C)).toBeCloseTo((STAVE_PAGE.signPad + STAVE_PAGE.sign) * S);
+    });
+
+    it('puts a dashed box on every beat of the page, and the box the next note goes in in blue', () => {
+        const scene = staveScene(NEW_TUNE, 1, { next: 100 });
+        expect(scene.boxes.map((b) => b.index)).toEqual(Array.from({ length: layout4.perPage }, (_, i) => layout4.perPage + i));
+        for (const b of scene.boxes) expect(b.rect).toEqual(boxOf(layout4, b.index).rect);
+        expect(scene.boxes.filter((b) => b.look === 'next').map((b) => b.index)).toEqual([100]);
+        expect(scene.boxes.filter((b) => b.look !== 'next').every((b) => b.look === 'beat')).toBe(true);
+        expect(staveScene(NEW_TUNE, 0, { next: 100 }).boxes.every((b) => b.look === 'beat')).toBe(true);
+        expect(staveScene(tune([], { time: 3 }), 0).boxes).toHaveLength(15 * 6);
+    });
+
+    it('draws each note in its boxes, as long as it is held, with a soft bar through the boxes after its head', () => {
+        // C D E(minim) | F(semibreve) | G(dotted minim) rest
+        const scene = staveScene(tune([[-2, 1], [-1, 1], [0, 2], [1, 4], [2, 3], [null, 1]]), 0);
+        expect(scene.heads.map((h) => [h.at, h.kind, h.step])).toEqual([
+            [0, 'crotchet', -2], [1, 'crotchet', -1], [2, 'minim', 0], [4, 'semibreve', 1], [8, 'dotted', 2],
+        ]);
+        for (const h of scene.heads) {
+            expect(h.x).toBeCloseTo(mid(h.at));
+            expect(h.y).toBe(stepY(top0, h.step));
+            expect([h.ghost, h.colour]).toEqual([false, null]);
+        }
+        expect(scene.holds).toEqual([
+            { from: mid(2) + HOLD.from * S, to: end(3) - HOLD.end * S, y: stepY(top0, 0) },
+            { from: mid(4) + HOLD.from * S, to: end(7) - HOLD.end * S, y: stepY(top0, 1) },
+            { from: mid(8) + HOLD.fromDotted * S, to: end(10) - HOLD.end * S, y: stepY(top0, 2) },
+        ]);
+        expect(scene.ties).toEqual([]);
+    });
+
+    it('stems a note up from the right of its head below the middle line, down from its left on the middle line and above, and a semibreve not at all', () => {
+        const [a, b, c, whole] = staveScene(tune([[3, 1], [4, 1], [5, 2], [-2, 4]]), 0).heads;
+        const rx = NOTE.head.rx * NOTE.stem.inset * S, lift = NOTE.head.ry * NOTE.stem.from * S;
+        expect(a.stem!.x).toBeCloseTo(a.x + rx);
+        expect(a.stem!.from).toBeCloseTo(a.y - lift);
+        expect(a.stem!.to).toBeCloseTo(a.y - 3.5 * S);
+        expect(b.stem!.x).toBeCloseTo(b.x - rx);
+        expect(b.stem!.from).toBeCloseTo(b.y + lift);
+        expect(b.stem!.to).toBeCloseTo(b.y + 3.5 * S);
+        expect(c.stem!.to).toBeCloseTo(c.y + 3.5 * S);
+        expect(whole.kind).toBe('semibreve');
+        expect(whole.stem).toBeNull();
+        // Every stem stays inside its box, above and below the stave.
+        for (const h of [a, b, c]) {
+            const box = boxOf(layout4, h.at).rect;
+            expect(Math.min(h.stem!.from, h.stem!.to)).toBeGreaterThan(box.y);
+            expect(Math.max(h.stem!.from, h.stem!.to)).toBeLessThan(box.y + box.height);
+        }
+    });
+
+    it('gives middle C its ledger line, and puts a dotted minim\'s dot after it, in the space above when the note is on a line', () => {
+        const heads = staveScene(tune([[-2, 1], [-1, 1], [5, 1], [null, 1], [2, 3], [null, 1], [1, 3], [null, 1]]), 0).heads;
+        expect(heads.map((h) => h.ledgers)).toEqual([[stepY(top0, -2)], [], [], [], []]);
+        const [onLine, inSpace] = heads.slice(3);
+        expect(onLine.dot).toEqual({ x: onLine.x + (NOTE.head.rx + NOTE.dot.gap) * S, y: onLine.y - S / 2 });
+        expect(inSpace.dot).toEqual({ x: inSpace.x + (NOTE.head.rx + NOTE.dot.gap) * S, y: inSpace.y });
+        expect(heads.slice(0, 3).every((h) => h.dot === null)).toBe(true);
+    });
+
+    it('ties a note held over a bar line to the rest of it, on the side away from its stems, flatter under the lowest notes', () => {
+        // E E E, then B from the last beat of the bar, held three beats: a crotchet tied over the bar line to a minim.
+        const scene = staveScene(tune([[0, 1], [0, 1], [0, 1], [4, 3]]), 0);
+        expect(scene.heads.map((h) => [h.at, h.kind])).toEqual([[0, 'crotchet'], [1, 'crotchet'], [2, 'crotchet'], [3, 'crotchet'], [4, 'minim']]);
+        expect(scene.ties).toEqual([{ from: mid(3) + TIE.inset * S, to: mid(4) - TIE.inset * S, y: stepY(top0, 4) - TIE.offset * S, below: false, depth: TIE.depth * S }]);
+        expect(scene.holds.map((h) => h.from)).toEqual([mid(4) + HOLD.from * S]);
+        // Its pitch is written once, under its first part.
+        expect(scene.names.map((n) => [n.x, n.text])).toEqual([[mid(0), 'E'], [mid(1), 'E'], [mid(2), 'E'], [mid(3), 'B']]);
+        const tieOf = (step: number) => staveScene(write(NEW_TUNE, 3, step, 2), 0).ties[0];
+        expect(tieOf(2)).toMatchObject({ y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S });
+        expect(tieOf(3).below).toBe(true);
+        expect(tieOf(0).depth).toBe(TIE.depth * S);
+        expect(tieOf(-1).depth).toBe(TIE.lowDepth * S);
+        expect(tieOf(-2).depth).toBe(TIE.lowDepth * S);
+        // Under middle C, the tie keeps clear of the pitch written under it.
+        const low = tieOf(-2);
+        expect(low.y + low.depth / 2).toBeLessThan(top0 + (STAVE_PAGE.name.y - STAVE_PAGE.name.size * 0.75) * S);
+    });
+
+    it('ties a note held over a line\'s end in two halves, and over a page\'s end with one half on each page', () => {
+        const scene = staveScene(write(NEW_TUNE, 15, 2, 3), 0);
+        expect(scene.heads.map((h) => [h.at, h.kind, h.y])).toEqual([[15, 'crotchet', stepY(top0, 2)], [16, 'minim', stepY(staveTop(1), 2)]]);
+        expect(scene.ties).toEqual([
+            { from: mid(15) + TIE.inset * S, to: layout4.lineEnd + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { from: layout4.firstBox - TIE.in * S, to: mid(16) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+        ]);
+        // The halves are long enough to see: past the closing bar line, and from before the first box.
+        expect(scene.ties[0].to).toBeGreaterThan(layout4.lineEnd);
+        expect(scene.ties[0].to - scene.ties[0].from).toBeGreaterThan(S);
+        const over = write(NEW_TUNE, layout4.perPage - 1, 2, 2);
+        const [p0, p1] = [staveScene(over, 0), staveScene(over, 1)];
+        expect(p0.heads.map((h) => h.at)).toEqual([layout4.perPage - 1]);
+        expect(p1.heads.map((h) => h.at)).toEqual([layout4.perPage]);
+        expect(p0.ties.map((t) => [t.y, t.to])).toEqual([[stepY(staveTop(5), 2) + TIE.offset * S, layout4.lineEnd + TIE.out * S]]);
+        expect(p1.ties.map((t) => [t.y, t.from])).toEqual([[stepY(top0, 2) + TIE.offset * S, layout4.firstBox - TIE.in * S]]);
+        expect(p0.names).toHaveLength(1);
+        expect(p1.names).toEqual([]);
+        // A note held within a line of the next page adds nothing to this one.
+        expect(staveScene(write(NEW_TUNE, layout4.perPage + 3, 2, 3), 0)).toMatchObject({ heads: [], ties: [], holds: [], names: [] });
+    });
+
+    it('puts a rest in each box left silent before the tune\'s end, and none in the empty boxes after it', () => {
+        const t = write(write(write(NEW_TUNE, 0, 2, 1), 3, 2, 1), 5, null, 1);
+        const rests = staveScene(t, 0).rests;
+        expect(rests.map((r) => r.at)).toEqual([1, 2, 4, 5]);
+        for (const r of rests) expect([r.x, r.y]).toEqual([mid(r.at), top0 + 2 * S]);
+        const long = write(t, layout4.perPage + 4, 2, 1);
+        expect(staveScene(long, 1).rests.map((r) => r.at)).toEqual([96, 97, 98, 99]);
+        expect(staveScene(long, 1).rests[0].y).toBe(top0 + 2 * S);
+        expect(staveScene(long, 0).rests.map((r) => r.at)).toEqual([1, 2, 4, 5, ...Array.from({ length: 90 }, (_, i) => 6 + i)]);
+        expect(staveScene(long, 0).rests.find((r) => r.at === 20)!.y).toBe(staveTop(1) + 2 * S);
+        expect(staveScene(NEW_TUNE, 0).rests).toEqual([]);
+        // A held note's boxes are not silent.
+        expect(staveScene(tune([[2, 4], [2, 1]]), 0).rests).toEqual([]);
+    });
+
+    it('writes each note\'s pitch under it, as the key names it, when Show the pitch is on', () => {
+        const t = tune([[1, 1], [-2, 2], [4, 1]], { tonic: KEY.G });
+        const y = top0 + STAVE_PAGE.name.y * S;
+        expect(staveScene(t, 0).names).toEqual([{ x: mid(0, layoutOf(4, keyOfTune(t))), y, text: 'F♯' }, { x: mid(1, layoutOf(4, keyOfTune(t))), y, text: 'C' }, { x: mid(3, layoutOf(4, keyOfTune(t))), y, text: 'B' }]);
+        expect(staveScene({ ...t, tonic: KEY.F }, 0).names.map((n) => n.text)).toEqual(['F', 'C', 'B♭']);
+        expect(staveScene({ ...t, names: false }, 0).names).toEqual([]);
+        expect(staveScene(write(t, 17, 2, 1), 0).names[3]).toEqual({ x: mid(17, layoutOf(4, keyOfTune(t))), y: staveTop(1) + STAVE_PAGE.name.y * S, text: 'G' });
+        // Below the box, clear of the next stave's.
+        expect(y - STAVE_PAGE.name.size * 0.75 * S).toBeGreaterThan(boxOf(layout4, 0).rect.y + boxOf(layout4, 0).rect.height);
+        expect(y + STAVE_PAGE.name.size * 0.25 * S).toBeLessThan(boxOf(layout4, layout4.perLine).rect.y);
+    });
+
+    it('colours each head by its scale point in the key when Bell colours is on: in G, G is red', () => {
+        // G A B C D E F♯: do re mi fa sol la ti in G.
+        const t = tune([2, 3, 4, -2, -1, 0, 1].map((step) => [step, 1] as const), { tonic: KEY.G, colours: true });
+        expect(staveScene(t, 0).heads.map((h) => h.colour)).toEqual([...BELL_COLOURS]);
+        expect(staveScene({ ...t, tonic: KEY.C }, 0).heads[0].colour).toBe(BELL_COLOURS[4]);
+        expect(staveScene({ ...t, tonic: KEY.F }, 0).heads[0].colour).toBe(BELL_COLOURS[1]);
+        expect(staveScene({ ...t, colours: false }, 0).heads.every((h) => h.colour === null)).toBe(true);
+        // Both parts of a tied note.
+        expect(staveScene(tune([[0, 1], [0, 1], [0, 1], [2, 2]], { tonic: KEY.G, colours: true }), 0).heads.slice(3).map((h) => h.colour)).toEqual([BELL_COLOURS[0], BELL_COLOURS[0]]);
+    });
+
+    it('shows a note not yet written where a click would write it, as long as it would be held in its bar, see-through', () => {
+        const t = tune([[0, 1]], { colours: true });
+        const ghosts = (ghost: { index: number; step: number; beats?: number }) => staveScene(t, 0, { ghost }).heads.filter((h) => h.ghost);
+        expect(ghosts({ index: 5, step: 3 })).toEqual([expect.objectContaining({ at: 5, kind: 'crotchet', step: 3, x: mid(5), y: stepY(top0, 3), colour: BELL_COLOURS[5] })]);
+        expect(ghosts({ index: 21, step: -2 })[0]).toMatchObject({ y: stepY(staveTop(1), -2), ledgers: [stepY(staveTop(1), -2)] });
+        expect(ghosts({ index: 4, step: 3, beats: 4 })[0].kind).toBe('semibreve');
+        expect(ghosts({ index: 6, step: 3, beats: 4 })[0].kind).toBe('minim');
+        expect(ghosts({ index: 7, step: 3, beats: 3 })[0].kind).toBe('crotchet');
+        expect(ghosts({ index: layout4.perPage, step: 3 })).toEqual([]);
+        expect(staveScene(t, 0).heads.some((h) => h.ghost)).toBe(false);
+        expect(staveScene({ ...t, colours: false }, 0, { ghost: { index: 5, step: 3 } }).heads[1].colour).toBeNull();
+    });
+});
+
+// ---- Painting, recorded ----
+
+/** A stand-in for Path2D: what was drawn on it. */
+class FakePath {
+    readonly ops: { op: string; args: number[] }[] = [];
+    constructor(readonly d?: string) {}
+    moveTo(...args: number[]) { this.ops.push({ op: 'moveTo', args }); }
+    lineTo(...args: number[]) { this.ops.push({ op: 'lineTo', args }); }
+    closePath() { this.ops.push({ op: 'closePath', args: [] }); }
+}
+
+interface State {
+    fillStyle: string; strokeStyle: string; lineWidth: number; globalAlpha: number; globalCompositeOperation: string;
+    lineDash: number[]; font: string; textAlign: string; transform: number[]; [name: string]: unknown;
+}
+interface Call { name: string; args: unknown[]; state: State; path: { op: string; args: unknown[] }[] }
+
+/** A 2D context that records each call with the state it was made in and the path drawn so far. */
+function recorder() {
+    const calls: Call[] = [];
+    let state: State = {
+        fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over',
+        lineDash: [], font: '10px sans-serif', textAlign: 'start', transform: [1, 0, 0, 1, 0, 0],
+    };
+    const stack: State[] = [];
+    let path: { op: string; args: unknown[] }[] = [];
+    const ctx = new Proxy({}, {
+        get(_, name: string) {
+            if (name in state) return state[name];
+            return (...args: number[]) => {
+                const [a, b, c, d, e, f] = state.transform;
+                if (name === 'save') stack.push({ ...state });
+                else if (name === 'restore') state = stack.pop()!;
+                else if (name === 'beginPath') path = [];
+                else if (name === 'setLineDash') state.lineDash = [...(args[0] as unknown as number[])];
+                else if (name === 'translate') state.transform = [a, b, c, d, a * args[0] + c * args[1] + e, b * args[0] + d * args[1] + f];
+                else if (name === 'scale') state.transform = [a * args[0], b * args[0], c * args[1], d * args[1], e, f];
+                else if (['moveTo', 'lineTo', 'ellipse', 'arc', 'roundRect', 'quadraticCurveTo', 'closePath'].includes(name)) path.push({ op: name, args });
+                calls.push({ name, args, state: { ...state, lineDash: [...state.lineDash] }, path: [...path] });
+            };
+        },
+        set(_, name: string, value) {
+            state[name] = value;
+            return true;
+        },
+    });
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+}
+
+/** The calls that filled or stroked, each with the path it painted. */
+const painted = (calls: Call[], name: 'fill' | 'stroke') => calls.filter((c) => c.name === name);
+/** The fills of the path drawn on the context (not of a shape handed to fill). */
+const pathFills = (calls: Call[]) => painted(calls, 'fill').filter((c) => !(c.args[0] instanceof FakePath));
+/** The fills of a shape handed to fill, `d` its outline (or any shape built from strokes, for undefined). */
+const shapeFills = (calls: Call[], d?: string) => painted(calls, 'fill').filter((c) => c.args[0] instanceof FakePath && (c.args[0] as FakePath).d === d);
+const shapeAt = (x: number, y: number) => [S, 0, 0, S, x, y];
+const lastIndex = (calls: Call[], test: (c: Call) => boolean) => calls.map(test).lastIndexOf(true);
+
+describe('a stave board page: painting it', () => {
+    beforeAll(() => {
+        (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+    });
+
+    it('paints the page white, then its boxes: a beat\'s dashed, the next one\'s solid blue', () => {
+        const { ctx, calls } = recorder();
+        paintScene(ctx, staveScene(NEW_TUNE, 0, { next: 3 }));
+        const white = calls.filter((c) => c.name === 'fillRect');
+        expect(white).toMatchObject([{ args: [0, 0, STAVE_PAGE.width, STAVE_PAGE.height], state: { fillStyle: '#ffffff' } }]);
+        expect(calls.findIndex((c) => c.name === 'fill' || c.name === 'stroke')).toBeGreaterThan(calls.indexOf(white[0]));
+        const beats = painted(calls, 'stroke').filter((c) => c.state.strokeStyle === BOX_LOOK.beat.stroke);
+        expect(beats).toHaveLength(layout4.perPage - 1);
+        for (const c of beats) {
+            expect(c.state.lineDash).toEqual([0.42 * S, 0.28 * S]);
+            expect(c.state.lineWidth).toBeCloseTo(0.12 * S);
+        }
+        const r = boxOf(layout4, 3).rect;
+        const next = painted(calls, 'stroke').filter((c) => c.state.strokeStyle === BOX_LOOK.next.stroke);
+        expect(next).toHaveLength(1);
+        expect(next[0].state.lineDash).toEqual([]);
+        expect(next[0].state.lineWidth).toBeCloseTo(0.2 * S);
+        expect(next[0].path).toEqual([{ op: 'roundRect', args: [r.x, r.y, r.width, r.height, STAVE_PAGE.box.radius * S] }]);
+        expect(painted(calls, 'fill').filter((c) => c.state.fillStyle === BOX_LOOK.next.fill).map((c) => c.path)).toEqual([next[0].path]);
+        // The stave is painted over the boxes, and the dashes stop at them.
+        const firstInk = calls.findIndex((c) => c.name === 'stroke' && c.state.strokeStyle === INK);
+        expect(calls.slice(firstInk).every((c) => c.name !== 'stroke' || c.state.lineDash.length === 0)).toBe(true);
+        expect(lastIndex(calls, (c) => c.name === 'stroke' && c.state.strokeStyle === BOX_LOOK.beat.stroke)).toBeLessThan(firstInk);
+    });
+
+    it('paints each stave\'s five lines and its bar lines, its clef, its key signature, and the time signature on the first line', () => {
+        const scene = staveScene(tune([], { tonic: KEY.Bb }), 0);
+        const { ctx, calls } = recorder();
+        paintScene(ctx, scene);
+        const ink = painted(calls, 'stroke').filter((c) => c.state.strokeStyle === INK);
+        const across = ink.filter((c) => c.path[0].args[1] === c.path[1].args[1]);
+        expect(across.map((c) => c.path.map((p) => p.args))).toEqual(scene.staves.flatMap((st) => [0, 1, 2, 3, 4].map((i) => [[st.left, st.top + i * S], [st.right, st.top + i * S]])));
+        for (const c of across) expect(c.state.lineWidth).toBeCloseTo((7 / 72) * S);
+        const down = ink.filter((c) => c.path[0].args[0] === c.path[1].args[0]);
+        expect(down.map((c) => c.path.map((p) => p.args))).toEqual(scene.staves.flatMap((st) => [...st.bars, st.right].map((x) => [[x, st.top], [x, st.top + 4 * S]])));
+        for (const c of down) expect(c.state.lineWidth).toBeCloseTo(0.12 * S);
+        const clefs = shapeFills(calls, CLEF_PATH);
+        expect(clefs.map((c) => [c.state.transform, c.state.fillStyle])).toEqual(scene.staves.map((st) => [shapeAt(st.clefX, st.top), INK]));
+        const balls = pathFills(calls).filter((c) => c.path.length === 1 && c.path[0].op === 'arc');
+        expect(balls.map((c) => [c.path[0].args.slice(0, 3), c.state.transform])).toEqual(scene.staves.map((st) => [[CLEF_BALL.x, CLEF_BALL.y, CLEF_BALL.r], shapeAt(st.clefX, st.top)]));
+        const flats = shapeFills(calls, FLAT_PATH);
+        expect(flats.map((c) => [c.args[1], c.state.transform, c.state.fillStyle])).toEqual(
+            scene.staves.flatMap((st) => st.signs.map((s) => ['evenodd', shapeAt(s.x, s.y), INK])));
+        const digits = calls.filter((c) => c.name === 'fillText' && c.state.font === `700 ${TIME_DIGITS.size * S}px Andika, sans-serif`);
+        const time = scene.staves[0].time!;
+        expect(digits.map((c) => [c.args, c.state.textAlign, c.state.fillStyle])).toEqual([
+            [['4', time.x, time.baselines[0]], 'center', INK], [['4', time.x, time.baselines[1]], 'center', INK],
+        ]);
+    });
+
+    it('paints a sharp from strokes that are filled where they cross, and a flat\'s bowl with its hole', () => {
+        const scene = staveScene(tune([], { tonic: KEY.D }), 0);
+        const { ctx, calls } = recorder();
+        paintScene(ctx, scene);
+        const sharps = shapeFills(calls);
+        expect(sharps.map((c) => [c.args[1], c.state.transform])).toEqual(scene.staves.flatMap((st) => st.signs.map((s) => ['nonzero', shapeAt(s.x, s.y)])));
+        const sharp = sharps[0].args[0] as FakePath;
+        expect(sharp.ops.filter((o) => o.op === 'closePath')).toHaveLength(4);
+        // Filled nonzero, every stroke must wind the same way (as the uprights do), or where two cross would be a hole.
+        const area = (part: readonly (readonly [number, number])[]) => part.reduce((sum, [x, y], i) => {
+            const [nx, ny] = part[(i + 1) % part.length];
+            return sum + x * ny - nx * y;
+        }, 0);
+        expect(SHARP_PARTS.map((part) => Math.sign(area(part)))).toEqual([1, 1, 1, 1]);
+        expect(sharp.ops.filter((o) => o.op !== 'closePath').map((o) => o.args)).toEqual(SHARP_PARTS.flat());
+        // The bars cross both uprights, and the sharp keeps to its room.
+        for (const bar of SHARP_PARTS.slice(2)) expect([Math.min(...bar.map((p) => p[0])), Math.max(...bar.map((p) => p[0]))]).toEqual([-0.55, 0.55]);
+        expect(Math.max(...SHARP_PARTS.flat().map((p) => Math.abs(p[0])))).toBeLessThan(STAVE_PAGE.sign / 2 + 0.01);
+        // The flat: its stem rises two spaces; its bowl, with a hole cut by the second outline, sits on its line or space.
+        const numbers = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+        const [outer, hole] = FLAT_PATH.split(' Z ').map(numbers);
+        const ys = (list: number[]) => list.filter((_, i) => i % 2 === 1);
+        const xs = (list: number[]) => list.filter((_, i) => i % 2 === 0);
+        expect(Math.min(...ys(outer))).toBe(-2);
+        expect(Math.max(...ys(outer))).toBeLessThan(0.7);
+        expect(Math.min(...xs(hole))).toBeGreaterThanOrEqual(Math.max(...xs(outer).filter((x) => x < 0)));
+        expect(Math.max(...xs(hole))).toBeLessThan(Math.max(...xs(outer)));
+        expect(Math.max(...xs(outer)) - Math.min(...xs(outer))).toBeLessThan(STAVE_PAGE.sign);
+    });
+
+    it('paints each head in ink or its colour (a hollow one with its hole), its stem, ledger line and dot, and a ghost see-through', () => {
+        // Middle C, a minim B, a rest | a dotted minim G, a rest | where a click would write an A.
+        const t = tune([[-2, 1], [4, 2], [null, 1], [2, 3], [null, 1]], { colours: true });
+        const scene = staveScene(t, 0, { ghost: { index: 8, step: 3 } });
+        const { ctx, calls } = recorder();
+        paintScene(ctx, scene);
+        const heads = pathFills(calls).filter((c) => c.args[0] === 'evenodd');
+        expect(heads).toHaveLength(4);
+        const [c4, b4, g4, ghost] = scene.heads;
+        expect(heads.map((c) => c.path.filter((p) => p.op === 'ellipse').length)).toEqual([1, 2, 2, 1]);
+        expect(heads.map((c) => c.state.fillStyle)).toEqual([c4.colour, b4.colour, g4.colour, ghost.colour]);
+        expect(heads.map((c) => c.state.globalAlpha)).toEqual([1, 1, 1, GHOST_ALPHA]);
+        expect(heads[0].path.find((p) => p.op === 'ellipse')!.args).toEqual([c4.x, c4.y, NOTE.head.rx * S, NOTE.head.ry * S, NOTE.head.tilt, 0, Math.PI * 2]);
+        expect(heads[1].path.filter((p) => p.op === 'ellipse')[1].args).toEqual([b4.x, b4.y, NOTE.head.rx * NOTE.hole.rx * S, NOTE.head.ry * NOTE.hole.ry * S, NOTE.head.tilt + NOTE.hole.turn, 0, Math.PI * 2]);
+        // A coloured head keeps an ink edge.
+        const edges = painted(calls, 'stroke').filter((c) => c.path.some((p) => p.op === 'ellipse'));
+        expect(edges.map((c) => [c.state.strokeStyle, c.state.lineWidth, c.state.globalAlpha])).toEqual([
+            [INK, NOTE.edge * S, 1], [INK, NOTE.edge * S, 1], [INK, NOTE.edge * S, 1], [INK, NOTE.edge * S, GHOST_ALPHA],
+        ]);
+        const lines = painted(calls, 'stroke').filter((c) => c.path.length === 2 && c.path[0].op === 'moveTo');
+        const stems = lines.filter((c) => Math.abs(c.state.lineWidth - NOTE.stem.width * S) < 1e-9);
+        expect(stems.map((c) => c.path.map((p) => p.args))).toEqual(scene.heads.map((h) => [[h.stem!.x, h.stem!.from], [h.stem!.x, h.stem!.to]]));
+        expect(stems.map((c) => [c.state.strokeStyle, c.state.globalAlpha])).toEqual([[INK, 1], [INK, 1], [INK, 1], [INK, GHOST_ALPHA]]);
+        const ledgers = lines.filter((c) => Math.abs(c.state.lineWidth - (7 / 72) * NOTE.ledger.weight * S) < 1e-9);
+        expect(ledgers.map((c) => c.path.map((p) => p.args))).toEqual([[[c4.x - NOTE.ledger.half * S, c4.ledgers[0]], [c4.x + NOTE.ledger.half * S, c4.ledgers[0]]]]);
+        const dots = pathFills(calls).filter((c) => c.path.length === 1 && c.path[0].op === 'arc' && c.state.transform[0] === 1);
+        expect(dots.map((c) => [c.path[0].args.slice(0, 3), c.state.fillStyle])).toEqual([[[g4.dot!.x, g4.dot!.y, NOTE.dot.r * S], INK]]);
+        // A semibreve's head is wider, its hole turned the other way, its ledger line longer.
+        const whole = staveScene(tune([[-2, 4]]), 0);
+        const w = recorder();
+        paintScene(w.ctx, whole);
+        const wholeHead = pathFills(w.calls).find((c) => c.args[0] === 'evenodd')!;
+        const [ring, hole] = wholeHead.path.filter((p) => p.op === 'ellipse').map((p) => p.args);
+        expect(ring.slice(2, 5)).toEqual([NOTE.wide.rx * S, NOTE.wide.ry * S, NOTE.wide.tilt]);
+        expect(hole.slice(2, 5)).toEqual([NOTE.wide.rx * NOTE.hole.rx * S, NOTE.wide.ry * NOTE.hole.ry * S, NOTE.wide.tilt + NOTE.hole.wideTurn]);
+        expect(wholeHead.state.fillStyle).toBe(INK);
+        expect(painted(w.calls, 'stroke').some((c) => c.path.some((p) => p.op === 'ellipse'))).toBe(false);
+        const x = whole.heads[0].x;
+        expect(painted(w.calls, 'stroke').some((c) => c.path.length === 2 && c.path[0].args[0] === x - NOTE.ledger.wide * S && c.path[1].args[0] === x + NOTE.ledger.wide * S)).toBe(true);
+    });
+
+    it('paints the holds soft under the heads, the ties over them, a rest in each silent box, and the pitches', () => {
+        // E E E G | (G held) rest D | E E E B | (B held): G tied below, B tied above.
+        const t = tune([[0, 1], [0, 1], [0, 1], [2, 3], [null, 1], [-1, 1], [0, 1], [0, 1], [0, 1], [4, 2]]);
+        const scene = staveScene(t, 0);
+        const { ctx, calls } = recorder();
+        paintScene(ctx, scene);
+        const holds = pathFills(calls).filter((c) => c.state.globalAlpha === HOLD.alpha);
+        expect(holds.map((c) => [c.path[0].args, c.state.fillStyle])).toEqual(scene.holds.map((h) => [[h.from, h.y - (HOLD.height / 2) * S, h.to - h.from, HOLD.height * S, (HOLD.height / 2) * S], INK]));
+        const firstHead = calls.findIndex((c) => c.name === 'fill' && c.args[0] === 'evenodd');
+        expect(calls.indexOf(holds[0])).toBeLessThan(firstHead);
+        const ties = pathFills(calls).filter((c) => c.path.some((p) => p.op === 'quadraticCurveTo'));
+        expect(scene.ties.map((tie) => tie.below)).toEqual([true, false]);
+        expect(ties.map((c) => c.path)).toEqual(scene.ties.map((tie) => {
+            const middle = (tie.from + tie.to) / 2, d = tie.below ? 1 : -1;
+            return [
+                { op: 'moveTo', args: [tie.from, tie.y] },
+                { op: 'quadraticCurveTo', args: [middle, tie.y + d * tie.depth, tie.to, tie.y] },
+                { op: 'quadraticCurveTo', args: [middle, tie.y + d * tie.depth * TIE.inner, tie.from, tie.y] },
+                { op: 'closePath', args: [] },
+            ];
+        }));
+        expect(ties.map((c) => c.state.fillStyle)).toEqual([INK, INK]);
+        expect(calls.indexOf(ties[0])).toBeGreaterThan(lastIndex(calls, (c) => c.name === 'fill' && c.args[0] === 'evenodd'));
+        const rests = shapeFills(calls, REST_PATH);
+        expect(rests.map((c) => [c.state.transform, c.state.fillStyle, c.args[1]])).toEqual(scene.rests.map((r) => [shapeAt(r.x, r.y), INK, 'nonzero']));
+        expect(rests).toHaveLength(1);
+        const names = calls.filter((c) => c.name === 'fillText' && c.state.font === `700 ${STAVE_PAGE.name.size * S}px Andika, sans-serif`);
+        expect(names.map((c) => [c.args, c.state.textAlign, c.state.fillStyle])).toEqual(scene.names.map((n) => [[n.text, n.x, n.y], 'center', INK]));
+        // Centred under their notes on a page with no time signature too.
+        const later = recorder();
+        paintScene(later.ctx, staveScene(write(NEW_TUNE, layout4.perPage, 2, 1), 1));
+        expect(later.calls.filter((c) => c.name === 'fillText').map((c) => [c.args[0], c.state.textAlign])).toEqual([['G', 'center']]);
+        // The rest is drawn in the middle of the stave, inside its box: its outline stays within two spaces of the middle line.
+        const points = [...REST_PATH.matchAll(/(-?\d+\.\d+) (-?\d+\.\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        expect(Math.max(...points.map((p) => Math.abs(p[1])))).toBeLessThan(1.9);
+        expect(Math.max(...points.map((p) => Math.abs(p[0])))).toBeLessThan(layout4.boxWidth / S / 2);
+        expect(Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1]))).toBeGreaterThan(2.8);
+    });
+
+    it('lights a box in the video: its yellow multiplied onto the page, then its frame, pale with Bell colours on', () => {
+        const rect = { x: 10, y: 20, width: 30, height: 40 };
+        for (const [colours, look] of [[false, LIT_LOOK.plain], [true, LIT_LOOK.colours]] as const) {
+            const { ctx, calls } = recorder();
+            paintLitBox(ctx, rect, colours, 2);
+            const [fill] = painted(calls, 'fill');
+            const [stroke] = painted(calls, 'stroke');
+            expect(fill.path).toEqual([{ op: 'roundRect', args: [10, 20, 30, 40, STAVE_PAGE.box.radius * S * 2] }]);
+            expect([fill.state.globalCompositeOperation, fill.state.fillStyle]).toEqual(['multiply', look.fill]);
+            expect([stroke.state.globalCompositeOperation, stroke.state.strokeStyle, stroke.state.lineWidth]).toEqual(['source-over', look.stroke, look.width * S * 2]);
+            expect(stroke.path).toEqual(fill.path);
+            // It leaves the context as it found it.
+            expect(calls.filter((c) => c.name === 'save')).toHaveLength(1);
+            expect(calls.at(-1)!.name).toBe('restore');
+        }
+        expect(LIT_LOOK.colours.width).toBeGreaterThan(LIT_LOOK.plain.width);
+    });
+});
+
+describe('a stave board page: the pictures the video is made from', () => {
+    /** The extent of a shape given as points (or a path's numbers, its curves' control points included), in spaces about (0, 0). */
+    const extent = (points: readonly (readonly [number, number])[]) => ({
+        left: Math.min(...points.map((p) => p[0])), right: Math.max(...points.map((p) => p[0])),
+        top: Math.min(...points.map((p) => p[1])), bottom: Math.max(...points.map((p) => p[1])),
+    });
+    const pointsOf = (path: string): [number, number][] => {
+        const n = path.replace(/[A-Za-z]/g, ' ').trim().split(/[\s,]+/).map(Number);
+        return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]);
+    };
+    const ball = CLEF_BALL;
+    const CLEF = extent([...pointsOf(CLEF_PATH), [ball.x - ball.r, ball.y - ball.r], [ball.x + ball.r, ball.y + ball.r]]);
+    const SHARP = extent(SHARP_PARTS.flat()), FLAT = extent(pointsOf(FLAT_PATH)), REST = extent(pointsOf(REST_PATH));
+    type Ink = { what: string; left: number; right: number; top: number; bottom: number };
+    const around = (what: string, x: number, y: number, e: ReturnType<typeof extent>): Ink =>
+        ({ what, left: x + e.left * S, right: x + e.right * S, top: y + e.top * S, bottom: y + e.bottom * S });
+
+    it('cuts each line of a page into a band of its own, the bands meeting, all inside the page', () => {
+        for (let line = 0; line < STAVE_PAGE.lines; line++) {
+            const band = lineBandOf(line);
+            expect(band.height).toBe(STAVE_PAGE.lineHeight);
+            if (line > 0) expect(band.y, `line ${line} starts where the line above ends`).toBeCloseTo(lineBandOf(line - 1).y + STAVE_PAGE.lineHeight, 9);
+            expect(band.x).toBeGreaterThanOrEqual(0);
+            expect(band.x + band.width).toBeLessThanOrEqual(STAVE_PAGE.width);
+        }
+        expect(lineBandOf(0).y).toBeGreaterThanOrEqual(0);
+        expect(lineBandOf(STAVE_PAGE.lines - 1).y + STAVE_PAGE.lineHeight).toBeLessThanOrEqual(STAVE_PAGE.height);
+    });
+
+    it('holds in each line\'s band all that is drawn for the line: clef, sharps or flats, time, boxes, notes, ties off its ends, rests and pitches', () => {
+        // The lowest note and the highest, by turns, each held over a bar line, every line's end and the page's end, pitches shown.
+        const list: [number | null, number][] = [[null, 1], [-2, 1]];
+        for (let i = 0; i < 24; i++) list.push([i % 2 ? 5 : -2, 4]);
+        for (const tonic of [KEY.D, KEY.Bb]) {
+            const t = tune(list, { tonic, colours: true });
+            const layout = layoutOf(4, keyOfTune(t));
+            for (const page of [0, 1]) {
+                const scene = staveScene(t, page, { next: page * 96 + 3, ghost: { index: page * 96 + 5, step: -2, beats: 4 } });
+                const inks: { line: number; ink: Ink }[] = [];
+                const lineAt = (y: number) => Math.floor((y - lineBandOf(0).y) / STAVE_PAGE.lineHeight);
+                for (const st of scene.staves) {
+                    inks.push({ line: st.line, ink: around('clef', st.clefX, st.top, CLEF) });
+                    for (const sg of st.signs) inks.push({ line: st.line, ink: around(sg.sharp ? 'sharp' : 'flat', sg.x, sg.y, sg.sharp ? SHARP : FLAT) });
+                    if (st.time) {
+                        const size = TIME_DIGITS.size * S;
+                        inks.push({ line: st.line, ink: { what: 'time', left: st.time.x - size / 2, right: st.time.x + size / 2, top: st.time.baselines[0] - 0.8 * size, bottom: st.time.baselines[1] + 0.05 * size } });
+                    }
+                    inks.push({ line: st.line, ink: { what: 'stave', left: st.left, right: st.right, top: st.top, bottom: st.top + 4 * S } });
+                }
+                for (const b of scene.boxes) inks.push({ line: boxOf(layout, b.index).line, ink: { what: `box ${b.index}`, left: b.rect.x, right: b.rect.x + b.rect.width, top: b.rect.y, bottom: b.rect.y + b.rect.height } });
+                for (const h of scene.heads) {
+                    const shape = h.kind === 'semibreve' ? NOTE.wide : NOTE.head;
+                    const half = (h.kind === 'semibreve' ? NOTE.ledger.wide : NOTE.ledger.half) * S;
+                    const ys = [h.y - shape.ry * S, h.y + shape.ry * S, ...(h.stem ? [h.stem.from, h.stem.to] : [])];
+                    inks.push({ line: lineAt(h.y), ink: { what: `head at ${h.at}`, left: h.x - Math.max(shape.rx * S, half), right: h.x + Math.max(shape.rx * S, half) + (h.dot ? (shape.rx + NOTE.dot.gap + NOTE.dot.r) * S : 0), top: Math.min(...ys), bottom: Math.max(...ys) } });
+                    expect(lineAt(h.y), `the head at ${h.at} is on its box's line`).toBe(boxOf(layout, h.at).line);
+                }
+                for (const h of scene.holds) inks.push({ line: lineAt(h.y), ink: { what: 'hold', left: h.from, right: h.to, top: h.y - HOLD.height * S / 2, bottom: h.y + HOLD.height * S / 2 } });
+                for (const tie of scene.ties) inks.push({ line: lineAt(tie.y), ink: { what: 'tie', left: tie.from, right: tie.to, top: Math.min(tie.y, tie.y - tie.depth), bottom: Math.max(tie.y, tie.y + tie.depth) } });
+                for (const r of scene.rests) inks.push({ line: lineAt(r.y), ink: around(`rest at ${r.at}`, r.x, r.y, REST) });
+                const size = STAVE_PAGE.name.size * S;
+                for (const n of scene.names) inks.push({ line: lineAt(n.y - size / 2), ink: { what: `the pitch ${n.text}`, left: n.x - 1.2 * size, right: n.x + 1.2 * size, top: n.y - 0.8 * size, bottom: n.y + 0.3 * size } });
+                if (page === 0) {
+                    expect(scene.ties.some((tie) => tie.to > STAVE_PAGE.right), 'a tie goes off a line\'s end').toBe(true);
+                    expect(scene.names.length).toBeGreaterThan(20);
+                } else expect(scene.ties.some((tie) => tie.from < layout.firstBox), 'a tie comes in from the page before').toBe(true);
+                for (const { line, ink } of inks) {
+                    const band = lineBandOf(line);
+                    const where = `${ink.what} on line ${line} of page ${page}, key ${tonic}`;
+                    expect(ink.left, where).toBeGreaterThanOrEqual(band.x);
+                    expect(ink.right, where).toBeLessThanOrEqual(band.x + band.width);
+                    expect(ink.top, where).toBeGreaterThanOrEqual(band.y);
+                    expect(ink.bottom, where).toBeLessThanOrEqual(band.y + band.height);
+                }
+            }
+        }
+    });
+});

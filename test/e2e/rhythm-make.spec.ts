@@ -6,16 +6,17 @@
 //
 // The grid and the choice of the next slot are tested without a browser in test/unit/grid-slots.test.ts.
 
-import type { Page } from '@playwright/test';
+import type { Dialog, Page } from '@playwright/test';
 import { BOARD_GRID, gridCells } from '../../src/geometry/grid-slots';
 import { RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
-import { captureDownload, hook, undoInfo } from './support/app';
+import { captureDownload, hook, loadProject, saveAll, undoInfo, untilOpened } from './support/app';
 import { analyseVideo, expectedKind, exportFile, frameCount, FPS, setExportSize, songSec, TRACK_CODES } from './support/exports';
-import { openAudio, setAudio } from './support/audio';
+import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { setMode } from './characterisation/c10-11-helpers';
 import { loadAndWait } from './migration/helpers';
 import { differences } from '../../src/project';
+import { readZip } from '../../src/project/zip';
 import { expect, test } from './support/test';
 
 const MAKE = '/resource-creator-rhythm/';
@@ -374,6 +375,103 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
     });
 
+    test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the panel holds its audio, and the video made again neither opens over it nor keeps it from opening', {
+        tag: ['@KD98', '@C12'],
+    }, async ({ page }) => {
+        test.setTimeout(240_000);
+        /** A board of `cards`, made into its video and saved from it, at 80 beats a minute. */
+        const boardOf = async (cards: string[]) => {
+            await startMaking(page);
+            for (const name of cards) await card(page, name).click();
+            await page.locator('#btn-make-video').click();
+            await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+            return (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        };
+        const music = async () => ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
+        const status = page.locator('#audio-status');
+        /** The video open is the board `saved` at `tempo`, and the Audio panel says its tempo. */
+        const showing = async (saved: string, tempo: number) => {
+            expect((await hook(page, 'getView')).view).toBe('result-view');
+            await expect.poll(async () => { const now = await music(); return [now.definition.events, now.definition.tempo]; }, 'its cards, at its tempo')
+                .toEqual([JSON.parse(saved).resources[0].definition.events, tempo]);
+            await openAudio(page);
+            await expect(page.locator('#audio-tempo'), 'the panel says its tempo').toHaveValue(String(tempo));
+        };
+        const beets = await boardOf(['Beet', 'Beet', 'Beet']);
+        const cherry = await boardOf(['Cherry', 'Shh']);
+        // What the page says as a project chosen opens: any alert, then its load report.
+        let messages: string[] = [];
+        page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
+        /** Choose the project saved as `text` with Load, as a teacher does. */
+        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Make the video on show again at `tempo`, from the Audio panel. */
+        const remake = async (tempo: number) => {
+            await openAudio(page);
+            await status.evaluate((el) => { el.textContent = ''; });
+            await page.locator('#audio-tempo').fill(String(tempo));
+        };
+        /** Save, as a teacher does; a save waits for a video being made again, so this is what is open once it has ended. */
+        const saveOpen = async () => {
+            const file = await captureDownload(page, async () => {
+                await page.locator('#btn-global-save').click();
+                await expect(page.locator('#rendering-overlay')).toBeHidden({ timeout: 30_000 });
+            });
+            const board = JSON.parse(file.buffer.toString('utf8')).resources.find((r: { id: string }) => r.id === 'board');
+            return [board.definition.events, board.definition.tempo];
+        };
+        const beetsAt80 = [JSON.parse(beets).resources[0].definition.events, 80];
+
+        // The video of Cherry and Shh made again at 120, and the beets chosen meanwhile and ready first: the beets open,
+        // and the video made again, ready after them, does not open over them.
+        let songs = await holdDecodes(page);
+        await remake(120);
+        await songs.held(1);
+        await choose(beets, 'beets.json');
+        await songs.held(2);
+        await songs.release(2);
+        await untilOpened(page, messages, 15_000);
+        await showing(beets, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'the beets saved once the video made again has ended').toEqual(beetsAt80);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        // A change now makes the beets again.
+        await setAudio(page, { tempo: 100 });
+        await showing(beets, 100);
+
+        // Cherry and Shh chosen, and the beets made again at 60 meanwhile and ready first: they open, and Cherry and Shh
+        // open after them all the same.
+        songs = await holdDecodes(page);
+        await choose(cherry, 'cherry.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(2);
+        await expect(status).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect((await music()).definition.tempo, 'the beets made again at 60').toBe(60);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await songs.stop();
+        await showing(cherry, 80);
+
+        // The beets chosen, and Cherry and Shh made again at 60 meanwhile, the beets ready first: the beets open, and the
+        // video made again, ready after them, does not open over them.
+        songs = await holdDecodes(page);
+        await choose(beets, 'beets.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await showing(beets, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'the beets saved once the video made again has ended').toEqual(beetsAt80);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        await setAudio(page, { tempo: 100 });
+        await showing(beets, 100);
+    });
+
     test('with the beat off the Full video has the sounds alone; the Backing video is still the beat', async ({ page }) => {
         test.setTimeout(300_000);
         await startMaking(page);
@@ -390,6 +488,59 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         }
         expect(peaks.full, 'the sounds are heard').toBeGreaterThan(0.05);
         expect(peaks.backing, 'the beat is heard').toBeGreaterThan(0.05);
+    });
+
+    /**
+     * The beats whose click is accented, read from the Backing track (the beat alone) of the board saved as a package. An
+     * accent is the louder click: a quarter again as loud as the others, and higher. Each click is read in the first
+     * 0.09 s of its beat, which it lasts.
+     */
+    async function accentedBeats(page: Page): Promise<number[]> {
+        const timings = await hook(page, 'getTimings');
+        const zip = readZip(new Uint8Array((await saveAll(page)).buffer), { entries: 100 });
+        if (zip.ok === false) throw new Error(zip.problem.message);
+        const files = new Map(zip.entries.map((e) => [e.path, e.data]));
+        const project = JSON.parse(Buffer.from(files.get('project.json')!).toString('utf8'));
+        const wav = files.get(`assets/${String(project.audio.backing).replace(/^sha256:/, '')}`)!;
+        const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+        expect(Buffer.from(wav.subarray(0, 4)).toString('latin1') + Buffer.from(wav.subarray(8, 12)).toString('latin1')).toBe('RIFFWAVE');
+        expect([view.getUint16(22, true), view.getUint16(34, true)], 'mono, 16-bit').toEqual([1, 16]);
+        const rate = view.getUint32(24, true);
+        const beatSeconds = 60 / project.resources[0].definition.tempo;
+        const beats = Math.round(timings[timings.length - 1].end / beatSeconds);
+        const peaks = Array.from({ length: beats }, (_, b) => {
+            let peak = 0;
+            const from = Math.round(b * beatSeconds * rate), to = Math.round((b * beatSeconds + 0.09) * rate);
+            for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(view.getInt16(44 + 2 * i, true)));
+            return peak;
+        });
+        const loud = Math.max(...peaks), quiet = Math.min(...peaks);
+        expect(loud / quiet, 'both kinds of click are on the track').toBeGreaterThan(1.2);
+        return peaks.flatMap((p, b) => (p > (loud + quiet) / 2 ? [b] : []));
+    }
+
+    // Fixed (pending release): the accent counts from the tune's first beat, the count-in the end of a bar before it.
+    test('the beat accents the first beat of each bar of the tune, after a count-in of any length', {
+        tag: ['@KD97', '@C11'],
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado', 'Beet', 'Cherry', 'Shh', 'Avocado']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        // 60 beats a minute: a click a second. Three beats of count-in (beats 0 to 2), then eight cards of a beat, two bars.
+        await setAudio(page, { tempo: 60, countIn: 3 });
+        expect(await accentedBeats(page), 'the first card of each bar, and no click of the count-in').toEqual([3, 7]);
+    });
+
+    test('a count-in of whole bars is accented as the tune is: on the first beat of each bar', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const name of ['Beet', 'Cherry', 'Shh', 'Avocado', 'Beet']) await card(page, name).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 60, countIn: 4 });
+        expect(await accentedBeats(page)).toEqual([0, 4, 8]);
     });
 
     test('with no cards on the board, Make my video says so and changes nothing', async ({ page }) => {

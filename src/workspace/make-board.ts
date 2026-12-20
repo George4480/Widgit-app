@@ -13,53 +13,15 @@
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
-import type { ClearedMark } from '../project/marks';
-import type { Box } from '../geometry/keep-shape';
 import { KEYS, isKey, keyName, scalePointOf, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
-import { BoardError, compileBoard, readingOrder, type BoardMarks, type BoardPage } from '../teach/compile-board';
+import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
-import { openMade, type SetDoor, type SetOpenResult } from './open-made';
-
-/** What the page lends: the parts of itself a board being made has to go through. */
-export interface MakeDoor {
-    /** Start the project: one blank page on the Define view. */
-    start(): Promise<void>;
-    /** Every page's tiles, as boxes in the page's own pixels. */
-    pageTiles(): Box[][];
-    currentPage(): number;
-    /** Put a picture on a page in a box (one undo step), and show that page. */
-    placeTile(page: number, box: Box, picture: HTMLImageElement): void;
-    /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as a data URL; a picture not in the map stays), as one undo step. */
-    repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
-    /** The project's own settings now (its style, grid, timing correction), for a board made again from the Result view; undefined where the Result view is not showing. */
-    settings(): Promise<import('../teach/compile-board').BoardInput['settings'] | undefined>;
-    /** The board as it is: each page and each tile's box and picture (a data URL). */
-    snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
-    /**
-     * The round loop and the canon's marks on the video now, and the tile of `snapshot()` at each place they name: for a
-     * board made again from the Result view, whose marks go with their cards into the video made again.
-     */
-    marks(): BoardMarks;
-    /** Say which marks could not go with their cards into a video made again (the note under the app bar). */
-    marksCleared(cleared: readonly ClearedMark[]): void;
-    /** The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view. */
-    openDoor(): SetDoor;
-    /** What a person using a screen reader should hear. */
-    say(text: string): void;
-    /** Saving and exporting wait until `work` settles: the audio being made again after a change on the Result view. */
-    holdExports(work: Promise<unknown>): void;
-    /**
-     * Hear each project that opens: the music a board made from cards was made with (its file's, format 0.2.1), whether
-     * its tracks came with it (they are held already), and the view it opened on.
-     */
-    onOpened(listener: (opened: { music?: BoardResource; songs: boolean; view: string }) => void): void;
-}
-
-export type MakeResult = { ok: true } | { ok: false; message: string };
+import { openMade, type SetOpenResult } from './open-made';
+import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 
 /** A blob as a data URL. A picture held that way is saved into undo snapshots as it is; one loaded from a file address would be drawn out and re-encoded each time. */
 const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
@@ -353,6 +315,8 @@ function learnCards(door: MakeDoor, set: ResourceSet, music: BoardResource): boo
  * the video's look.
  */
 async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<boolean> {
+    // The door is taken as the making begins: a video made again then opens only while this board is still the one open.
+    const openDoor = door.openDoor(again);
     const board = door.snapshot();
     // The marks on the video now, taken with the board whose tiles they name, go with their cards into the one made
     // again: a round loop or a canon's marks were lost each time the audio was made again (KD83).
@@ -375,7 +339,6 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
         return false;
     }
     const settings = again ? await door.settings() : undefined;
-    const openDoor = door.openDoor();
     let made;
     try {
         made = compileBoard({
@@ -398,14 +361,15 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
 
 /**
  * The Audio button and its panel on the Result view: what the notes sound like, the tempo, the beat, the count-in and, for
- * bells and hand signs, the key. A change makes the audio and the timing again, a moment after the last one.
+ * bells and hand signs, the key. A change makes the audio and the timing again, a moment after the last one. `own`: a
+ * maker that makes its board itself (Notation's stave), which makes the video again where the board on show is its own.
  */
-function wireAudio(door: MakeDoor, set: ResourceSet) {
+function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void {
     const button = byId<HTMLButtonElement>('btn-toggle-audio'), panel = byId<HTMLDetailsElement>('audio-settings-details');
     const sound = byId<HTMLSelectElement>('audio-sound'), soundLabel = byId('audio-sound-label'), tempo = byId<HTMLInputElement>('audio-tempo'), tempoOut = byId('audio-tempo-value');
     const countIn = byId<HTMLSelectElement>('audio-countin'), beat = byId<HTMLInputElement>('audio-beat'), status = byId('audio-status');
     const key = byId<HTMLSelectElement>('audio-key'), keyField = byId('audio-key-field');
-    if (!button || !panel || !sound || !soundLabel || !tempo || !tempoOut || !countIn || !beat || !status || !key || !keyField) return;
+    if (!button || !panel || !sound || !soundLabel || !tempo || !tempoOut || !countIn || !beat || !status || !key || !keyField) return () => {};
     const pitch = set.timing === 'held';
     const keyed = inAKey(set);
     Object.assign(audio, { tempo: 80, instrument: DEFAULT_INSTRUMENT, sound: DEFAULT_PITCH_SOUND, beat: true, countIn: 4, tonic: keptKey() });
@@ -425,6 +389,10 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
     tempo.oninput = showTempo;
 
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
+    // Whether the board on show is the own maker's (the stave's), made again by it rather than from the board's cards.
+    let ownBoard = false;
+    // How many other projects have opened: one that opens while a video is made again says what it is itself.
+    let opens = 0;
     // From a change until the audio is made from the last one, saving and exporting wait: a video asked for in between
     // would be made from the project as it was, at the old tempo, or have it replaced while it is being made.
     let settled: (() => void) | null = null;
@@ -435,10 +403,11 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
     const run = async () => {
         if (running) { queued = true; return; }
         running = true;
+        const before = opens;
         status.textContent = 'Making the audio again...';
         let made = false;
-        try { made = await build(door, set, true); } catch (e) { console.error('The audio could not be made again:', e); } finally { running = false; }
-        status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
+        try { made = own && ownBoard ? await own.again() : await build(door, set, true); } catch (e) { console.error('The audio could not be made again:', e); } finally { running = false; }
+        if (opens === before) status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
         if (queued) { queued = false; void run(); return; }
         // A change made meanwhile is still to come: what waits, waits for that one too.
         if (timer === undefined && settled) { const done = settled; settled = null; done(); }
@@ -472,10 +441,17 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
     };
     // A board opened from a file comes back as it was made: its tempo, sound, count-in, beat and key on the panel (it
     // came back at the first choices, 80 beats a minute and Clap, before), and, where its tracks did not come with it,
-    // the tracks made again from them. What this panel makes itself opens the same way and is left alone.
-    door.onOpened(({ music, songs, view }) => {
-        if (!music || running) return;
+    // the tracks made again from them. A video this panel makes again opens the same way and is left alone.
+    door.onOpened(({ music, songs, view, again }) => {
+        // Every other project is heard, even one that opens while the video is made again (which then does not open over
+        // it), so the panel, and the stave, hold nothing of the board before for it.
+        if (again) return;
+        opens++;
+        ownBoard = false;
+        status.textContent = '';
+        if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
+            own?.opened(null);
             const other = RESOURCE_SETS.find((s) => s.id === music.set);
             status.textContent = `This board was made from ${other ? `the ${other.kind} cards` : 'other cards'}. Open it from those cards in Create to change its audio.`;
             door.say(status.textContent);
@@ -489,9 +465,9 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
         else audio.instrument = INSTRUMENTS.some((i) => i.id === music.sound.instrument) ? music.sound.instrument! : DEFAULT_INSTRUMENT;
         if (keyed && 'tonic' in def && isKey(def.tonic)) audio.tonic = def.tonic;
         showAudio();
-        status.textContent = '';
+        ownBoard = own?.opened(music) ?? false;
         if (!songs && view === 'result-view') {
-            if (!learnCards(door, set, music)) {
+            if (!ownBoard && !learnCards(door, set, music)) {
                 status.textContent = 'This board no longer matches the music it was made with, so its audio was not made again.';
                 door.say(status.textContent);
                 return;
@@ -512,6 +488,7 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
         show();
     };
     panel.addEventListener('toggle', show);
+    return showAudio;
 }
 
 /**
@@ -521,6 +498,11 @@ function wireAudio(door: MakeDoor, set: ResourceSet) {
 export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeResult> {
     const set = resourceSetFor(areaId);
     if (!set) return { ok: false, message: `There are no cards to make a board from called "${areaId.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 40)}".` };
+    // Notation's board is written on the stave, a page of its own (src/workspace/stave-maker.ts), fetched only here.
+    if (set.id === 'notation') {
+        const { prepareStave } = await import('./stave-maker');
+        return prepareStave(door, set, { audio, wireAudio: (own) => wireAudio(door, set, own) });
+    }
     const tray = byId('resource-tray');
     if (!tray) return { ok: false, message: 'This page cannot make a board.' };
 

@@ -1,173 +1,1021 @@
-// Make your own Notation board: /resource-creator-notation/ is the board maker with the stave cards (src/notation/stave.ts,
-// drawn by the app), from middle C to the C above, each named by its pitch and black (a note on the stave is a fixed
-// pitch; a bell's colour is a scale point, and do is scale point 1 wherever the key puts it). Each card is a note held for the
-// length chosen, as a bell is; the length is drawn in the card's top-right corner, above the stave (its clef is on the
-// left, its pitch at the bottom); "Show the pitch" swaps to the notes alone. The cards' drawing and its files are
-// tested in test/unit/stave.test.ts and test/e2e/resources.spec.ts.
+// Notation's Create: the tune is written on the stave (src/workspace/stave-maker.ts, the owner's third mock-up, approved on
+// 20 December 2026). Each beat is a small dashed box; the blue box is where the next note goes. The pitch keys write,
+// Rest writes a rest, ◀ ▶ move the blue box; "Hold each new note for", Time, Key, Bell colours and "Show the pitch" are
+// on the panel, and each change is one step of Undo. Make my video lights the box of each beat in turn, on the sheet,
+// and the tune is kept with the project as it is written, so it opens on the stave again.
+//
+// What each key, button and click does to the tune is tested without a browser in test/unit/stave-editor.test.ts, the
+// drawing in test/unit/stave-page.test.ts, and the timing in test/unit/compile-stave.test.ts. These tests are the page:
+// the controls, the board's canvas, the pointer and the keys, the video made, and what is said.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
-import { hook, undoInfo } from './support/app';
+import type { Dialog, Locator, Page } from '@playwright/test';
+import { captureDownload, hook, loadProject, openApp, pngSize, undoInfo, untilOpened } from './support/app';
 import { ROOT } from './support/fixtures';
-import { setAudio } from './support/audio';
-import { NOTATION_RESOURCES } from '../../src/teach/resource-sets';
+import { holdDecodes, loudestNote, openAudio, setAudio } from './support/audio';
+import { contrastRatio, parseColour, type Rgba } from './support/colour';
+import { revealSettings } from './support/settings';
+import { setMode } from './characterisation/c10-11-helpers';
+import { setExportSize } from './support/exports';
+import { loadAndWait, saveAnyway } from './migration/helpers';
+import { differences } from '../../src/project';
+import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
+import { stavePlaces } from '../../src/teach/compile-stave';
+import { compileBoard } from '../../src/teach/compile-board';
 import { expect, test } from './support/test';
 
 const NOTATION = '/resource-creator-notation/';
-const tray = (page: Page) => page.locator('#resource-tray');
+const C_MAJOR = STAVE_KEYS[0], G_MAJOR = STAVE_KEYS[1];
+/** The lines and spaces of the stave, in half-spaces up from the bottom line (E): middle C to the C above. */
+const C4 = -2, F4 = 1, G4 = 2, A4 = 3, C5 = 5;
+const IN_C = layoutOf(4, C_MAJOR);
+
+const keys = (page: Page) => page.locator('#stave-keys');
+/** A pitch key by the name it is read out by: "C" to "B", "High C", "F sharp" in G. */
+const pitchKey = (page: Page, name: string) => keys(page).getByRole('button', { name, exact: true });
+const said = (page: Page) => page.locator('#stave-said');
+const stave = (page: Page) => page.locator('#stave-board');
+const back = (page: Page) => page.getByRole('button', { name: 'Move the blue box back a beat' });
+const on = (page: Page) => page.getByRole('button', { name: 'Move the blue box on a beat' });
+/** The board as a screen reader hears it: where the blue box is and what it holds. */
+const blueBox = (page: Page, where: string) => expect(stave(page)).toHaveAttribute('aria-label', `Stave. The blue box: ${where}`);
 
 async function startMaking(page: Page): Promise<void> {
     await page.goto(NOTATION);
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
     await expect(page.locator('#define-symbols-view')).toBeVisible();
-    await expect(tray(page)).toBeVisible();
+    await expect(page.locator('#stave-maker')).toBeVisible();
+    await expect(keys(page).getByRole('button')).toHaveCount(8);
+}
+
+async function makeVideo(page: Page): Promise<void> {
+    await page.locator('#btn-stave-video').click();
+    await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+}
+
+/** Back from the video to the stave. */
+async function backToStave(page: Page): Promise<void> {
+    await page.locator('#back-to-sync-from-result').click();
+    await expect(page.locator('#define-symbols-view')).toBeVisible();
+    await expect(page.locator('#stave-maker')).toBeVisible();
+}
+
+const timings = async (page: Page) => (await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]);
+
+/** The board's music as the project keeps it now, or undefined for none. */
+async function boardMusic(page: Page): Promise<any> {
+    return ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
+}
+const eventsOf = (music: any): (number | null)[][] => music.definition.events.map((e: { degree: number | null; beats: number }) => [e.degree, e.beats]);
+
+/** The middle of the head of a note in box `index`, on line or space `step`, in the page's pixels. */
+function headAt(index: number, step: number, layout: StaveLayout = IN_C): { x: number; y: number } {
+    const b = boxOf(layout, index);
+    return { x: b.rect.x + b.rect.width / 2, y: stepY(staveTop(b.line), step) };
+}
+
+/** Where the pitch under the note in box `index` is written, in the page's pixels: below the box, above the next line. */
+function nameArea(index: number, layout: StaveLayout = IN_C): Rect {
+    const b = boxOf(layout, index), s = STAVE_PAGE.space;
+    return { x: b.rect.x, y: staveTop(b.line) + 6.2 * s, width: b.rect.width, height: 1.5 * s };
+}
+
+/** Where a point of the board's page is on the screen. */
+async function onScreen(page: Page, p: { x: number; y: number }): Promise<{ x: number; y: number }> {
+    const r = (await page.locator('#stave-canvas').boundingBox())!;
+    return { x: r.x + (p.x / STAVE_PAGE.width) * r.width, y: r.y + (p.y / STAVE_PAGE.height) * r.height };
+}
+
+/** The mean colour of the board as drawn on screen around a point of its page, `r` page pixels either side. */
+function boardColour(page: Page, p: { x: number; y: number }, r = 1.5): Promise<number[]> {
+    return page.evaluate(([x, y, r, w]) => {
+        const c = document.getElementById('stave-canvas') as HTMLCanvasElement;
+        const k = c.width / w;
+        const n = Math.max(1, Math.round(2 * r * k));
+        const d = c.getContext('2d')!.getImageData(Math.round((x - r) * k), Math.round((y - r) * k), n, n).data;
+        const sum = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) sum[j] += d[i + j];
+        return sum.map((v) => v / (d.length / 4));
+    }, [p.x, p.y, r, STAVE_PAGE.width] as const);
+}
+
+/** The share of dark pixels in a part of the board as drawn on screen (page pixels). */
+function boardInk(page: Page, rect: Rect): Promise<number> {
+    return page.evaluate(([x, y, width, height, w]) => {
+        const c = document.getElementById('stave-canvas') as HTMLCanvasElement;
+        const k = c.width / w;
+        const d = c.getContext('2d')!.getImageData(Math.round(x * k), Math.round(y * k), Math.round(width * k), Math.round(height * k)).data;
+        let dark = 0;
+        for (let i = 0; i < d.length; i += 4) if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 110) dark++;
+        return dark / (d.length / 4);
+    }, [rect.x, rect.y, rect.width, rect.height, STAVE_PAGE.width] as const);
+}
+
+/** The share of dark pixels in a part of a picture (its own pixels). */
+function pictureInk(page: Page, src: string, rect: Rect): Promise<number> {
+    return page.evaluate(async ([src, x, y, width, height]) => {
+        const im = new Image(); im.src = src; await im.decode();
+        const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+        const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0);
+        const d = ctx.getImageData(x, y, Math.min(width, im.naturalWidth - x), height).data;
+        let dark = 0;
+        for (let i = 0; i < d.length; i += 4) if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 110) dark++;
+        return dark / (d.length / 4);
+    }, [src, rect.x, rect.y, rect.width, rect.height] as const);
 }
 
 /**
- * The note badge of a held card in the video, read from the tile's picture: the share of white and of dark pixels in the
- * badge's square (0.2 of the side, 0.115 of the side in from the top and from the left or the right corner).
+ * The pixels of one colour in the video's frame at time t (the preview's size): how many, and their middle. The lit box
+ * is its colour multiplied onto the white page, so its pixels are that colour exactly.
  */
-async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'): Promise<{ white: number; dark: number }> {
-    return page.evaluate(async ([src, side]) => {
+async function litAt(page: Page, t: number, colour: readonly number[]): Promise<{ n: number; x: number }> {
+    const png = await hook(page, 'frameAtSize', t, 360);
+    return page.evaluate(async ([src, colour]) => {
         const im = new Image(); im.src = src; await im.decode();
-        const n = 1024, c = document.createElement('canvas'); c.width = c.height = n;
-        const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0, n, n);
-        const w = Math.round(n * 0.2), y0 = Math.round(n * 0.115);
-        const x0 = side === 'left' ? y0 : Math.round(n * (1 - 0.115)) - w;
-        const d = ctx.getImageData(x0, y0, w, w).data;
-        let white = 0, dark = 0;
+        const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+        const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        let n = 0, sx = 0;
         for (let i = 0; i < d.length; i += 4) {
-            const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
-            if (l > 235) white++; else if (l < 80) dark++;
+            if (Math.abs(d[i] - colour[0]) <= 4 && Math.abs(d[i + 1] - colour[1]) <= 4 && Math.abs(d[i + 2] - colour[2]) <= 4) { n++; sx += (i / 4) % c.width; }
         }
-        return { white: white / (d.length / 4), dark: dark / (d.length / 4) };
-    }, [picture, corner] as const);
+        return { n, x: n ? sx / n : -1 };
+    }, [png, colour] as const);
 }
 
-test.describe('make your own Notation board @notation-make', () => {
+/** A colour on the board, within a little of `hex` in each channel (the head's middle is its fill, whatever the edge). */
+function expectColour(actual: number[], hex: string, what: string): void {
+    const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    for (let j = 0; j < 3; j++) expect(Math.abs(actual[j] - want[j]), `${what}: ${actual.map(Math.round).join(',')} is ${hex}`).toBeLessThanOrEqual(14);
+}
+const light = (c: number[]) => Math.min(...c);
+const darkest = (c: number[]) => Math.max(...c);
+
+/** Whether the page's own handling of a key typed now stopped the browser's (an arrow scrolling, say). */
+async function prevented(page: Page, key: string): Promise<boolean> {
+    await page.evaluate(() => {
+        (window as any).__prevented = undefined;
+        window.addEventListener('keydown', (e) => { (window as any).__prevented = e.defaultPrevented; }, { once: true });
+    });
+    await page.keyboard.press(key);
+    return page.evaluate(() => (window as any).__prevented);
+}
+
+/** Whether box `index` is in sight in the board's frame, which scrolls when the page is taller than it. */
+async function inView(page: Page, index: number): Promise<boolean> {
+    const b = boxOf(IN_C, index);
+    const top = await onScreen(page, { x: b.rect.x, y: b.rect.y });
+    const bottom = await onScreen(page, { x: b.rect.x, y: b.rect.y + b.rect.height });
+    const frame = (await stave(page).boundingBox())!;
+    return top.y >= frame.y - 1 && bottom.y <= frame.y + frame.height + 1;
+}
+
+/** A PDF's pages (each is a /Type /Page object; the one /Type /Pages lists them). */
+const pdfPages = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-z])/g) ?? []).length;
+
+/** An element's text colour, and the first background behind it that is not see-through. */
+function colours(el: Locator): Promise<{ fg: string; bg: string }> {
+    return el.evaluate((e) => {
+        let n: Element | null = e;
+        let bg = 'rgba(0, 0, 0, 0)';
+        while (n && /rgba\(.*,\s*0\)$|transparent/.test(bg)) { bg = getComputedStyle(n).backgroundColor; n = n.parentElement; }
+        return { fg: getComputedStyle(e).color, bg };
+    });
+}
+
+test.describe('Notation Create: the tune written on the stave @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('opens on Define with the eight stave cards from C to high C, named by their pitches, a length for each, and a link to the pitch cards', async ({ page }) => {
+    test('opens on the stave: the eight pitch keys from C to high C, Rest, the arrows and the settings; no cards and no switch to other cards', async ({ page }) => {
         await startMaking(page);
-        expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(NOTATION_RESOURCES.cards.map((c) => c.id));
-        await expect(tray(page).getByRole('button', { name: /^Place C\b/ })).toBeVisible();
-        await expect(tray(page).getByRole('button', { name: /^Place High C\b/ })).toBeVisible();
-        await expect(tray(page).getByRole('button', { name: /\b(Do|Sol|do|sol)\b/ })).toHaveCount(0);
-        await expect(page.locator('#make-beats-field')).toBeVisible();
-        await expect(page.locator('#make-word-field')).toBeVisible();
-        await expect(page.locator('#make-word-field')).toHaveText('Show the pitch');
-        await expect(page.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the notes: do is not C').toHaveCount(0);
-        const kinds = page.getByRole('navigation', { name: 'Cards' });
-        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Stave cards');
-        await expect(kinds.getByRole('link', { name: 'Pitch cards' })).toHaveAttribute('href', '/resource-creator-pitches/');
+        for (const gone of ['#resource-tray', '#define-canvas-container', '#make-controls']) await expect(page.locator(gone), `${gone} is not shown`).toBeHidden();
+        await expect(page.getByRole('navigation', { name: 'Cards' })).toHaveCount(0);
+        expect(await keys(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C']);
+        expect(await keys(page).getByRole('button').allTextContents()).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'HighC']);
+        await expect(page.locator('#stave-hold')).toHaveValue('1');
+        expect(await page.locator('#stave-hold option').allTextContents()).toEqual(['1 beat', '2 beats', '3 beats', '4 beats']);
+        await expect(page.locator('#stave-time')).toHaveValue('4');
+        expect(await page.locator('#stave-time option').allTextContents()).toEqual(['4/4', '3/4', '2/4']);
+        await expect(page.locator('#stave-key')).toHaveValue('60');
+        expect(await page.locator('#stave-key option').allTextContents()).toEqual(['C', 'G', 'D', 'F', 'B♭']);
+        await expect(page.getByRole('switch', { name: 'Bell colours' })).not.toBeChecked();
+        await expect(page.getByRole('checkbox', { name: 'Show the pitch' })).toBeChecked();
+        await blueBox(page, 'bar 1, beat 1: empty.');
+        // Nothing on it names a note by a solfa syllable: a note on the stave is a pitch.
+        expect(await page.locator('#stave-maker').innerText()).not.toMatch(/\b(do|re|mi|fa|sol|so|la|ti)\b/i);
+        // An empty board makes no video: it says why, and stays.
+        await page.locator('#btn-stave-video').click();
+        await expect(said(page)).toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#resource-live')).toContainText('Write a note on the stave first.');
+        expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
     });
 
-    test('quick changes of "Show the pitch" are made in turn: the board ends as the box is, one undo step each', async ({ page }) => {
+    test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-g4"]').click();
-        const board = async () => (await hook(page, 'getTilePictures'))[0];
-        await expect.poll(async () => (await board()).length).toBe(1);
-        const [withPitch] = await board();
-        const depth0 = (await undoInfo(page)).depth;
-        // Off and on again in one go: the first change is still drawing when the second, with nothing to draw, is asked for.
-        await page.evaluate(() => { const box = document.getElementById('make-word') as HTMLInputElement; box.click(); box.click(); });
-        await expect.poll(async () => (await undoInfo(page)).depth).toBe(depth0 + 2);
-        await expect(page.locator('#resource-live')).toContainText('Showing the notes with their pitches.');
-        expect((await board())[0], 'the card shows its pitch again, as the box does').toBe(withPitch);
-        // A card pressed just before the box changes, while its picture is still drawing, is placed first and then changed
-        // with the others: every card ends without its pitch, the very pictures of cards placed now.
-        await page.evaluate(() => { (document.querySelector('#resource-tray [data-card="staff-c4"]') as HTMLButtonElement).click(); (document.getElementById('make-word') as HTMLInputElement).click(); });
-        // A card placed is one undo step and so is a swap.
-        await expect.poll(async () => (await undoInfo(page)).depth).toBe(depth0 + 4);
-        await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches.');
-        for (const id of ['staff-c4', 'staff-g4']) await tray(page).locator(`[data-card="${id}"]`).click();
-        await expect.poll(async () => (await board()).length).toBe(4);
-        const now = await board();
-        expect(now[1], 'the card pressed first is changed too').toBe(now[2]);
-        expect(now[0]).toBe(now[3]);
-        expect(now[3]).not.toBe(withPitch);
+        await pitchKey(page, 'C').click();
+        await expect(said(page)).toHaveText('C in bar 1, beat 1.');
+        await blueBox(page, 'bar 1, beat 2: empty.');
+        await page.getByRole('button', { name: 'Rest' }).click();
+        await expect(said(page)).toHaveText('Rest in bar 1, beat 2.');
+        await pitchKey(page, 'High C').click();
+        await expect(said(page)).toHaveText('High C in bar 1, beat 3.');
+        expect(darkest(await boardColour(page, headAt(2, C5))), 'high C written in the third space').toBeLessThan(70);
+        await back(page).click();
+        await expect(said(page)).toHaveText('Bar 1, beat 3: high C.');
+        await blueBox(page, 'bar 1, beat 3: high C.');
+        await pitchKey(page, 'G').click();
+        await expect(said(page)).toHaveText('G in bar 1, beat 3.');
+        expect(light(await boardColour(page, headAt(2, C5))), 'high C written over').toBeGreaterThan(200);
+        expect(darkest(await boardColour(page, headAt(2, G4))), 'G on the second line').toBeLessThan(70);
+        await on(page).click();
+        await expect(said(page)).toHaveText('Bar 2, beat 1: empty.');
+        await on(page).click();
+        await expect(said(page)).toHaveText('Bar 2, beat 2: empty.');
+        await pitchKey(page, 'E').click();
+        await expect(said(page)).toHaveText('E in bar 2, beat 2.');
+        // The tune is kept with the project as it is written: the boxes left empty before a note are rests.
+        const music = await boardMusic(page);
+        expect(music).toMatchObject({ id: 'board', kind: 'pitch', set: 'notation', stave: { colours: false, names: true } });
+        expect(music.definition).toMatchObject({ tonic: 60, beatsPerBar: 4 });
+        expect(eventsOf(music)).toEqual([[1, 1], [null, 1], [5, 1], [null, 1], [null, 1], [3, 1]]);
+        expect(music.definition.events.map((e: { octave: number }) => e.octave).filter((o: number) => o !== 0), 'all in the octave from middle C').toEqual([]);
     });
 
-    test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {
+    test('"Hold each new note for": a held note fills its boxes; the video lights each of them for a beat and sounds the note for as long', async ({ page }) => {
         await startMaking(page);
-        await tray(page).locator('[data-card="staff-c4"]').click();
-        await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-g4"]').click();
-        await page.locator('#make-beats').selectOption('4');
-        await tray(page).locator('[data-card="staff-c5"]').click();
-        await expect(page.locator('#resource-live')).toContainText('held for 4 beats');
-        await page.locator('#btn-make-video').click();
-        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await page.locator('#stave-hold').selectOption('2');
+        await expect(said(page)).toHaveText('New notes are held for 2 beats.');
+        await pitchKey(page, 'E').click();
+        await expect(said(page)).toHaveText('E, held 2 beats, in bar 1, beat 1.');
+        await blueBox(page, 'bar 1, beat 3: empty.');
+        await page.locator('#stave-hold').selectOption('1');
+        await pitchKey(page, 'G').click();
+        await expect(said(page)).toHaveText('G in bar 1, beat 3.');
+        await page.locator('#stave-hold').selectOption('3');
+        await pitchKey(page, 'High C').click();
+        await expect(said(page)).toHaveText('High C, held 3 beats, in bar 1, beat 4.');
+        await back(page).click();
+        await expect(said(page)).toHaveText('Bar 2, beat 2: high C, held on.');
+        const music = await boardMusic(page);
+        expect(eventsOf(music)).toEqual([[3, 2], [5, 1], [1, 3]]);
+        expect(music.definition.events[2].octave, 'high C is do an octave up').toBe(1);
+        await makeVideo(page);
         await setAudio(page, { tempo: 60 });
-        const timings = await hook(page, 'getTimings');
-        // 60 beats a minute, a four-beat count-in: C 4 to 5, G 5 to 7, high C 7 to 11
-        expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 5], [5, 7], [7, 11]]);
+        // 60 beats a minute after a four-beat count-in: a box a beat from 4 s, six boxes.
+        expect(await timings(page)).toEqual([[4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10]]);
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
+        expect(await loudestNote(page, 4.05, 4.9), 'E from 4 s').toBe(64);
+        expect(await loudestNote(page, 6.05, 6.9), 'G from 6 s').toBe(67);
+        expect(await loudestNote(page, 7.05, 7.9), 'high C from 7 s').toBe(72);
     });
 
-    test('in the video a held stave card shows its note large and dark in a white badge, top right, clear of the stave', async ({ page }) => {
+    test('the keys: C to B and Shift+C write, R a rest, ← → move the blue box, ↑ ↓ a note, Delete and Backspace take out, Home and End; not while a menu or a dialog has them', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#make-beats').selectOption('3');
-        await tray(page).locator('[data-card="staff-g4"]').click();
-        await page.locator('#btn-make-video').click();
-        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
-        const badge = await noteBadge(page, (await hook(page, 'getTilePictures'))[0][0]!, 'right');
-        expect(badge.white, 'a white badge').toBeGreaterThan(0.6);
-        expect(badge.dark, 'a dark note and edge in it').toBeGreaterThan(0.05);
+        await stave(page).focus();
+        const type = async (key: string, text: string) => { await page.keyboard.press(key); await expect(said(page)).toHaveText(text); };
+        await type('c', 'C in bar 1, beat 1.');
+        await type('d', 'D in bar 1, beat 2.');
+        await type('Shift+C', 'High C in bar 1, beat 3.');
+        await type('r', 'Rest in bar 1, beat 4.');
+        await type('ArrowLeft', 'Bar 1, beat 4: a rest.');
+        await type('ArrowLeft', 'Bar 1, beat 3: high C.');
+        await type('ArrowDown', 'High C moved down to B in bar 1, beat 3.');
+        await type('ArrowUp', 'B moved up to high C in bar 1, beat 3.');
+        await type('ArrowUp', 'High C is the highest note on the board.');
+        await type('Delete', 'High C in bar 1, beat 3 taken out.');
+        await type('End', 'Bar 2, beat 1: empty.');
+        await type('Backspace', 'The rest in bar 1, beat 4 taken out.');
+        await type('Home', 'Bar 1, beat 1: C.');
+        await type('ArrowRight', 'Bar 1, beat 2: D.');
+        // Ctrl, Cmd and Alt keys are the browser's: Ctrl+C copies, and writes no C.
+        await page.keyboard.press('Control+c');
+        // A key the board uses is its own (an arrow moves the blue box and does not scroll as well); one it does not use is left to the page.
+        expect(await prevented(page, 'ArrowRight'), 'an arrow moves the blue box, and only that').toBe(true);
+        await type('ArrowLeft', 'Bar 1, beat 2: D.');
+        expect(await prevented(page, 'x'), 'x is not a pitch').toBe(false);
+        // A control outside the stave keeps the keys typed on it.
+        await page.locator('#btn-global-save').focus();
+        await page.keyboard.press('e');
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+
+        // A menu keeps its keys.
+        await page.locator('#stave-time').focus();
+        await page.keyboard.press('e');
+        await page.keyboard.press('Delete');
+        await expect(said(page)).toHaveText('Bar 1, beat 2: D.');
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        // A dialog over the page has the keys: nothing is written behind it.
+        await page.evaluate(() => {
+            const d = Object.assign(document.createElement('div'), { id: 'a-dialog', className: 'load-report-overlay' });
+            d.style.display = 'block';
+            document.body.append(d);
+        });
+        await stave(page).focus();
+        await page.keyboard.press('e');
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        await page.evaluate(() => document.getElementById('a-dialog')!.remove());
+        await type('e', 'E in bar 1, beat 2.');
+        // With nothing focused, the keys still write.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await type('f', 'F in bar 1, beat 3.');
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [3, 1], [4, 1]]);
     });
 
-    test('the length is drawn above the stave in the top-right corner; the clef, the stave, the note and the pitch are untouched', async ({ page }) => {
+    test('a click on a line or space of a box writes that pitch there; before it, a see-through note and the pitch beside the pointer show what it would write', async ({ page }) => {
         await startMaking(page);
-        await page.locator('#make-beats').selectOption('4');                                 // the widest label, "4 beats"
-        await tray(page).locator('[data-card="staff-c4"]').click();                          // the lowest note, on its ledger line
-        const picture = (await hook(page, 'getTilePictures'))[0][0]!;
-        const file = `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'src/teach/cards/staff-c4.jpg')).toString('base64')}`;
-        // Mean difference per colour channel between the placed picture and the card's file, region by region.
-        const diff = await page.evaluate(async ([a, b]) => {
-            const load = async (src: string) => {
-                const im = new Image(); im.src = src; await im.decode();
-                const c = document.createElement('canvas'); c.width = c.height = 1024;
-                const ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0, 1024, 1024);
-                return ctx.getImageData(0, 0, 1024, 1024).data;
-            };
-            const [pa, pb] = await Promise.all([load(a), load(b)]);
-            const region = (x0: number, y0: number, x1: number, y1: number) => {
-                let sum = 0, n = 0;
-                for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let k = 0; k < 3; k++) { const i = (y * 1024 + x) * 4 + k; sum += Math.abs(pa[i] - pb[i]); n++; }
-                return sum / n;
-            };
-            return {
-                badge: region(560, 118, 906, 300),
-                clef: region(118, 240, 360, 800),
-                stave: region(118, 350, 906, 780),
-                pitch: region(380, 780, 650, 910),
-            };
-        }, [picture, file]);
-        expect(diff.badge, 'the length is drawn in the top-right corner').toBeGreaterThan(20);
-        for (const part of ['clef', 'stave', 'pitch'] as const) expect(diff[part], `the ${part} is the card as drawn`).toBeLessThan(4);
+        const a = headAt(5, A4);  // bar 2, beat 2, in the second space
+        expect(light(await boardColour(page, a)), 'an empty box').toBeGreaterThan(235);
+        const at = await onScreen(page, a);
+        await page.mouse.move(at.x, at.y);
+        await expect(page.locator('#stave-tip')).toBeVisible();
+        await expect(page.locator('#stave-tip')).toHaveText('A: click');
+        await expect.poll(async () => darkest(await boardColour(page, a)), { message: 'a note is shown there' }).toBeLessThan(215);
+        expect(light(await boardColour(page, a)), 'see-through: grey, not black').toBeGreaterThan(90);
+        expect(await boardMusic(page), 'nothing written yet').toBeUndefined();
+        await page.mouse.click(at.x, at.y);
+        await expect(said(page)).toHaveText('A in bar 2, beat 2.');
+        await blueBox(page, 'bar 2, beat 3: empty.');
+        expect(darkest(await boardColour(page, a)), 'written: black').toBeLessThan(70);
+        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [null, 1], [null, 1], [null, 1], [6, 1]]);
+        // Off the board, the pitch beside the pointer goes.
+        const panel = (await page.locator('.stave-panel').boundingBox())!;
+        await page.mouse.move(panel.x + 10, panel.y + panel.height - 10);
+        await expect(page.locator('#stave-tip')).toBeHidden();
     });
 
-    test('Show the pitch: off shows the notes alone, on the tray and the board, in one undo step', async ({ page }) => {
+    test('Undo and Redo, on the app bar and as Ctrl+Z and Ctrl+Y, take back the stave\'s changes one at a time, its settings too, and leave the project\'s own history alone', async ({ page }) => {
         await startMaking(page);
-        await expect(page.locator('#make-word')).toBeChecked();
-        await page.locator('#make-beats').selectOption('2');
-        await tray(page).locator('[data-card="staff-e4"]').click();
-        await tray(page).locator('[data-card="staff-f4"]').click();
-        const src = (id: string) => tray(page).locator(`[data-card="${id}"] img`).getAttribute('src');
-        const withWord = await src('staff-e4');
-        const board = async () => (await hook(page, 'getTilePictures'))[0];
-        const before = await board();
-        const depth0 = (await undoInfo(page)).depth;
-        await page.locator('#make-word').uncheck();
-        await expect.poll(() => src('staff-e4')).not.toBe(withWord);
-        expect(await src('staff-e4')).toContain('staff-e4-bare');
-        await expect(page.locator('#resource-live')).toContainText('Showing the notes without their pitches');
-        const after = await board();
-        expect(after).toHaveLength(2);
-        expect(after.every((p, i) => p !== null && p !== before[i]), 'both pictures on the board changed').toBe(true);
-        expect((await undoInfo(page)).depth, 'one undo step').toBe(depth0 + 1);
+        const depth = (await undoInfo(page)).depth;
+        const undo = page.locator('#btn-global-undo'), redo = page.locator('#btn-global-redo');
+        await expect(undo).toBeDisabled();
+        await pitchKey(page, 'C').click();
+        await pitchKey(page, 'D').click();
+        await expect(undo).toBeEnabled();
+        await expect(redo).toBeDisabled();
+        await undo.click();
+        await expect(said(page)).toHaveText('Undone: D in bar 1, beat 2.');
+        await blueBox(page, 'bar 1, beat 2: empty.');
+        await stave(page).focus();
+        await page.keyboard.press('Control+z');
+        await expect(said(page)).toHaveText('Undone: C in bar 1, beat 1.');
+        await expect(undo).toBeDisabled();
+        await expect(redo).toBeEnabled();
+        expect(await boardMusic(page), 'no note, no music').toBeUndefined();
+        await page.keyboard.press('Control+y');
+        await expect(said(page)).toHaveText('Redone: C in bar 1, beat 1.');
+        await redo.click();
+        await expect(said(page)).toHaveText('Redone: D in bar 1, beat 2.');
+        await expect(redo).toBeDisabled();
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        // A setting is a change too.
+        await page.locator('#stave-key').selectOption('55');
+        await expect(said(page)).toHaveText('Key of G: F sharp.');
+        await undo.click();
+        await expect(said(page)).toHaveText('Undone: Key of G: F sharp.');
+        await expect(page.locator('#stave-key')).toHaveValue('60');
+        await expect(pitchKey(page, 'F')).toHaveText('F');
+        expect((await undoInfo(page)).depth, 'the project\'s own history is untouched').toBe(depth);
+    });
+
+    test('Key: the key signature\'s pitches are on the keys and in the sound (F sharp in G; B flat and E flat in B flat), and each note stays on its line or space', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await pitchKey(page, 'F').click();
+        await page.locator('#stave-key').selectOption('55');
+        await expect(said(page)).toHaveText('Key of G: F sharp.');
+        expect(await keys(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['C', 'D', 'E', 'F sharp', 'G', 'A', 'B', 'High C']);
+        await expect(pitchKey(page, 'F sharp')).toHaveText('F♯');
+        await back(page).click();
+        await expect(said(page)).toHaveText('Bar 1, beat 1: F sharp.');
+        // Still in the first space, where it was written: so F sharp now, ti in G.
+        expect(darkest(await boardColour(page, headAt(0, F4, layoutOf(4, G_MAJOR))))).toBeLessThan(70);
+        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 55, events: [{ degree: 7, octave: 0, beats: 1 }] });
+        await makeVideo(page);
+        await openAudio(page);
+        await expect(page.locator('#audio-key-field'), 'the key is the stave\'s').toBeHidden();
+        await setAudio(page, { tempo: 60 });
+        expect(await loudestNote(page, 4.05, 4.9), 'F sharp').toBe(66);
+
+        await backToStave(page);
+        await page.locator('#stave-key').selectOption('58');
+        await expect(said(page)).toHaveText('Key of B flat: B flat and E flat.');
+        await expect(pitchKey(page, 'B flat')).toHaveText('B♭');
+        await expect(pitchKey(page, 'E flat')).toHaveText('E♭');
+        await expect(pitchKey(page, 'F')).toHaveText('F');
+        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 58, events: [{ degree: 5, octave: 0, beats: 1 }] });
+        await makeVideo(page);
+        expect(await loudestNote(page, 4.05, 4.9), 'F in B flat').toBe(65);
+    });
+
+    test('Bell colours: off at first; on, each note head and pitch key is its scale point\'s bell in the board\'s key (G red in G, teal in C), and the board keeps it', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#stave-key').selectOption('55');
+        await pitchKey(page, 'G').click();
+        const g = headAt(0, G4, layoutOf(4, G_MAJOR));
+        expect(darkest(await boardColour(page, g)), 'black at first').toBeLessThan(70);
+        await expect(keys(page)).not.toHaveClass(/is-coloured/);
+        await page.getByRole('switch', { name: 'Bell colours' }).check();
+        await expect(said(page)).toHaveText('Bell colours on: each note in its scale point\'s colour.');
+        await expect(keys(page)).toHaveClass(/is-coloured/);
+        const bells = await keys(page).getByRole('button').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).style.getPropertyValue('--bell')));
+        expect(bells).toEqual([-2, -1, 0, 1, 2, 3, 4, 5].map((step) => bellColourOf(step, G_MAJOR)));
+        expect(bells[4], 'G is do in G: red').toBe('#f04e5d');
+        expectColour(await boardColour(page, g), '#f04e5d', 'G in G');
+        // The same note in C is sol: teal. A colour is a scale point, never a pitch.
+        await page.locator('#stave-key').selectOption('60');
+        expectColour(await boardColour(page, headAt(0, G4)), '#26b0a4', 'G in C');
+        expect(bells[0], 'and the keys follow the key').not.toBe(await pitchKey(page, 'C').evaluate((b) => (b as HTMLElement).style.getPropertyValue('--bell')));
+        const saved = await saveAnyway(page);
+        expect(saved.resources[0]).toMatchObject({ set: 'notation', stave: { colours: true, names: true } });
+        await page.getByRole('switch', { name: 'Bell colours' }).uncheck();
+        await expect(said(page)).toHaveText('Bell colours off.');
+        expect(darkest(await boardColour(page, headAt(0, G4))), 'black again').toBeLessThan(70);
+        await expect(keys(page)).not.toHaveClass(/is-coloured/);
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: Bell colours off.');
+        await expect(page.getByRole('switch', { name: 'Bell colours' }), 'undone with it').toBeChecked();
+        // The board saved with them opens with them.
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(saved), { name: 'colours.json' });
+        await expect(page.getByRole('switch', { name: 'Bell colours' })).toBeChecked();
+        await expect(keys(page)).toHaveClass(/is-coloured/);
+        expectColour(await boardColour(page, headAt(0, G4)), '#26b0a4', 'G in C, opened again');
+    });
+
+    test('Time: 3/4 and 2/4 count their bars, and the count-in becomes whole bars of it on the Audio panel, which keeps it', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#stave-time').selectOption('3');
+        await expect(said(page)).toHaveText('Time: 3 beats a bar.');
+        await stave(page).focus();
+        for (const text of ['C in bar 1, beat 1.', 'C in bar 1, beat 2.', 'C in bar 1, beat 3.', 'C in bar 2, beat 1.']) {
+            await page.keyboard.press('c');
+            await expect(said(page)).toHaveText(text);
+        }
+        expect((await boardMusic(page)).definition).toMatchObject({ beatsPerBar: 3, countIn: 3 });
+        await makeVideo(page);
+        await openAudio(page);
+        await expect(page.locator('#audio-countin'), 'a bar of 3/4').toHaveValue('3');
+        await setAudio(page, { tempo: 60 });
+        await expect(page.locator('#audio-countin'), 'kept after a change on the panel').toHaveValue('3');
+        expect(await timings(page)).toEqual([[3, 4], [4, 5], [5, 6], [6, 7]]);
+
+        await backToStave(page);
+        await page.locator('#stave-time').selectOption('2');
+        await expect(said(page)).toHaveText('Time: 2 beats a bar.');
+        await blueBox(page, 'bar 3, beat 1: empty.');
+        await expect(page.locator('#audio-countin'), 'two bars of 2/4').toHaveValue('4');
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: Time: 2 beats a bar.');
+        await expect(page.locator('#audio-countin'), 'undone with it').toHaveValue('3');
+        expect((await boardMusic(page)).definition).toMatchObject({ beatsPerBar: 3, countIn: 3 });
+    });
+
+    test('Show the pitch: off hides the pitch under each note, on the stave and in the video, and the board keeps it', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await pitchKey(page, 'G').click();
+        expect(await boardInk(page, nameArea(0)), 'C under its note').toBeGreaterThan(0.02);
+        await page.getByRole('checkbox', { name: 'Show the pitch' }).uncheck();
+        await expect(said(page)).toHaveText('The pitches are hidden.');
+        await page.locator('#btn-global-undo').click();
+        await expect(page.getByRole('checkbox', { name: 'Show the pitch' }), 'undone').toBeChecked();
+        await page.locator('#btn-global-redo').click();
+        await expect(said(page)).toHaveText('Redone: The pitches are hidden.');
+        await expect(page.getByRole('checkbox', { name: 'Show the pitch' })).not.toBeChecked();
+        expect(await boardInk(page, nameArea(0))).toBe(0);
+        expect(await boardInk(page, nameArea(1))).toBe(0);
+        await makeVideo(page);
+        // The picture of the line, twice the page's size, from 2.35 spaces above its top line: the pitches are below its boxes.
+        const band = stavePlaces({ time: 4, tonic: 60, colours: false, names: false, notes: [{ at: 0, beats: 1, step: C4 }] })[0][0].rect;
+        const names = { x: 0, y: Math.round((staveTop(0) + 6.2 * STAVE_PAGE.space - band.y) * 2), width: Math.round(band.width * 2), height: Math.round(1.5 * STAVE_PAGE.space * 2) };
+        expect(await pictureInk(page, (await hook(page, 'getTilePictures'))[0][0]!, names), 'no pitches in the video').toBe(0);
+        const saved = await saveAnyway(page);
+        expect(saved.resources[0].stave).toEqual({ colours: false, names: false });
+        await backToStave(page);
+        await page.getByRole('checkbox', { name: 'Show the pitch' }).check();
+        await expect(said(page)).toHaveText('The pitches are shown under the notes.');
+        expect(await boardInk(page, nameArea(1)), 'G under its note').toBeGreaterThan(0.02);
+        await makeVideo(page);
+        expect(await pictureInk(page, (await hook(page, 'getTilePictures'))[0][0]!, names), 'the pitches in the video').toBeGreaterThan(0.005);
+    });
+
+    test('the video: on the sheet, a picture of each line and of each box over it, one box lit a beat; with Bell colours, a pale box in a gold frame', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await page.getByRole('button', { name: 'Rest' }).click();
+        await page.locator('#stave-hold').selectOption('2');
+        await pitchKey(page, 'G').click();
+        await makeVideo(page);
+        expect(await hook(page, 'getStyle')).toMatchObject({ presentationMode: 'sheet', sheetMode: true });
+        const tune: StaveTune = { time: 4, tonic: 60, colours: false, names: true, notes: [{ at: 0, beats: 1, step: C4 }, { at: 1, beats: 1, step: null }, { at: 2, beats: 2, step: G4 }] };
+        const places = stavePlaces(tune);
+        const pages = await hook(page, 'getPages');
+        expect(pages.map((p) => p.tiles.map(({ x, y, width, height }) => ({ x, y, width, height }))), 'the line, then its four boxes').toEqual(places.map((ps) => ps.map((p) => p.rect)));
+        expect((await hook(page, 'getOrder')).steps, 'each box a cue, the line none').toEqual([1, 2, 3, 4].map((sym) => ({ page: 0, sym })));
+        const pictures = (await hook(page, 'getTilePictures'))[0];
+        for (const [i, p] of places[0].entries()) expect(await pngSize(page, pictures[i]!), `picture ${i}: its place, twice the size`).toEqual({ w: Math.round(p.rect.width * 2), h: Math.round(p.rect.height * 2) });
+        // 80 beats a minute after a four-beat count-in (3 s): a box every three quarters of a second.
+        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5], [4.5, 5.25], [5.25, 6]]);
+        const PLAIN = [255, 228, 94];
+        expect((await litAt(page, 1.5, PLAIN)).n, 'nothing lit in the count-in').toBeLessThan(20);
+        const first = await litAt(page, 3.3, PLAIN), second = await litAt(page, 4.1, PLAIN), last = await litAt(page, 5.6, PLAIN);
+        for (const l of [first, second, last]) expect(l.n, 'a box lit').toBeGreaterThan(300);
+        expect(second.x, 'the next box').toBeGreaterThan(first.x);
+        expect(last.x, 'the last box').toBeGreaterThan(second.x);
+
+        await backToStave(page);
+        await page.getByRole('switch', { name: 'Bell colours' }).check();
+        await makeVideo(page);
+        expect((await litAt(page, 3.3, [255, 247, 214])).n, 'a pale box').toBeGreaterThan(300);
+        expect((await litAt(page, 3.3, PLAIN)).n, 'not yellow, which would hide mi').toBeLessThan(20);
+        expect((await litAt(page, 3.3, [224, 168, 0])).n, 'in a gold frame').toBeGreaterThan(30);
+    });
+
+    test('Back from the video returns to the stave as it was, and the video is made again from the tune as it is changed', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'D').click();
+        await pitchKey(page, 'E').click();
+        await makeVideo(page);
+        expect(await timings(page)).toHaveLength(2);
+        await backToStave(page);
+        await expect(page.locator('#sync-view')).toBeHidden();
+        await blueBox(page, 'bar 1, beat 3: empty.');
+        // Making the video keeps the stave's history: Undo takes back the last note written.
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: E in bar 1, beat 2.');
+        await page.locator('#btn-global-redo').click();
+        await expect(said(page)).toHaveText('Redone: E in bar 1, beat 2.');
+        await pitchKey(page, 'F').click();
+        await expect(said(page)).toHaveText('F in bar 1, beat 3.');
+        await makeVideo(page);
+        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5], [4.5, 5.25]]);
+    });
+
+    test('a board saved with its video, or on the stave before it, opens again on the stave as it was written', async ({ page }) => {
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await page.locator('#stave-key').selectOption('50');
+        await page.locator('#stave-time').selectOption('3');
+        await page.locator('#stave-hold').selectOption('2');
+        await pitchKey(page, 'D').click();
+        await page.locator('#stave-hold').selectOption('1');
+        await pitchKey(page, 'F sharp').click();
+        await page.getByRole('button', { name: 'Rest' }).click();
+        await pitchKey(page, 'A').click();
+        await makeVideo(page);
+        await setAudio(page, { tempo: 50, sound: 'xylophone' });
+        const text = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+        const saved = JSON.parse(text);
+        expect(saved.resources[0]).toMatchObject({ id: 'board', kind: 'pitch', set: 'notation', sound: { sound: 'xylophone', beat: true }, stave: { colours: false, names: true } });
+        expect(saved.resources[0].definition).toMatchObject({ tempo: 50, tonic: 50, beatsPerBar: 3, countIn: 3 });
+
+        await startMaking(page);
+        await loadAndWait(page, text, { name: 'tune.json' });
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        await expect(page.locator('#audio-sound')).toHaveValue('xylophone');
+        await expect(page.locator('#audio-tempo')).toHaveValue('50');
+        await expect(page.locator('#audio-countin')).toHaveValue('3');
+        const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(differences(again, saved), 'the same board, made again from the stave').toEqual([]);
+        await backToStave(page);
+        await expect(page.locator('#stave-key')).toHaveValue('50');
+        await expect(page.locator('#stave-time')).toHaveValue('3');
+        await blueBox(page, 'bar 2, beat 3: empty.');
+        await stave(page).focus();
+        await page.keyboard.press('Home');
+        await expect(said(page)).toHaveText('Bar 1, beat 1: D, held 2 beats.');
+
+        // Saved on the stave, before its video: the tune is kept all the same.
+        await startMaking(page);
+        await pitchKey(page, 'G').click();
+        await pitchKey(page, 'E').click();
+        const early = await saveAnyway(page);
+        expect(early.resources[0]).toMatchObject({ set: 'notation', stave: { colours: false, names: true } });
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(early), { name: 'early.json' });
+        expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
+        await blueBox(page, 'bar 1, beat 3: empty.');
+        await makeVideo(page);
+        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5]]);
+    });
+
+    test('a project that opens without a tune the stave can write empties the stave, with nothing to undo, so the tune written before does not go into it', async ({ page }) => {
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await pitchKey(page, 'G').click();
+        await pitchKey(page, 'E').click();
+        const saved = await saveAnyway(page);
+        const board = saved.resources[0];
+        // The stave in G and 3/4 now: a project that opens without a tune leaves it in them.
+        await page.locator('#stave-key').selectOption('55');
+        await page.locator('#stave-time').selectOption('3');
+        /**
+         * A note more on the stave, then the project opened over it: the stave is empty, nothing is said of the tune before
+         * (`saying` is what is said instead), and Undo has nothing to take back.
+         */
+        const opens = async (project: unknown, name: string, saying: string) => {
+            await pitchKey(page, 'C').click();
+            await expect(said(page)).toHaveText(/^C in bar /);
+            await loadAndWait(page, JSON.stringify(project), { name });
+            expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
+            await blueBox(page, 'bar 1, beat 1: empty.');
+            await expect(page.locator('#stave-key'), 'the key kept').toHaveValue('55');
+            await expect(page.locator('#stave-time'), 'the time kept').toHaveValue('3');
+            await expect(said(page)).toHaveText(saying);
+            await expect(page.locator('#btn-global-undo'), 'nothing to undo').toBeDisabled();
+            await stave(page).focus();
+            await page.keyboard.press('Control+z');
+            await expect(said(page)).toHaveText('There is nothing to undo.');
+            await blueBox(page, 'bar 1, beat 1: empty.');
+        };
+
+        // No music: a project made in See Song, or a board from before boards kept their tune. None is written into it.
+        const { resources: _none, ...none } = saved;
+        await opens(none, 'no-tune.json', '');
+        expect(await boardMusic(page), 'no music written into it').toBeUndefined();
+        await page.locator('#btn-stave-video').click();
+        await expect(said(page)).toHaveText('Write a note on the stave first.');
+        expect(await boardMusic(page)).toBeUndefined();
+
+        // Music from other cards: the Audio panel says where to open it; its music is as it was.
+        await opens({ ...saved, resources: [{ ...board, set: 'pitch' }] }, 'bells.json', '');
+        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Bells cards. Open it from those cards in Create to change its audio.');
+        expect(await boardMusic(page), 'its music as it was').toEqual({ ...board, set: 'pitch' });
+
+        // A tune the stave cannot write (in D an octave up, a key the menu does not offer): said, and its music as it was.
+        const high = { ...board, definition: { ...board.definition, tonic: 62 } };
+        await opens({ ...saved, resources: [high] }, 'high-d.json', 'This board\'s tune cannot be written on the stave here, so the board is as it was.');
+        expect(await boardMusic(page), 'its music as it was').toEqual(high);
+        await pitchKey(page, 'A').click();
+        await expect(said(page)).toHaveText('A in bar 1, beat 1.');
+        const now = await boardMusic(page);
+        expect(now.definition, 'in the key and time the stave kept').toMatchObject({ tonic: 55, beatsPerBar: 3 });
+        expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G').toEqual([[2, 1]]);
+    });
+
+    test('a board made from the stave cards before the stave opens as it was made, its audio made again from its cards, with its tune on the stave', async ({ page }) => {
+        test.setTimeout(120_000);
+        const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
+        const made = compileBoard({
+            // As the stave-card maker made it: its title is the set's.
+            title: 'My Notation board', area: 'pitch', set: 'notation', tempo: 60,
+            pages: [{ width: 794, height: 1123, tiles: [
+                { x: 40, y: 40, width: 150, height: 150, picture: card('staff-c4'), card: 'staff-c4', beats: 1 },
+                { x: 220, y: 40, width: 150, height: 150, picture: card('staff-g4'), card: 'staff-g4', beats: 2 },
+            ] }],
+        });
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(made.project), { name: 'stave-cards.json' });
+        expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'My Notation board' });
+        await openAudio(page);
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        // As it was made: its two cards, timed from its music (60 beats a minute after a four-beat count-in).
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+        expect(await timings(page)).toEqual([[4, 5], [5, 7]]);
+        expect(await loudestNote(page, 4.05, 4.9), 'middle C').toBe(60);
+        expect(await loudestNote(page, 5.05, 5.9), 'G').toBe(67);
+        await backToStave(page);
+        await blueBox(page, 'bar 1, beat 4: empty.');
+        await back(page).click();
+        await expect(said(page)).toHaveText('Bar 1, beat 3: G, held on.');
+    });
+
+    test('a change on the Audio panel makes the video again from the stave, keeping the style chosen', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await pitchKey(page, 'E').click();
+        await makeVideo(page);
+        // The style chosen is its quality here: a tune written on the stave is shown as its sheet only.
+        await setExportSize(page, 1080);
+        // On the video, Undo and Redo are the video's (its style here), not the stave's notes.
+        await page.locator('#btn-global-undo').click();
+        await expect.poll(async () => (await hook(page, 'getStyle')).exportRes).toBe('720');
+        await page.locator('#btn-global-redo').click();
+        await expect.poll(async () => (await hook(page, 'getStyle')).exportRes).toBe('1080');
+        await setAudio(page, { tempo: 120 });
+        // 120 beats a minute: half a second a beat after a four-beat count-in (2 s).
+        expect(await timings(page)).toEqual([[2, 2.5], [2.5, 3]]);
+        expect((await hook(page, 'getStyle')).exportRes, 'the style chosen is kept').toBe('1080');
+        expect((await boardMusic(page)).definition.tempo).toBe(120);
+        await setAudio(page, { countIn: 0 });
+        expect((await timings(page))[0]).toEqual([0, 0.5]);
+    });
+
+    test('a project opened while the Audio panel makes the video again is the one open, whichever began first and whichever is ready first: the stave and the panel hold its tune and audio, and the video made again neither opens over it nor keeps it from opening', async ({ page }) => {
+        test.setTimeout(240_000);
+        /** Two crotchets written on the stave, made into their video and saved from it, at 80 beats a minute. */
+        const tuneOf = async (first: string, second: string) => {
+            await startMaking(page);
+            await pitchKey(page, first).click();
+            await pitchKey(page, second).click();
+            await makeVideo(page);
+            return JSON.stringify(await saveAnyway(page));
+        };
+        const ag = await tuneOf('A', 'G');
+        const ce = await tuneOf('C', 'E');
+        const AG = [[6, 1], [5, 1]], CE = [[1, 1], [3, 1]];
+        const status = page.locator('#audio-status');
+        /** The video open is of the tune `events` (scale point and beats) at `tempo`, and the Audio panel says its tempo. */
+        const showing = async (events: number[][], tempo: number) => {
+            expect((await hook(page, 'getView')).view).toBe('result-view');
+            await expect.poll(async () => { const music = await boardMusic(page); return [eventsOf(music), music.definition.tempo]; }, 'its tune, at its tempo')
+                .toEqual([events, tempo]);
+            await openAudio(page);
+            await expect(page.locator('#audio-tempo'), 'the panel says its tempo').toHaveValue(String(tempo));
+        };
+        /** Back on the stave, the same tune of two crotchets, `first` first; then its video again. */
+        const onTheStave = async (first: string) => {
+            await backToStave(page);
+            await blueBox(page, 'bar 1, beat 3: empty.');
+            await stave(page).focus();
+            await page.keyboard.press('Home');
+            await expect(said(page)).toHaveText(`Bar 1, beat 1: ${first}.`);
+            await makeVideo(page);
+        };
+        // What the page says as a project chosen opens: any alert, then its load report.
+        let messages: string[] = [];
+        page.on('dialog', (d: Dialog) => { messages.push(d.message()); void d.accept().catch(() => undefined); });
+        /** Choose the project saved as `text` with Load, as a teacher does. */
+        const choose = async (text: string, name: string) => { messages = []; await loadProject(page, text, name); };
+        /** Make the video on show again at `tempo`, from the Audio panel. */
+        const remake = async (tempo: number) => {
+            await openAudio(page);
+            await status.evaluate((el) => { el.textContent = ''; });
+            await page.locator('#audio-tempo').fill(String(tempo));
+        };
+        /** Save, as a teacher does; a save waits for a video being made again, so this is what is open once it has ended. */
+        const saveOpen = async () => {
+            const file = await captureDownload(page, async () => {
+                await page.locator('#btn-global-save').click();
+                await expect(page.locator('#rendering-overlay')).toBeHidden({ timeout: 30_000 });
+                const proceed = page.locator('.warning-modal-overlay .warning-modal-buttons button', { hasText: 'Export Anyway' });
+                if (await proceed.isVisible()) await proceed.click();
+            });
+            const music = JSON.parse(file.buffer.toString('utf8')).resources.find((r: { id: string }) => r.id === 'board');
+            return [eventsOf(music), music.definition.tempo];
+        };
+
+        // The video of C and E made again at 120, and A and G chosen meanwhile and ready first: A and G open, and the
+        // video made again, ready after them, does not open over them.
+        let songs = await holdDecodes(page);
+        await remake(120);
+        await songs.held(1);
+        await choose(ag, 'ag.json');
+        await songs.held(2);
+        await songs.release(2);
+        await untilOpened(page, messages, 15_000);
+        await showing(AG, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'A and G saved once the video made again has ended').toEqual([AG, 80]);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        // A change now makes A and G again, not C and E.
+        await setAudio(page, { tempo: 100 });
+        await showing(AG, 100);
+        await onTheStave('A');
+
+        // C and E chosen, and the video of A and G made again at 60 meanwhile and ready first: it opens, and C and E open
+        // after it all the same.
+        songs = await holdDecodes(page);
+        await choose(ce, 'ce.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(2);
+        await expect(status).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect((await boardMusic(page)).definition.tempo, 'A and G made again at 60').toBe(60);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await songs.stop();
+        await showing(CE, 80);
+        await onTheStave('C');
+
+        // A and G chosen, and the video of C and E made again at 60 meanwhile, A and G ready first: A and G open, and the
+        // video made again, ready after them, does not open over them.
+        songs = await holdDecodes(page);
+        await choose(ag, 'ag.json');
+        await songs.held(1);
+        await remake(60);
+        await songs.held(2);
+        await songs.release(1);
+        await untilOpened(page, messages, 15_000);
+        await showing(AG, 80);
+        await expect(status, 'nothing said of the video made again').toHaveText('');
+        await songs.stop();
+        expect(await saveOpen(), 'A and G saved once the video made again has ended').toEqual([AG, 80]);
+        await expect(status, 'nothing said of the video made again once it has ended').toHaveText('');
+        await setAudio(page, { tempo: 100 });
+        await showing(AG, 100);
+        await onTheStave('A');
+    });
+
+    test('a tune written on the stave is shown as its sheet only: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style', async ({ page }) => {
+        test.setTimeout(150_000);
+        const styles = page.locator('.seg-group[data-style="displayMode"] button');
+        const note = page.locator('#stave-sheet-only');
+        /** Each presentation style's name, and whether it is offered. */
+        const offered = () => styles.evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled]));
+        const NAMES = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical'];
+        const SHEET_ONLY = NAMES.map((name) => [name, name === 'Follow the sheet']);
+        /** How a style's button looks: its shadow, its picture's opacity and the pointer over it. */
+        const look = (i: number) => styles.nth(i).evaluate((b) => ({
+            shadow: getComputedStyle(b).boxShadow === 'none' ? 'none' : 'a shadow',
+            picture: getComputedStyle(b.querySelector('svg')!).opacity,
+            pointer: getComputedStyle(b).cursor,
+        }));
+        const sheetOnly = async (what: string) => {
+            await revealSettings(page);
+            expect((await hook(page, 'getStyle')).presentationMode, what).toBe('sheet');
+            expect(await offered(), what).toEqual(SHEET_ONLY);
+            await expect(styles.nth(1), what).toHaveClass(/\bactive\b/);
+            expect(await look(2), 'a style not offered looks it: flat, its picture faded').toEqual({ shadow: 'none', picture: '0.4', pointer: 'not-allowed' });
+            expect(await look(1), 'the sheet as ever').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+            await expect(note, what).toBeVisible();
+            await expect(note).toHaveText('A tune written on the stave is shown as its sheet, with each beat\'s box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
+        };
+
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await pitchKey(page, 'E').click();
+        await makeVideo(page);
+        await sheetOnly('made from the stave');
+        // A click that reaches the picture or name inside a style not offered is no pick either: no change, no undo step.
+        await styles.nth(2).locator('.tile-label').dispatchEvent('click');
+        await styles.nth(2).locator('svg').dispatchEvent('click');
+        expect((await hook(page, 'getStyle')).presentationMode, 'still the sheet').toBe('sheet');
+        await expect(styles.nth(2)).not.toHaveClass(/\bactive\b/);
+        await expect(page.locator('#btn-global-undo'), 'no undo step').toBeDisabled();
+
+        // Saved in Spotlight (as a build before this could save it): it opens as its sheet, and is saved so again.
+        const saved = await saveAnyway(page);
+        const spotlight = { ...saved, styleConfig: { ...saved.styleConfig, presentationMode: 'spotlight', sheetMode: false } };
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        await sheetOnly('saved in Spotlight');
+        await expect(page.locator('#btn-global-undo'), 'opened as its sheet, not changed to it').toBeDisabled();
+        expect((await saveAnyway(page)).styleConfig, 'saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
+
+        // A board of stave cards: each card is a whole stave, so every style is offered and nothing is said.
+        const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
+        const cards = compileBoard({
+            title: 'My Notation board', area: 'pitch', set: 'notation', tempo: 60,
+            pages: [{ width: 794, height: 1123, tiles: [
+                { x: 40, y: 40, width: 150, height: 150, picture: card('staff-c4'), card: 'staff-c4', beats: 1 },
+                { x: 220, y: 40, width: 150, height: 150, picture: card('staff-g4'), card: 'staff-g4', beats: 2 },
+            ] }],
+        });
+        await loadAndWait(page, JSON.stringify(cards.project), { name: 'stave-cards.json' });
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        expect((await hook(page, 'getStyle')).presentationMode, 'in the style it was made with').toBe('conveyor');
+        await revealSettings(page);
+        expect(await offered(), 'every style offered').toEqual(NAMES.map((name) => [name, true]));
+        expect(await look(2), 'and looks it').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+        await expect(note).toBeHidden();
+        await setMode(page, 'spotlight');
+
+        // And the board written on the stave, opened again over it: the sheet only once more.
+        await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
+        await sheetOnly('opened over a board of stave cards');
+    });
+
+    test('a tune written on the stave stays a sheet when a stage of the scaffold is chosen on the Sync view: opened there in See Song, a pick does not take the style from the Result view\'s buttons', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        for (const pitch of ['C', 'D', 'E', 'F']) await pitchKey(page, pitch).click();
+        await makeVideo(page);
+        const saved = await saveAnyway(page);
+        // Opened in See Song on the Sync view: the Result view's style buttons have not been shown since See Song opened,
+        // so they still say Conveyor, the first style.
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'on-sync.json' });
+        expect((await hook(page, 'getView')).view).toBe('sync-view');
+        expect((await hook(page, 'getStyle')).presentationMode, 'opened as its sheet').toBe('sheet');
+        await page.locator('#scaffold-enabled').check();
+        await page.locator('#scaffold-level-buttons').getByRole('button', { name: 'Assign stage 1', exact: true }).click();
+        await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+        expect((await hook(page, 'getStyle')).presentationMode, 'still its sheet').toBe('sheet');
+        expect((await saveAnyway(page)).styleConfig, 'and saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
+    });
+
+    test('a tune lasts at most 192 beats, so it is music at every tempo: at 40 beats a minute with a count-in of 8, 48 notes of 4 beats are kept and made into 300 seconds of video, and a 49th is refused and said', async ({ page }) => {
+        test.setTimeout(180_000);
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await makeVideo(page);
+        await setAudio(page, { tempo: 40, countIn: 8 });
+        await backToStave(page);
+        // Over the C, 48 notes of 4 beats: 192 beats, and 8 of count-in, at a beat and a half each, is 300 seconds.
+        await page.locator('#stave-hold').selectOption('4');
+        await stave(page).focus();
+        await page.keyboard.press('Home');
+        for (let i = 0; i < 48; i++) await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('E, held 4 beats, in bar 48, beat 1.');
+        const kept = await boardMusic(page);
+        expect(kept.definition, 'kept at the tempo and count-in on the Audio panel').toMatchObject({ tempo: 40, countIn: 8 });
+        expect(eventsOf(kept)).toEqual(Array.from({ length: 48 }, () => [3, 4]));
+        // A 49th would be 306 seconds of music, more than a board's music can be: refused, and the tune kept as it was.
+        await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('A tune can last up to 192 beats, so it plays at any tempo, and this would make 196. Take some out, or make a second board.');
+        expect(eventsOf(await boardMusic(page)), 'the board keeps its tune').toHaveLength(48);
+        await makeVideo(page);
+        const t = await timings(page);
+        expect(t, 'a box a beat').toHaveLength(192);
+        expect(t[0], 'after the count-in of 8 beats').toEqual([12, 13.5]);
+        expect(t[191][1], 'the last box ends at 300 seconds').toBe(300);
+    });
+
+    test('Download PDF: a page of A4 for each page the tune reaches; a tune longer than a page turns over with Previous and Next page', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const one = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
+        expect(one.name).toBe('my-tune.pdf');
+        expect(pdfPages(one.buffer)).toBe(1);
+        // Its picture is deflated: left raw, a page of A4 at twice its size is 10.7 MB.
+        expect(one.buffer.length, 'a page is not megabytes of raw pixels').toBeLessThan(1_000_000);
+        await expect(said(page)).toHaveText('The board is saved as a PDF.');
+        await expect(page.locator('#stave-pages')).toBeHidden();
+        // Then 24 notes of 4 beats: 97 beats, past the 96 of a page of 4/4.
+        await page.locator('#stave-hold').selectOption('4');
+        await stave(page).focus();
+        for (let i = 0; i < 20; i++) await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('E, held 4 beats, in bar 20, beat 2.');
+        // The board is taller than its frame: it scrolls to keep the blue box, on the sixth line now, in sight.
+        expect(await inView(page, 81), 'the blue box in sight').toBe(true);
+        for (let i = 0; i < 4; i++) await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('E, held 4 beats, in bar 24, beat 2.');
+        await expect(page.locator('#stave-pages')).toBeVisible();
+        await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
+        await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+        await page.getByRole('button', { name: 'Previous page' }).click();
+        await expect(said(page)).toHaveText('Page 1 of 2. Bar 1, beat 2: E, held 4 beats.');
+        await expect(page.locator('#stave-page-label')).toHaveText('Page 1 of 2');
+        await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+        const two = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
+        expect(pdfPages(two.buffer)).toBe(2);
+        expect(two.buffer.length, 'two pages are not megabytes of raw pixels').toBeLessThan(2_000_000);
+        await expect(said(page)).toHaveText('The board is saved as a PDF of 2 pages.');
+        await page.getByRole('button', { name: 'Next page' }).click();
+        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+        await stave(page).focus();
+        await page.keyboard.press('PageUp');
+        await expect(said(page)).toHaveText('Page 1 of 2. Bar 1, beat 2: E, held 4 beats.');
+        expect(await inView(page, 1), 'back at the top').toBe(true);
+        await page.keyboard.press('PageDown');
+        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+    });
+
+    test('every control is named, a target at least 24 px each way, its text can be read, and all of it is in the window at 1280 x 720', async ({ page }) => {
+        await startMaking(page);
+        const maker = page.locator('#stave-maker');
+        expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
+            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF']);
+        for (const name of ['Hold each new note for', 'Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
+        await expect(maker.getByRole('switch', { name: 'Bell colours' })).toBeVisible();
+        await expect(maker.getByRole('checkbox', { name: 'Show the pitch' })).toBeVisible();
+        await expect(maker.getByRole('application')).toHaveAccessibleDescription(/Press a pitch to write it in the blue box/);
+        // A switch or a box is pressed by its whole row, its label too.
+        const targets = maker.locator('button:visible, select:visible, label:has(input):visible');
+        for (const t of await targets.all()) {
+            const box = (await t.boundingBox())!;
+            const what = (await t.getAttribute('aria-label')) ?? (await t.textContent())?.trim();
+            expect(Math.min(box.width, box.height), `${what}: at least 24 px each way`).toBeGreaterThanOrEqual(24);
+            expect(box.y + box.height, `${what}: in the window`).toBeLessThanOrEqual(720);
+            expect(box.x + box.width, `${what}: in the window`).toBeLessThanOrEqual(1280);
+            expect(box.y, `${what}: below the top`).toBeGreaterThanOrEqual(0);
+        }
+        expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
+        // The board is drawn as wide as its frame: none of the stave is off to the side.
+        expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(0);
+        for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-go, .stave-pdf, .stave-panel label > span').all(), page.locator('#stave-hint')]) {
+            const { fg, bg } = await colours(t);
+            const ratio = contrastRatio(parseColour(fg), parseColour(bg) as Rgba);
+            expect(ratio, `${(await t.textContent())?.trim()}: its text can be read (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+});
+
+test.describe('Notation Create on a phone @notation-make', () => {
+    test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
+
+    test('a tap moves the blue box there without writing (a finger is too broad to choose a line or space); the pitch keys write in it', async ({ page }) => {
+        await startMaking(page);
+        const at = await onScreen(page, headAt(2, A4));
+        await page.touchscreen.tap(at.x, at.y);
+        await expect(said(page)).toHaveText('Bar 1, beat 3: empty.');
+        await blueBox(page, 'bar 1, beat 3: empty.');
+        expect(await boardMusic(page), 'nothing written').toBeUndefined();
+        await pitchKey(page, 'C').tap();
+        await expect(said(page)).toHaveText('C in bar 1, beat 3.');
+        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [1, 1]]);
+        expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'the board as wide as the phone allows').toBeLessThanOrEqual(0);
+        for (const b of await keys(page).getByRole('button').all()) {
+            const box = (await b.boundingBox())!;
+            expect(Math.min(box.width, box.height), `${await b.getAttribute('aria-label')}: at least 24 px each way`).toBeGreaterThanOrEqual(24);
+        }
     });
 });

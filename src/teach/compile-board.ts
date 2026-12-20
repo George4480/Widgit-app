@@ -114,6 +114,48 @@ export function readingOrder(tiles: readonly Pick<BoardTile, 'x' | 'y' | 'width'
 }
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
+
+/**
+ * A board's two tracks, as WAV files named as a board's are, and their asset records: the Backing track is the beat; the
+ * Full track the beat (unless `beat` is false) with the sounds.
+ */
+export function boardTracks(clicks: readonly Hit[], sounds: readonly Hit[], seconds: number, beat: boolean | undefined) {
+    const backing = encodeWav(mixHits([...clicks], seconds), SAMPLE_RATE);
+    const full = encodeWav(mixHits([...(beat === false ? [] : clicks), ...sounds], seconds), SAMPLE_RATE);
+    const fileNames = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' };
+    const fullId = assetId(full), backingId = assetId(backing);
+    const assets: AssetRecord[] = [
+        { id: fullId, kind: 'audio', bytes: full.length, name: fileNames.full },
+        { id: backingId, kind: 'audio', bytes: backing.length, name: fileNames.backing },
+    ];
+    return { full, backing, fileNames, assets, audio: { full: fullId, backing: backingId } };
+}
+
+/**
+ * The marks of the video a board is made again from (`marks`), each moved to where its tile is on the board made again,
+ * whose cue at each step is the tile `steps` gives. A mark is never moved onto another tile: one whose tile is not a cue
+ * any more, or that the cues' order leaves out of order, is cleared and listed. With no marks, nothing is marked.
+ */
+export function marksFollowing(marks: BoardMarks | undefined, steps: readonly TilePlace[], settings: ProjectDraft['settings']): {
+    round: RoundLoop; settings: ProjectDraft['settings']; cleared: ClearedMark[];
+} {
+    if (!marks) return { round: { start: -1, end: -1 }, settings, cleared: [] };
+    const cues: EntryKeys[] = steps.map((o) => ({ tile: `${o.page}/${o.tile}` }));
+    const keys = (tiles: readonly (TilePlace | null)[]): EntryKeys[] => tiles.map((t) => (t ? { tile: `${t.page}/${t.tile}` } : {}));
+    const r = followRound(marks.round, placesByIdentity(keys(marks.order), cues));
+    const c = followCanon(marks.canon, placesByIdentity(keys(marks.list), cues), marks.list.length);
+    return {
+        round: r.round,
+        settings: {
+            ...settings,
+            style: {
+                ...settings.style, canonEntries: c.marks.entries, canonStarts: c.marks.starts, canonEnds: c.marks.ends,
+                canonLoopStart: c.marks.loopStart, canonLoopEnd: c.marks.loopEnd,
+            },
+        },
+        cleared: [...r.cleared, ...c.cleared],
+    };
+}
 /** Middle C as a MIDI note: do of C major. */
 const C_MAJOR = 60;
 const HIT_GAIN = 0.5;
@@ -172,35 +214,12 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     } catch (e) {
         throw new BoardError((e as Error).message);
     }
-    const backing = encodeWav(mixHits(clicks, seconds), SAMPLE_RATE);
-    const full = encodeWav(mixHits([...(input.beat === false ? [] : clicks), ...sounds], seconds), SAMPLE_RATE);
-    const fileNames = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' };
-    const fullId = assetId(full), backingId = assetId(backing);
-    const assets: AssetRecord[] = [
-        { id: fullId, kind: 'audio', bytes: full.length, name: fileNames.full },
-        { id: backingId, kind: 'audio', bytes: backing.length, name: fileNames.backing },
-    ];
+    const { full, backing, fileNames, assets, audio } = boardTracks(clicks, sounds, seconds, input.beat);
 
     // The marks on the video it is made again from go with their cards (KD83). Made again from the same board, every card
     // is where it was; a mark is never moved onto another card, so one that cannot follow its own is cleared, and said.
-    let round: RoundLoop = { start: -1, end: -1 };
-    let settings = input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
-    const cleared: ClearedMark[] = [];
-    if (input.marks) {
-        const steps: EntryKeys[] = ordered.map((o) => ({ tile: `${o.page}/${o.tile}` }));
-        const keys = (tiles: readonly (TilePlace | null)[]): EntryKeys[] => tiles.map((t) => (t ? { tile: `${t.page}/${t.tile}` } : {}));
-        const r = followRound(input.marks.round, placesByIdentity(keys(input.marks.order), steps));
-        const c = followCanon(input.marks.canon, placesByIdentity(keys(input.marks.list), steps), input.marks.list.length);
-        round = r.round;
-        settings = {
-            ...settings,
-            style: {
-                ...settings.style, canonEntries: c.marks.entries, canonStarts: c.marks.starts, canonEnds: c.marks.ends,
-                canonLoopStart: c.marks.loopStart, canonLoopEnd: c.marks.loopEnd,
-            },
-        };
-        cleared.push(...r.cleared, ...c.cleared);
-    }
+    const { round, settings, cleared } = marksFollowing(
+        input.marks, ordered, input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' });
 
     const draft: ProjectDraft = {
         title: input.title,
@@ -211,7 +230,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         settings,
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
-        audio: { full: fullId, backing: backingId },
+        audio,
         // What it was made from and how it was played, so the board can be opened and made again as it was (format 0.2.1).
         resources: [{
             id: 'board', kind: pitch ? 'pitch' : 'rhythm', set: input.set ?? (pitch ? 'pitch' : 'rhythm'),

@@ -314,6 +314,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD94 | fixed (pending release) | C12, C11, C16 | A double click on Save, Save all or Export Manifest made the file twice, two downloads of the same project. And the second click of a double click closed a dialog the first click had opened, since it landed beside it: the sync-issues warning that any export or save button opens first, and, at a person's pace, the dialog Save all opens when the project's board is not open here. Nothing was made, and nothing was said. Found by testing B3.6. The second click of a double click is now not a second save; it leaves an open dialog open, with the focus where it was, and so do the other confirmations, which share the code. A single click beside a dialog still closes it. | `known-defects/project-undo-settings.spec.ts` |
 | KD95 | fixed (pending release) | C11 | A video made frame by frame waited for good on an encoder that stopped making frames, and Cancel did not end the wait: the export waited for the encoder to take the frames given it, or to finish, and looked at nothing else. Safari's H.264 encoder is reported to stop like that in the profiles the app no longer asks it for (`docs/verification/export-devices.md`); no encoder the app uses is known to. With the page behind an export inert (KD29 to KD31), only reloading See Song would have got out, losing any work not saved. Found with B3.5. Cancel now ends the wait at once, the encoder's measuring included, and an encoder that makes nothing for ten seconds of a wait is taken to have failed, so the video is recorded as it plays instead. Only time See Song is running and not hidden counts towards the ten seconds: review found that, as first fixed, a hidden page's held-back timers or a computer asleep could use them up and give up on a working encoder. | `export-recovery.spec.ts`, `test/unit/encoder-watch.test.ts` |
 | KD96 | fixed (pending release) | C11 | Cancel pressed while the practice videos were packed into one ZIP file did not stop it: the screen said "Cancelling…", then the file was offered, and the note said it was saved. Found by mutation testing B3.5's tests: the check that nothing a cancelled export meets on its way out is told had no test that reached it. Once Cancel is pressed the videos are not offered, whether the packing then ends or fails, and nothing is said. The packing itself cannot be stopped partway: what it makes is let go. The same check now follows a video made frame by frame, whose last steps (putting its sound in, closing the file) did not look at Cancel either; that window is too short for a test to reach. | `export-recovery.spec.ts` |
+| KD97 | fixed (pending release) | C11 | A made board's beat accented every fourth click from the start of its tracks, the count-in included, so a count-in that is not whole bars (1, 2, 3 or 6 beats in 4/4) accented another beat of every bar of the tune: after three beats of count-in, its second beat, so the accents heard were not where the bars of the board begin. Found building the stave board, whose count-in follows the time. The tune's bars now begin on its first beat and the count-in is the end of a bar before it: a count-in of whole bars begins with an accent, as before, and one shorter than a bar has none. | `rhythm-make.spec.ts`, `test/unit/rhythm.test.ts` |
+| KD98 | fixed (pending release) | C12 | The Audio panel of a board made from cards did not hear a project that opened while it made the video again: the panel kept the board before's tempo, sound, count-in and beat, so its next change made the video again with those. And the video made again took a new place in the queue of projects as it opened, so a project chosen before it was covered by it if that project was ready first, and was not opened at all, without a word, if it was ready after it. Found by an independent review of the stave board's Audio panel. The panel now hears every project that opens, and the video made again keeps the place of the board it was made from, so it opens only while that board is still the one open: whichever is ready first, a project chosen meanwhile is the one open. | `rhythm-make.spec.ts` |
 
 ## Golden frames
 
@@ -1014,11 +1016,11 @@ The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the me
 
 `test/e2e/rhythm-make.spec.ts` (`@rhythm-make`) tests what only a page can: the Rhythm tile on the menu, then Create, opening the board maker straight into Define; the tray of five cards along the bottom; a click filling the next empty slot (a gap left by Delete first); a full page; Add page; undo and redo; the keyboard and the live announcement; the PDF and images ZIP covering every page; the tempo and instrument controls and no tapping (no Set Order step); Make my video timing the cards from the tempo, opening the result with the right timings and files; the Full and Backing videos exporting; and a phone width. `build.spec.ts` checks that none of the board maker is in the app's entry or either page.
 
-The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds; and, in `rhythm-make.spec.ts`, that a video or a save asked for straight after a change waits for the new audio, and that Cancel drops it). Both also save a board and open it in a new page, as on another day: it comes back with its tempo, sound, count-in, beat and key on the panel (a bells board in its own key whatever key the device last chose) and its songs made again, and saved again it is the same project; opened where other cards are made, it says which cards it was made from and makes nothing. A round loop or a canon's entry marked on the video stays on its card when the audio is made again, and one that the board's order puts out of order is cleared and said (KD83). The sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
+The audio of a board made from cards is set on the Result view: `support/audio.ts` (`openAudio`, `setAudio`) drives the Audio button's panel as a person does and waits for the rebuild, and `rhythm-make.spec.ts` and `pitch-make.spec.ts` test the panel (its choices, the style kept, the beat off, the count-in, the pitched sounds; and, in `rhythm-make.spec.ts`, that a video or a save asked for straight after a change waits for the new audio, and that Cancel drops it). Both also save a board and open it in a new page, as on another day: it comes back with its tempo, sound, count-in, beat and key on the panel (a bells board in its own key whatever key the device last chose) and its songs made again, and saved again it is the same project; opened where other cards are made, it says which cards it was made from and makes nothing. A round loop or a canon's entry marked on the video stays on its card when the audio is made again, and one that the board's order puts out of order is cleared and said (KD83). A project opened while the panel makes the video again is the one open, in each order the two can begin and be ready (KD98): `holdDecodes` in `support/audio.ts` holds each song the page decodes, so a project, or the video made again, waits part of the way through opening until the test lets it go; the panel then shows the project's audio, and the video made again neither opens over it nor keeps it from opening. The sounds themselves are `test/unit/compile-pitch-board.test.ts` (each at its pitch, the organ held, the beat off).
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and the stave cards taking none (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and a tune on the stave taking none, its key being the stave's (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
-`test/e2e/make-kinds.spec.ts` (`@make`) tests that switch on all six screens: a navigation landmark named "Cards" naming both kinds in the same order on both screens (Fruit characters | Syllables, Bells | Hand signs, Stave cards | Pitch cards); the kind on show marked (`aria-current`) and not a link; the other a link to its screen and back; each part at least 44 px tall with text readable at 4.5:1; and, on a phone, the switch spanning its row, like Make my video under it, with neither name wrapping.
+`test/e2e/make-kinds.spec.ts` (`@make`) tests that switch on the four screens that have it: a navigation landmark named "Cards" naming both kinds in the same order on both screens (Fruit characters | Syllables, Bells | Hand signs); the kind on show marked (`aria-current`) and not a link; the other a link to its screen and back; each part at least 44 px tall with text readable at 4.5:1; and, on a phone, the switch spanning its row, like Make my video under it, with neither name wrapping. The pitch cards' screen has none: Notation's Create is the stave, so its stave cards and pitch cards are no longer a pair.
 
 `test/e2e/export-smoke.spec.ts` (`@smoke`, slice S.1) exports the `micro` project in whichever browser runs it: Chromium
 with everything else, Firefox and WebKit in the non-blocking job, which uploads its report with each browser's file.
@@ -1118,16 +1120,60 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
 The page's test hook (`__seesongTest.exercises`: a fixed seed, the round being played, the settings, a stave card or a
 pitch card as drawn, a note of a tune as a slot shows it after the answer) is in test builds only.
 
-`test/e2e/notation-make.spec.ts` (`@notation-make`) tests the Notation board maker at `/resource-creator-notation/`: the
-eight stave cards in order, named C to High C, held for the length chosen and timed from the tempo; the length ("4
-beats", the widest) drawn in the top-right corner with the clef, the stave, the note and the pitch untouched; "Show
-the pitch" swapping to the notes alone in one undo step, and quick changes of it made in turn (off and on in one go;
-a card pressed just before it changes); no box that colours the notes; and the link to the pitch cards.
+`test/unit/stave-board.test.ts`, `stave-editor.test.ts`, `stave-page.test.ts` and `compile-stave.test.ts` test Notation's
+Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-editor.ts` and `stave-page.ts`, and
+`src/teach/compile-stave.ts`), without a browser:
+- the keys C, G, D, F and B♭: every line and space a note of the key's major scale, named and said by its pitch in the
+  key (F sharp in G), its key signature where the treble clef has it; Bell colours by scale point in the key (in C it is
+  C that is red, in G it is G; the same tune the same colours in any key);
+- the page: whole bars on a line (four of 4/4, five of 3/4, eight of 2/4), six lines a page, each box a little wider than
+  its note, and every box and line or space found under a point;
+- the tune: a note in as many boxes as its beats, a rest in one, at most 64 notes and rests and at most 192 beats (so
+  the longest is music within 300 seconds at every tempo and count-in, and no longer one opens on the stave); as music
+  (each note its scale point in the key, each empty box before the end a rest) and back, in every key and time; a board
+  of stave or pitch cards opened on the stave; ties over bar lines; the count-in in whole bars of the time;
+- what each pitch key, Rest, arrow, click, key typed and setting does and says, and Undo and Redo (settings too; at most
+  200 changes kept);
+- the drawing: the staves, clef, key signatures, time, the dashed boxes and the blue one, heads, stems, ledger lines,
+  dots, holds, ties, rests, the pitches under the notes, Bell colours, the see-through note under the pointer, the box
+  lit in the video, and each line's band holding all that is drawn for it;
+- the video: a box lit a beat over the picture of its line, a rest lit in its turn, only the lines and pages the tune
+  reaches, on the sheet, its settings and marks kept when made again; its music and sound (each note at its pitch in the
+  key, a rest silent, the beat accenting the first beat of each bar), its tracks, and the tunes that cannot be made.
+
+`test/e2e/notation-make.spec.ts` (`@notation-make`) tests the page at `/resource-creator-notation/`:
+- opening on the stave: the eight pitch keys C to High C, Rest, ◀ ▶, Hold, Time, Key, Bell colours (off) and Show the
+  pitch (on); no cards and no switch; an empty board saying to write a note first;
+- writing with the pitch keys, Rest, ◀ ▶, a click on a line or space (a see-through note and the pitch beside the
+  pointer first), and the keys typed (C to B, Shift+C, R, the arrows, Delete, Backspace, Home, End, PageUp and
+  PageDown), each said; keys left alone with Ctrl, in a menu, on a control outside the stave and under a dialog; a key
+  the board uses stopping the browser's own;
+- Undo and Redo, on the app bar and as Ctrl+Z and Ctrl+Y, settings included, the project's own history untouched, and
+  kept through making the video; on the video, Undo and Redo the video's; a project that opens with no tune the stave
+  can write (none, another set's, one in another key) emptying the stave in its key and time, with nothing to undo and
+  the tune before kept out of it;
+- Key (F sharp in G, B flat and E flat in B flat, on the keys and heard), Bell colours (in G, G red, the same note teal
+  in C; kept with the board and opened again), Time (the count-in whole bars, on the Audio panel and undone with it), and
+  Show the pitch (on the stave and in the video);
+- the video: on the sheet, a picture of each line and of each box over it where `stavePlaces` puts them, a box lit a
+  beat (yellow, or pale in a gold frame with Bell colours), timed from the tempo; Back and made again; the Audio panel
+  making it again with the style kept (its quality, undone and redone); shown as its sheet only, the other five styles
+  not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening and
+  saving as its sheet, a stage of the scaffold chosen on the Sync view leaving it its sheet, and a stave-card board
+  keeping all six; a project opened while the panel makes the video again (each order, as KD98's test) the one open, its
+  tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a count-in of 8 made
+  into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
+  opening on the stave as written and made again the same; an old stave-card board opening as it was made, its audio
+  from its cards, its tune on the stave;
+- Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
+  raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
+- every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
+  wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing.
 
 `test/e2e/pitches-make.spec.ts` (`@notation-make`) tests the pitch-card board maker at `/resource-creator-pitches/`: the
-eight pitch cards C to High C in order, no box to hide anything, links both ways with the stave cards; held for the
-length chosen and timed from the tempo; the length ("4 beats") drawn in the top-left corner without touching "high" or
-the pitch; and every pitch card's file keeping the band at its top free.
+eight pitch cards C to High C in order, no box to hide anything, and no switch to other cards (Notation's Create is the
+stave); held for the length chosen and timed from the tempo; the length ("4 beats") drawn in the top-left corner without
+touching "high" or the pitch; and every pitch card's file keeping the band at its top free.
 
 ## Rhythm: the tapping activities
 

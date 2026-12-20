@@ -26,7 +26,8 @@ import {
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
-import type { MakeDoor } from "./src/workspace/make-board";
+import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
+import { paintLitBox } from "./src/notation/stave-page";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
 import { carryOverCalm, keepReduce, keptReduce, reduceOnDevice, resolveReduce } from "./src/ui/reduce-animation";
@@ -1209,7 +1210,9 @@ function setupEventListeners() {
         if (dom.result.styleCanonUnison) {
             appState.styleConfig.canonUnisonFinish = (dom.result.styleCanonUnison as HTMLInputElement).checked;
         }
-        appState.styleConfig.presentationMode = PRESENTATION_MODES[segGet('displayMode')] || 'conveyor';
+        // A tune written on the stave is only ever its sheet. Its presentation is not read from the Result view's
+        // buttons, which may not have been shown since the project opened: a pick on the Sync view reads every control.
+        appState.styleConfig.presentationMode = staveSheetOnly() ? 'sheet' : (PRESENTATION_MODES[segGet('displayMode')] || 'conveyor');
         appState.styleConfig.sheetMode = appState.styleConfig.presentationMode === 'sheet';
         // Export resolution only affects the rendered file, never the preview.
         appState.styleConfig.canonLoopRepeats = segGet('canonLoopRepeats');
@@ -1243,7 +1246,8 @@ function setupEventListeners() {
     document.querySelectorAll('.seg-group').forEach(group => {
         group.addEventListener('click', (e) => {
             const btn = (e.target as HTMLElement).closest('button');
-            if (!btn || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
+            // A button not offered (a stave board's other presentations) is no pick, even where a click reaches its picture or name.
+            if (!btn || btn.disabled || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
             group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             updateStyle();
@@ -1338,7 +1342,7 @@ function setupEventListeners() {
         // A slider or a switch keeps the focus after it is used, so Undo and Redo pass it (KD50); its other keys are its
         // own, as they always were (Delete on a focused slider deletes no tile).
         if (focus instanceof HTMLInputElement) return;
-        if (appState.currentView === 'define-symbols-view' && (e.key === 'Delete' || e.key === 'Backspace')) {
+        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')) {
             deleteSelectedSymbols();
         }
         if (appState.currentView === 'sync-view') {
@@ -3116,6 +3120,8 @@ function switchView(viewId: string) {
     if (viewId === 'result-view') { shutResultSettings(); setupResultView(); }
 
     updateStepper(viewId);
+    // A maker with its own Undo (Notation's stave) has it on the Define view only: the buttons say which history is here.
+    if (makerHistory) updateUndoRedoUI();
 }
 
 // --- Workflow Progress Stepper ---
@@ -3396,6 +3402,15 @@ function changePage(delta: number) {
 let makeActive = false;
 /** The board maker hears each project that opens (src/workspace/make-board.ts): a board made from cards comes back as it was made. */
 let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
+/** True while the project that opens is the open one's video made again by a board maker (`MakeDoor.openDoor(true)`). */
+let openingAgain = false;
+/**
+ * The Undo and Redo of a maker that writes its board on a page of its own (Notation's stave, src/workspace/stave-maker.ts),
+ * which the app bar's buttons and Ctrl+Z take on the Define view; null for every other maker and for See Song.
+ */
+let makerHistory: MakerHistory | null = null;
+/** The maker's own history where it is the one in use: on the Define view. */
+const makerHistoryHere = (): MakerHistory | null => (appState.currentView === 'define-symbols-view' ? makerHistory : null);
 /**
  * Which version of the app this address is: /resource-creator-rhythm/ is the Rhythm version (the board maker, with the
  * tray of Rhythm cards), /resource-creator/ is the main app (null). The version is the address, so Back and Start over
@@ -3558,8 +3573,11 @@ const makeDoor: MakeDoor = {
     },
     // A video made again begins its own history, so Undo does not put back what it cleared.
     marksCleared: (cleared) => showMarksNote(cleared, false),
-    openDoor() {
-        const door = setDoor(++projectsBegun);
+    openDoor(again = false) {
+        // Make my video begins a project of its own. A video made again is the open project's: it takes that project's
+        // number, so it opens only while that project is still the one open, and a project chosen meanwhile is not
+        // dropped for it.
+        const door = setDoor(again ? latestOpened : ++projectsBegun, again);
         return {
             ...door,
             // While it is made the loading view shows; if it cannot be opened the board comes back as it was.
@@ -3572,6 +3590,18 @@ const makeDoor: MakeDoor = {
     say: announceMake,
     holdExports: (work) => holdExportsUntil(work),
     onOpened: (listener) => { madeOpened = listener; },
+    ownHistory(history) {
+        makerHistory = history;
+        updateUndoRedoUI();
+        return updateUndoRedoUI;
+    },
+    keepMusic(music) {
+        // Replaces the board's music, leaving any other resource the project has; a board with none has no list.
+        const { resources, ...rest } = appState.origin;
+        const kept = [...(resources ?? []).filter((r) => r.id !== 'board'), ...(music ? [music] : [])];
+        appState.origin = kept.length > 0 ? { ...rest, resources: kept } : rest;
+    },
+    keysTaken: () => exportLocked() || dialogOpen(),
 };
 
 function openRequestedMake() {
@@ -6901,6 +6931,13 @@ function syncStyleControls() {
     segSet('nextCount', c.nextCount);
     segSet('prevCount', c.prevCount);
     segSet('displayMode', Math.max(0, PRESENTATION_MODES.indexOf(c.presentationMode)));
+    // A tune written on the stave is shown as its sheet only (staveSheetOnly): the other presentations are not offered.
+    const sheetOnly = staveSheetOnly();
+    document.querySelectorAll<HTMLButtonElement>('.seg-group[data-style="displayMode"] button').forEach((b) => {
+        b.disabled = sheetOnly && PRESENTATION_MODES[Number(b.dataset.value)] !== 'sheet';
+    });
+    const sheetNote = document.getElementById('stave-sheet-only');
+    if (sheetNote) sheetNote.hidden = !sheetOnly;
     segSet('exportRes', parseInt(c.exportRes || '720', 10));
     segSet('canonLoopRepeats', c.canonLoopRepeats || 0);
     // Conveyor-only settings (Main tile, Next/Previous tiles, Extra cues) only
@@ -8411,6 +8448,16 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
     ctx.restore();
 }
 
+/**
+ * Whether the board open is a tune written on the stave (Notation's Create, src/workspace/stave-maker.ts). It is shown as
+ * its sheet only: its tiles are the boxes of the beats, and a box has no clef of its own, so its note could not be read in
+ * a presentation that shows the boxes one at a time. Its music's `stave` says so; a board made from the stave cards has
+ * none, as each of its cards is a whole stave.
+ */
+function staveSheetOnly(): boolean {
+    return boardResourceOf(appState.origin.resources)?.stave !== undefined;
+}
+
 // "Follow the sheet": draw the current page cropped to its content, glow-
 // highlight the active tile, and scroll down smoothly as the sequence advances.
 function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number) {
@@ -8548,26 +8595,33 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         });
     }
 
-    // Glow highlight around the active tile (skip before the song starts).
+    // Glow highlight around the active tile (skip before the song starts). A board written on the stave lights its
+    // beat's box instead, as the mock-up the owner approved shows (src/notation/stave-page.ts): filled yellow, or a pale
+    // middle in a gold frame where the notes are in their bells' colours (a yellow fill would hide mi, which is yellow).
     if (!preStart) {
         const hx = (sym.x - box.x) * scale;
         const hy = (sym.y - box.y) * scale - scroll;
         const hw = sym.width * scale;
         const hh = sym.height * scale;
-        // Gentle breathing glow (steady under Reduce animation).
-        const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
-        ctx.save();
-        ctx.strokeStyle = '#ffd21e';
-        ctx.lineWidth = 4 * k;
-        ctx.shadowColor = 'rgba(255, 210, 30, ' + pulse.toFixed(2) + ')';
-        ctx.shadowBlur = 26 * pulse * k;
-        roundRect(ctx, hx - 4 * k, hy - 4 * k, hw + 8 * k, hh + 8 * k, 10 * k);
-        ctx.stroke();
-        // A second pass thickens the glow without a hard edge.
-        ctx.shadowBlur = 44 * pulse * k;
-        ctx.globalAlpha = 0.5;
-        ctx.stroke();
-        ctx.restore();
+        const stave = boardResourceOf(appState.origin.resources)?.stave;
+        if (stave) {
+            paintLitBox(ctx, { x: hx, y: hy, width: hw, height: hh }, stave.colours, scale);
+        } else {
+            // Gentle breathing glow (steady under Reduce animation).
+            const pulse = calm ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(time * 3.0));
+            ctx.save();
+            ctx.strokeStyle = '#ffd21e';
+            ctx.lineWidth = 4 * k;
+            ctx.shadowColor = 'rgba(255, 210, 30, ' + pulse.toFixed(2) + ')';
+            ctx.shadowBlur = 26 * pulse * k;
+            roundRect(ctx, hx - 4 * k, hy - 4 * k, hw + 8 * k, hh + 8 * k, 10 * k);
+            ctx.stroke();
+            // A second pass thickens the glow without a hard edge.
+            ctx.shadowBlur = 44 * pulse * k;
+            ctx.globalAlpha = 0.5;
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     // Musical direction caption for the active tile, if any.
@@ -10972,6 +11026,9 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         appState.symbols = c.symbols;
         appState.ids = c.ids;
         appState.origin = c.origin;
+        // A tune written on the stave is shown as its sheet (staveSheetOnly), whatever presentation it was saved with. (The
+        // old sheetMode flag follows the mode where it is kept: normalizePresentationMode, and normalizeStyle on saving.)
+        if (staveSheetOnly()) appState.styleConfig.presentationMode = 'sheet';
         // What the last project had selected points at tiles and steps this one may not
         // have: a tile 9 that is not there makes the next press on the board throw.
         appState.interaction.selectedIndices.clear();
@@ -11003,7 +11060,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             ? c.view
             : 'define-symbols-view';
         switchView(targetView);
-        madeOpened?.({ music: boardResourceOf(c.origin.resources), songs: c.audio !== null, view: targetView });
+        madeOpened?.({ music: boardResourceOf(c.origin.resources), songs: c.audio !== null, view: targetView, again: openingAgain });
     },
 };
 
@@ -11683,7 +11740,7 @@ async function handleProjectLoadFile(e: Event) {
 // code that makes a set, and decides what to do when it cannot be opened, is a separate file, fetched only
 // when the address asks for one, so See Song itself is no bigger for a teacher who never opens a set. What
 // is here is only what that file cannot reach: the app's own slots, loader and Upload view.
-const setDoor = (mine: number): SetDoor => ({
+const setDoor = (mine: number, again = false): SetDoor => ({
     files: appState.files,
     hold: (file) => { void assetOfFile(file, 'audio'); },
     refresh: () => { renderUploadedFilesList(); checkReadyToStart(); },
@@ -11700,7 +11757,8 @@ const setDoor = (mine: number): SetDoor => ({
             commit(candidate, loading) {
                 if (mine < latestOpened) { dropped = true; return; }
                 latestOpened = mine;
-                seeSongHost.commit(candidate, loading);
+                openingAgain = again;
+                try { seeSongHost.commit(candidate, loading); } finally { openingAgain = false; }
             },
         });
         return { outcome, dropped };
@@ -11902,14 +11960,17 @@ function updateUndoRedoUI() {
         // snapshot is an edit already, so it can be undone, and leaves nothing to redo.
         const recording = appState.isRecordingSync;
         const pending = pendingSnapshot !== null;
-        if (dom.global.btnUndo) dom.global.btnUndo.disabled = recording || (undoStack.length <= 1 && !pending);
-        if (dom.global.btnRedo) dom.global.btnRedo.disabled = recording || pending || redoStack.length === 0;
+        const own = makerHistoryHere();
+        if (dom.global.btnUndo) dom.global.btnUndo.disabled = own ? !own.canUndo() : recording || (undoStack.length <= 1 && !pending);
+        if (dom.global.btnRedo) dom.global.btnRedo.disabled = own ? !own.canRedo() : recording || pending || redoStack.length === 0;
         if (dom.global.btnSave) dom.global.btnSave.disabled = appState.pages.length === 0;
         if (dom.global.btnSavePackage) dom.global.btnSavePackage.disabled = appState.pages.length === 0;
     }
 }
 
 async function historyUndo() {
+    const own = makerHistoryHere();
+    if (own) { own.undo(); return; }
     if (appState.isRecordingSync) return;   // KD42: a recording is ended by its own controls, not by Undo
     flushPendingSnapshot();
     if (undoStack.length <= 1) return;
@@ -11922,6 +11983,8 @@ async function historyUndo() {
 }
 
 async function historyRedo() {
+    const own = makerHistoryHere();
+    if (own) { own.redo(); return; }
     if (appState.isRecordingSync) return;
     flushPendingSnapshot();   // an edit waiting for its snapshot is newer than anything left to redo
     if (redoStack.length === 0) return;

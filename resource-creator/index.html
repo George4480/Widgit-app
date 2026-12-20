@@ -1807,6 +1807,69 @@
         }
         #btn-make-video { margin-left: auto; min-height: 44px; }
 
+        /* ---- Notation's Create: the board written on the stave (src/workspace/stave-maker.ts) ----
+           The Define view shows the stave and its panel instead of the grid of cards and its tools. */
+        #define-symbols-view.is-stave .stage-head, #define-symbols-view.is-stave .stage-rail,
+        #define-symbols-view.is-stave .page-caption, #define-symbols-view.is-stave #define-canvas-container,
+        #define-symbols-view.is-stave #resource-tray, #define-symbols-view.is-stave #make-controls,
+        #define-symbols-view.is-stave #grid-sensitivity-bar, #define-symbols-view.is-stave .stage-bottom { display: none !important; }
+        .stave-maker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .stave-maker[hidden] { display: none !important; }
+        .stave-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+        .stave-board { position: relative; box-sizing: border-box; max-height: 48vh; overflow: auto; padding: 6px; background: #fff; border-radius: 10px; }
+        .stave-board canvas { display: block; margin: 0 auto; touch-action: manipulation; }
+        .stave-tip { position: absolute; z-index: 2; padding: 2px 8px; font-weight: 700; font-size: 0.8rem; white-space: nowrap; color: #fff;
+            background: #2f6fdf; border-radius: 6px; pointer-events: none; }
+        .stave-tip[hidden], .stave-pages[hidden] { display: none; }
+        .stave-pages { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 700; }
+        .stave-said { margin: 0; min-height: 1.4em; font-weight: 700; color: var(--text); }
+        .stave-hint, .stave-kbd { margin: 0; font-size: 0.8rem; line-height: 1.45; color: #dcd8ff; }
+        .stave-kbd { display: none; }
+        @media (hover: hover) and (pointer: fine) { .stave-kbd { display: block; } }
+        .stave-panel { display: flex; flex-direction: column; gap: 9px; box-sizing: border-box; min-width: 0; padding: 9px; color: var(--text);
+            background: #3d3990; border: 2px solid #5753c6; border-radius: 14px; }
+        .stave-keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+        .stave-key { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 64px; padding: 0 0 6px;
+            font: inherit; font-weight: 700; font-size: 1.1rem; line-height: 1.05; color: #1a1640; background: #fbfbff; border: 0;
+            border-radius: 0 0 9px 9px; box-shadow: inset 0 -5px 0 #cfcbf3, 0 2px 0 #24215f; cursor: pointer; }
+        .stave-key small { font-size: 0.62rem; }
+        .stave-key:active { transform: translateY(2px); box-shadow: inset 0 -5px 0 #cfcbf3; }
+        /* Bell colours: each key's foot in its bell's colour for its scale point in the board's key, edged dark as the heads are. */
+        .stave-keys.is-coloured .stave-key { padding-bottom: 12px; box-shadow: inset 0 -10px 0 var(--bell), inset 0 -12px 0 #1d1a2c, 0 2px 0 #24215f; }
+        .stave-keys.is-coloured .stave-key:active { box-shadow: inset 0 -10px 0 var(--bell), inset 0 -12px 0 #1d1a2c; }
+        .stave-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 44px; font-weight: 700; font-size: 0.94rem; }
+        .stave-gap { flex: 1 1 0; }
+        .stave-nav, .stave-rest { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; font: inherit; font-weight: 700;
+            color: #1a1640; background: #c9c4fb; border: 0; border-radius: 10px; cursor: pointer; }
+        .stave-nav { width: 52px; padding: 0; }
+        .stave-nav:disabled { opacity: 0.45; cursor: default; }
+        .stave-rest { padding: 0 14px; }
+        .stave-rest svg { width: 10px; height: 28px; fill: currentColor; }
+        .stave-field { display: inline-flex; align-items: center; gap: 8px; }
+        /* "Hold each new note for" keeps its list beside it, the words taking two lines where the panel is narrow. */
+        .stave-row.stave-field { display: flex; flex-wrap: nowrap; justify-content: space-between; }
+        .stave-field > span { min-width: 0; }
+        .stave-field select { min-height: 44px; padding: 0 8px; font: inherit; color: #fff; background: #2e2a75; border: 2px solid #8f89ee; border-radius: 10px; }
+        .stave-switch, .stave-check { cursor: pointer; }
+        .stave-switch input { position: relative; flex: none; width: 50px; height: 28px; margin: 0; appearance: none; -webkit-appearance: none;
+            background: #2e2a75; border-radius: 14px; box-shadow: inset 0 0 0 2px #8f89ee; cursor: pointer; }
+        .stave-switch input::before { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; background: #c9c4fb; border-radius: 50%; }
+        .stave-switch input:checked { background: #ffe45e; box-shadow: inset 0 0 0 2px #e0b400; }
+        .stave-switch input:checked::before { left: 26px; background: #1a1640; }
+        .stave-check input { width: 20px; height: 20px; margin: 0; accent-color: #a9a3f8; cursor: pointer; }
+        .stave-go { min-height: 48px; font: inherit; font-weight: 700; font-size: 1.05rem; color: #1a1640; background: #ffe45e; border: 0; border-radius: 14px; cursor: pointer; }
+        .stave-go:disabled { opacity: 0.6; cursor: progress; }
+        .stave-pdf { min-height: 44px; font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 2px solid #8f89ee; border-radius: 12px; cursor: pointer; }
+        .stave-pdf:disabled { opacity: 0.6; cursor: progress; }
+        /* A window that fits the view: the board on the left, scrolling inside its frame, and the panel on the right. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            #define-symbols-view.is-stave .stave-maker:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; flex: 1 1 0; min-height: 0; }
+            .stave-side { min-height: 0; }
+            .stave-board { flex: 1 1 0; min-height: 0; max-height: none; }
+            .stave-panel { align-self: start; max-height: 100%; overflow-y: auto; }
+            .stave-key { height: 74px; }
+        }
+
         /* ---- Define stage: always-visible grid sensitivity bar ---- */
         .grid-sensitivity-bar {
             display: flex;
@@ -2759,6 +2822,9 @@
         }
         .seg-group.seg-pics button:hover { background: var(--pt-lav-h); }
         .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
+        /* Not offered for this board (a tune written on the stave is shown as its sheet only): the app's disabled look. */
+        .seg-group.seg-pics button:disabled { background: var(--surface-3); box-shadow: none; cursor: not-allowed; }
+        .seg-group.seg-pics button:disabled .pi { opacity: 0.4; filter: grayscale(0.85); }
         .seg-group.seg-pics .pm-pi { width: 100%; max-width: 104px; height: auto; aspect-ratio: 96 / 60; }
 
         /* ---- Choice groups: small tiles with the word inside, the ring on the chosen one ---- */
@@ -3163,6 +3229,44 @@
                     <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
                     <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
                 </div>
+                <!-- Notation's Create: the board written on the stave, one small box a beat, with the pitch keys and the board's
+                     settings beside it (under it on a phone). Built by src/workspace/stave-maker.ts, shown only on that page. -->
+                <section id="stave-maker" class="stave-maker" hidden aria-labelledby="stave-title">
+                    <h2 id="stave-title" class="vh">Write your tune</h2>
+                    <div class="stave-side">
+                        <div id="stave-board" class="stave-board" tabindex="0" role="application" aria-roledescription="stave" aria-describedby="stave-hint stave-kbd">
+                            <canvas id="stave-canvas"></canvas>
+                            <span id="stave-tip" class="stave-tip" hidden aria-hidden="true"></span>
+                        </div>
+                        <div id="stave-pages" class="stave-pages" hidden>
+                            <button id="stave-page-back" type="button" class="stave-nav" aria-label="Previous page">◀</button>
+                            <span id="stave-page-label"></span>
+                            <button id="stave-page-on" type="button" class="stave-nav" aria-label="Next page">▶</button>
+                        </div>
+                        <!-- What was last said (it is spoken from #resource-live), for everyone to see. -->
+                        <p id="stave-said" class="stave-said" aria-hidden="true"></p>
+                        <p id="stave-hint" class="stave-hint">Press a pitch to write it in the blue box. ◀ ▶ move the blue box, to change a note.</p>
+                    </div>
+                    <div class="stave-panel">
+                        <div id="stave-keys" class="stave-keys" role="group" aria-label="Pitches"></div>
+                        <div class="stave-row">
+                            <button id="stave-back" type="button" class="stave-nav" aria-label="Move the blue box back a beat">◀</button>
+                            <button id="stave-on" type="button" class="stave-nav" aria-label="Move the blue box on a beat">▶</button>
+                            <span class="stave-gap"></span>
+                            <button id="stave-rest" type="button" class="stave-rest">Rest</button>
+                        </div>
+                        <label class="stave-row stave-field" for="stave-hold"><span>Hold each new note for</span><select id="stave-hold"></select></label>
+                        <div class="stave-row">
+                            <label class="stave-field" for="stave-time"><span>Time</span><select id="stave-time"></select></label>
+                            <label class="stave-field" for="stave-key"><span>Key</span><select id="stave-key"></select></label>
+                        </div>
+                        <label class="stave-row stave-switch" for="stave-colours"><input type="checkbox" id="stave-colours" role="switch"><span>Bell colours</span></label>
+                        <label class="stave-row stave-check" for="stave-names"><input type="checkbox" id="stave-names" checked><span>Show the pitch</span></label>
+                        <button id="btn-stave-video" type="button" class="stave-go">➜ Make my video</button>
+                        <button id="btn-stave-pdf" type="button" class="stave-pdf">Download PDF</button>
+                        <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
+                    </div>
+                </section>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>
 
                 <!-- Grid sensitivity: always visible along the bottom so it can be
@@ -3488,6 +3592,7 @@
                         <button type="button" data-value="5"><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-vertical"/></svg><span class="tile-label">Vertical</span><span class="vh"> — rising past a mark</span></button>
                     </div>
                     <p class="section-note vh">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time.</p>
+                    <p class="section-note" id="stave-sheet-only" hidden>A tune written on the stave is shown as its sheet, with each beat's box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.</p>
                 </div>
             </details>
 

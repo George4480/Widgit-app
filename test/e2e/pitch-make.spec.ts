@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import { hook, undoInfo } from './support/app';
 import { HAND_RESOURCES, PITCH_RESOURCES } from '../../src/teach/resource-sets';
-import { openAudio, setAudio } from './support/audio';
+import { loudestNote, openAudio, setAudio } from './support/audio';
 import { captureDownload } from './support/app';
 import { loadAndWait } from './migration/helpers';
 import { differences } from '../../src/project';
@@ -43,22 +43,6 @@ async function noteBadge(page: Page, picture: string, corner: 'left' | 'right'):
         }
         return { white: white / (d.length / 4), dark: dark / (d.length / 4) };
     }, [picture, corner] as const);
-}
-
-/** The MIDI note that sounds strongest in the made board's full song between two times (the Goertzel algorithm, notes 52 to 81). */
-async function loudestNote(page: Page, from: number, to: number): Promise<number> {
-    const got = await hook(page, 'fullSongSamples', from, to);
-    expect(got, 'the full song').not.toBeNull();
-    const { rate, samples } = got!;
-    const strength = (hz: number) => {
-        const coeff = 2 * Math.cos((2 * Math.PI * hz) / rate);
-        let s1 = 0, s2 = 0;
-        for (const v of samples) { const s = v + coeff * s1 - s2; s2 = s1; s1 = s; }
-        return s1 * s1 + s2 * s2 - coeff * s1 * s2;
-    };
-    let best = 0, most = -1;
-    for (let midi = 52; midi <= 81; midi++) { const v = strength(440 * 2 ** ((midi - 69) / 12)); if (v > most) { most = v; best = midi; } }
-    return best;
 }
 
 test.describe('make your own Pitch board @pitch-make', () => {
@@ -186,7 +170,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(badge.dark, 'a dark note and edge in it').toBeGreaterThan(0.05);
     });
 
-    test('the key: a board of bells is made in the key chosen in Audio, do sounding on its note; the next board starts in it; stave cards take none', async ({ page }) => {
+    test('the key: a board of bells is made in the key chosen in Audio, do sounding on its note; the next board starts in it; a tune on the stave takes its own key', async ({ page }) => {
         await startMaking(page);
         await card(page, 'Do').click();
         await card(page, 'Sol').click();
@@ -225,12 +209,13 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await setAudio(page, { tempo: 60 });
         expect(await loudestNote(page, 4.05, 4.9), 'do in D').toBe(62);
 
-        // Stave cards are written pitches: no key to choose, and middle C sounds as middle C.
+        // A tune on the stave is in the key chosen on the stave (C at first), not this device's: no key on the Audio
+        // panel, and middle C sounds as middle C.
         await page.goto('/resource-creator-notation/');
         await page.waitForFunction(() => !!(window as any).__seesongTest);
         await page.evaluate(() => (window as any).__seesongTest.ready);
-        await tray(page).getByRole('button', { name: /^Place C\b/ }).click();
-        await page.locator('#btn-make-video').click();
+        await page.locator('#stave-keys').getByRole('button', { name: 'C', exact: true }).click();
+        await page.locator('#btn-stave-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
         await openAudio(page);
         await expect(page.locator('#audio-key-field')).toBeHidden();

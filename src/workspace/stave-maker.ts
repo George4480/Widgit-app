@@ -1,0 +1,455 @@
+// Notation's Create: the board is written on the stave (the owner's third mock-up, approved on 20 December 2026).
+//
+// The Define view of /resource-creator-notation/ shows a page of treble stave instead of a grid of cards. Each beat is a
+// small dashed box, a little wider than its note, and the blue box is where the next note goes. Beside the board (under
+// it on a phone) are the eight pitch keys, ◀ ▶ and Rest, how long a new note is held, the time, the key, the bell colours
+// and "Show the pitch". What each does to the tune is src/notation/stave-editor.ts, and the page is drawn by
+// src/notation/stave-page.ts. Make my video cuts the board's pictures from that drawing, times them
+// (src/teach/compile-stave.ts) and opens the project through the door the other makers use; the Audio panel on the Result
+// view (make-board.ts) has it made again with the audio chosen. This file is the part that is about the page: the
+// controls, the board's canvas, the pointer and the keys, and what is said.
+//
+// It is fetched only on Notation's Create (make-board.ts imports it there).
+
+import type { PitchDefinition } from '../music/pitch';
+import {
+    HIGHEST_STEP, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, hitOf, isBeatsPerBar,
+    keyLabelOf, keyOfTune, layoutOf, lengthOf, lineBandOf, pagesOf, pitchNameOf, tuneOf, type StaveTune,
+} from '../notation/stave-board';
+import {
+    act, canRedo, canUndo, describeBox, newEditor, redo, spokenNoteOf, stepOfKey, undo, type Editor, type EditorAction,
+} from '../notation/stave-editor';
+import { REST_PATH, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
+import type { BoardResource } from '../project/resources';
+import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
+import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
+import type { ResourceSet } from '../teach/resource-sets';
+import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import { openMade, type SetDoor } from './open-made';
+
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const beatsText = (beats: number) => `${beats} ${beats === 1 ? 'beat' : 'beats'}`;
+/** The board's tune as it is compared: what it sounds like and how it is shown. */
+const tuneKey = (t: StaveTune) => JSON.stringify([t.time, t.tonic, t.colours, t.names, eventsOf(t)]);
+/** The largest the board is drawn on screen, page pixels to screen pixels. */
+const MOST = 1.25;
+
+/** Open Notation's Create on the stave: a blank board, the panel beside it, and the Audio panel for the video. */
+export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: MakerShared): Promise<MakeResult> {
+    const view = byId('define-symbols-view'), root = byId('stave-maker');
+    const frame = byId('stave-board'), canvas = byId<HTMLCanvasElement>('stave-canvas'), tip = byId('stave-tip');
+    const pagesRow = byId('stave-pages'), pageLabel = byId('stave-page-label');
+    const pageBack = byId<HTMLButtonElement>('stave-page-back'), pageOn = byId<HTMLButtonElement>('stave-page-on');
+    const said = byId('stave-said'), keys = byId('stave-keys');
+    const back = byId<HTMLButtonElement>('stave-back'), on = byId<HTMLButtonElement>('stave-on'), rest = byId<HTMLButtonElement>('stave-rest');
+    const hold = byId<HTMLSelectElement>('stave-hold'), time = byId<HTMLSelectElement>('stave-time'), key = byId<HTMLSelectElement>('stave-key');
+    const colours = byId<HTMLInputElement>('stave-colours'), names = byId<HTMLInputElement>('stave-names');
+    const go = byId<HTMLButtonElement>('btn-stave-video'), pdf = byId<HTMLButtonElement>('btn-stave-pdf');
+    const ctx = canvas?.getContext('2d');
+    if (!view || !root || !frame || !canvas || !ctx || !tip || !pagesRow || !pageLabel || !pageBack || !pageOn || !said || !keys
+        || !back || !on || !rest || !hold || !time || !key || !colours || !names || !go || !pdf) {
+        return { ok: false, message: 'This page cannot make a board.' };
+    }
+
+    let editor: Editor = newEditor();
+    /** A note not yet written, where a click would write it (a mouse or pen over the board). */
+    let ghost: SceneMarks['ghost'];
+    /** The tune of the video on show, which the Audio panel has made again; null where none was made from the stave. */
+    let shown: StaveTune | null = null;
+    /** The tune being made into a video, while its project opens. */
+    let making: StaveTune | null = null;
+    /** Page pixels to the screen's (CSS) pixels. */
+    let scale = 0;
+
+    const say = (text: string) => {
+        if (!text) return;
+        door.say(text);
+        said.textContent = text;
+    };
+    // The time signature and the pitches are Andika, bold: drawn once it is loaded (until then in the page's other fonts).
+    const fonts = document.fonts?.load(`700 ${Math.round(STAVE_PAGE.name.size * STAVE_PAGE.space)}px Andika`).catch(() => undefined) ?? Promise.resolve();
+
+    /**
+     * The tune as the board's music, kept with the project: none until a note is written. A tune the stave writes is
+     * music at every tempo and count-in (MAX_TUNE_BEATS), so no tune written is let go.
+     */
+    const music = (tune: StaveTune): BoardResource | null => (tune.notes.some((n) => n.step !== null)
+        ? staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
+        : null);
+
+    // ---- Drawing the board ----
+
+    const layoutNow = () => { const { tune } = editor.state; return layoutOf(tune.time, keyOfTune(tune)); };
+    const pageNow = () => Math.floor(editor.state.cursor / layoutNow().perPage);
+
+    /** The board drawn as large as its frame is wide (up to MOST); false where the frame is not showing. */
+    const fit = (): boolean => {
+        const style = getComputedStyle(frame);
+        const room = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        if (room <= 0) return false;
+        const next = Math.min(MOST, room / STAVE_PAGE.width);
+        if (Math.abs(next - scale) < 0.001) return false;
+        scale = next;
+        return true;
+    };
+
+    const paint = () => {
+        if (scale <= 0) return;
+        const { tune, cursor } = editor.state;
+        const page = pageNow();
+        const dpr = window.devicePixelRatio || 1;
+        const cssW = Math.round(STAVE_PAGE.width * scale), cssH = Math.round(STAVE_PAGE.height * scale);
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+        const w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        ctx.setTransform(w / STAVE_PAGE.width, 0, 0, h / STAVE_PAGE.height, 0, 0);
+        const onPage = ghost && Math.floor(ghost.index / layoutNow().perPage) === page ? { ghost } : {};
+        paintScene(ctx, staveScene(tune, page, { next: cursor, ...onPage }));
+    };
+
+    let painting = 0;
+    const paintSoon = () => {
+        if (painting) return;
+        painting = requestAnimationFrame(() => { painting = 0; paint(); });
+    };
+
+    /** Scroll the board so the blue box's line is in view. */
+    const follow = () => {
+        if (scale <= 0) return;
+        const band = lineBandOf(boxOf(layoutNow(), editor.state.cursor).line);
+        const top = canvas.offsetTop + band.y * scale, bottom = top + band.height * scale;
+        if (top < frame.scrollTop) frame.scrollTop = top;
+        else if (bottom > frame.scrollTop + frame.clientHeight) frame.scrollTop = Math.min(top, bottom - frame.clientHeight);
+    };
+
+    /** The pitch keys, the menus and the switches as the board is (Undo can change any of them), and the board drawn. */
+    const show = (scroll: boolean) => {
+        const { tune, cursor } = editor.state;
+        const k = keyOfTune(tune);
+        keys.classList.toggle('is-coloured', tune.colours);
+        for (const b of keys.querySelectorAll<HTMLButtonElement>('button[data-step]')) {
+            const step = Number(b.dataset.step);
+            const name = pitchNameOf(step, k);
+            b.replaceChildren(...(step === HIGHEST_STEP ? [Object.assign(document.createElement('small'), { textContent: 'High' }), name] : [name]));
+            b.setAttribute('aria-label', capital(spokenNoteOf(step, k)));
+            b.style.setProperty('--bell', bellColourOf(step, k));
+        }
+        hold.value = String(editor.state.hold);
+        time.value = String(tune.time);
+        key.value = String(tune.tonic);
+        colours.checked = tune.colours;
+        names.checked = tune.names;
+        const layout = layoutNow();
+        const pages = pagesOf(tune, layout, cursor), page = pageNow();
+        pagesRow.hidden = pages <= 1;
+        pageLabel.textContent = `Page ${page + 1} of ${pages}`;
+        pageBack.disabled = page === 0;
+        pageOn.disabled = page + 1 >= pages;
+        const where = describeBox(tune, cursor);
+        frame.setAttribute('aria-label', `Stave. The blue box: ${where.charAt(0).toLowerCase()}${where.slice(1)}`);
+        paint();
+        if (scroll) follow();
+    };
+
+    // ---- Changing the tune ----
+
+    let refreshHistory = () => {};
+    /** The Audio panel shown as `shared.audio` is, after the stave changes it (set when the panel is wired, below). */
+    let showAudio = () => {};
+    /** After a change, an undo or a redo: what was said, the tune kept with the project, the buttons and the board. */
+    const after = (before: StaveTune, text: string) => {
+        say(text);
+        const { tune } = editor.state;
+        // A new time (Undo and Redo too): a count-in in whole bars of it (a bar of 3/4 is three beats), unless none was
+        // chosen. The Audio panel says so, or the next change made there would put the old one back.
+        if (tune.time !== before.time) {
+            shared.audio.countIn = countInFor(tune.time, shared.audio.countIn);
+            showAudio();
+        }
+        if (tune !== before) door.keepMusic(music(tune));
+        refreshHistory();
+        show(true);
+    };
+    const change = (action: EditorAction) => {
+        const before = editor.state.tune;
+        const r = act(editor, action);
+        editor = r.editor;
+        after(before, r.say);
+    };
+
+    refreshHistory = door.ownHistory({
+        canUndo: () => canUndo(editor),
+        canRedo: () => canRedo(editor),
+        undo: () => { const before = editor.state.tune; const r = undo(editor); editor = r.editor; after(before, r.say); },
+        redo: () => { const before = editor.state.tune; const r = redo(editor); editor = r.editor; after(before, r.say); },
+    });
+
+    // ---- Making the video ----
+
+    /** The pictures of the video: each place cut from the board drawn PICTURE_SCALE times its size, page by page. */
+    const picturesOf = (tune: StaveTune): Map<string, string> => {
+        const out = new Map<string, string>();
+        const k = PICTURE_SCALE;
+        const page = document.createElement('canvas');
+        page.width = STAVE_PAGE.width * k;
+        page.height = STAVE_PAGE.height * k;
+        const pctx = page.getContext('2d');
+        const cut = document.createElement('canvas');
+        const cctx = cut.getContext('2d');
+        if (!pctx || !cctx) throw new Error('The board could not be drawn.');
+        stavePlaces(tune).forEach((places, n) => {
+            pctx.setTransform(k, 0, 0, k, 0, 0);
+            paintScene(pctx, staveScene(tune, n));
+            for (const p of places) {
+                // On the grid of the pictures (onPictureGrid): whole pixels of the drawing, cut as they are.
+                const x = Math.round(p.rect.x * k), y = Math.round(p.rect.y * k), w = Math.round(p.rect.width * k), h = Math.round(p.rect.height * k);
+                cut.width = w;
+                cut.height = h;
+                cctx.drawImage(page, x, y, w, h, 0, 0, w, h);
+                out.set(placeKey(p), cut.toDataURL('image/png'));
+            }
+        });
+        return out;
+    };
+    const placeKey = (p: StavePlace) => `${p.kind}:${p.page}:${p.n}`;
+
+    /**
+     * Make the tune into a video and open it: the first time from the board (Make my video), and again, in place, each
+     * time the audio is changed on the Result view (`again`, through the door taken as that began), which keeps what the
+     * person chose for the video's look.
+     */
+    const make = async (tune: StaveTune, again?: { openDoor: SetDoor; settings?: BoardInput['settings']; marks?: BoardMarks }): Promise<boolean> => {
+        // What is wrong with the tune (no note yet, too long) is said on the board, before anything else happens.
+        try {
+            staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo });
+        } catch (e) {
+            say(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            return false;
+        }
+        const openDoor = again?.openDoor ?? door.openDoor();
+        if (!again) {
+            openDoor.busy('Making your video...');
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        let made;
+        try {
+            await fonts;
+            const pictures = picturesOf(tune);
+            made = compileStave({
+                title: set.boardTitle, tune, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn,
+                picture: (p) => pictures.get(placeKey(p)) ?? '',
+                ...(again?.settings ? { settings: again.settings } : {}), ...(again?.settings && again.marks ? { marks: again.marks } : {}),
+            });
+        } catch (e) {
+            if (!again) openDoor.busy(null);
+            say(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            if (!(e instanceof BoardError)) console.error(e);
+            return false;
+        }
+        const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
+        making = tune;
+        let result;
+        try {
+            result = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
+        } finally {
+            making = null;
+        }
+        if (result.ok === false) {
+            openDoor.busy(null);
+            if (result.message) say(result.message);
+            return false;
+        }
+        shown = tune;
+        if (made.cleared.length) door.marksCleared(made.cleared);
+        return true;
+    };
+
+    const own: OwnMaker = {
+        async again() {
+            const tune = shown;
+            if (!tune) return false;
+            // The door is taken as the making begins, so the video made again opens only while this board is still the
+            // one open: a project that opens meanwhile is not replaced by it.
+            const openDoor = door.openDoor(true);
+            // The marks on the video now, taken with the board whose boxes they name, go with their boxes into the one made again.
+            const marks = door.marks();
+            const settings = await door.settings();
+            return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
+        },
+        opened(opened) {
+            const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
+            // The video this page has just made: the board is as it was.
+            if (making && tune && tuneKey(tune) === tuneKey(making)) return true;
+            if (!tune) {
+                // A project with no tune of this stave: the stave starts again, empty, in the key and time it had, with
+                // nothing to undo, so the tune written before goes into neither this board nor the next video made.
+                editor = newEditor({ ...editor.state.tune, notes: [] }, editor.state.hold);
+                ghost = undefined;
+                shown = null;
+                refreshHistory();
+                show(true);
+                if (opened) say('This board\'s tune cannot be written on the stave here, so the board is as it was.');
+                else said.textContent = '';
+                return false;
+            }
+            // A board opened from a file: its tune on the stave, to change and make again. A board made from the stave
+            // cards (before the stave) opens as it was made, and its audio is made again from its cards.
+            editor = newEditor(tune, editor.state.hold);
+            ghost = undefined;
+            shown = opened.stave ? tune : null;
+            refreshHistory();
+            show(true);
+            return opened.stave !== undefined;
+        },
+    };
+
+    // ---- The panel ----
+
+    keys.replaceChildren(...STEPS.map((step) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'stave-key';
+        b.dataset.step = String(step);
+        b.addEventListener('click', () => change({ type: 'pitch', step }));
+        return b;
+    }));
+    const restIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    restIcon.setAttribute('viewBox', '-0.6 -1.7 1.2 3.4');
+    restIcon.setAttribute('aria-hidden', 'true');
+    restIcon.setAttribute('focusable', 'false');
+    const restPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    restPath.setAttribute('d', REST_PATH);
+    restIcon.append(restPath);
+    rest.replaceChildren(restIcon, 'Rest');
+    rest.onclick = () => change({ type: 'rest' });
+    back.onclick = () => change({ type: 'move', by: -1 });
+    on.onclick = () => change({ type: 'move', by: 1 });
+    pageBack.onclick = () => change({ type: 'page', by: -1 });
+    pageOn.onclick = () => change({ type: 'page', by: 1 });
+    hold.replaceChildren(...[1, 2, 3, 4].map((b) => Object.assign(document.createElement('option'), { value: String(b), textContent: beatsText(b) })));
+    hold.onchange = () => change({ type: 'hold', beats: Number(hold.value) });
+    time.replaceChildren(...TIMES.map((t) => Object.assign(document.createElement('option'), { value: String(t), textContent: `${t}/4` })));
+    time.onchange = () => { const t = Number(time.value); if (isBeatsPerBar(t)) change({ type: 'time', time: t }); };
+    key.replaceChildren(...STAVE_KEYS.map((k) => Object.assign(document.createElement('option'), { value: String(k.tonic), textContent: k.name })));
+    key.onchange = () => change({ type: 'key', tonic: Number(key.value) });
+    colours.onchange = () => change({ type: 'colours', on: colours.checked });
+    names.onchange = () => change({ type: 'names', on: names.checked });
+    go.onclick = async () => {
+        go.disabled = true;
+        try { await make(editor.state.tune); } finally { go.disabled = false; }
+    };
+    pdf.onclick = async () => {
+        pdf.disabled = true;
+        try { await downloadPdf(editor.state.tune); } catch (e) { console.error(e); say('The PDF could not be made.'); } finally { pdf.disabled = false; }
+    };
+
+    /** The board as a PDF, a page of A4 for each page the tune reaches, without the blue box. */
+    const downloadPdf = async (tune: StaveTune) => {
+        const layout = layoutOf(tune.time, keyOfTune(tune));
+        const pages = Math.max(1, Math.ceil(lengthOf(tune) / layout.perPage));
+        await fonts;
+        const { jsPDF } = await import('jspdf');
+        const k = PICTURE_SCALE;
+        const page = document.createElement('canvas');
+        page.width = STAVE_PAGE.width * k;
+        page.height = STAVE_PAGE.height * k;
+        const pctx = page.getContext('2d');
+        if (!pctx) throw new Error('The board could not be drawn.');
+        const { width: W, height: H } = STAVE_PAGE;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'px', format: [W, H] });
+        for (let n = 0; n < pages; n++) {
+            if (n > 0) doc.addPage([W, H], 'portrait');
+            pctx.setTransform(k, 0, 0, k, 0, 0);
+            paintScene(pctx, staveScene(tune, n));
+            // Deflated, as a PNG's pixels are: left as they are, an A4 page at twice its size is 10.7 MB of raw pixels.
+            doc.addImage(page.toDataURL('image/png'), 'PNG', 0, 0, W, H, undefined, 'FAST');
+        }
+        doc.save('my-tune.pdf');
+        say(pages === 1 ? 'The board is saved as a PDF.' : `The board is saved as a PDF of ${pages} pages.`);
+    };
+
+    // ---- The board: a pointer and the keys ----
+
+    const hitAt = (e: MouseEvent) => {
+        const r = canvas.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        const x = ((e.clientX - r.left) / r.width) * STAVE_PAGE.width, y = ((e.clientY - r.top) / r.height) * STAVE_PAGE.height;
+        return hitOf(layoutNow(), pageNow(), x, y);
+    };
+    let pointer = 'mouse';
+    canvas.addEventListener('pointerdown', (e) => { pointer = e.pointerType; });
+    canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        const hit = hitAt(e);
+        const next = hit ? { index: hit.index, step: hit.step, beats: editor.state.hold } : undefined;
+        if (next?.index !== ghost?.index || next?.step !== ghost?.step || next?.beats !== ghost?.beats) {
+            ghost = next;
+            paintSoon();
+        }
+        // Which pitch a click would write, beside the pointer, as the mock-up shows ("C: click").
+        if (hit) {
+            const frameBox = frame.getBoundingClientRect();
+            tip.textContent = `${keyLabelOf(hit.step, keyOfTune(editor.state.tune))}: click`;
+            tip.style.left = `${e.clientX - frameBox.left + frame.scrollLeft + 14}px`;
+            tip.style.top = `${e.clientY - frameBox.top + frame.scrollTop - 30}px`;
+            tip.hidden = false;
+        } else {
+            tip.hidden = true;
+        }
+    });
+    canvas.addEventListener('pointerleave', () => {
+        tip.hidden = true;
+        if (ghost) { ghost = undefined; paintSoon(); }
+    });
+    canvas.addEventListener('click', (e) => {
+        const hit = hitAt(e);
+        if (!hit) return;
+        // A tap moves the blue box there (a finger is too broad to choose a line or space); a click writes the note.
+        if (pointer === 'touch') change({ type: 'go', index: hit.index });
+        else change({ type: 'place', index: hit.index, step: hit.step });
+    });
+
+    /** A key typed on the board, or anywhere on the page where nothing else takes keys. */
+    window.addEventListener('keydown', (e) => {
+        if (root.hidden || view.style.display === 'none' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+        const target = e.target instanceof Element ? e.target : null;
+        if (!(target && root.contains(target)) && target !== document.body) return;
+        if (target?.closest('select, input, textarea, [contenteditable="true"]')) return;
+        if (door.keysTaken()) return;
+        const step = stepOfKey(e.key, e.shiftKey);
+        let action: EditorAction | null = step === undefined ? null : { type: 'pitch', step };
+        if (!action) {
+            switch (e.key) {
+                case 'r': case 'R': action = { type: 'rest' }; break;
+                case 'ArrowLeft': action = { type: 'move', by: -1 }; break;
+                case 'ArrowRight': action = { type: 'move', by: 1 }; break;
+                case 'ArrowUp': action = { type: 'shift', by: 1 }; break;
+                case 'ArrowDown': action = { type: 'shift', by: -1 }; break;
+                case 'Delete': action = { type: 'clear' }; break;
+                case 'Backspace': action = { type: 'back' }; break;
+                case 'Home': action = { type: 'go', index: 0 }; break;
+                case 'End': action = { type: 'go', index: lengthOf(editor.state.tune) }; break;
+                case 'PageUp': action = { type: 'page', by: -1 }; break;
+                case 'PageDown': action = { type: 'page', by: 1 }; break;
+            }
+        }
+        if (!action) return;
+        e.preventDefault();
+        change(action);
+    });
+
+    // ---- Open ----
+
+    await door.start();
+    view.classList.add('is-stave');
+    root.hidden = false;
+    showAudio = shared.wireAudio(own);
+    new ResizeObserver(() => { if (fit()) show(false); }).observe(frame);
+    fit();
+    show(false);
+    void fonts.then(() => paint());
+    return { ok: true };
+}

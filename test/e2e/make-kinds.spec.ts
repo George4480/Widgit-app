@@ -1,7 +1,9 @@
 // The switch between an area's two kinds of card in Create (src/workspace/make-board.ts): it replaced a small
 // underlined "Switch to the syllable cards" link, which the owner found poor (18 December 2026), with the two-way
 // switch the buttons sheet showed. Both kinds are named, in the same order on both screens; the one on show is marked
-// and is not a link; the other is a link to its own screen (a board never mixes the two kinds).
+// and is not a link; the other is a link to its own screen (a board never mixes the two kinds). Notation's Create is
+// the stave now (20 December 2026), so its stave cards and pitch cards are no longer a pair: the pitch cards' screen
+// has no switch.
 
 import type { Locator, Page } from '@playwright/test';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
@@ -11,7 +13,6 @@ import { expect, test } from './support/test';
 const PAIRS = [
     [['rhythm', 'Fruit characters'], ['syllables', 'Syllables']],
     [['pitch', 'Bells'], ['handsigns', 'Hand signs']],
-    [['notation', 'Stave cards'], ['pitches', 'Pitch cards']],
 ] as const;
 
 async function openMaker(page: Page, id: string): Promise<Locator> {
@@ -56,6 +57,14 @@ test.describe('Create: the switch between an area\'s two kinds of card @make', (
             });
         }
     }
+
+    test('the pitch cards have a screen of their own, with no switch (Notation\'s Create is the stave)', async ({ page }) => {
+        await page.goto('/resource-creator-pitches/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(page.locator('#resource-tray')).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Cards' })).toHaveCount(0);
+    });
 
     test('the link opens the other screen, whose switch shows the same order with the other kind marked, and back', async ({ page }) => {
         let kinds = await openMaker(page, 'rhythm');

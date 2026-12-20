@@ -23,6 +23,14 @@ const tune = (): BoardResource => ({
     sound: { sound: 'xylophone', beat: true },
 });
 
+/** A tune written on the stave (Notation's Create): in G, 3/4, with its bells' colours and no pitches. */
+const stave = (): BoardResource => ({
+    id: 'board', kind: 'pitch', set: 'notation',
+    definition: { version: 1, id: 'my-board', title: 'My tune', tempo: 80, beatsPerBar: 3, countIn: 3, tonic: 55, events: [{ id: 'note-1', degree: 3, octave: 0, beats: 1 }, { id: 'note-2', degree: null, octave: 0, beats: 1 }] },
+    sound: { sound: 'bell', beat: true },
+    stave: { colours: true, names: false },
+});
+
 describe('the music a board was made with', () => {
     it('is format 0.2.1', () => {
         expect(FORMAT_VERSION).toBe('0.2.1');
@@ -58,6 +66,12 @@ describe('the music a board was made with', () => {
         ['a tune said to be made from syllables', { ...tune(), set: 'syllables' }, /^its music is a tune, but it was made from cards for a rhythm$/],
         ['a rhythm said to be made from bells', { ...rhythm(), set: 'pitch' }, /^its music is a rhythm, but it was made from cards for a tune$/],
         ['a rhythm said to be made from stave cards', { ...rhythm(), set: 'notation' }, /^its music is a rhythm, but it was made from cards for a tune$/],
+        // A tune written on the stave says how its notes are shown, yes or no for each.
+        ['a stave look that is not a record', { ...stave(), stave: true }, /^how its stave shows the notes is not given$/],
+        ['a stave look that is null', { ...stave(), stave: null }, /^how its stave shows the notes is not given$/],
+        ['a stave look with no colours', { ...stave(), stave: { names: true } }, /^how its stave shows the notes is not given$/],
+        ['a stave look whose pitches are not yes or no', { ...stave(), stave: { colours: false, names: 'yes' } }, /^how its stave shows the notes is not given$/],
+        ['a rhythm on the stave', { ...rhythm(), stave: { colours: false, names: true } }, /^how its stave shows the notes is not given$/],
     ];
     for (const [what, raw, why] of bad) {
         it(`leaves out music that cannot be used (${what}), and says why`, () => {
@@ -67,6 +81,17 @@ describe('the music a board was made with', () => {
             expect(issues).toEqual([expect.objectContaining({ level: 'warning', code: 'resource.invalid', path: 'resources[0]' })]);
         });
     }
+
+    it('a tune written on the stave keeps how its notes are shown, and only that', () => {
+        const issues: Issue[] = [];
+        expect(resourceProblem(stave())).toBeNull();
+        expect(readResources([stave()], issues)).toEqual([stave()]);
+        const extra = { ...stave(), stave: { colours: true, names: false, size: 3 } };
+        expect(readResources([extra], issues)).toEqual([stave()]);
+        // Music made from cards has no stave look, and is read with none.
+        expect(readResources([tune()], issues)[0]).not.toHaveProperty('stave');
+        expect(issues).toEqual([]);
+    });
 
     it('keeps the first of two pieces of music with one name, and says so', () => {
         const issues: Issue[] = [];

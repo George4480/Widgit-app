@@ -169,12 +169,26 @@ describe('when everything falls', () => {
         expect(rest.end).toBeGreaterThan(rest.start);
     });
 
-    it('puts a click on every beat, count-in included, and accents the first beat of each bar', () => {
+    it('puts a click on every beat, count-in included, and accents the first beat of each bar of the tune', () => {
         const s = schedule(good({ beatsPerBar: 3, countIn: 2, events: [event('a', [], 4), event('b', [], 3)] }));
         expect(s.clicks).toHaveLength(2 + 4 + 3);
-        expect(s.clicks.map((c) => c.accent)).toEqual([true, false, false, true, false, false, true, false, false]);
+        // The tune begins on beat 2: the two beats of count-in are the end of a bar before it (KD97).
+        expect(s.clicks.map((c) => c.accent)).toEqual([false, false, true, false, false, true, false, false, true]);
         expect(s.clicks.map((c) => c.beat)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
         s.clicks.forEach((c) => expect(c.at).toBe(c.beat * (60 / 70)));
+    });
+
+    it('accents a count-in of whole bars as it does the tune, and none of a count-in shorter than a bar (KD97)', () => {
+        // Two bars of 4/4 after the count-in; the beats whose click is accented.
+        const accents = (countIn: number, beatsPerBar = 4) => schedule(good({ beatsPerBar, countIn, events: [event('a', [], 4), event('b', [], 4)] }))
+            .clicks.flatMap((c) => (c.accent ? [c.beat] : []));
+        expect(accents(0)).toEqual([0, 4]);
+        expect(accents(4)).toEqual([0, 4, 8]);
+        expect(accents(8)).toEqual([0, 4, 8, 12]);
+        expect(accents(1)).toEqual([1, 5]);
+        expect(accents(3)).toEqual([3, 7]);
+        expect(accents(6), 'two beats, then a whole bar of count-in').toEqual([2, 6, 10]);
+        expect(accents(3, 3), 'a bar of 3/4').toEqual([0, 3, 6, 9]);
     });
 
     it('handles a two-beat note, and a sound partway through one', () => {

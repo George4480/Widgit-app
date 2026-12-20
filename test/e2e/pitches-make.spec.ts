@@ -1,7 +1,8 @@
 // Make your own pitch-card board: /resource-creator-pitches/ is the board maker with the pitch cards (src/notation/stave.ts,
-// drawPitchCard, drawn by the app): C to high C, each the pitch alone, paired with the stave cards (a link each way). Each
-// card is a note held for the length chosen, as a bell is; the length is drawn in the card's top-left corner, in the band
-// every pitch card keeps free above its pitch. The cards' files are compared with the drawing in test/e2e/resources.spec.ts.
+// drawPitchCard, drawn by the app): C to high C, each the pitch alone. It is a board maker of its own: Notation's Create is
+// the stave (notation-make.spec.ts), so no switch pairs these cards with the stave cards any more. Each card is a note held
+// for the length chosen, as a bell is; the length is drawn in the card's top-left corner, in the band every pitch card
+// keeps free above its pitch. The cards' files are compared with the drawing in test/e2e/resources.spec.ts.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,19 +48,15 @@ async function regionDiffs(page: Page, a: string, b: string, regions: Record<str
 test.describe('make your own pitch-card board @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('opens on Define with the eight pitch cards from C to high C, a length for each, and links both ways with the stave cards', async ({ page }) => {
+    test('opens on Define with the eight pitch cards from C to high C and a length for each, with no switch to another kind of card', async ({ page }) => {
         await startMaking(page);
         expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(PITCH_CARD_RESOURCES.cards.map((c) => c.id));
         await expect(tray(page).getByRole('button', { name: /^Place C\b/ })).toBeVisible();
         await expect(tray(page).getByRole('button', { name: /^Place High C\b/ })).toBeVisible();
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-word-field'), 'a pitch card is its pitch: nothing to hide').toBeHidden();
-        const kinds = page.getByRole('navigation', { name: 'Cards' });
-        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Pitch cards');
-        await kinds.getByRole('link', { name: 'Stave cards' }).click();
-        await page.waitForURL('**/resource-creator-notation/');
-        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Stave cards');
-        await expect(kinds.getByRole('link', { name: 'Pitch cards' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Cards' }), 'no switch: the stave cards are not a board maker now').toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Stave cards' })).toHaveCount(0);
     });
 
     test('each card is held for the length chosen; the video times them from the tempo', async ({ page }) => {
