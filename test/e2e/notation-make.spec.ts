@@ -152,6 +152,25 @@ function expectColour(actual: number[], hex: string, what: string): void {
 const light = (c: number[]) => Math.min(...c);
 const darkest = (c: number[]) => Math.max(...c);
 
+/** Whether the page's own handling of a key typed now stopped the browser's (an arrow scrolling, say). */
+async function prevented(page: Page, key: string): Promise<boolean> {
+    await page.evaluate(() => {
+        (window as any).__prevented = undefined;
+        window.addEventListener('keydown', (e) => { (window as any).__prevented = e.defaultPrevented; }, { once: true });
+    });
+    await page.keyboard.press(key);
+    return page.evaluate(() => (window as any).__prevented);
+}
+
+/** Whether box `index` is in sight in the board's frame, which scrolls when the page is taller than it. */
+async function inView(page: Page, index: number): Promise<boolean> {
+    const b = boxOf(IN_C, index);
+    const top = await onScreen(page, { x: b.rect.x, y: b.rect.y });
+    const bottom = await onScreen(page, { x: b.rect.x, y: b.rect.y + b.rect.height });
+    const frame = (await stave(page).boundingBox())!;
+    return top.y >= frame.y - 1 && bottom.y <= frame.y + frame.height + 1;
+}
+
 /** A PDF's pages (each is a /Type /Page object; the one /Type /Pages lists them). */
 const pdfPages = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-z])/g) ?? []).length;
 
@@ -269,6 +288,15 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await type('Backspace', 'The rest in bar 1, beat 4 taken out.');
         await type('Home', 'Bar 1, beat 1: C.');
         await type('ArrowRight', 'Bar 1, beat 2: D.');
+        // Ctrl, Cmd and Alt keys are the browser's: Ctrl+C copies, and writes no C.
+        await page.keyboard.press('Control+c');
+        // A key the board uses is its own (an arrow moves the blue box and does not scroll as well); one it does not use is left to the page.
+        expect(await prevented(page, 'ArrowRight'), 'an arrow moves the blue box, and only that').toBe(true);
+        await type('ArrowLeft', 'Bar 1, beat 2: D.');
+        expect(await prevented(page, 'x'), 'x is not a pitch').toBe(false);
+        // A control outside the stave keeps the keys typed on it.
+        await page.locator('#btn-global-save').focus();
+        await page.keyboard.press('e');
         expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
 
         // A menu keeps its keys.
@@ -404,6 +432,15 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Bell colours off.');
         expect(darkest(await boardColour(page, headAt(0, G4))), 'black again').toBeLessThan(70);
         await expect(keys(page)).not.toHaveClass(/is-coloured/);
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: Bell colours off.');
+        await expect(page.getByRole('switch', { name: 'Bell colours' }), 'undone with it').toBeChecked();
+        // The board saved with them opens with them.
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(saved), { name: 'colours.json' });
+        await expect(page.getByRole('switch', { name: 'Bell colours' })).toBeChecked();
+        await expect(keys(page)).toHaveClass(/is-coloured/);
+        expectColour(await boardColour(page, headAt(0, G4)), '#26b0a4', 'G in C, opened again');
     });
 
     test('Time: 3/4 and 2/4 count their bars, and the count-in becomes whole bars of it on the Audio panel, which keeps it', async ({ page }) => {
@@ -441,6 +478,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await boardInk(page, nameArea(0)), 'C under its note').toBeGreaterThan(0.02);
         await page.getByRole('checkbox', { name: 'Show the pitch' }).uncheck();
         await expect(said(page)).toHaveText('The pitches are hidden.');
+        await page.locator('#btn-global-undo').click();
+        await expect(page.getByRole('checkbox', { name: 'Show the pitch' }), 'undone').toBeChecked();
+        await page.locator('#btn-global-redo').click();
+        await expect(said(page)).toHaveText('Redone: The pitches are hidden.');
+        await expect(page.getByRole('checkbox', { name: 'Show the pitch' })).not.toBeChecked();
         expect(await boardInk(page, nameArea(0))).toBe(0);
         expect(await boardInk(page, nameArea(1))).toBe(0);
         await makeVideo(page);
@@ -499,6 +541,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await backToStave(page);
         await expect(page.locator('#sync-view')).toBeHidden();
         await blueBox(page, 'bar 1, beat 3: empty.');
+        // Making the video keeps the stave's history: Undo takes back the last note written.
+        await page.locator('#btn-global-undo').click();
+        await expect(said(page)).toHaveText('Undone: E in bar 1, beat 2.');
+        await page.locator('#btn-global-redo').click();
+        await expect(said(page)).toHaveText('Redone: E in bar 1, beat 2.');
         await pitchKey(page, 'F').click();
         await expect(said(page)).toHaveText('F in bar 1, beat 3.');
         await makeVideo(page);
@@ -588,6 +635,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await makeVideo(page);
         await revealSettings(page);
         await setMode(page, 'spotlight');
+        // On the video, Undo and Redo are the video's (its style here), not the stave's notes.
+        await page.locator('#btn-global-undo').click();
+        await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe('sheet');
+        await page.locator('#btn-global-redo').click();
+        await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe('spotlight');
         await setAudio(page, { tempo: 120 });
         // 120 beats a minute: half a second a beat after a four-beat count-in (2 s).
         expect(await timings(page)).toEqual([[2, 2.5], [2.5, 3]]);
@@ -609,7 +661,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // Then 24 notes of 4 beats: 97 beats, past the 96 of a page of 4/4.
         await page.locator('#stave-hold').selectOption('4');
         await stave(page).focus();
-        for (let i = 0; i < 24; i++) await page.keyboard.press('e');
+        for (let i = 0; i < 20; i++) await page.keyboard.press('e');
+        await expect(said(page)).toHaveText('E, held 4 beats, in bar 20, beat 2.');
+        // The board is taller than its frame: it scrolls to keep the blue box, on the sixth line now, in sight.
+        expect(await inView(page, 81), 'the blue box in sight').toBe(true);
+        for (let i = 0; i < 4; i++) await page.keyboard.press('e');
         await expect(said(page)).toHaveText('E, held 4 beats, in bar 24, beat 2.');
         await expect(page.locator('#stave-pages')).toBeVisible();
         await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
@@ -622,6 +678,12 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(pdfPages(two.buffer)).toBe(2);
         await expect(said(page)).toHaveText('The board is saved as a PDF of 2 pages.');
         await page.getByRole('button', { name: 'Next page' }).click();
+        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+        await stave(page).focus();
+        await page.keyboard.press('PageUp');
+        await expect(said(page)).toHaveText('Page 1 of 2. Bar 1, beat 2: E, held 4 beats.');
+        expect(await inView(page, 1), 'back at the top').toBe(true);
+        await page.keyboard.press('PageDown');
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
     });
 
@@ -645,6 +707,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
             expect(box.y, `${what}: below the top`).toBeGreaterThanOrEqual(0);
         }
         expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
+        // The board is drawn as wide as its frame: none of the stave is off to the side.
+        expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(0);
         for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-go, .stave-pdf, .stave-panel label > span').all(), page.locator('#stave-hint')]) {
             const { fg, bg } = await colours(t);
             const ratio = contrastRatio(parseColour(fg), parseColour(bg) as Rgba);
@@ -666,6 +730,7 @@ test.describe('Notation Create on a phone @notation-make', () => {
         await pitchKey(page, 'C').tap();
         await expect(said(page)).toHaveText('C in bar 1, beat 3.');
         expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [1, 1]]);
+        expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'the board as wide as the phone allows').toBeLessThanOrEqual(0);
         for (const b of await keys(page).getByRole('button').all()) {
             const box = (await b.boundingBox())!;
             expect(Math.min(box.width, box.height), `${await b.getAttribute('aria-label')}: at least 24 px each way`).toBeGreaterThanOrEqual(24);
