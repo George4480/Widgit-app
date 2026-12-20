@@ -9,6 +9,7 @@ import {
 } from "./src/render";
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
+import { printedPage, type PageOrigin } from "./src/runtime/paper";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { ExportFailure, exportMessage, type ExportAsked, type ExportMessage } from "./src/runtime/export-failure";
 import { AssetStore, type StoredAsset } from "./src/assets";
@@ -1799,7 +1800,22 @@ function boardPageCanvas(page: ProjectPage): HTMLCanvasElement | null {
     return canvas;
 }
 
-/** The printable board: every page, one PDF page each (a board of one page is the same file as before). */
+/**
+ * Where a page came from, for the paper it is printed on (src/runtime/paper.ts): from no file, a page the app made;
+ * else a page of an uploaded PDF or an uploaded picture. A page added to a board has no source of its own and is the
+ * first page's size (addBlankPage), so it takes the first page's paper.
+ */
+function originOfPage(page: ProjectPage): PageOrigin {
+    const source = page.source ?? appState.pages[0]?.source;
+    if (!source) return 'made';
+    const kind = assetStore.get(source.asset)?.kind ?? appState.origin.assets.find((r) => r.id === source.asset)?.kind;
+    return kind === 'pdf' ? 'pdf' : 'picture';
+}
+
+/**
+ * The printable board: every page, one PDF page each. A page the app made is a page of A4 with the board on it, so it
+ * prints at its size at Actual size; an uploaded page keeps its own paper (src/runtime/paper.ts).
+ */
 async function downloadBoardPdf() {
     if (appState.pages.length === 0) return;
     const { jsPDF } = await import("jspdf");
@@ -1808,9 +1824,11 @@ async function downloadBoardPdf() {
         const canvas = boardPageCanvas(page);
         if (!canvas) return;
         const imgData = canvas.toDataURL('image/jpeg', 0.95);
-        if (!pdf) pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [page.width, page.height] });
-        else pdf.addPage([page.width, page.height], 'portrait');
-        pdf.addImage(imgData, 'JPEG', 0, 0, page.width, page.height);
+        const paper = printedPage(page.width, page.height, originOfPage(page));
+        if (!pdf) pdf = new jsPDF({ orientation: paper.orientation, unit: 'pt', format: [paper.width, paper.height] });
+        else pdf.addPage([paper.width, paper.height], paper.orientation);
+        const { x, y, width, height } = paper.picture;
+        pdf.addImage(imgData, 'JPEG', x, y, width, height);
     }
     pdf?.save("symbol-board.pdf");
 }

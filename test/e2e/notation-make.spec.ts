@@ -970,13 +970,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
     });
 
-    test.fail('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
-        tag: ['@known-defect', '@KD101', '@C11'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Each page of the score\'s PDF is 1058.67 x 1497.33 pt (373 x 528 mm), not A4 (595.28 x 841.89 pt): '
-                + 'downloadPdf (src/workspace/stave-maker.ts) gives jsPDF the sheet\'s 794 x 1123 pixels in its \'px\' unit, which jsPDF takes as 4/3 of a point.',
-        },
+    test('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
+        tag: ['@KD101', '@C11'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         // The page is drawn at twice the sheet's 794 x 1123 pixels, as before: 1588 x 2246.

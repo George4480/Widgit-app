@@ -77,7 +77,8 @@ uses stale files.
   standard Helvetica font; some tiles carry a small embedded raster picture.
   `a4p-4x4`, `a4l-6x3-blanks` (three empty frames),
   `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
-  pictures) and `image-3page` (three PNG pages, the image route).
+  pictures), `image-3page` (three PNG pages, the image route) and `slide-16x9`
+  (a 16:9 slide, 960 x 540 pt: a landscape page that is not A4).
 - **Page areas:** `pagearea/*.pdf`, nine one-page PDFs of the same 3 x 3 A4 board
   described to the PDF in different ways: `crop-hides-art` (the page area, the
   CropBox, is inset 60 x 120 pt, so the outer tiles are cut), `rot90`, `rot180`,
@@ -156,7 +157,7 @@ browser.
 | C08 | Sync: exact taps, speeds, nudges, timeline drags, warning badges, clearing, a song paused before it starts playing | `characterisation/c08-sync.spec.ts` |
 | C09 | Stages: assigning tiles, levels, mask modes, the word band, applying to matching tiles, clearing | `characterisation/c09-stages.spec.ts` |
 | C10 | Result view: the six presentation modes, style controls and the one drop-down they are chosen from (shut at the start; face, list of nine groups, the chosen group under it), the latency slider, the transport, round and canon settings, status texts | `characterisation/c10-result.spec.ts` |
-| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; an export that fails or is cancelled leaving the page as it found it; one export at a time, with every export button right throughout; and what an export says reaching a screen reader | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `export-states.spec.ts`, `characterisation/overlay-lock.spec.ts` |
+| C11 | Exports: Full and Backing on both paths, stage videos, the progressive video, board PDF, board images and manifest, the sync-issues confirmation; the render screen holding the page behind it still; an export that fails or is cancelled leaving the page as it found it; one export at a time, with every export button right throughout; and what an export says reaching a screen reader | `characterisation/c11-exports-ui.spec.ts`, `export.spec.ts`, `export-recovery.spec.ts`, `export-states.spec.ts`, `characterisation/overlay-lock.spec.ts`, `board-pdf.spec.ts` |
 | C12 | Save and load, including "Widget Machine" files, the ids a project keeps through every edit, what it says it was made from, its pictures coming back from the board, the package (Save all), and the report a project opens with | `characterisation/c12-save-load.spec.ts`, `load-report.spec.ts`, `migration.spec.ts`, `open-project.spec.ts`, `package.spec.ts`, `project-ids.spec.ts`, `reopen.spec.ts` |
 | C13 | Undo and redo, including the 50-step cap and a project whose tiles carry pictures | `characterisation/c13-undo.spec.ts`, `undo-pictures.spec.ts` |
 | C14 | Start over (its confirmation holding the page behind it still), and the stepper | `characterisation/c14-start-over-stepper.spec.ts`, `characterisation/overlay-lock.spec.ts` |
@@ -316,8 +317,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD96 | fixed (pending release) | C11 | Cancel pressed while the practice videos were packed into one ZIP file did not stop it: the screen said "Cancelling…", then the file was offered, and the note said it was saved. Found by mutation testing B3.5's tests: the check that nothing a cancelled export meets on its way out is told had no test that reached it. Once Cancel is pressed the videos are not offered, whether the packing then ends or fails, and nothing is said. The packing itself cannot be stopped partway: what it makes is let go. The same check now follows a video made frame by frame, whose last steps (putting its sound in, closing the file) did not look at Cancel either; that window is too short for a test to reach. | `export-recovery.spec.ts` |
 | KD97 | fixed (pending release) | C11 | A made board's beat accented every fourth click from the start of its tracks, the count-in included, so a count-in that is not whole bars (1, 2, 3 or 6 beats in 4/4) accented another beat of every bar of the tune: after three beats of count-in, its second beat, so the accents heard were not where the bars of the board begin. Found building the stave board, whose count-in follows the time. The tune's bars now begin on its first beat and the count-in is the end of a bar before it: a count-in of whole bars begins with an accent, as before, and one shorter than a bar has none. | `rhythm-make.spec.ts`, `test/unit/rhythm.test.ts` |
 | KD98 | fixed (pending release) | C12 | The Audio panel of a board made from cards did not hear a project that opened while it made the video again: the panel kept the board before's tempo, sound, count-in and beat, so its next change made the video again with those. And the video made again took a new place in the queue of projects as it opened, so a project chosen before it was covered by it if that project was ready first, and was not opened at all, without a word, if it was ready after it. Found by an independent review of the stave board's Audio panel. The panel now hears every project that opens, and the video made again keeps the place of the board it was made from, so it opens only while that board is still the one open: whichever is ready first, a project chosen meanwhile is the one open. | `rhythm-make.spec.ts` |
-| KD101 | open | C11 | The board PDF of a board made in the app was not A4: a Rhythm or Pitch board, a board begun with Create Symbol Board, and a score saved with Notation's Download PDF. Each page was 1058.67 x 1497.33 pt (373 x 528 mm), since the sheet is 794 x 1123 pixels (A4 at 96 to the inch) and jsPDF's 'px' unit is 4/3 of a point. It looks like A4 on screen, but the file tells the printer the paper is 16/9 of A4's width and height (larger than A3), so printed at Actual size a sheet of A4 holds only part of the board, 56% of its width and height. Found by measuring fresh boards and a one- and a two-page score. | `rhythm-make.spec.ts`, `pitch-make.spec.ts`, `notation-make.spec.ts` |
-| KD102 | open | C11 | The board PDF of an uploaded board was not the board's own size, and a wide one was cut off. Each page was 4/3 of its pixels in points, so a page from a PDF (read at 2 pixels to the point) came out at 8/3 of its size, an A4 board at 560 x 792 mm, and a picture at 54 pixels to the inch where a browser shows it at 96. And every page was made portrait: jsPDF turns the paper, not the picture, so a wide page (a 16:9 slide, 960 x 540 pt) came out on a portrait page 1440 x 2560 pt, its picture running off the paper's right edge and the paper's lower part blank. An uploaded board reaches the board PDF where the board tools show: on a Create page, by opening a project made from it. Found checking that the fix for KD101 leaves uploaded boards their own paper. | `board-pdf.spec.ts` |
+| KD101 | fixed (pending release) | C11 | The board PDF of a board made in the app was not A4: a Rhythm or Pitch board, a board begun with Create Symbol Board, and a score saved with Notation's Download PDF. Each page was 1058.67 x 1497.33 pt (373 x 528 mm), since the sheet is 794 x 1123 pixels (A4 at 96 to the inch) and jsPDF's 'px' unit is 4/3 of a point. It looks like A4 on screen, but the file tells the printer the paper is 16/9 of A4's width and height (larger than A3), so printed at Actual size a sheet of A4 holds only part of the board, 56% of its width and height. Found by measuring fresh boards and a one- and a two-page score. A page the app made is now printed on A4, the page's way up, with the whole board on it at the pixels it was drawn with, as large as the paper allows and in the middle: printed at Actual size, a sheet of A4 is the board as drawn. | `rhythm-make.spec.ts`, `pitch-make.spec.ts`, `notation-make.spec.ts`, `characterisation/c11-exports-ui.spec.ts`, `test/unit/paper.test.ts` |
+| KD102 | fixed (pending release) | C11 | The board PDF of an uploaded board was not the board's own size, and a wide one was cut off. Each page was 4/3 of its pixels in points, so a page from a PDF (read at 2 pixels to the point) came out at 8/3 of its size, an A4 board at 560 x 792 mm, and a picture at 54 pixels to the inch where a browser shows it at 96. And every page was made portrait: jsPDF turns the paper, not the picture, so a wide page (a 16:9 slide, 960 x 540 pt) came out on a portrait page 1440 x 2560 pt, its picture running off the paper's right edge and the paper's lower part blank. An uploaded board reaches the board PDF where the board tools show: on a Create page, by opening a project made from it. Found checking that the fix for KD101 leaves uploaded boards their own paper. Which paper a page gets now follows where it came from, never its size in pixels: a page from an uploaded PDF is printed on that page's own paper (its pixels at 2 to the point: within half a point of the original), a page from an uploaded picture at 96 pixels to the inch, and a page added to the board on the first page's paper, each the way up it is, its picture covering the paper. | `board-pdf.spec.ts`, `test/unit/paper.test.ts` |
 
 ## Golden frames
 
@@ -470,6 +471,30 @@ strip's thumbnail, a frame of each of the six modes at 1280 x 720, and, in board
 board PDF (its one picture read back with pdf.js). Each must keep the picture's width:height within 1%, or 1 px of
 rounding on each side where that allows more. One `drawPictureFitted` serves all seven places; putting the stretched
 drawing back at any one of them fails the test.
+
+## The board PDF's paper (KD101, KD102)
+
+A board PDF is read as a printer reads it. `support/pdf.ts` (`readPapers`) gives each page's paper (its MediaBox and
+/Rotate, read with pdf.js) and every picture painted on it: its pixels, and the box the transform in force puts it in.
+Two checks say what a page must be. `expectA4Sheet`: a page of A4 (595.28 x 841.89 pt, as pdfinfo shows it), not
+turned, holding one picture of exactly the pixels the app drew, the right way up, as large as the paper allows at its
+own shape and in the middle. `expectOwnSheet`: a page of the size it came as, not turned, holding one picture of its
+pixels that covers the paper. A test that only finds a PDF in the download, or counts its pages, cannot tell a page of
+A4 from one 16/9 of its size, which is how KD101 was missed.
+
+- A board made in the app is printed on A4 (KD101): a Rhythm board of two pages and a Pitch board of two
+  (`rhythm-make.spec.ts`, `pitch-make.spec.ts`), a score of one page and both pages of a score of two
+  (`notation-make.spec.ts`; the sheet is drawn at 1588 x 2246), and a board begun with Create Symbol Board
+  (`characterisation/c11-exports-ui.spec.ts`).
+- An uploaded board keeps its own paper (KD102, `board-pdf.spec.ts`). The board tools show on a Create page, so the
+  test goes there as a teacher would: the board is uploaded in See Song and saved as a project, the project is opened
+  on a Create page, and the board is dropped back. A 16:9 slide uploaded as a PDF (`slide-16x9`) is a wide page of
+  960 x 540 pt with the whole slide on it, and so is a page added to it; a picture (`image-3page`'s first page,
+  1000 x 1414 pixels) is a page of 750 x 1060.5 pt, 96 pixels to the inch.
+- `test/unit/paper.test.ts` covers `printedPage` (`src/runtime/paper.ts`), which gives a page its paper from where it
+  came from, never from its size in pixels: A4 turned the page's way up, with the picture fitted whole and in the
+  middle, for a page the app made; a PDF page's pixels at 2 to the point (within half a point of its own paper, as it
+  is read in whole pixels); a picture's at 96 to the inch.
 
 ## Sharper pictures in videos (slice B2)
 

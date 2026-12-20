@@ -160,13 +160,8 @@ test.describe('make your own Pitch board @pitch-make', () => {
         expect(page.url()).toMatch(/\/resource-creator-pitch\/$/);
     });
 
-    test.fail('the printable board is A4: printed at Actual size, each page is 210 x 297 mm with the whole board on it, at the pixels it was drawn with', {
-        tag: ['@known-defect', '@KD101', '@C11'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Each page of the board PDF is 1058.67 x 1497.33 pt (373 x 528 mm), not A4 (595.28 x 841.89 pt): '
-                + 'downloadBoardPdf gives jsPDF the board\'s 794 x 1123 pixels in its \'px\' unit, which jsPDF takes as 4/3 of a point.',
-        },
+    test('the printable board is A4: printed at Actual size, each page is 210 x 297 mm with the whole board on it, at the pixels it was drawn with', {
+        tag: ['@KD101', '@C11'],
     }, async ({ page }) => {
         await startMaking(page);
         await card(page, 'Do').click();
