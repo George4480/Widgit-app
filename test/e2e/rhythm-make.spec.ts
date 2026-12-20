@@ -422,16 +422,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         return peaks.flatMap((p, b) => (p > (loud + quiet) / 2 ? [b] : []));
     }
 
-    // Known defect: the accent counts from the start of the track, not from the tune's first beat.
-    test.fail('the beat accents the first beat of each bar of the tune, after a count-in of any length', {
-        tag: ['@known-defect', '@KD97', '@C11'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A board\'s beat accents every fourth click from the start of its tracks, the count-in included '
-                + '(schedule, src/music/rhythm.ts: beat % beatsPerBar), so a count-in that is not whole bars (1, 2, 3 or 6 '
-                + 'beats in 4/4) puts the accent on another beat of every bar of the tune: after three beats of count-in, '
-                + 'on its second beat. Found building the stave board, whose count-in follows the time.',
-        },
+    // Fixed (pending release): the accent counts from the tune's first beat, the count-in the end of a bar before it.
+    test('the beat accents the first beat of each bar of the tune, after a count-in of any length', {
+        tag: ['@KD97', '@C11'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);

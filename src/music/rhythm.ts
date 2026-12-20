@@ -170,7 +170,10 @@ export interface Click {
     beat: number;
     /** Seconds from the start of the track. */
     at: number;
-    /** The first beat of a bar. */
+    /**
+     * The first beat of a bar. The tune's bars begin on its first beat, so the count-in is the end of a bar before it: a
+     * count-in of whole bars begins with an accent, and one of three beats in 4/4 has none (KD97).
+     */
     accent: boolean;
 }
 
@@ -215,6 +218,7 @@ export function schedule(def: RhythmDefinition): Schedule {
         startBeat += e.beats;
     }
     const clicks: Click[] = [];
-    for (let beat = 0; beat < startBeat; beat++) clicks.push({ beat, at: beat * beatSeconds, accent: beat % def.beatsPerBar === 0 });
+    // Bars are counted from the tune's first beat (a count-in beat's remainder is negative, or -0 at a bar's start).
+    for (let beat = 0; beat < startBeat; beat++) clicks.push({ beat, at: beat * beatSeconds, accent: (beat - def.countIn) % def.beatsPerBar === 0 });
     return { beatSeconds, events, clicks, totalBeats: startBeat, endsAt: startBeat * beatSeconds };
 }
