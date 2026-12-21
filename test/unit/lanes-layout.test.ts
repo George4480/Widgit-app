@@ -3,7 +3,7 @@
 // at, in each time and key a tune on the stave can be in.
 import { describe, expect, it } from 'vitest';
 import {
-    BARS_PER_PAGE, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
+    BARS_PER_PAGE, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
     isLanesStyle, labelWidth, lanesGeometry, lineSpan, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { STAVE_KEYS, STAVE_PAGE, TIMES, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey } from '../../src/notation/stave-board';
@@ -218,12 +218,38 @@ describe('the rows', () => {
         const notation = g.areas[1];
         expect(notation.paper!.y - notation.rect.y).toBeCloseTo(6 * k, 9);
         expect(notation.rect.y + notation.rect.height - (notation.paper!.y + notation.paper!.height)).toBeCloseTo(6 * k, 9);
-        expect(notation.paper!.x).toBeGreaterThan(notation.label.rect.x + notation.label.rect.width);
+        // The paper starts after the column of labels, as far from it as it is from the frame's left.
+        const label = labelRect(notation, k);
+        expect(notation.paper!.x - (label.x + label.width)).toBeCloseTo(label.x, 9);
         expect(columnOf(g, g.areas[0], 0).x).toBeCloseTo(notation.origin.x + g.layout.firstBox * g.scale, 9);
+    });
+
+    it.each(SIZES)('at %i x %i: each label is the grid\'s pill, across its band\'s middle, in a column the lanes start after', (w, h) => {
+        const k = h / 360, rows = lanesGeometry('lanes', w, h, 4, G), grid = lanesGeometry('lanesGrid', w, h, 4, G);
+        rows.areas.forEach((a, i) => {
+            const l = a.label, p = grid.areas[i].label, middle = a.rect.y + a.rect.height / 2;
+            // The grid's pill: as high, its picture as big and as far in, its name as far in and as big.
+            const shape = (x: typeof l) => [x.rect.height, x.icon.size, x.icon.cx - x.rect.x, x.icon.cy - x.rect.y, x.text.x - x.rect.x, x.text.y - x.rect.y, x.font];
+            shape(l).forEach((v, j) => expect(v, `${a.lane} ${j}`).toBeCloseTo(shape(p)[j], 9));
+            expect(l.rect.height, a.lane).toBeCloseTo(PILL.height * k, 9);
+            // Its picture and its name across the band's middle, where the stave's middle and the cards' are.
+            for (const y of [l.rect.y + l.rect.height / 2, l.icon.cy, l.text.y]) expect(y, a.lane).toBeCloseTo(middle, 9);
+            // Its name as wide as it may be fills the column, and no more; the lanes' first column is after it.
+            expect(l.text.width, a.lane).toBeGreaterThan(0);
+            expect(labelWidth(l, l.text.width, k), a.lane).toBeCloseTo(LABEL_COLUMN * k, 9);
+            if (a.cards) expect(columnOf(rows, a, 0).x, a.lane).toBeGreaterThan(l.rect.x + LABEL_COLUMN * k);
+        });
     });
 });
 
 describe('the grid', () => {
+    it.each(SIZES)('at %i x %i: a pill\'s picture and name are across its middle', (w, h) => {
+        for (const a of lanesGeometry('lanesGrid', w, h, 4, G).areas) {
+            const l = a.label, middle = l.rect.y + l.rect.height / 2;
+            expect([l.text.y, l.icon.cy], a.lane).toEqual([middle, middle]);
+        }
+    });
+
     it.each(SIZES)('at %i x %i: Rhythm and Notation above, Pitch and the square that names the tune below, each label over its lane', (w, h) => {
         const g = lanesGeometry('lanesGrid', w, h, 4, G);
         const [rhythm, notation, pitch] = g.areas;
@@ -273,11 +299,14 @@ describe('pages, columns and lines', () => {
         expect(lineSpan(g, rhythm)).toEqual({ from: first.x, to: last.x + last.width });
     });
 
-    it('a label is as wide as its chip in the rows, and as its name in the grid', () => {
-        const rows = lanesGeometry('lanes', 1280, 720, 4, G).areas[0].label;
-        expect(labelWidth(rows, 10, 2)).toBe(rows.rect.width);
-        expect(labelWidth(rows, 500, 2)).toBe(rows.rect.width);
-        const pill = rhythm.label;
-        expect(labelWidth(pill, 100, 2)).toBeCloseTo(pill.text.x - pill.rect.x + 100 + 18, 9);
+    it('a label is as wide as its picture, its name and its round end, in both styles; only the rows\' has a most it may be', () => {
+        for (const style of LANES_STYLES) {
+            const l = lanesGeometry(style, 1280, 720, 4, G).areas[0].label;
+            expect(l.icon.cx - l.rect.x, style).toBeCloseTo((PILL.inset + PILL.icon / 2) * 2, 9);
+            expect(l.icon.size, style).toBeCloseTo(PILL.icon * 2, 9);
+            expect(l.text.x - l.rect.x, style).toBeCloseTo((PILL.inset + PILL.icon + PILL.gap) * 2, 9);
+            expect(labelWidth(l, 100, 2), style).toBeCloseTo(l.text.x - l.rect.x + 100 + PILL.end * 2, 9);
+            expect(l.text.width, style).toBe(style === 'lanes' ? (LABEL_COLUMN - PILL.inset - PILL.icon - PILL.gap - PILL.end) * 2 : Infinity);
+        }
     });
 });

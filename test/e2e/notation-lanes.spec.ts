@@ -28,7 +28,7 @@ import { clickTile } from './characterisation/upload-define-helpers';
 import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
-import { LIT_PAD, boxRectOf, cardRectOf, lanesGeometry, lineSpan, type LaneName, type LanesGeometry, type LanesStyle, type Rect } from '../../src/lanes/layout';
+import { LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, boxRectOf, cardRectOf, lanesGeometry, lineSpan, type LaneName, type LanesGeometry, type LanesStyle, type Rect } from '../../src/lanes/layout';
 import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
@@ -359,6 +359,21 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         };
         expect(tieUnder(3, 4), 'ta at beat 3 tied to ta at beat 4').toBeGreaterThan(150);
         for (const [a, b] of [[0, 1], [1, 3], [4, 5], [5, 6]]) expect(tieUnder(a, b), `beats ${a} and ${b}: two notes, no tie`).toBe(0);
+    });
+
+    test('each lane\'s name, in the app\'s font, fits the rows\' column of labels, so the rows draw it as big as the grid does', async ({ page }) => {
+        await startMaking(page);
+        // At a 360-high frame's size (k = 1): the label's font, and the room the rows' column leaves for a name.
+        const room = LABEL_COLUMN - PILL.inset - PILL.icon - PILL.gap - PILL.end;
+        const measured = await page.evaluate(async ({ names, size }) => {
+            const font = `700 ${size}px Andika`;
+            await document.fonts.load(font);
+            const ctx = document.createElement('canvas').getContext('2d')!;
+            ctx.font = `${font}, sans-serif`;
+            return { loaded: document.fonts.check(font), widths: names.map((n) => ctx.measureText(n).width) };
+        }, { names: Object.values(LANE_NAMES), size: PILL.font });
+        expect(measured.loaded, 'measured in Andika, not a font in its place').toBe(true);
+        Object.values(LANE_NAMES).forEach((name, i) => expect(measured.widths[i], name).toBeLessThanOrEqual(room));
     });
 
     test('Lanes grid: each lane in a square of its own and the tune named in the fourth; a bar a line, every card in its own beat\'s column, the beat now lit in its column in every square', async ({ page }) => {

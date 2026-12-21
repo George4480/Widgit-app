@@ -150,6 +150,9 @@ versioned step, rather than ahead of an editor that can write them.
 | A tied card is ringed when its beat comes, as a new card is, though nothing new is sounded; the tie under it is the only sign it is held | a default, the owner to confirm |
 | A stage that hides a tied card leaves the tie under it in sight | a default, the owner to confirm |
 | A page holds whole bars (two of 4/4 or 3/4, four of 2/4) and turns at a bar line; nothing slides | a default, the owner to confirm |
+| Each lane is named in a dark pill, its picture and then its name, the same in both styles; in the rows the pills stand in a column at the left as wide as Notation's, so the cards there are about 5% smaller than beside the square chips first drawn | the owner, 21 December: the square chips crossed out, the grid's pills ticked ("the tube like shape ones") |
+| A lane's name is centred on its pill by the height of its own letters | the owner, 21 December: the Pitch name was marked as sitting low in its chip |
+| Whether the section pictures are drawn in their labels' circles without their own dark frame, of which a thin edge shows at the circle's sides | open, the owner's |
 | A bell held over a bar line is one bell in the rows, its whole length in its badge, but two tied bells in the grid, whose lines are a bar long | open, the owner's (storyboard, point 1) |
 | On a held beat, the lit column holds only the soft bar of the card held; the card stays ringed in its own column | open, the owner's (storyboard, point 2) |
 | Whether a tune holds a word on each note | open, the owner's |
@@ -195,10 +198,10 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 - `resource-creator/index.html`: the two style buttons and their pictures, the note, and the panel's order.
 
 **What was tested**
-- Unit: `lanes.test.ts` (21 tests), `lanes-layout.test.ts` (20), `lanes-draw.test.ts` (155); in `stave-board.test.ts`
+- Unit: `lanes.test.ts` (21 tests), `lanes-layout.test.ts` (26), `lanes-draw.test.ts` (160); in `stave-board.test.ts`
   and `stave-page.test.ts`, a page cut into other lines, as the lanes cut it (4 tests); and the lanes saved with the
   sheet flag in `project-model.test.ts`.
-- Browser: `notation-lanes.spec.ts` (13 tests), the tests in `notation-make.spec.ts` that said "sheet only", KD99's two
+- Browser: `notation-lanes.spec.ts` (14 tests), the tests in `notation-make.spec.ts` that said "sheet only", KD99's two
   tests, and 22 golden frames, drawn again for the new design. The golden frames of every other style are unchanged byte
   for byte (`GOLDEN_EXACT=1`).
 - Mutation (one deliberate fault at a time; a fault counts as caught only where a test fails for it, not the build):
@@ -211,6 +214,12 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
     since, is left out); three are new: the lanes drawn without the tune's Bell colours, a cue off its beat's box, and
     the cues not counted against the tune's beats. Neither of the last two had a test that caught it, as no test had a
     cue off its box or only the last box taken out; the two tests that catch them were written for them.
+  - the labels, a pill in both styles with its name centred: 21 of 21 in the unit tests (the pill off its band's
+    middle or out of its place, the column's room or the stave's gap after it changed, the pill's parts unscaled or
+    moved, its ends not round, the name not shrunk to fit or shrunk too far, the pill sized for the name before it
+    was shrunk, the name off its start, its height not halved, and the name measured from another baseline or
+    alignment), and the column made 1 pixel too narrow for Notation in Andika, caught by the browser's font check.
+    No test pinned where a name stands before the owner marked it.
 - Where: this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser or production
   check has been made.
 

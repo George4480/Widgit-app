@@ -8,7 +8,7 @@ import {
     INK, LANE_HUES, WASH, drawLanes, laneScene, placedOn, shownPage, washOf, wrap, type LanesFrame, type LanesStage, type Picture, type Placed,
 } from '../../src/lanes/draw';
 import {
-    CARD, LANES_STYLES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIE_ROOM, barLinesIn, lanesGeometry, lineSpan,
+    CARD, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIE_ROOM, barLinesIn, labelWidth, lanesGeometry, lineSpan,
     type LaneArea, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { parsePitch } from '../../src/music/pitch';
@@ -50,10 +50,16 @@ const START: Readonly<Record<string, unknown>> = {
     font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineDash: [],
 };
 
-/** A 2D context that records each call with the state it was made in and the path drawn so far; text is 0.55 of its font size a letter. */
-function recorder(canvas: unknown = { name: 'frame' }) {
+/** How far a word's letters stand above the context's baseline, as a share of its font size, as the recorder measures them. */
+const ASCENT: Readonly<Record<string, number>> = { alphabetic: 0.7, middle: 0.35, top: 0 };
+
+/**
+ * A 2D context that records each call with the state it was made in and the path drawn so far, starting from START and
+ * `from`; text is `letter` of its font size a letter, and its letters stand ASCENT of it above the baseline the context has.
+ */
+function recorder(canvas: unknown = { name: 'frame' }, from: Readonly<Record<string, unknown>> = {}, letter = 0.55) {
     const calls: Call[] = [];
-    let state: Record<string, unknown> = { ...START };
+    let state: Record<string, unknown> = { ...START, ...from };
     const stack: Record<string, unknown>[] = [];
     let path: PathOp[] = [];
     let unmatched = 0;
@@ -62,7 +68,7 @@ function recorder(canvas: unknown = { name: 'frame' }) {
         get(_, name: string) {
             if (name in state) return state[name];
             if (name === 'canvas') return canvas;
-            if (name === 'measureText') return (text: string) => ({ width: text.length * fontPx() * 0.55 });
+            if (name === 'measureText') return (text: string) => ({ width: text.length * fontPx() * letter, actualBoundingBoxAscent: fontPx() * ASCENT[String(state.textBaseline)] });
             return (...args: unknown[]) => {
                 if (name === 'save') stack.push({ ...state });
                 else if (name === 'restore') {
@@ -150,6 +156,8 @@ const CASES = LANES_STYLES.flatMap((style) => Object.keys(TUNES).flatMap((tune) 
 // ---- Reading what was drawn ----
 
 const close = (a: number, b: number, by = 1e-6) => Math.abs(a - b) < by;
+/** The font size a call was made at. */
+const fontPx = (c: Call): number => Number(/([\d.]+)px/.exec(String(c.state.font))![1]);
 const within = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 /** The picture inside a card's white edge: 6% of the card in from each side. */
 const INSET = 0.06;
@@ -997,6 +1005,68 @@ describe('the labels, the about square and the colours', () => {
         const none = drawn(frame({ style, icon: () => undefined })).calls;
         expect(none.filter((c) => c.name === 'drawImage' && nameOf(c.args[0]).startsWith('icon:'))).toEqual([]);
         expect(texts(none).filter((t) => ['Rhythm', 'Notation', 'Pitch'].includes(t))).toHaveLength(3);
+    });
+
+    it.each(LANES_STYLES)('%s: each name starts where its label says, its letters, from the top of the tallest to the line they stand on, centred on its label\'s height for them, whatever alignment and baseline the context was left with', (style) => {
+        for (const [w, h] of SIZES) {
+            const f = frame({ style });
+            for (const left of Object.keys(ASCENT)) {
+                const r = recorder(undefined, { textBaseline: left, textAlign: 'center' });
+                drawLanes(r.ctx, w, h, f);
+                for (const a of geo(f, w, h).areas) {
+                    const name = LANE_NAMES[a.lane], what = `${w}×${h}, left at ${left}: ${name}`;
+                    const c = r.calls.find((call) => call.name === 'fillText' && call.args[0] === name)!;
+                    const font = fontPx(c);
+                    expect([c.state.textBaseline, c.state.textAlign], what).toEqual(['alphabetic', 'left']);
+                    expect(c.args[1], what).toBe(a.label.text.x);
+                    expect(c.args[2] as number, what).toBeCloseTo(a.label.text.y + (ASCENT.alphabetic * font) / 2, 9);
+                }
+            }
+        }
+    });
+
+    it.each(LANES_STYLES)('%s: draws each label as a pill, round at both ends, as wide as its picture, its name at its font and its round end', (style) => {
+        for (const [w, h] of SIZES) {
+            // Letters half the font wide, so every name fits the rows' column, as each does in the app's font (test/e2e/notation-lanes.spec.ts).
+            const f = frame({ style }), g = geo(f, w, h), r = recorder(undefined, {}, 0.5), calls = r.calls;
+            drawLanes(r.ctx, w, h, f);
+            for (const a of g.areas) {
+                const name = LANE_NAMES[a.lane], l = a.label, what = `${w}×${h}: ${name}`;
+                const text = calls.find((c) => c.name === 'fillText' && c.args[0] === name)!;
+                expect(fontPx(text), what).toBe(l.font);
+                const pills = calls.filter((c) => c.name === 'fill' && c.state.fillStyle === INK && c.path.length === 1 && c.path[0].op === 'roundRect'
+                    && c.path[0].args[0] === l.rect.x && c.path[0].args[1] === l.rect.y);
+                expect(pills, what).toHaveLength(1);
+                const [x, y, width, height, radius] = pills[0].path[0].args;
+                expect([x, y, height, radius], what).toEqual([l.rect.x, l.rect.y, l.rect.height, l.rect.height / 2]);
+                expect(width, what).toBeCloseTo(labelWidth(l, name.length * l.font * 0.5, g.k), 9);
+            }
+        }
+    });
+
+    it('in the rows, a name too wide for the column of labels is drawn smaller, to fill it; the grid\'s pill is as wide as its name', () => {
+        for (const [w, h] of SIZES) {
+            for (const style of LANES_STYLES) {
+                // Letters 0.8 of the font wide: Rhythm and Notation are wider than the rows\' room for a name, Pitch is not.
+                const f = frame({ style }), g = geo(f, w, h), r = recorder(undefined, {}, 0.8);
+                drawLanes(r.ctx, w, h, f);
+                const shrunk: string[] = [];
+                for (const a of g.areas) {
+                    const name = LANE_NAMES[a.lane], l = a.label, what = `${style} ${w}×${h}: ${name}`;
+                    const text = r.calls.find((c) => c.name === 'fillText' && c.args[0] === name)!, font = fontPx(text);
+                    const pill = r.calls.find((c) => c.name === 'fill' && c.state.fillStyle === INK && c.path[0]?.op === 'roundRect' && c.path[0].args[0] === l.rect.x && c.path[0].args[1] === l.rect.y)!;
+                    if (font < l.font) {
+                        shrunk.push(name);
+                        expect(name.length * font * 0.8, what).toBeCloseTo(l.text.width, 9);
+                        expect(pill.path[0].args[2], what).toBeCloseTo(LABEL_COLUMN * g.k, 9);
+                    } else {
+                        expect(font, what).toBe(l.font);
+                        expect(pill.path[0].args[2], what).toBeCloseTo(labelWidth(l, name.length * font * 0.8, g.k), 9);
+                    }
+                }
+                expect(shrunk, `${style} ${w}×${h}`).toEqual(style === 'lanes' ? ['Rhythm', 'Notation'] : []);
+            }
+        }
     });
 
     it('in the grid, the fourth square names the tune, its time and its key; the rows have no such square', () => {

@@ -9,6 +9,7 @@
 //   'lanes'      three rows, one under another, a page of bars in each; the columns run straight down all three.
 //   'lanesGrid'  a 2 x 2 grid, each lane in its own square, the page's bars in two lines in each; a beat's column is in the
 //                same place in every square. The fourth square names the tune until words have a lane.
+// Each lane is named by the same label in both: a dark pill, the section's picture in a white circle and then its name.
 //
 // Pure: sizes and places in the frame's pixels, `k` of them to a pixel of a 360-pixel-high frame, as every other size in a
 // See Song frame is (frameScale). The stave's own drawing is in its page's pixels (src/notation/stave-board.ts), drawn
@@ -48,15 +49,27 @@ export const TIE_ROOM = 10;
 /** How the past cards are faded. */
 export const PAST_OPACITY = 0.4;
 
-/** A lane's label: a dark chip with the section's picture in a white circle and its name, beside the lane (the rows) or over it (the grid). */
+/**
+ * A lane's label, the same in both styles: a dark pill with the section's picture in a white circle and then its name,
+ * beside the lane in a column (the rows) or over it (the grid). Its width is its name's (labelWidth).
+ */
 export interface Label {
+    /** Where the pill starts, and its height (its width is 0: see labelWidth). */
     readonly rect: Rect;
     /** The picture's circle: its middle and its diameter. */
     readonly icon: { readonly cx: number; readonly cy: number; readonly size: number };
-    /** The name: where its middle (the rows) or its start (the grid) is, the most it may be wide, and its font size. */
-    readonly text: { readonly x: number; readonly y: number; readonly width: number; readonly align: 'center' | 'left' };
+    /** The name: where it starts, the height its letters are centred on, and the most it may be wide. */
+    readonly text: { readonly x: number; readonly y: number; readonly width: number };
     readonly font: number;
 }
+
+/** A label at k = 1: the pill's height, its picture's circle and how far in from the round end, the gap before the name, and the round end after it. */
+export const PILL = { height: 20, icon: 16, inset: 2, gap: 6, end: 9, font: 10 } as const;
+/**
+ * The rows' column of labels at k = 1: as wide as the widest pill, Notation's, in the app's font, Andika (75.85). A name
+ * that would not fit, in another font, is drawn smaller to fit it. Every pixel here is taken from the lanes' columns.
+ */
+export const LABEL_COLUMN = 76;
 
 export interface LaneArea {
     readonly lane: LaneName;
@@ -112,9 +125,9 @@ const cardSide = (column: number, room: number): number => Math.max(0, Math.min(
 function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
     const bandH = h / ORDER.length;
     const margin = 6 * k;
-    // The labels in a column at the left; the lanes' columns start after them, where the stave starts.
-    const chip = { width: 52 * k, height: 54 * k };
-    const left = margin + chip.width + 8 * k, right = w - 8 * k;
+    // The labels in a column at the left; the lanes' columns start after them, where the stave starts, as far from the
+    // labels as the labels are from the frame's edge.
+    const left = margin + LABEL_COLUMN * k + margin, right = w - 8 * k;
     const scale = (bandH - 2 * margin) / staveReach(1);
     const layout = staveLayout(time, key, 'lanes', right - left, scale);
     const ox = left + STAVE_PAGE.band.side * S * scale - STAVE_PAGE.left * scale;
@@ -124,7 +137,7 @@ function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey)
     const areas = ORDER.map((lane, i): LaneArea => {
         const rect = { x: 0, y: bandH * i, width: w, height: bandH };
         const mid = rect.y + bandH / 2;
-        const label = chipLabel(margin, mid - chip.height / 2, chip.width, chip.height, k);
+        const label = pillLabel(margin, mid - (PILL.height * k) / 2, k, LABEL_COLUMN * k);
         // The stave's reach in the middle of its band.
         const oy = mid - (reachTop + staveReach(1) / 2) * scale;
         const origin = { x: ox, y: oy };
@@ -169,30 +182,20 @@ function grid(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey)
     return { k, style: 'lanesGrid', layout, scale, areas, dividers: [{ x0: cw, y0: 0, x1: cw, y1: h }, { x0: 0, y0: ch, x1: w, y1: ch }], about: cell(3) };
 }
 
-/** The rows' label: the section's picture over its name, in a chip beside the lane. */
-function chipLabel(x: number, y: number, width: number, height: number, k: number): Label {
-    const size = 26 * k;
-    return {
-        rect: { x, y, width, height },
-        icon: { cx: x + width / 2, cy: y + 5 * k + size / 2, size },
-        text: { x: x + width / 2, y: y + height - 10 * k, width: width - 6 * k, align: 'center' },
-        font: 10 * k,
-    };
-}
-
-/** The grid's label: the section's picture, then its name, in a pill over the lane; its width is the name's (labelWidth). */
-function pillLabel(x: number, y: number, k: number): Label {
-    const height = 20 * k, size = 16 * k, inset = 2 * k;
+/** A label starting at (x, y): the section's picture, then its name, across the pill's middle; the pill no wider than `room`. */
+function pillLabel(x: number, y: number, k: number, room = Infinity): Label {
+    const height = PILL.height * k, size = PILL.icon * k, inset = PILL.inset * k;
+    const start = x + inset + size + PILL.gap * k;
     return {
         rect: { x, y, width: 0, height },
         icon: { cx: x + inset + size / 2, cy: y + height / 2, size },
-        text: { x: x + inset + size + 6 * k, y: y + height / 2, width: Infinity, align: 'left' },
-        font: 10 * k,
+        text: { x: start, y: y + height / 2, width: room - (start - x) - PILL.end * k },
+        font: PILL.font * k,
     };
 }
 
-/** How wide a label is drawn with its name `nameWidth` wide: the chip's own width, or the pill's to fit its name. */
-export const labelWidth = (l: Label, nameWidth: number, k: number): number => (l.text.align === 'center' ? l.rect.width : l.text.x - l.rect.x + nameWidth + 9 * k);
+/** How wide a label is drawn with its name `nameWidth` wide: its picture, the name, and the pill's round end. */
+export const labelWidth = (l: Label, nameWidth: number, k: number): number => l.text.x - l.rect.x + nameWidth + PILL.end * k;
 
 // ---- Pages and beats ----
 

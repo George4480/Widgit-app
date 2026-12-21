@@ -24,7 +24,9 @@ own beat's column.
   - **The beat now is lit in its column in every lane**, in the yellow the stave's box is lit in and at its size (with
     Bell colours on, pale in a gold frame, as the sheet lights it). The card sounding is ringed, the cards already sung
     are faded and those to come are clear. Nothing is lit or ringed in the count-in, and the last beat holds to the end.
-  - Each lane is labelled with its section's name and picture.
+  - Each lane is labelled with its section's picture and name in a dark pill, the same in both styles; in the rows the
+    pills stand in a column at the left, as wide as Notation's, and the lanes start after it. The name is centred on
+    the pill by the height of its own letters, so it stands in the middle at every size.
 - **The stave** is drawn from the tune with Notation's own drawing, at the lanes' spacing, so its beat boxes are the
   lanes' columns (`layoutOf` takes the shape of its lines; the board's own page is drawn as before).
 - **The cards** (`src/teach/lanes.ts`), from the board's music, never from its cues:

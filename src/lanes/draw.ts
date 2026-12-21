@@ -404,7 +404,7 @@ function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
 
 function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: Picture | undefined, k: number) {
     ctx.save();
-    // The name at its font, smaller where it would not fit the chip.
+    // The name at its font, smaller where it would not fit the room the label has.
     let font = l.font;
     ctx.font = `700 ${font}px ${FONT}`;
     const wide = ctx.measureText(name).width;
@@ -412,10 +412,13 @@ function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: 
         font *= l.text.width / wide;
         ctx.font = `700 ${font}px ${FONT}`;
     }
-    const width = labelWidth(l, ctx.measureText(name).width, k);
+    // Measured from the line the letters stand on, for the name's height as well as its width.
+    ctx.textBaseline = 'alphabetic';
+    const metrics = ctx.measureText(name);
+    const width = labelWidth(l, metrics.width, k);
     ctx.fillStyle = INK;
     ctx.beginPath();
-    ctx.roundRect(l.rect.x, l.rect.y, width, l.rect.height, l.text.align === 'center' ? 10 * k : l.rect.height / 2);
+    ctx.roundRect(l.rect.x, l.rect.y, width, l.rect.height, l.rect.height / 2);
     ctx.fill();
     const r = l.icon.size / 2;
     ctx.fillStyle = '#ffffff';
@@ -432,10 +435,11 @@ function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: 
         ctx.drawImage(icon.image, l.icon.cx - r + k, l.icon.cy - r + k, 2 * r - 2 * k, 2 * r - 2 * k);
         ctx.restore();
     }
+    // The name's letters, from the top of the tallest to the line they stand on, centred on the pill's middle; a tail below
+    // the line, as Rhythm's y, hangs as in print. Measured in the font drawn, so it holds at every size.
     ctx.fillStyle = '#ffffff';
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = l.text.align;
-    ctx.fillText(name, l.text.x, l.text.y + k);
+    ctx.textAlign = 'left';
+    ctx.fillText(name, l.text.x, l.text.y + metrics.actualBoundingBoxAscent / 2);
     ctx.restore();
 }
 

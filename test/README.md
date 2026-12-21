@@ -1341,7 +1341,9 @@ tied over the bar line to ta, Shh, ta-a, and as the bells do, re, ti (below do),
 - the cards one size in both lanes, at least an eighth of the frame high, with room under the rhythm lane's cards for a
   tie; each line of cards level with its line of stave (the bells on its boxes' middle, the syllables a little higher);
 - the same drawing at every size, only larger; the rows three bands with a dashed line between each and a label at the
-  left of each; the grid's squares in their places, each label over its lane;
+  left of each, the grid's own pill, across its band's middle, in a column the lanes start after; the grid's squares in
+  their places, each label over its lane, a pill's picture and name across its middle; a label as wide as its picture,
+  its name and its round end, the rows' no wider than their column;
 - a beat on the page of its bars (the first page before the first beat); a card lane's bar line between the last box of
   one bar and the first of the next; a line from its first box's left to its last box's right.
 
@@ -1370,7 +1372,11 @@ and the state it was made in, in both styles, at 640×360 and 1280×720, for fou
   it covers, on a layer handed in faded, multiplied and moved as on a clean one, and masked on the frame itself where no
   layer is given; a hidden beat masked on its own page only; nothing masked without a stage, or at a stage that hides no
   beat;
-- each lane named once with its section's picture; the fourth square naming the tune, its time and its key, a long title
+- each lane named once with its section's picture, in a pill round at both ends, as wide as its picture, its name at
+  its font and its round end; a name too wide for the rows' column drawn smaller to fill it, the grid's pill as wide as
+  its name; the name starting where its label says, its letters, from the top of the tallest to the line they stand on,
+  centred on the pill's middle, whatever alignment and baseline the context was left with; the fourth square naming the
+  tune, its time and its key, a long title
   cut short; each lane a wash of its own colour; each line between the lanes dashed, end to end, over everything in the
   lanes; and the context left as it was found.
 
@@ -1386,6 +1392,8 @@ lit in the card lanes and nothing else, the ring on the card sounding only, and 
 - written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; each beat
   as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
   others;
+- each lane's name, measured in the page in Andika, the app's font, narrower than the room the rows' column leaves it,
+  so the rows draw it as big as the grid does;
 - Lanes grid: each beat as above, each bell level with its box, the fourth square's words;
 - with Bell colours, each bell the colour of its note's head in the box lit;
 - a stage of the scaffold (beats 1 and 4 hidden, as a blank tile): each hidden box and each card in a hidden beat's
