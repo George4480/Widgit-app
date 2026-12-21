@@ -633,6 +633,72 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect(await shows()).toMatch(/^sheet /);
     });
 
+    test('the last beat\'s box taken out: seven cues, each still on its own beat\'s box and at its time, but the tune has eight beats, so the lanes are not offered and the video is its sheet', async ({ page }) => {
+        // Beat 7 is the held half of the last note, so its box can look spare. Taken out, every cue left is where Notation
+        // put it, so only the count says the cues are no longer the tune's beats: beat 7 would have no cue to light it.
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        await chooseLanes(page, 'lanes');
+        const saved = await saveAnyway(page);
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'define-symbols-view' }), { name: 'lanes.json' });
+        await settle(page);
+        const sameRect = (t: Rect, r: Rect) => Math.abs(t.x - r.x) < 0.5 && Math.abs(t.y - r.y) < 0.5 && Math.abs(t.width - r.width) < 0.5 && Math.abs(t.height - r.height) < 0.5;
+        const tiles = async (): Promise<Rect[]> => (await hook(page, 'getPages'))[0].tiles;
+        const last = boxOf(IN_G, 7).rect;
+        await clickTile(page, (await tiles()).findIndex((t) => sameRect(t, last)));
+        await page.keyboard.press('Delete');
+        const left = await tiles();
+        expect(BEATS.filter((b) => left.some((t) => sameRect(t, boxOf(IN_G, b).rect))), 'the boxes of beats 0 to 6 left, each where it was').toEqual([0, 1, 2, 3, 4, 5, 6]);
+        await page.locator('#btn-goto-order').click();
+        await orderReady(page);
+        await finishOrder(page);
+        expect((await hook(page, 'getTimings')).map((t: { start: number }) => t.start), 'seven cues, each at its own beat\'s time').toEqual(BEATS.slice(0, 7).map(startOf));
+        await page.locator('#btn-finish-sync').click();
+        await expect(page.locator('#result-view')).toBeVisible();
+        await revealSettings(page);
+        await expect(page.locator('#lanes-not-now')).toBeVisible();
+        expect([await styleButton(page, 'lanes').isEnabled(), await styleButton(page, 'lanesGrid').isEnabled()], 'not offered').toEqual([false, false]);
+        expect((await hook(page, 'frameFingerprints', [midOf(2)]))[0].notes, 'shown as its sheet').toMatch(/^sheet /);
+    });
+
+    test('a project file with a cue off its beat\'s box: eight cues still, one a beat, but it opens as its sheet, the report says why, and the lanes are not offered', async ({ page }) => {
+        // A cue's place says which beat it is: a stage hides a beat by its cue, so a cue off its box would hide another
+        // beat's card. On the Define view a box moved even a little makes Order's Finish offer to make the cues again,
+        // throwing their times away, so a cue off its box with its time kept comes only from a file (written by hand, or
+        // by another build). Taking a box out (above) changes how many cues there are; moving one does not.
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        await chooseLanes(page, 'lanes');
+        const saved = await saveAnyway(page);
+        const beat1 = boxOf(IN_G, 1).rect;
+        const k = (saved.pages[0].symbols as Rect[]).findIndex((t) => Math.abs(t.x - beat1.x) < 0.5 && Math.abs(t.y - beat1.y) < 0.5 && Math.abs(t.width - beat1.width) < 0.5);
+        expect(k, 'beat 1\'s box').toBeGreaterThanOrEqual(0);
+        expect(saved.globalSequence.map((s: { page: number; sym: number }) => s.page === 0 && s.sym === k), 'the second cue is on it').toEqual([false, true, false, false, false, false, false, false]);
+        const moved = structuredClone(saved);
+        moved.pages[0].symbols[k].y += 20;
+
+        await openApp(page);
+        const said = await loadAndWait(page, JSON.stringify(moved), { name: 'moved.json' });
+        expect(said.at(-1)).toContain('The video was saved in Lanes, which need its cues as Notation made them, one a beat in order, so it is shown in Follow the sheet.');
+        expect(await hook(page, 'getTimings'), 'eight cues, each at its beat').toHaveLength(8);
+        expect(await presentation(page)).toBe('sheet');
+        expect((await hook(page, 'frameFingerprints', [midOf(2)]))[0].notes, 'shown as its sheet').toMatch(/^sheet /);
+        await revealSettings(page);
+        await expect(page.locator('#lanes-not-now')).toBeVisible();
+        expect([await styleButton(page, 'lanes').isEnabled(), await styleButton(page, 'lanesGrid').isEnabled()], 'not offered').toEqual([false, false]);
+
+        // The same file with the box where it was opens in lanes.
+        await openApp(page);
+        expect((await loadAndWait(page, JSON.stringify(saved), { name: 'lanes.json' })).join(' ')).not.toContain('shown in Follow the sheet');
+        expect(await presentation(page)).toBe('lanes');
+        expect((await hook(page, 'frameFingerprints', [midOf(2)]))[0].notes).toBe('lanes 2');
+    });
+
     test('a board of cards saved in lanes opens on the conveyor, and the report says the lanes show a tune written on the stave', async ({ page }) => {
         const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
         const made = compileBoard({
