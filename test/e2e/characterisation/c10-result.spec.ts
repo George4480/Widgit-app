@@ -54,7 +54,13 @@ test.describe('@C10 Result view: presentation modes', () => {
         const buttons = page.locator('.seg-group[data-style="displayMode"] button');
         const active = page.locator('.seg-group[data-style="displayMode"] button.active');
         const details = page.locator('#visual-settings-details');
-        await expect(buttons).toHaveText(MODE_TEXTS);
+        // The six styles any board is shown in. The group also holds Lanes and Lanes grid, for a tune written on the
+        // stave only (notation-lanes.spec.ts): on this board they are hidden.
+        await expect(buttons.filter({ visible: true })).toHaveText(MODE_TEXTS);
+        await expect(buttons).toHaveCount(MODE_TEXTS.length + 2);
+        for (const value of ['6', '7']) {
+            await expect(page.locator(`.seg-group[data-style="displayMode"] button[data-value="${value}"]`), `style ${value} is hidden`).toBeHidden();
+        }
         expect(await style(page)).toMatchObject({ presentationMode: 'conveyor', sheetMode: false });
         await expect(active).toHaveAttribute('data-value', '0');
 
