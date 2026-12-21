@@ -1846,9 +1846,30 @@
         .stave-rest { padding: 0 14px; }
         .stave-rest svg { width: 10px; height: 28px; fill: currentColor; }
         .stave-field { display: inline-flex; align-items: center; gap: 8px; }
-        /* "Hold each new note for" keeps its list beside it, the words taking two lines where the panel is narrow. */
-        .stave-row.stave-field { display: flex; flex-wrap: nowrap; justify-content: space-between; }
         .stave-field > span { min-width: 0; }
+        /* Note length, above the pitch keys: each note the stave writes, drawn as it is written, its beats under it. The
+           one chosen is yellow and edged in ink, so it is not told by its colour alone; each radio button is see-through
+           over its whole tile, so a tap anywhere on the tile chooses it. */
+        .stave-lengths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .stave-length { position: relative; display: block; min-width: 0; }
+        .stave-length input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+        .stave-length-face { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box;
+            min-height: 64px; padding: 6px 2px 5px; font-weight: 700; font-size: 0.82rem; line-height: 1.1; color: #1a1640; background: #c9c4fb;
+            border-radius: 10px; }
+        .stave-length svg { display: block; width: auto; height: 34px; fill: currentColor; }
+        .stave-length input:checked + .stave-length-face { background: #ffe45e; box-shadow: inset 0 0 0 3px #1a1640; }
+        .stave-length input:focus-visible + .stave-length-face { outline: 3px solid var(--primary); outline-offset: 2px; }
+        /* Forced colours (Windows' high contrast) drop the yellow and its dark edge: each note is edged in the text colour, and
+           the note chosen is filled with the highlight colour, as a chosen item is in the system's own lists (an edge alone
+           can be near the text colour: navy against black). Its colours are left as they are (forced-color-adjust): else the
+           browser paints its own ground, the page's colour, behind the words, and they are lost on it. So the browser leaves
+           its dark inner edge too, and it is taken off here: only the system's colours are seen. The focus ring is in the
+           text colour. */
+        @media (forced-colors: active) {
+            .stave-length-face { border: 3px solid CanvasText; }
+            .stave-length input:checked + .stave-length-face { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
+            .stave-length input:focus-visible + .stave-length-face { outline-color: CanvasText; }
+        }
         .stave-field select { min-height: 44px; padding: 0 8px; font: inherit; color: #fff; background: #2e2a75; border: 2px solid #8f89ee; border-radius: 10px; }
         .stave-switch, .stave-check { cursor: pointer; }
         .stave-switch input { position: relative; flex: none; width: 50px; height: 28px; margin: 0; appearance: none; -webkit-appearance: none;
@@ -3266,9 +3287,10 @@
                         </div>
                         <!-- What was last said (it is spoken from #resource-live), for everyone to see. -->
                         <p id="stave-said" class="stave-said" aria-hidden="true"></p>
-                        <p id="stave-hint" class="stave-hint">Press a pitch to write it in the blue box. ◀ ▶ move the blue box, to change a note.</p>
+                        <p id="stave-hint" class="stave-hint">Choose a note's length, then press a pitch to write it in the blue box. ◀ ▶ move the blue box, to change a note.</p>
                     </div>
                     <div class="stave-panel">
+                        <div id="stave-lengths" class="stave-lengths" role="radiogroup" aria-label="Note length"></div>
                         <div id="stave-keys" class="stave-keys" role="group" aria-label="Pitches"></div>
                         <div class="stave-row">
                             <button id="stave-back" type="button" class="stave-nav" aria-label="Move the blue box back a beat">◀</button>
@@ -3276,7 +3298,6 @@
                             <span class="stave-gap"></span>
                             <button id="stave-rest" type="button" class="stave-rest">Rest</button>
                         </div>
-                        <label class="stave-row stave-field" for="stave-hold"><span>Hold each new note for</span><select id="stave-hold"></select></label>
                         <div class="stave-row">
                             <label class="stave-field" for="stave-time"><span>Time</span><select id="stave-time"></select></label>
                             <label class="stave-field" for="stave-key"><span>Key</span><select id="stave-key"></select></label>
@@ -3286,7 +3307,7 @@
                         <button id="btn-stave-video" type="button" class="stave-go">➜ Make my video</button>
                         <button id="btn-stave-pdf" type="button" class="stave-pdf">Download PDF</button>
                         <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog">Practise the rhythm</button>
-                        <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
+                        <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> <b>1 2 3 4</b> choose a note's length in beats · C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
                     </div>
                 </section>
                 <div id="resource-live" class="vh" role="status" aria-live="polite"></div>

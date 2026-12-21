@@ -1170,8 +1170,23 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   key, a rest silent, the beat accenting the first beat of each bar), its tracks, and the tunes that cannot be made.
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the page at `/resource-creator-notation/`:
-- opening on the stave: the eight pitch keys C to High C, Rest, ◀ ▶, Hold, Time, Key, Bell colours (off) and Show the
-  pitch (on); no cards and no switch; an empty board saying to write a note first;
+- opening on the stave: the four notes over the eight pitch keys C to High C, Rest, ◀ ▶, Time, Key, Bell colours (off)
+  and Show the pitch (on); no cards and no switch; an empty board saying to write a note first;
+- the four notes: a crotchet, a minim, a dotted minim and a semibreve in that order, each a radio button named by its
+  note and beats ("Minim, 2 beats") with its beats under its drawing, and the crotchet chosen at first; each drawn as the
+  stave draws it, read from the page's own pixels at 40 px a stave space (the crotchet's head filled and the others'
+  hollow, a stem on all but the semibreve, a dot only on the dotted minim); one chosen at a time (yellow with a dark
+  edge, the others lilac), said, left chosen by Undo and Redo, and a pitch then written at its length; the drawings
+  hidden from a screen reader (no picture to name in the group); in forced colours, on a light page and on a dark one,
+  each note edged 3 px in the text colour and drawn in it, and the note chosen filled with the highlight colour, its
+  words and note in the highlight's text colour, with no shadow; the words of each read from a screenshot (the colour
+  most of their box is must be the tile's own ground, laid over the page's, not one the browser paints behind words;
+  at least 3% of the box in their colour; a contrast of at least 4.5:1); the focus ring in the text colour; a board
+  opened keeping the note chosen;
+- the length by the keys: 1 to 4 choosing it and stopping the browser's own, 5 and 0 left alone; Tab reaching the note
+  chosen, its ring drawn and no other; the arrows moving between the notes without moving the blue box; a pitch, R or
+  Home typed on a note doing as it does on the board; a number typed there taking the focus to its note, and Space
+  choosing the note with the focus;
 - writing with the pitch keys, Rest, ◀ ▶, a click on a line or space (a see-through note and the pitch beside the
   pointer first), and the keys typed (C to B, Shift+C, R, the arrows, Delete, Backspace, Home, End, PageUp and
   PageDown), each said; keys left alone with Ctrl, in a menu, on a control outside the stave and under a dialog; a key
@@ -1196,7 +1211,9 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
 - Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
-  wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing.
+  wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing; a note tapped,
+  then a pitch, writing it at that length; the four notes in one row over the keys, each at least 44 px each way and
+  the whole tile its target (a tap at its corner chooses it), with no sideways scrolling.
 
 A point of the board is read only once the board has stopped moving (`onScreen`). The view slides up 10 px over
 0.3 s as it is shown, and half a step of the stave is 4.5 px on screen, so a point read during the slide could
@@ -1234,7 +1251,7 @@ found, KD65), and the view then lights its beats in time without sound, as the P
 is lit, the case reads whether the sound is playing: Chromium must play it; elsewhere, a silent view is taken only when
 an AudioContext the test makes itself also stays suspended, and the case then checks everything but the sound and says
 so in the report ("no sound"):
-- the brief's tune, written with the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
+- the brief's tune, written with the four notes, the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
   "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in (and describing the
   view, so a screen reader hears it), and the steady beat as the tune has it; Ctrl+Z inside the view changing nothing;
   the focus ring on Play; the samples given to the audio node compared with a track built in the test from the brief's

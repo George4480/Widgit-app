@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-    BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, NOTE, REST_PATH, SHARP_PARTS, TIE, TIME_DIGITS,
-    paintLitBox, paintScene, staveScene,
+    BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, NOTE, NOTE_ICON_BOX, REST_PATH, SHARP_PARTS, TIE, TIME_DIGITS,
+    noteIcon, paintLitBox, paintScene, staveScene,
 } from '../../src/notation/stave-page';
 import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
 import {
@@ -537,6 +537,96 @@ describe('a stave board page: the pictures the video is made from', () => {
                     expect(ink.top, where).toBeGreaterThanOrEqual(band.y);
                     expect(ink.bottom, where).toBeLessThanOrEqual(band.y + band.height);
                 }
+            }
+        }
+    });
+});
+
+describe('a note drawn by itself, for the button that chooses its length', () => {
+    /** The ellipses a head's path is made of: each `M x y` then four arcs `A rx ry deg 0 1 x y`, closed with Z. */
+    function ellipsesOf(path: string) {
+        return path.split('Z').filter((p) => p.trim()).map((p) => {
+            const [move, ...arcs] = p.split('A');
+            const start = move.replace('M', '').trim().split(/\s+/).map(Number);
+            const parts = arcs.map((a) => a.trim().split(/\s+/).map(Number));
+            return { start, arcs: parts };
+        });
+    }
+    /** Whether (x, y) is on the ellipse about (0, 0) of radii rx, ry turned by `tilt`. */
+    const onEllipse = ([x, y]: number[], rx: number, ry: number, tilt: number) => {
+        const c = Math.cos(tilt), s = Math.sin(tilt);
+        const u = x * c + y * s, v = -x * s + y * c;
+        return Math.abs((u / rx) ** 2 + (v / ry) ** 2 - 1) < 1e-3;
+    };
+    const box = NOTE_ICON_BOX.split(' ').map(Number);
+    const [left, top, width, height] = box;
+
+    it('draws the note of each length as the stave does: a crotchet\'s head filled, a minim\'s and a dotted minim\'s hollow, a semibreve\'s wider and hollow', () => {
+        const icons = [1, 2, 3, 4].map(noteIcon);
+        expect(icons.map((i) => i.kind)).toEqual(['crotchet', 'minim', 'dotted', 'semibreve']);
+        expect(icons.map((i) => i.viewBox), 'the same box for each, so they line up').toEqual([NOTE_ICON_BOX, NOTE_ICON_BOX, NOTE_ICON_BOX, NOTE_ICON_BOX]);
+        const heads = icons.map((i) => ellipsesOf(i.head));
+        expect(heads.map((h) => h.length), 'a hole in each hollow head').toEqual([1, 2, 2, 2]);
+        for (const [n, head] of heads.entries()) {
+            const look = n === 3 ? NOTE.wide : NOTE.head;
+            const turn = n === 3 ? NOTE.hole.wideTurn : NOTE.hole.turn;
+            const shapes = [[look.rx, look.ry, look.tilt], [look.rx * NOTE.hole.rx, look.ry * NOTE.hole.ry, look.tilt + turn]];
+            for (const [e, ellipse] of head.entries()) {
+                const [rx, ry, tilt] = shapes[e];
+                expect(ellipse.arcs, 'four quarter arcs').toHaveLength(4);
+                expect(onEllipse(ellipse.start, rx, ry, tilt), `note ${n + 1}, ellipse ${e}: its start`).toBe(true);
+                for (const a of ellipse.arcs) {
+                    expect(a[0]).toBeCloseTo(rx, 3);
+                    expect(a[1]).toBeCloseTo(ry, 3);
+                    expect(a[2]).toBeCloseTo((tilt * 180) / Math.PI, 3);
+                    expect(a.slice(3, 5), 'the short way round, turning as the canvas turns').toEqual([0, 1]);
+                    expect(onEllipse(a.slice(5), rx, ry, tilt), `note ${n + 1}, ellipse ${e}: each arc's end`).toBe(true);
+                }
+                expect(ellipse.arcs[3].slice(5).map((v) => Math.round(v * 1000))).toEqual(ellipse.start.map((v) => Math.round(v * 1000)));
+            }
+        }
+    });
+
+    it('stems each note but the semibreve up from the right of its head, and dots the dotted minim, as the stave does for a note in a space below the middle line', () => {
+        // On the stave, in stave spaces from the middle of each head, each note in a bar of its own length's room, on A (a
+        // space): a crotchet and a dotted minim | a minim and two rests | a semibreve.
+        const scene = staveScene(tune([[3, 1], [3, 3], [3, 2], [null, 1], [null, 1], [3, 4]]), 0);
+        const lengths = [1, 3, 2, 4];
+        expect(scene.heads.map((h) => h.kind)).toEqual(['crotchet', 'dotted', 'minim', 'semibreve']);
+        for (const [n, h] of scene.heads.entries()) {
+            const icon = noteIcon(lengths[n]);
+            if (!h.stem) {
+                expect(icon.stem, 'no stem on a semibreve').toBeNull();
+            } else {
+                expect(icon.stem!.width).toBe(NOTE.stem.width);
+                expect(icon.stem!.x + icon.stem!.width / 2).toBeCloseTo((h.stem.x - h.x) / S, 3);
+                expect(icon.stem!.y).toBeCloseTo((h.stem.to - h.y) / S, 3);
+                expect(icon.stem!.y + icon.stem!.height).toBeCloseTo((h.stem.from - h.y) / S, 3);
+            }
+            if (!h.dot) {
+                expect(icon.dot).toBeNull();
+            } else {
+                expect(icon.dot).toEqual({ cx: expect.closeTo((h.dot.x - h.x) / S, 3), cy: 0, r: NOTE.dot.r });
+                expect((h.dot.y - h.y) / S, 'in a space, the dot is level with the head').toBe(0);
+            }
+        }
+        expect(scene.heads.map((h) => [h.stem !== null, h.dot !== null])).toEqual([[true, false], [true, true], [true, false], [false, false]]);
+    });
+
+    it('keeps each note inside its box: the head, the stem and the dot', () => {
+        for (const beats of [1, 2, 3, 4]) {
+            const icon = noteIcon(beats);
+            const look = icon.kind === 'semibreve' ? NOTE.wide : NOTE.head;
+            const c = Math.cos(look.tilt), s = Math.sin(look.tilt);
+            const halfW = Math.hypot(look.rx * c, look.ry * s), halfH = Math.hypot(look.rx * s, look.ry * c);
+            const parts = [[-halfW, -halfH, halfW, halfH]];
+            if (icon.stem) parts.push([icon.stem.x, icon.stem.y, icon.stem.x + icon.stem.width, icon.stem.y + icon.stem.height]);
+            if (icon.dot) parts.push([icon.dot.cx - icon.dot.r, icon.dot.cy - icon.dot.r, icon.dot.cx + icon.dot.r, icon.dot.cy + icon.dot.r]);
+            for (const [x0, y0, x1, y1] of parts) {
+                expect(x0, `${icon.kind}: inside on the left`).toBeGreaterThan(left);
+                expect(y0, `${icon.kind}: inside at the top`).toBeGreaterThanOrEqual(top);
+                expect(x1, `${icon.kind}: inside on the right`).toBeLessThan(left + width);
+                expect(y1, `${icon.kind}: inside at the foot`).toBeLessThan(top + height);
             }
         }
     });
