@@ -6,7 +6,7 @@ import {
     STAVE_PAGE, STEPS, TIMES, barEndOf, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
     layoutOf, lengthOf, midiOfStep,
     noteAt, pagesOf, partsOf, pitchNameOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
-    type StaveKey, type StaveTune,
+    type BeatsPerBar, type StaveKey, type StaveTune,
 } from '../../src/notation/stave-board';
 
 const key = (name: string): StaveKey => STAVE_KEYS.find((k) => k.name === name)!;
@@ -213,8 +213,8 @@ describe('writing a tune', () => {
         expect(write(t, 2, 3, 1).notes, 'held into box 2: now two beats').toEqual([{ at: 0, beats: 2, step: 0 }, { at: 2, beats: 1, step: 3 }, { at: 4, beats: 1, step: 1 }, { at: 5, beats: 1, step: 2 }]);
         expect(write(t, 4, 5, 2).notes, 'fills boxes 4 and 5').toEqual([{ at: 0, beats: 4, step: 0 }, { at: 4, beats: 2, step: 5 }]);
         const far = write(t, 10, 1, 1);
-        expect(lengthOf(far)).toBe(11);
-        expect(eventsOf(far).map((e) => (e.degree === null ? 'rest' : e.beats)), 'the empty boxes 6 to 9 before it are a rest each').toEqual([4, 1, 1, 'rest', 'rest', 'rest', 'rest', 1]);
+        expect([lengthOf(far), barEndOf(far)]).toEqual([11, 12]);
+        expect(eventsOf(far).map((e) => (e.degree === null ? 'rest' : e.beats)), 'the empty boxes 6 to 9 before it are a rest each, and box 11 after it').toEqual([4, 1, 1, 'rest', 'rest', 'rest', 'rest', 1, 'rest']);
     });
 
     it('ends its last bar where the bar does: a bar is whole once anything is written in it, and empty bars after it are not', () => {
@@ -237,12 +237,18 @@ describe('writing a tune', () => {
         expect(write(t, 0, null, 3).notes).toEqual([{ at: 0, beats: 1, step: null }, { at: 1, beats: 1, step: 1 }, { at: 2, beats: 1, step: 2 }]);
     });
 
-    it('holds at most 64 notes and rests, an empty box before the end counting as a rest', () => {
-        const full = tuneFrom(Array.from({ length: 64 }, () => [0, 1] as [number, number]));
-        expect(fits(full)).toBe(true);
-        expect(fits(write(full, 64, 0, 1))).toBe(false);
+    it('holds at most 64 notes and rests, every rest it draws counting: an empty box before the end, and each that fills its last bar', () => {
+        const crotchets = (n: number, time: BeatsPerBar = 4) => tuneFrom(Array.from({ length: n }, () => [0, 1] as [number, number]), { time });
+        expect(fits(crotchets(64)), '16 whole bars').toBe(true);
+        expect(fits(write(crotchets(64), 64, 0, 1))).toBe(false);
         expect(fits(write(NEW_TUNE, 63, 0, 1)), 'one note after 63 empty boxes').toBe(true);
-        expect(fits(write(NEW_TUNE, 64, 0, 1)), 'one note after 64 empty boxes').toBe(false);
+        expect(fits(write(NEW_TUNE, 64, 0, 1)), 'one note after 64 empty boxes, and three rests after it').toBe(false);
+        // In 3/4, 63 crotchets are 21 whole bars; a 64th starts bar 22, and the two rests that fill it make 66.
+        expect(eventsOf(crotchets(63, 3))).toHaveLength(63);
+        expect(fits(crotchets(63, 3))).toBe(true);
+        expect(eventsOf(crotchets(64, 3))).toHaveLength(66);
+        expect(fits(crotchets(64, 3))).toBe(false);
+        expect(fits(crotchets(64, 2)), '32 whole bars of 2/4').toBe(true);
     });
 
     it('lasts at most 192 beats, so it plays at every tempo and count-in: 300 seconds at 40 beats a minute, less 8 of count-in', () => {
@@ -252,7 +258,14 @@ describe('writing a tune', () => {
         expect(fits(semibreves(49)), '49 semibreves, 196 beats, though only 49 notes').toBe(false);
         expect(fits(write(semibreves(47), 188, 0, 4)), 'a semibreve ending on beat 192').toBe(true);
         expect(fits(write(semibreves(47), 189, 0, 4)), 'a semibreve ending on beat 193').toBe(false);
-        expect(fits(write(semibreves(48), 192, null, 1)), 'a rest after it is a beat too').toBe(false);
+        expect(fits(write(semibreves(48), 192, null, 1)), 'a rest after it starts a bar more').toBe(false);
+        // A note in the last bar is the bar to its end: 192 beats, as each time's bars end on beat 192.
+        expect(fits(write(semibreves(47), 188, 0, 1)), 'a crotchet on beat 189, and its three rests').toBe(true);
+        for (const time of TIMES) {
+            const end = write({ ...semibreves(47), time }, MAX_TUNE_BEATS - 1, 0, 1);
+            expect([fits(end), barEndOf(end)], `${time} beats a bar`).toEqual([true, MAX_TUNE_BEATS]);
+            expect(fits(write(end, MAX_TUNE_BEATS, 0, 1)), `${time} beats a bar, a note on beat 193`).toBe(false);
+        }
     });
 
     it('takes out the whole note under a box, and moves a note up or down a line or space as far as the board goes; a rest stays', () => {
@@ -266,17 +279,25 @@ describe('writing a tune', () => {
         expect(shift(t, 3, 1), 'a rest').toBe(t);
     });
 
-    it('is music: each note its scale point in the key, a rest each empty box before the end, nothing after it', () => {
+    it('is music: each note its scale point in the key, a rest each empty box before the end and each beat to the end of its last bar, nothing after it', () => {
         const t = tuneFrom([[2, 1], [1, 2], [null, 1]], { tonic: 55 });
         const gap = write(t, 6, -2, 3);
+        const rest = { degree: null, octave: 0, beats: 1 };
         expect(eventsOf(gap)).toEqual([
             { degree: 1, octave: 1, beats: 1 },
             { degree: 7, octave: 0, beats: 2 },
-            { degree: null, octave: 0, beats: 1 },
-            { degree: null, octave: 0, beats: 1 },
-            { degree: null, octave: 0, beats: 1 },
+            rest, rest, rest,
             { degree: 4, octave: 0, beats: 3 },
+            // Boxes 9 to 11: the rests that fill bar 3.
+            rest, rest, rest,
         ]);
+        // Ending on a bar line, it ends there.
+        expect(eventsOf(t)).toEqual([{ degree: 1, octave: 1, beats: 1 }, { degree: 7, octave: 0, beats: 2 }, rest]);
+        // In 3/4 a note on beat 1 of bar 2 has two rests after it; in 2/4, one.
+        expect(eventsOf({ ...tuneFrom([[0, 3], [0, 1]]), time: 3 }).slice(2)).toEqual([rest, rest]);
+        expect(eventsOf({ ...tuneFrom([[0, 2], [0, 1]]), time: 2 }).slice(2)).toEqual([rest]);
+        // A rest written at the end of its bar is the same music as none: the bar is whole either way.
+        expect(eventsOf(write(tuneFrom([[0, 1]]), 3, null, 1))).toEqual(eventsOf(tuneFrom([[0, 1]])));
         expect(eventsOf(NEW_TUNE)).toEqual([]);
     });
 
@@ -322,7 +343,35 @@ describe('writing a tune', () => {
         // A rest held 4 beats is a rest in each of 4 boxes: 13 of them and 13 notes are 65 notes and rests on the stave.
         const rests = [...ev(13, 1), ...ev(13, 4, null).map((e) => ({ ...e, id: `r-${e.id}` }))];
         expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: rests }), '65 on the stave').toBeNull();
-        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: rests.slice(0, 25) }), '61 on the stave').not.toBeNull();
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: rests.slice(0, 25) }), '61 on the stave, and the 3 rests that end its bar').not.toBeNull();
+        // Music that ends inside a bar is drawn with rests to the end of it, and they count: 64 crotchets in 3/4 end a beat
+        // into bar 22, which two rests fill, so 66 (music made on the stave before its bars were filled can be so).
+        expect(tuneOf({ tonic: 60, beatsPerBar: 3, events: ev(64, 1) }), '64 crotchets in 3/4').toBeNull();
+        expect(tuneOf({ tonic: 60, beatsPerBar: 3, events: ev(63, 1) }), '63 crotchets in 3/4').not.toBeNull();
+    });
+
+    it('opens again ending on its last note: the rests that only fill its bar are the board\'s, and the music is the same', () => {
+        const rest = (id: string, beats = 1) => ({ id, degree: null, octave: 0, beats });
+        const note = (id: string, beats = 1) => ({ id, degree: 1, octave: 0, beats });
+        // The music a crotchet in 4/4 makes now (its bar filled), and as it was made before: both are the crotchet alone.
+        const now = tuneOf({ tonic: 60, beatsPerBar: 4, events: [note('a'), rest('b'), rest('c'), rest('d')] });
+        const before = tuneOf({ tonic: 60, beatsPerBar: 4, events: [note('a')] });
+        expect(now?.notes).toEqual([{ at: 0, beats: 1, step: -2 }]);
+        expect(before).toEqual(now);
+        expect(lengthOf(now!), 'the blue box opens after the note').toBe(1);
+        // A rest held to the bar's end is the same; a rest written at the end of the bar is too, so it opens as none.
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: [note('a'), rest('b', 3)] })).toEqual(now);
+        const written = write(tuneFrom([[-2, 1]]), 3, null, 1);
+        const music = { tonic: 60, beatsPerBar: 4 as const, events: eventsOf(written).map((e, i) => ({ id: `e-${i}`, ...e })) };
+        expect(tuneOf(music)).toEqual(now);
+        expect(eventsOf(tuneOf(music)!), 'the same music').toEqual(eventsOf(written));
+        // Rests before the last note stay; rests that go on past its bar are a bar of rests written, and stay.
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: [rest('a'), note('b'), rest('c')] })?.notes).toEqual([{ at: 0, beats: 1, step: null }, { at: 1, beats: 1, step: -2 }]);
+        const bar = tuneOf({ tonic: 60, beatsPerBar: 4, events: [note('a', 4), rest('b', 4)] });
+        expect(bar?.notes.map((n) => n.at)).toEqual([0, 4, 5, 6, 7]);
+        expect(barEndOf(bar!)).toBe(8);
+        // Rests alone are left as they are.
+        expect(tuneOf({ tonic: 60, beatsPerBar: 4, events: [rest('a'), rest('b')] })?.notes).toHaveLength(2);
     });
 
     it('splits a note at each bar line it is held over, tied', () => {

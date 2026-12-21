@@ -77,6 +77,8 @@ async function boardMusic(page: Page): Promise<any> {
     return ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
 }
 const eventsOf = (music: any): (number | null)[][] => music.definition.events.map((e: { degree: number | null; beats: number }) => [e.degree, e.beats]);
+/** A crotchet rest as the board's music keeps it: a rest left in a bar, or one that fills the last bar. */
+const REST = { degree: null, octave: 0, beats: 1 };
 
 /** The middle of the head of a note in box `index`, on line or space `step`, in the page's pixels. */
 function headAt(index: number, step: number, layout: StaveLayout = IN_C): { x: number; y: number } {
@@ -291,11 +293,12 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Bar 2, beat 2: empty.');
         await pitchKey(page, 'E').click();
         await expect(said(page)).toHaveText('E in bar 2, beat 2.');
-        // The tune is kept with the project as it is written: the boxes left empty before a note are rests.
+        // The tune is kept with the project as it is written: the boxes left empty before a note are rests, and so are the
+        // beats after the last note to the end of its bar.
         const music = await boardMusic(page);
         expect(music).toMatchObject({ id: 'board', kind: 'pitch', set: 'notation', stave: { colours: false, names: true } });
         expect(music.definition).toMatchObject({ tonic: 60, beatsPerBar: 4 });
-        expect(eventsOf(music)).toEqual([[1, 1], [null, 1], [5, 1], [null, 1], [null, 1], [3, 1]]);
+        expect(eventsOf(music)).toEqual([[1, 1], [null, 1], [5, 1], [null, 1], [null, 1], [3, 1], [null, 1], [null, 1]]);
         expect(music.definition.events.map((e: { octave: number }) => e.octave).filter((o: number) => o !== 0), 'all in the octave from middle C').toEqual([]);
     });
 
@@ -363,7 +366,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // Choosing a length is not a change to the tune: Undo takes back the high C, and the dotted minim stays chosen.
         await page.locator('#btn-global-undo').click();
         await expect(said(page)).toHaveText('Undone: High C, held 3 beats, in bar 1, beat 4.');
-        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 1], [null, 1]]);
         expect(await chosen()).toEqual([false, false, true, false]);
         await page.locator('#btn-global-redo').click();
         await expect(said(page)).toHaveText('Redone: High C, held 3 beats, in bar 1, beat 4.');
@@ -373,12 +376,12 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await back(page).click();
         await expect(said(page)).toHaveText('Bar 2, beat 2: high C, held on.');
         const music = await boardMusic(page);
-        expect(eventsOf(music)).toEqual([[3, 2], [5, 1], [1, 3]]);
+        expect(eventsOf(music)).toEqual([[3, 2], [5, 1], [1, 3], [null, 1], [null, 1]]);
         expect(music.definition.events[2].octave, 'high C is do an octave up').toBe(1);
         await makeVideo(page);
         await setAudio(page, { tempo: 60 });
-        // 60 beats a minute after a four-beat count-in: a box a beat from 4 s, six boxes.
-        expect(await timings(page)).toEqual([[4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10]]);
+        // 60 beats a minute after a four-beat count-in: a box a beat from 4 s, the notes' six and the two rests that fill bar 2.
+        expect(await timings(page)).toEqual([[4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12]]);
         expect((await hook(page, 'getFiles')).vocal).toBe('my-board-full.wav');
         expect(await loudestNote(page, 4.05, 4.9), 'E from 4 s').toBe(64);
         expect(await loudestNote(page, 6.05, 6.9), 'G from 6 s').toBe(67);
@@ -412,14 +415,15 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // A control outside the stave keeps the keys typed on it.
         await page.locator('#btn-global-save').focus();
         await page.keyboard.press('e');
-        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        const cd = [[1, 1], [2, 1], [null, 1], [null, 1]];
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
 
         // A menu keeps its keys.
         await page.locator('#stave-time').focus();
         await page.keyboard.press('e');
         await page.keyboard.press('Delete');
         await expect(said(page)).toHaveText('Bar 1, beat 2: D.');
-        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
         // A dialog over the page has the keys: nothing is written behind it.
         await page.evaluate(() => {
             const d = Object.assign(document.createElement('div'), { id: 'a-dialog', className: 'load-report-overlay' });
@@ -428,13 +432,13 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         });
         await stave(page).focus();
         await page.keyboard.press('e');
-        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
         await page.evaluate(() => document.getElementById('a-dialog')!.remove());
         await type('e', 'E in bar 1, beat 2.');
         // With nothing focused, the keys still write.
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         await type('f', 'F in bar 1, beat 3.');
-        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [3, 1], [4, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [3, 1], [4, 1], [null, 1]]);
     });
 
     test('a note\'s length by the keys: 1 2 3 4 choose it; Tab reaches the notes, the arrows move between them and the focus shows; a pitch typed there writes it', async ({ page }) => {
@@ -479,7 +483,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await noteLength(page, 3).focus();
         await page.keyboard.press(' ');
         await expect(said(page)).toHaveText('Dotted minim: each new note lasts 3 beats.');
-        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 2], [null, 1]]);
+        // The rest written in bar 2 begins it, and three more fill it.
+        expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 2], [null, 1], [null, 1], [null, 1], [null, 1]]);
     });
 
     // Windows' high-contrast themes come both ways round: dark words on a light page and light words on a dark one.
@@ -583,7 +588,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('A in bar 2, beat 2.');
         await blueBox(page, 'bar 2, beat 3: a rest.');
         expect(darkest(await boardColour(page, a)), 'written: black').toBeLessThan(70);
-        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [null, 1], [null, 1], [null, 1], [6, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [null, 1], [null, 1], [null, 1], [6, 1], [null, 1], [null, 1]]);
         // Off the board, the pitch beside the pointer goes.
         const panel = (await page.locator('.stave-panel').boundingBox())!;
         await page.mouse.move(panel.x + 10, panel.y + panel.height - 10);
@@ -613,7 +618,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await redo.click();
         await expect(said(page)).toHaveText('Redone: D in bar 1, beat 2.');
         await expect(redo).toBeDisabled();
-        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [2, 1], [null, 1], [null, 1]]);
         // A setting is a change too.
         await page.locator('#stave-key').selectOption('55');
         await expect(said(page)).toHaveText('Key of G: F sharp.');
@@ -636,7 +641,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Bar 1, beat 1: F sharp.');
         // Still in the first space, where it was written: so F sharp now, ti in G.
         expect(darkest(await boardColour(page, headAt(0, F4, layoutOf(4, G_MAJOR))))).toBeLessThan(70);
-        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 55, events: [{ degree: 7, octave: 0, beats: 1 }] });
+        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 55, events: [{ degree: 7, octave: 0, beats: 1 }, REST, REST, REST] });
         await makeVideo(page);
         await openAudio(page);
         await expect(page.locator('#audio-key-field'), 'the key is the stave\'s').toBeHidden();
@@ -649,7 +654,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(pitchKey(page, 'B flat')).toHaveText('B♭');
         await expect(pitchKey(page, 'E flat')).toHaveText('E♭');
         await expect(pitchKey(page, 'F')).toHaveText('F');
-        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 58, events: [{ degree: 5, octave: 0, beats: 1 }] });
+        expect((await boardMusic(page)).definition).toMatchObject({ tonic: 58, events: [{ degree: 5, octave: 0, beats: 1 }, REST, REST, REST] });
         await makeVideo(page);
         expect(await loudestNote(page, 4.05, 4.9), 'F in B flat').toBe(65);
     });
@@ -704,7 +709,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(page.locator('#audio-countin'), 'a bar of 3/4').toHaveValue('3');
         await setAudio(page, { tempo: 60 });
         await expect(page.locator('#audio-countin'), 'kept after a change on the panel').toHaveValue('3');
-        expect(await timings(page)).toEqual([[3, 4], [4, 5], [5, 6], [6, 7]]);
+        // The fourth crotchet begins bar 2, and two rests fill it.
+        expect(await timings(page)).toEqual([[3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]]);
 
         await backToStave(page);
         await page.locator('#stave-time').selectOption('2');
@@ -783,7 +789,9 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await pitchKey(page, 'D').click();
         await pitchKey(page, 'E').click();
         await makeVideo(page);
-        expect(await timings(page)).toHaveLength(2);
+        // Two crotchets, and the two rests that fill their bar.
+        expect(eventsOf(await boardMusic(page))).toEqual([[2, 1], [3, 1], [null, 1], [null, 1]]);
+        expect(await timings(page)).toHaveLength(4);
         await backToStave(page);
         await expect(page.locator('#sync-view')).toBeHidden();
         await blueBox(page, 'bar 1, beat 3: a rest.');
@@ -795,7 +803,10 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await pitchKey(page, 'F').click();
         await expect(said(page)).toHaveText('F in bar 1, beat 3.');
         await makeVideo(page);
-        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5], [4.5, 5.25]]);
+        // F where a rest was: the bar as long, and one rest left in it.
+        expect(eventsOf(await boardMusic(page))).toEqual([[2, 1], [3, 1], [4, 1], [null, 1]]);
+        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5], [4.5, 5.25], [5.25, 6]]);
+        expect(await loudestNote(page, 4.55, 5.2), 'F, heard in the third box').toBe(65);
     });
 
     test('a board saved with its video, or on the stave before it, opens again on the stave as it was written', async ({ page }) => {
@@ -846,7 +857,21 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
         await blueBox(page, 'bar 1, beat 3: a rest.');
         await makeVideo(page);
-        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5]]);
+        expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5], [4.5, 5.25], [5.25, 6]]);
+
+        // Saved before boards filled the last bar with rests, its music ends on its last note: it opens the same, and its
+        // video made again has them.
+        expect(eventsOf(early.resources[0]), 'G and E, and the two rests that fill their bar').toEqual([[5, 1], [3, 1], [null, 1], [null, 1]]);
+        const before = { ...early, resources: [{ ...early.resources[0], definition: { ...early.resources[0].definition, events: early.resources[0].definition.events.slice(0, 2) } }] };
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(before), { name: 'before.json' });
+        await blueBox(page, 'bar 1, beat 3: a rest.');
+        await stave(page).focus();
+        await page.keyboard.press('Home');
+        await expect(said(page)).toHaveText('Bar 1, beat 1: G.');
+        await makeVideo(page);
+        expect(eventsOf(await boardMusic(page))).toEqual([[5, 1], [3, 1], [null, 1], [null, 1]]);
+        expect(await timings(page)).toHaveLength(4);
     });
 
     test('a project that opens without a tune the stave can write empties the stave, with nothing to undo, so the tune written before does not go into it', async ({ page }) => {
@@ -900,7 +925,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('A in bar 1, beat 1.');
         const now = await boardMusic(page);
         expect(now.definition, 'in the key and time the stave kept').toMatchObject({ tonic: 55, beatsPerBar: 3 });
-        expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G').toEqual([[2, 1]]);
+        expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G, and two rests fill its bar of 3/4').toEqual([[2, 1], [null, 1], [null, 1]]);
     });
 
     test('a board made from the stave cards before the stave opens as it was made, its audio made again from its cards, with its tune on the stave', async ({ page }) => {
@@ -943,8 +968,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await page.locator('#btn-global-redo').click();
         await expect.poll(async () => (await hook(page, 'getStyle')).exportRes).toBe('1080');
         await setAudio(page, { tempo: 120 });
-        // 120 beats a minute: half a second a beat after a four-beat count-in (2 s).
-        expect(await timings(page)).toEqual([[2, 2.5], [2.5, 3]]);
+        // 120 beats a minute: half a second a beat after a four-beat count-in (2 s), the two notes and the rests that fill their bar.
+        expect(await timings(page)).toEqual([[2, 2.5], [2.5, 3], [3, 3.5], [3.5, 4]]);
         expect((await hook(page, 'getStyle')).exportRes, 'the style chosen is kept').toBe('1080');
         expect((await boardMusic(page)).definition.tempo).toBe(120);
         await setAudio(page, { countIn: 0 });
@@ -968,7 +993,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         };
         const ag = await tuneOf('A', 'G');
         const ce = await tuneOf('C', 'E');
-        const AG = [[6, 1], [5, 1]], CE = [[1, 1], [3, 1]];
+        const AG = [[6, 1], [5, 1], [null, 1], [null, 1]], CE = [[1, 1], [3, 1], [null, 1], [null, 1]];
         const status = page.locator('#audio-status');
         /** The video open is of the tune `events` (scale point and beats) at `tempo`, and the Audio panel says its tempo. */
         const showing = async (events: number[][], tempo: number) => {
@@ -1289,7 +1314,7 @@ test.describe('Notation Create on a phone @notation-make', () => {
         expect(await boardMusic(page), 'nothing written').toBeUndefined();
         await pitchKey(page, 'C').tap();
         await expect(said(page)).toHaveText('C in bar 1, beat 3.');
-        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [1, 1]]);
+        expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [1, 1], [null, 1]]);
         expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'the board as wide as the phone allows').toBeLessThanOrEqual(0);
         for (const b of await keys(page).getByRole('button').all()) {
             const box = (await b.boundingBox())!;
@@ -1306,7 +1331,7 @@ test.describe('Notation Create on a phone @notation-make', () => {
         await noteLength(page, 3).tap();
         await pitchKey(page, 'A').tap();
         await expect(said(page)).toHaveText('A, held 3 beats, in bar 1, beat 3.');
-        expect(eventsOf(await boardMusic(page)), 'G, scale point 5, a minim; A, scale point 6, a dotted minim').toEqual([[5, 2], [6, 3]]);
+        expect(eventsOf(await boardMusic(page)), 'G, scale point 5, a minim; A, scale point 6, a dotted minim; three rests fill bar 2').toEqual([[5, 2], [6, 3], [null, 1], [null, 1], [null, 1]]);
         const tiles = await lengths(page).locator('.stave-length').evaluateAll((ts) => ts.map((t) => {
             const r = t.getBoundingClientRect();
             return { x: r.x, y: r.y, w: r.width, h: r.height };

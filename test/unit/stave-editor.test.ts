@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, eventsOf, layoutOf, lengthOf, write, type StaveTune } from '../../src/notation/stave-board';
+import { HIGHEST_STEP, LOWEST_STEP, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, barEndOf, eventsOf, layoutOf, lengthOf, write, type StaveTune } from '../../src/notation/stave-board';
 import {
     UNDO_LIMIT, act, apply, canRedo, canUndo, describeBox, newEditor, redo, spokenNoteOf, stepOfKey, undo, whereOf,
     type Editor, type EditorAction, type EditorState,
@@ -66,8 +66,9 @@ describe('writing on the stave', () => {
 
     it('writes a click outside the boxes in the nearest box the board has', () => {
         expect(notesOf(apply(state(NEW_TUNE, 0), { type: 'place', index: -2, step: 0 }).state.tune)).toEqual([[0, 1, 0]]);
-        // Past the last box a tune can reach it is refused as the last box is: as one more than the board's music can hold.
-        expect(apply(state(NEW_TUNE, 0), { type: 'place', index: MAX_BOXES + 44, step: 0 }).say).toContain(`this would make ${MAX_BOXES + 1}.`);
+        // Past the last box a tune can reach it is refused as the last box is: more than the board's music can hold, the
+        // empty boxes before it, the note, and the three rests that fill its bar.
+        expect(apply(state(NEW_TUNE, 0), { type: 'place', index: MAX_BOXES + 44, step: 0 }).say).toContain(`this would make ${MAX_BOXES + 4}.`);
     });
 
     it('writes nothing for a line or space off the board', () => {
@@ -97,10 +98,20 @@ describe('writing on the stave', () => {
             expect(r.state, action.type).toBe(s);
             expect(r.at).toBeNull();
         }
-        expect(apply(s, { type: 'pitch', step: 0 }).say).toBe(`A tune can have up to ${MAX_EVENTS} notes and rests (an empty box before a note counts as a rest), and this would make ${MAX_EVENTS + 1}. Take some out, or make a second board.`);
-        // Empty boxes before it count: a note three boxes past the end of a tune one short of full makes three rests and itself.
+        // A note after 16 whole bars starts bar 17, and three rests fill it: four more.
+        expect(apply(s, { type: 'pitch', step: 0 }).say).toBe(`A tune can have up to ${MAX_EVENTS} notes and rests (every rest on the stave counts, the ones that fill its last bar too), and this would make ${MAX_EVENTS + 4}. Take some out, or make a second board.`);
+        // Empty boxes before it count: a note three boxes past the end of a tune one short of full makes three rests,
+        // itself, and the rest that fills its bar.
         const short = crotchets(MAX_EVENTS - 1);
-        expect(apply(state(short, MAX_EVENTS + 2), { type: 'pitch', step: 0 }).say).toContain(`this would make ${MAX_EVENTS + 3}.`);
+        expect(eventsOf(short), 'one short, with the rest that ends its last bar').toHaveLength(MAX_EVENTS);
+        expect(apply(state(short, MAX_EVENTS + 2), { type: 'pitch', step: 0 }).say).toContain(`this would make ${MAX_EVENTS + 4}.`);
+        // In 3/4 the rests that fill the last bar make the 64th crotchet one too many: 63 are 21 whole bars, and a 64th
+        // starts bar 22, which two rests fill.
+        const waltz = { ...crotchets(MAX_EVENTS - 1), time: 3 as const };
+        expect(eventsOf(waltz)).toHaveLength(MAX_EVENTS - 1);
+        const refused = apply(state(waltz, MAX_EVENTS - 1), { type: 'pitch', step: 0 });
+        expect(refused.at).toBeNull();
+        expect(refused.say).toContain(`this would make ${MAX_EVENTS + 2}.`);
         // Over a note it is a change, not one more: still allowed when full.
         const over = apply(s, { type: 'place', index: 5, step: 3 });
         expect(over.at).toBe(5);
@@ -119,28 +130,35 @@ describe('writing on the stave', () => {
             expect(r.state, action.type).toBe(ok.state);
             expect(r.at).toBeNull();
         }
-        expect(apply(ok.state, { type: 'rest' }).say).toBe(`A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${MAX_TUNE_BEATS + 1}. Take some out, or make a second board.`);
+        // A rest after the last bar starts a bar more, which rests fill: it would last to the end of that bar.
+        expect(apply(ok.state, { type: 'rest' }).say).toBe(`A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${MAX_TUNE_BEATS + 4}. Take some out, or make a second board.`);
         expect(apply(ok.state, { type: 'pitch', step: 0 }).say, 'a semibreve more').toContain(`this would make ${MAX_TUNE_BEATS + 4}.`);
-        // At exactly MAX_EVENTS notes and rests it is the beats that are too many, so it is said in beats: 42 semibreves
-        // and 21 crotchets are 63 notes and 189 beats, and a semibreve more would be 64 notes and 193 beats.
-        const most = tuneFrom([...Array.from({ length: 42 }, () => [0, 4] as [number, number]), ...Array.from({ length: 21 }, () => [0, 1] as [number, number])]);
-        expect([eventsOf(most).length, lengthOf(most)]).toEqual([MAX_EVENTS - 1, 189]);
-        expect(apply(state(most, 189, 4), { type: 'pitch', step: 0 }).say).toContain(`last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make 193.`);
-        // A semibreve a beat later would end on beat 193: refused too, and said in beats.
+        // At exactly MAX_EVENTS notes and rests it is the beats that are too many, so it is said in beats: 43 semibreves
+        // and 17 crotchets are 60 notes over 189 beats, 63 with the rests that end their bar on beat 192; a semibreve more
+        // would end on beat 193, and with the three rests that fill its bar be 64, lasting 196 beats.
+        const most = tuneFrom([...Array.from({ length: 43 }, () => [0, 4] as [number, number]), ...Array.from({ length: 17 }, () => [0, 1] as [number, number])]);
+        expect([eventsOf(most).length, lengthOf(most), barEndOf(most)]).toEqual([MAX_EVENTS - 1, 189, MAX_TUNE_BEATS]);
+        expect(apply(state(most, 189, 4), { type: 'pitch', step: 0 }).say).toContain(`last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make 196.`);
+        // A semibreve a beat later would end on beat 193: refused too, and said in beats, to the end of its bar.
         const late = apply(state(long, 189, 4), { type: 'pitch', step: 0 });
         expect(late.at).toBeNull();
-        expect(late.say).toContain(`this would make ${MAX_TUNE_BEATS + 1}.`);
+        expect(late.say).toContain(`this would make ${MAX_TUNE_BEATS + 4}.`);
+        // A crotchet in the last bar ends the tune on beat 192 with its rests, the most it can last: written.
+        const last = apply(state(long, 188, 1), { type: 'pitch', step: 0 });
+        expect(last.at).toBe(188);
+        expect(barEndOf(last.state.tune)).toBe(MAX_TUNE_BEATS);
         // Written over, a note is a change, not one more: still allowed at the end.
         expect(apply(state(ok.state.tune, 4, 4), { type: 'pitch', step: 5 }).at).toBe(4);
     });
 
     it('refuses a rest written over a long note when the boxes it leaves empty would make the tune too long', () => {
-        // 61 crotchets, a semibreve, and one more crotchet: 63 notes. A rest at the semibreve leaves three empty boxes before the last note.
-        const t = tuneFrom([...Array.from({ length: 61 }, () => [0, 1] as [number, number]), [2, 4], [0, 1]]);
-        expect(eventsOf(t)).toHaveLength(63);
-        const r = apply(state(t, 61), { type: 'rest' });
+        // 62 crotchets, a semibreve and a minim: 64 notes in 17 whole bars. A rest at the semibreve leaves three empty
+        // boxes before the minim.
+        const t = tuneFrom([...Array.from({ length: 62 }, () => [0, 1] as [number, number]), [2, 4], [0, 2]]);
+        expect([eventsOf(t).length, barEndOf(t)]).toEqual([MAX_EVENTS, 68]);
+        const r = apply(state(t, 62), { type: 'rest' });
         expect(r.at).toBeNull();
-        expect(r.say).toContain('this would make 66.');
+        expect(r.say).toContain('this would make 67.');
     });
 
     it('keeps the blue box on the board: a note written at the end of the longest tune leaves it at the last box', () => {
@@ -272,12 +290,17 @@ describe('changing a note', () => {
     });
 
     it('refuses to take out a long note whose empty boxes would make the tune too long', () => {
-        const t = tuneFrom([...Array.from({ length: 61 }, () => [0, 1] as [number, number]), [2, 4], [0, 1]]);
-        const r = apply(state(t, 62), { type: 'clear' });
+        // 62 crotchets, a semibreve and a minim: 64 notes. Without the semibreve its four boxes are rests: 67.
+        const t = tuneFrom([...Array.from({ length: 62 }, () => [0, 1] as [number, number]), [2, 4], [0, 2]]);
+        const r = apply(state(t, 63), { type: 'clear' });
         expect(r.at).toBeNull();
         expect(r.state.tune).toBe(t);
-        expect(r.say).toContain('this would make 66.');
-        expect(apply(state(t, 65), { type: 'back' }).at).toBeNull();
+        expect(r.say).toContain('this would make 67.');
+        expect(apply(state(t, 66), { type: 'back' }).at).toBeNull();
+        // Nor the last: while its bar has other notes, its boxes become the rests that fill the bar, two for one here: 65.
+        const last = apply(state(t, 66), { type: 'clear' });
+        expect(last.at).toBeNull();
+        expect(last.say).toContain('this would make 65.');
     });
 });
 

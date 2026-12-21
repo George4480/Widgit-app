@@ -4,8 +4,8 @@
 //
 // A pitch key writes its note in the blue box, held for the beats the teacher chose, and the blue box moves on past it;
 // Rest writes a rest there (a rest fills one box). ◀ ▶ move the blue box, so a note is changed by writing over it. A
-// change that would make the tune longer than a board's music can be (MAX_EVENTS notes and rests, each empty box before
-// a note counting as a rest, or MAX_TUNE_BEATS beats, so it plays at any tempo) is refused, and said.
+// change that would make the tune longer than a board's music can be (MAX_EVENTS notes and rests, every rest the stave
+// draws counting, or MAX_TUNE_BEATS beats to the end of its last bar, so it plays at any tempo) is refused, and said.
 //
 // Pure: src/workspace/stave-maker.ts draws the board and passes on what was pressed.
 
@@ -105,8 +105,8 @@ export function describeBox(tune: StaveTune, index: number): string {
 /** Why a change is refused that would make the tune longer than a board's music can be: too many notes and rests, or too many beats. */
 const tooLong = (next: StaveTune): string => {
     const events = eventsOf(next).length;
-    if (events > MAX_EVENTS) return `A tune can have up to ${MAX_EVENTS} notes and rests (an empty box before a note counts as a rest), and this would make ${events}. Take some out, or make a second board.`;
-    return `A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${lengthOf(next)}. Take some out, or make a second board.`;
+    if (events > MAX_EVENTS) return `A tune can have up to ${MAX_EVENTS} notes and rests (every rest on the stave counts, the ones that fill its last bar too), and this would make ${events}. Take some out, or make a second board.`;
+    return `A tune can last up to ${MAX_TUNE_BEATS} beats, so it plays at any tempo, and this would make ${barEndOf(next)}. Take some out, or make a second board.`;
 };
 
 /** What a key's signature is, as it is said: "Key of G: F sharp." */

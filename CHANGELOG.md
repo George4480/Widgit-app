@@ -4,6 +4,36 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: the rests that fill the last bar are heard and lit
+
+**Where this comes from:** the owner asked that once a note is written in a bar, the rest of the bar is rests (21
+December 2026). Drawn alone, those rests would be the only ones on the board that the video, the beat and Practise the
+rhythm left out, and a rest written at the end of a bar would look the same as one of them but play differently. So
+they are part of the tune's music too.
+- **In the video.** It lights each of them in turn, as it lights a rest written in the bar, and ends with the last bar,
+  not on the last note. The beat goes on through them, in the Backing track and in the Full track when it has the beat.
+  A tune that ends inside a bar now lasts to the end of that bar: up to 3 beats longer in 4/4.
+- **In Practise the rhythm.** The last bar is whole: its rests are beats of it, silent and shown as rests, as the stave
+  draws them. A tune is never shorter than a bar now, so under a count-in of one bar it is counted in by clicks, not
+  knocks; under a longer one (2/4 starts with four beats, two bars) a tune of one bar is still knocked in.
+- **Saved and opened.** The board's music keeps them, each a rest of one beat, so a rest written at the end of a bar is
+  the same music as none. A board opens again with the blue box after its last note, as it was written. A board saved
+  before this keeps its music as it was until it is made again; its video then has them too.
+- **The limit.** A tune can have up to 64 notes and rests, and these rests count, as every rest on the stave does; the
+  message says so. So in 3/4 a tune can have 63 crotchets, not 64: a 64th starts bar 22, and the two rests that fill it
+  make 66. At the limit, taking out a long last note can be refused, as its beats become rests that fill its bar. A
+  board saved before this with 62 to 64 notes and rests that ends inside a bar cannot be put on the stave: it opens as
+  it was made, and the stave says its tune cannot be written there. How long a tune can last is unchanged (192 beats is
+  whole bars of each time), but a tune too long is now said in beats to the end of its last bar.
+- Tests whose expectations changed: `test/unit/stave-board.test.ts`, `stave-editor.test.ts`, `compile-stave.test.ts`
+  and `rhythm-practice.test.ts` (the music, cues, timings, counts and messages with the last bar whole;
+  `compile-stave.test.ts` now lists the tracks in the order of their ids, as every project does, where it had relied on
+  the order their hashes happened to fall in), `notation-make.spec.ts` (the music and timings of each board made) and
+  `rhythm-practice.spec.ts` (the last bar whole; the tune knocked in is a bar of 2/4). New: a tune opening again without
+  the rests that only fill its bar, the same music either way; the 3/4 limit and the long last note at the limit; the
+  beat through the rests; a board saved before this opening the same and made again with them; and F heard in the video
+  where a rest was.
+
 ## Unreleased — Notation's Create: rests fill the bar a note is written in
 
 **Where this comes from:** the owner asked that once a note is written in a bar, the rest of the bar is rests, fewer as

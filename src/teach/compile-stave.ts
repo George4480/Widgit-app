@@ -3,8 +3,8 @@
 // The board is the tune drawn on A4 pages (src/notation/stave-page.ts). In the video each line of stave it reaches is a
 // picture of that line, and each beat's box is a cue: a picture of the box cut from the same drawing, over the line, timed
 // from the tempo. A note held three beats lights its three boxes in turn, and a rest lights its box, so the video lights
-// one box a beat from the first box to the end of the tune, as the mock-up the owner approved shows. It opens on the
-// sheet ("Follow the sheet"), where the board is seen whole.
+// one box a beat from the first box to the end of the tune's last bar (its rests included), as the mock-up the owner
+// approved shows. It opens on the sheet ("Follow the sheet"), where the board is seen whole.
 //
 // The tune is kept as music (format 0.2.1 `resources`, with `stave`: how its notes are shown), in its key and time, so the
 // board opens on the stave again as it was written. Its tracks are a Pitch board's (src/teach/compile-pitch.ts): each
@@ -14,7 +14,7 @@
 
 import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { schedule } from '../music/rhythm';
-import { STAVE_PAGE, boxOf, eventsOf, keyOfTune, layoutOf, lengthOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
+import { STAVE_PAGE, boxOf, cueCount, eventsOf, keyOfTune, layoutOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type ProjectDraft } from '../project';
 import type { BoardResource } from '../project/resources';
 import { BoardError, boardTracks, marksFollowing, type BoardMarks, type CompiledBoard } from './compile-board';
@@ -71,12 +71,12 @@ export function onPictureGrid(r: Rect): Rect {
 
 /**
  * The pictures of the video a tune makes, page by page: on each page, the lines of stave the tune reaches, in order,
- * then each box from the first to the end of the tune. A line's picture is drawn first, so its boxes are over it.
+ * then each box from the first to the end of the tune's last bar. A line's picture is drawn first, so its boxes are over it.
  */
 export function stavePlaces(tune: StaveTune): StavePlace[][] {
     const layout = layoutOf(tune.time, keyOfTune(tune));
     const pages: { lines: StavePlace[]; boxes: StavePlace[] }[] = [];
-    for (let i = 0; i < lengthOf(tune); i++) {
+    for (let i = 0; i < cueCount(tune); i++) {
         const b = boxOf(layout, i);
         while (pages.length <= b.page) pages.push({ lines: [], boxes: [] });
         const p = pages[b.page];
@@ -86,7 +86,7 @@ export function stavePlaces(tune: StaveTune): StavePlace[][] {
     return pages.map((p) => [...p.lines, ...p.boxes]);
 }
 
-/** The tune as a board's music: its key's tonic, its time, and each note and rest an event, every empty box before the end a rest. */
+/** The tune as a board's music: its key's tonic, its time, and each note and rest an event, every empty box to the end of its last bar a rest. */
 export function musicOf(tune: StaveTune, title: string, tempo: number, countIn: number): PitchDefinition {
     try {
         return parsePitch({

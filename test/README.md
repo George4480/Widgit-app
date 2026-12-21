@@ -1157,8 +1157,11 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
 - the page: whole bars on a line (four of 4/4, five of 3/4, eight of 2/4), six lines a page, each box a little wider than
   its note, and every box and line or space found under a point;
 - the tune: a note in as many boxes as its beats, a rest in one, at most 64 notes and rests and at most 192 beats (so
-  the longest is music within 300 seconds at every tempo and count-in, and no longer one opens on the stave); as music
-  (each note its scale point in the key, each empty box before the end a rest) and back, in every key and time; a board
+  the longest is music within 300 seconds at every tempo and count-in, and no longer one opens on the stave), every rest
+  on the stave counting (in 3/4, 63 crotchets and not 64; at the limit, a long last note not taken out); as music (each
+  note its scale point in the key, each empty box before the end and each beat to the end of the last bar a rest) and
+  back, in every key and time, opening with the blue box after its last note whether or not its music has the rests that
+  fill its bar; a board
   of stave or pitch cards opened on the stave; ties over bar lines; the count-in in whole bars of the time;
 - what each pitch key, Rest, arrow, click, key typed and setting does and says, and Undo and Redo (settings too; at most
   200 changes kept);
@@ -1166,9 +1169,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   dots, holds, ties, rests (in each box left silent in a bar the tune reaches, the last bar filled to its end, and none in
   the empty bars after it), the pitches under the notes, Bell colours, the see-through note under the pointer, the box
   lit in the video, and each line's band holding all that is drawn for it;
-- the video: a box lit a beat over the picture of its line, a rest lit in its turn, only the lines and pages the tune
-  reaches, on the sheet, its settings and marks kept when made again; its music and sound (each note at its pitch in the
-  key, a rest silent, the beat accenting the first beat of each bar), its tracks, and the tunes that cannot be made.
+- the video: a box lit a beat over the picture of its line, a rest lit in its turn, the rests that fill the last bar
+  too and nothing after it, only the lines and pages the tune reaches, on the sheet, its settings and marks kept when
+  made again; its music and sound (each note at its pitch in the key, a rest silent, the beat accenting the first beat
+  of each bar and going on through the last bar's rests), its tracks, and the tunes that cannot be made.
 
 `test/e2e/notation-make.spec.ts` (`@notation-make`) tests the page at `/resource-creator-notation/`:
 - opening on the stave: the four notes over the eight pitch keys C to High C, Rest, ◀ ▶, Time, Key, Bell colours (off)
@@ -1211,8 +1215,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   keeping all six; a project opened while the panel makes the video again (each order, as KD98's test, chosen as
   packages) the one open, its tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a count-in of 8 made
   into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
-  opening on the stave as written and made again the same; an old stave-card board opening as it was made, its audio
-  from its cards, its tune on the stave;
+  opening on the stave as written and made again the same, and one saved before the last bar was filled opening the
+  same and made again with its rests; each board's music and timings with its last bar whole, and a note written over
+  one of its rests heard where the rest was; an old stave-card board opening as it was made, its audio from its cards,
+  its tune on the stave;
 - Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
@@ -1239,15 +1245,16 @@ its attacks are at 0, 0.75, 2.25 and 4.5 s (`docs/phrase-handoff.md`).
 and `phraseTrack` (`src/exercises/sound.ts`):
 - the brief's tune: Strike, Strike, Hold, Strike | Hold (from bar 1, beat 4), Rest, Strike, Hold; its events against the
   source's (each id, each length, a note one onset and a rest none);
-- bars of three (at 100 beats a minute) and of two, a short last bar, silence before a sound in its event, and several
-  sounds in one event;
+- bars of three (at 100 beats a minute) and of two, the stave's last bar filled with rests, a short last bar in music
+  made elsewhere, silence before a sound in its event, and several sounds in one event;
 - each refusal, word for word: a bar of other than 2, 3 or 4 beats, no notes, and a sound part of the way through a
   beat; and input frozen and left unchanged;
 - the sound: one hummed attack a note at 0, 0.75, 2.25 and 4.5 s after a 3 s count-in, each held for 0.88 of its length,
   none on the rest and silence after each hum; the count-in accented on the first beat of a bar, and knocked when the
   tune is shorter than it; the steady beat's clicks, a rest then a click alone, and every sound listed in the order it
   is heard; the voice chosen by how long each sound lasts, not its event, and a very short sound before a long one
-  still hummed for Rhythm's least, 0.08 s; no count-in.
+  still hummed for Rhythm's least, 0.08 s; no count-in. Knocked in: a bar of 2/4 under a count-in of four beats; two
+  crotchets in 4/4 are a bar with the rests that fill it, and clicked in.
 
 `test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls. Its first case, the brief's tune
 and the #107 check, is `@smoke`, so the Firefox and WebKit job runs it too; the touch cases emulate a phone, which
@@ -1266,11 +1273,12 @@ so in the report ("no sound"):
   the Audio panel), and only B heard, each bar of three filling its row; the tune, its spelling, the blue box and Undo
   and Redo as they were; a finished rhythm not heard again in the next;
 - Stop rhythm stopping the sound at once and saying so, and Play then starting it again, one sound at a time; a tune
-  shorter than its count-in, knocked in and clapped;
+  shorter than its count-in (a bar of 2/4 under two bars of count-in), knocked in and clapped;
 - the steady beat switch (by the keyboard and by a click): its exact tracks with and without clicks, a change while
   playing stopping the sound and saying so, nothing written back to the tune or its Audio setting (whether the switch
   was left on or off), and as the tune has it when opened again;
-- a short last bar keeping the width of its beats; a held beat dashed and a rest on another ground, not colour alone;
+- the last bar whole, as the stave draws it: the rest written and the rests that fill the bar each a beat as wide as the
+  beats before, and no bar after it; a held beat dashed and a rest on another ground, not colour alone;
 - each beat lit in time: on the page's clock, beat b lights 3 + 0.75 b s after the sound is first heard (never before,
   within 0.1 s; 2 to 4 ms here), none in the count-in, the last going out as the tune ends, and the beats lit at the
   brief's attacks the struck ones. The sound is taken as heard after the delay the browser reports: a real speaker's
