@@ -302,38 +302,56 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(music.definition.events.map((e: { octave: number }) => e.octave).filter((o: number) => o !== 0), 'all in the octave from middle C').toEqual([]);
     });
 
-    test('a bar is filled with rests once a note is written in it, fewer as notes fill it, and the bars after it stay empty', async ({ page }) => {
+    test('a bar is filled with rests once a note is written in it, grouped by its strong beats and fewer as notes fill it, and the bars after it stay empty', async ({ page }) => {
         await startMaking(page);
-        /** Ink in box `index` in the two spaces either side of the middle line, where a rest is drawn and a note in them is not. */
-        const restInk = async (index: number) => {
-            const b = boxOf(IN_C, index), s = STAVE_PAGE.space, top = staveTop(b.line), x = b.rect.x + b.rect.width / 2 - 0.5 * s;
-            return (await boardInk(page, { x, y: top + 1.15 * s, width: s, height: 0.7 * s })) + (await boardInk(page, { x, y: top + 2.15 * s, width: s, height: 0.7 * s }));
+        /**
+         * The rests drawn in bars 1 and 2, read from the board's pixels: a bar's whole-bar rest ("bar"), its block hung under
+         * the fourth line in the middle of the bar, where nothing else is drawn; or else for each beat a crotchet rest
+         * ("crotchet"), its tail in the space under the middle line of its box, a minim rest ("minim"), its block on that
+         * line with nothing under it, or no rest (""). A note's head, stem and hold are not drawn there for C, D or E.
+         */
+        const restsDrawn = async () => {
+            const s = STAVE_PAGE.space, top = staveTop(0), out: string[] = [];
+            for (let bar = 0; bar < 2; bar++) {
+                const first = boxOf(IN_C, 4 * bar).rect, last = boxOf(IN_C, 4 * bar + 3).rect, middle = (first.x + last.x + last.width) / 2;
+                if (await boardInk(page, { x: middle - 0.4 * s, y: top + 1.15 * s, width: 0.8 * s, height: 0.25 * s }) > 0.5) {
+                    out.push('bar');
+                    continue;
+                }
+                for (let b = 0; b < 4; b++) {
+                    const r = boxOf(IN_C, 4 * bar + b).rect, x = r.x + r.width / 2 - 0.5 * s;
+                    const under = await boardInk(page, { x, y: top + 2.15 * s, width: s, height: 0.7 * s });
+                    const on = await boardInk(page, { x, y: top + 1.6 * s, width: s, height: 0.25 * s });
+                    out.push(under > 0.05 ? 'crotchet' : on > 0.5 ? 'minim' : '');
+                }
+            }
+            return out;
         };
-        const rested = async (boxes: number) => Promise.all(Array.from({ length: boxes }, (_, i) => restInk(i).then((ink) => ink > 0.05)));
-        expect(await rested(8), 'nothing written: no rests').toEqual([false, false, false, false, false, false, false, false]);
+        const NONE = ['', '', '', ''];
+        expect(await restsDrawn(), 'nothing written: no rests').toEqual([...NONE, ...NONE]);
         await pitchKey(page, 'C').click();
         await expect(said(page)).toHaveText('C in bar 1, beat 1.');
-        expect(await rested(8), 'a crotchet: the rest of its bar is rests, and bar 2 is empty').toEqual([false, true, true, true, false, false, false, false]);
+        expect(await restsDrawn(), 'a crotchet: a crotchet rest on beat 2 and a minim rest on beats 3 and 4, and bar 2 is empty').toEqual(['', 'crotchet', 'minim', '', ...NONE]);
         await blueBox(page, 'bar 1, beat 2: a rest.');
         await noteLength(page, 2).click();
         await pitchKey(page, 'D').click();
         await expect(said(page)).toHaveText('D, held 2 beats, in bar 1, beat 2.');
-        expect(await rested(8), 'a minim more: one rest left').toEqual([false, false, false, true, false, false, false, false]);
+        expect(await restsDrawn(), 'a minim more: one crotchet rest left').toEqual(['', '', '', 'crotchet', ...NONE]);
         await noteLength(page, 1).click();
         await pitchKey(page, 'E').click();
-        expect(await rested(8), 'the bar full: no rests').toEqual([false, false, false, false, false, false, false, false]);
+        expect(await restsDrawn(), 'the bar full: no rests').toEqual([...NONE, ...NONE]);
         await blueBox(page, 'bar 2, beat 1: empty.');
-        // A rest written first in a bar fills it as a note does, and taking it back empties the bar again.
+        // A rest written first in a bar fills it as a note does: a whole-bar rest. Taking it back empties the bar again.
         await page.getByRole('button', { name: 'Rest' }).click();
         await expect(said(page)).toHaveText('Rest in bar 2, beat 1.');
-        expect(await rested(8)).toEqual([false, false, false, false, true, true, true, true]);
+        expect(await restsDrawn()).toEqual([...NONE, 'bar']);
         await blueBox(page, 'bar 2, beat 2: a rest.');
         await stave(page).focus();
         await page.keyboard.press('Delete');
         await expect(said(page)).toHaveText('Bar 2, beat 2 is a rest already.');
         await page.keyboard.press('Control+z');
         await expect(said(page)).toHaveText('Undone: Rest in bar 2, beat 1.');
-        expect(await rested(8)).toEqual([false, false, false, false, false, false, false, false]);
+        expect(await restsDrawn()).toEqual([...NONE, ...NONE]);
         await blueBox(page, 'bar 2, beat 1: empty.');
     });
 

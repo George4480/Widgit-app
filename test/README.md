@@ -1162,13 +1162,18 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   note its scale point in the key, each empty box before the end and each beat to the end of the last bar a rest) and
   back, in every key and time, opening with the blue box after its last note whether or not its music has the rests that
   fill its bar; a board
-  of stave or pitch cards opened on the stave; ties over bar lines; the count-in in whole bars of the time;
+  of stave or pitch cards opened on the stave; ties over bar lines; its rests grouped by the bar's strong beats (a
+  whole-bar rest for a bar with no note, in each time; a minim rest only from beat 1, or beat 3 of 4/4; a crotchet rest
+  for any other silent beat), checked for every bar of crotchets and silences in each time, a rest written there and a
+  box left empty alike, each silent box in exactly one rest; the count-in in whole bars of the time;
 - what each pitch key, Rest, arrow, click, key typed and setting does and says, and Undo and Redo (settings too; at most
   200 changes kept);
 - the drawing: the staves, clef, key signatures, time, the dashed boxes and the blue one, heads, stems, ledger lines,
-  dots, holds, ties, rests (in each box left silent in a bar the tune reaches, the last bar filled to its end, and none in
-  the empty bars after it), the pitches under the notes, Bell colours, the see-through note under the pointer, the box
-  lit in the video, and each line's band holding all that is drawn for it;
+  dots, holds, ties, rests (for the boxes left silent in a bar the tune reaches, the last bar filled to its end, and none
+  in the empty bars after it: a crotchet or minim rest in its first box, a whole-bar rest in the middle of its bar, each
+  painted in its own shape, the minim rest on the middle line and the whole-bar rest hung from the line above), the
+  pitches under the notes, Bell colours, the see-through note under the pointer, the box lit in the video, and each
+  line's band holding all that is drawn for it, each kind of rest inside the boxes it is silent for;
 - the video: a box lit a beat over the picture of its line, a rest lit in its turn, the rests that fill the last bar
   too and nothing after it, only the lines and pages the tune reaches, on the sheet, its settings and marks kept when
   made again; its music and sound (each note at its pitch in the key, a rest silent, the beat accenting the first beat
@@ -1196,10 +1201,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   pointer first), and the keys typed (C to B, Shift+C, R, the arrows, Delete, Backspace, Home, End, PageUp and
   PageDown), each said; keys left alone with Ctrl, in a menu, on a control outside the stave and under a dialog; a key
   the board uses stopping the browser's own;
-- the rests that fill a bar, read from the board's pixels: none on an empty board; once a note is written in a bar, a
-  rest in each beat of it after the note, fewer as notes fill it and none once it is full; none in the bar after it; a
-  rest written first in a bar filling it too, Delete on one of its rests saying it is a rest already, and Undo emptying
-  the bar again;
+- the rests that fill a bar, read from the board's pixels by their shapes: none on an empty board; once a crotchet is
+  written in a bar of 4/4, a crotchet rest on beat 2 and a minim rest on beats 3 and 4; one crotchet rest once a minim
+  follows it, and none once the bar is full; none in the bar after it; a rest written first in a bar making it a
+  whole-bar rest, Delete on one of its beats saying it is a rest already, and Undo emptying the bar again;
 - Undo and Redo, on the app bar and as Ctrl+Z and Ctrl+Y, settings included, the project's own history untouched, and
   kept through making the video; on the video, Undo and Redo the video's; a project that opens with no tune the stave
   can write (none, another set's, one in another key) emptying the stave in its key and time, with nothing to undo and

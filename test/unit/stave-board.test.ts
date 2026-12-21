@@ -5,8 +5,8 @@ import {
     BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES, STAVE_KEYS,
     STAVE_PAGE, STEPS, TIMES, barEndOf, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
     layoutOf, lengthOf, midiOfStep,
-    noteAt, pagesOf, partsOf, pitchNameOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
-    type BeatsPerBar, type StaveKey, type StaveTune,
+    noteAt, pagesOf, partsOf, pitchNameOf, restsOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
+    type BeatsPerBar, type RestKind, type StaveKey, type StaveTune,
 } from '../../src/notation/stave-board';
 
 const key = (name: string): StaveKey => STAVE_KEYS.find((k) => k.name === name)!;
@@ -379,6 +379,82 @@ describe('writing a tune', () => {
         expect(partsOf({ at: 0, beats: 4 }, 3)).toEqual([{ at: 0, beats: 3 }, { at: 3, beats: 1 }]);
         expect(partsOf({ at: 1, beats: 4 }, 2)).toEqual([{ at: 1, beats: 1 }, { at: 2, beats: 2 }, { at: 4, beats: 1 }]);
         expect(partsOf({ at: 4, beats: 4 }, 4)).toEqual([{ at: 4, beats: 4 }]);
+    });
+
+    it('writes its rests as the bar\'s strong beats group them: a whole-bar rest for a bar with no note, a minim rest only from beat 1 or 4/4\'s beat 3', () => {
+        /** A bar or more written from a pattern, a beat a letter: n a crotchet, r a rest written, - a box left empty. */
+        const from = (time: BeatsPerBar, pattern: string) => {
+            let t: StaveTune = { ...NEW_TUNE, time };
+            [...pattern.replace(/ /g, '')].forEach((c, at) => { if (c !== '-') t = write(t, at, c === 'n' ? 2 : null, 1); });
+            return t;
+        };
+        const rests = (time: BeatsPerBar, pattern: string) => restsOf(from(time, pattern)).map((r) => [r.at, r.kind]);
+        // 4/4, its pulse strong, weak, medium, weak: a minim rest on beats 1-2 or 3-4, never across the middle.
+        expect(rests(4, 'n---'), 'a crotchet, then a crotchet rest and a minim rest').toEqual([[1, 'crotchet'], [2, 'minim']]);
+        expect(rests(4, 'nn--')).toEqual([[2, 'minim']]);
+        expect(rests(4, 'nnn-')).toEqual([[3, 'crotchet']]);
+        expect(rests(4, 'nnnn')).toEqual([]);
+        expect(rests(4, '-n--')).toEqual([[0, 'crotchet'], [2, 'minim']]);
+        expect(rests(4, '--n-')).toEqual([[0, 'minim'], [3, 'crotchet']]);
+        expect(rests(4, '---n'), 'three beats: a minim rest and a crotchet rest').toEqual([[0, 'minim'], [2, 'crotchet']]);
+        expect(rests(4, 'n--n'), 'beats 2 and 3: two crotchet rests').toEqual([[1, 'crotchet'], [2, 'crotchet']]);
+        expect(rests(4, '-nn-')).toEqual([[0, 'crotchet'], [3, 'crotchet']]);
+        expect(rests(4, 'n-n-')).toEqual([[1, 'crotchet'], [3, 'crotchet']]);
+        expect(rests(4, 'r'), 'a rest written first: a whole-bar rest').toEqual([[0, 'bar']]);
+        expect(rests(4, 'rrrr')).toEqual([[0, 'bar']]);
+        // 3/4, strong, weak, weak: a minim rest on beats 1-2; beats 2 and 3 are two crotchet rests.
+        expect(rests(3, 'n--'), 'a crotchet, then two crotchet rests').toEqual([[1, 'crotchet'], [2, 'crotchet']]);
+        expect(rests(3, '--n')).toEqual([[0, 'minim']]);
+        expect(rests(3, '-n-')).toEqual([[0, 'crotchet'], [2, 'crotchet']]);
+        expect(rests(3, 'nn-')).toEqual([[2, 'crotchet']]);
+        expect(rests(3, 'r'), 'a whole-bar rest in 3/4 too').toEqual([[0, 'bar']]);
+        // 2/4, strong, weak: a crotchet rest for one beat, a whole-bar rest for both.
+        expect(rests(2, 'n-')).toEqual([[1, 'crotchet']]);
+        expect(rests(2, '-n')).toEqual([[0, 'crotchet']]);
+        expect(rests(2, 'r'), 'a whole-bar rest in 2/4 too').toEqual([[0, 'bar']]);
+        // Each bar for itself: a bar left empty before a note is a whole-bar rest; the empty bars after the end have none.
+        expect(rests(4, 'n--- ---- --n')).toEqual([[1, 'crotchet'], [2, 'minim'], [4, 'bar'], [8, 'minim'], [11, 'crotchet']]);
+        expect(rests(3, '--- n')).toEqual([[0, 'bar'], [4, 'crotchet'], [5, 'crotchet']]);
+        expect(restsOf(NEW_TUNE)).toEqual([]);
+        // A held note's boxes are not silent, over a bar line too: beat 4 held into bar 2 leaves its beats 2 to 4.
+        const over = write(NEW_TUNE, 3, 2, 2);
+        expect(restsOf(over)).toEqual([{ at: 0, beats: 2, kind: 'minim' }, { at: 2, beats: 1, kind: 'crotchet' }, { at: 5, beats: 1, kind: 'crotchet' }, { at: 6, beats: 2, kind: 'minim' }]);
+        expect(restsOf(write(NEW_TUNE, 1, 2, 3))).toEqual([{ at: 0, beats: 1, kind: 'crotchet' }]);
+        expect(restsOf(write(NEW_TUNE, 0, 2, 2)), 'a minim, then a minim rest').toEqual([{ at: 2, beats: 2, kind: 'minim' }]);
+        expect(restsOf(write({ ...NEW_TUNE, time: 3 }, 0, 2, 2))).toEqual([{ at: 2, beats: 1, kind: 'crotchet' }]);
+        expect(restsOf(write({ ...NEW_TUNE, time: 3 }, 1, 2, 2)), 'a minim from beat 2 of 3/4').toEqual([{ at: 0, beats: 1, kind: 'crotchet' }]);
+    });
+
+    it('writes every silent box of a bar in exactly one rest, alike for a rest written there and a box left empty, in every time', () => {
+        // Every bar of crotchets and silences, in each time, against the rule said another way: a silent bar is one rest;
+        // otherwise each pair of beats from beat 1 (and 4/4's beat 3) both silent is a minim rest, and each other beat a crotchet rest.
+        const BEATS: Record<RestKind, number> = { crotchet: 1, minim: 2, bar: 0 };
+        for (const time of TIMES) {
+            const pairs = time === 4 ? [0, 2] : time === 3 ? [0] : [];
+            for (let mask = 0; mask < 2 ** time; mask++) {
+                const silent = Array.from({ length: time }, (_, b) => (mask & (1 << b)) !== 0);
+                const want: [number, RestKind][] = [];
+                if (silent.every(Boolean)) want.push([0, 'bar']);
+                else for (let b = 0; b < time; b++) {
+                    if (!silent[b]) continue;
+                    if (pairs.includes(b) && silent[b + 1]) { want.push([b, 'minim']); b++; } else want.push([b, 'crotchet']);
+                }
+                // The silences written as rests, then left empty before a note that starts the next bar.
+                let written: StaveTune = { ...NEW_TUNE, time }, empty: StaveTune = write({ ...NEW_TUNE, time }, time, 2, 1);
+                silent.forEach((s, b) => {
+                    written = write(written, b, s ? null : 2, 1);
+                    if (!s) empty = write(empty, b, 2, 1);
+                });
+                for (const [what, t] of [['written', written], ['left empty', empty]] as const) {
+                    const got = restsOf(t).filter((r) => r.at < time);
+                    const where = `${time}/4, ${silent.map((s) => (s ? '-' : 'n')).join('')}, its silences ${what}`;
+                    expect(got.map((r) => [r.at, r.kind]), where).toEqual(want);
+                    for (const r of got) expect(r.beats, where).toBe(r.kind === 'bar' ? time : BEATS[r.kind]);
+                    const covered = got.flatMap((r) => Array.from({ length: r.beats }, (_, j) => r.at + j));
+                    expect(covered, where).toEqual(silent.flatMap((s, b) => (s ? [b] : [])));
+                }
+            }
+        }
     });
 
     it('needs as many pages as reach the box after its end', () => {
