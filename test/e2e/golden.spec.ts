@@ -17,13 +17,17 @@ import type { Page, TestInfo } from '@playwright/test';
 import { hook, pngSize } from './support/app';
 import { compareGolden } from './support/golden';
 import { buildProject } from './support/project';
+import { revealSettings } from './support/settings';
+import { makeVideo, startMaking, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
 const FPS = 30;
 /** The progressive video's title card (PROGRESSIVE_TITLE_SEC). */
 const TITLE_SEC = 2.5;
 const MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
-type Mode = (typeof MODES)[number];
+/** Offered only for a tune written on the stave, so not among "every mode" of a board of cards. */
+const LANES = ['lanes', 'lanesGrid'] as const;
+type Mode = (typeof MODES)[number] | (typeof LANES)[number];
 
 interface Moment { name: string; t: number }
 
@@ -71,7 +75,8 @@ function keyMoments(tl: Timeline): Moment[] {
 }
 
 async function showMode(page: Page, mode: Mode): Promise<void> {
-    await page.locator(`.seg-group[data-style="displayMode"] button[data-value="${MODES.indexOf(mode)}"]`).click();
+    // The buttons' values are the styles in this order.
+    await page.locator(`.seg-group[data-style="displayMode"] button[data-value="${[...MODES, ...LANES].indexOf(mode)}"]`).click();
     await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode).toBe(mode);
 }
 
@@ -158,6 +163,31 @@ test.describe('golden frames', () => {
         const level = Number(stage.replace(/\D/g, '')) || 1;
         await shoot(page, testInfo, 'multipage-repeats', `stage${level}-720`, 720, ['conveyor', 'sheet'], [at(`step${steps[0]}`, midStep(tl, steps[0] - 1))],
             (t) => hook(page, 'exportFrameAt', 'stage', t, 720, { stage: level }));
+    });
+
+    test('lanes: a tune written on the stave, Lanes and Lanes grid, 640×360 and 1280×720', { tag: '@golden' }, async ({ page }, testInfo) => {
+        // The brief's tune (support/stave.ts), written in Notation's Create and shown in See Song's lanes: G major, 4/4,
+        // 80 beats a minute, one cue a beat after a count-in of four. Moments: in the count-in, where nothing is lit; the
+        // middle of each beat on which a lane changes (beats 3 and 4 are the F sharp held over the bar line, its two
+        // cards tied; 5 is the rest); and the video's last frame, the last beat held. Nothing moves within a beat.
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        await revealSettings(page);
+        const tl = await timeline(page);
+        expect(tl.steps.length, 'one cue a beat').toBe(8);
+        const beats = [0, 1, 3, 4, 5, 7].map((b) => at(`beat${b}`, midStep(tl, b)));
+        const moments = [at('countin', frameOf(tl.steps[0].start - 1.5)), ...beats, at('end', lastFrame(tl))];
+        await shoot(page, testInfo, 'lanes', '360', 360, LANES, moments);
+        // The tie, at twice the size: each card's ring, picture and length, and the arc under the two.
+        await shoot(page, testInfo, 'lanes', '720', 720, LANES, beats.filter((m) => m.name === 'beat3' || m.name === 'beat4'));
+        // With Bell colours: the note heads and the bells in their scale points' colours, the lit box pale in a gold frame.
+        await page.locator('#back-to-sync-from-result').click();
+        await expect(page.locator('#stave-maker')).toBeVisible();
+        await page.getByRole('switch', { name: 'Bell colours' }).check();
+        await makeVideo(page);
+        await revealSettings(page);
+        await shoot(page, testInfo, 'lanes', 'colours-360', 360, LANES, beats.filter((m) => m.name === 'beat3'));
     });
 
     for (const project of ['round', 'canon']) {

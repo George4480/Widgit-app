@@ -25,47 +25,15 @@ import { clickTile } from './characterisation/upload-define-helpers';
 import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf, lineBandOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
-import { NOW_COLUMN, RING, cardRect, lanesGeometry, type CardSlot, type LanesStyle, type Rect } from '../../src/lanes/layout';
+import { NOW_COLUMN, RING, cardRect, lanesGeometry, type CardSlot, type Rect } from '../../src/lanes/layout';
+import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
-const NOTATION = '/resource-creator-notation/';
 const IN_G = layoutOf(4, STAVE_KEYS[1]);
 /** The line of stave the fixture is on, as its picture is cut from the page: every box is placed against it. */
 const LINE = lineBandOf(0);
 
 // ---- The page ----
-
-const keys = (page: Page) => page.locator('#stave-keys');
-const pitchKey = (page: Page, name: string) => keys(page).getByRole('button', { name, exact: true });
-const NOTE_LENGTHS = ['Crotchet, 1 beat', 'Minim, 2 beats', 'Dotted minim, 3 beats', 'Semibreve, 4 beats'] as const;
-const noteLength = (page: Page, beats: number) =>
-    page.getByRole('radiogroup', { name: 'Note length' }).getByRole('radio', { name: NOTE_LENGTHS[beats - 1], exact: true });
-const styles = (page: Page) => page.locator('.seg-group[data-style="displayMode"] button');
-const styleButton = (page: Page, style: LanesStyle) => page.locator(`.seg-group[data-style="displayMode"] button[data-value="${style === 'lanes' ? 6 : 7}"]`);
-const STYLE_NAMES: Readonly<Record<LanesStyle, string>> = { lanes: 'Lanes', lanesGrid: 'Lanes grid' };
-const presentation = async (page: Page) => (await hook(page, 'getStyle')).presentationMode;
-
-async function startMaking(page: Page): Promise<void> {
-    await page.goto(NOTATION);
-    await page.waitForFunction(() => !!(window as any).__seesongTest);
-    await page.evaluate(() => (window as any).__seesongTest.ready);
-    await expect(page.locator('#stave-maker')).toBeVisible();
-    await expect(keys(page).getByRole('button')).toHaveCount(8);
-}
-
-/** The fixture, as a person writes it with the pitch keys and the notes over them: a note's length, then its pitch. */
-const FIXTURE = [['G', 1], ['A', 2], ['F sharp', 2], ['Rest', 1], ['G', 2]] as const;
-
-async function writeByClicks(page: Page): Promise<void> {
-    await page.locator('#stave-key').selectOption('55');
-    for (const [name, beats] of FIXTURE) {
-        if (name === 'Rest') await page.getByRole('button', { name: 'Rest' }).click();
-        else {
-            await noteLength(page, beats).click();
-            await pitchKey(page, name).click();
-        }
-    }
-}
 
 /** The board's music as the project keeps it: the fixture, in G at 80 beats a minute; F sharp is ti below do. */
 async function expectTheFixture(page: Page): Promise<void> {
@@ -73,22 +41,6 @@ async function expectTheFixture(page: Page): Promise<void> {
     expect(music.definition, 'G major, 4/4, 80 beats a minute').toMatchObject({ tonic: 55, beatsPerBar: 4, tempo: 80 });
     expect(music.definition.events.map((e: { degree: number | null; octave: number; beats: number }) => [e.degree, e.octave, e.beats]),
         'do 1 beat, re 2, ti (below do) 2, a rest, do 2').toEqual([[1, 1, 1], [2, 1, 2], [7, 0, 2], [null, 0, 1], [1, 1, 2]]);
-}
-
-async function makeVideo(page: Page, how: 'click' | 'tap' = 'click'): Promise<void> {
-    const go = page.locator('#btn-stave-video');
-    await (how === 'tap' ? go.tap() : go.click());
-    await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
-}
-
-/** Choose a lanes style with its button, as a person does once the settings are open. */
-async function chooseLanes(page: Page, style: LanesStyle, how: 'click' | 'tap' = 'click'): Promise<void> {
-    await revealSettings(page);
-    const b = styleButton(page, style);
-    await expect(b.locator('.tile-label')).toHaveText(STYLE_NAMES[style]);
-    await (how === 'tap' ? b.tap() : b.click());
-    await expect.poll(() => presentation(page)).toBe(style);
-    await expect(b).toHaveClass(/\bactive\b/);
 }
 
 // ---- The video's time: a four-beat count-in at 80 beats a minute (3 s), then a beat every 0.75 s ----
@@ -350,7 +302,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     test('Lanes grid: each lane in a square of its own and the tune named in the fourth; the whole line of stave, each beat\'s box lit in turn', async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await expectTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanesGrid');
@@ -383,7 +335,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         test.setTimeout(120_000);
         await startMaking(page);
         await page.getByRole('switch', { name: 'Bell colours' }).check();
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         const W = 1280, H = 720;
@@ -413,7 +365,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     test('a stage of the scaffold hides its beats\' boxes on the stave and the cards that start on them, and nothing else, in the stage\'s video as in its preview', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         const saved = await saveAnyway(page);
@@ -504,7 +456,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     test('saved and opened again, as its project file and as its package, it is in lanes as it was: every frame the same', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanesGrid');
         const TIMES = [BEFORE, ...BEATS.map(midOf), AFTER];
@@ -530,7 +482,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     test('the Full video exported is the preview, frame for frame: each beat\'s cards and box, not another beat\'s', async ({ page }) => {
         test.setTimeout(300_000);
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         await setExportSize(page, 720);
@@ -553,7 +505,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     test('a cue changed in See Song: the lanes are not offered and a note says why, the video is its sheet; Undo brings them back; saved so, it opens as its sheet and the report says why', async ({ page }) => {
         test.setTimeout(180_000);
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         const saved = await saveAnyway(page);
@@ -627,7 +579,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
 
     test('the eight styles a tune written on the stave has are picture cards in the window, each named, at least 24 px, its name readable; the lanes\' pictures are not the sheet\'s', async ({ page }) => {
         await startMaking(page);
-        await writeByClicks(page);
+        await writeTheFixture(page);
         await makeVideo(page);
         // The settings as a person opens them: the panel, and the presentation group alone.
         await page.evaluate(() => {
@@ -707,14 +659,7 @@ test.describe('See Song\'s lanes on a phone @lanes', () => {
     test('written by touch, the brief\'s tune is offered in lanes, chosen with a tap, and each beat lights its box in the "now" column', async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
-        await page.locator('#stave-key').selectOption('55');
-        for (const [name, beats] of FIXTURE) {
-            if (name === 'Rest') await page.getByRole('button', { name: 'Rest' }).tap();
-            else {
-                await noteLength(page, beats).tap();
-                await pitchKey(page, name).tap();
-            }
-        }
+        await writeTheFixture(page, 'tap');
         await expectTheFixture(page);
         await makeVideo(page, 'tap');
         await chooseLanes(page, 'lanes', 'tap');
