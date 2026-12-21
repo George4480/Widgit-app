@@ -6928,7 +6928,11 @@ function segSet(key: string, val: number) {
 
 // Push the current styleConfig onto every control so the panel always shows the
 // real values (e.g. after loading a project or reopening the Result view).
-function syncStyleControls() {
+// `canonPicker` false leaves the canon's entry picker as it is: bringing it in step clamps the entries to the board's
+// tiles (normalizeCanonEntries), as the Result view does when it is set up and as a change to any style control does.
+// Opening a project, or an Undo, leaves the entries as the file or the snapshot has them, so a project opened and
+// saved again is saved as it was.
+function syncStyleControls(canonPicker = true) {
     const c = appState.styleConfig;
     const set = (el: HTMLInputElement | null, v: string | number) => { if (el) el.value = String(v); };
     set(dom.result.styleBg as HTMLInputElement, c.backgroundColor);
@@ -6988,7 +6992,7 @@ function syncStyleControls() {
         dom.result.canonSettings.style.opacity = c.canonEnabled ? '1' : '0.5';
         dom.result.canonSettings.setAttribute('aria-disabled', c.canonEnabled ? 'false' : 'true');
     }
-    updateCanonEntryUI();
+    if (canonPicker) updateCanonEntryUI();
     updateRoundCanonStatus();
     formatStyleBadges();
 }
@@ -11232,8 +11236,9 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             }
         }
         // The style controls show this project's style whatever view it opens on: a pick on the Sync view reads every
-        // one of them, so controls left showing the last project's style gave it to this one (KD99).
-        syncStyleControls();
+        // one of them, so controls left showing the last project's style gave it to this one (KD99). The canon's
+        // entries are left as the file has them: the Result view clamps them to the tiles as it is set up.
+        syncStyleControls(false);
         // What the last project had selected points at tiles and steps this one may not
         // have: a tile 9 that is not there makes the next press on the board throw.
         appState.interaction.selectedIndices.clear();
@@ -12357,8 +12362,9 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         updatePageLabels();   // the toolbar is refreshed with the view, below
 
         // The style controls show the style put back on every view, not only on the Result view: a stage picked on the
-        // Sync view reads them all, and would put back the style the Undo took away (KD99).
-        syncStyleControls();
+        // Sync view reads them all, and would put back the style the Undo took away (KD99). The canon's entries are
+        // left as the snapshot has them, as before: the Result view clamps them as it is set up.
+        syncStyleControls(false);
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.

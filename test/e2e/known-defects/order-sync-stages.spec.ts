@@ -765,19 +765,31 @@ test('a stage picked on the Sync view leaves the style of the project that opene
     // A is seen on the Result view, so its style is on the controls; B opens over it on the Sync view.
     const a = { presentationMode: 'spotlight', sheetMode: false, backgroundColor: '#fff4d6', nextCount: 1 };
     const b = { presentationMode: 'phraseLine', sheetMode: false, backgroundColor: '#e3f0ff', nextCount: 3 };
+    // B's canon entries are kept by the loader as saved; the Result view, or a pick, makes them climb through the board's
+    // four tiles (normalizeCanonEntries). Opening B, and undoing a pick, bring B's style onto the controls and leave them be.
+    const entries = [1, 1, 1];
     await loadAndWait(page, styled(a, 'result-view'), { name: 'a.json' });
     expect((await hook(page, 'getView')).view).toBe('result-view');
-    await loadAndWait(page, styled(b, 'sync-view'), { name: 'b.json' });
+    await loadAndWait(page, styled({ ...b, canonEntries: entries }, 'sync-view'), { name: 'b.json' });
     expect((await hook(page, 'getView')).view).toBe('sync-view');
     const style = async () => {
         const s = await hook(page, 'getStyle');
         return { presentationMode: s.presentationMode, sheetMode: s.sheetMode, backgroundColor: s.backgroundColor, nextCount: s.nextCount };
     };
+    const canonEntries = async () => (await hook(page, 'getCanon')).entries;
     expect(await style(), 'B opens in its own style').toEqual(b);
+    expect(await canonEntries(), 'with its canon entries as saved').toEqual(entries);
     await stagesSwitch(page).check();
     await levelButton(page, 1).click();
     await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
     expect(await style(), 'and keeps it after a stage is picked').toEqual(b);
+    // The pick is an undo step (KD70): Undo takes it away and brings the style it puts back onto the controls. Redo is
+    // offered once the step is put back.
+    await expect(page.locator('#btn-global-redo'), 'nothing to redo yet').toBeDisabled();
+    await page.locator('#btn-global-undo').click();
+    await expect(page.locator('#btn-global-redo'), 'the Undo is done').toBeEnabled();
+    expect(await style(), 'and keeps it after the pick is undone').toEqual(b);
+    expect(await canonEntries(), 'with its canon entries as they were before the pick').toEqual(entries);
 });
 
 // KD99's second route, fixed with it: an Undo put back a style without bringing it onto the controls.
