@@ -317,6 +317,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD96 | fixed (pending release) | C11 | Cancel pressed while the practice videos were packed into one ZIP file did not stop it: the screen said "Cancelling…", then the file was offered, and the note said it was saved. Found by mutation testing B3.5's tests: the check that nothing a cancelled export meets on its way out is told had no test that reached it. Once Cancel is pressed the videos are not offered, whether the packing then ends or fails, and nothing is said. The packing itself cannot be stopped partway: what it makes is let go. The same check now follows a video made frame by frame, whose last steps (putting its sound in, closing the file) did not look at Cancel either; that window is too short for a test to reach. | `export-recovery.spec.ts` |
 | KD97 | fixed (pending release) | C11 | A made board's beat accented every fourth click from the start of its tracks, the count-in included, so a count-in that is not whole bars (1, 2, 3 or 6 beats in 4/4) accented another beat of every bar of the tune: after three beats of count-in, its second beat, so the accents heard were not where the bars of the board begin. Found building the stave board, whose count-in follows the time. The tune's bars now begin on its first beat and the count-in is the end of a bar before it: a count-in of whole bars begins with an accent, as before, and one shorter than a bar has none. | `rhythm-make.spec.ts`, `test/unit/rhythm.test.ts` |
 | KD98 | fixed (pending release) | C12 | The Audio panel of a board made from cards did not hear a project that opened while it made the video again: the panel kept the board before's tempo, sound, count-in and beat, so its next change made the video again with those. And the video made again took a new place in the queue of projects as it opened, so a project chosen before it was covered by it if that project was ready first, and was not opened at all, without a word, if it was ready after it. Found by an independent review of the stave board's Audio panel. The panel now hears every project that opens, and the video made again keeps the place of the board it was made from, so it opens only while that board is still the one open: whichever is ready first, a project chosen meanwhile is the one open. | `rhythm-make.spec.ts` |
+| KD99 | fixed (pending release) | C09 | A project opened on the Sync view took the last project's style at its first stage pick: its presentation, background colour and number of tiles shown changed to those of the project seen before it on the Result view. Opening a project replaced its style but left the Result view's style controls showing the last project's, and every segmented picker, the Sync view's stage buttons among them, read every style control when pressed. An Undo on the Sync view had the same fault: it put back the style before, and the next stage pick put back the one it took away. A tune written on the stave hid it by being its sheet only. Found by an independent review of the stave board. The controls now show the style of the project that opens, and of the snapshot an Undo or Redo puts back, whatever view is shown. A canon's entries stay as the file or the snapshot has them: only the Result view, and a change to a style control, fit them to the tiles. | `known-defects/order-sync-stages.spec.ts` |
 | KD100 | fixed (pending release) | C12 | A board opened from its project file on its maker page took the tracks the page held for the board made before it. Opened over another board made on the same page, it came back with its own pictures, cues and tempo, but the player played the other board's song, and its Full and Backing videos had the other board's tracks, at that board's length; the load report said to add its songs at the Upload step, which a maker page does not have, and its audio was not made again. A board saved before its video was made, opened the same way, held the other board's tracks, the report said they were restored, and saved again its file named them as its songs. Opening a project decoded whatever song was held, and on a maker page that is the last board's. A package, which brings its own tracks, opened right. On a maker page a song held is now kept only where it is the opened project's own recording (the same content id): any other is let go as the project opens, and the players are emptied, so the board's tracks are made again, on the Result view as it opens, or when its video is made. A package's own tracks are used, and a song held only where it is the package's own. | `rhythm-make.spec.ts` |
 | KD101 | fixed (pending release) | C11 | The board PDF of a board made in the app was not A4: a Rhythm or Pitch board, a board begun with Create Symbol Board, and a score saved with Notation's Download PDF. Each page was 1058.67 x 1497.33 pt (373 x 528 mm), since the sheet is 794 x 1123 pixels (A4 at 96 to the inch) and jsPDF's 'px' unit is 4/3 of a point. It looks like A4 on screen, but the file tells the printer the paper is 16/9 of A4's width and height (larger than A3), so printed at Actual size a sheet of A4 holds only part of the board, 56% of its width and height. Found by measuring fresh boards and a one- and a two-page score. A page the app made is now printed on A4, the page's way up, with the whole board on it at the pixels it was drawn with, as large as the paper allows and in the middle: printed at Actual size, a sheet of A4 is the board as drawn. | `rhythm-make.spec.ts`, `pitch-make.spec.ts`, `notation-make.spec.ts`, `characterisation/c11-exports-ui.spec.ts`, `test/unit/paper.test.ts` |
 | KD102 | fixed (pending release) | C11 | The board PDF of an uploaded board was not the board's own size, and a wide one was cut off. Each page was 4/3 of its pixels in points, so a page from a PDF (read at 2 pixels to the point) came out at 8/3 of its size, an A4 board at 560 x 792 mm, and a picture at 54 pixels to the inch where a browser shows it at 96. And every page was made portrait: jsPDF turns the paper, not the picture, so a wide page (a 16:9 slide, 960 x 540 pt) came out on a portrait page 1440 x 2560 pt, its picture running off the paper's right edge and the paper's lower part blank. An uploaded board reaches the board PDF where the board tools show: on a Create page, by opening a project made from it. Found checking that the fix for KD101 leaves uploaded boards their own paper. Which paper a page gets now follows where it came from, never its size in pixels: a page from an uploaded PDF is printed on that page's own paper (its pixels at 2 to the point: within half a point of the original), a page from an uploaded picture at 96 pixels to the inch, and a page added to the board on the first page's paper, each the way up it is, its picture covering the paper. | `board-pdf.spec.ts`, `test/unit/paper.test.ts` |
@@ -324,7 +325,7 @@ expected-fail test, and a fixed one only normal tests.
 ## Golden frames
 
 `test/e2e/golden.spec.ts` compares the pictures the preview and the exports draw
-with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (269 files, about 8 MB). Every frame is drawn
+with PNGs in `test/e2e/__goldens__/golden.spec.ts/` (291 files, about 11 MB). Every frame is drawn
 through the test hook at a video-frame time (*i* / 30 s), after every picture has
 decoded and `document.fonts.ready` has resolved, at device pixel ratio 1. None is
 a screenshot of playback.
@@ -339,6 +340,9 @@ a screenshot of playback.
 | each stage, at the first step each stage hides and at the end | `multipage-repeats` | conveyor, sheet | 640×360 |
 | stage 1, mid-way through the first step it hides (its mask at twice the preview's margins) | `multipage-repeats` | conveyor, sheet | 1280×720 |
 | key moments and quarter points | `round`, `canon` | conveyor (the other modes don't draw them) | 640×360, 1280×720 |
+| in the count-in, the middle of beats 0, 1, 3, 4, 5 and 7, and the last frame | the brief's tune, written in Notation's Create (`support/stave.ts`) | Lanes, Lanes grid | 640×360 |
+| the middle of beats 3 and 4 (the note held over the bar line: two cards tied) | the same | Lanes, Lanes grid | 1280×720 |
+| the middle of beat 3, with Bell colours | the same | Lanes, Lanes grid | 640×360 |
 
 Key moments: half a second before the first tile (mid-way through the intro
 fades), the first tile, mid-way through tile 3, one frame either side of the
@@ -347,6 +351,9 @@ frame on which a tile change falls is left out, the quarter points' included: a
 tap is stored to the microsecond, so which side of it that frame lands on is
 chance. The beat pulse is off by default, so only its own sets draw the pop and
 the hop dot; the reduced-motion set must differ from them one frame into tile 1.
+The lanes sets are drawn mid-beat, since nothing in them moves within a beat; the
+tune is made in the test, not read from a fixture, so its timings are the
+stave's own (one cue a beat at 80 a minute after a count-in of four).
 
 640×360 frames are drawn on the preview canvas with `frameAtSize(t, 360)`, as
 `__importProbe.frameAt` draws, and the per-stage set with
@@ -1214,10 +1221,11 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   Show the pitch (on the stave and in the video);
 - the video: on the sheet, a picture of each line and of each box over it where `stavePlaces` puts them, a box lit a
   beat (yellow, or pale in a gold frame with Bell colours), timed from the tempo; Back and made again; the Audio panel
-  making it again with the style kept (its quality, undone and redone); shown as its sheet only, the other five styles
-  not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening and
-  saving as its sheet, a stage of the scaffold chosen on the Sync view leaving it its sheet, and a stave-card board
-  keeping all six; a project opened while the panel makes the video again (each order, as KD98's test, chosen as
+  making it again with the style kept (its quality, undone and redone); shown as its sheet or in lanes, the other five
+  styles not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening
+  and saving as its sheet, a stage of the scaffold chosen on the Sync view leaving it its sheet, and a stave-card board
+  keeping every style but the two lanes, which it is not shown (the lanes are tested in `notation-lanes.spec.ts`, below);
+  a project opened while the panel makes the video again (each order, as KD98's test, chosen as
   packages) the one open, its tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a count-in of 8 made
   into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
   opening on the stave as written and made again the same, and one saved before the last bar was filled opening the
@@ -1297,6 +1305,123 @@ so in the report ("no sound"):
   again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound and keeping
   the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps one in its
   back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
+
+## See Song: a tune in lanes
+
+A tune written on the stave in Notation's Create can be shown in two more styles, Lanes and Lanes grid: its rhythm as
+syllable cards, its stave, and its pitch as bells, together (`docs/cohesion.md`, stage A). Every card stands in the
+column of its own beat, over or under its note: the stave is drawn at the lanes' spacing, so each of its beat boxes is a
+column every lane shares. Lanes stacks the three in rows, a page of two bars in one line; Lanes grid puts each in a
+square of a 2 x 2 grid, a bar a line, the fourth square naming the tune. The beat now is lit in its column in every
+lane, and the page turns at a bar line. The tests use the brief's tune (above), which the lanes show as ta, ta-a, ta
+tied over the bar line to ta, Shh, ta-a, and as the bells do, re, ti (below do), Shh, do.
+
+`test/unit/lanes.test.ts` tests the rules from a tune to its cards (`src/teach/lanes.ts`) without a browser:
+- the brief's tune, as above, written note by note and box by box;
+- a note longer than one card: 3 beats is ta-a tied to ta (a minim tied to a crotchet) and one bell, 4 beats one
+  ta-a-a-a in a bar of 4/4; a note split at every bar line of 4/4, 2/4 and 3/4, each piece after the first tied; no card
+  the syllables do not have;
+- the bells: each note as its scale point in the tune's own key, wherever it lies, in its note head's colour; the
+  crowned high do only for a do with another do an octave below it on the stave (C5 in C); middle C in G is fa, not do;
+- silent beats: one Shh a beat in both lanes, for a rest written, a box left empty before the end, and each beat after
+  the last note in its bar;
+- 300 tunes from a seeded generator (any time, any key, notes, rests and empty boxes): each lane filled from its first
+  box to the end of its last bar, card after card; each note one untied card in each lane, the rest of it tied, and no
+  Shh tied; the tune unchanged; only cards See Song has pictures for;
+- the card sounding at a beat: none before the first beat, the last one from the end on, and the same as a plain search
+  on every half beat of 60 tunes.
+
+`test/unit/lanes-layout.test.ts` tests where everything goes (`src/lanes/layout.ts`), in both styles, at 640×360,
+1280×720 and 1920×1080, in each time and every key the stave offers:
+- the three lanes filling the frame without overlapping, in the order Rhythm, Notation, Pitch, the stave in Notation and
+  cards in the others; a page of two bars (four of 2/4), in one line in the rows and two in the grid;
+- every beat's column its note's box on the stave, at the same place in every lane, its card in the middle of it;
+- every card, ringed, and every lit box inside its lane, over no other card and no label; the stave's lines, boxes,
+  pitches and a tie off a line's end on its paper, inside its lane and clear of the label;
+- the cards one size in both lanes, at least an eighth of the frame high, with room under the rhythm lane's cards for a
+  tie; each line of cards level with its line of stave (the bells on its boxes' middle, the syllables a little higher);
+- the same drawing at every size, only larger; the rows three bands with a dashed line between each and a label at the
+  left of each, the grid's own pill, across its band's middle, in a column the lanes start after; the grid's squares in
+  their places, each label over its lane, a pill's picture and name across its middle; a label as wide as its picture,
+  its name and its round end, the rows' no wider than their column;
+- a beat on the page of its bars (the first page before the first beat); a card lane's bar line between the last box of
+  one bar and the first of the next; a line from its first box's left to its last box's right.
+
+`test/unit/lanes-draw.test.ts` tests what is drawn (`src/lanes/draw.ts`) on a recording context, which keeps every call
+and the state it was made in, in both styles, at 640×360 and 1280×720, for four tunes: the brief's (4/4 in G), a waltz
+(3/4 in F), a march (2/4 in D), and four bars of 4/4 in C with a minim held over the end of the first page:
+- every card in its own beat's column, under or over the box the stave draws for it (in the rows, a card's middle
+  straight over or under its box's across the frame), and the brief's tune's cards page by page; a picture not square
+  fitted inside its card; a picture that has not come, or has no size, drawn as the card's white back;
+- the beat now lit in its column in every lane, as the sheet lights a box, with and without Bell colours; the card
+  sounding ringed, the cards sung faded, and only those;
+- a held card's length as a soft bar along the beats it is held; a tie under two cards that are one note, whole in the
+  rows and in two halves over a line's end in the grid, and none between two notes; a note held over a page's end drawn
+  again on the next page, tied in, and the card sounding there;
+- a badge on every bell with its length on its line (ti a minim in the rows and two crotchets in the grid), and none on
+  a Shh, in the rhythm lane, or where every beat is a rest;
+- faint bar lines in the card lanes where the stave has them;
+- the stave: the page's lines drawn as Notation draws them at the lanes' spacing, on paper; the last line stopped at the
+  end of the tune's last bar, with only the bar lines before it; no line the tune does not reach; nothing for a tune
+  with no beats (`laneScene`);
+- the cards a page shows, split at the ends of its lines, tied out and in (`placedOn`); the page a frame shows
+  (`shownPage`);
+- a stage: each hidden box masked over the stave, under the lit box; each card in a hidden beat's column masked over its
+  picture, in its own colour, the half of a card held into the column after a line's end included, in that beat's look;
+  a hidden card put together on a layer of its own and laid on the frame at its fade, so its mask hides all the picture
+  it covers, on a layer handed in faded, multiplied and moved as on a clean one, and masked on the frame itself where no
+  layer is given; a hidden beat masked on its own page only; nothing masked without a stage, or at a stage that hides no
+  beat;
+- each lane named once with its section's picture, in a pill round at both ends, as wide as its picture, its name at
+  its font and its round end; a name too wide for the rows' column drawn smaller to fill it, the grid's pill as wide as
+  its name; the name starting where its label says, its letters, from the top of the tallest to the line they stand on,
+  centred on the pill's middle, whatever alignment and baseline the context was left with; the fourth square naming the
+  tune, its time and its key, a long title
+  cut short; each lane a wash of its own colour; each line between the lanes dashed, end to end, over everything in the
+  lanes; and the context left as it was found.
+
+`test/unit/stave-board.test.ts` and `stave-page.test.ts` test a page cut into other lines, as the lanes cut it: the
+board's own page unless other lines are asked for; the bars and lines asked for, the boxes from after the clef, key and
+time to the end asked for, beats going on from line to line and page to page; a box found only on the lines the page
+has; and the page drawn with the lines it has, the time only on the first.
+
+`test/e2e/notation-lanes.spec.ts` (`@lanes`) is the page, the tune written with Notation's own controls
+(`support/stave.ts`, shared with `golden.spec.ts`). Each beat is read from the frame's pixels: the card each lane shows
+in each beat's column (against each card's picture drawn the same way), the beat's box lit on the stave and its column
+lit in the card lanes and nothing else, the ring on the card sounding only, and the cards sung faded and only those:
+- written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; each beat
+  as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
+  others;
+- each lane's name, measured in the page in Andika, the app's font, narrower than the room the rows' column leaves it,
+  so the rows draw it as big as the grid does;
+- Lanes grid: each beat as above, each bell level with its box, the fourth square's words;
+- with Bell colours, each bell the colour of its note's head in the box lit;
+- a stage of the scaffold (beats 1 and 4 hidden, as a blank tile): each hidden box and each card in a hidden beat's
+  column one plain colour under its mask, a faded card included, and nothing else changed; the preview of the stage its
+  video's frame;
+- saved and opened again, as its project file and as its package: every frame the same, saved as Lanes grid with the
+  sheet flag an older build reads;
+- the Full video exported at 720p: each beat's frame decoded and matched to the preview's (at least 30 dB), and clearly
+  not another beat's;
+- a card's picture that could not be loaded (the ta card's file refused, then let through, with nothing drawn between):
+  the export loads it before its first frame, so the video's beat 3 is the frame with its two ta cards (at least
+  30 dB) and clearly not the one drawn without them;
+- a cue changed in See Song (a box taken out on the Define view): the lanes not offered and a note saying why, the video
+  its sheet, Undo bringing them back; saved so, it opens as its sheet and the load report says why;
+- the last beat's box taken out on the Define view (the held half of the last note): seven cues, each still on its own
+  beat's box and at its time, but eight beats, so the lanes are not offered and the video is its sheet;
+- a project file with a cue moved off its beat's box (the Define view cannot make one with its timings kept: moving a
+  box makes Order ask to make the cues again): eight cues still, one a beat, but it opens as its sheet, the report says
+  why, and the lanes are not offered; the same file unmoved opens in lanes;
+- a board of cards saved in lanes: opened on the conveyor, the report saying the lanes show a tune written on the stave,
+  and the lanes not shown;
+- the eight styles a tune on the stave has: the three offered (the sheet and the two lanes) in sight, card and name, as
+  the group opens at the four window sizes C17 walks; each at least 24 px each way, its name not covered, and each
+  offered one's name readable at 4.5:1; each its own picture;
+- on a phone (390 x 800, touch): the tune written by taps, the lanes chosen with a tap, each style button at least
+  44 px each way, each beat lighting its own box, and no sideways scrolling.
+
+The golden frames of both styles are in `golden.spec.ts` (above).
 
 ## Rhythm: the tapping activities
 

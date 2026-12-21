@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import {
     buildModel, canonical, canonicalString, compareVersions, differences, effectiveOrder, FORMAT_VERSION, idNumber,
     isOccurrenceId, isTileId, LEGACY_STYLE_DEFAULTS, makeId, MAX_ID_NUMBER, migrate, normalizeScaffold, normalizeStyle, parseSave,
-    readCounters, resolveIds, sameProject, serialize, toDraft, upgrade, VOLATILE, type MigrateResult, type ProjectModel, type SaveFile,
+    PRESENTATION_MODES, PRESENTATION_NAMES, readCounters, resolveIds, sameProject, serialize, sheetModeOf, toDraft, upgrade, VOLATILE,
+    type MigrateResult, type ProjectModel, type SaveFile,
 } from '../../src/project';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -287,6 +288,21 @@ describe('repairs, each of which the loader needs', () => {
         const s = normalizeScaffold({ enabled: true, levelCount: 2 });
         expect(s.levelModes).toEqual(['blank', 'blank', 'blank', 'blank', 'blank', 'blank']);
         expect(normalizeScaffold(undefined).levelModes).toEqual(['symbol', 'word', 'blank', 'blank', 'blank', 'blank']);
+    });
+
+    it('keeps the lanes, and saves them with the sheet flag, so a build without them shows the tune as its sheet', () => {
+        for (const mode of ['lanes', 'lanesGrid'] as const) {
+            const issues: NonNullable<Parameters<typeof normalizeStyle>[1]> = [];
+            expect(normalizeStyle({ presentationMode: mode, sheetMode: false }, issues)).toMatchObject({ presentationMode: mode, sheetMode: true });
+            expect(issues, mode).toEqual([]);
+            expect(sheetModeOf(mode)).toBe(true);
+        }
+        for (const mode of PRESENTATION_MODES) expect(sheetModeOf(mode), mode).toBe(mode === 'sheet' || mode === 'lanes' || mode === 'lanesGrid');
+        expect(Object.keys(PRESENTATION_NAMES)).toEqual([...PRESENTATION_MODES]);
+        expect([PRESENTATION_NAMES.lanes, PRESENTATION_NAMES.lanesGrid]).toEqual(['Lanes', 'Lanes grid']);
+        // What an older build does with a mode it does not have: the sheet where the file says sheetMode, as it says for the lanes.
+        expect(normalizeStyle({ presentationMode: 'hologram', sheetMode: true }).presentationMode).toBe('sheet');
+        expect(normalizeStyle({ presentationMode: 'conveyor', sheetMode: true }).sheetMode).toBe(false);
     });
 
     it('clamps what the loader clamped', () => {

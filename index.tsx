@@ -1,7 +1,7 @@
 import { saveAs } from "file-saver";
 // @ts-ignore
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode } from "./src/types";
+import { SymbolTile, ProjectPage, AppState, ProjectOrigin, ProjectSaveData, SequenceStep, ScaffoldConfig, ScaffoldMaskMode, StyleConfig } from "./src/types";
 import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import {
     hasWebCodecs, pickExportFormat, calibrateEncoder, renderFast, FastRenderCancelled, savedVideoNote, soundShape,
@@ -20,7 +20,7 @@ import {
     type Issue, type LoadReport, type PictureFacts, type SongFacts, type Track,
     type AppSnapshot, type AssetKind, type AssetRecord, type BoardFile, type BoardMatch, type BoardNeeds,
     type BoardPagePlan, type BoardSize, type LoadOutcome, type ModelAudio, type ProjectHost,
-    type ProjectModel, type SourceNames, boardResourceOf,
+    type ProjectModel, type SourceNames, boardResourceOf, PRESENTATION_MODES, PRESENTATION_NAMES, sheetModeOf,
     PACKAGE_EXTENSION, PACKAGE_LIMITS, PackageTooLarge, fileSizeProblem, readPackage, sniffProjectFile, writePackage, type LoadContext,
     type PackageAsset, type PackageLimits, type PackageRead,
 } from "./src/project";
@@ -29,6 +29,12 @@ import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-sha
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { paintLitBox } from "./src/notation/stave-page";
+import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type StaveTune } from "./src/notation/stave-board";
+import type { PitchDefinition } from "./src/music/pitch";
+import { cardsOf, lanesOf, type Lanes } from "./src/teach/lanes";
+import { isLanesStyle } from "./src/lanes/layout";
+import { drawLanes } from "./src/lanes/draw";
+import { cardPicture, lanePicture, loadLanePictures } from "./src/lanes/pictures";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
 import { carryOverCalm, keepReduce, keptReduce, reduceOnDevice, resolveReduce } from "./src/ui/reduce-animation";
@@ -365,7 +371,7 @@ if (import.meta.env.MODE === 'test') {
     import('./src/testing/hooks').then(({ installTestHooks }) => installTestHooks({
         ready, appState, assets: assetStore, undoStack, redoStack,
         tilePictures: {
-            prepareAll: async () => { await Promise.all(appState.symbols.map(prepareTile)); },
+            prepareAll: async () => { await Promise.all([...appState.symbols.map(prepareTile), lanePicturesReady()]); },
             images: () => appState.symbols.map((_, i) => tileImage(i)).filter((im): im is HTMLImageElement => !!im),
             ready: () => appState.symbols.filter((s) => { const k = tileKeyOf(s); return k !== null && tileRasters.has(k); }).length,
             keys: () => appState.symbols.map(tileKeyOf),
@@ -1211,10 +1217,10 @@ function setupEventListeners() {
         if (dom.result.styleCanonUnison) {
             appState.styleConfig.canonUnisonFinish = (dom.result.styleCanonUnison as HTMLInputElement).checked;
         }
-        // A tune written on the stave is only ever its sheet. Its presentation is not read from the Result view's
-        // buttons, which may not have been shown since the project opened: a pick on the Sync view reads every control.
-        appState.styleConfig.presentationMode = staveSheetOnly() ? 'sheet' : (PRESENTATION_MODES[segGet('displayMode')] || 'conveyor');
-        appState.styleConfig.sheetMode = appState.styleConfig.presentationMode === 'sheet';
+        // The presentation picked, as the board can be shown (shownMode): a tune written on the stave as its sheet or in
+        // lanes, the lanes for nothing else. The buttons show the project's own style on every view (KD99).
+        appState.styleConfig.presentationMode = shownMode(PRESENTATION_MODES[segGet('displayMode')] || 'conveyor');
+        appState.styleConfig.sheetMode = sheetModeOf(appState.styleConfig.presentationMode);
         // Export resolution only affects the rendered file, never the preview.
         appState.styleConfig.canonLoopRepeats = segGet('canonLoopRepeats');
         const res = segGet('exportRes');
@@ -6922,7 +6928,11 @@ function segSet(key: string, val: number) {
 
 // Push the current styleConfig onto every control so the panel always shows the
 // real values (e.g. after loading a project or reopening the Result view).
-function syncStyleControls() {
+// `canonPicker` false leaves the canon's entry picker as it is: bringing it in step clamps the entries to the board's
+// tiles (normalizeCanonEntries), as the Result view does when it is set up and as a change to any style control does.
+// Opening a project, or an Undo, leaves the entries as the file or the snapshot has them, so a project opened and
+// saved again is saved as it was.
+function syncStyleControls(canonPicker = true) {
     const c = appState.styleConfig;
     const set = (el: HTMLInputElement | null, v: string | number) => { if (el) el.value = String(v); };
     set(dom.result.styleBg as HTMLInputElement, c.backgroundColor);
@@ -6949,14 +6959,21 @@ function syncStyleControls() {
     segSet('canonVoices', c.canonVoices || 2);
     segSet('nextCount', c.nextCount);
     segSet('prevCount', c.prevCount);
-    segSet('displayMode', Math.max(0, PRESENTATION_MODES.indexOf(c.presentationMode)));
-    // A tune written on the stave is shown as its sheet only (staveSheetOnly): the other presentations are not offered.
-    const sheetOnly = staveSheetOnly();
+    // The button lit is the presentation the board is shown in (shownMode). A tune written on the stave is shown as its
+    // sheet or in lanes: the other presentations are not offered, and a note says why. The lanes are for nothing else,
+    // and are not offered while its cues are not as Notation made them (lanesBoard), which a second note says.
+    const stave = isStaveBoard();
+    const lanesOk = stave && lanesBoard() !== null;
+    segSet('displayMode', Math.max(0, PRESENTATION_MODES.indexOf(shownMode(c.presentationMode))));
     document.querySelectorAll<HTMLButtonElement>('.seg-group[data-style="displayMode"] button').forEach((b) => {
-        b.disabled = sheetOnly && PRESENTATION_MODES[Number(b.dataset.value)] !== 'sheet';
+        const mode = PRESENTATION_MODES[Number(b.dataset.value)];
+        b.hidden = isLanesStyle(mode) && !stave;
+        b.disabled = stave && mode !== 'sheet' && !(isLanesStyle(mode) && lanesOk);
     });
     const sheetNote = document.getElementById('stave-sheet-only');
-    if (sheetNote) sheetNote.hidden = !sheetOnly;
+    if (sheetNote) sheetNote.hidden = !stave;
+    const lanesNote = document.getElementById('lanes-not-now');
+    if (lanesNote) lanesNote.hidden = !stave || lanesOk;
     segSet('exportRes', parseInt(c.exportRes || '720', 10));
     segSet('canonLoopRepeats', c.canonLoopRepeats || 0);
     // Conveyor-only settings (Main tile, Next/Previous tiles, Extra cues) only
@@ -6975,7 +6992,7 @@ function syncStyleControls() {
         dom.result.canonSettings.style.opacity = c.canonEnabled ? '1' : '0.5';
         dom.result.canonSettings.setAttribute('aria-disabled', c.canonEnabled ? 'false' : 'true');
     }
-    updateCanonEntryUI();
+    if (canonPicker) updateCanonEntryUI();
     updateRoundCanonStatus();
     formatStyleBadges();
 }
@@ -7016,8 +7033,6 @@ function normalizeRoundConfig(savedStyle?: any) {
     }
 }
 
-const PRESENTATION_MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
-
 // A project saved before presentationMode existed only ever had the
 // sheetMode boolean; anything else not in the known list (a future version's
 // mode this build doesn't understand, or garbage) falls back to the plain
@@ -7028,7 +7043,7 @@ function normalizePresentationMode() {
     if (!(PRESENTATION_MODES as readonly string[]).includes(c.presentationMode)) {
         c.presentationMode = c.sheetMode ? 'sheet' : 'conveyor';
     }
-    c.sheetMode = c.presentationMode === 'sheet';
+    c.sheetMode = sheetModeOf(c.presentationMode);
 }
 
 // Clamp the stored canon entries to the available tiles and keep them in
@@ -7859,6 +7874,12 @@ function drawPreviewFrame(rawTime: number) {
             case 'phraseLine': drawPhraseLineFrame(ctx, w, h, time, firstStart); return;
             case 'nowNext': drawNowNextFrame(ctx, w, h, time, firstStart); return;
             case 'vertical': drawVerticalConveyorFrame(ctx, w, h, time, firstStart); return;
+            case 'lanes': case 'lanesGrid':
+                if (drawLanesFrame(ctx, w, h, time, cfg.presentationMode)) return;
+                // Where the lanes cannot be shown, the board is shown as shownMode says: a tune written on the stave as
+                // its sheet, any other board on the conveyor.
+                if (isStaveBoard()) { drawSheetFrame(ctx, w, h, time); return; }
+                break;
         }
     }
 
@@ -8469,12 +8490,113 @@ function drawVerticalConveyorFrame(ctx: CanvasRenderingContext2D, w: number, h: 
 
 /**
  * Whether the board open is a tune written on the stave (Notation's Create, src/workspace/stave-maker.ts). It is shown as
- * its sheet only: its tiles are the boxes of the beats, and a box has no clef of its own, so its note could not be read in
- * a presentation that shows the boxes one at a time. Its music's `stave` says so; a board made from the stave cards has
- * none, as each of its cards is a whole stave.
+ * its sheet or in lanes (shownMode): its tiles are the boxes of the beats, and a box has no clef of its own, so its note
+ * could not be read in a presentation that shows the boxes one at a time. Its music's `stave` says so; a board made from
+ * the stave cards has none, as each of its cards is a whole stave.
  */
-function staveSheetOnly(): boolean {
+function isStaveBoard(): boolean {
     return boardResourceOf(appState.origin.resources)?.stave !== undefined;
+}
+
+type PresentationMode = StyleConfig['presentationMode'];
+
+/**
+ * The presentation a board is shown in, for the one chosen. A tune written on the stave is shown as its sheet, or in lanes
+ * while its cues are as Notation made them (lanesBoard). Any other board is shown in the one chosen, but for the lanes,
+ * which need a tune written on the stave: it is shown on the conveyor instead.
+ */
+function shownMode(chosen: PresentationMode): PresentationMode {
+    if (isStaveBoard()) return chosen === 'sheet' || (isLanesStyle(chosen) && lanesBoard() !== null) ? chosen : 'sheet';
+    return isLanesStyle(chosen) ? 'conveyor' : chosen;
+}
+
+/** A tune written on the stave as its lanes show it (src/lanes/): the tune, which the lanes draw the stave from, and its cards. */
+interface LanesBoard {
+    readonly tune: StaveTune;
+    readonly lanes: Lanes;
+}
+
+/** Whether a tile is at a place, each edge to half a page pixel (the pictures of a stave board are cut on half pixels). */
+function tileIsAt(t: { x: number; y: number; width: number; height: number }, r: { x: number; y: number; width: number; height: number }): boolean {
+    const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+    return near(t.x, r.x) && near(t.y, r.y) && near(t.x + t.width, r.x + r.width) && near(t.y + t.height, r.y + r.height);
+}
+
+/**
+ * The board open as its lanes show it, or null where they cannot be shown: it is not a tune written on the stave, or its
+ * cues are not as Notation made them, one a beat in order, each on its beat's box (a cue moved, taken out or added on the
+ * Define or Order view), so the cues' times are not the tune's beats.
+ */
+function lanesBoard(): LanesBoard | null {
+    const music = boardResourceOf(appState.origin.resources);
+    if (!music?.stave || music.kind !== 'pitch') return null;
+    const tune = tuneOf(music.definition as PitchDefinition, music.stave);
+    if (!tune) return null;
+    const lanes = lanesOf(tune);
+    const cues = appState.symbols;
+    if (cues.length !== lanes.beats) return null;
+    const layout = layoutOf(tune.time, keyOfTune(tune));
+    for (let i = 0; i < cues.length; i++) {
+        const b = beatBoxOf(layout, i);
+        if ((cues[i].pageIndex ?? 0) !== b.page || !tileIsAt(cues[i], b.rect)) return null;
+    }
+    return { tune, lanes };
+}
+
+/** The cards the lanes of the board open draw, and the sections' pictures, loaded (at once where they already are). */
+function lanePicturesReady(): Promise<void> {
+    const board = lanesBoard();
+    return board ? loadLanePictures(cardsOf(board.lanes)) : Promise.resolve();
+}
+
+/** The cards asked for last, so a frame asks once for those it lacks and is drawn again once they have come. */
+let lanePicturesAsked = '';
+
+// Where a hidden card of the lanes is put together before it is faded (src/lanes/draw.ts), as a masked tile of the
+// conveyor is on _maskScratch.
+let _laneScratch: HTMLCanvasElement | null = null;
+function laneLayer(width: number, height: number): CanvasRenderingContext2D | null {
+    if (!_laneScratch) _laneScratch = document.createElement('canvas');
+    if (_laneScratch.width < width) _laneScratch.width = width;
+    if (_laneScratch.height < height) _laneScratch.height = height;
+    return _laneScratch.getContext('2d');
+}
+
+/** A lanes frame of the board open, at video time `time`; false, with nothing drawn, where it cannot be shown in lanes. */
+function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, style: 'lanes' | 'lanesGrid'): boolean {
+    const board = lanesBoard();
+    if (!board) return false;
+    const cards = cardsOf(board.lanes);
+    if (cards.some((id) => !cardPicture(id)) || !lanePicture('rhythm')) {
+        const asked = cards.join(' ');
+        if (asked !== lanePicturesAsked) {
+            lanePicturesAsked = asked;
+            void loadLanePictures(cards).then(() => {
+                if (!appState.preview.isPlaying && !exportLocked()) drawPreviewFrame(dom.sync.audio.currentTime || 0);
+            });
+        }
+    }
+    const beat = activeIndexAt(time);
+    note(beat === -1 ? 'lanes before' : `lanes ${beat}`);
+    const level = currentScaffoldLevel();
+    const syms = appState.symbols;
+    const definition = boardResourceOf(appState.origin.resources)!.definition;
+    drawLanes(ctx, w, h, {
+        style, lanes: board.lanes, beat, background: appState.styleConfig.backgroundColor,
+        tune: board.tune, card: cardPicture, icon: lanePicture,
+        ...(level > 0 ? {
+            stage: {
+                hidden: (b: number) => isMasked(syms[b]?.removalLevel, level),
+                mode: (b: number) => scaffoldMaskModeAt(level, b),
+                wordBand: appState.scaffold.wordBand,
+                boxColour: (b: number) => tileMaskColor(tileImage(b), tileKeyOf(syms[b]) ?? tileSourceKey(syms[b])),
+                cardColour: (id: string) => tileMaskColor(cardPicture(id)?.image as HTMLImageElement | undefined, `lane-card:${id}`),
+                layer: laneLayer,
+            },
+        } : {}),
+        about: { title: appState.songTitle.trim() || definition.title, time: `${board.tune.time}/4`, key: `${keyOfTune(board.tune).name} major` },
+    });
+    return true;
 }
 
 // "Follow the sheet": draw the current page cropped to its content, glow-
@@ -9182,7 +9304,8 @@ async function runExport(
     const progress = (frac: number) => setRenderProgress(frac, etaText(Date.now() - started, frac));
     let failed: { error: unknown } | null = null;
     try {
-        await Promise.all(appState.symbols.map(prepareTile));   // every picture it draws, made before the first frame
+        // Every picture it draws, made before the first frame: the steps', and the cards and pictures of the lanes.
+        await Promise.all([...appState.symbols.map(prepareTile), lanePicturesReady()]);
         await work({ signal, progress });
     } catch (e) {
         // After Cancel, whatever the export met on its way out is not news.
@@ -11045,7 +11168,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         const c = await prepareProject(model, loading, songs.vocal || songs.backing);
         return makeVariant === null ? c : { ...c, songs };
     },
-    commit(c) {
+    commit(c, loading) {
         makeActive = makeVariant !== null;   // a project that opens replaces a board being made, except in a version of the app that is for making boards
         projectGeneration++;
         forgetTilePictures();
@@ -11072,9 +11195,24 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         appState.symbols = c.symbols;
         appState.ids = c.ids;
         appState.origin = c.origin;
-        // A tune written on the stave is shown as its sheet (staveSheetOnly), whatever presentation it was saved with. (The
-        // old sheetMode flag follows the mode where it is kept: normalizePresentationMode, and normalizeStyle on saving.)
-        if (staveSheetOnly()) appState.styleConfig.presentationMode = 'sheet';
+        // The board is shown as it can be (shownMode), whatever presentation it was saved with: a tune written on the stave
+        // as its sheet or in lanes, the lanes for nothing else. A video saved in lanes that cannot be shown in them is said
+        // in the load report; a stave board saved in another presentation is from a build that could save it so.
+        const saved = appState.styleConfig.presentationMode;
+        const shown = shownMode(saved);
+        if (shown !== saved) {
+            appState.styleConfig.presentationMode = shown;
+            appState.styleConfig.sheetMode = sheetModeOf(shown);
+            if (isLanesStyle(saved)) {
+                const why = isStaveBoard() ? 'which need its cues as Notation made them, one a beat in order' : 'which show a tune written on the stave in Notation';
+                loading.report(issueWarning('settings.value', 'styleConfig.presentationMode',
+                    `The video was saved in ${PRESENTATION_NAMES[saved]}, ${why}, so it is shown in ${PRESENTATION_NAMES[shown]}.`));
+            }
+        }
+        // The style controls show this project's style whatever view it opens on: a pick on the Sync view reads every
+        // one of them, so controls left showing the last project's style gave it to this one (KD99). The canon's
+        // entries are left as the file has them: the Result view clamps them to the tiles as it is set up.
+        syncStyleControls(false);
         // What the last project had selected points at tiles and steps this one may not
         // have: a tile 9 that is not there makes the next press on the board throw.
         appState.interaction.selectedIndices.clear();
@@ -12196,6 +12334,11 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         selected.clear();
         appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });
         updatePageLabels();   // the toolbar is refreshed with the view, below
+
+        // The style controls show the style put back on every view, not only on the Result view: a stage picked on the
+        // Sync view reads them all, and would put back the style the Undo took away (KD99). The canon's entries are
+        // left as the snapshot has them, as before: the Result view clamps them as it is set up.
+        syncStyleControls(false);
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.

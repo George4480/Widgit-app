@@ -196,11 +196,11 @@ function headOf(at: number, x: number, y: number, top: number, step: number, bea
 
 /**
  * What a page of a board shows, in the page's pixels: its staves, its boxes, and the tune's notes, rests, ties and
- * pitches that fall on it. `marks` adds the editor's next box and ghost note.
+ * pitches that fall on it. `marks` adds the editor's next box and ghost note. The page is a board's own unless `layout`
+ * cuts it into other lines (as See Song's lanes do), in the tune's time and key.
  */
-export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}): Scene {
+export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}, layout: StaveLayout = layoutOf(tune.time, keyOfTune(tune))): Scene {
     const key = keyOfTune(tune);
-    const layout = layoutOf(tune.time, key);
     const P = STAVE_PAGE;
     const signsRoom = key.signs.length ? P.signPad + P.sign * key.signs.length : 0;
     const first = page * layout.perPage;
@@ -208,7 +208,7 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
 
     const staves: SceneStave[] = [];
     const boxes: SceneBox[] = [];
-    for (let line = 0; line < P.lines; line++) {
+    for (let line = 0; line < layout.lines; line++) {
         const top = staveTop(line);
         staves.push({
             line, top, left: P.left, right: layout.lineEnd,

@@ -17,7 +17,7 @@ import {
     startRecording, stripButton, stripItems, stripThumbs, syncReady, syncState, tapAt, tapTile, tapTiles, thumbCentre,
     timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
-import { segButton, toResult } from '../characterisation/c10-11-helpers';
+import { segButton, setMode, toResult } from '../characterisation/c10-11-helpers';
 import { clickTile, defineReady, deleteButton } from '../characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from '../migration/helpers';
 import { revealSettings } from '../support/settings';
@@ -750,4 +750,62 @@ test.fail('the pressed stage, preview and mode buttons keep their highlight', {
     expect([level.pressed, preview.pressed, mode.pressed]).toEqual([['1'], ['Stage 2'], ['Word only']]);
     expect({ level: level.highlighted, preview: preview.highlighted, mode: mode.highlighted })
         .toEqual({ level: ['1'], preview: ['Stage 2'], mode: ['Word only'] });
+});
+
+// KD99, fixed with the three-lane video: opening a project brought its style onto the controls only when it opened on the
+// Result view, and every segmented picker, the Sync view's stage buttons among them, reads every style control.
+test('a stage picked on the Sync view leaves the style of the project that opened there as it was saved', {
+    tag: ['@KD99', '@C09'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await untimedSync(page);
+    const saved = await saveAnyway(page);
+    const styled = (style: Record<string, unknown>, view: string) =>
+        JSON.stringify({ ...saved, currentView: view, styleConfig: { ...saved.styleConfig, ...style } });
+    // A is seen on the Result view, so its style is on the controls; B opens over it on the Sync view.
+    const a = { presentationMode: 'spotlight', sheetMode: false, backgroundColor: '#fff4d6', nextCount: 1 };
+    const b = { presentationMode: 'phraseLine', sheetMode: false, backgroundColor: '#e3f0ff', nextCount: 3 };
+    // B's canon entries are kept by the loader as saved; the Result view, or a pick, makes them climb through the board's
+    // four tiles (normalizeCanonEntries). Opening B, and undoing a pick, bring B's style onto the controls and leave them be.
+    const entries = [1, 1, 1];
+    await loadAndWait(page, styled(a, 'result-view'), { name: 'a.json' });
+    expect((await hook(page, 'getView')).view).toBe('result-view');
+    await loadAndWait(page, styled({ ...b, canonEntries: entries }, 'sync-view'), { name: 'b.json' });
+    expect((await hook(page, 'getView')).view).toBe('sync-view');
+    const style = async () => {
+        const s = await hook(page, 'getStyle');
+        return { presentationMode: s.presentationMode, sheetMode: s.sheetMode, backgroundColor: s.backgroundColor, nextCount: s.nextCount };
+    };
+    const canonEntries = async () => (await hook(page, 'getCanon')).entries;
+    expect(await style(), 'B opens in its own style').toEqual(b);
+    expect(await canonEntries(), 'with its canon entries as saved').toEqual(entries);
+    await stagesSwitch(page).check();
+    await levelButton(page, 1).click();
+    await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+    expect(await style(), 'and keeps it after a stage is picked').toEqual(b);
+    // The pick is an undo step (KD70): Undo takes it away and brings the style it puts back onto the controls. Redo is
+    // offered once the step is put back.
+    await expect(page.locator('#btn-global-redo'), 'nothing to redo yet').toBeDisabled();
+    await page.locator('#btn-global-undo').click();
+    await expect(page.locator('#btn-global-redo'), 'the Undo is done').toBeEnabled();
+    expect(await style(), 'and keeps it after the pick is undone').toEqual(b);
+    expect(await canonEntries(), 'with its canon entries as they were before the pick').toEqual(entries);
+});
+
+// KD99's second route, fixed with it: an Undo put back a style without bringing it onto the controls.
+test('a stage picked on the Sync view after an Undo there keeps the style the Undo put back', {
+    tag: ['@KD99', '@C09'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await untimedSync(page);
+    await toResult(page);
+    await setMode(page, 'spotlight');
+    await page.locator('#back-to-sync-from-result').click();
+    expect((await hook(page, 'getView')).view).toBe('sync-view');
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode, 'the Undo takes Spotlight away').toBe('conveyor');
+    await stagesSwitch(page).check();
+    await levelButton(page, 1).click();
+    await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+    expect((await hook(page, 'getStyle')).presentationMode, 'and the pick does not put it back').toBe('conveyor');
 });
