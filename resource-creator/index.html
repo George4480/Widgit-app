@@ -1861,6 +1861,27 @@
         .stave-go:disabled { opacity: 0.6; cursor: progress; }
         .stave-pdf { min-height: 44px; font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 2px solid #8f89ee; border-radius: 12px; cursor: pointer; }
         .stave-pdf:disabled { opacity: 0.6; cursor: progress; }
+        /* Practise the rhythm: the tune's rhythm over the stave, in the app's own colours. Each beat is named in words
+           (Strike, Hold, Rest) as well as drawn: a held beat dashed, a rest on the darker ground, the beat heard ringed. */
+        #rhythm-practice { box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
+            padding: clamp(1rem, 4vw, 1.75rem); font-family: var(--font-ui); color: var(--text); background: var(--surface);
+            border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+        #rhythm-practice::backdrop { background: rgb(15 12 35 / 68%); }
+        #rhythm-practice h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
+        #rhythm-practice h3 { margin: 0 0 .35rem; font-size: 1rem; }
+        #rhythm-practice-summary { margin: 0 0 .75rem; color: var(--text-muted); }
+        .practice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
+        .practice-controls .stave-go, .practice-controls .stave-pdf { padding: 0 1rem; }
+        .practice-bar { margin-block: .85rem; }
+        /* As many columns as the bar has beats, so a short last bar keeps the width of its beats. */
+        .practice-bar ol { display: grid; grid-template-columns: repeat(var(--beats, 4), minmax(0, 1fr)); gap: .35rem; padding: 0; margin: 0; list-style: none; }
+        .practice-bar li { min-height: 3.2rem; padding: .3rem .25rem; text-align: center; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: .5rem; }
+        .practice-bar li[data-kind="hold"] { background: var(--tile-soft); border-style: dashed; }
+        .practice-bar li[data-kind="rest"] { background: var(--bg); border-color: var(--border); }
+        .practice-bar li[aria-current] { outline: 4px solid var(--warn); outline-offset: 1px; }
+        .practice-bar li span, .practice-bar li strong { display: block; font-size: .9rem; }
+        .practice-bar li .practice-from { font-size: .78rem; color: var(--text-muted); }
+        #rhythm-practice-status { min-height: 1.5em; margin: .6rem 0 0; font-weight: 700; }
         /* A window that fits the view: the board on the left, scrolling inside its frame, and the panel on the right. */
         @media (min-width: 900px) and (min-height: 540px) {
             #define-symbols-view.is-stave .stave-maker:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; flex: 1 1 0; min-height: 0; }
@@ -3264,6 +3285,7 @@
                         <label class="stave-row stave-check" for="stave-names"><input type="checkbox" id="stave-names" checked><span>Show the pitch</span></label>
                         <button id="btn-stave-video" type="button" class="stave-go">➜ Make my video</button>
                         <button id="btn-stave-pdf" type="button" class="stave-pdf">Download PDF</button>
+                        <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog">Practise the rhythm</button>
                         <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
                     </div>
                 </section>
@@ -4002,6 +4024,20 @@
             </div>
         </div>
     </div>
+
+    <!-- Practise the rhythm (Notation's Create): the tune's rhythm over the stave, opened by the stave panel's button.
+         It stands outside every stage, so a file dropped on it is refused (the window's refuseFiles), not taken as a board. -->
+    <dialog id="rhythm-practice" aria-labelledby="rhythm-practice-title" aria-describedby="rhythm-practice-summary">
+        <h2 id="rhythm-practice-title" tabindex="-1" autofocus>Practise the rhythm</h2>
+        <p id="rhythm-practice-summary"></p>
+        <div class="practice-controls">
+            <button id="rhythm-practice-play" type="button" class="stave-go">Play rhythm</button>
+            <label class="stave-row stave-switch" for="rhythm-practice-beat"><input type="checkbox" id="rhythm-practice-beat" role="switch"><span>Play the steady beat</span></label>
+            <button id="rhythm-practice-back" type="button" class="stave-pdf">Back to the tune</button>
+        </div>
+        <p id="rhythm-practice-status" role="status"></p>
+        <div id="rhythm-practice-bars"></div>
+    </dialog>
 
     <!-- Footer with Version Number & Branding -->
     <footer class="app-footer">

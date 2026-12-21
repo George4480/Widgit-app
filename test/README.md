@@ -1207,6 +1207,62 @@ eight pitch cards C to High C in order, no box to hide anything, and no switch t
 stave); held for the length chosen and timed from the tempo; the length ("4 beats") drawn in the top-left corner without
 touching "high" or the pitch; and every pitch card's file keeping the band at its top free.
 
+## Notation: Practise the rhythm
+
+The brief's tune is G major, 4/4 at 80 beats a minute: G for a beat, A for 2, F sharp for 2 (struck on bar 1, beat 4 and
+held over the barline), a beat's rest, then G for 2. Its onsets are beats 0, 1, 3, 5 and 6 of 8, and after the count-in
+its attacks are at 0, 0.75, 2.25 and 4.5 s (`docs/phrase-handoff.md`).
+
+`test/unit/rhythm-practice.test.ts` tests the two pure parts without a browser: `beatCellsOf` (`src/music/beat-cells.ts`)
+and `phraseTrack` (`src/exercises/sound.ts`):
+- the brief's tune: Strike, Strike, Hold, Strike | Hold (from bar 1, beat 4), Rest, Strike, Hold; its events against the
+  source's (each id, each length, a note one onset and a rest none);
+- bars of three (at 100 beats a minute) and of two, a short last bar, silence before a sound in its event, and several
+  sounds in one event;
+- each refusal, word for word: a bar of other than 2, 3 or 4 beats, no notes, and a sound part of the way through a
+  beat; and input frozen and left unchanged;
+- the sound: one hummed attack a note at 0, 0.75, 2.25 and 4.5 s after a 3 s count-in, each held for 0.88 of its length,
+  none on the rest and silence after each hum; the count-in accented on the first beat of a bar, and knocked when the
+  tune is shorter than it; the steady beat's clicks, a rest then a click alone, and every sound listed in the order it
+  is heard; the voice chosen by how long each sound lasts, not its event, and a very short sound before a long one
+  still hummed for Rhythm's least, 0.08 s; no count-in.
+
+`test/e2e/rhythm-practice.spec.ts` drives Notation's Create with its own controls. Its first case, the brief's tune
+and the #107 check, is `@smoke`, so the Firefox and WebKit job runs it too; the touch cases emulate a phone, which
+Firefox cannot, so they run in Chromium only. Firefox on CI keeps every AudioContext suspended (as the export tests
+found, KD65), and the view then lights its beats in time without sound, as the Player does for Rhythm. So once beat 1
+is lit, the case reads whether the sound is playing: Chromium must play it; elsewhere, a silent view is taken only when
+an AudioContext the test makes itself also stays suspended, and the case then checks everything but the sound and says
+so in the report ("no sound"):
+- the brief's tune, written with the pitch keys and Rest, opened by the keyboard: each beat's word, the held F sharp
+  "from bar 1", each bar named once, the line naming the tune's own bars, metre, tempo and count-in (and describing the
+  view, so a screen reader hears it), and the steady beat as the tune has it; Ctrl+Z inside the view changing nothing;
+  the focus ring on Play; the samples given to the audio node compared with a track built in the test from the brief's
+  numbers (within 1e-6), then beat by beat: a note's first beat and each held beat sounding, the rest silent or a click
+  alone; "Count-in." said as it plays, then "Playing rhythm." as beat 1 is heard, that beat ringed (4 px) and no other;
+- the #107 check: tune A playing when Escape closes the view, then B written (3/4, 100 a minute, the steady beat off on
+  the Audio panel), and only B heard, each bar of three filling its row; the tune, its spelling, the blue box and Undo
+  and Redo as they were; a finished rhythm not heard again in the next;
+- Stop rhythm stopping the sound at once and saying so, and Play then starting it again, one sound at a time; a tune
+  shorter than its count-in, knocked in and clapped;
+- the steady beat switch (by the keyboard and by a click): its exact tracks with and without clicks, a change while
+  playing stopping the sound and saying so, nothing written back to the tune or its Audio setting (whether the switch
+  was left on or off), and as the tune has it when opened again;
+- a short last bar keeping the width of its beats; a held beat dashed and a rest on another ground, not colour alone;
+- each beat lit in time: on the page's clock, beat b lights 3 + 0.75 b s after the sound is first heard (never before,
+  within 0.1 s; 2 to 4 ms here), none in the count-in, the last going out as the tune ends, and the beats lit at the
+  brief's attacks the struck ones. The sound is taken as heard after the delay the browser reports: a real speaker's
+  delay is not measured;
+- by touch: at 375 x 667, an empty stave and a rest alone each said, the tune unchanged, then a short tune shown with no
+  sideways scrolling and nothing played; at 390 x 800 and 768 x 1024, the brief's tune written by taps, the view on the
+  screen with no sideways scrolling, Practise the rhythm, Play, the switch and Back each at least 44 px, and the tune
+  played, stopped by the switch and closed by taps, the focus back on the button that opened it;
+- leaving: the browser's Back while it plays (the view shut, the sound stopped, the page, its address, the tune and its
+  undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a view opened
+  again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound and keeping
+  the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps one in its
+  back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
+
 ## Rhythm: the tapping activities
 
 `test/unit/exercises.test.ts` tests the timing without a browser, in `src/exercises/rhythm-time.ts`:

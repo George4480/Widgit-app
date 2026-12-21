@@ -11,7 +11,7 @@
 //
 // It is fetched only on Notation's Create (make-board.ts imports it there).
 
-import type { PitchDefinition } from '../music/pitch';
+import { toRhythm, type PitchDefinition } from '../music/pitch';
 import {
     HIGHEST_STEP, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, hitOf, isBeatsPerBar,
     keyLabelOf, keyOfTune, layoutOf, lengthOf, lineBandOf, pagesOf, pitchNameOf, tuneOf, type StaveTune,
@@ -27,6 +27,7 @@ import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { openMade, type SetDoor } from './open-made';
+import { rhythmPractice } from './rhythm-practice';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -78,6 +79,25 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     const music = (tune: StaveTune): BoardResource | null => (tune.notes.some((n) => n.step !== null)
         ? staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
         : null);
+
+    const trigger = byId<HTMLButtonElement>('btn-stave-practise');
+    const dialog = byId<HTMLDialogElement>('rhythm-practice');
+    const practice = dialog && rhythmPractice(dialog);
+    if (trigger && dialog && practice) {
+        trigger.onclick = () => {
+            try {
+                const board = music(editor.state.tune);
+                if (!board) { say('Write a note on the stave first.'); return; }
+                const shown = practice.open(toRhythm(board.definition as PitchDefinition), shared.audio.beat);
+                if (shown.ok === false) say(shown.message);
+            } catch (error) {
+                say(error instanceof BoardError ? error.message : 'This tune cannot be shown as a rhythm here.');
+            }
+        };
+        new MutationObserver(() => {
+            if (view.style.display === 'none' && dialog.open) practice.close();
+        }).observe(view, { attributes: true, attributeFilter: ['style'] });
+    }
 
     // ---- Drawing the board ----
 
@@ -281,6 +301,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
+            if (dialog?.open) practice?.close();
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
             if (making && tune && tuneKey(tune) === tuneKey(making)) return true;

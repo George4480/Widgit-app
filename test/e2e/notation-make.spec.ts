@@ -1010,7 +1010,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         const maker = page.locator('#stave-maker');
         expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
-            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF']);
+            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF', 'Practise the rhythm']);
         for (const name of ['Hold each new note for', 'Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
         await expect(maker.getByRole('switch', { name: 'Bell colours' })).toBeVisible();
         await expect(maker.getByRole('checkbox', { name: 'Show the pitch' })).toBeVisible();
