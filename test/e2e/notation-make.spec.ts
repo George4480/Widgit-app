@@ -1110,36 +1110,38 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await onTheStave('A');
     });
 
-    test('a tune written on the stave is shown as its sheet only: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style', async ({ page }) => {
+    test('a tune written on the stave is shown as its sheet or in lanes: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown', async ({ page }) => {
         test.setTimeout(150_000);
         const styles = page.locator('.seg-group[data-style="displayMode"] button');
         const note = page.locator('#stave-sheet-only');
-        /** Each presentation style's name, and whether it is offered. */
-        const offered = () => styles.evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled]));
-        const NAMES = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical'];
-        const SHEET_ONLY = NAMES.map((name) => [name, name === 'Follow the sheet']);
+        /** Each presentation style's name, whether it is offered, and whether it is shown at all. */
+        const offered = () => styles.evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled, !(b as HTMLButtonElement).hidden]));
+        const NAMES = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical', 'Lanes', 'Lanes grid'];
+        const lanes = (name: string) => name.startsWith('Lanes');
+        const SHEET_OR_LANES = NAMES.map((name) => [name, name === 'Follow the sheet' || lanes(name), true]);
         /** How a style's button looks: its shadow, its picture's opacity and the pointer over it. */
         const look = (i: number) => styles.nth(i).evaluate((b) => ({
             shadow: getComputedStyle(b).boxShadow === 'none' ? 'none' : 'a shadow',
             picture: getComputedStyle(b.querySelector('svg')!).opacity,
             pointer: getComputedStyle(b).cursor,
         }));
-        const sheetOnly = async (what: string) => {
+        const sheetOrLanes = async (what: string) => {
             await revealSettings(page);
             expect((await hook(page, 'getStyle')).presentationMode, what).toBe('sheet');
-            expect(await offered(), what).toEqual(SHEET_ONLY);
+            expect(await offered(), what).toEqual(SHEET_OR_LANES);
             await expect(styles.nth(1), what).toHaveClass(/\bactive\b/);
             expect(await look(2), 'a style not offered looks it: flat, its picture faded').toEqual({ shadow: 'none', picture: '0.4', pointer: 'not-allowed' });
             expect(await look(1), 'the sheet as ever').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
             await expect(note, what).toBeVisible();
-            await expect(note).toHaveText('A tune written on the stave is shown as its sheet, with each beat\'s box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
+            await expect(note).toHaveText('A tune written on the stave is shown as its sheet, with each beat\'s box lit in turn, or in lanes: its rhythm cards, its stave and its bells together. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
+            await expect(page.locator('#lanes-not-now'), 'its cues as Notation made them: the lanes are offered').toBeHidden();
         };
 
         await startMaking(page);
         await pitchKey(page, 'C').click();
         await pitchKey(page, 'E').click();
         await makeVideo(page);
-        await sheetOnly('made from the stave');
+        await sheetOrLanes('made from the stave');
         // A click that reaches the picture or name inside a style not offered is no pick either: no change, no undo step.
         await styles.nth(2).locator('.tile-label').dispatchEvent('click');
         await styles.nth(2).locator('svg').dispatchEvent('click');
@@ -1153,7 +1155,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
         expect((await hook(page, 'getView')).view).toBe('result-view');
-        await sheetOnly('saved in Spotlight');
+        await sheetOrLanes('saved in Spotlight');
         await expect(page.locator('#btn-global-undo'), 'opened as its sheet, not changed to it').toBeDisabled();
         expect((await saveAnyway(page)).styleConfig, 'saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
 
@@ -1170,14 +1172,15 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect((await hook(page, 'getView')).view).toBe('result-view');
         expect((await hook(page, 'getStyle')).presentationMode, 'in the style it was made with').toBe('conveyor');
         await revealSettings(page);
-        expect(await offered(), 'every style offered').toEqual(NAMES.map((name) => [name, true]));
+        expect(await offered(), 'every style offered but the lanes, which are not shown').toEqual(NAMES.map((name) => [name, true, !lanes(name)]));
         expect(await look(2), 'and looks it').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
         await expect(note).toBeHidden();
+        await expect(page.locator('#lanes-not-now')).toBeHidden();
         await setMode(page, 'spotlight');
 
         // And the board written on the stave, opened again over it: the sheet only once more.
         await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
-        await sheetOnly('opened over a board of stave cards');
+        await sheetOrLanes('opened over a board of stave cards');
     });
 
     test('a tune written on the stave stays a sheet when a stage of the scaffold is chosen on the Sync view: opened there in See Song, a pick does not take the style from the Result view\'s buttons', async ({ page }) => {

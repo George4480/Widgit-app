@@ -80,12 +80,19 @@ export const LEGACY_SCAFFOLD_DEFAULTS: Readonly<ScaffoldConfig> = deepFreeze<Sca
     exportMode: 'single',
 });
 
-export const PRESENTATION_MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical'] as const;
+export const PRESENTATION_MODES = ['conveyor', 'sheet', 'spotlight', 'phraseLine', 'nowNext', 'vertical', 'lanes', 'lanesGrid'] as const;
 
 /** Each presentation mode as the Result view names it. */
 export const PRESENTATION_NAMES: Readonly<Record<(typeof PRESENTATION_MODES)[number], string>> = {
     conveyor: 'Conveyor', sheet: 'Follow the sheet', spotlight: 'Spotlight', phraseLine: 'Phrase line', nowNext: 'Now/Next', vertical: 'Vertical',
+    lanes: 'Lanes', lanesGrid: 'Lanes grid',
 };
+
+/**
+ * The old sheetMode flag for a presentation mode: true for the sheet, and for the lanes (a tune written on the stave
+ * three ways at once), so a build that does not know the lanes shows a tune saved in them as its sheet.
+ */
+export const sheetModeOf = (mode: string): boolean => mode === 'sheet' || mode === 'lanes' || mode === 'lanesGrid';
 
 export const defaultStyle = (): StyleConfig => clone(LEGACY_STYLE_DEFAULTS) as StyleConfig;
 export const defaultGrid = (): GridConfig => clone(LEGACY_GRID_DEFAULTS) as GridConfig;
@@ -214,7 +221,7 @@ export function normalizeStyle(saved: unknown, issues: Issue[] = [], path = 'sty
                 `The presentation mode (${quoted(had.presentationMode)}) is not one this version has, so it is ${PRESENTATION_NAMES[c.presentationMode]}.`);
         }
     }
-    c.sheetMode = c.presentationMode === 'sheet';
+    c.sheetMode = sheetModeOf(c.presentationMode);
     return c;
 }
 
