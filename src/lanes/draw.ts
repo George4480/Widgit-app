@@ -48,6 +48,12 @@ export interface LanesStage {
     readonly boxColour: (beat: number) => string;
     /** The colour a card is covered with. */
     readonly cardColour: (card: string) => string;
+    /**
+     * A clear layer at least `width` by `height` to put a hidden card's picture and mask together on, so that faded as one
+     * the mask hides all it covers, as See Song's conveyor puts a masked tile together (drawn straight onto the frame at
+     * the card's fade, the picture would show through its mask). Without one, the card is drawn straight onto the frame.
+     */
+    readonly layer: (width: number, height: number) => CanvasRenderingContext2D | null;
 }
 
 export interface LanesFrame {
@@ -159,17 +165,34 @@ function drawCard(ctx: CanvasRenderingContext2D, s: CardSlot, item: LaneItem, f:
     }
     const pic = f.card(item.card);
     const x = s.cx - s.side / 2, y = s.cy - s.side / 2;
+    // A hidden card's picture, length and mask go on a layer of their own first, placed on whole pixels so the picture
+    // is drawn as it would be on the frame; the layer is then laid on the frame at the card's fade.
+    const stage = f.stage?.hidden(item.at) ? f.stage : undefined;
+    const lx = Math.floor(x), ly = Math.floor(y);
+    const lw = Math.ceil(x - lx + s.side), lh = Math.ceil(y - ly + s.side);
+    const layer = stage?.layer(lw, lh) ?? null;
+    const on = layer ?? ctx;
+    const ox = layer ? x - lx : x, oy = layer ? y - ly : y;
+    if (layer) {
+        layer.save();
+        layer.setTransform(1, 0, 0, 1, 0, 0);
+        layer.globalAlpha = 1;
+        layer.globalCompositeOperation = 'source-over';
+        layer.clearRect(0, 0, lw, lh);
+    }
     if (pic && pic.width > 0 && pic.height > 0) {
         const fit = Math.min(s.side / pic.width, s.side / pic.height);
         const dw = pic.width * fit, dh = pic.height * fit;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(pic.image, s.cx - dw / 2, s.cy - dh / 2, dw, dh);
+        on.imageSmoothingEnabled = true;
+        on.imageSmoothingQuality = 'high';
+        on.drawImage(pic.image, ox + (s.side - dw) / 2, oy + (s.side - dh) / 2, dw, dh);
     }
     // A bell says how long it is held, as Create's video draws it; a rest's card is the Shh, which has no length to show.
-    if (badge && item.card !== REST_CARD) drawNoteBadge(ctx, item.beats, x + s.side * 0.115, y + s.side * 0.115, s.side * 0.2, s.side * 0.2);
-    if (f.stage?.hidden(item.at)) {
-        drawContentMask(ctx, f.stage.cardColour(item.card), x, y, s.side, s.side, f.stage.mode(item.at), f.stage.wordBand, k);
+    if (badge && item.card !== REST_CARD) drawNoteBadge(on, item.beats, ox + s.side * 0.115, oy + s.side * 0.115, s.side * 0.2, s.side * 0.2);
+    if (stage) drawContentMask(on, stage.cardColour(item.card), ox, oy, s.side, s.side, stage.mode(item.at), stage.wordBand, k);
+    if (layer) {
+        ctx.drawImage(layer.canvas, 0, 0, lw, lh, lx, ly, lw, lh);
+        layer.restore();
     }
     ctx.restore();
 }

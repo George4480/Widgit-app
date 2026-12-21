@@ -35,7 +35,7 @@ const START: Readonly<Record<string, unknown>> = {
 };
 
 /** A 2D context that records each call with the state it was made in and the path drawn so far; text is 0.55 of its font size a letter. */
-function recorder() {
+function recorder(canvas: unknown = { name: 'frame' }) {
     const calls: Call[] = [];
     let state: Record<string, unknown> = { ...START };
     const stack: Record<string, unknown>[] = [];
@@ -45,6 +45,7 @@ function recorder() {
     const ctx = new Proxy({}, {
         get(_, name: string) {
             if (name in state) return state[name];
+            if (name === 'canvas') return canvas;
             if (name === 'measureText') return (text: string) => ({ width: text.length * fontPx() * 0.55 });
             return (...args: unknown[]) => {
                 if (name === 'save') stack.push({ ...state });
@@ -401,6 +402,11 @@ describe('the stave', () => {
 // ---- A stage of the scaffold ----
 
 describe('a stage hides the beats it hides, in every lane', () => {
+    /** The layers the stage was asked for, each a recording context of its own, in the order asked for. */
+    let layers: { r: ReturnType<typeof recorder>; width: number; height: number }[] = [];
+    beforeEach(() => {
+        layers = [];
+    });
     /** Every other beat hidden; beat 3 keeps its picture, hiding the word strip. */
     const STAGE: LanesStage = {
         hidden: (b) => b % 2 === 1,
@@ -408,13 +414,20 @@ describe('a stage hides the beats it hides, in every lane', () => {
         wordBand: 0.3,
         boxColour: (b) => `box-${b}`,
         cardColour: (id) => `card-${id}`,
+        layer: (width, height) => {
+            const r = recorder({ name: `layer:${layers.length}` });
+            layers.push({ r, width, height });
+            return r.ctx;
+        },
     };
-    const masks = () => vi.mocked(drawContentMask).mock.calls.map(([, colour, x, y, w, h, mode, band, k]) => ({ colour, x, y, w, h, mode, band, k }));
+    const masks = () => vi.mocked(drawContentMask).mock.calls.map(([ctx, colour, x, y, w, h, mode, band, k]) => ({ ctx, colour, x, y, w, h, mode, band, k }));
+    /** Where a layer was laid on the frame: the drawImage of its canvas. */
+    const laidOf = (calls: readonly Call[], layer: (typeof layers)[number]) => calls.filter((c) => c.name === 'drawImage' && c.args[0] === layer.r.ctx.canvas);
 
     it.each(LANES_STYLES)('%s: masks each hidden box on the lines drawn, where the box would be lit, under the lit box', (style) => {
         for (const beat of BEATS.filter((b) => b >= 0)) {
             vi.mocked(drawContentMask).mockClear();
-            const { calls } = drawn(frame({ style, beat, stage: STAGE }));
+            const { calls, ctx } = drawn(frame({ style, beat, stage: STAGE }));
             const lines = linesDrawn(calls);
             const own = lines.find((l) => l.line === Math.floor(beat / 4))!;
             const scale = own.width / LINE.width;
@@ -425,6 +438,8 @@ describe('a stage hides the beats it hides, in every lane', () => {
             const got = masks().filter((m) => String(m.colour).startsWith('box-'));
             expect(got.map((m) => m.colour), `beat ${beat}`).toEqual(meant.map((m) => m.colour));
             got.forEach((m, i) => {
+                // A box is not faded, so it is masked on the frame itself.
+                expect(m.ctx).toBe(ctx);
                 for (const p of ['x', 'y', 'w', 'h'] as const) expect(m[p]).toBeCloseTo(meant[i][p], 9);
                 expect([m.mode, m.band, m.k]).toEqual([meant[i].mode, 0.3, 2]);
             });
@@ -439,16 +454,82 @@ describe('a stage hides the beats it hides, in every lane', () => {
     it.each(LANES_STYLES)('%s: masks each card that starts on a hidden beat, over its picture, in its own colour', (style) => {
         for (const beat of BEATS) {
             vi.mocked(drawContentMask).mockClear();
+            layers = [];
             const f = frame({ style, beat, stage: STAGE });
-            drawn(f);
+            const { calls } = drawn(f);
             const meant = cardsMeant(f, 1280, 720).filter((m) => STAGE.hidden(m.item.at)).map(({ slot: s, item: i }) => (
                 { colour: `card-${i.card}`, x: s.cx - s.side / 2, y: s.cy - s.side / 2, w: s.side, h: s.side, mode: STAGE.mode(i.at), band: 0.3, k: 2 }
             ));
+            // Each card's mask is on its layer, which is laid on the frame from its top-left: so on the frame, it is there.
+            const got = masks().filter((m) => String(m.colour).startsWith('card-')).map(({ ctx, ...m }) => {
+                const layer = layers.find((l) => l.r.ctx === ctx)!;
+                const [dx, dy] = laidOf(calls, layer)[0].args.slice(5) as number[];
+                return { ...m, x: dx + m.x, y: dy + m.y };
+            });
             const key = (m: { colour: unknown; x: number; y: number }) => `${m.colour} ${m.x.toFixed(6)} ${m.y.toFixed(6)}`;
-            const got = masks().filter((m) => String(m.colour).startsWith('card-'));
             expect(got.map(key).sort(), `beat ${beat}`).toEqual(meant.map(key).sort());
-            for (const m of got) expect(m).toEqual(meant.find((x) => key(x) === key(m)));
+            for (const m of got) {
+                const want = meant.find((x) => key(x) === key(m))!;
+                for (const p of ['x', 'y', 'w', 'h'] as const) expect(m[p]).toBeCloseTo(want[p], 9);
+                expect([m.colour, m.mode, m.band, m.k]).toEqual([want.colour, want.mode, want.band, want.k]);
+            }
         }
+    });
+
+    it.each(LANES_STYLES)('%s: puts a hidden card together on a layer of its own, then lays it on the frame at the card\'s fade, so its mask hides all the picture it covers', (style) => {
+        for (const beat of BEATS) {
+            layers = [];
+            const f = frame({ style, beat, stage: STAGE });
+            const { calls } = drawn(f);
+            const all = cardsMeant(f, 1280, 720);
+            const hidden = all.filter((m) => STAGE.hidden(m.item.at));
+            expect(layers, `beat ${beat}: one layer for each hidden card`).toHaveLength(hidden.length);
+            // Only the cards shown are drawn on the frame itself.
+            expect(cardsDrawn(calls, style, 1280, 720).map((c) => c.card).sort(), `beat ${beat}`)
+                .toEqual(all.filter((m) => !STAGE.hidden(m.item.at)).map((m) => m.item.card).sort());
+            for (const layer of layers) {
+                const lc = layer.r.calls;
+                const at = (name: string, test: (c: Call) => boolean = () => true) => lc.findIndex((c) => c.name === name && test(c));
+                const reset = at('setTransform', (c) => c.args.join() === '1,0,0,1,0,0');
+                const clear = at('clearRect');
+                const picture = at('drawImage');
+                const mask = at('fill', (c) => String(c.state.fillStyle).startsWith('card-'));
+                // On a clean layer, as a frame is: then the picture, then the mask over it, neither faded.
+                expect(reset, `beat ${beat}`).toBeGreaterThanOrEqual(0);
+                expect([reset < clear, clear < picture, picture < mask]).toEqual([true, true, true]);
+                expect(lc[clear].args).toEqual([0, 0, layer.width, layer.height]);
+                for (const i of [picture, mask]) expect([lc[i].state.globalAlpha, lc[i].state.globalCompositeOperation]).toEqual([1, 'source-over']);
+                // Laid on the frame once, pixel for pixel on whole pixels, at the fade of the card it is.
+                const laid = laidOf(calls, layer);
+                expect(laid).toHaveLength(1);
+                const [sx, sy, sw, sh, dx, dy, dw, dh] = laid[0].args.slice(1) as number[];
+                expect([sx, sy, sw, sh, dw, dh]).toEqual([0, 0, layer.width, layer.height, layer.width, layer.height]);
+                expect([Number.isInteger(dx), Number.isInteger(dy)]).toEqual([true, true]);
+                const [px, py, pw, ph] = lc[picture].args.slice(1) as number[];
+                const m = hidden.find((h) => nameOf(lc[picture].args[0]) === `card:${h.item.card}` && close(dx + px + pw / 2, h.slot.cx) && close(dy + py + ph / 2, h.slot.cy))!;
+                expect(m, `beat ${beat}: the picture on the layer is a hidden card's, where that card is`).toBeDefined();
+                expect(laid[0].state.globalAlpha).toBe(m.alpha);
+                // The layer holds all of the card's square, and less than a pixel more each way.
+                const x = m.slot.cx - m.slot.side / 2, y = m.slot.cy - m.slot.side / 2;
+                expect([dx <= x, dy <= y, dx + layer.width >= x + m.slot.side, dy + layer.height >= y + m.slot.side]).toEqual([true, true, true, true]);
+                expect([layer.width - m.slot.side < 2, layer.height - m.slot.side < 2]).toEqual([true, true]);
+                // And is left as it was found.
+                expect([layer.r.open(), layer.r.unmatched()]).toEqual([0, 0]);
+                expect(layer.r.state()).toEqual(START);
+            }
+        }
+    });
+
+    it('without a layer, a hidden card is masked on the frame itself, at its fade', () => {
+        vi.mocked(drawContentMask).mockClear();
+        const f = frame({ beat: 0, stage: { ...STAGE, layer: () => null } });
+        const { calls, ctx } = drawn(f);
+        const hidden = cardsMeant(f, 1280, 720).filter((m) => STAGE.hidden(m.item.at));
+        expect(hidden.length).toBeGreaterThan(0);
+        const cardMasks = masks().filter((m) => String(m.colour).startsWith('card-'));
+        expect(cardMasks).toHaveLength(hidden.length);
+        expect(cardMasks.every((m) => m.ctx === ctx)).toBe(true);
+        expect(cardsDrawn(calls, 'lanes', 1280, 720)).toHaveLength(cardsMeant(f, 1280, 720).length);
     });
 
     it('masks nothing without a stage', () => {
@@ -456,9 +537,10 @@ describe('a stage hides the beats it hides, in every lane', () => {
         expect(drawContentMask).not.toHaveBeenCalled();
     });
 
-    it('masks nothing at a stage that hides no beat', () => {
+    it('masks nothing, and asks for no layer, at a stage that hides no beat', () => {
         drawn(frame({ beat: 3, stage: { ...STAGE, hidden: () => false } }));
         expect(drawContentMask).not.toHaveBeenCalled();
+        expect(layers).toEqual([]);
     });
 });
 
@@ -515,7 +597,7 @@ describe('the labels, the about square and the colours', () => {
 
     it.each(LANES_STYLES)('%s: leaves the context as it found it, every save restored', (style) => {
         for (const beat of BEATS) {
-            const r = drawn(frame({ style, beat, stage: { hidden: () => true, mode: () => 'blank', wordBand: 0.3, boxColour: () => '#eee', cardColour: () => '#eee' } }));
+            const r = drawn(frame({ style, beat, stage: { hidden: () => true, mode: () => 'blank', wordBand: 0.3, boxColour: () => '#eee', cardColour: () => '#eee', layer: () => null } }));
             expect([r.open(), r.unmatched()], `beat ${beat}`).toEqual([0, 0]);
             expect(r.state()).toEqual(START);
         }

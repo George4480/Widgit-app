@@ -8574,6 +8574,16 @@ function lanePicturesReady(): Promise<void> {
 /** The cards asked for last, so a frame asks once for those it lacks and is drawn again once they have come. */
 let lanePicturesAsked = '';
 
+// Where a hidden card of the lanes is put together before it is faded (src/lanes/draw.ts), as a masked tile of the
+// conveyor is on _maskScratch.
+let _laneScratch: HTMLCanvasElement | null = null;
+function laneLayer(width: number, height: number): CanvasRenderingContext2D | null {
+    if (!_laneScratch) _laneScratch = document.createElement('canvas');
+    if (_laneScratch.width < width) _laneScratch.width = width;
+    if (_laneScratch.height < height) _laneScratch.height = height;
+    return _laneScratch.getContext('2d');
+}
+
 /** A lanes frame of the board open, at video time `time`; false, with nothing drawn, where it cannot be shown in lanes. */
 function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, style: 'lanes' | 'lanesGrid'): boolean {
     const board = lanesBoard();
@@ -8603,6 +8613,7 @@ function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
                 wordBand: appState.scaffold.wordBand,
                 boxColour: (b: number) => tileMaskColor(tileImage(b), tileKeyOf(syms[b]) ?? tileSourceKey(syms[b])),
                 cardColour: (id: string) => tileMaskColor(cardPicture(id)?.image as HTMLImageElement | undefined, `lane-card:${id}`),
+                layer: laneLayer,
             },
         } : {}),
         about: { title: appState.songTitle.trim() || definition.title, time: `${board.tune.time}/4`, key: `${keyOfTune(board.tune).name} major` },
