@@ -284,13 +284,13 @@ export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS)
 
 export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
 
-/** Where the tune ends: the end of its last note or rest. */
+/** Where the tune's writing ends: the end of its last note or rest written. Its music goes on to the end of the bar (barEndOf). */
 export const lengthOf = (tune: StaveTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
 
 /**
- * Where the tune's last bar ends. A bar is whole once a note or a rest is written in it, as written music is: each beat
- * after the tune's end in its bar is a rest, and there are fewer of them as notes fill the bar. The boxes after it are
- * empty, not rests: no note is written in their bars yet.
+ * Where the tune's last bar ends, and its music with it. A bar is whole once a note or a rest is written in it, as written
+ * music is: each beat after the tune's end in its bar is a rest, drawn and heard, and there are fewer of them as notes
+ * fill the bar. The boxes after it are empty, not rests: no note is written in their bars yet.
  */
 export const barEndOf = (tune: StaveTune): number => Math.ceil(lengthOf(tune) / tune.time) * tune.time;
 
@@ -337,7 +337,10 @@ export interface TuneEvent {
     readonly beats: number;
 }
 
-/** The tune as music, from its first box to the end of its last note: each note its scale point in the key, each empty box before it a rest. */
+/**
+ * The tune as music, from its first box to the end of its last bar: each note its scale point in the key, each empty box
+ * before the end a rest, and each beat after the end in its bar a rest, so the last bar is whole, as the board draws it.
+ */
 export function eventsOf(tune: StaveTune): TuneEvent[] {
     const key = keyOfTune(tune);
     const out: TuneEvent[] = [];
@@ -347,22 +350,26 @@ export function eventsOf(tune: StaveTune): TuneEvent[] {
         out.push(n.step === null ? { degree: null, octave: 0, beats: n.beats } : { ...scalePointOfStep(n.step, key), beats: n.beats });
         b = n.at + n.beats;
     }
+    for (const end = barEndOf(tune); b < end; b++) out.push({ degree: null, octave: 0, beats: 1 });
     return out;
 }
 
 /**
  * Whether a tune's music is within what a board's music can hold: at most MAX_EVENTS notes and rests, an empty box
- * before the end counting as a rest, lasting at most MAX_TUNE_BEATS beats, so it plays at any tempo.
+ * before the end and a beat after it in its bar each counting as a rest, lasting at most MAX_TUNE_BEATS beats to the end
+ * of its last bar, so it plays at any tempo.
  */
-export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS && lengthOf(tune) <= MAX_TUNE_BEATS;
+export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS && barEndOf(tune) <= MAX_TUNE_BEATS;
 
-/** The boxes the video lights, one a beat: every box from the first to the end of the tune. */
-export const cueCount = lengthOf;
+/** The boxes the video lights, one a beat: every box from the first to the end of the tune's last bar. */
+export const cueCount = barEndOf;
 
 /**
  * The tune written in a board's music, or null where the music cannot be written on this stave: a key or a time the
  * menus do not offer, a note off it (below middle C or above the C above), or more than the stave holds (`fits`), as
- * music made at a fast tempo can be. Every rest becomes a rest a box.
+ * music made at a fast tempo can be. Every rest becomes a rest a box, but for the rests after the last note that only
+ * fill its bar: the board puts those in itself (eventsOf), so the tune opens again ending where its last note does, as
+ * it was written, and is drawn, heard and saved as it was.
  */
 export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
     const key = staveKeyOf(def.tonic);
@@ -379,7 +386,14 @@ export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'eve
         }
         at += e.beats;
     }
-    const tune: StaveTune = { time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false, notes };
+    // The rests after the last note are left out only where none goes past the end of its bar.
+    const sounded = notes.reduce((end, n) => (n.step === null ? end : Math.max(end, n.at + n.beats)), 0);
+    const barEnd = Math.ceil(sounded / def.beatsPerBar) * def.beatsPerBar;
+    const fillOnly = notes.every((n) => n.at + n.beats <= barEnd);
+    const tune: StaveTune = {
+        time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false,
+        notes: fillOnly ? notes.filter((n) => n.at < sounded) : notes,
+    };
     return fits(tune) ? tune : null;
 }
 

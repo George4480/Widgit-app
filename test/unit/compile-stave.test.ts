@@ -45,12 +45,19 @@ const loudest = (wav: Uint8Array, from: number, to: number) => {
 };
 
 describe('the video of a tune written on the stave', () => {
-    it('lights one box a beat: a crotchet one box, a minim two, a dotted minim three, a semibreve four, each a beat at the tempo', () => {
+    it('lights one box a beat: a crotchet one box, a minim two, a dotted minim three, a semibreve four, each a beat at the tempo, then the rests that fill the last bar', () => {
         const made = make(tuneFrom([[C, 1], [D, 2], [E, 3], [F, 4]]));
-        expect(made.timed).toBe(10);
+        // Ten beats of notes, ending on beat 3 of bar 3: two rests fill it.
+        expect(made.timed).toBe(12);
         // After the four-beat count-in at 60, one second a beat, each box ending where the next begins.
-        expect(made.project.timings.map((t) => [t.st, t.et])).toEqual(Array.from({ length: 10 }, (_, i) => [4 + i, 5 + i]));
+        expect(made.project.timings.map((t) => [t.st, t.et])).toEqual(Array.from({ length: 12 }, (_, i) => [4 + i, 5 + i]));
         expect(made.project.timings.every((t) => t.dir === '')).toBe(true);
+        // The beat goes on through those rests, a click on each, and the tracks last to the end of the bar.
+        const backing = samples(made.backing);
+        const peak = (s: number) => Math.max(...backing.slice(s * SAMPLE_RATE, s * SAMPLE_RATE + 2000).map(Math.abs));
+        expect(peak(14)).toBeGreaterThan(0.05);
+        expect(peak(15)).toBeGreaterThan(0.05);
+        expect(made.seconds).toBeGreaterThanOrEqual(16);
     });
 
     it('each cue is its beat\'s box: the box\'s place on the board and its picture, over the picture of its line', () => {
@@ -67,15 +74,20 @@ describe('the video of a tune written on the stave', () => {
         expect(page).toMatchObject({ width: STAVE_PAGE.width, height: STAVE_PAGE.height });
     });
 
-    it('an empty box before a note is a rest, lit in its turn; the boxes after the tune\'s end are not in the video', () => {
+    it('an empty box before a note is a rest, lit in its turn, as is each rest that fills the last bar; the boxes after that bar are not in the video', () => {
         let tune = write(NEW_TUNE, 0, C, 1);
         tune = write(tune, 2, E, 1);
         const made = make(tune);
-        expect(made.timed).toBe(3);
-        expect(made.project.resources?.[0].definition.events.map((e) => ('degree' in e ? e.degree : 'rhythm'))).toEqual([1, null, 3]);
-        // A rest written at the end is the tune's last beat.
+        expect(made.timed).toBe(4);
+        expect(made.project.resources?.[0].definition.events.map((e) => ('degree' in e ? e.degree : 'rhythm'))).toEqual([1, null, 3, null]);
+        // A rest written at the end of its bar is the same video: the bar is whole either way.
         const ending = make(tuneFrom([[C, 1], [null, 1]]));
-        expect(ending.timed).toBe(2);
+        expect(ending.timed).toBe(4);
+        expect(ending.project.timings).toEqual(make(tuneFrom([[C, 1]])).project.timings);
+        // A tune that ends on a bar line ends there, in each time.
+        expect(make(tuneFrom([[C, 4]])).timed).toBe(4);
+        expect(make(tuneFrom([[C, 3]], { time: 3 })).timed).toBe(3);
+        expect(make(tuneFrom([[C, 2]], { time: 2 })).timed).toBe(2);
     });
 
     it('takes in only the lines the tune reaches, and a page for each page it reaches', () => {
@@ -85,15 +97,18 @@ describe('the video of a tune written on the stave', () => {
         expect(two.project.pages[0].symbols.slice(0, 2)).toEqual([expect.objectContaining(onPictureGrid(lineBandOf(0))), expect.objectContaining(onPictureGrid(lineBandOf(1)))]);
         expect(two.project.pages[0].symbols).toHaveLength(2 + 20);
         expect(two.project.globalSequence[0]).toMatchObject({ page: 0, sym: 2 });
-        // 97 beats: a whole page of six lines (96 beats), then the first box of the second page.
+        // 97 beats: a whole page of six lines (96 beats), then on the second page bar 25, its note and the three rests that fill it.
         const tune = tuneFrom([...Array.from({ length: 24 }, () => [G, 4] as [number, number]), [C, 1]]);
         const pages = stavePlaces(tune);
         expect(pages.map((p) => p.filter((q) => q.kind === 'line').map((q) => q.n))).toEqual([[0, 1, 2, 3, 4, 5], [0]]);
-        expect(pages[1]).toEqual([{ kind: 'line', page: 1, n: 0, rect: onPictureGrid(lineBandOf(0)) }, { kind: 'box', page: 1, n: 96, rect: onPictureGrid(boxOf(layout, 96).rect) }]);
+        expect(pages[1]).toEqual([
+            { kind: 'line', page: 1, n: 0, rect: onPictureGrid(lineBandOf(0)) },
+            ...[96, 97, 98, 99].map((n) => ({ kind: 'box', page: 1, n, rect: onPictureGrid(boxOf(layout, n).rect) })),
+        ]);
         const made = make(tune);
         expect(made.project.pages).toHaveLength(2);
-        expect(made.project.globalSequence.at(-1)).toMatchObject({ page: 1, sym: 1 });
-        expect(made.timed).toBe(97);
+        expect(made.project.globalSequence.at(-1)).toMatchObject({ page: 1, sym: 4 });
+        expect(made.timed).toBe(100);
     });
 
     it('is seen whole: it opens on the sheet', () => {
@@ -142,8 +157,9 @@ describe('the music of a tune written on the stave', () => {
         expect(issues).toEqual([]);
         expect(music).toMatchObject({ id: 'board', kind: 'pitch', set: 'notation', sound: { sound: 'xylophone', beat: false }, stave: { colours: true, names: false } });
         expect(music.definition).toMatchObject({ tempo: 72, countIn: 3, beatsPerBar: 3, tonic: 55 });
-        // In G (do the G below middle C), the G on the stave is do an octave up, middle C fa, and the C above fa an octave up.
-        expect(music.definition.events.map((e) => ('degree' in e ? [e.degree, e.octave, e.beats] : []))).toEqual([[1, 1, 2], [null, 0, 1], [4, 0, 1], [4, 1, 3]]);
+        // In G (do the G below middle C), the G on the stave is do an octave up, middle C fa, and the C above fa an octave up;
+        // its seven beats end on beat 1 of bar 3, and two rests fill it.
+        expect(music.definition.events.map((e) => ('degree' in e ? [e.degree, e.octave, e.beats] : []))).toEqual([[1, 1, 2], [null, 0, 1], [4, 0, 1], [4, 1, 3], [null, 0, 1], [null, 0, 1]]);
         // The music written back on the stave is the tune.
         expect(tuneOf(music.definition as Parameters<typeof tuneOf>[0], music.stave)).toEqual({ ...tune, notes: tune.notes.map((n) => ({ ...n })) });
     });
@@ -153,9 +169,9 @@ describe('the music of a tune written on the stave', () => {
         expect(made.project.resources?.[0].sound).toEqual({ sound: 'bell', beat: true });
     });
 
-    it('musicOf numbers the events and says why a tune cannot be music', () => {
+    it('musicOf numbers the events, the rests that fill the last bar too, and says why a tune cannot be music', () => {
         const def = musicOf(tuneFrom([[C, 1], [E, 1]]), 'T', 80, 4);
-        expect(def.events.map((e) => e.id)).toEqual(['note-1', 'note-2']);
+        expect(def.events.map((e) => e.id)).toEqual(['note-1', 'note-2', 'note-3', 'note-4']);
         expect(() => musicOf(tuneFrom([[C, 1]]), 'T', 400, 4)).toThrow(BoardError);
     });
 });
@@ -204,10 +220,12 @@ describe('the sound of a tune written on the stave', () => {
         const made = make(tuneFrom([[C, 1], [E, 1]]));
         const id = (bytes: Uint8Array) => `sha256:${toHex(sha256Bytes(bytes))}`;
         expect(made.project.audio).toEqual({ full: id(made.full), backing: id(made.backing) });
-        expect(made.project.assets).toEqual([
+        // Listed in the order of their ids, as every project lists its assets.
+        const records = [
             { id: id(made.full), kind: 'audio', bytes: made.full.length, name: made.fileNames.full },
             { id: id(made.backing), kind: 'audio', bytes: made.backing.length, name: made.fileNames.backing },
-        ]);
+        ];
+        expect(made.project.assets).toEqual(records.sort((a, b) => (a.id < b.id ? -1 : 1)));
         expect(made.project.sourceFiles).toMatchObject({ audioVocalName: made.fileNames.full, audioBackingName: made.fileNames.backing });
     });
 
@@ -243,7 +261,8 @@ describe('a tune that cannot be made into a video', () => {
                 }
             }
         }
-        // A beat more would not be, at the slowest tempo with the longest count-in: so the stave stops a beat before.
+        // A note more would start a bar more, which would not be, at the slowest tempo with the longest count-in: so the
+        // stave stops at the end of beat 192.
         const over = write(Object.values(longest)[0], MAX_TUNE_BEATS, G, 1);
         expect(fits(over)).toBe(false);
         expect(() => staveMusicOf(over, { title: 'T', tempo: T.min, countIn: N.max })).toThrow(/300 seconds/);
@@ -266,11 +285,12 @@ describe('a tune that cannot be made into a video', () => {
 describe('the pictures are cut on whole pixels', () => {
     it('every place is on the grid the pictures are cut on, each edge within a quarter of a page pixel of where the board draws it', () => {
         for (const time of [4, 3, 2] as BeatsPerBar[]) for (const key of STAVE_KEYS) {
-            // Two notes far apart: every box of three pages between them, and the lines of each page.
+            // Two notes far apart: every box of three pages between them and to the end of the last bar (252 beats are
+            // whole bars of each time), and the lines of each page.
             const tune: StaveTune = { ...NEW_TUNE, time, tonic: key.tonic, notes: [{ at: 0, beats: 1, step: C }, { at: 250, beats: 1, step: C }] };
             const layout = layoutOf(time, key);
             const places = stavePlaces(tune).flat();
-            expect(places.filter((p) => p.kind === 'box')).toHaveLength(251);
+            expect(places.filter((p) => p.kind === 'box')).toHaveLength(252);
             for (const p of places) {
                 const exact = p.kind === 'box' ? boxOf(layout, p.n).rect : lineBandOf(p.n);
                 const { x, y, width, height } = p.rect;
