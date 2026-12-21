@@ -58,6 +58,8 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 
 Keys that start with an underscore are ignored (a person may keep a note under one) and are not kept on save. Any other key the build does not know is reported and not kept.
 
+`styleConfig.presentationMode` is the video's style: `conveyor`, `sheet`, `spotlight`, `phraseLine`, `nowNext` or `vertical`, and, for a tune written on the stave in Notation's Create, `lanes` or `lanesGrid` (its rhythm, its stave and its bells together: `docs/cohesion.md`, stage A). `styleConfig.sheetMode`, the flag that came before it, is written `true` for the sheet and for both lanes styles. A build reads a style it does not have as the sheet where `sheetMode` is true and as the conveyor where it is not, so a build from before the lanes shows a video saved in them as its sheet; from the load report (19 December 2026) on, it also says so: "The presentation mode ("lanes") is not one this version has, so it is Follow the sheet." The lanes therefore needed no new format number (section 6). This build shows a video saved in lanes in them only where they can be shown, a tune written on the stave with its cues as Notation made them, one a beat in order; otherwise it shows it as its sheet (a tune on the stave whose cues were changed) or on the conveyor (any other board), and its load report says which and why.
+
 ### 2.3 Pages and tiles
 
 ```
@@ -262,6 +264,7 @@ The rules that keep this safe:
 1. One format number per slice. Later fields are optional additions with documented defaults.
 2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
 3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
+4. A new value of a setting the file already has needs no format step where every older build reads it as a value it has, and that value shows the project as it should be seen there. The two lanes styles (section 2.2) are such values: every build listed in `test/compat-refs.json` reads them as the sheet, as its code shows, and saved again there they are the sheet. No committed saved file is in lanes, so `npm run compat-check` does not open one.
 
 ## 7. The package (`.seesong`), slice A+
 

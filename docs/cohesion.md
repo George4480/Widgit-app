@@ -144,6 +144,10 @@ versioned step, rather than ahead of an editor that can write them.
 | A rest shows the Shh card, one a beat. It is the fruit cards' rest, since the syllables have none, so the lane mixes the two sets for rests only | a default, the owner to confirm |
 | A bell held 3 beats keeps the dotted-minim badge Create's video already draws | a default, the owner to confirm |
 | Lanes are offered for tunes written on the stave; bells boards wait for stage C | a default, the owner to confirm |
+| The two styles are named "Lanes" and "Lanes grid" | a default, the owner to confirm |
+| In the style panel, the styles a video can be shown in come first, and those it cannot come after them | a default, the owner to confirm |
+| A tied card is ringed when its beat comes, as a new card is, though nothing new is sounded; the tie under it is the only sign it is held | a default, the owner to confirm |
+| A stage that hides a tied card leaves the tie under it in sight | a default, the owner to confirm |
 | Whether a tune holds a word on each note | open, the owner's |
 
 ## Stage A: what the lanes show
@@ -159,3 +163,47 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 - **Together:** the card before, the card now and the cards after, with every lane's "now" in one column (rows) or one
   place in each square (grid). A stage of the scaffold hides a beat's box and the card that starts on it, as the sheet
   does.
+
+## Stage A: as built (21 December 2026; not merged)
+
+**The code**
+- `src/teach/lanes.ts`: the rules above, from the board's music to each lane's cards.
+- `src/lanes/layout.ts`: where each lane, card, tie and label goes, in the rows and in the grid, at any 16:9 size.
+- `src/lanes/draw.ts`: one frame, from the lanes, the beat, the pictures and the stage.
+- `src/lanes/pictures.ts`: the cards' and the sections' pictures, each loaded once; an export waits for them, and tries
+  again for one that could not be loaded. The plan put this in `src/workspace/lane-pictures.ts`; it sits with the
+  drawing, which is all that uses it.
+- `src/teach/note-badge.ts`: the length badge, moved unchanged out of `src/teach/make-board.ts`, so a bell in the lanes
+  has the badge Create's video draws.
+- `index.tsx`: the two styles. A board is drawn in lanes only while it can be (`lanesBoard`): otherwise a tune written
+  on the stave is its sheet, and any other board is on the conveyor; the note under the styles, or the load report,
+  says why.
+- `resource-creator/index.html`: the two style buttons and their pictures, the note, and the panel's order.
+
+**What was tested**
+- Unit: `lanes.test.ts` (21 tests), `lanes-layout.test.ts` (44), `lanes-draw.test.ts` (64), and the lanes saved with
+  the sheet flag in `project-model.test.ts`.
+- Browser: `notation-lanes.spec.ts` (11 tests), the tests in `notation-make.spec.ts` that said "sheet only", KD99's two
+  tests, and 22 golden frames.
+- Mutation (one deliberate fault at a time; a fault counts as caught only where a test fails for it, not the build):
+  - the rules: 16 of 17. The one not caught changed no result, so its code was taken out.
+  - layout and drawing: 43 of 44. The one not caught, the room for the card after "now" in the grid, changes nothing at
+    16:9, the only shape the app draws.
+  - the page: 11 of 11, and a second form of the first that does not crash. An export that did not wait for the
+    pictures passed the first ten tests; the eleventh was written for it and catches it.
+- Where: this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser or production
+  check has been made.
+
+**Open: found while building, not changed**
+- A stage's "Picture only" hides a card's word band. A box of stave has almost none, so the box hardly changes, on the
+  sheet as in the lanes ("Blank tile" hides it). It was so before the lanes.
+- A tied card is ringed as a new one, and a stage that hides it leaves its tie in sight (decisions above).
+- The rhythm lane's Shh is the fruit cards' rest.
+- The grid draws the stave smaller than the rows do.
+- A box's picture replaced on the Define view is not shown in the lanes, which draw the line's own picture.
+- A bell's octave cannot be seen, except high do's crown.
+- A card or bell that started before a hidden beat and is still sounding is not hidden with it.
+- The tie is drawn mostly in the space under the card sounding.
+- Whether a board can be drawn in lanes is worked out again for every frame; what that costs was not measured.
+- That an older build opens a tune saved in lanes as its sheet was checked by reading each build's code, and by running
+  main's own reading of a style; `npm run compat-check` has no project saved in lanes to open.
