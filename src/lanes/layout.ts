@@ -1,17 +1,20 @@
-// Where everything in a lanes frame goes: the lanes, the cards in each, the stave, the labels and the lines between.
+// Where everything in a lanes frame goes: the lanes, the stave, the cards in each beat's column, the labels and the lines
+// between.
 //
 // A lanes video shows one tune three ways at once (docs/cohesion.md, stage A): its rhythm as syllable cards, the stave
-// it was written on, and its pitch as bells. Two layouts, as the owner chose both:
-//   'lanes'      three rows, one under another, as a canon's voices are stacked; every lane's "now" in one column, so
-//                the card sounding, the box lit on the stave and the bell ringing line up.
-//   'lanesGrid'  a 2 x 2 grid, each lane in its own square; the fourth square names the tune until words have a lane.
-//
-// The cards are sized and faded as See Song's conveyor draws its tiles by default (src/project/defaults.ts: the tile now
-// 1.1, the ones either side 0.7, faded to 0.4 before and 0.7 after), but placed edge to edge with a small gap, so a card
-// never covers its neighbour's word.
+// it was written on, and its pitch as bells. Every card sits in the column of its own beat, under or over its note, as
+// syllables and solfa are written under a stave: the stave is drawn at the lanes' own spacing, so each of its beat boxes
+// is a column every lane shares. Nothing slides: a page of whole bars is shown, the beat now is lit in its column in every
+// lane, and the page turns at a bar line. Two layouts, as the owner chose both:
+//   'lanes'      three rows, one under another, a page of bars in each; the columns run straight down all three.
+//   'lanesGrid'  a 2 x 2 grid, each lane in its own square, the page's bars in two lines in each; a beat's column is in the
+//                same place in every square. The fourth square names the tune until words have a lane.
 //
 // Pure: sizes and places in the frame's pixels, `k` of them to a pixel of a 360-pixel-high frame, as every other size in a
-// See Song frame is (frameScale).
+// See Song frame is (frameScale). The stave's own drawing is in its page's pixels (src/notation/stave-board.ts), drawn
+// `scale` frame pixels to one.
+
+import { STAVE_PAGE, barLinesOf, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey, type StaveLayout } from '../notation/stave-board';
 
 export type LanesStyle = 'lanes' | 'lanesGrid';
 export const LANES_STYLES: readonly LanesStyle[] = ['lanes', 'lanesGrid'];
@@ -23,147 +26,204 @@ export const LANE_NAMES: Readonly<Record<LaneName, string>> = { rhythm: 'Rhythm'
 
 export interface Rect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
-/** The cards of a lane, in conveyor pixels (a card 200 across at scale 1, as See Song's conveyor tile is). */
-export const CARDS = {
-    base: 200,
-    now: { scale: 1.1, pad: 12, opacity: 1 },
-    before: { scale: 0.7, pad: 8, opacity: 0.4 },
-    /** The first card after now; each one after it is this much smaller and fainter again. */
-    after: { scale: 0.7, pad: 8, opacity: 0.7, shrink: 0.9, fade: 0.8 },
-    gap: 10,
-    corner: 12,
-} as const;
-
-/** The ring around the card now, in frame pixels at k = 1. */
-export const RING = 3;
-/** How much higher the rhythm lane's cards sit in the rows, so a tie fits under them, in frame pixels at k = 1. */
-export const TIE_ROOM = 3;
-const LABEL = { height: 30, inset: 3, gapAfterIcon: 8, end: 12, font: 13 };
-
-/** Where a card goes: which card (-1 the one before, 0 now, 1 the next...), its centre, the square its picture fits in, the white back's padding and corners, and how opaque. */
-export interface CardSlot {
-    readonly offset: number;
-    readonly cx: number;
-    readonly cy: number;
-    readonly side: number;
-    readonly pad: number;
-    readonly corner: number;
-    readonly opacity: number;
-}
-
-/** The outside of a card's white back. */
-export const cardRect = (s: CardSlot): Rect => ({ x: s.cx - s.side / 2 - s.pad, y: s.cy - s.side / 2 - s.pad, width: s.side + 2 * s.pad, height: s.side + 2 * s.pad });
-
-/** How tall a lane of cards is in conveyor pixels: the card now with its padding, and its ring. */
-const TALLEST = CARDS.base * CARDS.now.scale + 2 * CARDS.now.pad;
-
 /**
- * The cards of a lane with "now" centred at (cx, cy), `unit` frame pixels to a conveyor pixel: one card before and up to
- * `after` after, edge to edge with a small gap, as many as fit between `left` and `right` (the card before only if it fits
- * whole, each card after only if it does).
+ * The bars a page holds: two (four of 2/4, whose bars are half as long), so a page is six or eight beats and its cards are
+ * big enough to read across a room. A tune of two bars of 4/4 is one page.
  */
-export function cardSlots(cx: number, cy: number, unit: number, after: number, left: number, right: number): CardSlot[] {
-    const half = (scale: number, pad: number) => (CARDS.base * scale * unit) / 2 + pad * unit;
-    const gap = CARDS.gap * unit, corner = CARDS.corner * unit;
-    const nowHalf = half(CARDS.now.scale, CARDS.now.pad);
-    const slots: CardSlot[] = [];
-    const beforeHalf = half(CARDS.before.scale, CARDS.before.pad);
-    const beforeX = cx - nowHalf - gap - beforeHalf;
-    if (beforeX - beforeHalf >= left) {
-        slots.push({ offset: -1, cx: beforeX, cy, side: CARDS.base * CARDS.before.scale * unit, pad: CARDS.before.pad * unit, corner, opacity: CARDS.before.opacity });
-    }
-    slots.push({ offset: 0, cx, cy, side: CARDS.base * CARDS.now.scale * unit, pad: CARDS.now.pad * unit, corner, opacity: CARDS.now.opacity });
-    let x = cx + nowHalf;
-    for (let i = 1; i <= after; i++) {
-        const scale = CARDS.after.scale * CARDS.after.shrink ** (i - 1);
-        const h = half(scale, CARDS.after.pad);
-        if (x + gap + 2 * h > right) break;
-        slots.push({ offset: i, cx: x + gap + h, cy, side: CARDS.base * scale * unit, pad: CARDS.after.pad * unit, corner, opacity: CARDS.after.opacity * CARDS.after.fade ** (i - 1) });
-        x += gap + 2 * h;
-    }
-    return slots;
-}
+export const BARS_PER_PAGE: Readonly<Record<BeatsPerBar, number>> = { 4: 2, 3: 2, 2: 4 };
+/** The lines a page is drawn in: one in the rows; two in each square of the grid, so its cards are as big as the rows'. */
+export const LINES_PER_PAGE: Readonly<Record<LanesStyle, number>> = { lanes: 1, lanesGrid: 2 };
 
-/** A lane's label: a dark pill with the section's picture in a white circle, then its name. Its width needs the name's width at its font. */
-export interface Label { readonly x: number; readonly cy: number; readonly height: number; readonly icon: number; readonly font: number }
-export const labelWidth = (l: Label, nameWidth: number): number => (LABEL.inset + LABEL.gapAfterIcon + LABEL.end) * (l.height / LABEL.height) + l.icon + nameWidth;
-const labelAt = (x: number, cy: number, k: number): Label => ({ x, cy, height: LABEL.height * k, icon: (LABEL.height - 2 * LABEL.inset) * k, font: LABEL.font * k });
-/** Where the label's picture and name go. */
-export function labelParts(l: Label): { iconX: number; iconCy: number; textX: number } {
-    const u = l.height / LABEL.height;
-    return { iconX: l.x + LABEL.inset * u, iconCy: l.cy, textX: l.x + LABEL.inset * u + l.icon + LABEL.gapAfterIcon * u };
-}
+const S = STAVE_PAGE.space;
+/** A line of stave, from the top of its clef to below the pitches under its notes, in stave spaces from its top line. */
+export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: 7.9 } as const;
 
-/** The stave in a lane: its middle, how high its line is drawn, and whether it slides (its lit box held at `cx`) or is shown whole. */
-export interface StavePlace {
-    readonly cx: number;
-    readonly cy: number;
-    readonly height: number;
-    readonly fit: 'slide' | 'whole';
-    /** Whole: the widest it may be drawn. */
-    readonly maxWidth: number;
+/** A card's share of its beat's column (the rest is the gap between it and the next), and its corners, at k = 1. */
+export const CARD = { share: 0.9, corner: 6 } as const;
+/** The ring round the card sounding, and how far the lit box reaches past a card, at k = 1. */
+export const RING = 3;
+export const LIT_PAD = 4;
+/** Room under a line of the rhythm lane's cards for a tie, at k = 1. */
+export const TIE_ROOM = 10;
+/** How the past cards are faded. */
+export const PAST_OPACITY = 0.4;
+
+/** A lane's label: a dark chip with the section's picture in a white circle and its name, beside the lane (the rows) or over it (the grid). */
+export interface Label {
+    readonly rect: Rect;
+    /** The picture's circle: its middle and its diameter. */
+    readonly icon: { readonly cx: number; readonly cy: number; readonly size: number };
+    /** The name: where its middle (the rows) or its start (the grid) is, the most it may be wide, and its font size. */
+    readonly text: { readonly x: number; readonly y: number; readonly width: number; readonly align: 'center' | 'left' };
+    readonly font: number;
 }
 
 export interface LaneArea {
     readonly lane: LaneName;
     readonly rect: Rect;
     readonly label: Label;
-    readonly cards?: readonly CardSlot[];
-    readonly stave?: StavePlace;
+    /** Where the stave's page (0, 0) is in the frame: a beat's column is its box, `scale` frame pixels to a page pixel. */
+    readonly origin: { readonly x: number; readonly y: number };
+    /** The cards of the rhythm and pitch lanes: how big, and the middle of each line's row. */
+    readonly cards?: { readonly side: number; readonly rows: readonly number[] };
+    /** The stave's paper in the notation lane. */
+    readonly paper?: Rect;
 }
 
 export interface LanesGeometry {
     readonly k: number;
+    readonly style: LanesStyle;
+    /** The tune's lines in the lanes: a page of BARS_PER_PAGE bars in LINES_PER_PAGE lines. */
+    readonly layout: StaveLayout;
+    /** Frame pixels to a pixel of the stave's page. */
+    readonly scale: number;
     readonly areas: readonly LaneArea[];
     readonly dividers: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
     /** The grid's fourth square, which names the tune. */
     readonly about?: Rect;
 }
 
-/** The column every lane's "now" is in, in the rows: a little right of the middle, leaving the labels room on the left. */
-export const NOW_COLUMN = 0.55;
-
-/** Where everything goes in a frame `w` by `h` pixels. */
-export function lanesGeometry(style: LanesStyle, w: number, h: number): LanesGeometry {
-    const k = h / 360;
-    return style === 'lanes' ? rows(w, h, k) : grid(w, h, k);
-}
-
 const ORDER: readonly LaneName[] = ['rhythm', 'notation', 'pitch'];
 
-function rows(w: number, h: number, k: number): LanesGeometry {
-    const bandH = h / ORDER.length;
-    // The card now, its padding and ring fill the band but for a margin above and below: 0.42 of the conveyor's own size
-    // in any frame, as a lane has a third of the frame's height.
-    const unit = (bandH * (1 - 2 * 0.06) - RING * k) / TALLEST;
-    const cx = w * NOW_COLUMN;
-    const margin = 10 * k;
-    const areas = ORDER.map((lane, i): LaneArea => {
-        const rect = { x: 0, y: bandH * i, width: w, height: bandH };
-        // The rhythm lane's cards sit a little higher, leaving room under them for a tie.
-        const cy = rect.y + bandH / 2 - (lane === 'rhythm' ? TIE_ROOM * k : 0);
-        const label = labelAt(12 * k, rect.y + bandH / 2, k);
-        if (lane === 'notation') return { lane, rect, label, stave: { cx, cy, height: bandH * 0.8, fit: 'slide', maxWidth: w } };
-        return { lane, rect, label, cards: cardSlots(cx, cy, unit, 2, margin, w - margin) };
-    });
-    const dividers = [1, 2].map((i) => ({ x0: 0, y0: bandH * i, x1: w, y1: bandH * i }));
-    return { k, areas, dividers };
+/** How tall `lines` lines of stave are, in its page's pixels: the first line's clef to the last line's pitches. */
+export const staveReach = (lines: number): number => (lines - 1) * STAVE_PAGE.lineHeight + (STAVE_REACH.above + STAVE_REACH.below) * S;
+/** The top of the reach of `lines` lines, in the page's pixels. */
+const reachTop = staveTop(0) - STAVE_REACH.above * S;
+
+/**
+ * The stave's lines for `lines` lines across `width` frame pixels at `scale`: the paper is that wide, and the stave's
+ * lines stop half a space inside it, as a board's page draws them.
+ */
+function staveLayout(time: BeatsPerBar, key: StaveKey, style: LanesStyle, width: number, scale: number): StaveLayout {
+    const lines = LINES_PER_PAGE[style];
+    const side = STAVE_PAGE.band.side * S;
+    return layoutOf(time, key, { bars: BARS_PER_PAGE[time] / lines, lines, right: STAVE_PAGE.left + width / scale - 2 * side });
 }
 
-function grid(w: number, h: number, k: number): LanesGeometry {
+/** Where everything goes in a frame `w` by `h` pixels, for a tune in `time` and `key`. */
+export function lanesGeometry(style: LanesStyle, w: number, h: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+    const k = h / 360;
+    return style === 'lanes' ? rows(w, h, k, time, key) : grid(w, h, k, time, key);
+}
+
+/** The card side for a column `column` wide in a row `room` high: the card's share of the column, no taller than the row lets it be. */
+const cardSide = (column: number, room: number): number => Math.max(0, Math.min(column * CARD.share, room));
+
+function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+    const bandH = h / ORDER.length;
+    const margin = 6 * k;
+    // The labels in a column at the left; the lanes' columns start after them, where the stave starts.
+    const chip = { width: 52 * k, height: 54 * k };
+    const left = margin + chip.width + 8 * k, right = w - 8 * k;
+    const scale = (bandH - 2 * margin) / staveReach(1);
+    const layout = staveLayout(time, key, 'lanes', right - left, scale);
+    const ox = left + STAVE_PAGE.band.side * S * scale - STAVE_PAGE.left * scale;
+    const column = layout.boxWidth * scale;
+    // Every card the same size in both lanes: as large as its column, and as the band leaves it room for a tie under it.
+    const side = cardSide(column, bandH - 2 * margin - 2 * (LIT_PAD + RING) * k - TIE_ROOM * k);
+    const areas = ORDER.map((lane, i): LaneArea => {
+        const rect = { x: 0, y: bandH * i, width: w, height: bandH };
+        const mid = rect.y + bandH / 2;
+        const label = chipLabel(margin, mid - chip.height / 2, chip.width, chip.height, k);
+        // The stave's reach in the middle of its band.
+        const oy = mid - (reachTop + staveReach(1) / 2) * scale;
+        const origin = { x: ox, y: oy };
+        if (lane === 'notation') {
+            const paper = { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale };
+            return { lane, rect, label, origin, paper };
+        }
+        // A card in the middle of its band, the rhythm lane's a little higher to leave room under it for a tie.
+        const tie = lane === 'rhythm' ? TIE_ROOM * k : 0;
+        return { lane, rect, label, origin, cards: { side, rows: [mid - tie / 2] } };
+    });
+    const dividers = [1, 2].map((i) => ({ x0: 0, y0: bandH * i, x1: w, y1: bandH * i }));
+    return { k, style: 'lanes', layout, scale, areas, dividers };
+}
+
+function grid(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
     const cw = w / 2, ch = h / 2;
     const cell = (i: number): Rect => ({ x: (i % 2) * cw, y: Math.floor(i / 2) * ch, width: cw, height: ch });
-    const head = 46 * k;
+    const head = 30 * k, margin = 6 * k;
+    const lines = LINES_PER_PAGE.lanesGrid;
+    // The same page in every square, the same distance in from its left and down from its label: a beat's column is in
+    // the same place in each, and a line of cards is level with the line of stave it is the beats of.
+    const room = { width: cw - 2 * margin, height: ch - head - margin };
+    const scale = room.height / staveReach(lines);
+    const layout = staveLayout(time, key, 'lanesGrid', room.width, scale);
+    const column = layout.boxWidth * scale;
+    const rowsOf = (oy: number) => Array.from({ length: lines }, (_, l) => oy + (staveTop(l) + (STAVE_PAGE.box.top + STAVE_PAGE.box.height / 2) * S) * scale);
+    // Every card the same size in both lanes: as large as its column, and as a line of stave leaves it room for a tie under it.
+    const side = cardSide(column, STAVE_PAGE.lineHeight * scale - 2 * (LIT_PAD + RING) * k - TIE_ROOM * k);
     const areas = ORDER.map((lane, i): LaneArea => {
         const rect = cell(i);
-        const label = labelAt(rect.x + 10 * k, rect.y + 24 * k, k);
-        const room = ch - head;
-        const cy = rect.y + head + room / 2 - 4 * k;
-        if (lane === 'notation') return { lane, rect, label, stave: { cx: rect.x + cw / 2, cy, height: room * 0.8, fit: 'whole', maxWidth: cw - 20 * k } };
-        // Sized to the room under the label. A frame is 16:9, the only shape See Song makes (640×360 on the page, 720p and
-        // 1080p made), so the cell has room for the card now and one after; cardSlots leaves out a card that would not fit.
-        const unit = (room * 0.88 - RING * k) / TALLEST;
-        return { lane, rect, label, cards: cardSlots(rect.x + cw / 2, cy, unit, 1, rect.x + 6 * k, rect.x + cw - 6 * k) };
+        const label = pillLabel(rect.x + margin, rect.y + 5 * k, k);
+        const origin = { x: rect.x + margin + STAVE_PAGE.band.side * S * scale - STAVE_PAGE.left * scale, y: rect.y + head - reachTop * scale };
+        if (lane === 'notation') {
+            const paper = { x: rect.x + margin, y: rect.y + head, width: room.width, height: room.height };
+            return { lane, rect, label, origin, paper };
+        }
+        // Each line of cards level with its line of stave, the rhythm lane's a little higher to leave room under it for a tie.
+        const tie = lane === 'rhythm' ? TIE_ROOM * k : 0;
+        return { lane, rect, label, origin, cards: { side, rows: rowsOf(origin.y).map((cy) => cy - tie / 2) } };
     });
-    return { k, areas, dividers: [{ x0: cw, y0: 0, x1: cw, y1: h }, { x0: 0, y0: ch, x1: w, y1: ch }], about: cell(3) };
+    return { k, style: 'lanesGrid', layout, scale, areas, dividers: [{ x0: cw, y0: 0, x1: cw, y1: h }, { x0: 0, y0: ch, x1: w, y1: ch }], about: cell(3) };
+}
+
+/** The rows' label: the section's picture over its name, in a chip beside the lane. */
+function chipLabel(x: number, y: number, width: number, height: number, k: number): Label {
+    const size = 26 * k;
+    return {
+        rect: { x, y, width, height },
+        icon: { cx: x + width / 2, cy: y + 5 * k + size / 2, size },
+        text: { x: x + width / 2, y: y + height - 10 * k, width: width - 6 * k, align: 'center' },
+        font: 10 * k,
+    };
+}
+
+/** The grid's label: the section's picture, then its name, in a pill over the lane; its width is the name's (labelWidth). */
+function pillLabel(x: number, y: number, k: number): Label {
+    const height = 20 * k, size = 16 * k, inset = 2 * k;
+    return {
+        rect: { x, y, width: 0, height },
+        icon: { cx: x + inset + size / 2, cy: y + height / 2, size },
+        text: { x: x + inset + size + 6 * k, y: y + height / 2, width: Infinity, align: 'left' },
+        font: 10 * k,
+    };
+}
+
+/** How wide a label is drawn with its name `nameWidth` wide: the chip's own width, or the pill's to fit its name. */
+export const labelWidth = (l: Label, nameWidth: number, k: number): number => (l.text.align === 'center' ? l.rect.width : l.text.x - l.rect.x + nameWidth + 9 * k);
+
+// ---- Pages and beats ----
+
+/** The page a beat is on (a page is perPage beats; before the first beat, the first page). */
+export const pageOf = (layout: StaveLayout, beat: number): number => Math.max(0, Math.floor(beat / layout.perPage));
+
+/** A beat's column in an area: the line of its page it is on, and its box across the frame. */
+export function columnOf(g: LanesGeometry, area: LaneArea, beat: number): { readonly line: number; readonly x: number; readonly width: number } {
+    const b = boxOf(g.layout, beat);
+    return { line: b.line, x: area.origin.x + b.rect.x * g.scale, width: b.rect.width * g.scale };
+}
+
+/** A beat's box on the stave, in the frame. */
+export function boxRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+    const r = boxOf(g.layout, beat).rect;
+    return { x: area.origin.x + r.x * g.scale, y: area.origin.y + r.y * g.scale, width: r.width * g.scale, height: r.height * g.scale };
+}
+
+/** Where the card of a beat goes in a card lane: in the middle of its column, on its line's row. */
+export function cardRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+    const c = columnOf(g, area, beat);
+    const side = area.cards?.side ?? 0;
+    const cy = area.cards?.rows[c.line] ?? area.rect.y + area.rect.height / 2;
+    return { x: c.x + (c.width - side) / 2, y: cy - side / 2, width: side, height: side };
+}
+
+/** The bar lines between the bars of a line, across the frame in an area. */
+export const barLinesIn = (g: LanesGeometry, area: LaneArea): number[] => barLinesOf(g.layout).map((x) => area.origin.x + x * g.scale);
+
+/** Where a line of an area starts and ends across the frame: its first box's left and its last box's right. */
+export function lineSpan(g: LanesGeometry, area: LaneArea): { readonly from: number; readonly to: number } {
+    const first = boxOf(g.layout, 0).rect, last = boxOf(g.layout, g.layout.perLine - 1).rect;
+    return { from: area.origin.x + first.x * g.scale, to: area.origin.x + (last.x + last.width) * g.scale };
 }

@@ -1,25 +1,42 @@
-// Where everything in a lanes frame goes (src/lanes/layout.ts): inside the frame, nothing over anything else, and in the
-// rows every lane's "now" in one column, at each size a video is drawn at.
+// Where everything in a lanes frame goes (src/lanes/layout.ts): every card in the column of its own beat, which is its
+// note's box on the stave, in every lane; inside the frame, and nothing over anything else; at each size a video is drawn
+// at, in each time and key a tune on the stave can be in.
 import { describe, expect, it } from 'vitest';
 import {
-    CARDS, LANES_STYLES, LANE_NAMES, NOW_COLUMN, RING, TIE_ROOM, cardRect, cardSlots, isLanesStyle, labelParts, labelWidth, lanesGeometry,
-    type CardSlot, type LanesStyle, type Rect,
+    BARS_PER_PAGE, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
+    isLanesStyle, labelWidth, lanesGeometry, lineSpan, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
+import { STAVE_KEYS, STAVE_PAGE, TIMES, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey } from '../../src/notation/stave-board';
+import { TIE } from '../../src/notation/stave-page';
 
 /** The sizes a video is drawn at: the preview, 720p and 1080p (16:9). */
 const SIZES = [[640, 360], [1280, 720], [1920, 1080]] as const;
+const S = STAVE_PAGE.space;
 const EPS = 1e-6;
+
+interface Case { readonly style: LanesStyle; readonly w: number; readonly h: number; readonly time: BeatsPerBar; readonly key: StaveKey }
+const CASES: readonly Case[] = LANES_STYLES.flatMap((style) => SIZES.flatMap(([w, h]) => TIMES.flatMap((time) => STAVE_KEYS.map((key) => ({ style, w, h, time, key })))));
+const nameOf = (c: Case) => `${c.style} at ${c.w} x ${c.h}, ${c.time}/4 in ${c.key.name}`;
+const geometryOf = (c: Case) => lanesGeometry(c.style, c.w, c.h, c.time, c.key);
+const G = STAVE_KEYS.find((k) => k.name === 'G')!;
 
 const inside = (r: Rect, outer: Rect, slack = EPS) =>
     r.x >= outer.x - slack && r.y >= outer.y - slack && r.x + r.width <= outer.x + outer.width + slack && r.y + r.height <= outer.y + outer.height + slack;
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.width - EPS && b.x < a.x + a.width - EPS && a.y < b.y + b.height - EPS && b.y < a.y + a.height - EPS;
-/** A card with its ring, as it is drawn when it is the card now. */
-const ringed = (s: CardSlot, k: number): Rect => {
-    const r = cardRect(s), half = (RING * k) / 2;
-    return { x: r.x - half, y: r.y - half, width: r.width + 2 * half, height: r.height + 2 * half };
+const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });
+/** A card with its ring, as it is drawn when it is sounding. */
+const ringed = (g: LanesGeometry, a: LaneArea, beat: number) => grow(cardRectOf(g, a, beat), (RING * g.k) / 2);
+/** The lit box of a beat in a card lane: its column, as high as the card and a little more. */
+const litOf = (g: LanesGeometry, a: LaneArea, beat: number): Rect => {
+    const c = columnOf(g, a, beat), r = cardRectOf(g, a, beat), pad = LIT_PAD * g.k;
+    return { x: c.x, y: r.y - pad, width: c.width, height: r.height + 2 * pad };
 };
 /** The widest a lane's name is drawn: every letter as wide as its font is high (wider than any letter of the font). */
 const widestName = (font: number) => Math.max(...Object.values(LANE_NAMES).map((n) => n.length)) * font;
+const labelRect = (a: LaneArea, k: number): Rect => ({ ...a.label.rect, width: labelWidth(a.label, Math.min(widestName(a.label.font), a.label.text.width), k) });
+const areaOf = (g: LanesGeometry, lane: string) => g.areas.find((a) => a.lane === lane)!;
+const cardAreas = (g: LanesGeometry) => g.areas.filter((a) => a.cards);
+const beatsOfPage = (g: LanesGeometry) => Array.from({ length: g.layout.perPage }, (_, b) => b);
 
 describe('the two lanes styles', () => {
     it('are the rows and the grid, and nothing else is one', () => {
@@ -29,158 +46,238 @@ describe('the two lanes styles', () => {
     });
 });
 
-describe.each(LANES_STYLES)('%s', (style: LanesStyle) => {
-    it.each(SIZES)('at %i x %i: the three lanes fill the frame without overlapping, in the order Rhythm, Notation, Pitch', (w, h) => {
-        const g = lanesGeometry(style, w, h);
-        const frame = { x: 0, y: 0, width: w, height: h };
-        expect(g.k).toBeCloseTo(h / 360, 9);
-        expect(g.areas.map((a) => a.lane)).toEqual(['rhythm', 'notation', 'pitch']);
-        const all = [...g.areas.map((a) => a.rect), ...(g.about ? [g.about] : [])];
-        for (const r of all) expect(inside(r, frame)).toBe(true);
-        for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlap(all[i], all[j])).toBe(false);
-        // Together they are the whole frame.
-        expect(all.reduce((sum, r) => sum + r.width * r.height, 0)).toBeCloseTo(w * h, 6);
-        // The notation lane has the stave, the others cards.
-        for (const a of g.areas) expect([!!a.stave, !!a.cards]).toEqual(a.lane === 'notation' ? [true, false] : [false, true]);
+describe('in every style, size, time and key', () => {
+    it('the three lanes fill the frame without overlapping, in the order Rhythm, Notation, Pitch; the stave in Notation, cards in the others', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            const frame = { x: 0, y: 0, width: c.w, height: c.h };
+            expect(g.k, nameOf(c)).toBeCloseTo(c.h / 360, 9);
+            expect(g.areas.map((a) => a.lane)).toEqual(['rhythm', 'notation', 'pitch']);
+            const all = [...g.areas.map((a) => a.rect), ...(g.about ? [g.about] : [])];
+            for (const r of all) expect(inside(r, frame), nameOf(c)).toBe(true);
+            for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlap(all[i], all[j]), nameOf(c)).toBe(false);
+            expect(all.reduce((sum, r) => sum + r.width * r.height, 0)).toBeCloseTo(c.w * c.h, 6);
+            for (const a of g.areas) expect([!!a.paper, !!a.cards], nameOf(c)).toEqual(a.lane === 'notation' ? [true, false] : [false, true]);
+        }
     });
 
-    it.each(SIZES)('at %i x %i: every card, ringed, is inside its lane, and no card is over another', (w, h) => {
-        const g = lanesGeometry(style, w, h);
-        for (const a of g.areas) {
-            if (!a.cards) continue;
-            expect(a.cards.map((s) => s.offset)).toEqual(style === 'lanes' ? [-1, 0, 1, 2] : [-1, 0, 1]);
-            for (const s of a.cards) expect(inside(ringed(s, g.k), a.rect)).toBe(true);
-            for (let i = 0; i < a.cards.length; i++) {
-                for (let j = i + 1; j < a.cards.length; j++) expect(overlap(ringed(a.cards[i], g.k), ringed(a.cards[j], g.k))).toBe(false);
+    it('a page is two bars (four of 2/4), in one line in the rows and two in the grid, in the tune\'s time and key', () => {
+        expect(BARS_PER_PAGE).toEqual({ 4: 2, 3: 2, 2: 4 });
+        expect(LINES_PER_PAGE).toEqual({ lanes: 1, lanesGrid: 2 });
+        for (const c of CASES) {
+            const L = geometryOf(c).layout;
+            expect([L.time, L.key, L.lines, L.perPage, L.perLine * L.lines], nameOf(c))
+                .toEqual([c.time, c.key, LINES_PER_PAGE[c.style], c.time * BARS_PER_PAGE[c.time], c.time * BARS_PER_PAGE[c.time]]);
+            // Whole bars on a line, and the board's own room for its clef, key and time before the first box.
+            expect(L.perLine % c.time).toBe(0);
+            expect(L.firstBox).toBe(layoutOf(c.time, c.key).firstBox);
+        }
+    });
+
+    it('every beat\'s column is its note\'s box on the stave, at the same place in every lane, and its card in the middle of it', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            const notation = areaOf(g, 'notation');
+            for (const beat of beatsOfPage(g)) {
+                const box = boxRectOf(g, notation, beat);
+                const from = box.x - notation.rect.x;
+                for (const a of cardAreas(g)) {
+                    const col = columnOf(g, a, beat);
+                    expect(col.x - a.rect.x, `${nameOf(c)}: ${a.lane} beat ${beat}`).toBeCloseTo(from, 9);
+                    expect(col.width).toBeCloseTo(box.width, 9);
+                    expect(col.line).toBe(boxOf(g.layout, beat).line);
+                    const card = cardRectOf(g, a, beat);
+                    expect(card.x + card.width / 2, `${nameOf(c)}: ${a.lane} beat ${beat}`).toBeCloseTo(col.x + col.width / 2, 9);
+                    expect(card.width).toBeLessThan(col.width);
+                    expect(card.height).toBe(card.width);
+                    // The lit box in a card lane is as wide as the stave's.
+                    expect(litOf(g, a, beat).width).toBeCloseTo(box.width, 9);
+                }
+                // In the rows the lanes are one under another, so a beat's column runs straight down all three.
+                if (c.style === 'lanes') for (const a of cardAreas(g)) expect(columnOf(g, a, beat).x).toBeCloseTo(box.x, 9);
             }
         }
     });
 
-    it.each(SIZES)("at %i x %i: a lane's label is over none of its cards and inside its lane", (w, h) => {
-        const g = lanesGeometry(style, w, h);
-        for (const a of g.areas) {
-            const l = a.label;
-            const r = { x: l.x, y: l.cy - l.height / 2, width: labelWidth(l, widestName(l.font)), height: l.height };
-            expect(inside(r, a.rect)).toBe(true);
-            for (const s of a.cards ?? []) expect(overlap(r, ringed(s, g.k))).toBe(false);
-            // Its picture and its name are inside it, in that order.
-            const p = labelParts(l);
-            expect(p.iconX).toBeGreaterThan(l.x);
-            expect(p.textX).toBeGreaterThan(p.iconX + l.icon);
-            expect(p.textX + widestName(l.font)).toBeLessThan(r.x + r.width);
+    it('every card, ringed, and every lit box is inside its lane, and none is over another card or a label', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            for (const a of cardAreas(g)) {
+                const label = labelRect(a, g.k);
+                const beats = beatsOfPage(g);
+                for (const b of beats) {
+                    expect(inside(ringed(g, a, b), a.rect), `${nameOf(c)}: ${a.lane} card ${b}`).toBe(true);
+                    expect(inside(litOf(g, a, b), a.rect), `${nameOf(c)}: ${a.lane} lit ${b}`).toBe(true);
+                    expect(overlap(litOf(g, a, b), label), `${nameOf(c)}: ${a.lane} lit ${b} and its label`).toBe(false);
+                    for (const o of beats.filter((x) => x > b)) {
+                        expect(overlap(ringed(g, a, b), ringed(g, a, o)), `${nameOf(c)}: ${a.lane} cards ${b} and ${o}`).toBe(false);
+                        expect(overlap(litOf(g, a, b), ringed(g, a, o)), `${nameOf(c)}: ${a.lane} lit ${b}, card ${o}`).toBe(false);
+                        expect(overlap(litOf(g, a, o), ringed(g, a, b)), `${nameOf(c)}: ${a.lane} lit ${o}, card ${b}`).toBe(false);
+                    }
+                }
+                expect(inside(label, a.rect), `${nameOf(c)}: ${a.lane} label`).toBe(true);
+            }
         }
     });
 
-    it.each(SIZES)('at %i x %i: the stave is inside its lane', (w, h) => {
-        const g = lanesGeometry(style, w, h);
-        const a = g.areas.find((x) => x.lane === 'notation')!;
-        const st = a.stave!;
-        expect(st.cy - st.height / 2).toBeGreaterThanOrEqual(a.rect.y);
-        expect(st.cy + st.height / 2).toBeLessThanOrEqual(a.rect.y + a.rect.height);
-        expect(st.fit).toBe(style === 'lanes' ? 'slide' : 'whole');
-        if (style === 'lanesGrid') {
-            expect(st.cx - st.maxWidth / 2).toBeGreaterThanOrEqual(a.rect.x);
-            expect(st.cx + st.maxWidth / 2).toBeLessThanOrEqual(a.rect.x + a.rect.width);
-            // Below the label.
-            expect(st.cy - st.height / 2).toBeGreaterThan(a.label.cy + a.label.height / 2);
+    it('the stave\'s lines, its boxes, the pitches under them and a tie off a line\'s end are on its paper; the paper is inside its lane, clear of the label', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            const a = areaOf(g, 'notation'), paper = a.paper!, sc = g.scale;
+            expect(inside(paper, a.rect), nameOf(c)).toBe(true);
+            expect(overlap(paper, labelRect(a, g.k)), nameOf(c)).toBe(false);
+            const reach: Rect = {
+                x: a.origin.x + STAVE_PAGE.left * sc, y: a.origin.y + (staveTop(0) - STAVE_REACH.above * S) * sc,
+                width: (g.layout.lineEnd + TIE.out * S - STAVE_PAGE.left) * sc, height: staveReach(g.layout.lines) * sc,
+            };
+            expect(inside(reach, paper), nameOf(c)).toBe(true);
+            for (const b of beatsOfPage(g)) expect(inside(boxRectOf(g, a, b), paper), `${nameOf(c)}: box ${b}`).toBe(true);
+            // The tie in from before a line's first box too.
+            expect(a.origin.x + (g.layout.firstBox - TIE.in * S) * sc).toBeGreaterThan(paper.x);
+            // Its lines half a space in from each end of the paper, as a board's page draws them in their band.
+            const inset = STAVE_PAGE.band.side * S * sc;
+            expect(reach.x - paper.x, `${nameOf(c)}: in from the paper's left`).toBeCloseTo(inset, 9);
+            expect(paper.x + paper.width - (a.origin.x + g.layout.lineEnd * sc), `${nameOf(c)}: in from the paper's right`).toBeCloseTo(inset, 9);
         }
     });
 
-    it('is drawn the same at every size, only larger', () => {
-        const [g1, g2, g3] = SIZES.map(([w, h]) => lanesGeometry(style, w, h));
-        // Every length divided by how much larger the frame is; which card a slot is, and how opaque, are not lengths.
-        const scaled = (g: ReturnType<typeof lanesGeometry>, by: number): unknown => JSON.parse(JSON.stringify(g), (key, v) =>
-            typeof v === 'number' && key !== 'offset' && key !== 'opacity' ? v / by : v);
-        const close = (x: unknown, y: unknown): boolean => typeof x === 'number' ? typeof y === 'number' && Math.abs(x - y) < 1e-9
-            : Array.isArray(x) ? Array.isArray(y) && x.length === y.length && x.every((v, i) => close(v, y[i]))
-            : typeof x === 'object' && x !== null ? typeof y === 'object' && y !== null && Object.keys(x).length === Object.keys(y).length
-                && Object.entries(x).every(([key, v]) => close(v, (y as Record<string, unknown>)[key]))
-            : x === y;
-        expect(close(scaled(g2, 2), JSON.parse(JSON.stringify(g1)))).toBe(true);
-        expect(close(scaled(g3, 3), JSON.parse(JSON.stringify(g1)))).toBe(true);
-        // And not the same as a frame of another shape.
-        expect(close(scaled(lanesGeometry(style, 1280, 640), 640 / 360), JSON.parse(JSON.stringify(g1)))).toBe(false);
+    it('the cards are one size in both lanes, at least an eighth of the frame high, and the rhythm lane leaves room under each line of cards for a tie', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c), k = g.k;
+            const [rhythm, , pitch] = g.areas;
+            expect(rhythm.cards!.side, nameOf(c)).toBe(pitch.cards!.side);
+            expect(rhythm.cards!.side, nameOf(c)).toBeGreaterThanOrEqual(c.h / 8);
+            // A tie hangs at most 7.5 of a 360-high frame's pixels under its cards (src/lanes/draw.ts), and reaches 4 past a line's ends.
+            rhythm.cards!.rows.forEach((cy, line) => {
+                const bottom = cy + rhythm.cards!.side / 2 + (RING * k) / 2;
+                const next = rhythm.cards!.rows[line + 1];
+                const below = next === undefined ? rhythm.rect.y + rhythm.rect.height : next - rhythm.cards!.side / 2 - (LIT_PAD + RING) * k;
+                expect(bottom + 7.5 * k, `${nameOf(c)}: line ${line}`).toBeLessThanOrEqual(below + EPS);
+            });
+            const span = lineSpan(g, rhythm);
+            expect(span.from - 4 * k).toBeGreaterThan(rhythm.rect.x);
+            expect(span.to + 4 * k).toBeLessThan(rhythm.rect.x + rhythm.rect.width);
+        }
+    });
+
+    it('each line of cards is level with its line of stave: the bells\' on its boxes\' middle, the syllables\' a little higher for the tie', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            const notation = areaOf(g, 'notation');
+            for (const a of cardAreas(g)) {
+                expect(a.cards!.rows, nameOf(c)).toHaveLength(g.layout.lines);
+                a.cards!.rows.forEach((cy, line) => {
+                    const box = boxRectOf(g, notation, line * g.layout.perLine);
+                    const level = box.y + box.height / 2 - notation.rect.y;
+                    const lift = a.lane === 'rhythm' ? (TIE_ROOM * g.k) / 2 : 0;
+                    if (c.style === 'lanesGrid') expect(cy - a.rect.y, `${nameOf(c)}: ${a.lane} line ${line}`).toBeCloseTo(level - lift, 9);
+                    else expect(cy - a.rect.y, `${nameOf(c)}: ${a.lane}`).toBeCloseTo(a.rect.height / 2 - lift, 9);
+                });
+            }
+        }
+    });
+});
+
+describe.each(LANES_STYLES)('%s', (style: LanesStyle) => {
+    it('is drawn the same at every size, only larger, the stave\'s own page the same', () => {
+        for (const time of TIMES) {
+            const [g1, g2, g3] = SIZES.map(([w, h]) => lanesGeometry(style, w, h, time, G));
+            const close = (x: unknown, y: unknown): boolean => typeof x === 'number' ? typeof y === 'number' && Math.abs(x - y) < 1e-9
+                : Array.isArray(x) ? Array.isArray(y) && x.length === y.length && x.every((v, i) => close(v, y[i]))
+                : typeof x === 'object' && x !== null ? typeof y === 'object' && y !== null && Object.keys(x).length === Object.keys(y).length
+                    && Object.entries(x).every(([key, v]) => close(v, (y as Record<string, unknown>)[key]))
+                : x === y;
+            const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+            expect(close(plain(g2.layout), plain(g1.layout)), `${time}/4`).toBe(true);
+            expect(close(plain(g3.layout), plain(g1.layout)), `${time}/4`).toBe(true);
+            const lengths = (g: LanesGeometry, by: number): unknown => {
+                const { layout: _layout, ...rest } = g;
+                return JSON.parse(JSON.stringify(rest), (key, v) => (typeof v === 'number' ? v / by : v));
+            };
+            expect(close(lengths(g2, 2), lengths(g1, 1)), `${time}/4`).toBe(true);
+            expect(close(lengths(g3, 3), lengths(g1, 1)), `${time}/4`).toBe(true);
+            // And not the same as a frame of another shape.
+            expect(close(lengths(lanesGeometry(style, 1280, 640, time, G), 640 / 360), lengths(g1, 1))).toBe(false);
+        }
     });
 });
 
 describe('the rows', () => {
-    it.each(SIZES)("at %i x %i: every lane's now is in one column, a little right of the middle", (w, h) => {
-        const g = lanesGeometry('lanes', w, h);
-        const columns = g.areas.map((a) => a.stave ? a.stave.cx : a.cards!.find((s) => s.offset === 0)!.cx);
-        for (const c of columns) expect(c).toBeCloseTo(w * NOW_COLUMN, 9);
-    });
-
-    it.each(SIZES)('at %i x %i: three bands one under another, a dashed line between each', (w, h) => {
-        const g = lanesGeometry('lanes', w, h);
-        g.areas.forEach((a, i) => expect(a.rect).toEqual({ x: 0, y: (h / 3) * i, width: w, height: h / 3 }));
+    it.each(SIZES)('at %i x %i: three bands one under another, a dashed line between each, a label at the left of each', (w, h) => {
+        const g = lanesGeometry('lanes', w, h, 4, G), k = h / 360;
+        g.areas.forEach((a, i) => {
+            expect(a.rect).toEqual({ x: 0, y: (h / 3) * i, width: w, height: h / 3 });
+            const l = a.label.rect;
+            expect(l.x).toBeCloseTo(6 * k, 9);
+            expect(l.y + l.height / 2).toBeCloseTo(a.rect.y + h / 6, 9);
+        });
         expect(g.dividers).toEqual([{ x0: 0, y0: h / 3, x1: w, y1: h / 3 }, { x0: 0, y0: (2 * h) / 3, x1: w, y1: (2 * h) / 3 }]);
         expect(g.about).toBeUndefined();
-    });
-
-    it.each(SIZES)("at %i x %i: the cards are as large as the band lets them be, the rhythm lane's raised to leave room for a tie", (w, h) => {
-        const g = lanesGeometry('lanes', w, h);
-        const k = h / 360, band = h / 3;
-        const [rhythm, , pitch] = g.areas;
-        const nowOf = (a: typeof rhythm) => a.cards!.find((s) => s.offset === 0)!;
-        // The card now and its ring fill all but 6% of the band above and below.
-        const tall = ringed(nowOf(pitch), k);
-        expect(tall.height).toBeCloseTo(band * 0.88, 6);
-        expect(nowOf(pitch).cy).toBeCloseTo(pitch.rect.y + band / 2, 9);
-        expect(nowOf(rhythm).cy).toBeCloseTo(rhythm.rect.y + band / 2 - TIE_ROOM * k, 9);
-        // Room under the rhythm lane's cards for a tie.
-        expect(rhythm.rect.y + band - (ringed(nowOf(rhythm), k).y + tall.height)).toBeGreaterThanOrEqual(9 * k);
-        // The labels are in the middle of their bands, at the left.
-        g.areas.forEach((a) => { expect(a.label.cy).toBeCloseTo(a.rect.y + band / 2, 9); expect(a.label.x).toBeCloseTo(12 * k, 9); });
-        expect(g.areas[1].stave!.height).toBeCloseTo(band * 0.8, 9);
+        // The paper starts after the labels, and the first beat's column after the stave's clef, key and time; it is as far
+        // inside its band, above and below, as the labels are from the frame's left.
+        const notation = g.areas[1];
+        expect(notation.paper!.y - notation.rect.y).toBeCloseTo(6 * k, 9);
+        expect(notation.rect.y + notation.rect.height - (notation.paper!.y + notation.paper!.height)).toBeCloseTo(6 * k, 9);
+        expect(notation.paper!.x).toBeGreaterThan(notation.label.rect.x + notation.label.rect.width);
+        expect(columnOf(g, g.areas[0], 0).x).toBeCloseTo(notation.origin.x + g.layout.firstBox * g.scale, 9);
     });
 });
 
 describe('the grid', () => {
-    it.each(SIZES)('at %i x %i: Rhythm and Notation above, Pitch and the square that names the tune below', (w, h) => {
-        const g = lanesGeometry('lanesGrid', w, h);
-        const [rhythm, notation, pitch] = g.areas.map((a) => a.rect);
-        expect(rhythm).toEqual({ x: 0, y: 0, width: w / 2, height: h / 2 });
-        expect(notation).toEqual({ x: w / 2, y: 0, width: w / 2, height: h / 2 });
-        expect(pitch).toEqual({ x: 0, y: h / 2, width: w / 2, height: h / 2 });
+    it.each(SIZES)('at %i x %i: Rhythm and Notation above, Pitch and the square that names the tune below, each label over its lane', (w, h) => {
+        const g = lanesGeometry('lanesGrid', w, h, 4, G);
+        const [rhythm, notation, pitch] = g.areas;
+        expect(rhythm.rect).toEqual({ x: 0, y: 0, width: w / 2, height: h / 2 });
+        expect(notation.rect).toEqual({ x: w / 2, y: 0, width: w / 2, height: h / 2 });
+        expect(pitch.rect).toEqual({ x: 0, y: h / 2, width: w / 2, height: h / 2 });
         expect(g.about).toEqual({ x: w / 2, y: h / 2, width: w / 2, height: h / 2 });
         expect(g.dividers).toEqual([{ x0: w / 2, y0: 0, x1: w / 2, y1: h }, { x0: 0, y0: h / 2, x1: w, y1: h / 2 }]);
-    });
-
-    it.each(SIZES)("at %i x %i: each lane's now is in the middle of its square, under its label", (w, h) => {
-        const g = lanesGeometry('lanesGrid', w, h);
         for (const a of g.areas) {
-            const cx = a.stave ? a.stave.cx : a.cards!.find((s) => s.offset === 0)!.cx;
-            expect(cx).toBeCloseTo(a.rect.x + a.rect.width / 2, 9);
-            for (const s of a.cards ?? []) expect(cardRect(s).y).toBeGreaterThan(a.label.cy + a.label.height / 2);
+            const under = a.label.rect.y + a.label.rect.height;
+            if (a.paper) expect(a.paper.y).toBeGreaterThan(under);
+            for (const line of [0, 1]) if (a.cards) expect(litOf(g, a, line * g.layout.perLine).y).toBeGreaterThan(under);
         }
     });
 });
 
-describe('cardSlots', () => {
-    const unit = 0.5;
-    const half = (scale: number, pad: number) => (CARDS.base * scale * unit) / 2 + pad * unit;
-    const nowHalf = half(CARDS.now.scale, CARDS.now.pad);
+describe('pages, columns and lines', () => {
+    const g = lanesGeometry('lanesGrid', 1280, 720, 3, G);
+    const rhythm = g.areas[0];
 
-    it('puts the card before, the card now and the cards after edge to edge, each a gap apart', () => {
-        const s = cardSlots(500, 100, unit, 3, 0, 2000);
-        expect(s.map((c) => c.offset)).toEqual([-1, 0, 1, 2, 3]);
-        for (let i = 1; i < s.length; i++) expect(cardRect(s[i]).x - (cardRect(s[i - 1]).x + cardRect(s[i - 1]).width)).toBeCloseTo(CARDS.gap * unit, 9);
-        expect(s[1]).toEqual({ offset: 0, cx: 500, cy: 100, side: CARDS.base * CARDS.now.scale * unit, pad: CARDS.now.pad * unit, corner: CARDS.corner * unit, opacity: 1 });
-        expect(s[0].side).toBeCloseTo(CARDS.base * CARDS.before.scale * unit, 9);
-        expect(s[0].opacity).toBe(CARDS.before.opacity);
-        // Each card after is smaller and fainter than the one before it.
-        expect(s.slice(2).map((c) => c.side / (CARDS.base * unit))).toEqual([0.7, 0.7 * 0.9, 0.7 * 0.81].map((v) => expect.closeTo(v, 9)));
-        expect(s.slice(2).map((c) => c.opacity)).toEqual([0.7, 0.7 * 0.8, 0.7 * 0.64].map((v) => expect.closeTo(v, 9)));
-        for (const c of s) expect(c.cy).toBe(100);
+    it('a beat is on the page of its bars; before the first beat, the first page', () => {
+        expect([-1, 0, 5, 6, 11, 12].map((b) => pageOf(g.layout, b))).toEqual([0, 0, 0, 1, 1, 2]);
+        // A beat on a later page is in the same column as the beat as far into the first page.
+        expect(columnOf(g, rhythm, 7)).toEqual(columnOf(g, rhythm, 1));
+        expect(columnOf(g, rhythm, 4)).toMatchObject({ line: 1 });
     });
 
-    it('leaves out the card before when it would not fit whole, and each card after that would not', () => {
-        const before = 500 - nowHalf - CARDS.gap * unit - 2 * half(CARDS.before.scale, CARDS.before.pad);
-        expect(cardSlots(500, 0, unit, 1, before, 2000).map((c) => c.offset)).toEqual([-1, 0, 1]);
-        expect(cardSlots(500, 0, unit, 1, before + 0.01, 2000).map((c) => c.offset)).toEqual([0, 1]);
-        const firstEnd = 500 + nowHalf + CARDS.gap * unit + 2 * half(CARDS.after.scale, CARDS.after.pad);
-        expect(cardSlots(500, 0, unit, 2, 0, firstEnd).map((c) => c.offset)).toEqual([-1, 0, 1]);
-        expect(cardSlots(500, 0, unit, 2, 0, firstEnd - 0.01).map((c) => c.offset)).toEqual([-1, 0]);
-        expect(cardSlots(500, 0, unit, 0, 0, 2000).map((c) => c.offset)).toEqual([-1, 0]);
+    it('a bar line in a card lane is between the last box of one bar and the first of the next', () => {
+        for (const style of LANES_STYLES) {
+            for (const time of TIMES) {
+                const gg = lanesGeometry(style, 1280, 720, time, G);
+                for (const a of cardAreas(gg)) {
+                    const xs = barLinesIn(gg, a);
+                    expect(xs).toHaveLength(gg.layout.perLine / time - 1);
+                    xs.forEach((x, i) => {
+                        const before = columnOf(gg, a, (i + 1) * time - 1), after = columnOf(gg, a, (i + 1) * time);
+                        expect(x - (before.x + before.width)).toBeCloseTo(after.x - x, 9);
+                        expect(x).toBeGreaterThan(before.x + before.width);
+                    });
+                }
+            }
+        }
+    });
+
+    it('a line runs from its first box\'s left to its last box\'s right', () => {
+        const first = columnOf(g, rhythm, 0), last = columnOf(g, rhythm, g.layout.perLine - 1);
+        expect(lineSpan(g, rhythm)).toEqual({ from: first.x, to: last.x + last.width });
+    });
+
+    it('a label is as wide as its chip in the rows, and as its name in the grid', () => {
+        const rows = lanesGeometry('lanes', 1280, 720, 4, G).areas[0].label;
+        expect(labelWidth(rows, 10, 2)).toBe(rows.rect.width);
+        expect(labelWidth(rows, 500, 2)).toBe(rows.rect.width);
+        const pill = rhythm.label;
+        expect(labelWidth(pill, 100, 2)).toBeCloseTo(pill.text.x - pill.rect.x + 100 + 18, 9);
     });
 });

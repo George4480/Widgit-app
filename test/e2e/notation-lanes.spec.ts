@@ -1,7 +1,9 @@
 // See Song's lanes: a tune written on the stave in Notation's Create, shown three ways at once (docs/cohesion.md, stage
-// A): its rhythm as syllable cards, its stave with each beat's box lit, and its pitch as bells. "Lanes" stacks them in
-// rows, every lane's "now" in one column, so the card sounding, the box lit and the bell ringing line up; "Lanes grid"
-// puts each in a square of a 2 x 2 grid, the fourth naming the tune.
+// A): its rhythm as syllable cards, its stave with each beat's box lit, and its pitch as bells. Every card is in the
+// column of its own beat, under or over its note: the stave is drawn at the lanes' spacing, so its boxes are the columns.
+// A page of whole bars is shown, and the beat now is lit in its column in every lane. "Lanes" stacks the lanes in rows,
+// the columns running straight down all three; "Lanes grid" puts each in a square of a 2 x 2 grid, a bar a line, the
+// fourth naming the tune.
 //
 // Which cards a tune is shown with is tested without a browser in test/unit/lanes.test.ts, where everything goes in
 // test/unit/lanes-layout.test.ts, and what is drawn in test/unit/lanes-draw.test.ts. These tests are the page: the
@@ -9,7 +11,8 @@
 // stages, saving and opening again, the video exported, and where the lanes are not offered and what is said.
 //
 // The tune is the brief's release fixture: G major, 4/4, 80 beats a minute; G 1 beat, A 2, F sharp 2, a rest, G 2. Its
-// notes start on beats 0, 1, 3, 5 and 6 of 8; the F sharp is held over the bar line, so the rhythm lane ties two cards.
+// notes start on beats 0, 1, 3, 5 and 6 of 8, one page of two bars; the F sharp is held over the bar line, so the rhythm
+// lane ties two cards (and in the grid, whose lines are a bar each, the bell is drawn again at the next line's start).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,16 +25,16 @@ import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { loadAndWait, saveAnyway, settle } from './migration/helpers';
 import { finishOrder, levelButton, modeButton, navItems, orderReady, previewButton, stagesSwitch } from './characterisation/c06-09-helpers';
 import { clickTile } from './characterisation/upload-define-helpers';
-import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf, lineBandOf } from '../../src/notation/stave-board';
+import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
-import { NOW_COLUMN, RING, cardRect, lanesGeometry, type CardSlot, type Rect } from '../../src/lanes/layout';
+import { LIT_PAD, boxRectOf, cardRectOf, lanesGeometry, lineSpan, type LaneName, type LanesGeometry, type LanesStyle, type Rect } from '../../src/lanes/layout';
 import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
-const IN_G = layoutOf(4, STAVE_KEYS[1]);
-/** The line of stave the fixture is on, as its picture is cut from the page: every box is placed against it. */
-const LINE = lineBandOf(0);
+const G_MAJOR = STAVE_KEYS[1];
+/** The board's own page in G: where Notation's Create puts each beat's box (its tiles on See Song's Define view). */
+const IN_G = layoutOf(4, G_MAJOR);
 
 // ---- The page ----
 
@@ -56,12 +59,16 @@ const AFTER = 9.6;
 
 // ---- The fixture's cards (test/unit/lanes.test.ts), and which is sounding at a beat ----
 
-type Item = readonly [card: string, at: number];
-const RHYTHM: readonly Item[] = [['ta', 0], ['ta-a', 1], ['ta', 3], ['ta', 4], ['shh', 5], ['ta-a', 6]];
-const BELLS: readonly Item[] = [['do', 0], ['re', 1], ['ti', 3], ['shh', 5], ['do', 6]];
-const sounding = (items: readonly Item[], beat: number) => items.reduce((n, [, at], i) => (at <= beat ? i : n), -1);
-/** Each lane's cards, by the lane's place in the frame (its area in lanesGeometry). */
-const LANE_ITEMS: Readonly<Record<0 | 2, readonly Item[]>> = { 0: RHYTHM, 2: BELLS };
+/** A card: which, the beat it starts on (its column), and how many beats it is held there. */
+type Item = readonly [card: string, at: number, beats: number];
+const RHYTHM: readonly Item[] = [['ta', 0, 1], ['ta-a', 1, 2], ['ta', 3, 1], ['ta', 4, 1], ['shh', 5, 1], ['ta-a', 6, 2]];
+/** The bells in the rows, whose line is two bars: ti held over the bar line is one card. */
+const BELLS: readonly Item[] = [['do', 0, 1], ['re', 1, 2], ['ti', 3, 2], ['shh', 5, 1], ['do', 6, 2]];
+/** The bells in the grid, whose lines are a bar each: ti is drawn again at the next line's start, as the stave writes it. */
+const BELLS_GRID: readonly Item[] = [['do', 0, 1], ['re', 1, 2], ['ti', 3, 1], ['ti', 4, 1], ['shh', 5, 1], ['do', 6, 2]];
+const laneItems = (style: LanesStyle, lane: 'rhythm' | 'pitch') => (lane === 'rhythm' ? RHYTHM : style === 'lanes' ? BELLS : BELLS_GRID);
+/** Whether a card has been sung, is sounding, or is to come at a beat. */
+const stateAt = ([, at, beats]: Item, beat: number) => (at + beats <= beat ? 'sung' : at <= beat ? 'sounding' : 'to come');
 
 // ---- Pixels: decoded in the page (Node has no decoder for them), looked at here ----
 
@@ -109,17 +116,50 @@ function colourIn(p: Pixels, r: Rect, colour: readonly number[], tol = 4): { n: 
     return { n, x: n ? sx / n : NaN, y: n ? sy / n : NaN };
 }
 
+/** The pixels of a part of a frame that pass a test: how many, and the rectangle round them. */
+function extentIn(p: Pixels, r: Rect, test: (c: readonly number[]) => boolean): { n: number; x0: number; x1: number; y0: number; y1: number } {
+    let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const { x, y, c } of pixelsIn(p, r)) {
+        if (!test(c)) continue;
+        n++;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+    }
+    return { n, x0, x1, y0, y1 };
+}
+
+/**
+ * That what is lit in a frame reaches each edge of `r` and no further, to 2.5 pixels: a lit box's edge is drawn across
+ * its outline, and the notes in a box, which leave its middle lopsided, cannot move its edges.
+ */
+function expectEdges(found: { x0: number; x1: number; y0: number; y1: number }, r: Rect, what: string): void {
+    const got = [found.x0, found.x1, found.y0, found.y1], want = [r.x, r.x + r.width, r.y, r.y + r.height];
+    expect(got.map((v, i) => Math.abs(v - want[i]) <= 2.5), `${what}: lit from ${got.map((v) => v.toFixed(1))}, its edges at ${want.map((v) => v.toFixed(1))}`).toEqual([true, true, true, true]);
+}
+
 /** How many pixels of a part of a frame are dark: the lanes' ink (#1b1740), not the washes, the cards or their shadows. */
 const inkIn = (p: Pixels, r: Rect) => [...pixelsIn(p, r)].filter(({ c }) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 120).length;
 
-/** The square a card's picture is fitted in. */
-const squareOf = (s: CardSlot): Rect => ({ x: s.cx - s.side / 2, y: s.cy - s.side / 2, width: s.side, height: s.side });
+// ---- Where a frame of the fixture puts things (src/lanes/layout.ts) ----
+
+const geoOf = (style: LanesStyle, w: number, h: number): LanesGeometry => lanesGeometry(style, w, h, 4, G_MAJOR);
+const areaOf = (g: LanesGeometry, lane: LaneName) => g.areas.find((a) => a.lane === lane)!;
+/** A beat's box on the stave. */
+const boxIn = (g: LanesGeometry, beat: number): Rect => boxRectOf(g, areaOf(g, 'notation'), beat);
+/** A card: its white back, in its beat's column. */
+const cardIn = (g: LanesGeometry, lane: LaneName, at: number): Rect => cardRectOf(g, areaOf(g, lane), at);
+/** The square a card's picture is fitted in: the card less its white edge, 6% of it each side (src/lanes/draw.ts). */
+function pictureIn(g: LanesGeometry, lane: LaneName, at: number): Rect {
+    const r = cardIn(g, lane, at), inset = r.width * 0.06;
+    return { x: r.x + inset, y: r.y + inset, width: r.width - 2 * inset, height: r.height - 2 * inset };
+}
+/** How far across its own lane a rectangle's middle is: a column is as far across every lane. */
+const acrossIn = (g: LanesGeometry, lane: LaneName, r: { x: number; width: number }) => r.x + r.width / 2 - areaOf(g, lane).rect.x;
 
 /** The card files, as the lanes draw them (src/workspace/card-art.ts). */
 const cardFile = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
 
-/** A card's picture as a frame draws it in a slot (fitted in its square, smoothed as the lanes smooth it), over white. */
-async function cardAsDrawn(page: Page, id: string, s: CardSlot): Promise<Pixels> {
+/** A card's picture as a frame draws it in a square (fitted in it, smoothed as the lanes smooth it), over white. */
+async function cardAsDrawn(page: Page, id: string, sq: Rect): Promise<Pixels> {
     const [x0, y0, n, rgba] = await page.evaluate(async ([src, cx, cy, side]) => {
         const im = new Image();
         im.src = src;
@@ -138,16 +178,15 @@ async function cardAsDrawn(page: Page, id: string, s: CardSlot): Promise<Pixels>
         let s = '';
         for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
         return [x0, y0, n, btoa(s)] as const;
-    }, [cardFile(id), s.cx, s.cy, s.side] as const);
+    }, [cardFile(id), sq.x + sq.width / 2, sq.y + sq.height / 2, sq.width] as const);
     return { x0, y0, w: n, h: n, data: Buffer.from(rgba, 'base64') };
 }
 
 /**
- * How unlike a card a slot of a frame is: the mean difference of their pixels (0 to 255) over the card's square, but
- * for its top-left corner, where a bell's length is drawn over it.
+ * How unlike a card a square of a frame is: the mean difference of their pixels (0 to 255) over the square, but for its
+ * top-left corner, where a bell's length is drawn over it.
  */
-function unlike(frame: Pixels, s: CardSlot, card: Pixels): number {
-    const sq = squareOf(s);
+function unlike(frame: Pixels, sq: Rect, card: Pixels): number {
     let sum = 0, n = 0;
     for (const { x, y, c } of pixelsIn(frame, sq)) {
         if (x < sq.x + sq.width * 0.35 && y < sq.y + sq.height * 0.35) continue;
@@ -158,66 +197,129 @@ function unlike(frame: Pixels, s: CardSlot, card: Pixels): number {
     return sum / n;
 }
 
-/** Which of `candidates` the card in a slot of a frame is, with how unlike it each is. */
-function whichCard(frame: Pixels, s: CardSlot, candidates: ReadonlyMap<string, Pixels>): { card: string; scores: Record<string, number> } {
-    const scores = Object.fromEntries([...candidates].map(([id, px]) => [id, Math.round(unlike(frame, s, px) * 10) / 10]));
+/** Which of `candidates` the card in a square of a frame is, with how unlike it each is. */
+function whichCard(frame: Pixels, sq: Rect, candidates: ReadonlyMap<string, Pixels>): { card: string; scores: Record<string, number> } {
+    const scores = Object.fromEntries([...candidates].map(([id, px]) => [id, Math.round(unlike(frame, sq, px) * 10) / 10]));
     const card = Object.entries(scores).sort((a, b) => a[1] - b[1])[0][0];
     return { card, scores };
 }
 
-/** The cards a lane can show, each as drawn in one slot. */
-async function candidatesFor(page: Page, items: readonly Item[], s: CardSlot): Promise<Map<string, Pixels>> {
+/** The cards a lane can show, each as drawn in one square. */
+async function candidatesFor(page: Page, items: readonly Item[], sq: Rect): Promise<Map<string, Pixels>> {
     const out = new Map<string, Pixels>();
-    for (const [id] of items) if (!out.has(id)) out.set(id, await cardAsDrawn(page, id, s));
+    for (const [id] of items) if (!out.has(id)) out.set(id, await cardAsDrawn(page, id, sq));
     return out;
 }
 
-// ---- Where the stave's boxes are in a frame ----
-
-/** A beat's box in its line's picture (page pixels, the line's top-left 0, 0), as the lanes find it. */
-function boxInLine(beat: number): Rect {
-    const r = boxOf(IN_G, beat).rect;
-    return { x: r.x - LINE.x, y: r.y - LINE.y, width: r.width, height: r.height };
+/**
+ * Each card a lane of a frame shows, read from its pixels in its own beat's column, as [card, beat] with how unlike its
+ * file it is: the frame must have every card unfaded and none lit over (before the first beat).
+ */
+async function cardsShown(page: Page, f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', items: readonly Item[]) {
+    const out: { card: string; at: number; score: number; scores: Record<string, number> }[] = [];
+    for (const [, at] of items) {
+        const sq = pictureIn(g, lane, at);
+        const { card, scores } = whichCard(f, sq, await candidatesFor(page, items, sq));
+        out.push({ card, at, score: scores[card], scores });
+    }
+    return out;
 }
 
-/** The rows: the stave slides, so the box of the beat sounding is in the "now" column. Where a box is drawn, and the paper's left end. */
-function rowsStave(w: number, h: number, now: number): { scale: number; box: (beat: number) => Rect; paperLeft: number } {
-    const st = lanesGeometry('lanes', w, h).areas[1].stave!;
-    const scale = st.height / LINE.height, k = h / 360;
-    const n = boxInLine(now);
-    const x0 = st.cx - (n.x + n.width / 2) * scale, top = st.cy - (LINE.height * scale) / 2;
-    const box = (beat: number) => {
-        const b = boxInLine(beat);
-        return { x: x0 + b.x * scale, y: top + b.y * scale, width: b.width * scale, height: b.height * scale };
-    };
-    return { scale, box, paperLeft: x0 - 6 * k };
-}
-
-/** The grid: the whole line in its square. Where a box is drawn. */
-function gridBox(w: number, h: number, beat: number): Rect {
-    const st = lanesGeometry('lanesGrid', w, h).areas[1].stave!;
-    const scale = Math.min(st.height / LINE.height, st.maxWidth / LINE.width);
-    const x0 = st.cx - (LINE.width * scale) / 2, top = st.cy - (LINE.height * scale) / 2;
-    const b = boxInLine(beat);
-    return { x: x0 + b.x * scale, y: top + b.y * scale, width: b.width * scale, height: b.height * scale };
-}
-
-/** The first pixel of a row of a frame, from the left, that is the stave's white paper (the washes are not white). */
-function firstWhite(p: Pixels, y: number, from = 0): number {
-    for (let x = from; x < p.w; x++) if (Math.min(...rgbAt(p, x, y)) >= 250) return x;
-    return -1;
+/** The mean difference of two frames' pixels (0 to 255) over a rectangle. */
+function differ(a: Pixels, b: Pixels, r: Rect): number {
+    let sum = 0, n = 0;
+    for (const { x, y, c } of pixelsIn(a, r)) {
+        const d = rgbAt(b, x, y);
+        sum += Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2]);
+        n += 3;
+    }
+    return sum / n;
 }
 
 const PLAIN = rgbOf(LIT_LOOK.plain.fill);
 const PALE = rgbOf(LIT_LOOK.colours.fill);
 const GOLD = rgbOf(LIT_LOOK.colours.stroke);
-const NOW_X = (w: number) => w * NOW_COLUMN;
+
+/** Whether a pixel is the lit column's yellow or its gold edge, as drawn or under the card sounding's shadow: not a lane's wash, ink or white. */
+const litLike = ([r, g, b]: readonly number[]) => r > 150 && g > 110 && r - b > 100 && g - b > 60;
+
+/**
+ * Where a card lane of a frame is lit: its yellow and gold pixels, how many, and the rectangle round them.
+ * Looked for round and between the lane's cards, on each line of cards from the first column to the last; the cards
+ * themselves, whose pictures have colours of their own (an orange bell), are left out. The card sounding covers most of
+ * its lit column, so what is seen of it is its edge, gold, and the yellow round the card.
+ */
+function litColumnIn(f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', items: readonly Item[]) {
+    const area = areaOf(g, lane), side = area.cards!.side, pad = LIT_PAD * g.k, span = lineSpan(g, area);
+    const cards = items.map(([, at]) => cardIn(g, lane, at));
+    let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const cy of area.cards!.rows) {
+        for (const { x, y, c } of pixelsIn(f, { x: span.from - 4, y: cy - side / 2 - pad - 4, width: span.to - span.from + 8, height: side + 2 * pad + 8 })) {
+            if (cards.some((r) => x + 1 > r.x && x < r.x + r.width && y + 1 > r.y && y < r.y + r.height)) continue;
+            if (!litLike(c)) continue;
+            n++;
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+        }
+    }
+    return { n, x0, x1, y0, y1 };
+}
+
+const INK_RGB = [27, 23, 64];
+/** Whether a card is ringed: the top edge of its white back is the ring's ink (the ring is drawn over the edge). */
+const ringed = (f: Pixels, r: Rect) => near(rgbAt(f, Math.round(r.x + r.width / 2), Math.floor(r.y)), INK_RGB, 40);
+
+/**
+ * The fixture's frames in a style, at 640 x 360. Before the first beat: every card in its own beat's column, as its file
+ * draws it, none ringed and nothing lit. Then at each beat: its box lit on the stave and its column lit in both card
+ * lanes, the card sounding ringed (through a held beat, the card held), those sung faded, and those to come as they were.
+ */
+async function expectTheBeats(page: Page, style: LanesStyle): Promise<void> {
+    const H = 360;
+    const g = geoOf(style, 640, H);
+    const before = await frameAt(page, BEFORE, H);
+    for (const lane of ['rhythm', 'pitch'] as const) {
+        const items = laneItems(style, lane);
+        const shown = await cardsShown(page, before, g, lane, items);
+        expect(shown.map((c) => [c.card, c.at]), `${lane}: each card in its own beat's column (${JSON.stringify(shown.map((c) => c.scores))})`)
+            .toEqual(items.map(([card, at]) => [card, at]));
+        for (const c of shown) expect(c.score, `${lane} ${c.card} at ${c.at}: as its file draws it`).toBeLessThan(4);
+        for (const [card, at] of items) expect(ringed(before, cardIn(g, lane, at)), `${lane} ${card} at ${at}: none ringed before the first beat`).toBe(false);
+        expect(litColumnIn(before, g, lane, items).n, `${lane}: nothing lit in the count-in`).toBe(0);
+    }
+    expect(colourIn(before, areaOf(g, 'notation').rect, PLAIN).n, 'notation: nothing lit in the count-in').toBeLessThan(10);
+
+    for (const beat of BEATS) {
+        const f = await frameAt(page, midOf(beat), H);
+        const box = boxIn(g, beat);
+        const lit = extentIn(f, areaOf(g, 'notation').rect, (c) => near(c, PLAIN, 4));
+        expect(lit.n, `beat ${beat}: its box lit`).toBeGreaterThan(0.4 * box.width * box.height);
+        expectEdges(lit, box, `beat ${beat}: the beat's own box, and nothing else on the stave`);
+        for (const lane of ['rhythm', 'pitch'] as const) {
+            // The column lit in a card lane is the box's: as far across its lane as the box is across the stave's, from
+            // just over the beat's own card to just under it, and nothing else in the lane is lit.
+            const column = litColumnIn(f, g, lane, laneItems(style, lane));
+            const card = cardIn(g, lane, beat), pad = LIT_PAD * g.k;
+            const x = areaOf(g, lane).rect.x + acrossIn(g, 'notation', box) - box.width / 2;
+            expect(column.n, `beat ${beat}, ${lane}: its column lit`).toBeGreaterThan(80);
+            expectEdges(column, { x, y: card.y - pad, width: box.width, height: card.height + 2 * pad }, `beat ${beat}, ${lane}: the box's column, and nothing else in the lane`);
+            for (const item of laneItems(style, lane)) {
+                const [card, at] = item;
+                const state = stateAt(item, beat);
+                const what = `beat ${beat}, ${lane} ${card} at ${at} (${state})`;
+                expect(ringed(f, cardIn(g, lane, at)), `${what}: ringed while it sounds, and only then`).toBe(state === 'sounding');
+                const d = differ(f, before, pictureIn(g, lane, at));
+                if (state === 'sung') expect(d, `${what}: faded`).toBeGreaterThan(5);
+                else expect(d, `${what}: as it was`).toBeLessThan(0.5);
+            }
+        }
+    }
+}
 
 test.describe('See Song\'s lanes: a tune written on the stave, three ways at once @lanes', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('written by its keys, the brief\'s tune in Lanes: at each beat its rhythm card, its box lit in the "now" column as the stave slides on a box, and its bell; a tie under the two cards of the note held over the bar line', async ({ page }) => {
-        test.setTimeout(120_000);
+    test('written by its keys, the brief\'s tune in Lanes: every card in its own beat\'s column, the beat now lit in its column in all three lanes, the card sounding ringed and those sung faded; a tie under the two cards of the note held over the bar line', async ({ page }) => {
+        test.setTimeout(150_000);
         await startMaking(page);
         await page.locator('#stave-key').selectOption('55');
         await page.locator('#stave-board').focus();
@@ -234,73 +336,33 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         // What each frame is of: nothing before the first beat, then each beat, and the last held past the end.
         const notes = (await hook(page, 'frameFingerprints', [BEFORE, ...BEATS.map(midOf), AFTER])).map((f: { notes: string }) => f.notes);
         expect(notes).toEqual(['lanes before', ...BEATS.map((b) => `lanes ${b}`), 'lanes 7']);
+        await expectTheBeats(page, 'lanes');
 
-        const W = 640, H = 360;
-        const g = lanesGeometry('lanes', W, H);
-        const stave = g.areas[1].rect;
-        const now = (lane: 0 | 2) => g.areas[lane].cards!.find((s) => s.offset === 0)!;
-        const candidates = { 0: await candidatesFor(page, RHYTHM, now(0)), 2: await candidatesFor(page, BELLS, now(2)) };
-
-        const before = await frameAt(page, BEFORE, H);
-        expect(colourIn(before, stave, PLAIN).n, 'no box lit in the count-in').toBeLessThan(10);
-        for (const beat of BEATS) {
-            const f = await frameAt(page, midOf(beat), H);
-            const lit = colourIn(f, stave, PLAIN);
-            const at = rowsStave(W, H, beat);
-            const box = at.box(beat);
-            expect(lit.n, `beat ${beat}: its box lit`).toBeGreaterThan(0.4 * box.width * box.height);
-            expect(Math.abs(lit.x - NOW_X(W)), `beat ${beat}: the box lit is in the "now" column (${lit.x})`).toBeLessThanOrEqual(2);
-            // The stave has slid on a box a beat: its paper starts where it does with this beat's box in the "now" column.
-            const row = Math.round(g.areas[1].stave!.cy - 30);
-            expect(Math.abs(firstWhite(f, row) - at.paperLeft), `beat ${beat}: the stave's paper starts at ${at.paperLeft}`).toBeLessThanOrEqual(1.5);
-            for (const lane of [0, 2] as const) {
-                const items = LANE_ITEMS[lane];
-                const { card, scores } = whichCard(f, now(lane), candidates[lane]);
-                expect(card, `beat ${beat}, ${lane === 0 ? 'rhythm' : 'bells'}: the card sounding (${JSON.stringify(scores)})`).toBe(items[sounding(items, beat)][0]);
-                expect(scores[card], `beat ${beat}: the card as its file draws it`).toBeLessThan(4);
+        // In the rows the columns run straight down all three lanes: a card's middle is its box's, across the frame.
+        const g = geoOf('lanes', 640, 360);
+        for (const [, at] of [...RHYTHM, ...BELLS]) {
+            for (const lane of ['rhythm', 'pitch'] as const) {
+                const card = cardIn(g, lane, at), box = boxIn(g, at);
+                expect(Math.abs(card.x + card.width / 2 - (box.x + box.width / 2)), `${lane} at ${at}: under or over its box`).toBeLessThan(1e-6);
             }
         }
 
-        // The ring: the card now has it, the card before has not.
-        const f4 = await frameAt(page, midOf(4), 720);
-        const g720 = lanesGeometry('lanes', 1280, 720);
-        const slot = (lane: 0 | 2, offset: number) => g720.areas[lane].cards!.find((s) => s.offset === offset)!;
-        const topMiddle = (s: CardSlot) => { const r = cardRect(s); return rgbAt(f4, Math.round(r.x + r.width / 2), Math.round(r.y + 1)); };
-        for (const lane of [0, 2] as const) {
-            expect(near(topMiddle(slot(lane, 0)), [27, 23, 64], 30), 'the card now is ringed').toBe(true);
-            expect(Math.min(...topMiddle(slot(lane, -1))), 'the card before is not').toBeGreaterThan(150);
-        }
-
-        // The tie: under the card before and the card now at beat 4 (the F sharp's second beat, over the bar line), under
-        // the card now and the next at beat 3; none where two cards are two notes. It is looked for between the two cards'
-        // middles, from the bottom of the higher picture to below the lower card, but not on either picture (a card's
-        // own ink) or on the ring.
-        const tieUnder = async (beat: number, a: number, b: number) => {
-            const f = beat === 4 ? f4 : await frameAt(page, midOf(beat), 720);
-            const [sa, sb] = [slot(0, a), slot(0, b)];
-            const onPicture = (s: CardSlot, x: number, y: number) => Math.abs(x - s.cx) <= s.side / 2 + 1 && Math.abs(y - s.cy) <= s.side / 2 + 1;
-            // The ring follows the card's rounded corners: a pixel is on it within half its width (and a pixel's) of the outline.
-            const now = slot(0, 0), ring = cardRect(now), band = (RING * g720.k) / 2 + 1.5;
-            const onRing = (x: number, y: number) => {
-                const qx = Math.abs(x + 0.5 - (ring.x + ring.width / 2)) - (ring.width / 2 - now.corner);
-                const qy = Math.abs(y + 0.5 - (ring.y + ring.height / 2)) - (ring.height / 2 - now.corner);
-                const outline = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - now.corner;
-                return Math.abs(outline) <= band;
-            };
-            const top = Math.min(sa.cy + sa.side / 2, sb.cy + sb.side / 2);
-            const bottom = Math.max(cardRect(sa).y + cardRect(sa).height, cardRect(sb).y + cardRect(sb).height) + 9 * g720.k;
-            return [...pixelsIn(f, { x: sa.cx, y: top, width: sb.cx - sa.cx, height: bottom - top })]
-                .filter(({ x, y, c }) => !onPicture(sa, x, y) && !onPicture(sb, x, y) && !onRing(x, y) && 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 120).length;
+        // The tie: under ta at beat 3 and ta at beat 4, the F sharp held over the bar line; none under two cards that are
+        // two notes. Looked for before the first beat, when every card and tie is unfaded and nothing is lit or ringed:
+        // the dark pixels between two cards' middles, under both cards.
+        const f = await frameAt(page, BEFORE, 720);
+        const g720 = geoOf('lanes', 1280, 720);
+        const tieUnder = (a: number, b: number) => {
+            const [ra, rb] = [cardIn(g720, 'rhythm', a), cardIn(g720, 'rhythm', b)];
+            const x0 = ra.x + ra.width / 2, x1 = rb.x + rb.width / 2;
+            return inkIn(f, { x: x0, y: ra.y + ra.height + 1, width: x1 - x0, height: 10 * g720.k });
         };
-        expect(await tieUnder(4, -1, 0), 'beat 4: ta tied to the ta before it').toBeGreaterThan(150);
-        expect(await tieUnder(3, 0, 1), 'beat 3: ta tied to the ta after it').toBeGreaterThan(150);
-        expect(await tieUnder(5, -1, 0), 'beat 5: Shh is not tied to the ta before it').toBe(0);
-        expect(await tieUnder(0, 0, 1), 'beat 0: ta and ta-a are two notes').toBe(0);
-        expect(await tieUnder(6, -1, 0), 'beat 6: ta-a after Shh').toBe(0);
+        expect(tieUnder(3, 4), 'ta at beat 3 tied to ta at beat 4').toBeGreaterThan(150);
+        for (const [a, b] of [[0, 1], [1, 3], [4, 5], [5, 6]]) expect(tieUnder(a, b), `beats ${a} and ${b}: two notes, no tie`).toBe(0);
     });
 
-    test('Lanes grid: each lane in a square of its own and the tune named in the fourth; the whole line of stave, each beat\'s box lit in turn', async ({ page }) => {
-        test.setTimeout(120_000);
+    test('Lanes grid: each lane in a square of its own and the tune named in the fourth; a bar a line, every card in its own beat\'s column, the beat now lit in its column in every square', async ({ page }) => {
+        test.setTimeout(150_000);
         await startMaking(page);
         await writeTheFixture(page);
         await expectTheFixture(page);
@@ -308,27 +370,16 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         await chooseLanes(page, 'lanesGrid');
         const notes = (await hook(page, 'frameFingerprints', [BEFORE, ...BEATS.map(midOf), AFTER])).map((f: { notes: string }) => f.notes);
         expect(notes).toEqual(['lanes before', ...BEATS.map((b) => `lanes ${b}`), 'lanes 7']);
-
-        const W = 640, H = 360;
-        const g = lanesGeometry('lanesGrid', W, H);
-        const square = g.areas[1].rect;
-        const now = (lane: 0 | 2) => g.areas[lane].cards!.find((s) => s.offset === 0)!;
-        const candidates = { 0: await candidatesFor(page, RHYTHM, now(0)), 2: await candidatesFor(page, BELLS, now(2)) };
-        expect(colourIn(await frameAt(page, BEFORE, H), square, PLAIN).n, 'no box lit in the count-in').toBeLessThan(10);
-        for (const beat of BEATS) {
-            const f = await frameAt(page, midOf(beat), H);
-            const lit = colourIn(f, square, PLAIN);
-            const box = gridBox(W, H, beat);
-            expect(lit.n, `beat ${beat}: its box lit`).toBeGreaterThan(0.4 * box.width * box.height);
-            expect(Math.abs(lit.x - (box.x + box.width / 2)), `beat ${beat}: the box lit is the beat's own (${lit.x})`).toBeLessThanOrEqual(1.5);
-            for (const lane of [0, 2] as const) {
-                const items = LANE_ITEMS[lane];
-                const { card, scores } = whichCard(f, now(lane), candidates[lane]);
-                expect(card, `beat ${beat}, ${lane === 0 ? 'rhythm' : 'bells'}: the card sounding (${JSON.stringify(scores)})`).toBe(items[sounding(items, beat)][0]);
-            }
+        await expectTheBeats(page, 'lanesGrid');
+        // A line of cards is level with its line of stave: a bell's middle with its box's (the rhythm a little higher, for its ties).
+        const g = geoOf('lanesGrid', 640, 360);
+        for (const [, at] of BELLS_GRID) {
+            const bell = cardIn(g, 'pitch', at), box = boxIn(g, at);
+            const down = (r: Rect, lane: LaneName) => r.y + r.height / 2 - areaOf(g, lane).rect.y;
+            expect(Math.abs(down(bell, 'pitch') - down(box, 'notation')), `the bell at ${at} level with its box`).toBeLessThan(1e-6);
         }
         // The fourth square names the tune: words in ink on its wash.
-        expect(inkIn(await frameAt(page, midOf(0), H), g.about!), 'the title, time and key').toBeGreaterThan(150);
+        expect(inkIn(await frameAt(page, midOf(0), 360), g.about!), 'the title, time and key').toBeGreaterThan(150);
     });
 
     test('with Bell colours, each bell is the colour of its note\'s head on the stave, in the box lit: do red, re orange, ti pink', async ({ page }) => {
@@ -339,8 +390,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         const W = 1280, H = 720;
-        const g = lanesGeometry('lanes', W, H);
-        const bell = squareOf(g.areas[2].cards!.find((s) => s.offset === 0)!);
+        const g = geoOf('lanes', W, H);
         /** Which bell colour most of a part of a frame is, each as `seen` turns it, with how many pixels of each. */
         const mostly = (f: Pixels, r: Rect, seen: (c: number[]) => number[], tol: number) => {
             const counts = BELL_COLOURS.map((hex) => colourIn(f, r, seen(rgbOf(hex)), tol).n);
@@ -350,19 +400,23 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         const inPale = (c: number[]) => c.map((v, j) => Math.round((v * PALE[j]) / 255));
         for (const [beat, point] of [[0, 1], [1, 2], [3, 7], [6, 1]] as const) {
             const f = await frameAt(page, midOf(beat), H);
-            const box = rowsStave(W, H, beat).box(beat);
+            // The bell starting on the beat, in its column, and the beat's box.
+            const box = boxIn(g, beat), bell = pictureIn(g, 'pitch', beat);
             expect(colourIn(f, box, PALE, 3).n, `beat ${beat}: a pale box`).toBeGreaterThan(0.3 * box.width * box.height);
-            expect(colourIn(f, g.areas[1].rect, GOLD, 6).n, `beat ${beat}: in a gold frame`).toBeGreaterThan(40);
+            expect(colourIn(f, areaOf(g, 'notation').rect, GOLD, 6).n, `beat ${beat}: in a gold frame`).toBeGreaterThan(40);
             const head = mostly(f, box, inPale, 12);
             const card = mostly(f, bell, (c) => c, 30);
             expect(head.point, `beat ${beat}: the head is scale point ${point}'s colour (${head.counts})`).toBe(point);
             expect(head.counts[point - 1], `beat ${beat}: a head's worth of it`).toBeGreaterThan(80);
+            // The bell's body is about a twelfth of its picture's square; no other bell's colour is in it.
+            const square = bell.width * bell.height;
             expect(card.point, `beat ${beat}: so is the bell (${card.counts})`).toBe(point);
-            expect(card.counts[point - 1], `beat ${beat}: a bell's worth of it`).toBeGreaterThan(1500);
+            expect(card.counts[point - 1], `beat ${beat}: a bell's worth of it`).toBeGreaterThan(0.05 * square);
+            for (const [i, n] of card.counts.entries()) if (i !== point - 1) expect(n, `beat ${beat}: no scale point ${i + 1}'s colour on the bell`).toBeLessThan(0.01 * square);
         }
     });
 
-    test('a stage of the scaffold hides its beats\' boxes on the stave and the cards that start on them, and nothing else, in the stage\'s video as in its preview', async ({ page }) => {
+    test('a stage of the scaffold hides its beats\' boxes on the stave and the cards in their columns, and nothing else, in the stage\'s video as in its preview', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
         await writeTheFixture(page);
@@ -385,7 +439,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect(await presentation(page), 'still in lanes').toBe('lanes');
 
         const W = 640, H = 360, k = H / 360;
-        const g = lanesGeometry('lanes', W, H);
+        const g = geoOf('lanes', W, H);
         const hidden = new Set([1, 4]);
         /** Where a mask covers a tile drawn in `r` (drawContentMask), less the corners it rounds and a pixel's edge. */
         const coveredOf = (r: Rect): Rect => {
@@ -407,19 +461,12 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
             // Full support is stage 0. Not the preview: choosing how stage 1 looks shows stage 1 there.
             const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, H, { stage: 0 }));
             const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, H, { stage: 1 }));
-            // Where the stage hides: each hidden beat's box the lane shows, and each card in view that starts on one.
-            const at = rowsStave(W, H, beat);
+            // Where the stage hides, whatever the beat (the page shows them all): each hidden beat's box, and the card in each
+            // hidden beat's column. Beat 4's column holds no bell: ti, from beat 3, is held through it.
             const masked: { what: string; r: Rect }[] = [];
-            for (const b of hidden) {
-                const r = at.box(b);
-                if (r.x + r.width > 0 && r.x < W) masked.push({ what: `box ${b}`, r });
-            }
-            for (const lane of [0, 2] as const) {
-                const items = LANE_ITEMS[lane];
-                for (const s of g.areas[lane].cards!) {
-                    const item = items[sounding(items, beat) + s.offset];
-                    if (item && hidden.has(item[1])) masked.push({ what: `${lane === 0 ? 'rhythm' : 'bell'} ${item[0]} at ${item[1]}`, r: squareOf(s) });
-                }
+            for (const b of hidden) masked.push({ what: `box ${b}`, r: boxIn(g, b) });
+            for (const lane of ['rhythm', 'pitch'] as const) {
+                for (const [card, at] of laneItems('lanes', lane)) if (hidden.has(at)) masked.push({ what: `${lane === 'rhythm' ? 'rhythm' : 'bell'} ${card} at ${at}`, r: pictureIn(g, lane, at) });
             }
             const inside = (x: number, y: number) => masked.some(({ r }) => x >= r.x - 2 && x <= r.x + r.width + 2 && y >= r.y - 2 && y <= r.y + r.height + 2);
             let outside = 0;
@@ -435,11 +482,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
                 expect(unlikeMost(full, covered, 24), `beat ${beat}: ${m.what} has lines or a picture to hide`).toBeGreaterThan(15);
                 expect(unlikeMost(stage, covered, 6), `beat ${beat}: ${m.what} is hidden`).toBe(0);
             }
-            expect(masked.map((m) => m.what), `beat ${beat}: what is hidden`).toEqual({
-                0: ['box 1', 'box 4', 'rhythm ta-a at 1', 'bell re at 1'],
-                4: ['box 1', 'box 4', 'rhythm ta at 4', 'bell re at 1'],
-                6: ['box 1', 'box 4'],
-            }[beat]);
+            expect(masked.map((m) => m.what), `beat ${beat}: what is hidden`).toEqual(['box 1', 'box 4', 'rhythm ta-a at 1', 'rhythm ta at 4', 'bell re at 1']);
         }
         // The preview at stage 1 draws what the stage's video does.
         await page.locator('#btn-finish-sync').click();
@@ -688,7 +731,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
 test.describe('See Song\'s lanes on a phone @lanes', () => {
     test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
 
-    test('written by touch, the brief\'s tune is offered in lanes, chosen with a tap, and each beat lights its box in the "now" column', async ({ page }) => {
+    test('written by touch, the brief\'s tune is offered in lanes, chosen with a tap, and each beat lights its own box', async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
         await writeTheFixture(page, 'tap');
@@ -702,11 +745,12 @@ test.describe('See Song\'s lanes on a phone @lanes', () => {
         }
         const notes = (await hook(page, 'frameFingerprints', BEATS.map(midOf))).map((f: { notes: string }) => f.notes);
         expect(notes).toEqual(BEATS.map((b) => `lanes ${b}`));
-        const g = lanesGeometry('lanes', 640, 360);
+        const g = geoOf('lanes', 640, 360);
         for (const beat of [0, 3, 7]) {
-            const lit = colourIn(await frameAt(page, midOf(beat), 360), g.areas[1].rect, PLAIN);
-            expect(lit.n, `beat ${beat}: its box lit`).toBeGreaterThan(300);
-            expect(Math.abs(lit.x - NOW_X(640)), `beat ${beat}: in the "now" column`).toBeLessThanOrEqual(2);
+            const box = boxIn(g, beat);
+            const lit = extentIn(await frameAt(page, midOf(beat), 360), areaOf(g, 'notation').rect, (c) => near(c, PLAIN, 4));
+            expect(lit.n, `beat ${beat}: its box lit`).toBeGreaterThan(0.4 * box.width * box.height);
+            expectEdges(lit, box, `beat ${beat}: the beat's own box`);
         }
         expect(await page.evaluate(() => document.scrollingElement!.scrollWidth), 'no sideways scrolling').toBeLessThanOrEqual(390);
     });

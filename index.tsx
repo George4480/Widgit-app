@@ -29,11 +29,11 @@ import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-sha
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { paintLitBox } from "./src/notation/stave-page";
-import { STAVE_PAGE, boxOf as beatBoxOf, keyOfTune, layoutOf, lineBandOf, tuneOf, type StaveTune } from "./src/notation/stave-board";
+import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type StaveTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
 import { cardsOf, lanesOf, type Lanes } from "./src/teach/lanes";
 import { isLanesStyle } from "./src/lanes/layout";
-import { drawLanes, type LanesStave } from "./src/lanes/draw";
+import { drawLanes } from "./src/lanes/draw";
 import { cardPicture, lanePicture, loadLanePictures } from "./src/lanes/pictures";
 import { installOverlayLock } from "./src/ui/overlay-lock";
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
@@ -8510,11 +8510,10 @@ function shownMode(chosen: PresentationMode): PresentationMode {
     return isLanesStyle(chosen) ? 'conveyor' : chosen;
 }
 
-/** A tune written on the stave as its lanes show it (src/lanes/): its cards, and its stave as the board's pictures of its lines. */
+/** A tune written on the stave as its lanes show it (src/lanes/): the tune, which the lanes draw the stave from, and its cards. */
 interface LanesBoard {
     readonly tune: StaveTune;
     readonly lanes: Lanes;
-    readonly stave: LanesStave;
 }
 
 /** Whether a tile is at a place, each edge to half a page pixel (the pictures of a stave board are cut on half pixels). */
@@ -8525,8 +8524,8 @@ function tileIsAt(t: { x: number; y: number; width: number; height: number }, r:
 
 /**
  * The board open as its lanes show it, or null where they cannot be shown: it is not a tune written on the stave, or its
- * cues are not as Notation made them, one a beat in order, each its beat's box (a cue moved, taken out or added on the
- * Define or Order view), or a line of its stave has no picture. Each box is found in its line's picture by where its cue is.
+ * cues are not as Notation made them, one a beat in order, each on its beat's box (a cue moved, taken out or added on the
+ * Define or Order view), so the cues' times are not the tune's beats.
  */
 function lanesBoard(): LanesBoard | null {
     const music = boardResourceOf(appState.origin.resources);
@@ -8537,36 +8536,11 @@ function lanesBoard(): LanesBoard | null {
     const cues = appState.symbols;
     if (cues.length !== lanes.beats) return null;
     const layout = layoutOf(tune.time, keyOfTune(tune));
-    // Every line of every page in order, 0 first, and each beat's box in its line's picture.
-    const lines = new Map<number, SymbolTile>();
-    const boxes: { line: number; rect: { x: number; y: number; width: number; height: number } }[] = [];
     for (let i = 0; i < cues.length; i++) {
         const b = beatBoxOf(layout, i);
-        const cue = cues[i];
-        if ((cue.pageIndex ?? 0) !== b.page || !tileIsAt(cue, b.rect)) return null;
-        const n = b.page * STAVE_PAGE.lines + b.line;
-        let line = lines.get(n);
-        if (!line) {
-            const band = lineBandOf(b.line);
-            line = appState.pages[b.page]?.symbols.find((t) => t.customImage && tileIsAt(t, band));
-            if (!line) return null;
-            lines.set(n, line);
-        }
-        boxes.push({ line: n, rect: { x: cue.x - line.x, y: cue.y - line.y, width: cue.width, height: cue.height } });
+        if ((cues[i].pageIndex ?? 0) !== b.page || !tileIsAt(cues[i], b.rect)) return null;
     }
-    const colours = music.stave.colours === true;
-    return {
-        tune, lanes,
-        stave: {
-            boxOf: (beat) => boxes[beat],
-            line: (n) => {
-                const t = lines.get(n);
-                const im = t?.customImage;
-                return t ? { width: t.width, height: t.height, ...(im ? { picture: { image: im, width: im.naturalWidth, height: im.naturalHeight } } : {}) } : undefined;
-            },
-            colours,
-        },
-    };
+    return { tune, lanes };
 }
 
 /** The cards the lanes of the board open draw, and the sections' pictures, loaded (at once where they already are). */
@@ -8609,7 +8583,7 @@ function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     const definition = boardResourceOf(appState.origin.resources)!.definition;
     drawLanes(ctx, w, h, {
         style, lanes: board.lanes, beat, background: appState.styleConfig.backgroundColor,
-        card: cardPicture, icon: lanePicture, stave: board.stave,
+        tune: board.tune, card: cardPicture, icon: lanePicture,
         ...(level > 0 ? {
             stage: {
                 hidden: (b: number) => isMasked(syms[b]?.removalLevel, level),
