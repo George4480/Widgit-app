@@ -4,6 +4,30 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: rests grouped by the bar's strong beats
+
+**Where this comes from:** the owner's picture of a bar of 2/4, of 3/4 and of 4/4, each one whole-bar rest, with the
+beats of each and its pulse (strong, weak; strong, weak, weak; strong, weak, medium, weak) (21 December 2026). Printed
+music writes the silent beats of a bar by its strong beats, and the stave wrote a crotchet rest for each.
+- **A bar with no note in it is one whole-bar rest**, in 2/4 and 3/4 as in 4/4: a block hung from the fourth line in the
+  middle of the bar. A bar left empty before a note is one, and so is a bar begun with Rest.
+- **Two silent beats are one minim rest only from a strong beat**: beat 1 of 3/4 or 4/4, or beat 3 of 4/4 (its medium
+  beat). It is a block sitting on the middle line, in its first box, as a minim is. So a crotchet written on beat 1 of
+  4/4 is followed by a crotchet rest and a minim rest. A minim rest never crosses the middle of a bar of 4/4: silent
+  beats 2 and 3 are two crotchet rests, and three silent beats are a minim rest on beats 1 and 2 and a crotchet rest on
+  beat 3, or a crotchet rest on beat 2 and a minim rest on beats 3 and 4. In 3/4, silent beats 2 and 3 are two crotchet
+  rests.
+- **Any other silent beat is a crotchet rest**, as before.
+- **Only the drawing changes**: on the board, in its PDF and in the pictures of its video. Each silent beat is still a
+  rest of one beat in the tune's music, so what is saved, heard, said ("a rest") and shown in Practise the rhythm is as
+  it was. The video still lights a box a beat, so a whole-bar rest or a minim rest is lit over the boxes it is silent
+  for, a beat at a time, and the box of a minim rest's second beat is lit with no rest in it.
+- Tests whose expectations changed: `test/unit/stave-page.test.ts` (the rests' kinds and places, each painted in its
+  own shape) and `notation-make.spec.ts` (the rests read from the board's pixels by their shapes). New: in
+  `test/unit/stave-board.test.ts`, `restsOf` in each time, against the rule for every bar of crotchets and silences, a
+  rest written there and a box left empty alike; in `stave-page.test.ts`, the shapes of the minim and whole-bar rests,
+  and every kind of rest inside its line's band and its boxes.
+
 ## Unreleased — Notation's Create: the rests that fill the last bar are heard and lit
 
 **Where this comes from:** the owner asked that once a note is written in a bar, the rest of the bar is rests (21
@@ -39,9 +63,10 @@ they are part of the tune's music too.
 **Where this comes from:** the owner asked that once a note is written in a bar, the rest of the bar is rests, fewer as
 notes fill it (21 December 2026), as written music shows a bar.
 - **A bar is whole once a note is in it.** As soon as a note, or a rest, is written in a bar, each beat of that bar after
-  the tune's end shows a crotchet rest in its box, as a box left empty before a note already did. There are fewer as
-  notes fill the bar, and none once it is full. The bars after it stay empty, ready for the next notes: a bar nothing is
-  written in has no rests. The board on screen, its PDF and the pictures of its video are drawn the same way.
+  the tune's end is a rest, as a box left empty before a note already was (how the stave groups them is in "rests
+  grouped by the bar's strong beats", above). There are fewer as notes fill the bar, and none once it is full. The bars
+  after it stay empty, ready for the next notes: a bar nothing is written in has no rests. The board on screen, its PDF
+  and the pictures of its video are drawn the same way.
 - **Read out.** When the blue box moves to a box the board draws a rest in, it is said to be "a rest", and Delete there
   says "Bar 1, beat 3 is a rest already." A box in an empty bar is still "empty".
 - Rest still writes a rest of one beat, and a note written over one of these rests replaces it, as before.

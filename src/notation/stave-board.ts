@@ -413,6 +413,45 @@ export function partsOf(note: Pick<TuneNote, 'at' | 'beats'>, time: BeatsPerBar)
     return parts;
 }
 
+/** How the stave writes a rest: a crotchet rest (one beat), a minim rest (two) or a whole-bar rest (a bar of any time). */
+export type RestKind = 'crotchet' | 'minim' | 'bar';
+export interface TuneRest {
+    /** The rest's first box, and the boxes it is silent for. */
+    readonly at: number;
+    readonly beats: number;
+    readonly kind: RestKind;
+}
+
+/**
+ * The rests the stave writes for the boxes no note sounds in (a rest written there, a box left empty before the tune's
+ * end, or a beat after its end in its last bar), grouped as printed music groups them, by the bar's strong beats. A bar
+ * with no note in it is one whole-bar rest, in 2/4 and 3/4 as in 4/4. Two silent beats are one minim rest only from a
+ * bar's first beat (its strong beat) or 4/4's third (its medium beat), so no minim rest crosses the middle of a bar of
+ * 4/4, and the last two beats of 3/4 are two crotchet rests. Any other silent beat is a crotchet rest. How a rest is
+ * written changes nothing heard: each silent box is still a rest of a beat in the tune's music (eventsOf).
+ */
+export function restsOf(tune: StaveTune): TuneRest[] {
+    const time = tune.time;
+    const silent = (i: number) => noteAt(tune, i)?.step == null;
+    const out: TuneRest[] = [];
+    for (let bar = 0, end = barEndOf(tune); bar < end; bar += time) {
+        let whole = true;
+        for (let b = 0; b < time; b++) whole &&= silent(bar + b);
+        if (whole) {
+            out.push({ at: bar, beats: time, kind: 'bar' });
+            continue;
+        }
+        for (let b = 0; b < time; b++) {
+            if (!silent(bar + b)) continue;
+            if ((b === 0 || (time === 4 && b === 2)) && silent(bar + b + 1)) {
+                out.push({ at: bar + b, beats: 2, kind: 'minim' });
+                b++;
+            } else out.push({ at: bar + b, beats: 1, kind: 'crotchet' });
+        }
+    }
+    return out;
+}
+
 /** The pages a tune needs on the board, with room for the box after its end (where the next note goes) and for `cursor`. */
 export const pagesOf = (tune: StaveTune, layout: StaveLayout, cursor = 0): number =>
     Math.max(1, Math.floor(Math.max(lengthOf(tune), cursor) / layout.perPage) + 1);

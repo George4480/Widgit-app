@@ -6,19 +6,22 @@
 // - a dashed box for each beat, a little wider than a note, behind the stave;
 // - each note in its boxes: a crotchet, minim, dotted minim or semibreve, as many beats as it fills of its bar, with a
 //   soft bar along the boxes it is held through; held over a bar line, it is drawn again after it and tied;
-// - a crotchet rest in each box left silent in a bar the tune reaches: before its end, and after its last note to the
-//   end of that bar, so a bar a note is written in is whole (the empty bars after it are not rests);
+// - a rest for the boxes left silent in a bar the tune reaches (before its end, and after its last note to the end of
+//   that bar, so a bar a note is written in is whole; the empty bars after it are not rests), grouped by the bar's
+//   strong beats as printed music is (restsOf): a whole-bar rest in the middle of a bar with no note in it, a minim
+//   rest for two silent beats from beat 1 (or 4/4's beat 3), and a crotchet rest for any other silent beat, each of
+//   these in its first box as a note is;
 // - the pitch under each note when "Show the pitch" is on, and the note head in its scale point's bell colour when
 //   Bell colours is on (the colour follows the key: in G, G is red).
 //
 // staveScene is pure: what is drawn where, in the page's own pixels (794 by 1123). paintScene draws a scene on a 2D
-// context set up by the caller for its size. The clef, the sharps, the flats and the rest are drawn here, so no music
+// context set up by the caller for its size. The clef, the sharps, the flats and the rests are drawn here, so no music
 // font is needed; the time signature and the pitches are Andika, bold, which the caller must have loaded.
 
 import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
 import {
-    STAVE_PAGE, barEndOf, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, noteAt, partsOf, pitchNameOf, staveTop,
-    stepY, type HeadKind, type Rect, type StaveLayout, type StaveTune,
+    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, partsOf, pitchNameOf, restsOf, staveTop, stepY,
+    type HeadKind, type Rect, type RestKind, type StaveLayout, type StaveTune,
 } from './stave-board';
 
 const S = STAVE_PAGE.space;
@@ -151,7 +154,8 @@ export interface SceneHead {
 export interface SceneHold { readonly from: number; readonly to: number; readonly y: number }
 /** A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. */
 export interface SceneTie { readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
-export interface SceneRest { readonly at: number; readonly x: number; readonly y: number }
+/** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. */
+export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number }
 export interface SceneName { readonly x: number; readonly y: number; readonly text: string }
 
 export interface Scene {
@@ -225,13 +229,16 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
         }
     }
 
-    // A rest in each box of a bar the tune reaches that no note sounds in: a rest written there, a box left empty before
-    // the end, or a beat after the end in the last bar, which is whole once a note is written in it.
+    // The rests of the bars the tune reaches, for the boxes no note sounds in (a rest written there, a box left empty
+    // before the end, or a beat after the end in the last bar, which is whole once a note is written in it), as restsOf
+    // groups them: a crotchet or minim rest in its first box, as a note is, and a whole-bar rest in the middle of its bar.
+    // A bar is never split over two lines, so neither is a rest.
     const rests: SceneRest[] = [];
-    for (let i = first; i < Math.min(barEndOf(tune), first + layout.perPage); i++) {
-        if (noteAt(tune, i)?.step != null) continue;
-        const b = boxOf(layout, i);
-        rests.push({ at: i, x: centre(b.rect), y: staveTop(b.line) + 2 * S });
+    for (const r of restsOf(tune)) {
+        if (r.at < first || r.at >= first + layout.perPage) continue;
+        const b = boxOf(layout, r.at), last = boxOf(layout, r.at + r.beats - 1).rect;
+        const x = r.kind === 'bar' ? (b.rect.x + last.x + last.width) / 2 : centre(b.rect);
+        rests.push({ at: r.at, beats: r.beats, kind: r.kind, x, y: staveTop(b.line) + 2 * S });
     }
 
     const holds: SceneHold[] = [], heads: SceneHead[] = [], ties: SceneTie[] = [], names: SceneName[] = [];
@@ -291,6 +298,16 @@ export const REST_PATH = strokeOutline([
 ], [0.1, 0.2, 0.34, 0.5, 0.3, 0.2, 0.16, 0.2, 0.22, 0.12], 10);
 
 /**
+ * The minim rest and the whole-bar rest, in stave spaces about the middle line: the same filled block, about as wide as
+ * a note head, the minim rest sitting on the middle line and the whole-bar rest hanging from the line above it, each
+ * just over its line so that it is joined to it.
+ */
+export const MINIM_REST_PATH = 'M-0.64 -0.56 L0.64 -0.56 L0.64 0.04 L-0.64 0.04 Z';
+export const BAR_REST_PATH = 'M-0.64 -1.04 L0.64 -1.04 L0.64 -0.44 L-0.64 -0.44 Z';
+/** Each rest's shape, by how it is written. */
+export const REST_SHAPES: Readonly<Record<RestKind, string>> = { crotchet: REST_PATH, minim: MINIM_REST_PATH, bar: BAR_REST_PATH };
+
+/**
  * A flat, in stave spaces about the middle of its bowl (put on the line or space it flattens): a stem, and a bowl with
  * a hole in it (filled even-odd).
  */
@@ -309,7 +326,7 @@ export const SHARP_PARTS: readonly (readonly (readonly [number, number])[])[] = 
     }),
 ];
 
-let paths: { clef: Path2D; rest: Path2D; flat: Path2D; sharp: Path2D } | null = null;
+let paths: { clef: Path2D; rests: Record<RestKind, Path2D>; flat: Path2D; sharp: Path2D } | null = null;
 function shapes() {
     if (!paths) {
         const sharp = new Path2D();
@@ -318,7 +335,8 @@ function shapes() {
             for (const [x, y] of part.slice(1)) sharp.lineTo(x, y);
             sharp.closePath();
         }
-        paths = { clef: new Path2D(CLEF_PATH), rest: new Path2D(REST_PATH), flat: new Path2D(FLAT_PATH), sharp };
+        const rests = { crotchet: new Path2D(REST_SHAPES.crotchet), minim: new Path2D(REST_SHAPES.minim), bar: new Path2D(REST_SHAPES.bar) };
+        paths = { clef: new Path2D(CLEF_PATH), rests, flat: new Path2D(FLAT_PATH), sharp };
     }
     return paths;
 }
@@ -439,7 +457,7 @@ export function paintScene(ctx: Context, scene: Scene): void {
 
     for (const h of scene.heads) paintHead(ctx, h);
     for (const t of scene.ties) paintTie(ctx, t);
-    for (const r of scene.rests) shape(ctx, sh.rest, r.x, r.y, 'nonzero');
+    for (const r of scene.rests) shape(ctx, sh.rests[r.kind], r.x, r.y, 'nonzero');
 
     ctx.font = `700 ${P.name.size * S}px Andika, sans-serif`;
     ctx.textAlign = 'center';
