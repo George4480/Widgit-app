@@ -63,6 +63,8 @@ export async function chooseLanes(page: Page, style: LanesStyle, how: 'click' | 
     await revealSettings(page);
     const b = styleButton(page, style);
     await expect(b.locator('.tile-label')).toHaveText(STYLE_NAMES[style]);
+    // Said at once where it is not offered, rather than after a click has waited out the test's time.
+    await expect(b, `${STYLE_NAMES[style]} is offered`).toBeEnabled({ timeout: 5_000 });
     await (how === 'tap' ? b.tap() : b.click());
     await expect.poll(() => presentation(page)).toBe(style);
     await expect(b).toHaveClass(/\bactive\b/);

@@ -502,6 +502,38 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         }
     });
 
+    test('a card\'s picture that could not be loaded is tried again before an export\'s first frame: the Full video shows it', async ({ page }) => {
+        test.setTimeout(300_000);
+        // The ta card's file (a hashed name, so not ta-a's or ta-a-a-a's) cannot be had until it is let through.
+        let failing = true;
+        const asked = { failed: 0, loaded: 0 };
+        await page.route(/\/assets\/ta-[\w-]{8}\.jpg$/, (route) => {
+            if (failing) { asked.failed++; return route.abort(); }
+            asked.loaded++;
+            return route.fallback();
+        });
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        await chooseLanes(page, 'lanes');
+        await setExportSize(page, 720);
+        // Beat 3: the ta sounding and the ta tied to it after the bar line.
+        const at = Math.round(midOf(3) * FPS);
+        const without = await hook(page, 'frameAtSize', at / FPS, 720);
+        expect(asked.failed, 'the ta card was asked for and could not be loaded').toBeGreaterThan(0);
+        expect(asked.loaded).toBe(0);
+        // It can be had now, and nothing is drawn before the export: only the export's own wait can load it in time.
+        failing = false;
+        const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 240 });
+        const askedByExport = asked.loaded;
+        const shown = await hook(page, 'frameAtSize', at / FPS, 720);
+        expect(shown, 'the frame with the cards is not the frame without them').not.toBe(without);
+        const a = await analyseVideo(page, file.buffer, [{ frame: at, png: shown }, { frame: at, png: without }]);
+        expect(a.psnr[0], `beat 3: the video's frame has the ta cards (${a.psnr[0]} dB)`).toBeGreaterThanOrEqual(30);
+        expect(a.psnr[0] - a.psnr[1], 'and is clearly not the frame drawn without them').toBeGreaterThan(3);
+        expect(askedByExport, 'the export asked for the card again before its first frame').toBeGreaterThan(0);
+    });
+
     test('a cue changed in See Song: the lanes are not offered and a note says why, the video is its sheet; Undo brings them back; saved so, it opens as its sheet and the report says why', async ({ page }) => {
         test.setTimeout(180_000);
         await startMaking(page);
