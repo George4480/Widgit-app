@@ -751,3 +751,33 @@ test.fail('the pressed stage, preview and mode buttons keep their highlight', {
     expect({ level: level.highlighted, preview: preview.highlighted, mode: mode.highlighted })
         .toEqual({ level: ['1'], preview: ['Stage 2'], mode: ['Word only'] });
 });
+
+test.fail('a stage picked on the Sync view leaves the style of the project that opened there as it was saved', {
+    tag: ['@known-defect', '@KD99', '@C09'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Opening a project replaces its style (seeSongHost.commit, index.tsx 11059) but leaves the Result view\'s style controls showing the last project\'s: syncStyleControls runs only at start-up (index.tsx 1315) and on entering the Result view (setupResultView, 7515). Every segmented picker, the Sync view\'s stage buttons among them, shares one click handler (index.tsx 1247-1256) that reads every style control (updateStyle, 1167). So a project opened on the Sync view takes the last project\'s presentation and colours at its first stage pick. A tune written on the stave hid it by being its sheet only. Found by an independent review of the stave board (#105).',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await untimedSync(page);
+    const saved = await saveAnyway(page);
+    const styled = (style: Record<string, unknown>, view: string) =>
+        JSON.stringify({ ...saved, currentView: view, styleConfig: { ...saved.styleConfig, ...style } });
+    // A is seen on the Result view, so its style is on the controls; B opens over it on the Sync view.
+    const a = { presentationMode: 'spotlight', sheetMode: false, backgroundColor: '#fff4d6', nextCount: 1 };
+    const b = { presentationMode: 'phraseLine', sheetMode: false, backgroundColor: '#e3f0ff', nextCount: 3 };
+    await loadAndWait(page, styled(a, 'result-view'), { name: 'a.json' });
+    expect((await hook(page, 'getView')).view).toBe('result-view');
+    await loadAndWait(page, styled(b, 'sync-view'), { name: 'b.json' });
+    expect((await hook(page, 'getView')).view).toBe('sync-view');
+    const style = async () => {
+        const s = await hook(page, 'getStyle');
+        return { presentationMode: s.presentationMode, sheetMode: s.sheetMode, backgroundColor: s.backgroundColor, nextCount: s.nextCount };
+    };
+    expect(await style(), 'B opens in its own style').toEqual(b);
+    await stagesSwitch(page).check();
+    await levelButton(page, 1).click();
+    await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+    expect(await style(), 'and keeps it after a stage is picked').toEqual(b);
+});
