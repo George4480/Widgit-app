@@ -248,6 +248,18 @@ describe('the cards of each lane, beat by beat', () => {
         }
         expect(ringsDrawn(calls, 2)).toHaveLength(2);
     });
+
+    it('draws a card whose picture has no size as its white back, and every other card as ever', () => {
+        // An image of no size draws nothing, and a canvas of no size makes drawImage throw, which would end the frame.
+        for (const [width, height] of [[0, 100], [100, 0], [0, 0]]) {
+            const f = frame({ beat: 0, card: (id) => (id === 'ta' ? pic('card:ta', width, height) : pic(`card:${id}`)) });
+            const { calls } = drawn(f);
+            const got = cardsDrawn(calls, 'lanes', 1280, 720);
+            expect(got.filter((c) => c.card === 'ta'), `${width}×${height}`).toEqual([]);
+            expect(got.map((c) => c.card).sort(), `${width}×${height}`).toEqual(cardsMeant(f, 1280, 720).map((m) => m.item.card).filter((c) => c !== 'ta').sort());
+            expect(ringsDrawn(calls, 2)).toHaveLength(2);
+        }
+    });
 });
 
 describe('a bell says how long it is held; a rest does not', () => {
@@ -397,6 +409,17 @@ describe('the stave', () => {
         expect(litDrawn(calls)).toEqual([]);
         expect(cardsDrawn(calls, 'lanes', 1280, 720).length).toBeGreaterThan(0);
     });
+
+    it.each(LANES_STYLES)('%s: draws nothing in the stave lane where the line has no size, not even a lit box', (style) => {
+        // A line of no width would leave its box lit over nothing; one of no height has no scale to draw it at.
+        for (const size of [{ width: 0, height: LINE.height }, { width: LINE.width, height: 0 }]) {
+            const line = (n: number) => (n === 0 || n === 1 ? { ...size, picture: pic(`line:${n}`, LINE.width, LINE.height) } : undefined);
+            const { calls } = drawn(frame({ style, beat: 2, stave: stave({ line }) }));
+            expect(linesDrawn(calls), `${size.width}×${size.height}`).toEqual([]);
+            expect(litDrawn(calls), `${size.width}×${size.height}`).toEqual([]);
+            expect(cardsDrawn(calls, style, 1280, 720).length).toBeGreaterThan(0);
+        }
+    });
 });
 
 // ---- A stage of the scaffold ----
@@ -520,6 +543,34 @@ describe('a stage hides the beats it hides, in every lane', () => {
         }
     });
 
+    it('draws on a layer handed in faded, multiplied and moved as on a clean one, and hands it back as it came', () => {
+        // The host's layer is a canvas kept between frames; whatever state it comes in, the card is put together unfaded.
+        const handed = { globalAlpha: 0.3, globalCompositeOperation: 'multiply' };
+        const stage: LanesStage = {
+            ...STAGE,
+            layer: (width, height) => {
+                const r = recorder({ name: `layer:${layers.length}` });
+                Object.assign(r.ctx, handed);
+                r.ctx.setTransform(2, 0, 0, 2, 7, 7);
+                layers.push({ r, width, height });
+                return r.ctx;
+            },
+        };
+        drawn(frame({ beat: 1, stage }));
+        expect(layers.length).toBeGreaterThan(0);
+        for (const layer of layers) {
+            const lc = layer.r.calls;
+            const reset = lc.findIndex((c) => c.name === 'setTransform' && c.args.join() === '1,0,0,1,0,0');
+            const drawing = lc.filter((c) => c.name === 'drawImage' || c.name === 'fill' || c.name === 'clearRect');
+            expect(drawing.length).toBeGreaterThan(0);
+            expect(reset).toBeGreaterThan(0);
+            expect(lc.indexOf(drawing[0])).toBeGreaterThan(reset);
+            for (const c of drawing) expect([c.name, c.state.globalAlpha, c.state.globalCompositeOperation]).toEqual([c.name, 1, 'source-over']);
+            expect([layer.r.open(), layer.r.unmatched()]).toEqual([0, 0]);
+            expect(layer.r.state()).toEqual({ ...START, ...handed });
+        }
+    });
+
     it('without a layer, a hidden card is masked on the frame itself, at its fade', () => {
         vi.mocked(drawContentMask).mockClear();
         const f = frame({ beat: 0, stage: { ...STAGE, layer: () => null } });
@@ -589,6 +640,17 @@ describe('the labels, the about square and the colours', () => {
         expect(fills[0].state.fillStyle).toBe('#fdf8ee');
         const washes = [...g.areas.map((a) => ({ r: a.rect, hue: LANE_HUES[a.lane] })), ...(g.about ? [{ r: g.about, hue: LANE_HUES.about }] : [])];
         expect(fills.slice(1).map((c) => [c.args, c.state.fillStyle])).toEqual(washes.map(({ r, hue }) => [[r.x, r.y, r.width, r.height], washOf('#fdf8ee', hue)]));
+    });
+
+    it.each(LANES_STYLES)('%s: draws each line between the lanes dashed, end to end, over everything in the lanes', (style) => {
+        for (const [w, h] of SIZES) {
+            const { calls } = drawn(frame({ style, beat: 2 }), w, h);
+            const dashed = calls.flatMap((c, i) => (c.name === 'stroke' && (c.state.lineDash as number[]).length > 0 ? [{ c, i }] : []));
+            const meant = lanesGeometry(style, w, h).dividers;
+            expect(dashed.map(({ c }) => c.path), `${w}×${h}`).toEqual(meant.map((d) => [{ op: 'moveTo', args: [d.x0, d.y0] }, { op: 'lineTo', args: [d.x1, d.y1] }]));
+            const lastInALane = calls.reduce((last, c, i) => (c.name === 'drawImage' || c.name === 'fillText' ? i : last), -1);
+            for (const { i } of dashed) expect(i).toBeGreaterThan(lastInALane);
+        }
     });
 
     it('gives each lane a colour of its own', () => {

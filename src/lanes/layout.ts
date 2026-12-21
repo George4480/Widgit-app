@@ -133,8 +133,9 @@ const ORDER: readonly LaneName[] = ['rhythm', 'notation', 'pitch'];
 
 function rows(w: number, h: number, k: number): LanesGeometry {
     const bandH = h / ORDER.length;
-    // The card now, its padding and ring fill the band but for a margin above and below; never larger than the conveyor's own.
-    const unit = Math.max(0, Math.min(k, (bandH * (1 - 2 * 0.06) - RING * k) / TALLEST));
+    // The card now, its padding and ring fill the band but for a margin above and below: 0.42 of the conveyor's own size
+    // in any frame, as a lane has a third of the frame's height.
+    const unit = (bandH * (1 - 2 * 0.06) - RING * k) / TALLEST;
     const cx = w * NOW_COLUMN;
     const margin = 10 * k;
     const areas = ORDER.map((lane, i): LaneArea => {
@@ -159,11 +160,9 @@ function grid(w: number, h: number, k: number): LanesGeometry {
         const room = ch - head;
         const cy = rect.y + head + room / 2 - 4 * k;
         if (lane === 'notation') return { lane, rect, label, stave: { cx: rect.x + cw / 2, cy, height: room * 0.8, fit: 'whole', maxWidth: cw - 20 * k } };
-        // Sized to the room under the label, and to the cell's width with one card after now.
-        const byHeight = (room * 0.88 - RING * k) / TALLEST;
-        const reach = CARDS.base * CARDS.now.scale / 2 + CARDS.now.pad + CARDS.gap + CARDS.base * CARDS.after.scale + 2 * CARDS.after.pad;
-        const byWidth = (cw / 2 - 10 * k) / reach;
-        const unit = Math.max(0, Math.min(byHeight, byWidth));
+        // Sized to the room under the label. A frame is 16:9, the only shape See Song makes (640×360 on the page, 720p and
+        // 1080p made), so the cell has room for the card now and one after; cardSlots leaves out a card that would not fit.
+        const unit = (room * 0.88 - RING * k) / TALLEST;
         return { lane, rect, label, cards: cardSlots(rect.x + cw / 2, cy, unit, 1, rect.x + 6 * k, rect.x + cw - 6 * k) };
     });
     return { k, areas, dividers: [{ x0: cw, y0: 0, x1: cw, y1: h }, { x0: 0, y0: ch, x1: w, y1: ch }], about: cell(3) };
