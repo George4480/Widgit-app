@@ -148,6 +148,26 @@ describe('a stave board page: what goes where', () => {
         expect(low.y + low.depth / 2).toBeLessThan(top0 + (STAVE_PAGE.name.y - STAVE_PAGE.name.size * 0.75) * S);
     });
 
+    it('draws a page cut into other lines, as See Song\'s lanes cut it: the lines it has, their boxes, the time only on the first', () => {
+        const lanes = layoutOf(4, keyOfTune(NEW_TUNE), { bars: 1, lines: 2, right: 420 });
+        const scene = staveScene(NEW_TUNE, 0, {}, lanes);
+        expect(scene.layout).toBe(lanes);
+        expect(scene.staves.map((s) => [s.line, s.top, s.left, s.right, s.bars])).toEqual([[0, top0, STAVE_PAGE.left, 420, []], [1, staveTop(1), STAVE_PAGE.left, 420, []]]);
+        expect(scene.staves.map((s) => s.time !== null)).toEqual([true, false]);
+        expect(scene.boxes.map((b) => b.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(scene.boxes.map((b) => b.rect)).toEqual(scene.boxes.map((b) => boxOf(lanes, b.index).rect));
+        expect(staveScene(NEW_TUNE, 1, {}, lanes).boxes.map((b) => b.index)).toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
+        // A note held over the bar line, which is a line's end there, is tied in two halves, as over any line's end.
+        const t = write(NEW_TUNE, 3, 2, 2);
+        const cut = staveScene(t, 0, {}, lanes);
+        expect(cut.heads.map((h) => [h.at, h.y])).toEqual([[3, stepY(top0, 2)], [4, stepY(staveTop(1), 2)]]);
+        expect(cut.ties).toEqual([
+            { from: mid(3, lanes) + TIE.inset * S, to: 420 + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { from: lanes.firstBox - TIE.in * S, to: mid(4, lanes) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+        ]);
+        expect(staveScene(t, 0).ties, 'on the board\'s own page it is one tie within a line').toHaveLength(1);
+    });
+
     it('ties a note held over a line\'s end in two halves, and over a page\'s end with one half on each page', () => {
         const scene = staveScene(write(NEW_TUNE, 15, 2, 3), 0);
         expect(scene.heads.map((h) => [h.at, h.kind, h.y])).toEqual([[15, 'crotchet', stepY(top0, 2)], [16, 'minim', stepY(staveTop(1), 2)]]);

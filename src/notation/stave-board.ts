@@ -152,13 +152,27 @@ export const BARS_PER_LINE: Readonly<Record<BeatsPerBar, number>> = { 4: 4, 3: 5
 
 export interface Rect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
+/**
+ * How a page's lines are cut: the bars a line holds, the lines a page holds, and where a line ends (its closing bar
+ * line), in the page's pixels. A board's A4 page is boardLines(time); See Song's lanes draw the tune in lines of their
+ * own (src/lanes/layout.ts), so their cards can sit under its beats.
+ */
+export interface LineShape {
+    readonly bars: number;
+    readonly lines: number;
+    readonly right: number;
+}
+/** A board's own page: BARS_PER_LINE bars a line, six lines, each to the page's right margin. */
+export const boardLines = (time: BeatsPerBar): LineShape => ({ bars: BARS_PER_LINE[time], lines: STAVE_PAGE.lines, right: STAVE_PAGE.right });
+
 /** The geometry of a board's pages in one time and key. */
 export interface StaveLayout {
     readonly time: BeatsPerBar;
     readonly key: StaveKey;
-    /** Beats (boxes) a line holds, and a page. */
+    /** Beats (boxes) a line holds, and a page; and the lines a page holds. */
     readonly perLine: number;
     readonly perPage: number;
+    readonly lines: number;
     /** Where the first box of every line starts, and how wide each box is. */
     readonly firstBox: number;
     readonly boxWidth: number;
@@ -166,15 +180,16 @@ export interface StaveLayout {
     readonly lineEnd: number;
 }
 
-export function layoutOf(time: BeatsPerBar, key: StaveKey): StaveLayout {
+/** The geometry of pages cut into lines as `shape` says (a board's own page unless said), every line's boxes the same. */
+export function layoutOf(time: BeatsPerBar, key: StaveKey, shape: LineShape = boardLines(time)): StaveLayout {
     const P = STAVE_PAGE, s = P.space;
-    const perLine = time * BARS_PER_LINE[time];
+    const bars = shape.bars;
+    const perLine = time * bars;
     const signs = key.signs.length === 0 ? 0 : P.signPad + P.sign * key.signs.length;
     const firstBox = P.left + (P.clef + signs + P.time) * s;
-    const bars = BARS_PER_LINE[time];
-    const room = P.right - P.endPad * s - firstBox;
+    const room = shape.right - P.endPad * s - firstBox;
     const boxWidth = (room - (perLine - bars) * P.gap * s - (bars - 1) * P.barGap * s) / perLine;
-    return { time, key, perLine, perPage: perLine * P.lines, firstBox, boxWidth, lineEnd: P.right };
+    return { time, key, perLine, perPage: perLine * shape.lines, lines: shape.lines, firstBox, boxWidth, lineEnd: shape.right };
 }
 
 /** Where beat `k` of a line (0 first) starts on the page. */
@@ -224,7 +239,7 @@ export function boxOf(layout: StaveLayout, index: number): { page: number; line:
 export function hitOf(layout: StaveLayout, page: number, x: number, y: number): { index: number; step: number } | null {
     const s = STAVE_PAGE.space;
     const line = Math.floor((y - (STAVE_PAGE.top + STAVE_PAGE.box.top * s)) / STAVE_PAGE.lineHeight);
-    if (line < 0 || line >= STAVE_PAGE.lines) return null;
+    if (line < 0 || line >= layout.lines) return null;
     const top = staveTop(line);
     if (y > top + (STAVE_PAGE.name.y + 0.4) * s) return null;
     if (x < layout.firstBox - STAVE_PAGE.gap * s || x > layout.lineEnd) return null;

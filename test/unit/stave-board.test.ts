@@ -3,8 +3,8 @@ import { midiOf, scalePointOf, SOLFEGE } from '../../src/music/pitch';
 import { CARD_PITCHES } from '../../src/teach/resource-sets';
 import {
     BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES, STAVE_KEYS,
-    STAVE_PAGE, STEPS, TIMES, barEndOf, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
-    layoutOf, lengthOf, midiOfStep,
+    STAVE_PAGE, STEPS, TIMES, barEndOf, barLinesOf, bellColourOf, boardLines, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf,
+    keyLabelOf, layoutOf, lengthOf, midiOfStep,
     noteAt, pagesOf, partsOf, pitchNameOf, restsOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
     type BeatsPerBar, type RestKind, type StaveKey, type StaveTune,
 } from '../../src/notation/stave-board';
@@ -194,6 +194,47 @@ describe('the page of a stave board', () => {
             expect(hitOf(L, 0, boxLeft(L, 0) + 1, staveTop(5) + 9 * S)).toBeNull();
             expect(hitOf(L, 0, boxLeft(L, 0) + 1, STAVE_PAGE.height - 1)).toBeNull();
         }
+    });
+});
+
+describe('a page cut into other lines, as See Song\'s lanes cut it', () => {
+    it('is the board\'s own page unless other lines are asked for', () => {
+        for (const time of TIMES) {
+            expect(boardLines(time)).toEqual({ bars: BARS_PER_LINE[time], lines: STAVE_PAGE.lines, right: STAVE_PAGE.right });
+            for (const k of STAVE_KEYS) {
+                expect(layoutOf(time, k, boardLines(time))).toEqual(layoutOf(time, k));
+                expect([layoutOf(time, k).lines, layoutOf(time, k).lineEnd]).toEqual([STAVE_PAGE.lines, STAVE_PAGE.right]);
+            }
+        }
+    });
+
+    it('holds the bars and lines asked for, its boxes from after the clef, key and time to the end asked for, beats going on line to line and page to page', () => {
+        for (const time of TIMES) {
+            for (const k of STAVE_KEYS) {
+                for (const [bars, lines, right] of [[1, 2, 420], [2, 1, 1200], [4, 1, 754]] as const) {
+                    const L = layoutOf(time, k, { bars, lines, right });
+                    const name = `${bars} bars a line, ${lines} lines, ${time}/4 in ${k.name}`;
+                    expect([L.perLine, L.perPage, L.lines, L.lineEnd], name).toEqual([bars * time, bars * time * lines, lines, right]);
+                    expect(L.firstBox, name).toBe(layoutOf(time, k).firstBox);
+                    expect(boxLeft(L, L.perLine - 1) + L.boxWidth, name).toBeCloseTo(right - STAVE_PAGE.endPad * S, 6);
+                    for (let j = 1; j < L.perLine; j++) {
+                        expect(boxLeft(L, j) - (boxLeft(L, j - 1) + L.boxWidth), name).toBeCloseTo((j % time === 0 ? STAVE_PAGE.barGap : STAVE_PAGE.gap) * S, 6);
+                    }
+                    expect(barLinesOf(L), name).toHaveLength(bars - 1);
+                    expect(boxOf(L, L.perLine), name).toMatchObject(lines > 1 ? { page: 0, line: 1, k: 0 } : { page: 1, line: 0, k: 0 });
+                    expect(boxOf(L, L.perPage), name).toMatchObject({ page: 1, line: 0, k: 0 });
+                }
+            }
+        }
+    });
+
+    it('finds a box only on the lines it has, and not past the end asked for', () => {
+        const L = layoutOf(4, key('G'), { bars: 1, lines: 2, right: 420 });
+        expect(hitOf(L, 0, boxLeft(L, 1) + 1, stepY(staveTop(1), 2))).toEqual({ index: L.perLine + 1, step: 2 });
+        expect(hitOf(L, 0, boxLeft(L, 1) + 1, stepY(staveTop(2), 2))).toBeNull();
+        expect(hitOf(L, 1, boxLeft(L, 0) + 1, stepY(staveTop(0), 2))).toEqual({ index: L.perPage, step: 2 });
+        expect(hitOf(L, 0, 419, stepY(staveTop(0), 2))?.index).toBe(L.perLine - 1);
+        expect(hitOf(L, 0, 421, stepY(staveTop(0), 2))).toBeNull();
     });
 });
 
