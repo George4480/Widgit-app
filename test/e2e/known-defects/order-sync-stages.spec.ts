@@ -17,7 +17,7 @@ import {
     startRecording, stripButton, stripItems, stripThumbs, syncReady, syncState, tapAt, tapTile, tapTiles, thumbCentre,
     timedProject, timelineDrag, timings, untimedSync,
 } from '../characterisation/c06-09-helpers';
-import { segButton, toResult } from '../characterisation/c10-11-helpers';
+import { segButton, setMode, toResult } from '../characterisation/c10-11-helpers';
 import { clickTile, defineReady, deleteButton } from '../characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from '../migration/helpers';
 import { revealSettings } from '../support/settings';
@@ -780,4 +780,25 @@ test.fail('a stage picked on the Sync view leaves the style of the project that 
     await levelButton(page, 1).click();
     await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
     expect(await style(), 'and keeps it after a stage is picked').toEqual(b);
+});
+
+test.fail('a stage picked on the Sync view after an Undo there keeps the style the Undo put back', {
+    tag: ['@known-defect', '@KD99', '@C09'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Undo and Redo put back a snapshot\'s style (applyHistorySnapshotNow, index.tsx 12079) and refresh the view shown, but the Result view\'s style controls are brought in step only on entering the Result view (setupResultView, 7515). So after an Undo on the Sync view the controls still show the style it took away, and the next stage pick, read through the shared segmented-picker handler (index.tsx 1247-1256), puts that style back without a word.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    await untimedSync(page);
+    await toResult(page);
+    await setMode(page, 'spotlight');
+    await page.locator('#back-to-sync-from-result').click();
+    expect((await hook(page, 'getView')).view).toBe('sync-view');
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(async () => (await hook(page, 'getStyle')).presentationMode, 'the Undo takes Spotlight away').toBe('conveyor');
+    await stagesSwitch(page).check();
+    await levelButton(page, 1).click();
+    await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+    expect((await hook(page, 'getStyle')).presentationMode, 'and the pick does not put it back').toBe('conveyor');
 });
