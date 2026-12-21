@@ -3,7 +3,7 @@ import { midiOf, scalePointOf, SOLFEGE } from '../../src/music/pitch';
 import { CARD_PITCHES } from '../../src/teach/resource-sets';
 import {
     BARS_PER_LINE, BELL_COLOURS, HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES, STAVE_KEYS,
-    STAVE_PAGE, STEPS, TIMES, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
+    STAVE_PAGE, STEPS, TIMES, barEndOf, barLinesOf, bellColourOf, boxLeft, boxOf, countInFor, erase, eventsOf, fits, headKindOf, hitOf, keyLabelOf,
     layoutOf, lengthOf, midiOfStep,
     noteAt, pagesOf, partsOf, pitchNameOf, scalePointOfStep, shift, spokenPitchOf, staveKeyOf, staveTop, stepY, tuneOf, write,
     type StaveKey, type StaveTune,
@@ -215,6 +215,21 @@ describe('writing a tune', () => {
         const far = write(t, 10, 1, 1);
         expect(lengthOf(far)).toBe(11);
         expect(eventsOf(far).map((e) => (e.degree === null ? 'rest' : e.beats)), 'the empty boxes 6 to 9 before it are a rest each').toEqual([4, 1, 1, 'rest', 'rest', 'rest', 'rest', 1]);
+    });
+
+    it('ends its last bar where the bar does: a bar is whole once anything is written in it, and empty bars after it are not', () => {
+        expect(barEndOf(NEW_TUNE)).toBe(0);
+        expect(barEndOf(tuneFrom([[0, 1]]))).toBe(4);
+        expect(barEndOf(tuneFrom([[0, 1], [0, 2]]))).toBe(4);
+        expect(barEndOf(tuneFrom([[0, 4]]))).toBe(4);
+        expect(barEndOf(tuneFrom([[0, 4], [0, 1]]))).toBe(8);
+        // A rest written first in a bar starts it as a note does.
+        expect(barEndOf(write(tuneFrom([[0, 4]]), 4, null, 1))).toBe(8);
+        // In each time, a note held over a bar line included.
+        expect(barEndOf({ ...tuneFrom([[0, 1]]), time: 3 })).toBe(3);
+        expect(barEndOf({ ...tuneFrom([[0, 2], [0, 2]]), time: 3 })).toBe(6);
+        expect(barEndOf({ ...tuneFrom([[0, 3]]), time: 2 })).toBe(4);
+        expect(barEndOf(write(NEW_TUNE, 9, 0, 1)), 'a note in bar 3, after two bars with nothing written').toBe(12);
     });
 
     it('writes a rest in one box, whatever the notes are held for', () => {

@@ -157,14 +157,15 @@ describe('writing on the stave', () => {
 
 describe('moving the blue box', () => {
     const t = tuneFrom([[0, 1], [2, 2], [null, 1], [4, 1]]);
-    // boxes: 0 E, 1-2 G held, 3 rest, 4 B; 5 is after the end.
+    // boxes: 0 E, 1-2 G held, 3 rest, 4 B; 5 to 7 are the rests that fill bar 2, and bar 3 is empty.
 
     it('moves a box back or on, and says what is in the box', () => {
         expect(apply(state(t, 0), { type: 'move', by: 1 })).toEqual({ state: state(t, 1), at: null, say: 'Bar 1, beat 2: G, held 2 beats.' });
         expect(apply(state(t, 1), { type: 'move', by: 1 }).say).toBe('Bar 1, beat 3: G, held on.');
         expect(apply(state(t, 2), { type: 'move', by: 1 }).say).toBe('Bar 1, beat 4: a rest.');
         expect(apply(state(t, 3), { type: 'move', by: 1 }).say).toBe('Bar 2, beat 1: B.');
-        expect(apply(state(t, 4), { type: 'move', by: 1 }).say).toBe('Bar 2, beat 2: empty.');
+        expect(apply(state(t, 4), { type: 'move', by: 1 }).say).toBe('Bar 2, beat 2: a rest.');
+        expect(apply(state(t, 7), { type: 'move', by: 1 }).say).toBe('Bar 3, beat 1: empty.');
         expect(apply(state(t, 1), { type: 'move', by: -1 }).say).toBe('Bar 1, beat 1: E.');
         // A long press of a key moves one box at a time all the same.
         expect(apply(state(t, 1), { type: 'move', by: 5 }).state.cursor).toBe(2);
@@ -175,12 +176,18 @@ describe('moving the blue box', () => {
         expect(apply(state(t, MAX_BOXES), { type: 'move', by: 1 })).toEqual({ state: state(t, MAX_BOXES), at: null, say: 'The blue box is as far on as a tune can go.' });
     });
 
-    it('calls an empty box before the last note a rest, and one after it empty', () => {
+    it('calls a box with nothing written in it a rest in a bar the tune reaches, as the board draws it, and empty after it', () => {
         const gap = tuneFrom([[0, 1]]);
         const later = write(gap, 3, 2, 1);
         expect(describeBox(later, 1)).toBe('Bar 1, beat 2: a rest.');
         expect(describeBox(later, 4)).toBe('Bar 2, beat 1: empty.');
-        expect(describeBox(gap, 1)).toBe('Bar 1, beat 2: empty.');
+        // A note written in a bar fills the rest of it with rests.
+        expect(describeBox(gap, 1)).toBe('Bar 1, beat 2: a rest.');
+        expect(describeBox(gap, 3)).toBe('Bar 1, beat 4: a rest.');
+        expect(describeBox(gap, 4)).toBe('Bar 2, beat 1: empty.');
+        expect(describeBox({ ...gap, time: 3 }, 2)).toBe('Bar 1, beat 3: a rest.');
+        expect(describeBox({ ...gap, time: 3 }, 3)).toBe('Bar 2, beat 1: empty.');
+        expect(describeBox(NEW_TUNE, 0)).toBe('Bar 1, beat 1: empty.');
     });
 
     it('goes to a box tapped, and to the start and the end of the tune', () => {
@@ -247,7 +254,9 @@ describe('changing a note', () => {
         expect(r.at).toBe(2);
         expect(r.say).toBe('G in bar 1, beat 2 taken out.');
         expect(apply(state(tuneFrom([[null, 1]]), 0), { type: 'clear' }).say).toBe('The rest in bar 1, beat 1 taken out.');
-        expect(apply(state(t, 6), { type: 'clear' })).toEqual({ state: state(t, 6), at: null, say: 'Bar 2, beat 3 is empty already.' });
+        // A box with nothing written in it is a rest in the bar the tune ends in, and empty in the bar after it.
+        expect(apply(state(t, 6), { type: 'clear' })).toEqual({ state: state(t, 6), at: null, say: 'Bar 2, beat 3 is a rest already.' });
+        expect(apply(state(t, 8), { type: 'clear' })).toEqual({ state: state(t, 8), at: null, say: 'Bar 3, beat 1 is empty already.' });
     });
 
     it('takes out the note before the blue box with Backspace, and moves the blue box back to where it began', () => {
