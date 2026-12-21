@@ -11075,6 +11075,9 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         // A tune written on the stave is shown as its sheet (staveSheetOnly), whatever presentation it was saved with. (The
         // old sheetMode flag follows the mode where it is kept: normalizePresentationMode, and normalizeStyle on saving.)
         if (staveSheetOnly()) appState.styleConfig.presentationMode = 'sheet';
+        // The style controls show this project's style whatever view it opens on: a pick on the Sync view reads every
+        // one of them, so controls left showing the last project's style gave it to this one (KD99).
+        syncStyleControls();
         // What the last project had selected points at tiles and steps this one may not
         // have: a tile 9 that is not there makes the next press on the board throw.
         appState.interaction.selectedIndices.clear();
@@ -12196,6 +12199,10 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         selected.clear();
         appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });
         updatePageLabels();   // the toolbar is refreshed with the view, below
+
+        // The style controls show the style put back on every view, not only on the Result view: a stage picked on the
+        // Sync view reads them all, and would put back the style the Undo took away (KD99).
+        syncStyleControls();
 
         // In the Sync view the selected tile stays selected where it is still there (setupSyncView starts with
         // none), so a nudge that was undone can be tried again on the same tile with the same keys.

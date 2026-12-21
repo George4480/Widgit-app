@@ -752,12 +752,10 @@ test.fail('the pressed stage, preview and mode buttons keep their highlight', {
         .toEqual({ level: ['1'], preview: ['Stage 2'], mode: ['Word only'] });
 });
 
-test.fail('a stage picked on the Sync view leaves the style of the project that opened there as it was saved', {
-    tag: ['@known-defect', '@KD99', '@C09'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Opening a project replaces its style (seeSongHost.commit, index.tsx 11059) but leaves the Result view\'s style controls showing the last project\'s: syncStyleControls runs only at start-up (index.tsx 1315) and on entering the Result view (setupResultView, 7515). Every segmented picker, the Sync view\'s stage buttons among them, shares one click handler (index.tsx 1247-1256) that reads every style control (updateStyle, 1167). So a project opened on the Sync view takes the last project\'s presentation and colours at its first stage pick. A tune written on the stave hid it by being its sheet only. Found by an independent review of the stave board (#105).',
-    },
+// KD99, fixed with the three-lane video: opening a project brought its style onto the controls only when it opened on the
+// Result view, and every segmented picker, the Sync view's stage buttons among them, reads every style control.
+test('a stage picked on the Sync view leaves the style of the project that opened there as it was saved', {
+    tag: ['@KD99', '@C09'],
 }, async ({ page }) => {
     test.setTimeout(120_000);
     await untimedSync(page);
@@ -782,12 +780,9 @@ test.fail('a stage picked on the Sync view leaves the style of the project that 
     expect(await style(), 'and keeps it after a stage is picked').toEqual(b);
 });
 
-test.fail('a stage picked on the Sync view after an Undo there keeps the style the Undo put back', {
-    tag: ['@known-defect', '@KD99', '@C09'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Undo and Redo put back a snapshot\'s style (applyHistorySnapshotNow, index.tsx 12079) and refresh the view shown, but the Result view\'s style controls are brought in step only on entering the Result view (setupResultView, 7515). So after an Undo on the Sync view the controls still show the style it took away, and the next stage pick, read through the shared segmented-picker handler (index.tsx 1247-1256), puts that style back without a word.',
-    },
+// KD99's second route, fixed with it: an Undo put back a style without bringing it onto the controls.
+test('a stage picked on the Sync view after an Undo there keeps the style the Undo put back', {
+    tag: ['@KD99', '@C09'],
 }, async ({ page }) => {
     test.setTimeout(120_000);
     await untimedSync(page);
