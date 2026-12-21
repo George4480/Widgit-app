@@ -2864,8 +2864,9 @@
         }
         .seg-group.seg-pics button:hover { background: var(--pt-lav-h); }
         .seg-group.seg-pics button.active { background: var(--pt-lav); color: var(--pt-ink); box-shadow: 0 0 0 4px var(--pt-ring), var(--pt-shadow); }
-        /* Not offered for this board (a tune written on the stave is shown as its sheet only): the app's disabled look. */
-        .seg-group.seg-pics button:disabled { background: var(--surface-3); box-shadow: none; cursor: not-allowed; }
+        /* Not offered for this board (a tune written on the stave is shown as its sheet or in lanes): the app's disabled look.
+           It goes after the styles that are offered, so those are the first row, in sight as the group opens. */
+        .seg-group.seg-pics button:disabled { background: var(--surface-3); box-shadow: none; cursor: not-allowed; order: 1; }
         .seg-group.seg-pics button:disabled .pi { opacity: 0.4; filter: grayscale(0.85); }
         .seg-group.seg-pics .pm-pi { width: 100%; max-width: 104px; height: auto; aspect-ratio: 96 / 60; }
 
