@@ -264,6 +264,14 @@ export const NEW_TUNE: StaveTune = { time: 4, tonic: 60, colours: false, names: 
 /** The music a tune can be: at most this many notes and rests (as a board can be this many cards long), each held 1 to 4 beats. */
 export const MAX_EVENTS = PITCH_LIMITS.events.max;
 export const MAX_BEATS_A_NOTE = PITCH_LIMITS.eventBeats.max;
+
+/** How a note is written, by its length: a crotchet (1 beat), a minim (2), a dotted minim (3) or a semibreve (4). */
+export type HeadKind = 'crotchet' | 'minim' | 'dotted' | 'semibreve';
+const KINDS: readonly HeadKind[] = ['crotchet', 'crotchet', 'minim', 'dotted', 'semibreve'];
+/** The note a note of `beats` beats is written as (a tune's notes are 1 to 4 beats long). */
+export const headKindOf = (beats: number): HeadKind => KINDS[Math.max(1, Math.min(KINDS.length - 1, Math.trunc(beats) || 1))];
+/** Each note's name, as a teacher says it. */
+export const NOTE_NAMES: Readonly<Record<HeadKind, string>> = { crotchet: 'crotchet', minim: 'minim', dotted: 'dotted minim', semibreve: 'semibreve' };
 /**
  * The most beats a tune can last: as many as play within a board's music's time (PITCH_LIMITS.seconds, its count-in
  * included) at the slowest tempo with the longest count-in, so the tune is music at every tempo and count-in the Audio

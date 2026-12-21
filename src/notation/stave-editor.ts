@@ -10,8 +10,8 @@
 // Pure: src/workspace/stave-maker.ts draws the board and passes on what was pressed.
 
 import {
-    HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE,
-    erase, eventsOf, fits, keyOfTune, layoutOf, lengthOf, noteAt, pagesOf, shift, spokenPitchOf, staveKeyOf, write,
+    HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES,
+    erase, eventsOf, fits, headKindOf, keyOfTune, layoutOf, lengthOf, noteAt, pagesOf, shift, spokenPitchOf, staveKeyOf, write,
     type BeatsPerBar, type StaveKey, type StaveTune, type TuneNote,
 } from './stave-board';
 
@@ -46,7 +46,7 @@ export type EditorAction =
     | { readonly type: 'key'; readonly tonic: number }
     | { readonly type: 'colours'; readonly on: boolean }
     | { readonly type: 'names'; readonly on: boolean }
-    /** Hold each new note for: how many beats the next notes are held. Not a change to the tune. */
+    /** A note's length, chosen before its pitch: how many beats the next notes are held. Not a change to the tune. */
     | { readonly type: 'hold'; readonly beats: number };
 
 /** A change to the tune, as Undo and Redo take it: the tune before and after, where the blue box goes back to, and where it went. */
@@ -222,7 +222,7 @@ export function apply(state: EditorState, action: EditorAction): Applied {
         case 'hold': {
             const beats = clampHold(action.beats);
             if (beats === state.hold) return same(state);
-            return same({ ...state, hold: beats }, `New notes are held for ${beatsText(beats)}.`);
+            return same({ ...state, hold: beats }, `${capital(NOTE_NAMES[headKindOf(beats)])}: each new note lasts ${beatsText(beats)}.`);
         }
     }
 }

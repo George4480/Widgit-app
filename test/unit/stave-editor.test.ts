@@ -308,10 +308,12 @@ describe('the board\'s settings', () => {
         expect(apply(state(t, 1), { type: 'names', on: true }).at).toBeNull();
     });
 
-    it('holds each new note for 1 to 4 beats, which is not a change to the tune', () => {
+    it('holds each new note for 1 to 4 beats, the note chosen named as it is written, which is not a change to the tune', () => {
         const r = apply(state(NEW_TUNE, 0), { type: 'hold', beats: 2 });
-        expect(r).toEqual({ state: state(NEW_TUNE, 0, 2), at: null, say: 'New notes are held for 2 beats.' });
-        expect(apply(r.state, { type: 'hold', beats: 1 }).say).toBe('New notes are held for 1 beat.');
+        expect(r).toEqual({ state: state(NEW_TUNE, 0, 2), at: null, say: 'Minim: each new note lasts 2 beats.' });
+        expect(apply(r.state, { type: 'hold', beats: 1 }).say).toBe('Crotchet: each new note lasts 1 beat.');
+        expect(apply(r.state, { type: 'hold', beats: 3 }).say).toBe('Dotted minim: each new note lasts 3 beats.');
+        expect(apply(r.state, { type: 'hold', beats: 4 }).say).toBe('Semibreve: each new note lasts 4 beats.');
         expect(apply(state(NEW_TUNE, 0), { type: 'hold', beats: 9 }).state.hold).toBe(4);
         expect(apply(state(NEW_TUNE, 0, 3), { type: 'hold', beats: 0 }).state.hold).toBe(1);
         expect(apply(state(NEW_TUNE, 0, 2), { type: 'hold', beats: 2 }).say).toBe('');
