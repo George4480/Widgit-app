@@ -1309,10 +1309,12 @@ so in the report ("no sound"):
 ## See Song: a tune in lanes
 
 A tune written on the stave in Notation's Create can be shown in two more styles, Lanes and Lanes grid: its rhythm as
-syllable cards, its stave with each beat's box lit, and its pitch as bells, together (`docs/cohesion.md`, stage A).
-Lanes stacks them in rows, every lane's "now" in one column; Lanes grid puts each in a square of a 2 x 2 grid, the
-fourth naming the tune. The tests use the brief's tune (above), which the lanes show as ta, ta-a, ta tied over the bar
-line to ta, Shh, ta-a, and as the bells do, re, ti (below do), Shh, do.
+syllable cards, its stave, and its pitch as bells, together (`docs/cohesion.md`, stage A). Every card stands in the
+column of its own beat, over or under its note: the stave is drawn at the lanes' spacing, so each of its beat boxes is a
+column every lane shares. Lanes stacks the three in rows, a page of two bars in one line; Lanes grid puts each in a
+square of a 2 x 2 grid, a bar a line, the fourth square naming the tune. The beat now is lit in its column in every
+lane, and the page turns at a bar line. The tests use the brief's tune (above), which the lanes show as ta, ta-a, ta
+tied over the bar line to ta, Shh, ta-a, and as the bells do, re, ti (below do), Shh, do.
 
 `test/unit/lanes.test.ts` tests the rules from a tune to its cards (`src/teach/lanes.ts`) without a browser:
 - the brief's tune, as above, written note by note and box by box;
@@ -1329,42 +1331,66 @@ line to ta, Shh, ta-a, and as the bells do, re, ti (below do), Shh, do.
 - the card sounding at a beat: none before the first beat, the last one from the end on, and the same as a plain search
   on every half beat of 60 tunes.
 
-`test/unit/lanes-layout.test.ts` tests where everything goes (`src/lanes/layout.ts`), at 640×360, 1280×720 and
-1920×1080: the three lanes in the frame without overlapping, in the order Rhythm, Notation, Pitch; every card, ringed,
-inside its lane and over no other card; each label over none of its cards; the stave inside its lane; the same drawing
-at every size, only larger; in the rows, every lane's "now" in one column and the rhythm cards raised to leave room for
-a tie; in the grid, each lane's "now" in the middle of its square; and the card before or after left out where it would
-not fit whole.
+`test/unit/lanes-layout.test.ts` tests where everything goes (`src/lanes/layout.ts`), in both styles, at 640×360,
+1280×720 and 1920×1080, in each time and every key the stave offers:
+- the three lanes filling the frame without overlapping, in the order Rhythm, Notation, Pitch, the stave in Notation and
+  cards in the others; a page of two bars (four of 2/4), in one line in the rows and two in the grid;
+- every beat's column its note's box on the stave, at the same place in every lane, its card in the middle of it;
+- every card, ringed, and every lit box inside its lane, over no other card and no label; the stave's lines, boxes,
+  pitches and a tie off a line's end on its paper, inside its lane and clear of the label;
+- the cards one size in both lanes, at least an eighth of the frame high, with room under the rhythm lane's cards for a
+  tie; each line of cards level with its line of stave (the bells on its boxes' middle, the syllables a little higher);
+- the same drawing at every size, only larger; the rows three bands with a dashed line between each and a label at the
+  left of each; the grid's squares in their places, each label over its lane;
+- a beat on the page of its bars (the first page before the first beat); a card lane's bar line between the last box of
+  one bar and the first of the next; a line from its first box's left to its last box's right.
 
 `test/unit/lanes-draw.test.ts` tests what is drawn (`src/lanes/draw.ts`) on a recording context, which keeps every call
-and the state it was made in:
-- the cards of each lane before, now and after the beat sounding, each in its place, its size and fade, the card now
-  ringed and drawn last; a picture not square fitted inside its card; a picture that has not come, or has no size, drawn
-  as the card's white back;
-- a badge with its length on every bell, none on a Shh or in the rhythm lane; a tie under two cards that are one note,
-  from under the first to under the second, and none between two notes;
-- the stave: in the rows, the line slid so the box lit is in the "now" column, and the line before shown as the tune
-  moves on; in the grid, the whole line with its box lit; nothing lit before the first beat; the box lit as the sheet
-  lights it, with and without Bell colours, and where the line's picture is missing; nothing in the lane where the beat
-  has no box or the line has no size;
-- a stage: each hidden box masked under the lit box, and each card that starts on a hidden beat masked over its picture;
-  a hidden card drawn on a layer of its own and laid on the frame at its fade, so its mask hides all the picture it
-  covers, on a layer handed in faded, multiplied and moved as on a clean one; nothing masked without a stage, or at a
-  stage that hides no beat;
-- each lane named once with its section's picture; the fourth square naming the tune, its time and its key, a long
-  title cut short; each lane a wash of its own colour; each line between the lanes dashed, end to end, over everything
-  in the lanes; and the context left as it was found.
+and the state it was made in, in both styles, at 640×360 and 1280×720, for four tunes: the brief's (4/4 in G), a waltz
+(3/4 in F), a march (2/4 in D), and four bars of 4/4 in C with a minim held over the end of the first page:
+- every card in its own beat's column, under or over the box the stave draws for it (in the rows, a card's middle
+  straight over or under its box's across the frame), and the brief's tune's cards page by page; a picture not square
+  fitted inside its card; a picture that has not come, or has no size, drawn as the card's white back;
+- the beat now lit in its column in every lane, as the sheet lights a box, with and without Bell colours; the card
+  sounding ringed, the cards sung faded, and only those;
+- a held card's length as a soft bar along the beats it is held; a tie under two cards that are one note, whole in the
+  rows and in two halves over a line's end in the grid, and none between two notes; a note held over a page's end drawn
+  again on the next page, tied in, and the card sounding there;
+- a badge on every bell with its length on its line (ti a minim in the rows and two crotchets in the grid), and none on
+  a Shh, in the rhythm lane, or where every beat is a rest;
+- faint bar lines in the card lanes where the stave has them;
+- the stave: the page's lines drawn as Notation draws them at the lanes' spacing, on paper; the last line stopped at the
+  end of the tune's last bar, with only the bar lines before it; no line the tune does not reach; nothing for a tune
+  with no beats (`laneScene`);
+- the cards a page shows, split at the ends of its lines, tied out and in (`placedOn`); the page a frame shows
+  (`shownPage`);
+- a stage: each hidden box masked over the stave, under the lit box; each card in a hidden beat's column masked over its
+  picture, in its own colour, the half of a card held into the column after a line's end included, in that beat's look;
+  a hidden card put together on a layer of its own and laid on the frame at its fade, so its mask hides all the picture
+  it covers, on a layer handed in faded, multiplied and moved as on a clean one, and masked on the frame itself where no
+  layer is given; a hidden beat masked on its own page only; nothing masked without a stage, or at a stage that hides no
+  beat;
+- each lane named once with its section's picture; the fourth square naming the tune, its time and its key, a long title
+  cut short; each lane a wash of its own colour; each line between the lanes dashed, end to end, over everything in the
+  lanes; and the context left as it was found.
+
+`test/unit/stave-board.test.ts` and `stave-page.test.ts` test a page cut into other lines, as the lanes cut it: the
+board's own page unless other lines are asked for; the bars and lines asked for, the boxes from after the clef, key and
+time to the end asked for, beats going on from line to line and page to page; a box found only on the lines the page
+has; and the page drawn with the lines it has, the time only on the first.
 
 `test/e2e/notation-lanes.spec.ts` (`@lanes`) is the page, the tune written with Notation's own controls
-(`support/stave.ts`, shared with `golden.spec.ts`):
-- written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; at each
-  beat, read from the frame's pixels, the card each lane shows (against each card's picture drawn the same way), the box
-  lit in the "now" column with the stave slid on a box a beat, the ring on the card now, and the tie under the F sharp's
-  two cards and under no others;
-- Lanes grid: each lane in its square, the whole line with each beat's box lit, the fourth square's words;
+(`support/stave.ts`, shared with `golden.spec.ts`). Each beat is read from the frame's pixels: the card each lane shows
+in each beat's column (against each card's picture drawn the same way), the beat's box lit on the stave and its column
+lit in the card lanes and nothing else, the ring on the card sounding only, and the cards sung faded and only those:
+- written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; each beat
+  as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
+  others;
+- Lanes grid: each beat as above, each bell level with its box, the fourth square's words;
 - with Bell colours, each bell the colour of its note's head in the box lit;
-- a stage of the scaffold (beats 1 and 4 hidden): each hidden box and each card starting on it one plain colour under
-  its mask, a faded card included, and nothing else changed; the preview of the stage its video's frame;
+- a stage of the scaffold (beats 1 and 4 hidden, as a blank tile): each hidden box and each card in a hidden beat's
+  column one plain colour under its mask, a faded card included, and nothing else changed; the preview of the stage its
+  video's frame;
 - saved and opened again, as its project file and as its package: every frame the same, saved as Lanes grid with the
   sheet flag an older build reads;
 - the Full video exported at 720p: each beat's frame decoded and matched to the preview's (at least 30 dB), and clearly
@@ -1374,13 +1400,18 @@ and the state it was made in:
   30 dB) and clearly not the one drawn without them;
 - a cue changed in See Song (a box taken out on the Define view): the lanes not offered and a note saying why, the video
   its sheet, Undo bringing them back; saved so, it opens as its sheet and the load report says why;
+- the last beat's box taken out on the Define view (the held half of the last note): seven cues, each still on its own
+  beat's box and at its time, but eight beats, so the lanes are not offered and the video is its sheet;
+- a project file with a cue moved off its beat's box (the Define view cannot make one with its timings kept: moving a
+  box makes Order ask to make the cues again): eight cues still, one a beat, but it opens as its sheet, the report says
+  why, and the lanes are not offered; the same file unmoved opens in lanes;
 - a board of cards saved in lanes: opened on the conveyor, the report saying the lanes show a tune written on the stave,
   and the lanes not shown;
 - the eight styles a tune on the stave has: the three offered (the sheet and the two lanes) in sight, card and name, as
   the group opens at the four window sizes C17 walks; each at least 24 px each way, its name not covered, and each
   offered one's name readable at 4.5:1; each its own picture;
 - on a phone (390 x 800, touch): the tune written by taps, the lanes chosen with a tap, each style button at least
-  44 px each way, each beat's box lit in the "now" column, and no sideways scrolling.
+  44 px each way, each beat lighting its own box, and no sideways scrolling.
 
 The golden frames of both styles are in `golden.spec.ts` (above).
 

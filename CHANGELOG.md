@@ -10,47 +10,60 @@ unchanged; Release 0's regression suite checks that.
 sections work towards one thing, each still standing alone (21 December 2026; `docs/cohesion.md`). The first thing on
 the route, which the owner chose, is one tune shown by three sections at once, as one video made of several. The owner
 chose both layouts, rows and a grid, and that a bell shows its note's scale point in the tune's own key ("do is just
-scale point 1, never only C").
+scale point 1, never only C"). The owner marked the first drawing incorrect (21 December 2026): its cards were spaced by
+their own width and the stave by its beats, so only the card sounding stood over its note. Every card now stands in its
+own beat's column.
 - **Two new styles for a tune written on the stave in Notation's Create**, on the Result view after Follow the sheet:
-  - **Lanes**: three rows. Rhythm: the tune's syllable cards. Notation: the line of stave the beat is on, its box lit,
-    sliding so that the box lit is in one column with the card sounding above it and the bell ringing below it. Pitch:
-    the tune's bells.
-  - **Lanes grid**: the same three lanes in a 2 x 2 grid, the line of stave shown whole, and the fourth square naming the
-    tune, its time and its key.
-  - In a lane of cards: the card before, the card sounding (ringed), and the cards after (two in the rows, one in the
-    grid), sized and faded as See Song's conveyor draws its tiles, but edge to edge, so no card covers another's word.
-    Each lane is labelled with its section's name and picture. Nothing is ringed or lit in the count-in, and the last
-    beat holds to the end.
+  - **Lanes**: three rows, Rhythm's syllable cards over Notation's stave over Pitch's bells. Each card stands in the
+    column of its own beat, over or under its note, as syllables and solfa are written under a stave; the columns run
+    straight down all three rows.
+  - **Lanes grid**: the same three lanes in a 2 x 2 grid, each in its own square, a beat's column in the same place in
+    every square; the fourth square names the tune, its time and its key.
+  - **A page of whole bars**: two bars of 4/4 or 3/4, or four of 2/4, in one line in the rows and two lines in each
+    square of the grid, so the grid's cards are as big as the rows'. Nothing slides: the page turns at a bar line.
+  - **The beat now is lit in its column in every lane**, in the yellow the stave's box is lit in and at its size (with
+    Bell colours on, pale in a gold frame, as the sheet lights it). The card sounding is ringed, the cards already sung
+    are faded and those to come are clear. Nothing is lit or ringed in the count-in, and the last beat holds to the end.
+  - Each lane is labelled with its section's name and picture.
+- **The stave** is drawn from the tune with Notation's own drawing, at the lanes' spacing, so its beat boxes are the
+  lanes' columns (`layoutOf` takes the shape of its lines; the board's own page is drawn as before).
 - **The cards** (`src/teach/lanes.ts`), from the board's music, never from its cues:
   - Rhythm: a note of 1 beat is ta, of 2 ta-a, of 4 ta-a-a-a, and of 3 ta-a tied to ta (a minim tied to a crotchet, as
-    the owner said; there is no 3-beat card). A note held over a bar line is split there, its two cards tied. A tie is an
-    arc under the two cards. A silent beat is one Shh card.
+    the owner said; there is no 3-beat card). A note held over a bar line is split there and its two cards tied, the tie
+    drawn as a slur under them. A silent beat is one Shh card.
   - Pitch: one bell a note, by its scale point in the tune's key, wherever the note lies: in G, G is do and the F sharp
     below it ti; middle C in G is fa, not do. The crowned high do only for a do an octave above the lowest do the stave
-    shows in its key, so only in C. A bell has its length in its corner, as Create's video draws it; a Shh has none.
-    Each bell is its scale point's colour; with Bell colours on, the note heads on the stave are the same colours.
-- **A stage of the scaffold** hides what it hides on the sheet: a hidden beat's box on the stave, and each card that
-  starts on a hidden beat, all of it, a faded card as fully as the card sounding.
+    shows in its key, so only in C. Each bell is its scale point's colour; with Bell colours on, the note heads on the
+    stave are the same colours.
+  - A held card shows its length as a soft bar along the beats it is held through, as the stave shows a held note. A
+    bell also has in its corner the beats it is held on its line, as Create's video draws it; a Shh has none.
+  - A card held over the end of a line or a page is drawn again at the start of the next, tied, as a note is written
+    again after a line's end.
+- **A stage of the scaffold** hides what it hides on the sheet: a hidden beat's box on the stave, and the card in that
+  beat's column in each card lane (the card that starts there, or is drawn again there after a line's end), with the
+  sheet's mask for that beat: all of the card's picture, a faded card as fully as the card sounding.
 - **The pictures** of the cards and of the three sections are loaded once, as the lanes are first drawn, and an export
   waits for them before its first frame. One that cannot be loaded leaves its card white in the preview and is tried
   again before each export.
 - **Offered only where it can be shown**: on a tune written on the stave, while its cues are as Notation made them (one
-  a beat, in order). A cue changed in See Song takes the lanes away and a note says why and what to do; Undo brings them
-  back. A board of cards is not offered them.
+  a beat, in order, each on its beat's box). A cue changed in See Song takes the lanes away and a note says why and what
+  to do; Undo brings them back. A board of cards is not offered them.
 - **The style panel**: on a tune written on the stave, the styles it can be shown in come first, so Lanes and Lanes grid
   are in sight as the group opens (at 1366 x 650 and 1280 x 720 they had been below the panel's fold), and the styles
   not offered come after them. Tab moves through the styles offered in the order they are seen (a style not offered
   takes no focus); a screen reader reads all eight in the page's order, the lanes last.
 - **Saved and opened**: the style is saved as `lanes` or `lanesGrid`; the format is unchanged (0.2.1). Saved in lanes, a
-  tune whose cues were changed opens as its sheet and a board of cards on the conveyor, and the load report says why. A
-  build without the lanes opens a tune saved in them as its sheet and says the style is not one it has
-  (`docs/project-format.md`).
+  tune whose cues were changed (in a project file, a cue moved off its beat's box too) opens as its sheet and a board of
+  cards on the conveyor, and the load report says why. A build without the lanes opens a tune saved in them as its sheet
+  and says the style is not one it has (`docs/project-format.md`).
 - **Not changed**: a new video still opens as its sheet; nothing in the saved music changes; every other board, style
-  and video is drawn as before (the golden frames of the six other styles are unchanged).
+  and video is drawn as before (the golden frames of the six other styles, the sheet's included, are unchanged byte for
+  byte).
 - Tests whose expectations changed: `notation-make.spec.ts` (a tune written on the stave is shown as its sheet or in
   lanes, not its sheet only; a board of stave cards keeps every style but the lanes, which it is not shown). New:
-  `test/unit/lanes.test.ts`, `lanes-layout.test.ts` and `lanes-draw.test.ts`; in `project-model.test.ts`, the lanes
-  kept and saved with the sheet flag; `test/e2e/notation-lanes.spec.ts`, with `test/e2e/support/stave.ts`; and golden
+  `test/unit/lanes.test.ts`, `lanes-layout.test.ts` and `lanes-draw.test.ts`; in `stave-board.test.ts` and
+  `stave-page.test.ts`, a page cut into other lines, as the lanes cut it; in `project-model.test.ts`, the lanes kept and
+  saved with the sheet flag; `test/e2e/notation-lanes.spec.ts` (13 tests), with `test/e2e/support/stave.ts`; and golden
   frames of both layouts (`test/e2e/__goldens__/golden.spec.ts/lanes/`, 22 PNGs).
 
 ## Unreleased — The style controls show the style of the project that opens, and of an Undo, on every view (KD99)
