@@ -2,8 +2,9 @@
 // draws it with src/notation/stave-page.ts).
 //
 // The board is an A4 page of treble staves. Each beat is a small dashed box on the stave, a little wider than a note:
-// a note fills as many boxes as it has beats, and an empty box before the last note is a rest. A line holds whole bars
-// (four of 4/4, five of 3/4, eight of 2/4), so the beats of one line sit under the beats of the next.
+// a note fills as many boxes as it has beats, and an empty box before the last note is a rest, as is each box after it
+// to the end of its bar, so a bar a note is written in is whole. A line holds whole bars (four of 4/4, five of 3/4,
+// eight of 2/4), so the beats of one line sit under the beats of the next.
 //
 // The teacher writes in a key (C, G, D, F or B flat): its key signature is drawn on every line and the notes sound in it,
 // F as F sharp in G. A note stays on its line or space whatever the key, so it is named, and sounds, by its pitch in
@@ -283,8 +284,15 @@ export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS)
 
 export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
 
-/** Where the tune ends: the end of its last note or rest. Boxes after it are empty, not rests. */
+/** Where the tune ends: the end of its last note or rest. */
 export const lengthOf = (tune: StaveTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
+
+/**
+ * Where the tune's last bar ends. A bar is whole once a note or a rest is written in it, as written music is: each beat
+ * after the tune's end in its bar is a rest, and there are fewer of them as notes fill the bar. The boxes after it are
+ * empty, not rests: no note is written in their bars yet.
+ */
+export const barEndOf = (tune: StaveTune): number => Math.ceil(lengthOf(tune) / tune.time) * tune.time;
 
 /** The note (or rest) sounding in box `at`: one that starts there or is held through it. */
 export const noteAt = (tune: StaveTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);

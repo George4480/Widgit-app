@@ -272,7 +272,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await pitchKey(page, 'C').click();
         await expect(said(page)).toHaveText('C in bar 1, beat 1.');
-        await blueBox(page, 'bar 1, beat 2: empty.');
+        await blueBox(page, 'bar 1, beat 2: a rest.');
         await page.getByRole('button', { name: 'Rest' }).click();
         await expect(said(page)).toHaveText('Rest in bar 1, beat 2.');
         await pitchKey(page, 'High C').click();
@@ -299,6 +299,41 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(music.definition.events.map((e: { octave: number }) => e.octave).filter((o: number) => o !== 0), 'all in the octave from middle C').toEqual([]);
     });
 
+    test('a bar is filled with rests once a note is written in it, fewer as notes fill it, and the bars after it stay empty', async ({ page }) => {
+        await startMaking(page);
+        /** Ink in box `index` in the two spaces either side of the middle line, where a rest is drawn and a note in them is not. */
+        const restInk = async (index: number) => {
+            const b = boxOf(IN_C, index), s = STAVE_PAGE.space, top = staveTop(b.line), x = b.rect.x + b.rect.width / 2 - 0.5 * s;
+            return (await boardInk(page, { x, y: top + 1.15 * s, width: s, height: 0.7 * s })) + (await boardInk(page, { x, y: top + 2.15 * s, width: s, height: 0.7 * s }));
+        };
+        const rested = async (boxes: number) => Promise.all(Array.from({ length: boxes }, (_, i) => restInk(i).then((ink) => ink > 0.05)));
+        expect(await rested(8), 'nothing written: no rests').toEqual([false, false, false, false, false, false, false, false]);
+        await pitchKey(page, 'C').click();
+        await expect(said(page)).toHaveText('C in bar 1, beat 1.');
+        expect(await rested(8), 'a crotchet: the rest of its bar is rests, and bar 2 is empty').toEqual([false, true, true, true, false, false, false, false]);
+        await blueBox(page, 'bar 1, beat 2: a rest.');
+        await noteLength(page, 2).click();
+        await pitchKey(page, 'D').click();
+        await expect(said(page)).toHaveText('D, held 2 beats, in bar 1, beat 2.');
+        expect(await rested(8), 'a minim more: one rest left').toEqual([false, false, false, true, false, false, false, false]);
+        await noteLength(page, 1).click();
+        await pitchKey(page, 'E').click();
+        expect(await rested(8), 'the bar full: no rests').toEqual([false, false, false, false, false, false, false, false]);
+        await blueBox(page, 'bar 2, beat 1: empty.');
+        // A rest written first in a bar fills it as a note does, and taking it back empties the bar again.
+        await page.getByRole('button', { name: 'Rest' }).click();
+        await expect(said(page)).toHaveText('Rest in bar 2, beat 1.');
+        expect(await rested(8)).toEqual([false, false, false, false, true, true, true, true]);
+        await blueBox(page, 'bar 2, beat 2: a rest.');
+        await stave(page).focus();
+        await page.keyboard.press('Delete');
+        await expect(said(page)).toHaveText('Bar 2, beat 2 is a rest already.');
+        await page.keyboard.press('Control+z');
+        await expect(said(page)).toHaveText('Undone: Rest in bar 2, beat 1.');
+        expect(await rested(8)).toEqual([false, false, false, false, false, false, false, false]);
+        await blueBox(page, 'bar 2, beat 1: empty.');
+    });
+
     test('a note\'s length is chosen before its pitch, one of the four notes at a time: a held note fills its boxes; the video lights each of them for a beat and sounds the note for as long', async ({ page }) => {
         await startMaking(page);
         const chosen = () => lengths(page).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).checked));
@@ -315,7 +350,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await looks()).toEqual([LILAC, YELLOW, LILAC, LILAC]);
         await pitchKey(page, 'E').click();
         await expect(said(page)).toHaveText('E, held 2 beats, in bar 1, beat 1.');
-        await blueBox(page, 'bar 1, beat 3: empty.');
+        await blueBox(page, 'bar 1, beat 3: a rest.');
         expect(await chosen(), 'the minim stays chosen for the next note').toEqual([false, true, false, false]);
         await noteLength(page, 1).click();
         await expect(said(page)).toHaveText('Crotchet: each new note lasts 1 beat.');
@@ -433,7 +468,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(noteLength(page, 4)).toBeFocused();
         await type('ArrowLeft', 'Dotted minim: each new note lasts 3 beats.');
         await type('ArrowLeft', 'Minim: each new note lasts 2 beats.');
-        await blueBox(page, 'bar 1, beat 3: empty.');
+        await blueBox(page, 'bar 1, beat 3: a rest.');
         // A pitch typed on the notes writes it, at the length chosen; a number moves the choice, and the focus with it.
         await type('g', 'G, held 2 beats, in bar 1, beat 3.');
         await type('1', 'Crotchet: each new note lasts 1 beat.');
@@ -546,7 +581,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await boardMusic(page), 'nothing written yet').toBeUndefined();
         await page.mouse.click(at.x, at.y);
         await expect(said(page)).toHaveText('A in bar 2, beat 2.');
-        await blueBox(page, 'bar 2, beat 3: empty.');
+        await blueBox(page, 'bar 2, beat 3: a rest.');
         expect(darkest(await boardColour(page, a)), 'written: black').toBeLessThan(70);
         expect(eventsOf(await boardMusic(page))).toEqual([[null, 1], [null, 1], [null, 1], [null, 1], [null, 1], [6, 1]]);
         // Off the board, the pitch beside the pointer goes.
@@ -566,7 +601,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(redo).toBeDisabled();
         await undo.click();
         await expect(said(page)).toHaveText('Undone: D in bar 1, beat 2.');
-        await blueBox(page, 'bar 1, beat 2: empty.');
+        await blueBox(page, 'bar 1, beat 2: a rest.');
         await stave(page).focus();
         await page.keyboard.press('Control+z');
         await expect(said(page)).toHaveText('Undone: C in bar 1, beat 1.');
@@ -751,7 +786,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await timings(page)).toHaveLength(2);
         await backToStave(page);
         await expect(page.locator('#sync-view')).toBeHidden();
-        await blueBox(page, 'bar 1, beat 3: empty.');
+        await blueBox(page, 'bar 1, beat 3: a rest.');
         // Making the video keeps the stave's history: Undo takes back the last note written.
         await page.locator('#btn-global-undo').click();
         await expect(said(page)).toHaveText('Undone: E in bar 1, beat 2.');
@@ -795,7 +830,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(noteLength(page, 3), 'a board opened keeps the note chosen before it').toBeChecked();
         await expect(page.locator('#stave-key')).toHaveValue('50');
         await expect(page.locator('#stave-time')).toHaveValue('3');
-        await blueBox(page, 'bar 2, beat 3: empty.');
+        await blueBox(page, 'bar 2, beat 3: a rest.');
         await stave(page).focus();
         await page.keyboard.press('Home');
         await expect(said(page)).toHaveText('Bar 1, beat 1: D, held 2 beats.');
@@ -809,7 +844,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await loadAndWait(page, JSON.stringify(early), { name: 'early.json' });
         expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
-        await blueBox(page, 'bar 1, beat 3: empty.');
+        await blueBox(page, 'bar 1, beat 3: a rest.');
         await makeVideo(page);
         expect(await timings(page)).toEqual([[3, 3.75], [3.75, 4.5]]);
     });
@@ -890,7 +925,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await loudestNote(page, 4.05, 4.9), 'middle C').toBe(60);
         expect(await loudestNote(page, 5.05, 5.9), 'G').toBe(67);
         await backToStave(page);
-        await blueBox(page, 'bar 1, beat 4: empty.');
+        await blueBox(page, 'bar 1, beat 4: a rest.');
         await back(page).click();
         await expect(said(page)).toHaveText('Bar 1, beat 3: G, held on.');
     });
@@ -946,7 +981,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         /** Back on the stave, the same tune of two crotchets, `first` first; then its video again. */
         const onTheStave = async (first: string) => {
             await backToStave(page);
-            await blueBox(page, 'bar 1, beat 3: empty.');
+            await blueBox(page, 'bar 1, beat 3: a rest.');
             await stave(page).focus();
             await page.keyboard.press('Home');
             await expect(said(page)).toHaveText(`Bar 1, beat 1: ${first}.`);
@@ -1180,13 +1215,13 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(two.buffer.length, 'two pages are not megabytes of raw pixels').toBeLessThan(2_000_000);
         await expect(said(page)).toHaveText('The board is saved as a PDF of 2 pages.');
         await page.getByRole('button', { name: 'Next page' }).click();
-        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: a rest.');
         await stave(page).focus();
         await page.keyboard.press('PageUp');
         await expect(said(page)).toHaveText('Page 1 of 2. Bar 1, beat 2: E, held 4 beats.');
         expect(await inView(page, 1), 'back at the top').toBe(true);
         await page.keyboard.press('PageDown');
-        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: empty.');
+        await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: a rest.');
     });
 
     test('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {

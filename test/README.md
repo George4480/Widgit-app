@@ -1163,7 +1163,8 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
 - what each pitch key, Rest, arrow, click, key typed and setting does and says, and Undo and Redo (settings too; at most
   200 changes kept);
 - the drawing: the staves, clef, key signatures, time, the dashed boxes and the blue one, heads, stems, ledger lines,
-  dots, holds, ties, rests, the pitches under the notes, Bell colours, the see-through note under the pointer, the box
+  dots, holds, ties, rests (in each box left silent in a bar the tune reaches, the last bar filled to its end, and none in
+  the empty bars after it), the pitches under the notes, Bell colours, the see-through note under the pointer, the box
   lit in the video, and each line's band holding all that is drawn for it;
 - the video: a box lit a beat over the picture of its line, a rest lit in its turn, only the lines and pages the tune
   reaches, on the sheet, its settings and marks kept when made again; its music and sound (each note at its pitch in the
@@ -1191,6 +1192,10 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   pointer first), and the keys typed (C to B, Shift+C, R, the arrows, Delete, Backspace, Home, End, PageUp and
   PageDown), each said; keys left alone with Ctrl, in a menu, on a control outside the stave and under a dialog; a key
   the board uses stopping the browser's own;
+- the rests that fill a bar, read from the board's pixels: none on an empty board; once a note is written in a bar, a
+  rest in each beat of it after the note, fewer as notes fill it and none once it is full; none in the bar after it; a
+  rest written first in a bar filling it too, Delete on one of its rests saying it is a rest already, and Undo emptying
+  the bar again;
 - Undo and Redo, on the app bar and as Ctrl+Z and Ctrl+Y, settings included, the project's own history untouched, and
   kept through making the video; on the video, Undo and Redo the video's; a project that opens with no tune the stave
   can write (none, another set's, one in another key) emptying the stave in its key and time, with nothing to undo and

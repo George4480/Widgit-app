@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: rests fill the bar a note is written in
+
+**Where this comes from:** the owner asked that once a note is written in a bar, the rest of the bar is rests, fewer as
+notes fill it (21 December 2026), as written music shows a bar.
+- **A bar is whole once a note is in it.** As soon as a note, or a rest, is written in a bar, each beat of that bar after
+  the tune's end shows a crotchet rest in its box, as a box left empty before a note already did. There are fewer as
+  notes fill the bar, and none once it is full. The bars after it stay empty, ready for the next notes: a bar nothing is
+  written in has no rests. The board on screen, its PDF and the pictures of its video are drawn the same way.
+- **Read out.** When the blue box moves to a box the board draws a rest in, it is said to be "a rest", and Delete there
+  says "Bar 1, beat 3 is a rest already." A box in an empty bar is still "empty".
+- Rest still writes a rest of one beat, and a note written over one of these rests replaces it, as before.
+- Tests whose expectations changed: `notation-make.spec.ts` (the blue box after the last note of a bar not yet full is
+  "a rest", not "empty") and `test/unit/stave-page.test.ts` and `stave-editor.test.ts` (the rests drawn and said). New:
+  in `notation-make.spec.ts`, the bar filled with rests and emptied again, read from the board's pixels; in
+  `test/unit/stave-board.test.ts`, `barEndOf`.
+
 ## Unreleased — Notation's Create: a note's length chosen by the note itself
 
 **Where this comes from:** the owner asked for "Hold each new note for" to become a choice of the note itself, so the

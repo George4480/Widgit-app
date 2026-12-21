@@ -169,19 +169,28 @@ describe('a stave board page: what goes where', () => {
         expect(staveScene(write(NEW_TUNE, layout4.perPage + 3, 2, 3), 0)).toMatchObject({ heads: [], ties: [], holds: [], names: [] });
     });
 
-    it('puts a rest in each box left silent before the tune\'s end, and none in the empty boxes after it', () => {
+    it('puts a rest in each box left silent in a bar the tune reaches, the last bar filled to its end, and none in the empty bars after it', () => {
+        // Bar 1: a note, two boxes left empty, a note | bar 2: a box left empty, a rest written, then the bar filled with rests.
         const t = write(write(write(NEW_TUNE, 0, 2, 1), 3, 2, 1), 5, null, 1);
         const rests = staveScene(t, 0).rests;
-        expect(rests.map((r) => r.at)).toEqual([1, 2, 4, 5]);
+        expect(rests.map((r) => r.at)).toEqual([1, 2, 4, 5, 6, 7]);
         for (const r of rests) expect([r.x, r.y]).toEqual([mid(r.at), top0 + 2 * S]);
         const long = write(t, layout4.perPage + 4, 2, 1);
-        expect(staveScene(long, 1).rests.map((r) => r.at)).toEqual([96, 97, 98, 99]);
+        expect(staveScene(long, 1).rests.map((r) => r.at)).toEqual([96, 97, 98, 99, 101, 102, 103]);
         expect(staveScene(long, 1).rests[0].y).toBe(top0 + 2 * S);
         expect(staveScene(long, 0).rests.map((r) => r.at)).toEqual([1, 2, 4, 5, ...Array.from({ length: 90 }, (_, i) => 6 + i)]);
         expect(staveScene(long, 0).rests.find((r) => r.at === 20)!.y).toBe(staveTop(1) + 2 * S);
         expect(staveScene(NEW_TUNE, 0).rests).toEqual([]);
+        // The rests fill the bar a note is written in, fewer as it fills, in each time; a bar the tune fills has none.
+        expect(staveScene(tune([[2, 1]]), 0).rests.map((r) => r.at)).toEqual([1, 2, 3]);
+        expect(staveScene(tune([[2, 1], [2, 2]]), 0).rests.map((r) => r.at)).toEqual([3]);
+        expect(staveScene(tune([[2, 1], [2, 1]], { time: 3 }), 0).rests.map((r) => r.at)).toEqual([2]);
+        expect(staveScene(tune([[2, 1], [2, 1], [2, 1]], { time: 2 }), 0).rests.map((r) => r.at)).toEqual([3]);
+        expect(staveScene(tune([[2, 2], [2, 1]], { time: 3 }), 0).rests).toEqual([]);
+        // A rest written first in a bar fills it as a note does.
+        expect(staveScene(tune([[2, 4], [null, 1]]), 0).rests.map((r) => r.at)).toEqual([4, 5, 6, 7]);
         // A held note's boxes are not silent.
-        expect(staveScene(tune([[2, 4], [2, 1]]), 0).rests).toEqual([]);
+        expect(staveScene(tune([[2, 4], [2, 4]]), 0).rests).toEqual([]);
     });
 
     it('writes each note\'s pitch under it, as the key names it, when Show the pitch is on', () => {
@@ -406,7 +415,7 @@ describe('a stave board page: painting it', () => {
     });
 
     it('paints the holds soft under the heads, the ties over them, a rest in each silent box, and the pitches', () => {
-        // E E E G | (G held) rest D | E E E B | (B held): G tied below, B tied above.
+        // E E E G | (G held) rest D | E E E B | (B held) and the bar's three rests: G tied below, B tied above.
         const t = tune([[0, 1], [0, 1], [0, 1], [2, 3], [null, 1], [-1, 1], [0, 1], [0, 1], [0, 1], [4, 2]]);
         const scene = staveScene(t, 0);
         const { ctx, calls } = recorder();
@@ -430,7 +439,7 @@ describe('a stave board page: painting it', () => {
         expect(calls.indexOf(ties[0])).toBeGreaterThan(lastIndex(calls, (c) => c.name === 'fill' && c.args[0] === 'evenodd'));
         const rests = shapeFills(calls, REST_PATH);
         expect(rests.map((c) => [c.state.transform, c.state.fillStyle, c.args[1]])).toEqual(scene.rests.map((r) => [shapeAt(r.x, r.y), INK, 'nonzero']));
-        expect(rests).toHaveLength(1);
+        expect(rests).toHaveLength(4);
         const names = calls.filter((c) => c.name === 'fillText' && c.state.font === `700 ${STAVE_PAGE.name.size * S}px Andika, sans-serif`);
         expect(names.map((c) => [c.args, c.state.textAlign, c.state.fillStyle])).toEqual(scene.names.map((n) => [[n.text, n.x, n.y], 'center', INK]));
         // Centred under their notes on a page with no time signature too.

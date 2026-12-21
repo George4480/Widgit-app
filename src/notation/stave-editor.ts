@@ -11,7 +11,7 @@
 
 import {
     HIGHEST_STEP, LOWEST_STEP, MAX_BEATS_A_NOTE, MAX_BOXES, MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, NOTE_NAMES,
-    erase, eventsOf, fits, headKindOf, keyOfTune, layoutOf, lengthOf, noteAt, pagesOf, shift, spokenPitchOf, staveKeyOf, write,
+    barEndOf, erase, eventsOf, fits, headKindOf, keyOfTune, layoutOf, lengthOf, noteAt, pagesOf, shift, spokenPitchOf, staveKeyOf, write,
     type BeatsPerBar, type StaveKey, type StaveTune, type TuneNote,
 } from './stave-board';
 
@@ -94,7 +94,8 @@ export function describeBox(tune: StaveTune, index: number): string {
     const key = keyOfTune(tune);
     const n = noteAt(tune, index);
     let what: string;
-    if (!n) what = index < lengthOf(tune) ? 'a rest' : 'empty';
+    // A box with nothing written in it is a rest in a bar the tune reaches (as the board draws it), and empty after it.
+    if (!n) what = index < barEndOf(tune) ? 'a rest' : 'empty';
     else if (n.step === null) what = 'a rest';
     else if (n.at === index) what = n.beats > 1 ? `${spokenNoteOf(n.step, key)}, held ${beatsText(n.beats)}` : spokenNoteOf(n.step, key);
     else what = `${spokenNoteOf(n.step, key)}, held on`;
@@ -193,7 +194,7 @@ export function apply(state: EditorState, action: EditorAction): Applied {
         }
         case 'clear': {
             const n = noteAt(tune, cursor);
-            if (!n) return same(state, `${capital(whereOf(cursor, tune.time))} is empty already.`);
+            if (!n) return same(state, `${capital(whereOf(cursor, tune.time))} is ${cursor < barEndOf(tune) ? 'a rest' : 'empty'} already.`);
             return takeOut(state, n, cursor);
         }
         case 'back': {

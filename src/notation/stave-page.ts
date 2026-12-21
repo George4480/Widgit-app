@@ -6,7 +6,8 @@
 // - a dashed box for each beat, a little wider than a note, behind the stave;
 // - each note in its boxes: a crotchet, minim, dotted minim or semibreve, as many beats as it fills of its bar, with a
 //   soft bar along the boxes it is held through; held over a bar line, it is drawn again after it and tied;
-// - a crotchet rest in each box left silent before the tune's end (the empty boxes after it are not rests);
+// - a crotchet rest in each box left silent in a bar the tune reaches: before its end, and after its last note to the
+//   end of that bar, so a bar a note is written in is whole (the empty bars after it are not rests);
 // - the pitch under each note when "Show the pitch" is on, and the note head in its scale point's bell colour when
 //   Bell colours is on (the colour follows the key: in G, G is red).
 //
@@ -16,7 +17,7 @@
 
 import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
 import {
-    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, lengthOf, noteAt, partsOf, pitchNameOf, staveTop,
+    STAVE_PAGE, barEndOf, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, noteAt, partsOf, pitchNameOf, staveTop,
     stepY, type HeadKind, type Rect, type StaveLayout, type StaveTune,
 } from './stave-board';
 
@@ -224,9 +225,10 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
         }
     }
 
-    // A rest in each box before the end that no note sounds in: a rest written there, or a box left empty.
+    // A rest in each box of a bar the tune reaches that no note sounds in: a rest written there, a box left empty before
+    // the end, or a beat after the end in the last bar, which is whole once a note is written in it.
     const rests: SceneRest[] = [];
-    for (let i = first; i < Math.min(lengthOf(tune), first + layout.perPage); i++) {
+    for (let i = first; i < Math.min(barEndOf(tune), first + layout.perPage); i++) {
         if (noteAt(tune, i)?.step != null) continue;
         const b = boxOf(layout, i);
         rests.push({ at: i, x: centre(b.rect), y: staveTop(b.line) + 2 * S });
