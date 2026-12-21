@@ -253,7 +253,8 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.");
     await expect(steadyBeat(page)).not.toBeChecked();
     const parts = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.kind));
-    expect(parts).toEqual(['rest', 'rest', 'strike', 'strike', 'hold', 'rest', 'strike', 'hold']);
+    // Eight beats of 3/4 end on beat 2 of bar 3: a rest fills it.
+    expect(parts).toEqual(['rest', 'rest', 'strike', 'strike', 'hold', 'rest', 'strike', 'hold', 'rest']);
     // A bar of three fills its row: its third beat ends where the row does, not three-quarters of the way along.
     const waltz = view(page).getByRole('list', { name: 'Bar 1' });
     const [row, third] = [(await waltz.boundingBox())!, (await waltz.getByRole('listitem').nth(2).boundingBox())!];
@@ -261,7 +262,7 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     if (sound) {
         await expect.poll(async () => (await tape(page)).starts).toBe(2);
-        await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 8, notes: [[2, 1], [3, 2], [6, 2]] }, false);
+        await expectTrack(page, 1, { bpm: 100, metre: 3, countIn: 3, beats: 9, notes: [[2, 1], [3, 2], [6, 2]] }, false);
     } else {
         await expect(view(page).getByRole('status')).toHaveText('Count-in.');
         await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
@@ -289,13 +290,14 @@ test('a completed phrase does not supply the audio for the next handoff', async 
     await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.');
     expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
     await view(page).getByRole('button', { name: 'Back to the tune' }).click();
-    await page.getByRole('button', { name: 'Rest', exact: true }).click();
+    // In 2/4 the count-in is two bars: C and E are one bar, shorter than it.
+    await page.locator('#stave-time').selectOption('2');
     await key(page, 'E').click();
     await trigger(page).click();
     await view(page).getByRole('button', { name: 'Play rhythm' }).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(3);
-    // Three beats, shorter than the count-in: counted in by knocks, and every note a beat, so clapped.
-    await expectTrack(page, 2, { bpm: 80, metre: 4, countIn: 4, beats: 3, notes: [[0, 1], [2, 1]] }, true);
+    // Two beats, shorter than the count-in: counted in by knocks, and every note a beat, so clapped.
+    await expectTrack(page, 2, { bpm: 80, metre: 2, countIn: 4, beats: 2, notes: [[0, 1], [1, 1]] }, true);
     await view(page).getByRole('button', { name: 'Back to the tune' }).click();
     expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 3 });
 });
@@ -320,7 +322,8 @@ test.describe('touch and empty input', () => {
         expect(await source(page)).toEqual(rest);
         await key(page, 'G').tap();
         await trigger(page).tap();
-        await expect(view(page).locator('strong')).toHaveText(['Rest', 'Strike']);
+        // The rest, G, and the two rests that fill their bar.
+        await expect(view(page).locator('strong')).toHaveText(['Rest', 'Strike', 'Rest', 'Rest']);
         expect(await view(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         expect((await tape(page)).starts).toBe(0);
         await view(page).getByRole('button', { name: 'Back to the tune' }).tap();
@@ -374,7 +377,7 @@ test.describe('the steady beat and the bars', () => {
         expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
     });
 
-    test('a short last bar keeps the width of its beats, and every beat is named in words as well as drawn', async ({ page }) => {
+    test('the last bar is whole, as the stave draws it: the rests that fill it are its beats, as wide as the beats before, and every beat is named in words as well as drawn', async ({ page }) => {
         await open(page);
         await noteLength(page, 4).click();
         await key(page, 'C').click();
@@ -385,9 +388,11 @@ test.describe('the steady beat and the bars', () => {
         const one = view(page).getByRole('list', { name: 'Bar 1' }).getByRole('listitem');
         const two = view(page).getByRole('list', { name: 'Bar 2' }).getByRole('listitem');
         await expect(one.locator('strong')).toHaveText(['Strike', 'Hold', 'Hold', 'Hold']);
-        await expect(two.locator('strong')).toHaveText(['Strike', 'Rest']);
+        // D, the rest written after it, and the two rests that fill the bar.
+        await expect(two.locator('strong')).toHaveText(['Strike', 'Rest', 'Rest', 'Rest']);
+        await expect(view(page).getByRole('list', { name: 'Bar 3' })).toHaveCount(0);
         const width = async (cell: ReturnType<typeof one.nth>) => (await cell.boundingBox())!.width;
-        for (const i of [0, 1]) expect(Math.abs(await width(two.nth(i)) - await width(one.nth(i))), `bar 2, beat ${i + 1}`).toBeLessThanOrEqual(1);
+        for (const i of [0, 1, 2, 3]) expect(Math.abs(await width(two.nth(i)) - await width(one.nth(i))), `bar 2, beat ${i + 1}`).toBeLessThanOrEqual(1);
         // Not by colour alone: a held beat's border is dashed, a rest's ground differs, and each says what it is.
         const look = (cell: ReturnType<typeof one.nth>) => cell.evaluate((li) => { const s = getComputedStyle(li); return [s.borderTopStyle, s.backgroundColor]; });
         const [strike, hold, rest] = [await look(one.nth(0)), await look(one.nth(1)), await look(two.nth(1))];
