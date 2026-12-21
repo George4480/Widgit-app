@@ -60,11 +60,14 @@ being its sheet only; the lanes make its style a real choice, so it was fixed be
 - **A project opened on the Sync view** no longer takes the last project's style at the first stage picked. Opening a
   project replaced its style but left the Result view's style controls showing the last project's, and a stage picked
   on the Sync view reads every style control: so the project took the last one's presentation, background colour and
-  number of tiles shown. The controls now show the style of the project that opens, whatever view it opens on.
+  number of tiles shown. The controls now show the style of the project that opens, whatever view it opens on. A
+  canon's entries stay as the file has them, as before: only the Result view, and a change to a style control, fit
+  them to the tiles.
 - **An Undo or Redo on the Sync view** had the same fault: the next stage picked put back the style it had taken away.
   The controls now show the style it puts back.
 - Tests: the two KD99 tests in `known-defects/order-sync-stages.spec.ts`, recorded failing, are normal tests now, and the
-  register row in `test/README.md` says fixed (pending release).
+  register row in `test/README.md` says fixed (pending release). The first also checks that a canon's entries stay as
+  saved when the project opens and after an Undo.
 
 ## Unreleased — Notation's Create: rests grouped by the bar's strong beats
 
