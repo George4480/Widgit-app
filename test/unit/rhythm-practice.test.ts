@@ -94,7 +94,8 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
     });
 
     it('a phrase shorter than its count-in is counted in by knocks, as Rhythm counts in a short pattern', () => {
-        const two = musicOf({ time: 4, tonic: 60, colours: false, names: true, notes: [{ at: 0, step: 0, beats: 1 }, { at: 1, step: 1, beats: 1 }] }, 'Two', 80, 4);
+        // A bar of 2/4, counted in for four beats.
+        const two = musicOf({ time: 2, tonic: 60, colours: false, names: true, notes: [{ at: 0, step: 0, beats: 1 }, { at: 1, step: 1, beats: 1 }] }, 'Two', 80, 4);
         const track = phraseTrack(toRhythm(two), { beat: true });
         expect(countInOf(2, 4).every((c) => c.knock)).toBe(true);
         expect(track.hits.filter((h) => h.kind === 'count-in').map((h) => h.sound)).toEqual(['knock', 'knock', 'knock', 'knock']);
@@ -105,6 +106,10 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
         // A phrase as long as the count-in is counted in by clicks.
         const four = musicOf({ ...FIXTURE, notes: [{ at: 0, step: 0, beats: 4 }] }, 'Four', 80, 4);
         expect(phraseTrack(toRhythm(four), { beat: false }).hits.filter((h) => h.kind === 'count-in').map((h) => h.sound)).toEqual(['accent', 'click', 'click', 'click']);
+        // So are the same two notes written in a bar of 4/4: the stave fills their bar with rests, a bar as long as the count-in.
+        const filled = musicOf({ ...FIXTURE, notes: [{ at: 0, step: 0, beats: 1 }, { at: 1, step: 1, beats: 1 }] }, 'Filled', 80, 4);
+        expect(toRhythm(filled).events.reduce((sum, e) => sum + e.beats, 0)).toBe(4);
+        expect(phraseTrack(toRhythm(filled), { beat: false }).hits.filter((h) => h.kind === 'count-in').map((h) => h.sound)).toEqual(['accent', 'click', 'click', 'click']);
     });
 
     it('3/4 at 100 beats a minute: accents on the first beat of each bar of three, the count-in a bar of three', () => {
@@ -173,7 +178,7 @@ describe('beatCellsOf: each beat struck, held or resting, bar by bar', () => {
         expect(all.filter((c) => c.kind === 'strike').map((c) => c.event)).toEqual(pitch.events.filter((e) => e.degree !== null).map((e) => e.id));
     });
 
-    it('bars of three and of two, as the tune is written, and a short last bar where the tune ends', () => {
+    it('bars of three and of two, as the tune is written, the stave\'s last bar filled with rests', () => {
         const waltz = beatCellsOf(toRhythm(musicOf({ time: 3, tonic: 60, colours: false, names: true, notes: [
             { at: 0, step: 0, beats: 2 }, { at: 2, step: 1, beats: 2 }, { at: 4, step: null, beats: 1 }, { at: 5, step: 2, beats: 1 },
         ] }, 'Waltz', 100, 3)));
@@ -185,13 +190,23 @@ describe('beatCellsOf: each beat struck, held or resting, bar by bar', () => {
             { at: 0, step: 0, beats: 3 }, { at: 3, step: 1, beats: 1 }, { at: 4, step: 2, beats: 1 },
         ] }, 'March', 80, 2)));
         if (march.ok === false) throw new Error(march.problem);
-        expect(kindsOf(march.bars)).toEqual([['strike', 'hold'], ['hold', 'strike'], ['strike']]);
-        expect(march.bars.map((b) => b.cells.length)).toEqual([2, 2, 1]);
-        expect(march.beats).toBe(5);
+        expect(kindsOf(march.bars)).toEqual([['strike', 'hold'], ['hold', 'strike'], ['strike', 'rest']]);
+        expect(march.bars.map((b) => b.cells.length)).toEqual([2, 2, 2]);
+        expect(march.beats).toBe(6);
 
-        const short = beatCellsOf(toRhythm(musicOf({ ...FIXTURE, notes: [{ at: 0, step: 0, beats: 4 }, { at: 4, step: 1, beats: 2 }] }, 'Short', 80, 4)));
+        const filled = beatCellsOf(toRhythm(musicOf({ ...FIXTURE, notes: [{ at: 0, step: 0, beats: 4 }, { at: 4, step: 1, beats: 2 }] }, 'Filled', 80, 4)));
+        if (filled.ok === false) throw new Error(filled.problem);
+        expect(kindsOf(filled.bars)).toEqual([['strike', 'hold', 'hold', 'hold'], ['strike', 'hold', 'rest', 'rest']]);
+    });
+
+    it('a short last bar where music made elsewhere ends: its beats are the bar\'s, no rests added', () => {
+        const short = beatCellsOf(rhythmOf([{ beats: 4, onsets: [[0, 1]] }, { beats: 2, onsets: [[0, 1]] }]));
         if (short.ok === false) throw new Error(short.problem);
         expect(kindsOf(short.bars)).toEqual([['strike', 'hold', 'hold', 'hold'], ['strike', 'hold']]);
+        expect(short.beats).toBe(6);
+        const march = beatCellsOf(rhythmOf([{ beats: 3, onsets: [[0, 1]] }, { beats: 1, onsets: [[0, 1]] }, { beats: 1, onsets: [[0, 1]] }], { beatsPerBar: 2 }));
+        if (march.ok === false) throw new Error(march.problem);
+        expect(kindsOf(march.bars)).toEqual([['strike', 'hold'], ['hold', 'strike'], ['strike']]);
     });
 
     it('silence before a sound in its event is a rest, and each sound in an event holds until the next', () => {

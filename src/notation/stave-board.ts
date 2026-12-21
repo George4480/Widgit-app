@@ -2,8 +2,9 @@
 // draws it with src/notation/stave-page.ts).
 //
 // The board is an A4 page of treble staves. Each beat is a small dashed box on the stave, a little wider than a note:
-// a note fills as many boxes as it has beats, and an empty box before the last note is a rest. A line holds whole bars
-// (four of 4/4, five of 3/4, eight of 2/4), so the beats of one line sit under the beats of the next.
+// a note fills as many boxes as it has beats, and an empty box before the last note is a rest, as is each box after it
+// to the end of its bar, so a bar a note is written in is whole. A line holds whole bars (four of 4/4, five of 3/4,
+// eight of 2/4), so the beats of one line sit under the beats of the next.
 //
 // The teacher writes in a key (C, G, D, F or B flat): its key signature is drawn on every line and the notes sound in it,
 // F as F sharp in G. A note stays on its line or space whatever the key, so it is named, and sounds, by its pitch in
@@ -283,8 +284,15 @@ export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS)
 
 export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
 
-/** Where the tune ends: the end of its last note or rest. Boxes after it are empty, not rests. */
+/** Where the tune's writing ends: the end of its last note or rest written. Its music goes on to the end of the bar (barEndOf). */
 export const lengthOf = (tune: StaveTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
+
+/**
+ * Where the tune's last bar ends, and its music with it. A bar is whole once a note or a rest is written in it, as written
+ * music is: each beat after the tune's end in its bar is a rest, drawn and heard, and there are fewer of them as notes
+ * fill the bar. The boxes after it are empty, not rests: no note is written in their bars yet.
+ */
+export const barEndOf = (tune: StaveTune): number => Math.ceil(lengthOf(tune) / tune.time) * tune.time;
 
 /** The note (or rest) sounding in box `at`: one that starts there or is held through it. */
 export const noteAt = (tune: StaveTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
@@ -329,7 +337,10 @@ export interface TuneEvent {
     readonly beats: number;
 }
 
-/** The tune as music, from its first box to the end of its last note: each note its scale point in the key, each empty box before it a rest. */
+/**
+ * The tune as music, from its first box to the end of its last bar: each note its scale point in the key, each empty box
+ * before the end a rest, and each beat after the end in its bar a rest, so the last bar is whole, as the board draws it.
+ */
 export function eventsOf(tune: StaveTune): TuneEvent[] {
     const key = keyOfTune(tune);
     const out: TuneEvent[] = [];
@@ -339,22 +350,26 @@ export function eventsOf(tune: StaveTune): TuneEvent[] {
         out.push(n.step === null ? { degree: null, octave: 0, beats: n.beats } : { ...scalePointOfStep(n.step, key), beats: n.beats });
         b = n.at + n.beats;
     }
+    for (const end = barEndOf(tune); b < end; b++) out.push({ degree: null, octave: 0, beats: 1 });
     return out;
 }
 
 /**
  * Whether a tune's music is within what a board's music can hold: at most MAX_EVENTS notes and rests, an empty box
- * before the end counting as a rest, lasting at most MAX_TUNE_BEATS beats, so it plays at any tempo.
+ * before the end and a beat after it in its bar each counting as a rest, lasting at most MAX_TUNE_BEATS beats to the end
+ * of its last bar, so it plays at any tempo.
  */
-export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS && lengthOf(tune) <= MAX_TUNE_BEATS;
+export const fits = (tune: StaveTune): boolean => eventsOf(tune).length <= MAX_EVENTS && barEndOf(tune) <= MAX_TUNE_BEATS;
 
-/** The boxes the video lights, one a beat: every box from the first to the end of the tune. */
-export const cueCount = lengthOf;
+/** The boxes the video lights, one a beat: every box from the first to the end of the tune's last bar. */
+export const cueCount = barEndOf;
 
 /**
  * The tune written in a board's music, or null where the music cannot be written on this stave: a key or a time the
  * menus do not offer, a note off it (below middle C or above the C above), or more than the stave holds (`fits`), as
- * music made at a fast tempo can be. Every rest becomes a rest a box.
+ * music made at a fast tempo can be. Every rest becomes a rest a box, but for the rests after the last note that only
+ * fill its bar: the board puts those in itself (eventsOf), so the tune opens again ending where its last note does, as
+ * it was written, and is drawn, heard and saved as it was.
  */
 export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
     const key = staveKeyOf(def.tonic);
@@ -371,7 +386,14 @@ export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'eve
         }
         at += e.beats;
     }
-    const tune: StaveTune = { time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false, notes };
+    // The rests after the last note are left out only where none goes past the end of its bar.
+    const sounded = notes.reduce((end, n) => (n.step === null ? end : Math.max(end, n.at + n.beats)), 0);
+    const barEnd = Math.ceil(sounded / def.beatsPerBar) * def.beatsPerBar;
+    const fillOnly = notes.every((n) => n.at + n.beats <= barEnd);
+    const tune: StaveTune = {
+        time: def.beatsPerBar, tonic: key.tonic, colours: look.colours === true, names: look.names !== false,
+        notes: fillOnly ? notes.filter((n) => n.at < sounded) : notes,
+    };
     return fits(tune) ? tune : null;
 }
 
@@ -389,6 +411,45 @@ export function partsOf(note: Pick<TuneNote, 'at' | 'beats'>, time: BeatsPerBar)
         left -= n;
     }
     return parts;
+}
+
+/** How the stave writes a rest: a crotchet rest (one beat), a minim rest (two) or a whole-bar rest (a bar of any time). */
+export type RestKind = 'crotchet' | 'minim' | 'bar';
+export interface TuneRest {
+    /** The rest's first box, and the boxes it is silent for. */
+    readonly at: number;
+    readonly beats: number;
+    readonly kind: RestKind;
+}
+
+/**
+ * The rests the stave writes for the boxes no note sounds in (a rest written there, a box left empty before the tune's
+ * end, or a beat after its end in its last bar), grouped as printed music groups them, by the bar's strong beats. A bar
+ * with no note in it is one whole-bar rest, in 2/4 and 3/4 as in 4/4. Two silent beats are one minim rest only from a
+ * bar's first beat (its strong beat) or 4/4's third (its medium beat), so no minim rest crosses the middle of a bar of
+ * 4/4, and the last two beats of 3/4 are two crotchet rests. Any other silent beat is a crotchet rest. How a rest is
+ * written changes nothing heard: each silent box is still a rest of a beat in the tune's music (eventsOf).
+ */
+export function restsOf(tune: StaveTune): TuneRest[] {
+    const time = tune.time;
+    const silent = (i: number) => noteAt(tune, i)?.step == null;
+    const out: TuneRest[] = [];
+    for (let bar = 0, end = barEndOf(tune); bar < end; bar += time) {
+        let whole = true;
+        for (let b = 0; b < time; b++) whole &&= silent(bar + b);
+        if (whole) {
+            out.push({ at: bar, beats: time, kind: 'bar' });
+            continue;
+        }
+        for (let b = 0; b < time; b++) {
+            if (!silent(bar + b)) continue;
+            if ((b === 0 || (time === 4 && b === 2)) && silent(bar + b + 1)) {
+                out.push({ at: bar + b, beats: 2, kind: 'minim' });
+                b++;
+            } else out.push({ at: bar + b, beats: 1, kind: 'crotchet' });
+        }
+    }
+    return out;
 }
 
 /** The pages a tune needs on the board, with room for the box after its end (where the next note goes) and for `cursor`. */

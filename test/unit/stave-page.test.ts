@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-    BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, NOTE, NOTE_ICON_BOX, REST_PATH, SHARP_PARTS, TIE, TIME_DIGITS,
-    noteIcon, paintLitBox, paintScene, staveScene,
+    BAR_REST_PATH, BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, MINIM_REST_PATH, NOTE, NOTE_ICON_BOX, REST_PATH, REST_SHAPES,
+    SHARP_PARTS, TIE, TIME_DIGITS, noteIcon, paintLitBox, paintScene, staveScene,
 } from '../../src/notation/stave-page';
 import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
 import {
-    BELL_COLOURS, NEW_TUNE, STAVE_PAGE, barLinesOf, boxOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write, type StaveTune,
+    BELL_COLOURS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, TIMES, barLinesOf, boxOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write,
+    type StaveTune,
 } from '../../src/notation/stave-board';
 
 const S = STAVE_PAGE.space;
@@ -169,19 +170,47 @@ describe('a stave board page: what goes where', () => {
         expect(staveScene(write(NEW_TUNE, layout4.perPage + 3, 2, 3), 0)).toMatchObject({ heads: [], ties: [], holds: [], names: [] });
     });
 
-    it('puts a rest in each box left silent before the tune\'s end, and none in the empty boxes after it', () => {
+    it('writes the rests of each bar the tune reaches as its strong beats group them: a crotchet or minim rest in its first box, a whole-bar rest in the middle of its bar, none in the empty bars after it', () => {
+        // Bar 1: a note, two boxes left empty, a note | bar 2: a box left empty, a rest written, the rest of the bar filled.
         const t = write(write(write(NEW_TUNE, 0, 2, 1), 3, 2, 1), 5, null, 1);
         const rests = staveScene(t, 0).rests;
-        expect(rests.map((r) => r.at)).toEqual([1, 2, 4, 5]);
-        for (const r of rests) expect([r.x, r.y]).toEqual([mid(r.at), top0 + 2 * S]);
+        // Bar 1's silent beats are 2 and 3, across its middle: two crotchet rests. Bar 2 has no note: a whole-bar rest.
+        expect(rests.map((r) => [r.at, r.beats, r.kind])).toEqual([[1, 1, 'crotchet'], [2, 1, 'crotchet'], [4, 4, 'bar']]);
+        expect(rests.map((r) => r.y)).toEqual([top0 + 2 * S, top0 + 2 * S, top0 + 2 * S]);
+        expect(rests.slice(0, 2).map((r) => r.x)).toEqual([mid(1), mid(2)]);
+        // The whole-bar rest in the middle of its bar's boxes: between beats 2 and 3 in 4/4.
+        expect(rests[2].x).toBeCloseTo((boxOf(layout4, 4).rect.x + end(7)) / 2, 9);
+        expect(rests[2].x).toBeGreaterThan(end(5));
+        expect(rests[2].x).toBeLessThan(boxOf(layout4, 6).rect.x);
+        // A note on page 2: every bar before it is reached, so each bar with no note is a whole-bar rest, on every line.
         const long = write(t, layout4.perPage + 4, 2, 1);
-        expect(staveScene(long, 1).rests.map((r) => r.at)).toEqual([96, 97, 98, 99]);
+        expect(staveScene(long, 1).rests.map((r) => [r.at, r.kind])).toEqual([[96, 'bar'], [101, 'crotchet'], [102, 'minim']]);
         expect(staveScene(long, 1).rests[0].y).toBe(top0 + 2 * S);
-        expect(staveScene(long, 0).rests.map((r) => r.at)).toEqual([1, 2, 4, 5, ...Array.from({ length: 90 }, (_, i) => 6 + i)]);
-        expect(staveScene(long, 0).rests.find((r) => r.at === 20)!.y).toBe(staveTop(1) + 2 * S);
+        expect(staveScene(long, 0).rests.map((r) => r.at)).toEqual([1, 2, 4, ...Array.from({ length: 22 }, (_, i) => 8 + 4 * i)]);
+        const line1 = staveScene(long, 0).rests.find((r) => r.at === 20)!;
+        expect([line1.kind, line1.y]).toEqual(['bar', staveTop(1) + 2 * S]);
+        expect(line1.x).toBeCloseTo((boxOf(layout4, 20).rect.x + end(23)) / 2, 9);
         expect(staveScene(NEW_TUNE, 0).rests).toEqual([]);
+        // The rests fill the bar a note is written in, fewer as it fills, in each time; a bar the tune fills has none.
+        const crotchet = staveScene(tune([[2, 1]]), 0).rests;
+        expect(crotchet.map((r) => [r.at, r.kind]), 'a crotchet, a crotchet rest and a minim rest').toEqual([[1, 'crotchet'], [2, 'minim']]);
+        expect(crotchet.map((r) => [r.x, r.y]), 'the minim rest in its first box, as a minim is').toEqual([[mid(1), top0 + 2 * S], [mid(2), top0 + 2 * S]]);
+        expect(staveScene(tune([[2, 1], [2, 2]]), 0).rests.map((r) => [r.at, r.kind])).toEqual([[3, 'crotchet']]);
+        expect(staveScene(tune([[2, 1], [2, 1]], { time: 3 }), 0).rests.map((r) => [r.at, r.kind])).toEqual([[2, 'crotchet']]);
+        expect(staveScene(tune([[2, 1]], { time: 3 }), 0).rests.map((r) => [r.at, r.kind]), 'never a minim rest on beats 2 and 3 of 3/4').toEqual([[1, 'crotchet'], [2, 'crotchet']]);
+        expect(staveScene(tune([[2, 1], [2, 1], [2, 1]], { time: 2 }), 0).rests.map((r) => [r.at, r.kind])).toEqual([[3, 'crotchet']]);
+        expect(staveScene(tune([[2, 2], [2, 1]], { time: 3 }), 0).rests).toEqual([]);
+        // A rest written first in a bar fills it as a note does: a whole-bar rest, in the middle of the bar in each time.
+        expect(staveScene(tune([[2, 4], [null, 1]]), 0).rests.map((r) => [r.at, r.beats, r.kind])).toEqual([[4, 4, 'bar']]);
+        const in3 = layoutOf(3, keyOfTune(NEW_TUNE)), in2 = layoutOf(2, keyOfTune(NEW_TUNE));
+        const bar3 = staveScene(tune([[null, 1]], { time: 3 }), 0).rests;
+        expect(bar3.map((r) => [r.at, r.beats, r.kind])).toEqual([[0, 3, 'bar']]);
+        expect(bar3[0].x, 'in 3/4, over beat 2').toBeCloseTo(mid(1, in3), 9);
+        const bar2 = staveScene(tune([[null, 1]], { time: 2 }), 0).rests;
+        expect(bar2.map((r) => [r.at, r.beats, r.kind])).toEqual([[0, 2, 'bar']]);
+        expect(bar2[0].x, 'in 2/4, between its beats').toBeCloseTo((end(0, in2) + boxOf(in2, 1).rect.x) / 2, 9);
         // A held note's boxes are not silent.
-        expect(staveScene(tune([[2, 4], [2, 1]]), 0).rests).toEqual([]);
+        expect(staveScene(tune([[2, 4], [2, 4]]), 0).rests).toEqual([]);
     });
 
     it('writes each note\'s pitch under it, as the key names it, when Show the pitch is on', () => {
@@ -405,9 +434,10 @@ describe('a stave board page: painting it', () => {
         expect(painted(w.calls, 'stroke').some((c) => c.path.length === 2 && c.path[0].args[0] === x - NOTE.ledger.wide * S && c.path[1].args[0] === x + NOTE.ledger.wide * S)).toBe(true);
     });
 
-    it('paints the holds soft under the heads, the ties over them, a rest in each silent box, and the pitches', () => {
-        // E E E G | (G held) rest D | E E E B | (B held): G tied below, B tied above.
-        const t = tune([[0, 1], [0, 1], [0, 1], [2, 3], [null, 1], [-1, 1], [0, 1], [0, 1], [0, 1], [4, 2]]);
+    it('paints the holds soft under the heads, the ties over them, each rest in its shape, and the pitches', () => {
+        // E E E G | (G held) rest D | E E E B | (B held) and a crotchet rest and a minim rest | a bar left empty | G and its
+        // bar's rests: G tied below, B tied above.
+        const t = write(tune([[0, 1], [0, 1], [0, 1], [2, 3], [null, 1], [-1, 1], [0, 1], [0, 1], [0, 1], [4, 2]]), 20, 2, 1);
         const scene = staveScene(t, 0);
         const { ctx, calls } = recorder();
         paintScene(ctx, scene);
@@ -428,20 +458,44 @@ describe('a stave board page: painting it', () => {
         }));
         expect(ties.map((c) => c.state.fillStyle)).toEqual([INK, INK]);
         expect(calls.indexOf(ties[0])).toBeGreaterThan(lastIndex(calls, (c) => c.name === 'fill' && c.args[0] === 'evenodd'));
-        const rests = shapeFills(calls, REST_PATH);
-        expect(rests.map((c) => [c.state.transform, c.state.fillStyle, c.args[1]])).toEqual(scene.rests.map((r) => [shapeAt(r.x, r.y), INK, 'nonzero']));
-        expect(rests).toHaveLength(1);
+        expect(scene.rests.map((r) => [r.at, r.kind])).toEqual([[6, 'crotchet'], [13, 'crotchet'], [14, 'minim'], [16, 'bar'], [21, 'crotchet'], [22, 'minim']]);
+        for (const kind of ['crotchet', 'minim', 'bar'] as const) {
+            const rests = shapeFills(calls, REST_SHAPES[kind]);
+            expect(rests.map((c) => [c.state.transform, c.state.fillStyle, c.args[1]]), kind).toEqual(scene.rests.filter((r) => r.kind === kind).map((r) => [shapeAt(r.x, r.y), INK, 'nonzero']));
+        }
+        expect([REST_SHAPES.crotchet, REST_SHAPES.minim, REST_SHAPES.bar]).toEqual([REST_PATH, MINIM_REST_PATH, BAR_REST_PATH]);
         const names = calls.filter((c) => c.name === 'fillText' && c.state.font === `700 ${STAVE_PAGE.name.size * S}px Andika, sans-serif`);
         expect(names.map((c) => [c.args, c.state.textAlign, c.state.fillStyle])).toEqual(scene.names.map((n) => [[n.text, n.x, n.y], 'center', INK]));
         // Centred under their notes on a page with no time signature too.
         const later = recorder();
         paintScene(later.ctx, staveScene(write(NEW_TUNE, layout4.perPage, 2, 1), 1));
         expect(later.calls.filter((c) => c.name === 'fillText').map((c) => [c.args[0], c.state.textAlign])).toEqual([['G', 'center']]);
-        // The rest is drawn in the middle of the stave, inside its box: its outline stays within two spaces of the middle line.
-        const points = [...REST_PATH.matchAll(/(-?\d+\.\d+) (-?\d+\.\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        // The crotchet rest is drawn in the middle of the stave, inside its box: its outline stays within two spaces of the middle line.
+        const pointsOf = (path: string) => [...path.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        const points = pointsOf(REST_PATH);
         expect(Math.max(...points.map((p) => Math.abs(p[1])))).toBeLessThan(1.9);
         expect(Math.max(...points.map((p) => Math.abs(p[0])))).toBeLessThan(layout4.boxWidth / S / 2);
         expect(Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1]))).toBeGreaterThan(2.8);
+        // The minim rest sits on the middle line and the whole-bar rest hangs from the line above it: the same block, about
+        // as wide as a note head, each edge on its line within the line's own thickness, so it is joined to it.
+        const block = (path: string) => {
+            const p = pointsOf(path), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+            return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+        };
+        const minim = block(MINIM_REST_PATH), whole = block(BAR_REST_PATH), half = NOTE.line / 2;
+        expect(minim.bottom, 'on the middle line').toBeGreaterThan(0);
+        expect(minim.bottom).toBeLessThanOrEqual(half);
+        expect(whole.top, 'from the line above it').toBeLessThan(-1);
+        expect(whole.top).toBeGreaterThanOrEqual(-1 - half);
+        for (const b of [minim, whole]) {
+            expect(b.bottom - b.top, 'about half a space tall, as printed').toBeCloseTo(0.6, 9);
+            expect(b.right - b.left).toBeCloseTo(1.28, 9);
+            expect(-b.left).toBe(b.right);
+            expect(b.right - b.left, 'about as wide as a note head').toBeLessThan(2 * NOTE.head.rx);
+        }
+        expect(whole.bottom, 'clear of the middle line').toBeLessThan(-half);
+        // A minim rest stays in its box, in every time and key.
+        for (const time of TIMES) for (const k of STAVE_KEYS) expect(minim.right, `${time}/4 in ${k.name}`).toBeLessThan(layoutOf(time, k).boxWidth / S / 2);
     });
 
     it('lights a box in the video: its yellow multiplied onto the page, then its frame, pale with Bell colours on', () => {
@@ -475,7 +529,8 @@ describe('a stave board page: the pictures the video is made from', () => {
     };
     const ball = CLEF_BALL;
     const CLEF = extent([...pointsOf(CLEF_PATH), [ball.x - ball.r, ball.y - ball.r], [ball.x + ball.r, ball.y + ball.r]]);
-    const SHARP = extent(SHARP_PARTS.flat()), FLAT = extent(pointsOf(FLAT_PATH)), REST = extent(pointsOf(REST_PATH));
+    const SHARP = extent(SHARP_PARTS.flat()), FLAT = extent(pointsOf(FLAT_PATH));
+    const REST = { crotchet: extent(pointsOf(REST_PATH)), minim: extent(pointsOf(MINIM_REST_PATH)), bar: extent(pointsOf(BAR_REST_PATH)) };
     type Ink = { what: string; left: number; right: number; top: number; bottom: number };
     const around = (what: string, x: number, y: number, e: ReturnType<typeof extent>): Ink =>
         ({ what, left: x + e.left * S, right: x + e.right * S, top: y + e.top * S, bottom: y + e.bottom * S });
@@ -522,7 +577,7 @@ describe('a stave board page: the pictures the video is made from', () => {
                 }
                 for (const h of scene.holds) inks.push({ line: lineAt(h.y), ink: { what: 'hold', left: h.from, right: h.to, top: h.y - HOLD.height * S / 2, bottom: h.y + HOLD.height * S / 2 } });
                 for (const tie of scene.ties) inks.push({ line: lineAt(tie.y), ink: { what: 'tie', left: tie.from, right: tie.to, top: Math.min(tie.y, tie.y - tie.depth), bottom: Math.max(tie.y, tie.y + tie.depth) } });
-                for (const r of scene.rests) inks.push({ line: lineAt(r.y), ink: around(`rest at ${r.at}`, r.x, r.y, REST) });
+                for (const r of scene.rests) inks.push({ line: lineAt(r.y), ink: around(`${r.kind} rest at ${r.at}`, r.x, r.y, REST[r.kind]) });
                 const size = STAVE_PAGE.name.size * S;
                 for (const n of scene.names) inks.push({ line: lineAt(n.y - size / 2), ink: { what: `the pitch ${n.text}`, left: n.x - 1.2 * size, right: n.x + 1.2 * size, top: n.y - 0.8 * size, bottom: n.y + 0.3 * size } });
                 if (page === 0) {
@@ -538,6 +593,31 @@ describe('a stave board page: the pictures the video is made from', () => {
                     expect(ink.bottom, where).toBeLessThanOrEqual(band.y + band.height);
                 }
             }
+        }
+    });
+
+    it('holds each rest in its line\'s band and inside the boxes it is silent for, a whole-bar rest and a minim rest on a page\'s first line and its last too', () => {
+        const lineAt = (y: number) => Math.floor((y - lineBandOf(0).y) / STAVE_PAGE.lineHeight);
+        for (const time of TIMES) {
+            const layout = layoutOf(time, keyOfTune(NEW_TUNE));
+            // A note in beat 2, and one in the last box of page 2: every bar between them is reached, and has no note.
+            const t = write(write({ ...NEW_TUNE, time }, 1, 2, 1), 2 * layout.perPage - 1, 2, 1);
+            const seen = new Set<string>();
+            for (const page of [0, 1]) {
+                for (const r of staveScene(t, page).rests) {
+                    const line = lineAt(r.y), band = lineBandOf(line), ink = around('', r.x, r.y, REST[r.kind]);
+                    const first = boxOf(layout, r.at), last = boxOf(layout, r.at + r.beats - 1).rect;
+                    const where = `${r.kind} rest at ${r.at} in ${time}/4`;
+                    expect([first.page, first.line], where).toEqual([page, line]);
+                    expect(ink.left, where).toBeGreaterThanOrEqual(Math.max(band.x, first.rect.x));
+                    expect(ink.right, where).toBeLessThanOrEqual(Math.min(band.x + band.width, last.x + last.width));
+                    expect(ink.top, where).toBeGreaterThanOrEqual(band.y);
+                    expect(ink.bottom, where).toBeLessThanOrEqual(band.y + band.height);
+                    seen.add(`${r.kind} on line ${line} of page ${page}`);
+                }
+            }
+            for (const page of [0, 1]) for (const line of [0, 5]) expect(seen.has(`bar on line ${line} of page ${page}`), `${time}/4`).toBe(true);
+            if (time !== 2) expect(seen.has('minim on line 5 of page 1'), `${time}/4`).toBe(true);
         }
     });
 });
