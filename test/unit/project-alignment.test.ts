@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-    ALIGNMENT_LIMITS, FORMAT_VERSION, NEWEST_FORMAT, alignmentHolds, alignmentMoves, alignmentOf, buildModel, differences,
+    ALIGNMENT_FORMAT, ALIGNMENT_LIMITS, FORMAT_VERSION, NEWEST_FORMAT, alignmentHolds, alignmentMoves, alignmentOf, buildModel, differences,
     draftFromSnapshot, formatOf, migrate, parseSave, readAlignment, serialize, type AppSnapshot, type Issue, type ModelAlignment,
 } from '../../src/project';
 
@@ -25,8 +25,8 @@ const withCorrection = (alignment: unknown = correction()): any => ({ ...basic()
 const codes = (issues: Issue[]) => issues.map((i) => i.code);
 
 describe('the format a project is written as', () => {
-    it('is 0.2.1 as it was, and 0.2.2 is the newest this build knows', () => {
-        expect([FORMAT_VERSION, NEWEST_FORMAT]).toEqual(['0.2.1', '0.2.2']);
+    it('is 0.2.1 as it was, and 0.2.2 for a project that holds a correction', () => {
+        expect([FORMAT_VERSION, ALIGNMENT_FORMAT]).toEqual(['0.2.1', '0.2.2']);
         expect(formatOf({})).toBe('0.2.1');
         expect(formatOf({ alignment: correction() })).toBe('0.2.2');
     });
@@ -61,7 +61,7 @@ describe('the format a project is written as', () => {
 
     it('a 0.2.2 file is not called newer than this build; a later one is', () => {
         expect(codes(parseSave(withCorrection()).issues)).toEqual([]);
-        expect(codes(parseSave({ ...withCorrection(), version: '0.2.3' }).issues)).toEqual(['version.newer']);
+        expect(codes(parseSave({ ...withCorrection(), version: '0.2.4' }).issues)).toEqual(['version.newer']);
         expect(codes(parseSave({ ...basic(), version: '0.3.0' }).issues)).toEqual(['version.newer']);
     });
 

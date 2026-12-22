@@ -31,7 +31,7 @@
 
 import { effectiveOrder, isUntimed, tidyTiming, type DraftStep, type ProjectDraft } from './draft';
 import { followCanon, followRound, type PlaceMap } from './marks';
-import type { AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelSettings, PageSource, SourceNames } from './model';
+import type { AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelSettings, ModelVersions, PageSource, SourceNames } from './model';
 import type { BoardResource } from './resources';
 
 export interface StateTile {
@@ -90,6 +90,8 @@ export interface AppSnapshot {
     resources?: BoardResource[];
     /** The backing track's place against the full track, where one has been accepted (src/project/alignment.ts). */
     alignment?: ModelAlignment | null;
+    /** The versions a teacher has made of the song (src/project/versions.ts). */
+    versions?: ModelVersions | null;
 }
 
 /**
@@ -216,5 +218,6 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
     // As the app holds it. Whether it is the project's (made for the two tracks the project is saved with) is the
     // model's to say, in one place: buildModel leaves out one made for other tracks.
     if (s.alignment) draft.alignment = JSON.parse(JSON.stringify(s.alignment));
+    if (s.versions) draft.versions = JSON.parse(JSON.stringify(s.versions));
     return draft;
 }

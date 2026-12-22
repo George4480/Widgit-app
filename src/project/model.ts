@@ -23,11 +23,16 @@ export const APP_NAME = 'See Song';
 /** The format a file is written as when it holds nothing newer. 0.2.1 adds `resources`: the music a board made from cards was made with. */
 export const FORMAT_VERSION = '0.2.1';
 /**
- * The newest format this build reads and writes. 0.2.2 adds `timing.alignment`: where the backing track sits against
- * the full track. A file says the oldest format that holds everything in it (`formatOf`), so only a project that
- * holds a track correction is written as 0.2.2, and every other project is written exactly as before.
+ * 0.2.2 adds `timing.alignment`: where the backing track sits against the full track. A file says the oldest format
+ * that holds everything in it (`formatOf`), so only a project that holds a track correction is written as 0.2.2,
+ * and every other project is written exactly as before.
  */
-export const NEWEST_FORMAT = '0.2.2';
+export const ALIGNMENT_FORMAT = '0.2.2';
+/**
+ * The newest format this build reads and writes. 0.2.3 adds `versions`: the Reduced vocal version a teacher has made
+ * of the song, with the level of its singing. Only a project that holds one is written as 0.2.3.
+ */
+export const NEWEST_FORMAT = '0.2.3';
 /** `app` values a file may carry: the current name and the one it had before. */
 export const ACCEPTED_APP_NAMES: readonly string[] = ['See Song', 'Widget Machine'];
 
@@ -121,6 +126,19 @@ export interface ModelAudio {
     backing?: AssetId;
 }
 
+/**
+ * The versions of one song a project keeps beyond its two tracks (format 0.2.3). The Full version is the full track
+ * and the Backing only version is the backing track: the project's `audio` says which those are, and nothing more is
+ * kept for them. The Reduced vocal version is the two mixed, with the singing at `voice` of its own level, and is
+ * kept only once a teacher has made it: a level nobody chose is never written into a project.
+ */
+export interface ModelVersions {
+    reducedVocal: {
+        /** The singing's level as a share of its own: above 0 (Backing only) and below 1 (Full). */
+        voice: number;
+    };
+}
+
 export type AlignmentStatus = 'aligned' | 'offset' | 'drift' | 'partial' | 'incompatible';
 
 /**
@@ -177,9 +195,12 @@ export interface ProjectModel {
     resources?: BoardResource[];
     /** The backing track's place against the full track (src/project/alignment.ts). Absent until one is accepted. */
     alignment?: ModelAlignment;
+    /** The versions of the song a teacher has made beyond its two tracks (src/project/versions.ts). Absent until one is made. */
+    versions?: ModelVersions;
 }
 
 /** The format a project is written as: the oldest that holds everything in it. */
-export const formatOf = (model: { alignment?: unknown }): string => (model.alignment ? NEWEST_FORMAT : FORMAT_VERSION);
+export const formatOf = (model: { alignment?: unknown; versions?: unknown }): string =>
+    (model.versions ? NEWEST_FORMAT : model.alignment ? ALIGNMENT_FORMAT : FORMAT_VERSION);
 
 export const emptyNames = (): SourceNames => ({ pdfName: '', imageNames: [], audioVocalName: '', audioBackingName: '' });

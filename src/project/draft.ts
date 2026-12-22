@@ -12,7 +12,7 @@
 import { isAssetId, isCounter, newCounters, resolveIds } from './ids';
 import { issueWarning, type Issue } from './issues';
 import type {
-    AssetKind, AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings,
+    AssetKind, AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings, ModelVersions,
     ModelTiming, PageSource, ProjectModel, SourceNames, TileId,
 } from './model';
 import { alignmentHolds } from './alignment';
@@ -61,6 +61,8 @@ export interface ProjectDraft {
     resources?: BoardResource[];
     /** The backing track's place against the full track, already read whole (src/project/alignment.ts). */
     alignment?: ModelAlignment;
+    /** The versions a teacher has made of the song, already read whole (src/project/versions.ts). */
+    versions?: ModelVersions;
 }
 
 export interface BuildResult {
@@ -211,6 +213,14 @@ export function buildModel(draft: ProjectDraft): BuildResult {
                 "The backing track's timing correction was made for other tracks than the project's, so it was left out."));
         }
     }
+    // A board made from cards has the two tracks the app made for it, and no Reduced vocal version.
+    if (draft.versions) {
+        if (!model.resources) model.versions = clone(draft.versions);
+        else {
+            issues.push(issueWarning('versions.made-board', 'versions',
+                'A board made from cards has no Reduced vocal version, so the one in this file was left out.'));
+        }
+    }
     return { model, issues };
 }
 
@@ -248,5 +258,6 @@ export function toDraft(model: ProjectModel): ProjectDraft {
     };
     if (model.resources && model.resources.length > 0) draft.resources = clone(model.resources);
     if (model.alignment) draft.alignment = clone(model.alignment);
+    if (model.versions) draft.versions = clone(model.versions);
     return draft;
 }
