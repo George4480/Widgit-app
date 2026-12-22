@@ -4,9 +4,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { LEVELS, clickLevel } from '../../src/audio/levels';
-import { BELL_LENGTH, SAMPLE_RATE, bell, clap, click, mixHits, peakOf, woodblock } from '../../src/audio/synth';
+import { BELL_LENGTH, SAMPLE_RATE, bell, clap, click, mixHits, organ, peakOf, woodblock } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
-import { melody, rhythm, takeTrack, tapSound } from '../../src/exercises/sound';
+import { melody, phraseTrack, rhythm, takeTrack, tapSound } from '../../src/exercises/sound';
 import { frequencyOf } from '../../src/music/pitch';
 import { parseRhythm, schedule } from '../../src/music/rhythm';
 import { clickHits, hitsOf } from '../../src/teach/compile';
@@ -71,6 +71,29 @@ describe('the ready-made activities play at them', () => {
         const short = rhythm(['beet', 'cherry'], 4, beat);
         expect(worst(short.samples.subarray(0, n), alone(woodblock(), LEVELS.knock, beat))).toBeLessThan(1e-12);
         expect(worst(tapSound(), alone(woodblock(), LEVELS.knock, 0.12))).toBeLessThan(1e-12);
+    });
+
+    // The view a tune's rhythm is practised in makes its own track (phraseTrack), timed by the tune and not by cards. The
+    // levels are written out here as numbers, so this is a check from outside the table.
+    it('the Rhythm view\'s own track: the count-in and the beat accented by the tune\'s bars, a clap at the clap\'s level, a held note hummed at the hum\'s', () => {
+        const three = (events: { id: string; beats: number; onsets: [number, number][] }[]) => parseRhythm({ version: 1, id: 'levels', title: 'Levels', tempo: 120, beatsPerBar: 3, countIn: 3, events });
+        const at = (b: number) => b * 0.5;
+        const beatOf = (b: number) => ({ at: at(b), voice: click(b % 3 === 0), gain: b % 3 === 0 ? 0.4 : 0.3 });
+
+        // Three in a bar: a bar counted in, then clap, rest, clap, with the beat clicking under them.
+        const clapped = phraseTrack(three([{ id: 'a', beats: 1, onsets: [[0, 1]] }, { id: 'b', beats: 1, onsets: [] }, { id: 'c', beats: 1, onsets: [[0, 1]] }]), { beat: true });
+        expect(clapped.voice).toBe('clap');
+        const withBeat = mixHits([...[0, 1, 2, 3, 4, 5].map(beatOf), { at: at(3), voice: clap(1), gain: 0.5 }, { at: at(5), voice: clap(2), gain: 0.5 }], 3 + 0.6);
+        expect(clapped.samples.length).toBe(withBeat.length);
+        expect(worst(clapped.samples, withBeat)).toBeLessThan(1e-12);
+
+        // A note held for two beats and one for one: both hummed, the beat clicking only in the count-in.
+        const hummed = phraseTrack(three([{ id: 'a', beats: 2, onsets: [[0, 1]] }, { id: 'b', beats: 1, onsets: [[0, 1]] }]), { beat: false });
+        expect(hummed.voice).toBe('hum');
+        const lengths = hummed.hits.filter((h) => h.kind === 'note').map((h) => h.seconds!);
+        expect(lengths).toHaveLength(2);
+        const countedIn = mixHits([...[0, 1, 2].map(beatOf), { at: at(3), voice: organ(392, lengths[0]), gain: 0.45 }, { at: at(5), voice: organ(392, lengths[1]), gain: 0.45 }], 3 + 0.6);
+        expect(worst(hummed.samples, countedIn)).toBeLessThan(1e-12);
     });
 });
 
