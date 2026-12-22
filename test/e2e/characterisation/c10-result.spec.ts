@@ -782,16 +782,22 @@ test.describe('@C10 Result view: latency slider', () => {
             .toEqual(['-1000', '1000', '10']);
         await expect(slider).toHaveValue('0');
         await expect(value).toHaveText('0.00');
+        // The low end is Later and the high end Earlier, and the words after the number say which way (KD24).
+        const words = page.locator('#latency-way');
         await expect(page.locator('#result-view .setting-item').filter({ has: slider }).locator('span', { hasText: /^(Earlier|Later)$/ }))
-            .toHaveText(['Earlier', 'Later']);
+            .toHaveText(['Later', 'Earlier']);
+        await expect(words).toHaveText('(with the music)');
         expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0 });
 
         await slider.fill('250');
         expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.25 });
         await expect(value).toHaveText('0.25');
+        await expect(words).toHaveText('earlier than the music');
+        // A correction the other way is stored with its sign and shown by its words.
         await slider.fill('-300');
         expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: -0.3 });
-        await expect(value).toHaveText('-0.30');
+        await expect(value).toHaveText('0.30');
+        await expect(words).toHaveText('later than the music');
 
         // Which tile shows around the change from tile 1 to tile 2 (tapped at 2.5 s).
         // In Spotlight a tile's frame is the same all through its window.
@@ -813,10 +819,8 @@ test.describe('@C10 Result view: latency slider', () => {
         const plus = await shown();
         await slider.fill('-500');
         const minus = await shown();
-        // Half a second either way moves the change to 2.0 s or to 3.0 s, one each way.
-        // Known defect, see known-defects/result-exports.spec.ts: which end moves the
-        // pictures which way, so the direction is left out here.
-        expect([plus, minus].sort()).toEqual(['1112', '1222']);
+        // Half a second towards Earlier moves the change to 2.0 s, and towards Later to 3.0 s.
+        expect({ plus, minus }).toEqual({ plus: '1222', minus: '1112' });
     });
 });
 

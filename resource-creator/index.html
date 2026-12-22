@@ -2125,6 +2125,8 @@
         }
         .latency-card { margin: 14px auto 0; max-width: 640px; }
         .latency-card label { font-weight: 700; color: var(--primary-text); }
+        /* As wide as its longest words, so the slider beside it in a short window does not move as they change. */
+        #latency-way { display: inline-block; min-width: 21ch; }
         .latency-card input[type="range"] { width: 100%; }
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
@@ -3577,12 +3579,13 @@
 
               <div class="latency-card">
                 <div class="setting-item">
-                    <label for="latency-slider">Global Timing Correction (Sync Offset): <span id="latency-val">0.00</span>s</label>
+                    <!-- How far the pictures are moved, and in words which way (KD24). In a short window the ends under the slider are not shown, and these words are all that says it. -->
+                    <label for="latency-slider">Picture timing: <span id="latency-val">0.00</span> s <span id="latency-way">(with the music)</span></label>
                     <div class="latency-ends">
-                        <span>Earlier</span><span>Later</span>
+                        <span>Later</span><span>Earlier</span>
                     </div>
-                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10">
-                    <p class="latency-help">Use this to nudge the entire video if audio is out of sync.</p>
+                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10" aria-valuetext="with the music">
+                    <p class="latency-help">Moves every picture earlier or later against the music, in the preview and in the videos.</p>
                 </div>
               </div>
             </div>

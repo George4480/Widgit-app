@@ -4,6 +4,31 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The timing slider says which way it moves the pictures (KD24, KD25)
+
+**Where this comes from:** known defects KD24 and KD25, and `docs/plan.md`, Release 1b, commit 1f ("its label says
+which way the pictures move, and undo, redo and loading now move the control").
+- **The Result view's timing slider** was headed "Global Timing Correction (Sync Offset)", with its low end marked
+  Earlier and its high end Later, and did the opposite: towards Later, every picture came earlier than its tap. **What
+  it does is unchanged, and so is the value saved** (`latencyOffset`, positive for earlier), so no project's preview or
+  video changes. What it says is put right:
+  - its ends read Later (the low end) and Earlier (the high end);
+  - it is headed "Picture timing", and says how far and which way: "0.00 s (with the music)", "0.25 s earlier than the
+    music", "0.30 s later than the music". The number shown is how far, without a sign: the words carry the direction.
+    In a short window the ends under the slider are not shown, so these words are all that says which way;
+  - a screen reader reads the slider as those words ("0.25 seconds earlier than the music"), where it read a number of
+    milliseconds;
+  - the note under it says what it moves: every picture, in the preview and in the videos.
+- **Undo, Redo and opening a project** set the words and what the slider is read as, with the slider and its number
+  (which they have set since KD73).
+- **Not done here**: the plan's new name for the saved value (anticipation), and equipment latency.
+- Tests whose expectations changed: `characterisation/c10-result.spec.ts` (the order of the ends; the direction, which
+  was left out as a known defect, is now asserted; the words; a correction of -0.3 s is shown as "0.30 s later", where
+  it was "-0.30"). `known-defects/result-exports.spec.ts`: KD24's and
+  KD25's tests are normal tests now. KD25's steps are rewritten: the slider has had undo steps of its own since KD72
+  and KD73, which the steps recorded did not expect, and that alone had kept the test failing.
+  Eight deliberate breaks of the change were all caught.
+
 ## Unreleased — Track alignment: the engine that measures a backing track against its full track, and its Worker
 
 **Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)" and Release 1b's acceptance

@@ -620,6 +620,7 @@ function init() {
             // Latency Slider (Moved to Result View)
             latencySlider: document.getElementById('latency-slider'),
             latencyVal: document.getElementById('latency-val'),
+            latencyWay: document.getElementById('latency-way'),
             // Style Controls
             styleBg: document.getElementById('style-bg-color'),
             styleActiveScale: document.getElementById('style-active-scale'),
@@ -1165,7 +1166,7 @@ function setupEventListeners() {
     dom.result.latencySlider.addEventListener('input', (e: Event) => {
         const val = parseInt((e.target as HTMLInputElement).value);
         appState.interaction.latencyOffset = val / 1000;
-        dom.result.latencyVal.textContent = (val / 1000).toFixed(2);
+        showLatency();
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     });
 
@@ -1431,11 +1432,26 @@ function syncSensitivitySlider() {
     if (dom.define.labelSensitivity) dom.define.labelSensitivity.textContent = sensitivityLabel(parseInt(slider.value, 10));
 }
 
-/** The Result view's timing correction slider and its number, showing the correction the project now has. */
+/**
+ * Which way a timing correction moves the pictures, in words. A positive correction draws each picture that
+ * much before its tap, so the pictures come earlier than the music; a negative one, later.
+ */
+function latencyWay(offset: number): string {
+    return offset > 0 ? 'earlier than the music' : offset < 0 ? 'later than the music' : '(with the music)';
+}
+
+/** The timing correction beside its slider, how far and which way, and the same as what the slider itself is read as. */
+function showLatency() {
+    const offset = appState.interaction.latencyOffset, by = Math.abs(offset).toFixed(2);
+    if (dom.result?.latencyVal) dom.result.latencyVal.textContent = by;
+    if (dom.result?.latencyWay) dom.result.latencyWay.textContent = latencyWay(offset);
+    dom.result?.latencySlider?.setAttribute('aria-valuetext', offset ? `${by} seconds ${latencyWay(offset)}` : 'with the music');
+}
+
+/** The Result view's timing correction slider, its number and its words, showing the correction the project now has. */
 function syncLatencyControl() {
-    const offset = appState.interaction.latencyOffset;
-    if (dom.result?.latencySlider) (dom.result.latencySlider as HTMLInputElement).value = String(offset * 1000);
-    if (dom.result?.latencyVal) dom.result.latencyVal.textContent = offset.toFixed(2);
+    if (dom.result?.latencySlider) (dom.result.latencySlider as HTMLInputElement).value = String(appState.interaction.latencyOffset * 1000);
+    showLatency();
 }
 
 // Helper for unified touch/mouse coordinates

@@ -492,12 +492,11 @@ test('a recording that stops partway lets go of its sound once, with no error', 
 
 // ---- Row 10: the Result view ---------------------------------------------
 
-test.fail('towards "Later" on the latency slider, a tile\'s picture appears later than its tap', {
-    tag: ['@known-defect', '@KD24', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'drawPreviewFrame adds the offset to the time it draws (index.tsx 6120: time = rawTime + latencyOffset), so the slider\'s "Later" end (+1 s, index.html 2401-2406) shows every picture earlier than its tap, and "Earlier" later. Plan: known defect.',
-    },
+// KD24, fixed (pending release): the slider's ends were marked the wrong way round. Its high end, marked "Later", drew
+// every picture earlier than its tap. The value kept and what it does are as they were, so no project's video changes:
+// the ends now say what they do (the high end Earlier), and the words beside the slider say how far and which way.
+test('the timing slider\'s Earlier end shows every picture earlier than its tap, and its words say which way', {
+    tag: ['@KD24', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -505,38 +504,65 @@ test.fail('towards "Later" on the latency slider, a tile\'s picture appears late
     await setMode(page, 'spotlight');
     const tile1 = await frame(page, 1.75);
     const tile2 = await frame(page, 3.25);
-    await page.locator('#latency-slider').fill('500');
+    const slider = page.locator('#latency-slider');
+    const words = page.locator('#latency-way');
+    /** Which tile shows just before and after 2.0 s and 3.0 s: tile 2 is tapped at 2.5 s. */
+    const around = async (): Promise<string> => {
+        let out = '';
+        for (const t of [1.95, 2.05, 2.95, 3.05]) {
+            const f = await frame(page, t);
+            out += f === tile1 ? '1' : f === tile2 ? '2' : '-';
+        }
+        return out;
+    };
+    await expect(page.locator('#result-view .latency-ends span'), 'the low end and the high end').toHaveText(['Later', 'Earlier']);
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.00 s (with the music)');
+    expect(await around(), 'no correction: the change at 2.5 s').toBe('1122');
+
+    await slider.fill('500');
     expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
-    const shown: Record<string, string> = {};
-    for (const t of [2.05, 2.95, 3.05]) {
-        const f = await frame(page, t);
-        shown[t.toFixed(2)] = f === tile1 ? 'tile 1' : f === tile2 ? 'tile 2' : 'neither';
-    }
-    expect(shown, 'tile 2 is tapped at 2.5 s; the slider is 0.5 s towards Later')
-        .toEqual({ '2.05': 'tile 1', '2.95': 'tile 1', '3.05': 'tile 2' });
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.50 s earlier than the music');
+    await expect(slider).toHaveAttribute('aria-valuetext', '0.50 seconds earlier than the music');
+    expect(await around(), 'half a second towards Earlier: the change at 2.0 s').toBe('1222');
+
+    await slider.fill('-500');
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.50 s later than the music');
+    await expect(slider).toHaveAttribute('aria-valuetext', '0.50 seconds later than the music');
+    expect(await around(), 'half a second towards Later: the change at 3.0 s').toBe('1112');
+
+    await slider.fill('0');
+    await expect(words).toHaveText('(with the music)');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'with the music');
 });
 
-test.fail('after Undo restores the latency, the slider shows it', {
-    tag: ['@known-defect', '@KD25', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Undo restores latencyOffset from the snapshot (applyHistorySnapshot, index.tsx 8241) but leaves #latency-slider and #latency-val as they were, so the slider shows a value the video no longer uses. Plan: known defect.',
-    },
+// KD25, fixed (pending release) by KD73's change: Undo put the timing correction back and left the slider and its number
+// showing the value undone. Undo now sets all of the control. (When this was recorded the slider took no undo step of
+// its own; it has since, so each move of it is undone by itself.)
+test('after Undo restores the timing correction, the slider, its number and its words show it', {
+    tag: ['@KD25', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
     const slider = page.locator('#latency-slider');
+    const shown = async () => ({
+        correction: (await hook(page, 'getTiming')).latencyOffset,
+        slider: await slider.inputValue(),
+        number: ((await page.locator('#latency-val').textContent()) ?? '').trim(),
+        words: ((await page.locator('#latency-way').textContent()) ?? '').trim(),
+        read: await slider.getAttribute('aria-valuetext'),
+    });
     const stagesOn = page.locator('#scaffold-result-enabled');
-    // The slider takes no undo step itself: the stages switch takes the snapshots.
     await slider.fill('250');
     await stagesOn.check();
-    await slider.fill('500');
-    await stagesOn.uncheck();
-    expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
+    await slider.fill('-500');
+    expect(await shown()).toEqual({ correction: -0.5, slider: '-500', number: '0.50', words: 'later than the music', read: '0.50 seconds later than the music' });
     await page.locator('#btn-global-undo').click();
-    await expect.poll(async () => (await hook(page, 'getTiming')).latencyOffset).toBe(0.25);
-    expect([await slider.inputValue(), await page.locator('#latency-val').textContent()], 'slider and read-out')
-        .toEqual(['250', '0.25']);
+    await expect.poll(shown, 'the move to -0.5 s undone').toEqual({ correction: 0.25, slider: '250', number: '0.25', words: 'earlier than the music', read: '0.25 seconds earlier than the music' });
+    await page.locator('#btn-global-undo').click();
+    await expect(stagesOn, 'the stages switch undone; the correction is as it was').not.toBeChecked();
+    expect(await shown()).toMatchObject({ correction: 0.25, slider: '250', number: '0.25' });
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(shown, 'the first move undone').toEqual({ correction: 0, slider: '0', number: '0.00', words: '(with the music)', read: 'with the music' });
 });
 
 test.fail('a stage chosen on the Result view is announced in a polite live region there', {

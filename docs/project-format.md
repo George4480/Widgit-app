@@ -45,7 +45,7 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | `styleConfig` | object | the presentation settings (`StyleConfig` in `src/types.ts`) |
 | `gridConfig` | object | the tile detection sensitivity (`contentThreshold`) |
 | `scaffold` | object | the staged scaffold removal settings |
-| `latencyOffset` | number | the global timing correction in seconds (`0` for none) |
+| `latencyOffset` | number | the timing correction in seconds (`0` for none): a positive one draws every picture that much before its tap, so the pictures lead the music |
 | `currentView` | text | the stage the project was left on: `upload-view`, `loading-view`, `define-symbols-view`, `order-view`, `sync-view` or `result-view` |
 | `pages` | list | the pages (section 2.3). Required, and not empty |
 | `globalSequence` | list | the reading order (section 2.4) |
