@@ -4,6 +4,62 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Stage C: a board of cards on the stave, and the lanes for a board of bells
+
+**Where this comes from:** the owner, 22 December 2026: "Stage C next. Implement read-only Practise the pitch from
+Notation, See it on the stave from compatible bells boards, and Lanes for compatible bells boards. Preserve each
+environment's independent functionality. Do not invent missing musical information or introduce unnecessary schema
+changes." Practise the pitch is the first part, already listed below. These are the other two.
+
+What both rest on: **a board of cards has no bars.** Its music says four beats in a bar because the format wants a
+number and the maker writes 4; nobody chose it. So the stave draws such a board with no time signature and no bar
+lines, and a held note is written whole. It is cut, and tied, only where a line ends. No bar line closes a line
+either: the stave is left open at each line's end, and where the board ends. The brief: "Do not turn unknown durations
+into crotchets, unknown metre into 4/4 or unknown tonic into C major."
+
+- **See it on the stave.** On the video's page of a board made in Pitch's Create, in the Audio panel beside Key. It
+  opens the board's notes on a treble stave over the page:
+  - each note as long as its card is held (a crotchet, a minim, a dotted minim, a semibreve), its pitch written under it;
+  - a board of bells with its heads in the bells' colours; hand signs in ink; written note cards with no key
+    signature and nothing said of do, since a written pitch has none;
+  - a sentence over the stave saying how much there is, where do is, and why there is no time signature and no bar
+    lines, so that their absence is not taken for a fault;
+  - lines of sixteen, eight or four beats, as the room allows, drawn again when the window changes;
+  - the same notes in words, in a list a screen reader has.
+- **It is in the key chosen for the video's sound:** B flat, C, D or F, each note on the line or space of the pitch it
+  sounds. The stave here writes keys of up to two sharps or flats. In B, D flat, E flat or E the button asks "Why not
+  on the stave?", and pressing it writes the reason under the row, in which key the board is and which keys can be
+  shown. Nothing is drawn in a nearer key.
+- **It only looks.** No card, cue, key or style is changed by it, and it leaves no edit to undo.
+- **The lanes for a board of bells.** Lanes and Lanes grid are offered for a board of bells as they are for a tune
+  written on the stave: its rhythm as syllable cards, its stave, and its bells, every card in the column of its own
+  beat. With no bars: no bar line in any lane, eight beats a page, one bell a note with its length on it, and the
+  rhythm of a held note cut and tied only where a line ends. The grid's fourth square says "do is C", and no time.
+  - A cue of such a video is a card. A card held several beats lights each of its beats in turn.
+  - A stage hides a card: every beat of it, in all three lanes.
+  - Where the stave cannot write the key, or a card has been taken off or moved out of order in See Song, the two
+    buttons are not to be had and a note says why.
+  - Not offered for hand signs (whether a card shows its word is not kept with the music, so the lanes could not show
+    the cards as the board does) or written note cards (no do, so no bells).
+- **The stave draws more than Notation's Create writes on,** for these two views only: from the B flat under middle C
+  to the F on the top line. They are the lowest and the highest bell of the four keys, so no bell is refused or moved
+  an octave. Nothing writes into such a tune.
+- **Nothing is saved differently.** No field is added. A board of bells saved in lanes uses a style's name the format
+  already has.
+- **Unchanged:** Notation's Create and its own lanes (their 22 golden frames are byte for byte as they were); every
+  other style of a board of cards; what See Song's own page does; and the board maker's own code is still fetched only
+  on a Create page (the order a board is read in, which the lanes ask about, moved to a file of its own for that).
+
+Tests: `test/unit/stave-free.test.ts` (24: lines with no bars, lines cut to fit a room, a tune's rests and cuts, the
+page's scene, a scene stopped at its tune's end); `test/unit/stave-page.test.ts` (1 more: what the painter strokes for
+a tune with no bars, beside the same notes in 4/4); `test/unit/board-stave.test.ts` (15: the keys, each bell on the
+pitch it sounds, refusals and their words, written note cards, what the view says); `test/unit/lanes-board.test.ts`
+(11: a board's cards lane by lane, the layout for a tune with no bars); `test/unit/lanes-draw.test.ts` (55 more: a
+board's frames in both styles, four keys and two sizes); `test/e2e/pitch-stave.spec.ts` (6, new);
+`test/e2e/notation-lanes.spec.ts` (10 more, and the bar lines of the brief's tune measured in two of its older tests as
+the control for a board's having none); `test/e2e/golden-board-lanes.spec.ts` (new: 24 golden frames, in a commit
+marked [visual]); `test/e2e/pitch-make.spec.ts` (the new button in the list of the panel's controls that stay in view).
+
 ## Unreleased — The lanes: every card's picture has round corners
 
 **Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: every one of them

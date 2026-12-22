@@ -353,6 +353,12 @@ a screenshot of playback.
 | the middle of beats 3 and 4 (the note held over the bar line: two cards tied) | the same | Lanes, Lanes grid | 1280×720 |
 | the middle of beat 3, with Bell colours | the same | Lanes, Lanes grid | 640×360 |
 
+`test/e2e/golden-board-lanes.spec.ts` compares the lanes of a board of bells (`support/bells.ts`) with PNGs in
+`test/e2e/__goldens__/golden-board-lanes.spec.ts/lanes/` (24 files), drawn and compared as the frames above are; `npm
+run test:e2e -- golden` runs both files. In Lanes and Lanes grid: in the count-in, the middle of beats 0, 3, 4, 7, 8
+and 11, and a second after the music's end, at 640×360; beats 4 and 8 at 1280×720 (the held bell ringed with its
+length, and the bell written again on the next page); and beats 0 and 4 with do on B flat at 640×360.
+
 Key moments: half a second before the first tile (mid-way through the intro
 fades), the first tile, mid-way through tile 3, one frame either side of the
 change to tile 4, mid-way through the last tile, and the video's last frame. The
@@ -1579,8 +1585,8 @@ only those, and a card that goes on with its edge in dashes:
 - a project file with a cue moved off its beat's box (the Define view cannot make one with its timings kept: moving a
   box makes Order ask to make the cues again): eight cues still, one a beat, but it opens as its sheet, the report says
   why, and the lanes are not offered; the same file unmoved opens in lanes;
-- a board of cards saved in lanes: opened on the conveyor, the report saying the lanes show a tune written on the stave,
-  and the lanes not shown;
+- a board of stave cards saved in lanes: opened on the conveyor, the report saying what the lanes show (a tune written
+  on the stave, or a board of bells), and the lanes not shown;
 - the eight styles a tune on the stave has: the three offered (the sheet and the two lanes) in sight, card and name, as
   the group opens at the four window sizes C17 walks; each at least 24 px each way, its name not covered, and each
   offered one's name readable at 4.5:1; each its own picture;
@@ -1588,6 +1594,125 @@ only those, and a card that goes on with its edge in dashes:
   44 px each way, each beat lighting its own box, and no sideways scrolling.
 
 The golden frames of both styles are in `golden.spec.ts` (above).
+
+## Pitch: a board of cards on the stave, and a board of bells in lanes
+
+A board made in Pitch's Create is read two more ways (`docs/cohesion.md`, stage C, parts 2 and 3): "See it on the
+stave", a view over the video's page, and the Lanes and Lanes grid styles for a board of bells. A board of cards has no
+bars, so in both the stave has no time signature and no bar lines, none closing a line either, and a held note is cut
+and tied only where a line ends. Both are in the key chosen for the video's sound, where the stave writes it: B flat,
+C, D or F.
+
+The browser tests make one board (`support/bells.ts`): do, re, mi, a beat each; sol for two beats; la for two; the high
+do for four; do. Twelve beats at 80 a minute after a count-in of four, so beat *b* starts 3 + 0.75 *b* seconds in. Sol
+is held over the middle of a line of eight, where a bar of four would end; the high do is held over the end of the
+first page. A cue of such a video is a card, not a beat.
+
+`test/unit/stave-free.test.ts` tests the stave's rules for a tune with no bars (`src/notation/stave-board.ts`,
+`stave-page.ts`):
+- its time is a word, never a number; a held note is cut where its line ends;
+- lines with no bars: the boxes after the clef and the key signature with no room kept for a time signature, evenly
+  apart with no bar's gap, to the line's end; no bar lines; beats running on line to line and page to page;
+- lines cut to fit a room: sixteen, eight or four beats; as few lines as the room allows at a size that can be read,
+  then the shortest line that makes so few; the key's signature counted in the room; never larger or smaller than its
+  limits where any line fits, over rooms from 200 to 2,400 px; the shortest line, smaller, in a room too narrow for
+  it; and the frame round the lines drawn;
+- a tune with no bars: in its own key; ending where its writing does; each silent beat a crotchet rest, and none
+  after the end; cut only where a line ends, where the same note in 4/4 is cut at the bar line;
+- its page: drawn only in lines the caller gives; no time signature and no bar lines on any line, page or key, and
+  every line left open at its end, where a tune in bars closes each with a bar line; each held note whole within a
+  line, and tied over a line's end and nowhere else; pitches under the notes and bell colours only where they are on;
+  from the B flat under middle C to the F on the top line, with one ledger line at the bottom;
+- a scene stopped at its tune's end: the lines after it left out, the last stopped past its last box and still open,
+  on a later page too; and, for a tune that has bars, the bar lines between the bars it keeps and the one that closes
+  the line.
+
+`test/unit/stave-page.test.ts` has one test of what the painter strokes for such a tune. A scene's own list of bar
+lines was empty while the painter still drew a line down each stave's end, so the test reads the strokes: on a page
+with no notes, nothing in ink but each stave's five lines, to where the scene ends them, and nothing written; with
+notes, stems, and no stroke from a stave's top line to its bottom one. Beside it, the same notes in 4/4: a bar line
+after the fourth beat and one closing the line, and the two digits of the time.
+
+`test/unit/board-stave.test.ts` tests the reading of a board's music as such a tune (`src/teach/board-stave.ts`):
+- the keys the stave writes of the eight a board can be made in, found by the pitch do is on in any octave; a key's
+  signature in words, checked against the black notes of its scale;
+- every bell on the line or space of the pitch it sounds, in each of the four keys: the stave's note is the music's
+  own note (so its octave), spelt as the key writes it; where do is; each bell named as its card is;
+- no time, whatever number the format holds for one: a board made by the maker itself, its notes whole where a bar of
+  four would have cut one;
+- a rest drawn and not listed; names on, and colours only where the look asks;
+- a key the stave does not write refused in words that say which key, why, and which keys can be shown, and never
+  written in a nearer one; a note off what the stave draws refused, not moved an octave;
+- written note cards: where they are written, with no key signature, no do and no bell colours;
+- what the view says: how much there is, where do is, why there are no bars; each note read out.
+
+`test/unit/lanes-board.test.ts` tests the cards a board of bells is shown with (`lanesOfBoard`, `src/teach/lanes.ts`)
+and the lanes' layout for a tune with no bars (`src/lanes/layout.ts`):
+- each bell the card it is on the board, once, for all its beats; the rhythm said as the beats are; a note held over
+  where a bar of four would end said whole, where the same notes in 4/4 are cut and tied; cut and tied at a line's
+  end, the bells the same however the lines are cut; one Shh a beat for a rest, and no rests after the last card;
+  nothing shown where a note is no bell;
+- eight beats a page in both styles, the boxes evenly apart, every card in its beat's column inside its lane, the
+  cards no smaller than a tune in 4/4 has them, in every key the stave writes.
+
+`test/unit/lanes-draw.test.ts`, in its last group, draws frames of such a board in both styles, the four keys and two
+sizes, at every beat: no bar line in any lane and none on the stave, and no time signature; a page of eight beats, the
+stave stopped at the board's last beat; every card in its beat's column, one bell a note, the rhythm cut only at a
+line's end; each bell's whole length on it once; the ties; the ring on the card a note is struck on and on none
+written again; a stage that hides a card covering each of its beats in all three lanes, a held bell in its look where
+it is struck and blank where it is only held through; and the grid's fourth square saying where do is, and no time.
+
+`test/e2e/pitch-stave.spec.ts` (`@stave-view`) is the view on the page:
+- a board of bells: the button beside Key, level with it and after it, a target of 44 px, said to a screen reader as
+  the way to a view, with every control of the panel still in view; the view's heading focused; its sentence and its
+  list of notes, word for word; its canvas read against the stave it should show (the lines the room allows; a head
+  for every note where the scene puts it, in its bell's colour, or in ink with none of that colour; each tie's ink;
+  no bar line between any two boxes and none closing a line; the five lines reaching each line's end and stopping
+  there, after the board's last note on its last line); closed by its button, by Escape and by the browser's Back,
+  the focus back on the button; and no cue, style, music or edit changed by any of it;
+- do on B flat, D and F: the view says which, and the three staves are three pictures;
+- B, D flat, E flat and E: the button asks why not, said as a question that opens and shuts; pressed, the reason
+  under the row, word for word, and taken away again; no view; a key the stave writes brings the view back and takes
+  the reason away;
+- hand signs, their heads in ink; written note cards, with no Key to choose, no do in the sentence and no key
+  signature;
+- on a phone's width the same board in lines of eight, its held note written again over the line's end and tied, with
+  no sideways scrolling, and drawn again when the window changes;
+- not offered for a board of rhythm cards, a tune written on the stave, a board of bells opened where hand signs are
+  made (the same file opened on its own page is offered it), or See Song's own page.
+
+`test/e2e/notation-lanes.spec.ts`, in its last group, is a board of bells in the lanes:
+- in Lanes: the board's music as made; the two styles offered; a cue a card; each beat of a held card its own frame;
+  every card in its beat's column on both pages, a card that only goes on paler and in dashes; each beat's box lit
+  where a stave with no time signature puts it; no bar line on the stave, between two beats, at the first page's end
+  or where the board ends (measured as its first test measures the brief's tune's bar lines, the one between its bars
+  and the one closing its line, which are the control); sol one bell and one ta-a with no tie; the bell struck ringed
+  through its note, and no card written again ringed;
+- in Lanes grid: lines of four, neither closed by a bar line, nor the board's end (the brief's tune in the grid, a bar
+  a line, has one closing each: the control); the fourth square's second line short, as "do is C" is and a time
+  before it would not be; with do on B flat, the same cards and cues, another stave and another do said;
+- a key the stave does not write: the lanes shown and not to be had, the note word for word, a video in lanes shown on
+  the conveyor; a key it writes offers them again;
+- a card taken off the board in See Song: the note, the conveyor, and Undo bringing the lanes back; a file with two
+  cues the other way round: the report's sentence, the note, and the same file as saved opening in lanes;
+- saved and opened again as its file and as its package: every frame the same;
+- a stage hiding a card: both its beats covered on the stave and in each card lane, the rest as the full video has it;
+- hand signs and written note cards: no lanes among their styles;
+- the Full video exported: a held beat's own frame and the second page's, each clearly not another beat's; and, in the
+  grid, a card only the grid says a note with, asked for before the export's first frame.
+
+Their golden frames are `golden-board-lanes.spec.ts` (above, under Golden frames). The bar line that used to close
+each line was 23 pixels of a 640 x 360 frame, well inside what the golden comparison lets pass on an everyday run, so
+it is the tests above that look for it, not the frames.
+
+The lanes ask whether a board's cues are still in the order the board is read, of `src/teach/reading-order.ts`: a
+file with nothing of the board maker's beside it. `build.spec.ts` fails if the app's page loads the maker's own code at
+once, and did, while that function was still imported from the maker's file: the whole suite caught it, not the tests
+written for this work.
+
+Not tested: an older build opening a board of bells saved in lanes (by its code it shows the conveyor and says why;
+the compatibility check has no such file); and a board's file with its cues out of order opened on its own Create page
+without its audio, where the page makes the video again from the board (`docs/cohesion.md` says what happens).
 
 ## Rhythm: the tapping activities
 

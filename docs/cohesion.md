@@ -630,8 +630,8 @@ The owner, 22 December: "Stage C next. Implement read-only Practise the pitch fr
 compatible bells boards, and Lanes for compatible bells boards. Preserve each environment's independent functionality.
 Do not invent missing musical information or introduce unnecessary schema changes."
 
-It has three parts. The first is built. What was found on the way to the other two is written under it, since it
-shapes them.
+It has three parts. The first is built here. What was found on the way to the other two is written under it, since
+it shaped them; they are built since, and are the next section.
 
 ### Part 1: Practise the pitch, from Notation
 
@@ -696,7 +696,8 @@ shapes them.
   - Before the video, the page knows the board's cards, not a tune.
   - The key is chosen on the video's Audio panel, and is C until then (M5). The view has to say which do it shows, and
     never pass C off as chosen.
-- **Which boards fit the stave,** by the note each bell sounds:
+- **Which boards fit the stave,** by the note each bell sounds, against what Notation's Create writes on. (As built,
+  the two views draw a little more than that, so every bell of these four keys fits: the next section.)
   - in C, every card;
   - in B flat, every card but low do, which is below middle C;
   - in D, every card but high do, which is above the stave's top C;
@@ -725,10 +726,154 @@ shapes them.
   and the shared way out's guard for a view that is not the one on show.
 
 **Open**
-- Parts 2 and 3.
+- Parts 2 and 3: built since (the next section).
 - Hand signs in the view.
 - A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
 - A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
+
+## Stage C, parts 2 and 3: as built (22 December 2026; a draft PR stacked on #122)
+
+The owner, 22 December: "See it on the stave from compatible bells boards, and Lanes for compatible bells boards.
+Preserve each environment's independent functionality. Do not invent missing musical information or introduce
+unnecessary schema changes."
+
+**The one thing under both: a board of cards has no bars.** Its music says four beats in a bar because the format
+wants a number and the maker writes 4 (M4). Nobody chose it. So a board is read as a tune with no time
+(`FreeTune`, `src/notation/stave-board.ts`):
+- no time signature and no bar lines;
+- a held note written whole, as the one note it is: a minim, a dotted minim, a semibreve;
+- cut, and tied, only where a line ends, since a line has to end somewhere;
+- no bar line closing a line either: the stave is left open at each line's end, and where the board ends;
+- no rest written to fill a bar, because there is no bar.
+
+Its time is the word `free`, not a number and not nothing. Anything that counted in bars of it would be stopped by the
+type checker, where a 4 left in by mistake would have drawn bar lines.
+
+### Part 2: See it on the stave
+
+**What a teacher sees**
+- **A button beside Key,** in the Audio panel of the video's page: "See it on the stave". It is in Key's own row, so
+  the panel is no taller and each of its controls is still in view at 1280 x 720.
+- **The board's notes on a treble stave,** in a view over the page. Each note is as long as its card is held, with its
+  pitch written under it. Over the stave, a sentence: how many notes and beats, where do is ("with do on B flat: the
+  Key in Audio"), and why there is no time signature and no bar lines.
+- **Bells in their colours,** hand signs in ink, written note cards in ink with no key signature and nothing said of
+  do. A written pitch has no do; its music is filed under C only because the format needs a key.
+- **Lines of sixteen, eight or four beats,** as few as the room allows at a size that can be read. Drawn again when
+  the window changes.
+- **The same notes in words,** in a list a screen reader has: "B flat, Do: a minim, 2 beats".
+- **Back to the video,** Escape, or the browser's Back closes it. The focus returns to the button.
+
+**The keys**
+- The stave here writes keys of up to two sharps or flats. Of the eight keys a board can be made in, those are B
+  flat, C, D and F.
+- In B, D flat, E flat or E the button reads "Why not on the stave?". Pressing it writes the reason under the row and
+  takes it away again: "Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or
+  flats, so it cannot write this board: choose B flat, C, D or F for Key."
+- Nothing is drawn in a nearer key. A board in E flat shown in D or in F would be wrong notes.
+
+**It only looks.** No card, cue, key or style is changed, and no edit is left to undo.
+
+### Part 3: the lanes for a board of bells
+
+**What a teacher sees**
+- **Lanes and Lanes grid among a bells board's styles.** The three lanes a tune written on the stave has: its rhythm as
+  syllable cards, its stave, and its bells, every card in the column of its own beat.
+- **With no bars.** No bar line in any lane. A page is eight beats: one line of eight in the rows, two of four in the
+  grid. It is a page's length and no more.
+- **One bell a note,** with its length on it. A held note's rhythm is cut and tied only where a line ends: in the rows
+  a minim over the middle of the line is one ta-a; in the grid, where the line ends between its beats, ta tied to ta.
+- **The grid's fourth square** says the board's name and "do is C". No time, and not "C major": do is scale point 1,
+  and the board says no more than where it is.
+- **A cue is a card.** A card held several beats lights each of its beats in turn, for an even share of the card's
+  time. A stage hides a card, so every beat of it, in all three lanes.
+
+**Where the lanes are not to be had, and what is said**
+- A key the stave cannot write: the two buttons are shown, not to be had, and a note says why. A video already in
+  lanes is shown on the conveyor.
+- A card taken off the board or played out of the order the board is read, in See Song: the same, with its own note.
+- Hand signs and written note cards are not offered the lanes at all. A hand sign's card may show its word or not, and
+  that is not kept with the music, so the lanes could not show the cards as the board does. A written note has no do,
+  so it has no bell.
+
+### What changed from what part 1 found
+
+- **Every bell of the four keys fits.** Part 1 measured boards against what Notation's Create writes on, middle C to
+  the C above, and found that B flat's do, D's high do and half of F's bells lay outside it. These two views only
+  draw, so they draw a little more: from the B flat under middle C to the F on the top line (`DRAWN_LOWEST`,
+  `DRAWN_HIGHEST`). One ledger line below, none above. No bell is refused or moved an octave.
+- **A key is found by the pitch do is on, in any octave.** Pitch's D and F are an octave above the stave's own, and
+  the same key.
+
+### How it is built
+
+- **Pure, tested without a browser:** `src/teach/board-stave.ts` (a board's music as a tune the stave draws, or why
+  not); the stave's rules for a tune with no bars in `src/notation/stave-board.ts` and `stave-page.ts`; `lanesOfBoard`
+  in `src/teach/lanes.ts`; the lanes' layout for such a tune in `src/lanes/layout.ts`.
+- **The view:** `src/workspace/stave-view.ts`, a dialog on the practice views' own way of opening and closing.
+- **The page's script,** in the lanes' part alone: what the lanes show is now asked of one function (`lanesWay`), which
+  answers with the board or with why not, for a tune on the stave and for a board of bells.
+- **The order a board is read in** is a file of its own (`src/teach/reading-order.ts`). The lanes ask it whether a
+  board's cues are still in that order, and the app's page must not load the board maker's own code to ask: that code
+  is fetched only on a Create page.
+- **Nothing saved differently.** No field is added. Lanes and Lanes grid are names the format already has.
+
+### Choices here that are the owner's
+
+- **The stave draws beyond what Notation's Create writes on.** The other course is to refuse a board with a note
+  outside that range, which is most boards in B flat, D and F.
+- **Four keys of eight.** The stave could learn more key signatures. That is a change to the stave itself, and to what
+  Notation's Key menu offers or does not.
+- **Bells in colour with their pitches' names, and no switches in the view.**
+- **The lanes for bells only.** For hand signs the Pitch lane would have to show hand-sign cards, and to know whether
+  each shows its word.
+- **"do is C",** where a tune written on the stave says "4/4 · C major". The second is still the open question from the
+  pentatonic work.
+- **Where the button is.** Beside Key, because the key decides what the stave writes. It is not in sight until the
+  Audio panel is opened.
+- **Nothing marks the board's end.** Written music ends with a double bar line. That is no bar's line, and it would
+  say only that the board ends there. It is not drawn until it is asked for.
+- **A board opened where other cards are made** is not offered the view: the Audio panel there already says where the
+  board was made, and its music is shown on that page, in the look of its own cards.
+
+### Not as tidy as it could be
+
+- **A board's file with its cues out of order, opened on its own Create page without its audio.** The page makes the
+  video again from the board, which puts the cues back in reading order. The lanes are then to be had, but the style
+  was changed to Conveyor as the file opened and the report says why. Picking Lanes again shows them. Opened in See
+  Song, the same file is shown as it is.
+- **One line of See Song's is now incomplete:** the Style panel's sentence for a screen reader says the lanes are
+  "offered for a tune written on the stave". It is not this work's to edit.
+- **On a board of bells the two lanes are the third row of style cards.** At 1280 x 720 that row is cut by the bottom
+  of the Style panel: the pictures show, and their names and the note under them need the panel scrolled. A tune
+  written on the stave has three styles, so its lanes are in the first row. The panel is See Song's.
+- **No way from the view into Notation's Create.** Taking a tune into another section is stage E.
+
+### What was tested
+
+- **Unit tests:** 1,682 pass, 106 of them new: the stave's rules for a tune with no bars, the reading of a board as
+  one, the lanes' cards and layout for it, a board's frames drawn in both styles, four keys and two sizes, and what the
+  painter strokes.
+- **Browser tests, Chromium:** 955 pass, 17 of them new: the view (6), a board of bells in the lanes (10) and its 24
+  golden frames (1). The 22 older lanes frames are byte for byte as they were.
+- **Deliberate breaks:** 78 single faults put into the new code, one at a time, each run against the tests that should
+  catch it. 76 were caught by a failing check. The other two change nothing that can be seen: each takes away a guard
+  that another rule already makes.
+- **Three of the 78 were not caught at first:** hand signs drawn in the bells' colours, the view offered for a board of
+  another page's cards, and a line of the stave drawn on past the board's end. The tests were strengthened until each
+  was.
+- **Found by the whole suite, not by the new tests:** the first whole run failed one test of the production build. One
+  new import had made the app's page load the board maker's own code at once. The function it needed is now in a file
+  of its own, and the second whole run is the one counted above.
+- **Found by looking, not by a test:** every line of a board's stave ended in a line down the stave, a bar line in all
+  but name, while the page said there were none. The scene's list of bar lines was empty and the tests read the list;
+  the painter drew the line all the same. It is gone, and the tests now read the painter's strokes and the page's
+  pixels. At 640 x 360 it was 23 pixels, which the golden comparison lets pass on an everyday run.
+
+### Open
+
+- A person's checks: a real phone and tablet, Safari, a screen reader, and how the stave reads on a classroom's screen.
+- The choices above.
 
 ## Pentatonic scales: as built so far (22 December 2026; draft PR #119, stacked on #118)
 
