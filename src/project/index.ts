@@ -13,6 +13,7 @@ export * from './notes';
 export * from './report';
 export * from './state';
 export * from './resources';
+export * from './alignment';
 export * from './load';
 export * from './package';
 export { parseSave, compareVersions, type ParseResult } from './parse';

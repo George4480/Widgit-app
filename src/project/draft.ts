@@ -12,9 +12,10 @@
 import { isAssetId, isCounter, newCounters, resolveIds } from './ids';
 import { issueWarning, type Issue } from './issues';
 import type {
-    AssetKind, AssetRecord, IdCounters, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings,
+    AssetKind, AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings,
     ModelTiming, PageSource, ProjectModel, SourceNames, TileId,
 } from './model';
+import { alignmentHolds } from './alignment';
 import { isFiniteNumber, isInteger, isRecord } from './guards';
 import type { BoardResource } from './resources';
 
@@ -58,6 +59,8 @@ export interface ProjectDraft {
     ids?: IdCounters;
     /** The music a board made from cards was made with, already checked (src/project/resources.ts). */
     resources?: BoardResource[];
+    /** The backing track's place against the full track, already read whole (src/project/alignment.ts). */
+    alignment?: ModelAlignment;
 }
 
 export interface BuildResult {
@@ -200,6 +203,14 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         ids: counters,
     };
     if (draft.resources && draft.resources.length > 0) model.resources = clone(draft.resources);
+    // A correction holds for the two tracks it was made for and no others.
+    if (draft.alignment) {
+        if (alignmentHolds(draft.alignment, audio)) model.alignment = clone(draft.alignment);
+        else {
+            issues.push(issueWarning('alignment.other-tracks', 'timing.alignment',
+                "The backing track's timing correction was made for other tracks than the project's, so it was left out."));
+        }
+    }
     return { model, issues };
 }
 
@@ -236,5 +247,6 @@ export function toDraft(model: ProjectModel): ProjectDraft {
         ids: { ...model.ids },
     };
     if (model.resources && model.resources.length > 0) draft.resources = clone(model.resources);
+    if (model.alignment) draft.alignment = clone(model.alignment);
     return draft;
 }

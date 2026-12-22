@@ -17,8 +17,9 @@ import { isFiniteNumber, isInteger, isRecord } from './guards';
 import { idsUsable, isAssetId, readCounters } from './ids';
 import { issueError, issueWarning, type Issue } from './issues';
 import { FALLBACK_PAGE, LIMITS } from './limits';
+import { readAlignment } from './alignment';
 import { readResources } from './resources';
-import { ACCEPTED_APP_NAMES, FORMAT_VERSION, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
+import { ACCEPTED_APP_NAMES, NEWEST_FORMAT, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
 
 export interface ParseResult {
     /** Null when the file cannot be a project; `issues` then holds the errors. */
@@ -31,7 +32,7 @@ export interface ParseResult {
 /** Top-level keys this build reads. Others are reported, and not kept. */
 const KNOWN_KEYS = new Set([
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio', 'resources',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio', 'resources', 'timing',
 ]);
 
 /** -1, 0 or 1 as the first version is before, equal to or after the second. Parts that are not numbers count as 0. */
@@ -138,7 +139,7 @@ export function parseSave(raw: unknown): ParseResult {
         return fail('file.wrong-app', 'app', 'Invalid project file. Must be a See Song project.');
     }
     const from = typeof raw.version === 'string' ? raw.version : '0.1.0';
-    if (compareVersions(from, FORMAT_VERSION) > 0) {
+    if (compareVersions(from, NEWEST_FORMAT) > 0) {
         issues.push(issueWarning('version.newer', 'version',
             `This project was saved by a newer version of See Song (format ${from}). Parts of it this version does not know will not be kept if you save.`));
     }
@@ -416,5 +417,7 @@ export function parseSave(raw: unknown): ParseResult {
     if (isRecord(raw.ids)) draft.ids = readCounters(raw.ids);
     const resources = readResources(raw.resources, issues);
     if (resources && resources.length > 0) draft.resources = resources;
+    const alignment = readAlignment(raw.timing, issues);
+    if (alignment) draft.alignment = alignment;
     return { draft, issues, from };
 }
