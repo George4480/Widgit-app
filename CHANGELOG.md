@@ -4,6 +4,37 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The lanes: every card's picture has round corners
+
+**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: every one of them
+"would look better everywhere with rounded corners". A card in the lanes was a white card with round corners and,
+inside its white edge, its picture square: the coloured back of a syllable card or a bell came to four hard corners.
+
+- **The picture's corners are round, about the same middle as the card's own.** The card's corner less its white edge:
+  6 less 3 pixels of a 360-pixel frame for a card 51 wide, and twice that at 720. So the white edge is as wide round a
+  corner as along a side, and the three shapes sit one inside another: the white card, the picture's coloured back, and
+  the panel the picture's own drawing has.
+- **A bell's length and a stage's cover are drawn inside the same corners,** so a covered card has the corners of one
+  that is shown.
+- **Nothing else of a card changes:** its place, its size, its ring, its fade, its dashes and its tie are as they were.
+- **The cards' files are as they were drawn.** The corners are cut at the drawing, as the labels cut their pictures'
+  frames (the owner, 22 December: "Remove unwanted frames through presentation cropping or masking only. Preserve the
+  originals").
+- **"Everywhere", so far:** in the page itself (the tray, the practice views, Resources) the cards' corners were round
+  already, by the stylesheet. On the board's page, in See Song's six other video styles and in a round's or a canon's
+  lanes, a tile's picture still has square corners. That drawing is See Song's, and is listed for its side.
+- **Golden frames:** the lanes' 22, in a commit marked [visual]. At the comparison's everyday tolerance the old frames
+  still pass: a corner is a few pixels, under the 0.2% of a frame that may differ. Byte for byte they do not, and the
+  corners have a test of their own.
+
+Tests: `test/unit/lanes-layout.test.ts` (the corner's size: the card's less its edge, growing with the frame, never
+less than square, and round on every card of every frame a video is drawn at); `test/unit/lanes-draw.test.ts` (every
+picture cut to its own square with that corner, at three sizes; the length and the cover inside the same corners, on
+the frame and on a layer; the corners lifted after each card, so no back, ring or tie is cut by them);
+`test/e2e/notation-lanes.spec.ts` (in real frames at 360 and 720, in both styles: each corner nearer the picture cut
+round than the picture square, the card's white showing in it, and the sides whole). Fourteen deliberate breaks, each
+caught by a failing assertion.
+
 ## Unreleased — Create: a board of cards laid out as the owner drew it, and the page has most of the window
 
 **Where this comes from:** the owner, 22 December 2026. First on a marked-up picture of Pitch's Create: "Could these

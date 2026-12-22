@@ -362,7 +362,10 @@ chance. The beat pulse is off by default, so only its own sets draw the pop and
 the hop dot; the reduced-motion set must differ from them one frame into tile 1.
 The lanes sets are drawn mid-beat, since nothing in them moves within a beat; the
 tune is made in the test, not read from a fixture, so its timings are the
-stave's own (one cue a beat at 80 a minute after a count-in of four).
+stave's own (one cue a beat at 80 a minute after a count-in of four). A change
+of a few pixels a card (the cards' round corners, 22 December 2026) passes the
+comparison's everyday tolerance, so such a change has a test of its own
+(`notation-lanes.spec.ts`) and its frames are compared with `GOLDEN_EXACT=1`.
 
 640×360 frames are drawn on the preview canvas with `frameAtSize(t, 360)`, as
 `__importProbe.frameAt` draws, and the per-stage set with
@@ -1444,7 +1447,10 @@ tied over the bar line to ta, Shh, ta-a, and as the bells do, re, ti (below do),
 - a beat on the page of its bars (the first page before the first beat); a card lane's bar line between the last box of
   one bar and the first of the next; a line from its first box's left to its last box's right; and where the pitch under
   a beat's note is written (`nameRectOf`): under its box and as wide, to the end of the stave's reach, on the paper and
-  clear of the next line's boxes.
+  clear of the next line's boxes;
+- a card's picture and its corners (`pictureCorner`): the card's own corner less its white edge, so the edge is as wide
+  round a corner as along a side; growing with the frame; never less than square; and round, by at least a pixel and a
+  half at 360, on every card of every frame.
 
 `test/unit/lanes-draw.test.ts` tests what is drawn (`src/lanes/draw.ts`) on a recording context, which keeps every call
 and the state it was made in, in both styles, at 640×360 and 1280×720, for four tunes: the brief's (4/4 in G), a waltz
@@ -1466,6 +1472,10 @@ and the state it was made in, in both styles, at 640×360 and 1280×720, for fou
 - a badge on every bell where it is struck, with its note's whole length (ti a minim in the grid as in the rows, though
   its line holds one beat of it), and none on a bell written again, a Shh, in the rhythm lane, or where every beat is a
   rest;
+- a card's picture cut to round corners: its own square, with the corner `pictureCorner` gives, at 360, 720 and 1080 in
+  every tune; a bell's length and a stage's cover drawn inside the same corners, on the frame and on a layer; and the
+  cut lifted after each card, so that no card's back, ring or tie is cut by it and none is left on the context (the
+  recording context keeps the clips in force with each call);
 - faint bar lines in the card lanes where the stave has them;
 - the stave: the page's lines drawn as Notation draws them at the lanes' spacing, on paper; the last line stopped at the
   end of the tune's last bar, with only the bar lines before it; no line the tune does not reach; nothing for a tune
@@ -1527,6 +1537,9 @@ only those, and a card that goes on with its edge in dashes:
   as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
   others; and on the F sharp's second beat the bell struck still ringed and saying a minim, the beat's column lit
   beside it with no bell in it, and the ta tied on in dashes, not ringed;
+- a card's picture with round corners, in both styles at 360 and 720: over its four corners the frame nearer the
+  picture cut round than the picture square (a frame is not its card's file pixel for pixel, so each corner is read
+  against both), at 720 each corner so and the card's white showing in it, and the picture whole along its sides;
 - each lane's label, in both styles at both sizes: its section's picture without the picture's dark frame (the rim of
   its circle light at the top, the foot and each side, where a thin arc of the frame showed), and the pictures' files
   as they were, frame and all;

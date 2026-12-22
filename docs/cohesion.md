@@ -897,6 +897,54 @@ second part, which has to say why a board of bells cannot be shown on the stave.
   hearing the words once and not twice.
 - The note for a board made on another page, and the Audio panel's own status, are shown where they always were.
 
+## The lanes: every card's picture has round corners: as built (22 December 2026; a draft PR stacked on #121)
+
+**What was asked.** The owner, on a lanes frame with three cards ringed (two syllable cards and a bell): every one of
+these "would look better everywhere with rounded corners".
+
+**What was there.** A card in the lanes was a white card with round corners. Inside its white edge its picture was
+drawn square, so the coloured back of a syllable card or a bell came to four hard corners inside a round frame.
+
+**What is built.**
+
+- The picture is cut to round corners about the same middle as the card's own: the card's corner less its white edge
+  (`pictureCorner`, `src/lanes/layout.ts`). At 360 that is 6 less 3 pixels for a card 51 wide; it grows with the frame.
+  The white edge is then as wide round a corner as along a side.
+- A bell's length and a stage's cover are drawn inside the same corners.
+- The cut is made at the drawing (`drawCard`, `src/lanes/draw.ts`). No card's file is changed.
+- It holds for every card the lanes draw: of a tune written on the stave now, and of a board of bells once the lanes
+  show one (stage C).
+
+**"Everywhere": where the cards are shown, and what each place does.**
+
+| Place | Before | Now |
+|---|---|---|
+| The lanes (both styles, every size, the preview and the exports) | square picture in a round card | round, nested |
+| The tray on a Create page, Practise the pitch, Resources' activities and levels | round already, by the stylesheet | as it was |
+| The board's own page (the Define view, and its PDF) | square | square: See Song's drawing |
+| See Song's six other video styles (conveyor, sheet, spotlight, phrase line, now and next, vertical), and a round's or a canon's lanes | the picture drawn with square corners | square: See Song's drawing |
+
+The last two rows are the other half of "everywhere". They are See Song's code, which this work does not edit; they are
+listed for its side, with the rule used here.
+
+**What was tested.** The corner's size as a rule, and on every card of every frame a video is drawn at; every picture
+cut to its own square with that corner, the length and the cover inside it, on the frame and on a layer, and the cut
+lifted after each card; real frames at 360 and 720 in both styles. Fourteen deliberate breaks, each caught by a failing
+assertion: no cut, the wrong corner (the card's own, one worked out from the picture, one that does not grow with the
+frame, one far too round), the wrong square, the cut left on, the length or the cover outside it, a corner let go
+below square.
+
+**One thing learnt about the golden frames.** At the comparison's everyday tolerance the 22 old lanes frames still
+passed with the corners round: a corner is a few pixels, and up to 0.2% of a frame may differ. So that comparison
+would not have caught the corners going square again. The frames are compared byte for byte in the commit that
+changes them, and the corners have a test that reads them.
+
+**Open, for the owner.**
+
+- How round. The corners are nested exactly, which is modest: about 6 pixels on a card 100 wide. Rounder is one number.
+- Whether "everywhere" means every tile on See Song's side, or only the app's own cards there. A teacher's own symbol
+  sheet has tiles with frames of their own.
+
 ## Create: the page laid out as the owner drew it: as built (22 December 2026; a draft PR stacked on #120)
 
 **What was asked.** The owner, on a marked-up picture of Pitch's Create, the tray of cards and the row of controls
