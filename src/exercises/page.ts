@@ -12,6 +12,7 @@
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { KEYS, keyName } from '../music/pitch';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
+import { CREATE_ABOUT, createOf } from '../teach/place';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
     ACTIVITIES, TAPPING, activityOf, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
@@ -110,8 +111,17 @@ function screen(head: HTMLElement, ...body: (Node | null)[]): void {
     root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
     head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 }
-function header(title: string, back: { href: string; label: string }, withSettings: boolean): HTMLElement {
-    const bar = el('header', { class: 'bar' }, el('a', { class: 'back', href: back.href }, back.label), el('h1', { tabindex: '-1' }, title));
+/**
+ * A screen's bar: the way back, its title, and the teaching settings where they apply. An area's activities also have
+ * the way across to that area's Create (`create`), beside the way back, as a Create page has its way across to here.
+ */
+function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
+    const ways = el('div', { class: 'ways' }, el('a', { class: 'back', href: back.href }, back.label));
+    if (create) {
+        const link = createOf(create);
+        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT }, link.word));
+    }
+    const bar = el('header', { class: create ? 'bar with-create' : 'bar' }, ways, el('h1', { tabindex: '-1' }, title));
     if (withSettings) {
         const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, 'Teaching settings');
         open.addEventListener('click', openSettings);
@@ -154,7 +164,7 @@ function drawHome(area: Area): void {
         list.append(el('li', {}, el('a', { class: 'door', href: hashOf({ area, kind: activity.kind }), 'data-kind': activity.kind },
             preview, el('span', { class: 'txt' }, el('span', { class: 'word' }, activity.title), el('span', { class: 'desc' }, activity.about)))));
     }
-    screen(header(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` }, true), list);
+    screen(header(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` }, true, area), list);
 }
 
 function drawLevels(route: Required<Omit<Route, 'level'>>): void {

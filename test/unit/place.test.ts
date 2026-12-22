@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { routeOf } from '../../src/exercises/route';
 import { TITLES, viewFor } from '../../src/hub/views';
-import { SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createPagesOf, placeOf, type Section } from '../../src/teach/place';
+import { CREATE_ABOUT, SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createOf, placeOf, type Section } from '../../src/teach/place';
 import { RESOURCE_SETS } from '../../src/teach/resource-sets';
 
 const hashOf = (href: string) => new URL(href, 'https://site.example').hash;
@@ -78,23 +78,24 @@ describe('placeOf: a Create page', () => {
     });
 });
 
-describe('createPagesOf: a section\'s Create pages, for its Resources page', () => {
-    it('lists each section\'s two, in the order the app lists its card sets, each by the word that tells it from the other', () => {
-        expect(createPagesOf('rhythm')).toEqual([
-            { href: '/resource-creator-rhythm/', word: 'Fruit characters' }, { href: '/resource-creator-syllables/', word: 'Syllables' },
-        ]);
-        expect(createPagesOf('pitch')).toEqual([
-            { href: '/resource-creator-pitch/', word: 'Bells' }, { href: '/resource-creator-handsigns/', word: 'Hand signs' },
-        ]);
-        // Notation's own Create is the stave itself, not its old stave cards.
-        expect(createPagesOf('notation')).toEqual([
-            { href: '/resource-creator-notation/', word: 'The stave' }, { href: '/resource-creator-pitches/', word: 'Pitch cards' },
-        ]);
+describe('createOf: the way across from a section\'s Resources to its Create', () => {
+    it('is the page the start menu\'s Create door opens, named as that page names itself', () => {
+        expect(Object.fromEntries(SECTIONS.map((section) => [section, createOf(section)]))).toEqual({
+            rhythm: { href: '/resource-creator-rhythm/', word: 'Create', says: 'Rhythm: Create', goesTo: 'Rhythm: Create' },
+            pitch: { href: '/resource-creator-pitch/', word: 'Create', says: 'Pitch: Create', goesTo: 'Pitch: Create' },
+            notation: { href: '/resource-creator-notation/', word: 'Create', says: 'Notation: Create', goesTo: 'Notation: Create' },
+        });
+        expect(CREATE_ABOUT).toBe('Make a board of your own and turn it into a video');
     });
 
-    it('lists every Create page once, under the section its own place goes back to', () => {
-        const all = SECTIONS.flatMap((section) => createPagesOf(section).map((p) => ({ section, id: /^\/resource-creator-([a-z]+)\/$/.exec(p.href)?.[1] })));
-        expect(all.map((p) => p.id).sort()).toEqual(RESOURCE_SETS.map((s) => s.id).sort());
-        for (const { section, id } of all) expect(placeOf(id!).section, id).toBe(section);
+    it('goes to a Create page of that section, whose own way across leads back to that section\'s Resources', () => {
+        for (const section of SECTIONS) {
+            const id = /^\/resource-creator-([a-z]+)\/$/.exec(createOf(section).href)?.[1];
+            expect(RESOURCE_SETS.map((s) => s.id), section).toContain(id);
+            const there = placeOf(id!);
+            expect(there.section, section).toBe(section);
+            expect(there.heading, 'the page names itself as the link names it').toBe(createOf(section).says);
+            expect(routeOf(hashOf(there.across!.href)), section).toEqual({ area: section });
+        }
     });
 });

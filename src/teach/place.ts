@@ -2,11 +2,11 @@
 // across to its section's ready-made activities. See Song (/resource-creator/) is one of the start menu's four choices;
 // each Create page (/resource-creator-<id>/) belongs to a section (Rhythm, Pitch, Notation), whose page on the start
 // menu has two doors, Resources and Create. So the way back from a Create page is to its section, not to the menu, and
-// its Resources are one step across. The Resources page uses the same table the other way round: the Create pages of
-// its section.
+// its Resources are one step across. The Resources page uses the same table the other way round: the way across to its
+// section's Create.
 //
-// Pure: names and addresses only. The page fills its app bar from it (index.tsx), and the Resources page its
-// "Make your own" links (src/exercises/page.ts).
+// Pure: names and addresses only. The page fills its app bar from it (index.tsx), and the Resources page its Create
+// link (src/exercises/page.ts).
 
 import { RESOURCE_SETS, type ResourceSet } from './resource-sets';
 
@@ -91,14 +91,14 @@ export function placeOf(variant: string | null): Place {
     };
 }
 
-/** What a section's Create page is called where both of its kinds are offered side by side. */
-const MAKE_WORD: Readonly<Partial<Record<ResourceSet['id'], string>>> = { notation: 'The stave' };
+/** What Create is, as the start menu says it under each section's Create door. */
+export const CREATE_ABOUT = 'Make a board of your own and turn it into a video';
 
 /**
- * The Create pages of a section, in the order the app lists its card sets: each with the word that tells it from the
- * other (its kind of card; Notation's own Create is the stave itself, not its stave cards).
+ * The way across from a section's Resources page to its Create: the page the start menu's Create door opens, whose
+ * own way across leads back here. (A section's other kind of card is one step on from there, by that page's switch.)
  */
-export function createPagesOf(section: Section): readonly { readonly href: string; readonly word: string }[] {
-    return RESOURCE_SETS.filter((s) => SECTION_OF[s.id] === section)
-        .map((s) => ({ href: `/resource-creator-${s.id}/`, word: MAKE_WORD[s.id] ?? s.kind }));
+export function createOf(section: Section): PlaceLink {
+    const name = SECTION_NAMES[section];
+    return { href: `/resource-creator-${section}/`, word: 'Create', says: `${name}: Create`, goesTo: `${name}: Create` };
 }

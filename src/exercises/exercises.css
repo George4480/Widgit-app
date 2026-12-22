@@ -6,22 +6,27 @@
 body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 14px 20px; font-family: var(--font-ui); background: var(--bg); color: var(--text); }
 main { width: min(1120px, 100%); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 14px); }
 
-/* The bar: the way back, the title, and (on the activities and levels) the teaching settings. */
-.bar { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+/* The bar: the ways out (back, and on an area's activities across to its Create), the title, and (on the activities and
+   levels) the teaching settings. The title is in the middle wherever the two sides can be equal; a side that needs more
+   than its half takes it, so nothing runs under the title. */
+.bar { width: 100%; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 12px; }
 .bar h1 { grid-column: 2; margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.9rem); text-align: center; text-wrap: balance; }
 .bar h1:focus { outline: none; }
-.back { grid-column: 1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+.ways { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 8px; }
+.back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; white-space: nowrap;
     color: var(--primary-text); font-weight: 700; border-radius: var(--radius-sm); }
 .open-settings { grid-column: 3; grid-row: 1; justify-self: end; }
 a:focus-visible, button:focus-visible, input:focus-visible + span { outline: 4px solid var(--primary); outline-offset: 3px; }
 
 button, .button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
-.open-settings, .actions button, .actions .button {
+.open-settings, .to-create, .actions button, .actions .button {
     min-height: 48px; padding: 0 20px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
     border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
 }
-.open-settings { min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
+.open-settings, .to-create { min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
+.to-create { color: inherit; white-space: nowrap; }
+.to-create:hover { background: var(--surface-3); }
 .actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
 .actions button.primary:hover { background: var(--btn-primary-hover); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -185,9 +190,16 @@ main[data-result="right"] .status { color: var(--success); }
 
 @media (max-width: 700px) {
     body { padding: 10px 12px; }
-    .bar { grid-template-columns: auto 1fr auto; }
+    /* Two rows: the way back and the settings, then the title. Create stands at the end of the title's row, in a
+       narrow column of its own which the settings above it span, so it takes no room from the first row. */
+    .bar { grid-template-columns: auto 1fr auto auto; }
     .bar h1 { grid-column: 1 / -1; grid-row: 2; }
-    .open-settings { grid-row: 1; }
+    .bar.with-create { row-gap: 6px; }   /* Create makes the title's row a button tall; the rows close up, so the screen is no taller on a small phone */
+    .bar.with-create h1 { grid-column: 1 / 4; }
+    .ways { display: contents; }
+    .back { grid-column: 1; grid-row: 1; justify-self: start; white-space: normal; }
+    .to-create { grid-column: 4; grid-row: 2; justify-self: end; }
+    .open-settings { grid-column: 3 / 5; grid-row: 1; }
     .kinds { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .door { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; text-align: left; gap: 4px 12px; }
     .preview { width: 112px; padding: 8px; border-width: 2px; }

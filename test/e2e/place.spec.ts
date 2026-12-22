@@ -430,3 +430,98 @@ test.describe('the place cards on a phone, by touch @make', () => {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rhythm resources');
     });
 });
+
+// The other way: an area's ready-made activities have the way across to that area's Create, beside the way back.
+const AREAS = [['rhythm', 'Rhythm'], ['pitch', 'Pitch'], ['notation', 'Notation']] as const;
+
+async function openResources(page: Page, hash: string): Promise<void> {
+    await page.goto(`/resources/${hash}`);
+    await expect(page.locator('main .bar h1')).toBeVisible();
+}
+
+test.describe('across from an area\'s Resources to its Create, and back @make', () => {
+    test.use({ viewport: { width: 1280, height: 720 } });
+
+    for (const [area, name] of AREAS) {
+        test(`${name} resources: Create is beside the way back, goes to ${name}'s Create, and that page's Resources comes back`, async ({ page }) => {
+            await openResources(page, `#${area}`);
+            const create = page.getByRole('link', { name: `${name}: Create`, exact: true });
+            await expect(create).toBeVisible();
+            await expect(create).toHaveText('Create');
+            await expect(create).toHaveAttribute('title', 'Make a board of your own and turn it into a video');
+            expect(await create.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(`/resource-creator-${area}/`);
+            await expect(page.locator('main .bar').getByRole('link')).toHaveText([`Back to ${name}`, 'Create']);
+
+            const box = (await create.boundingBox())!;
+            expect(box.height, 'a target 44 px tall').toBeGreaterThanOrEqual(44);
+            const colours = await create.evaluate((a) => ({ fg: getComputedStyle(a).color, bg: getComputedStyle(a).backgroundColor }));
+            expect(contrastRatio(parseColour(colours.fg), parseColour(colours.bg) as Rgba), `${colours.fg} on ${colours.bg}`).toBeGreaterThanOrEqual(4.5);
+
+            await create.click();
+            await page.waitForURL(`**/resource-creator-${area}/`);
+            await expect(page).toHaveTitle(`${name}: Create — See Song`);
+            await page.waitForFunction(() => !!(window as any).__seesongTest);
+            await page.evaluate(() => (window as any).__seesongTest.ready);
+            await across(page).click();
+            await page.waitForURL(`**/resources/#${area}`);
+            await expect(page.locator('main .bar h1')).toHaveText(`${name} resources`);
+            await page.locator('main .bar').getByRole('link', { name: `Back to ${name}` }).click();
+            await page.waitForURL(`**/#${area}`);
+            await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+        });
+    }
+
+    test('only an area\'s activities have it: an activity\'s levels and a level being played keep to their own way back', async ({ page }) => {
+        await openResources(page, '#pitch/perception/bells');
+        await expect(page.locator('main .bar').getByRole('link')).toHaveCount(1);
+        await expect(page.locator('.to-create')).toHaveCount(0);
+        await openResources(page, '#pitch/perception/bells/1');
+        await expect(page.locator('.to-create')).toHaveCount(0);
+    });
+
+    test('in the bar at every width: beside the way back on a computer or a tablet, at the end of the title\'s row on a phone, clear of the title and the settings', async ({ page }) => {
+        for (const [area, name] of AREAS) {
+            await openResources(page, `#${area}`);
+            for (const [width, height] of [[1920, 950], [1366, 650], [1280, 720], [1024, 700], [768, 1024], [701, 800], [700, 800], [390, 800], [360, 640], [320, 640]]) {
+                await page.setViewportSize({ width, height });
+                await settle(page);
+                const at = `${name} at ${width} x ${height}`;
+                const m = await page.evaluate(() => {
+                    const r = (e: Element | Range | null) => { const q = e!.getBoundingClientRect(); return { x: q.left, y: q.top, r: q.right, b: q.bottom }; };
+                    const title = document.createRange();
+                    title.selectNodeContents(document.querySelector('.bar h1')!);
+                    const create = document.querySelector<HTMLElement>('.to-create')!;
+                    return {
+                        back: r(document.querySelector('.back')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(document.querySelector('.bar')),
+                        oneLine: create.getClientRects().length === 1 && create.scrollWidth <= create.clientWidth + 1,
+                        sideways: document.documentElement.scrollWidth - innerWidth,
+                    };
+                });
+                expect(m.sideways, `no sideways scroll, ${at}`).toBeLessThanOrEqual(0);
+                expect(m.oneLine, `"Create" on one line, ${at}`).toBe(true);
+                expect(m.create.b - m.create.y, `a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);
+                expect(m.create.x, `inside the bar, ${at}`).toBeGreaterThanOrEqual(m.bar.x - 0.5);
+                expect(m.create.r, `inside the bar, ${at}`).toBeLessThanOrEqual(m.bar.r + 0.5);
+                for (const [what, part] of [['the way back', m.back], ['the title', m.title], ['the settings', m.settings]] as const) {
+                    expect(overlap(m.create, part), `clear of ${what}, ${at}`).toBe(false);
+                    if (what !== 'the way back') expect(overlap(m.back, part), `the way back is clear of ${what}, ${at}`).toBe(false);
+                }
+                expect(overlap(m.title, m.settings), `the title is clear of the settings, ${at}`).toBe(false);
+                if (width > 700) {
+                    // One row: the way back, Create, the title, the settings.
+                    expect(m.create.x, `after the way back, ${at}`).toBeGreaterThanOrEqual(m.back.r);
+                    expect(m.create.r, `before the title, ${at}`).toBeLessThanOrEqual(m.title.x);
+                    expect(Math.abs((m.create.y + m.create.b) / 2 - (m.back.y + m.back.b) / 2), `level with the way back, ${at}`).toBeLessThanOrEqual(2);
+                } else {
+                    // Two rows: the way back and the settings, then the title with Create at its end.
+                    expect(m.create.y, `under the first row, ${at}`).toBeGreaterThanOrEqual(Math.max(m.back.b, m.settings.b) - 0.5);
+                    expect(m.create.x, `after the title, ${at}`).toBeGreaterThanOrEqual(m.title.r);
+                    expect(m.bar.r - m.create.r, `at the row's end, ${at}`).toBeLessThanOrEqual(1);
+                    expect(m.title.y, `the title is level with it, ${at}`).toBeLessThan(m.create.b);
+                    expect(m.title.b, `the title is level with it, ${at}`).toBeGreaterThan(m.create.y);
+                }
+            }
+        }
+    });
+});
+
