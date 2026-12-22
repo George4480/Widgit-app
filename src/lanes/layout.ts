@@ -48,6 +48,12 @@ export const LIT_PAD = 4;
 export const TIE_ROOM = 10;
 /** How the past cards are faded. */
 export const PAST_OPACITY = 0.4;
+/**
+ * A card that goes on sounding a note struck before it (a card tied to the one before, or a bell written again where its
+ * line or page ends): how strong its picture is drawn, and the width and the dashes of its edge, at k = 1. It is not a
+ * fresh attack, and must not look like one.
+ */
+export const TIED = { picture: 0.45, edge: 1.5, dash: [5, 3.5] } as const;
 
 /**
  * A lane's label, the same in both styles: a dark pill with the section's picture in a white circle and then its name,
@@ -65,6 +71,15 @@ export interface Label {
 
 /** A label at k = 1: the pill's height, its picture's circle and how far in from the round end, the gap before the name, and the round end after it. */
 export const PILL = { height: 20, icon: 16, inset: 2, gap: 6, end: 9, font: 10 } as const;
+/**
+ * How much of a section's picture a label cuts off each side, as a share of the picture's width, to lose its dark frame.
+ * The frame reaches 21 of the picture's 560 pixels in at its deepest; the picture is drawn some 35 times smaller in a
+ * 360-pixel frame, so a pixel at the circle's edge takes in the picture 17 pixels either side of it, and 40 keeps the
+ * frame out of that. A label draws the picture this much larger than its circle each way. The picture's file is as it
+ * was drawn: the frame is cut at the drawing only (the owner, 22 December 2026: "Remove unwanted frames through
+ * presentation cropping or masking only. Preserve the originals").
+ */
+export const ICON_FRAME = 40 / 560;
 /**
  * The rows' column of labels at k = 1: as wide as the widest pill, Notation's, in the app's font, Andika (75.85). A name
  * that would not fit, in another font, is drawn smaller to fit it. Every pixel here is taken from the lanes' columns.
@@ -220,6 +235,16 @@ export function cardRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect
     const side = area.cards?.side ?? 0;
     const cy = area.cards?.rows[c.line] ?? area.rect.y + area.rect.height / 2;
     return { x: c.x + (c.width - side) / 2, y: cy - side / 2, width: side, height: side };
+}
+
+/**
+ * Where the pitch under a beat's note is written on the stave, in the frame: under its box and as wide, down to the end
+ * of the stave's reach.
+ */
+export function nameRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+    const b = boxOf(g.layout, beat);
+    const top = b.rect.y + b.rect.height, bottom = staveTop(b.line) + STAVE_REACH.below * S;
+    return { x: area.origin.x + b.rect.x * g.scale, y: area.origin.y + top * g.scale, width: b.rect.width * g.scale, height: (bottom - top) * g.scale };
 }
 
 /** The bar lines between the bars of a line, across the frame in an area. */

@@ -190,6 +190,20 @@ describe('the sound of a tune written on the stave', () => {
         expect(midiOfStep(B, staveKeyOf(60)!)).toBe(71);
     });
 
+    it('a note held over a bar line sounds once: nothing is struck again where it is written again', () => {
+        // The owner, 22 December 2026: a note held over a bar line goes on "without any second audible attack". G for
+        // three beats, then A from the bar's last beat, held two: on the stave two heads, tied; in the rhythm two cards.
+        // At 60 beats a minute after a count-in of four, the A is struck at 7 s and the bar line is at 8 s.
+        const A = 3, a = frequencyOfMidi(69);
+        const held = samples(make(tuneFrom([[G, 3], [A, 2]]), { beat: false }).full);
+        expect(strength(held, 7.0, 7.3, a), 'struck at 7 s').toBeGreaterThan(3 * strength(held, 6.7, 7.0, a));
+        // At the bar line the bell is dying away: weaker just after than just before.
+        expect(strength(held, 8.0, 8.3, a), 'nothing struck at the bar line').toBeLessThan(strength(held, 7.7, 8.0, a));
+        // The same two beats written as two notes are struck twice, and the same measure hears it.
+        const twice = samples(make(tuneFrom([[G, 3], [A, 1], [A, 1]]), { beat: false }).full);
+        expect(strength(twice, 8.0, 8.3, a), 'two notes: struck again').toBeGreaterThan(strength(twice, 7.7, 8.0, a));
+    });
+
     it('a rest is silent, and the boxes keep the beat', () => {
         const made = make(tuneFrom([[G, 1], [null, 1], [G, 1]]), { beat: false });
         const full = samples(made.full);

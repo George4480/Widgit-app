@@ -325,7 +325,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD104 | fixed (pending release) | C18 | The switch between an area's two kinds of card left a board without a word. The other kind is another screen, and the switch's link to it was a plain link: pressed with cards on the board, it left the page at once and the board was lost, where the logo, the other way out, asks first. Found with KD103. Every link on the page that goes to another page in the same tab now asks first where there is work on the page, naming where it goes ("Go to Syllables?"); a click that opens a new tab or window, a download and a link within the page are left to the browser. | `make-kinds.spec.ts` |
 | KD105 | fixed (pending release) | C16 | A confirmation took the focus and gave it back to nothing. The app's own confirmation (Clear, Start Over, the logo, the ways back) opens with the focus on its safe button; when it closed, by either button or by Escape, the focus fell to the page, so a keyboard user's next Tab started again from the top. It now gives the focus back to the button or link that asked, as the sync-issues warning and the load report do (KD51), before its action runs; the action may then move it on, as a confirmed Reset Recording does, to Record (`c08-sync.spec.ts`). Found by the place cards' keyboard test. | `place.spec.ts` |
 | KD106 | fixed (pending release) | C05 | On a Create page the rail beside a board of cards offered two of See Song's tools for an uploaded sheet, and one of them emptied the board. Fill ("Auto-complete the grid") clears the page's tiles and reads them again from the page's picture; a board of cards has a blank page under it, so every card was taken off, and nothing was said (one Undo brought them back). Match ("Select tiles of a matching colour") selected every card, since each stands on the same white page. It was so on every screen of cards: Fruit characters, Syllables, Bells, Hand signs and Written note cards. Neither is offered now while a board of cards is made, as "Add an empty tile" never was (`updateMakeUI`); See Song's own page keeps both. Found 22 December 2026 while the rail's words were being read. | `make-kinds.spec.ts` |
-| KD107 | open | C09 | In a lanes video of a tune written on the stave, a stage leaves in sight what gives a hidden beat away. It covers the beat's box on the stave and the card in its column, and no more. So: the pitch written under a hidden note is read under its covered box (it is written outside the box); the bar along the beats a hidden note is held stays, on the stave at the note's own height and in the card lanes beside the covered card; and with only the first beat of a note hidden, its second beat shows the note in full: written again on the stave after a bar line, said by the card tied on, and in the grid, where a line ends at the bar line, shown as the bell again. The ties to and from a covered card stay too, which was a default of the lanes as shipped that the owner reversed on 22 December 2026 ("suppress ties or fragments that would disclose information intentionally hidden from pupils"). A stage's look that keeps the picture and covers the word covered the foot of the box, where the low notes are, and left the pitch. Found 22 December 2026 while the held and tied notes were being redrawn. | `notation-lanes.spec.ts` |
+| KD107 | fixed (pending release) | C09 | In a lanes video of a tune written on the stave, a stage left in sight what gives a hidden beat away. It covered the beat's box on the stave and the card in its column, and no more. So: the pitch written under a hidden note is read under its covered box (it is written outside the box); the bar along the beats a hidden note is held stays, on the stave at the note's own height and in the card lanes beside the covered card; and with only the first beat of a note hidden, its second beat shows the note in full: written again on the stave after a bar line, said by the card tied on, and in the grid, where a line ends at the bar line, shown as the bell again. The ties to and from a covered card stay too, which was a default of the lanes as shipped that the owner reversed on 22 December 2026 ("suppress ties or fragments that would disclose information intentionally hidden from pupils"). A stage's look that keeps the picture and covers the word covered the foot of the box, where the low notes are, and left the pitch. Found 22 December 2026 while the held and tied notes were being redrawn. Now a stage has one rule in the lanes (`stagedItems` for the cards, `stagedScene` for the stave, `src/lanes/draw.ts`). A cover stands on each beat whose picture the stage hides, in every lane, and nowhere else: on the stave the beat's box, covered whole; in the card lanes a card in its column, the bell cut where the stave cuts its note so that it has one too. A note is drawn up to its first such beat, as a note that ends there: no note, card, tie or bar of it from there on, the ring and the fade ending there, and its bell saying the length left in sight. A beat's word is the card's word, and on the stave the pitch under its note: covered where the look covers it. A cover is one colour in a lane, so a hidden rest is not told from a hidden note. | `notation-lanes.spec.ts`, `test/unit/lanes-draw.test.ts` |
 | KD108 | open | C09 | On the sheet of a tune written on the stave, a stage leaves in sight what gives a hidden note away, as KD107 says of the lanes. The sheet covers a hidden cue's tile, which is its beat's box; the pitch under the note is drawn on the board's page outside the box, so it is read under the cover, and a note held over a bar line is written again, tied, in the next box. The sheet is the style a tune written on the stave opens in, and Show the pitch is on for a new tune. The covers are See Song's own (`drawSheetFrame`); the board's page and its boxes are Notation's. Found 22 December 2026 with KD107. | `notation-lanes.spec.ts` |
 
 ## Golden frames
@@ -1355,7 +1355,9 @@ tied over the bar line to ta, Shh, ta-a, and as the bells do, re, ti (below do),
   their places, each label over its lane, a pill's picture and name across its middle; a label as wide as its picture,
   its name and its round end, the rows' no wider than their column;
 - a beat on the page of its bars (the first page before the first beat); a card lane's bar line between the last box of
-  one bar and the first of the next; a line from its first box's left to its last box's right.
+  one bar and the first of the next; a line from its first box's left to its last box's right; and where the pitch under
+  a beat's note is written (`nameRectOf`): under its box and as wide, to the end of the stave's reach, on the paper and
+  clear of the next line's boxes.
 
 `test/unit/lanes-draw.test.ts` tests what is drawn (`src/lanes/draw.ts`) on a recording context, which keeps every call
 and the state it was made in, in both styles, at 640×360 and 1280×720, for four tunes: the brief's (4/4 in G), a waltz
@@ -1363,32 +1365,64 @@ and the state it was made in, in both styles, at 640×360 and 1280×720, for fou
 - every card in its own beat's column, under or over the box the stave draws for it (in the rows, a card's middle
   straight over or under its box's across the frame), and the brief's tune's cards page by page; a picture not square
   fitted inside its card; a picture that has not come, or has no size, drawn as the card's white back;
-- the beat now lit in its column in every lane, as the sheet lights a box, with and without Bell colours; the card
-  sounding ringed, the cards sung faded, and only those;
+- the beat now lit in its column in every lane, as the sheet lights a box, with and without Bell colours;
+- a note struck once: one card ringed in each card lane, the card the note sounding was struck on, through every beat
+  of the note, the ring staying where it is while the lit column moves on; none ringed where that card is on the page
+  before; a ring never in dashes; a note's cards faded together once it has ended, and only those. A card that only goes
+  on from another (tied to the card before it, or written again over a line's end) is paler, with a thin edge in dashes
+  at its fade, and never ringed. Under them: each beat's note's first beat (`struckBeats`), a note's end through the
+  cards tied on (`noteEndOf`), and which card is the one sounding (`stateOf`);
 - a held card's length as a soft bar along the beats it is held; a tie under two cards that are one note, whole in the
-  rows and in two halves over a line's end in the grid, and none between two notes; a note held over a page's end drawn
-  again on the next page, tied in, and the card sounding there;
-- a badge on every bell with its length on its line (ti a minim in the rows and two crotchets in the grid), and none on
-  a Shh, in the rhythm lane, or where every beat is a rest;
+  rows and in two halves over a line's end in the grid, neither half faded while the note sounds and both once it has
+  ended, and none between two notes; a note held over a page's end written again on the next page, tied in, its column
+  lit and no card of the lane ringed there;
+- a badge on every bell where it is struck, with its note's whole length (ti a minim in the grid as in the rows, though
+  its line holds one beat of it), and none on a bell written again, a Shh, in the rhythm lane, or where every beat is a
+  rest;
 - faint bar lines in the card lanes where the stave has them;
 - the stave: the page's lines drawn as Notation draws them at the lanes' spacing, on paper; the last line stopped at the
   end of the tune's last bar, with only the bar lines before it; no line the tune does not reach; nothing for a tune
   with no beats (`laneScene`);
 - the cards a page shows, split at the ends of its lines, tied out and in (`placedOn`); the page a frame shows
   (`shownPage`);
-- a stage: each hidden box masked over the stave, under the lit box; each card in a hidden beat's column masked over its
-  picture, in its own colour, the half of a card held into the column after a line's end included, in that beat's look;
-  a hidden card put together on a layer of its own and laid on the frame at its fade, so its mask hides all the picture
-  it covers, on a layer handed in faded, multiplied and moved as on a clean one, and masked on the frame itself where no
-  layer is given; a hidden beat masked on its own page only; nothing masked without a stage, or at a stage that hides no
-  beat;
-- each lane named once with its section's picture, in a pill round at both ends, as wide as its picture, its name at
+- a stage (KD107), which puts a cover on each beat whose picture it hides and draws a note only up to the first:
+  - its looks (`lookAt`), and the beat each note is drawn up to (`cutBeats`);
+  - a lane's cards as a stage shows them (`stagedItems`), case by case from the fixture, the waltz's three-beat note and
+    a note held over two bar lines: nothing hidden; a word hidden alone; the beat a note is struck on (one cover, drawn
+    for all of the note, and nothing else of it); its tied half (the note in sight up to there, untied, a cover after);
+    both; a beat a card is only held through (the card ends there, and the cover is blank whatever the look); and a
+    bell's badge where it is cut;
+  - the page's stave as a stage shows it (`stagedScene`): a note written up to its first hidden beat, no tie reaching a
+    cover, a held note's bar stopped before a hidden box or left out, a rest left out where any of its beats is hidden,
+    a pitch left out where its word is;
+  - every lane of every frame, for six stages on five tunes in both styles (60 cases, 660 frames),
+    against the tests' own reading of the tune note by note: the stave's page, each card's place and strength, the
+    rings, the bars, the edges in dashes, the ties, the bells' badges and every mask's place, colour and look; with a
+    test that the sweep does meet a note struck under a cover, one cut at its tied half, one cut where it is held, and
+    one cut over two bar lines;
+  - on the stave, a hidden picture's box covered whole and a hidden word's pitch covered under it, under the lit box,
+    and no cover on a box the stage did not hide;
+  - by name: the tied half hidden (a cover in every lane, the bell's included; no tie and no dashes; the bell in sight
+    saying a crotchet; the ring moving from the cards struck to the covers); the beat a note is struck on hidden (one
+    cover in each lane, no card and no note on the next beat, the ring staying on the covers while the note sounds);
+    both halves, each in its own look; a beat a card is held through; a page's end, where a cover is not written
+    again; and a cover one colour in a lane, a hidden rest's as a hidden note's;
+  - a hidden card put together on a layer of its own and laid on the frame at its fade, so its mask hides all the picture
+    it covers; a card that goes on, with its word covered, paler on its layer under a mask that is not; a layer handed
+    in faded, multiplied and moved used as a clean one; a card masked on the frame itself where no layer is given; a
+    hidden beat masked on its own page only; nothing masked without a stage, or at a stage that hides no beat;
+- each lane named once with its section's picture, drawn larger than its circle and cut to it so that the picture's
+  dark frame falls outside, in a pill round at both ends, as wide as its picture, its name at
   its font and its round end; a name too wide for the rows' column drawn smaller to fill it, the grid's pill as wide as
   its name; the name starting where its label says, its letters, from the top of the tallest to the line they stand on,
   centred on the pill's middle, whatever alignment and baseline the context was left with; the fourth square naming the
   tune, its time and its key, a long title
   cut short; each lane a wash of its own colour; each line between the lanes dashed, end to end, over everything in the
   lanes; and the context left as it was found.
+
+`test/unit/stave-page.test.ts` also tests what a scene's parts say of themselves, which the lanes read at a stage: a
+held note's bar its box and how many it fills, a tie the two heads it joins (a note held over two bar lines is written
+three times, its second tie from its second head), and a pitch its note's box.
 
 `test/unit/stave-board.test.ts` and `stave-page.test.ts` test a page cut into other lines, as the lanes cut it: the
 board's own page unless other lines are asked for; the bars and lines asked for, the boxes from after the clef, key and
@@ -1397,18 +1431,38 @@ has; and the page drawn with the lines it has, the time only on the first.
 
 `test/e2e/notation-lanes.spec.ts` (`@lanes`) is the page, the tune written with Notation's own controls
 (`support/stave.ts`, shared with `golden.spec.ts`). Each beat is read from the frame's pixels: the card each lane shows
-in each beat's column (against each card's picture drawn the same way), the beat's box lit on the stave and its column
-lit in the card lanes and nothing else, the ring on the card sounding only, and the cards sung faded and only those:
+in each beat's column (against each card's picture drawn the same way, paler for a card that only goes on from
+another), the beat's box lit on the stave and its column lit in the card lanes and nothing else, the ring on the card
+its note was struck on, through every beat of the note, and on no other, the cards sung faded, a note's together, and
+only those, and a card that goes on with its edge in dashes:
 - written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; each beat
   as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
-  others;
+  others; and on the F sharp's second beat the bell struck still ringed and saying a minim, the beat's column lit
+  beside it with no bell in it, and the ta tied on in dashes, not ringed;
+- each lane's label, in both styles at both sizes: its section's picture without the picture's dark frame (the rim of
+  its circle light at the top, the foot and each side, where a thin arc of the frame showed), and the pictures' files
+  as they were, frame and all;
 - each lane's name, measured in the page in Andika, the app's font, narrower than the room the rows' column leaves it,
   so the rows draw it as big as the grid does;
-- Lanes grid: each beat as above, each bell level with its box, the fourth square's words;
+- Lanes grid: each beat as above, each bell level with its box, the fourth square's words; and the F sharp held over
+  the line's end: the bell struck ringed on the second beat and saying its whole length, the bell written again on the
+  next line in dashes, with no length, in the lit column and not ringed, and nothing lit on the first line;
 - with Bell colours, each bell the colour of its note's head in the box lit;
-- a stage of the scaffold (beats 1 and 4 hidden, as a blank tile): each hidden box and each card in a hidden beat's
-  column one plain colour under its mask, a faded card included, and nothing else changed; the preview of the stage its
-  video's frame;
+- a stage of the scaffold (beats 1 and 4 hidden, as a blank tile; KD107), on four beats: one plain colour under each
+  cover, a faded card included: beat 1's box and beat 4's, the pitch under the A, and a card in each of those columns
+  in both card lanes, the bell on beat 4 among them, where the full video has none; the box the A is held through not
+  covered, showing the stave's lines and no more; left out, the bars along the A's beats (the stave's too) and along
+  ti, the tie under ta and ta and the stave's tie; the bell ti saying a crotchet; the ring on the cards struck on the F
+  sharp's first beat and on the covers on its second, where the full video keeps it on the cards struck; nothing else
+  changed; the preview of the stage its video's frame;
+- a stage that hides the beat a note is struck on (the F sharp, in the grid; KD107), in each of the stage's looks. Blank
+  tile: its box, the pitch under it and its card in each lane covered. Word only: the box and each card's picture
+  covered, the pitch and the cards' words in sight. In both, nothing of the note on beat 4: the stave's box there shows
+  its lines alone, and no card stands in that column of either lane. Picture only, the look a stage has until another
+  is chosen: the boxes and each card's picture as they were, the pitch and each card's word covered, and beat 4 as it
+  was;
+- KD108, an expected failure: on the sheet, the style a tune written on the stave opens in, a stage that hides the F
+  sharp covers its box and leaves "F sharp" written under it;
 - saved and opened again, as its project file and as its package: every frame the same, saved as Lanes grid with the
   sheet flag an older build reads;
 - the Full video exported at 720p: each beat's frame decoded and matched to the preview's (at least 30 dB), and clearly

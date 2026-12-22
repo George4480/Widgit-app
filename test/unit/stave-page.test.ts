@@ -92,10 +92,11 @@ describe('a stave board page: what goes where', () => {
             expect(h.y).toBe(stepY(top0, h.step));
             expect([h.ghost, h.colour]).toEqual([false, null]);
         }
+        // Each bar says the box its head is in and how many boxes it fills, its head's included.
         expect(scene.holds).toEqual([
-            { from: mid(2) + HOLD.from * S, to: end(3) - HOLD.end * S, y: stepY(top0, 0) },
-            { from: mid(4) + HOLD.from * S, to: end(7) - HOLD.end * S, y: stepY(top0, 1) },
-            { from: mid(8) + HOLD.fromDotted * S, to: end(10) - HOLD.end * S, y: stepY(top0, 2) },
+            { at: 2, beats: 2, from: mid(2) + HOLD.from * S, to: end(3) - HOLD.end * S, y: stepY(top0, 0) },
+            { at: 4, beats: 4, from: mid(4) + HOLD.from * S, to: end(7) - HOLD.end * S, y: stepY(top0, 1) },
+            { at: 8, beats: 3, from: mid(8) + HOLD.fromDotted * S, to: end(10) - HOLD.end * S, y: stepY(top0, 2) },
         ]);
         expect(scene.ties).toEqual([]);
     });
@@ -129,12 +130,31 @@ describe('a stave board page: what goes where', () => {
         expect(heads.slice(0, 3).every((h) => h.dot === null)).toBe(true);
     });
 
+    it('a note held over two bar lines is written three times, each tie between the two heads beside it', () => {
+        // 2/4: E, then G from the bar's second beat, held four beats: a crotchet, a minim and a crotchet, tied.
+        const t = tune([[0, 1], [2, 4]], { time: 2 });
+        const layout = layoutOf(2, keyOfTune(t));
+        const scene = staveScene(t, 0);
+        expect(scene.heads.map((h) => [h.at, h.kind])).toEqual([[0, 'crotchet'], [1, 'crotchet'], [2, 'minim'], [4, 'crotchet']]);
+        // The second tie is from the minim, the note's second head, not from its first.
+        expect(scene.ties.map((x) => x.joins)).toEqual([[1, 2], [2, 4]]);
+        expect(scene.ties.map((x) => [x.from, x.to])).toEqual([
+            [mid(1, layout) + TIE.inset * S, mid(2, layout) - TIE.inset * S],
+            [mid(2, layout) + TIE.inset * S, mid(4, layout) - TIE.inset * S],
+        ]);
+        // The minim's bar says the minim's box.
+        expect(scene.holds.map((h) => [h.at, h.beats])).toEqual([[2, 2]]);
+        expect(scene.names.map((n) => n.at)).toEqual([0, 1]);
+    });
+
     it('ties a note held over a bar line to the rest of it, on the side away from its stems, flatter under the lowest notes', () => {
         // E E E, then B from the last beat of the bar, held three beats: a crotchet tied over the bar line to a minim.
         const scene = staveScene(tune([[0, 1], [0, 1], [0, 1], [4, 3]]), 0);
         expect(scene.heads.map((h) => [h.at, h.kind])).toEqual([[0, 'crotchet'], [1, 'crotchet'], [2, 'crotchet'], [3, 'crotchet'], [4, 'minim']]);
-        expect(scene.ties).toEqual([{ from: mid(3) + TIE.inset * S, to: mid(4) - TIE.inset * S, y: stepY(top0, 4) - TIE.offset * S, below: false, depth: TIE.depth * S }]);
-        expect(scene.holds.map((h) => h.from)).toEqual([mid(4) + HOLD.from * S]);
+        // The tie says which two heads it ties, each by its box (See Song's lanes leave a tie out where a stage hides either).
+        expect(scene.ties).toEqual([{ joins: [3, 4], from: mid(3) + TIE.inset * S, to: mid(4) - TIE.inset * S, y: stepY(top0, 4) - TIE.offset * S, below: false, depth: TIE.depth * S }]);
+        // The bar is the part's after the bar line: it says that part's box, not the note's first.
+        expect(scene.holds.map((h) => [h.at, h.beats, h.from])).toEqual([[4, 2, mid(4) + HOLD.from * S]]);
         // Its pitch is written once, under its first part.
         expect(scene.names.map((n) => [n.x, n.text])).toEqual([[mid(0), 'E'], [mid(1), 'E'], [mid(2), 'E'], [mid(3), 'B']]);
         const tieOf = (step: number) => staveScene(write(NEW_TUNE, 3, step, 2), 0).ties[0];
@@ -162,8 +182,8 @@ describe('a stave board page: what goes where', () => {
         const cut = staveScene(t, 0, {}, lanes);
         expect(cut.heads.map((h) => [h.at, h.y])).toEqual([[3, stepY(top0, 2)], [4, stepY(staveTop(1), 2)]]);
         expect(cut.ties).toEqual([
-            { from: mid(3, lanes) + TIE.inset * S, to: 420 + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
-            { from: lanes.firstBox - TIE.in * S, to: mid(4, lanes) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { joins: [3, 4], from: mid(3, lanes) + TIE.inset * S, to: 420 + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { joins: [3, 4], from: lanes.firstBox - TIE.in * S, to: mid(4, lanes) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
         ]);
         expect(staveScene(t, 0).ties, 'on the board\'s own page it is one tie within a line').toHaveLength(1);
     });
@@ -172,8 +192,8 @@ describe('a stave board page: what goes where', () => {
         const scene = staveScene(write(NEW_TUNE, 15, 2, 3), 0);
         expect(scene.heads.map((h) => [h.at, h.kind, h.y])).toEqual([[15, 'crotchet', stepY(top0, 2)], [16, 'minim', stepY(staveTop(1), 2)]]);
         expect(scene.ties).toEqual([
-            { from: mid(15) + TIE.inset * S, to: layout4.lineEnd + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
-            { from: layout4.firstBox - TIE.in * S, to: mid(16) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { joins: [15, 16], from: mid(15) + TIE.inset * S, to: layout4.lineEnd + TIE.out * S, y: stepY(top0, 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
+            { joins: [15, 16], from: layout4.firstBox - TIE.in * S, to: mid(16) - TIE.inset * S, y: stepY(staveTop(1), 2) + TIE.offset * S, below: true, depth: TIE.depth * S },
         ]);
         // The halves are long enough to see: past the closing bar line, and from before the first box.
         expect(scene.ties[0].to).toBeGreaterThan(layout4.lineEnd);
@@ -184,6 +204,8 @@ describe('a stave board page: what goes where', () => {
         expect(p1.heads.map((h) => h.at)).toEqual([layout4.perPage]);
         expect(p0.ties.map((t) => [t.y, t.to])).toEqual([[stepY(staveTop(5), 2) + TIE.offset * S, layout4.lineEnd + TIE.out * S]]);
         expect(p1.ties.map((t) => [t.y, t.from])).toEqual([[stepY(top0, 2) + TIE.offset * S, layout4.firstBox - TIE.in * S]]);
+        // Each half says both heads, the one on the other page too.
+        expect([p0.ties[0].joins, p1.ties[0].joins]).toEqual([[layout4.perPage - 1, layout4.perPage], [layout4.perPage - 1, layout4.perPage]]);
         expect(p0.names).toHaveLength(1);
         expect(p1.names).toEqual([]);
         // A note held within a line of the next page adds nothing to this one.
@@ -236,10 +258,11 @@ describe('a stave board page: what goes where', () => {
     it('writes each note\'s pitch under it, as the key names it, when Show the pitch is on', () => {
         const t = tune([[1, 1], [-2, 2], [4, 1]], { tonic: KEY.G });
         const y = top0 + STAVE_PAGE.name.y * S;
-        expect(staveScene(t, 0).names).toEqual([{ x: mid(0, layoutOf(4, keyOfTune(t))), y, text: 'F♯' }, { x: mid(1, layoutOf(4, keyOfTune(t))), y, text: 'C' }, { x: mid(3, layoutOf(4, keyOfTune(t))), y, text: 'B' }]);
+        // Each says the box its note's head is in, too.
+        expect(staveScene(t, 0).names).toEqual([{ at: 0, x: mid(0, layoutOf(4, keyOfTune(t))), y, text: 'F♯' }, { at: 1, x: mid(1, layoutOf(4, keyOfTune(t))), y, text: 'C' }, { at: 3, x: mid(3, layoutOf(4, keyOfTune(t))), y, text: 'B' }]);
         expect(staveScene({ ...t, tonic: KEY.F }, 0).names.map((n) => n.text)).toEqual(['F', 'C', 'B♭']);
         expect(staveScene({ ...t, names: false }, 0).names).toEqual([]);
-        expect(staveScene(write(t, 17, 2, 1), 0).names[3]).toEqual({ x: mid(17, layoutOf(4, keyOfTune(t))), y: staveTop(1) + STAVE_PAGE.name.y * S, text: 'G' });
+        expect(staveScene(write(t, 17, 2, 1), 0).names[3]).toEqual({ at: 17, x: mid(17, layoutOf(4, keyOfTune(t))), y: staveTop(1) + STAVE_PAGE.name.y * S, text: 'G' });
         // Below the box, clear of the next stave's.
         expect(y - STAVE_PAGE.name.size * 0.75 * S).toBeGreaterThan(boxOf(layout4, 0).rect.y + boxOf(layout4, 0).rect.height);
         expect(y + STAVE_PAGE.name.size * 0.25 * S).toBeLessThan(boxOf(layout4, layout4.perLine).rect.y);

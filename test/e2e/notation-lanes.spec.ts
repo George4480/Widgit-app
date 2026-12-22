@@ -12,7 +12,9 @@
 //
 // The tune is the brief's release fixture: G major, 4/4, 80 beats a minute; G 1 beat, A 2, F sharp 2, a rest, G 2. Its
 // notes start on beats 0, 1, 3, 5 and 6 of 8, one page of two bars; the F sharp is held over the bar line, so the rhythm
-// lane ties two cards (and in the grid, whose lines are a bar each, the bell is drawn again at the next line's start).
+// lane ties two cards (and in the grid, whose lines are a bar each, the bell is written again at the next line's start).
+// A note is struck once: the card it is struck on is ringed for as long as it sounds, and a card that only goes on from
+// it (the card tied on, the bell written again) is paler, its edge in dashes, never ringed.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +30,9 @@ import { clickTile } from './characterisation/upload-define-helpers';
 import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
-import { LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, boxRectOf, cardRectOf, lanesGeometry, lineSpan, type LaneName, type LanesGeometry, type LanesStyle, type Rect } from '../../src/lanes/layout';
+import {
+    LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, TIED, boxRectOf, cardRectOf, lanesGeometry, lineSpan, nameRectOf, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
+} from '../../src/lanes/layout';
 import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
@@ -64,11 +68,22 @@ type Item = readonly [card: string, at: number, beats: number];
 const RHYTHM: readonly Item[] = [['ta', 0, 1], ['ta-a', 1, 2], ['ta', 3, 1], ['ta', 4, 1], ['shh', 5, 1], ['ta-a', 6, 2]];
 /** The bells in the rows, whose line is two bars: ti held over the bar line is one card. */
 const BELLS: readonly Item[] = [['do', 0, 1], ['re', 1, 2], ['ti', 3, 2], ['shh', 5, 1], ['do', 6, 2]];
-/** The bells in the grid, whose lines are a bar each: ti is drawn again at the next line's start, as the stave writes it. */
+/** The bells in the grid, whose lines are a bar each: ti is written again at the next line's start, as the stave writes it. */
 const BELLS_GRID: readonly Item[] = [['do', 0, 1], ['re', 1, 2], ['ti', 3, 1], ['ti', 4, 1], ['shh', 5, 1], ['do', 6, 2]];
 const laneItems = (style: LanesStyle, lane: 'rhythm' | 'pitch') => (lane === 'rhythm' ? RHYTHM : style === 'lanes' ? BELLS : BELLS_GRID);
-/** Whether a card has been sung, is sounding, or is to come at a beat. */
-const stateAt = ([, at, beats]: Item, beat: number) => (at + beats <= beat ? 'sung' : at <= beat ? 'sounding' : 'to come');
+/** The fixture's notes and its rest, each from the beat it is struck on to its end: G, A, F sharp, the rest, G. */
+const NOTES: readonly (readonly [from: number, to: number])[] = [[0, 1], [1, 3], [3, 5], [5, 6], [6, 8]];
+const noteAt = (beat: number) => NOTES.find(([from, to]) => from <= beat && beat < to)!;
+/**
+ * Whether a card only goes on sounding a note struck before it: the card in the column of the F sharp's second beat,
+ * which is the ta tied over the bar line, and in the grid the bell written again at the start of the next line.
+ */
+const goesOn = ([, at]: Item) => noteAt(at)[0] !== at;
+/**
+ * Whether a card has been sung, is sounding, or is to come at a beat. The card a note is struck on sounds through all of
+ * the note; a card that only goes on from it is never the one sounding; all of a note's cards are sung together.
+ */
+const stateAt = (item: Item, beat: number) => (noteAt(item[1])[1] <= beat ? 'sung' : !goesOn(item) && item[1] <= beat ? 'sounding' : 'to come');
 
 // ---- Pixels: decoded in the page (Node has no decoder for them), looked at here ----
 
@@ -152,15 +167,20 @@ function pictureIn(g: LanesGeometry, lane: LaneName, at: number): Rect {
     const r = cardIn(g, lane, at), inset = r.width * 0.06;
     return { x: r.x + inset, y: r.y + inset, width: r.width - 2 * inset, height: r.height - 2 * inset };
 }
+/** How much ink is in the corner of a bell's picture where its length is written (a badge with a note in it). */
+const badgeInk = (f: Pixels, picture: Rect) => inkIn(f, { x: picture.x + picture.width * 0.08, y: picture.y + picture.height * 0.08, width: picture.width * 0.27, height: picture.height * 0.27 });
 /** How far across its own lane a rectangle's middle is: a column is as far across every lane. */
 const acrossIn = (g: LanesGeometry, lane: LaneName, r: { x: number; width: number }) => r.x + r.width / 2 - areaOf(g, lane).rect.x;
 
 /** The card files, as the lanes draw them (src/workspace/card-art.ts). */
 const cardFile = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
 
-/** A card's picture as a frame draws it in a square (fitted in it, smoothed as the lanes smooth it), over white. */
-async function cardAsDrawn(page: Page, id: string, sq: Rect): Promise<Pixels> {
-    const [x0, y0, n, rgba] = await page.evaluate(async ([src, cx, cy, side]) => {
+/**
+ * A card's picture as a frame draws it in a square (fitted in it, smoothed as the lanes smooth it), over white, at a
+ * strength: 1, or paler for a card that only goes on from another (TIED.picture).
+ */
+async function cardAsDrawn(page: Page, id: string, sq: Rect, strength = 1): Promise<Pixels> {
+    const [x0, y0, n, rgba] = await page.evaluate(async ([src, cx, cy, side, alpha]) => {
         const im = new Image();
         im.src = src;
         await im.decode();
@@ -173,12 +193,13 @@ async function cardAsDrawn(page: Page, id: string, sq: Rect): Promise<Pixels> {
         const dw = im.naturalWidth * fit, dh = im.naturalHeight * fit;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
+        ctx.globalAlpha = alpha;
         ctx.drawImage(im, cx - dw / 2 - x0, cy - dh / 2 - y0, dw, dh);
         const d = ctx.getImageData(0, 0, n, n).data;
         let s = '';
         for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
         return [x0, y0, n, btoa(s)] as const;
-    }, [cardFile(id), sq.x + sq.width / 2, sq.y + sq.height / 2, sq.width] as const);
+    }, [cardFile(id), sq.x + sq.width / 2, sq.y + sq.height / 2, sq.width, strength] as const);
     return { x0, y0, w: n, h: n, data: Buffer.from(rgba, 'base64') };
 }
 
@@ -204,23 +225,26 @@ function whichCard(frame: Pixels, sq: Rect, candidates: ReadonlyMap<string, Pixe
     return { card, scores };
 }
 
-/** The cards a lane can show, each as drawn in one square. */
-async function candidatesFor(page: Page, items: readonly Item[], sq: Rect): Promise<Map<string, Pixels>> {
+/** The cards a lane can show, each as drawn in one square at a strength. */
+async function candidatesFor(page: Page, items: readonly Item[], sq: Rect, strength = 1): Promise<Map<string, Pixels>> {
     const out = new Map<string, Pixels>();
-    for (const [id] of items) if (!out.has(id)) out.set(id, await cardAsDrawn(page, id, sq));
+    for (const [id] of items) if (!out.has(id)) out.set(id, await cardAsDrawn(page, id, sq, strength));
     return out;
 }
 
 /**
  * Each card a lane of a frame shows, read from its pixels in its own beat's column, as [card, beat] with how unlike its
- * file it is: the frame must have every card unfaded and none lit over (before the first beat).
+ * file it is: the frame must have every card unfaded and none lit over (before the first beat). A card that only goes on
+ * from another is read against the files drawn paler, as it is; `full` is how unlike its file at full strength it is, so
+ * a test can say that it is paler and not a fresh card.
  */
 async function cardsShown(page: Page, f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', items: readonly Item[]) {
-    const out: { card: string; at: number; score: number; scores: Record<string, number> }[] = [];
-    for (const [, at] of items) {
+    const out: { card: string; at: number; score: number; full: number; scores: Record<string, number> }[] = [];
+    for (const item of items) {
+        const [id, at] = item;
         const sq = pictureIn(g, lane, at);
-        const { card, scores } = whichCard(f, sq, await candidatesFor(page, items, sq));
-        out.push({ card, at, score: scores[card], scores });
+        const { card, scores } = whichCard(f, sq, await candidatesFor(page, items, sq, goesOn(item) ? TIED.picture : 1));
+        out.push({ card, at, score: scores[card], full: Math.round(unlike(f, sq, await cardAsDrawn(page, id, sq)) * 10) / 10, scores });
     }
     return out;
 }
@@ -264,14 +288,75 @@ function litColumnIn(f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', item
     return { n, x0, x1, y0, y1 };
 }
 
-const INK_RGB = [27, 23, 64];
-/** Whether a card is ringed: the top edge of its white back is the ring's ink (the ring is drawn over the edge). */
-const ringed = (f: Pixels, r: Rect) => near(rgbAt(f, Math.round(r.x + r.width / 2), Math.floor(r.y)), INK_RGB, 40);
+/**
+ * How much of a card's top edge is dark, from 0 to 1: the share of the pixels along the edge of its white back, between
+ * its round corners, that are ink in the darkest of the rows the edge is drawn over. A ring is drawn over the whole edge;
+ * a card that goes on has a thin edge in dashes, dark for a part of its length; any other card has none.
+ */
+function edgeInk(f: Pixels, r: Rect): number {
+    const x0 = Math.ceil(r.x + r.width * 0.15), x1 = Math.floor(r.x + r.width * 0.85);
+    let most = 0;
+    for (let y = Math.floor(r.y) - 1; y <= Math.floor(r.y) + 1; y++) {
+        let dark = 0;
+        for (let x = x0; x < x1; x++) {
+            const c = rgbAt(f, x, y);
+            if (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 150) dark++;
+        }
+        most = Math.max(most, dark / (x1 - x0));
+    }
+    return most;
+}
+/** Whether a card is ringed: ink all along the top edge of its white back (the ring is drawn over the edge). */
+const ringed = (f: Pixels, r: Rect) => edgeInk(f, r) > 0.9;
+/** Whether a card's edge is in dashes: ink along a part of it, and not all. */
+const inDashes = (f: Pixels, r: Rect) => { const e = edgeInk(f, r); return e > 0.25 && e < 0.8; };
+
+/** Where a mask covers a tile drawn in `r` (drawContentMask), less the corners it rounds and a pixel's edge. */
+function coveredOf(r: Rect, k: number): Rect {
+    const margin = Math.max(3 * k, Math.min(14 * k, Math.min(r.width, r.height) * 0.1));
+    const iw = r.width - 2 * margin, ih = r.height - 2 * margin;
+    const cut = 0.35 * Math.min(10 * k, iw / 2, ih / 2) + 1;
+    return { x: r.x + margin + cut, y: r.y + margin + cut, width: iw - 2 * cut, height: ih - 2 * cut };
+}
+
+/**
+ * Whether the middle of a box shows the stave's lines and no more: each row of it one colour from side to side. A note,
+ * its stem, a rest, a tie or the bar along a held note's beats is not.
+ */
+function onlyLines(p: Pixels, r: Rect): boolean {
+    const x0 = Math.ceil(r.x + r.width * 0.15), x1 = Math.floor(r.x + r.width * 0.85);
+    for (let y = Math.ceil(r.y + r.height * 0.1); y < Math.floor(r.y + r.height * 0.9); y++) {
+        const first = rgbAt(p, x0, y);
+        for (let x = x0 + 1; x < x1; x++) if (!near(rgbAt(p, x, y), first, 10)) return false;
+    }
+    return true;
+}
+
+/** How many rows of the middle of a box have something drawn on them: a row is told by the pixel at its start, which is not the paper's white. */
+function rowsDrawnIn(p: Pixels, r: Rect): number {
+    const x = Math.ceil(r.x + r.width * 0.5);
+    let rows = 0;
+    for (let y = Math.ceil(r.y + r.height * 0.1); y < Math.floor(r.y + r.height * 0.9); y++) {
+        const c = rgbAt(p, x, y);
+        if (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 240) rows++;
+    }
+    return rows;
+}
+
+/** How many pixels of `r` are more than `tol` from the colour most of them are: none, where all of it is one colour. */
+function unlikeMost(p: Pixels, r: Rect, tol: number): number {
+    const px = [...pixelsIn(p, r)].map(({ c }) => c);
+    const counts = new Map<string, number>();
+    for (const c of px) counts.set(c.join(), (counts.get(c.join()) ?? 0) + 1);
+    const most = [...counts].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    return px.filter((c) => !near(c, most, tol)).length;
+}
 
 /**
  * The fixture's frames in a style, at 640 x 360. Before the first beat: every card in its own beat's column, as its file
- * draws it, none ringed and nothing lit. Then at each beat: its box lit on the stave and its column lit in both card
- * lanes, the card sounding ringed (through a held beat, the card held), those sung faded, and those to come as they were.
+ * draws it (a card that only goes on from another paler, its edge in dashes), none ringed and nothing lit. Then at each
+ * beat: its box lit on the stave and its column lit in both card lanes; the card the note was struck on ringed, through
+ * every beat of the note, and no other; those sung faded, a note's cards together; and the rest as they were.
  */
 async function expectTheBeats(page: Page, style: LanesStyle): Promise<void> {
     const H = 360;
@@ -283,7 +368,20 @@ async function expectTheBeats(page: Page, style: LanesStyle): Promise<void> {
         expect(shown.map((c) => [c.card, c.at]), `${lane}: each card in its own beat's column (${JSON.stringify(shown.map((c) => c.scores))})`)
             .toEqual(items.map(([card, at]) => [card, at]));
         for (const c of shown) expect(c.score, `${lane} ${c.card} at ${c.at}: as its file draws it`).toBeLessThan(4);
-        for (const [card, at] of items) expect(ringed(before, cardIn(g, lane, at)), `${lane} ${card} at ${at}: none ringed before the first beat`).toBe(false);
+        for (const item of items) {
+            const [card, at] = item, what = `${lane} ${card} at ${at}`;
+            expect(ringed(before, cardIn(g, lane, at)), `${what}: none ringed before the first beat`).toBe(false);
+            // A card that goes on is not a fresh attack, and does not look like one: paler than its file, its edge in
+            // dashes. Every other card is its file, with no edge.
+            const full = shown.find((c) => c.at === at)!.full;
+            if (goesOn(item)) {
+                expect(full, `${what}: paler than its file`).toBeGreaterThan(8);
+                expect(inDashes(before, cardIn(g, lane, at)), `${what}: its edge in dashes (${edgeInk(before, cardIn(g, lane, at)).toFixed(2)})`).toBe(true);
+            } else {
+                expect(full, `${what}: its file at full strength`).toBeLessThan(4);
+                expect(edgeInk(before, cardIn(g, lane, at)), `${what}: no edge`).toBeLessThan(0.05);
+            }
+        }
         expect(litColumnIn(before, g, lane, items).n, `${lane}: nothing lit in the count-in`).toBe(0);
     }
     expect(colourIn(before, areaOf(g, 'notation').rect, PLAIN).n, 'notation: nothing lit in the count-in').toBeLessThan(10);
@@ -306,7 +404,8 @@ async function expectTheBeats(page: Page, style: LanesStyle): Promise<void> {
                 const [card, at] = item;
                 const state = stateAt(item, beat);
                 const what = `beat ${beat}, ${lane} ${card} at ${at} (${state})`;
-                expect(ringed(f, cardIn(g, lane, at)), `${what}: ringed while it sounds, and only then`).toBe(state === 'sounding');
+                expect(ringed(f, cardIn(g, lane, at)), `${what}: ringed while its note sounds, if the note was struck on it, and only then`).toBe(state === 'sounding');
+                if (goesOn(item) && state !== 'sung') expect(inDashes(f, cardIn(g, lane, at)), `${what}: its edge in dashes still`).toBe(true);
                 const d = differ(f, before, pictureIn(g, lane, at));
                 if (state === 'sung') expect(d, `${what}: faded`).toBeGreaterThan(5);
                 else expect(d, `${what}: as it was`).toBeLessThan(0.5);
@@ -318,7 +417,7 @@ async function expectTheBeats(page: Page, style: LanesStyle): Promise<void> {
 test.describe('See Song\'s lanes: a tune written on the stave, three ways at once @lanes', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('written by its keys, the brief\'s tune in Lanes: every card in its own beat\'s column, the beat now lit in its column in all three lanes, the card sounding ringed and those sung faded; a tie under the two cards of the note held over the bar line', async ({ page }) => {
+    test('written by its keys, the brief\'s tune in Lanes: every card in its own beat\'s column, the beat now lit in its column in all three lanes, the card a note is struck on ringed while it sounds and those sung faded; a tie under the two cards of the note held over the bar line, the second paler and in dashes', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
         await page.locator('#stave-key').selectOption('55');
@@ -355,10 +454,60 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         const tieUnder = (a: number, b: number) => {
             const [ra, rb] = [cardIn(g720, 'rhythm', a), cardIn(g720, 'rhythm', b)];
             const x0 = ra.x + ra.width / 2, x1 = rb.x + rb.width / 2;
-            return inkIn(f, { x: x0, y: ra.y + ra.height + 1, width: x1 - x0, height: 10 * g720.k });
+            // From just under the cards: clear of the edge in dashes of a card that goes on, which is drawn over its foot.
+            return inkIn(f, { x: x0, y: ra.y + ra.height + 1.5 * g720.k, width: x1 - x0, height: 10 * g720.k });
         };
         expect(tieUnder(3, 4), 'ta at beat 3 tied to ta at beat 4').toBeGreaterThan(150);
         for (const [a, b] of [[0, 1], [1, 3], [4, 5], [5, 6]]) expect(tieUnder(a, b), `beats ${a} and ${b}: two notes, no tie`).toBe(0);
+
+        // On the F sharp's second beat the bell that was struck is still the one ringed, and it says a minim: the beat's
+        // column is lit beside it, with no second bell in it ("One bell per sounding note"). In the rhythm lane the ring
+        // is on the ta that was struck, and the ta tied on is in the lit column, paler and in dashes.
+        const held = await frameAt(page, midOf(4), 720);
+        expect([ringed(held, cardIn(g720, 'pitch', 3)), ringed(held, cardIn(g720, 'rhythm', 3)), ringed(held, cardIn(g720, 'rhythm', 4))], 'the rings on beat 4').toEqual([true, true, false]);
+        expect(inDashes(held, cardIn(g720, 'rhythm', 4)), 'the ta tied on: in dashes').toBe(true);
+        const column4 = pictureIn(g720, 'pitch', 4);
+        expect(extentIn(held, column4, litLike).n, 'the bells\' column on beat 4: lit, with no card in it').toBeGreaterThan(0.6 * column4.width * column4.height);
+        expect(badgeInk(held, pictureIn(g720, 'pitch', 3)), 'the bell struck says how long its note is').toBeGreaterThan(20);
+    });
+
+    test('each lane\'s label shows its section\'s picture without the picture\'s dark frame', async ({ page }) => {
+        // The owner, 22 December 2026: "Remove unwanted frames through presentation cropping or masking only. Preserve the
+        // originals." The pictures (the menu's own) have a dark frame at their edge, and a thin arc of it showed at the
+        // top, the foot and each side of every label's circle. The picture is now drawn larger than its circle, so the
+        // frame falls outside: at the circle's rim, at each of those four places, the picture is its light ground. (With
+        // the frame in sight the rim was 109 to 188 bright of 255 there; without it, 223 to 254.)
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        for (const style of ['lanes', 'lanesGrid'] as const) {
+            await chooseLanes(page, style);
+            for (const H of [360, 720] as const) {
+                const f = await frameAt(page, BEFORE, H);
+                const g = geoOf(style, (H * 16) / 9, H);
+                for (const a of g.areas) {
+                    const { cx, cy, size } = a.label.icon, r = size / 2 - g.k;
+                    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                        // The outermost pixel of the circle the picture is cut to.
+                        const [x, y] = [Math.floor(cx + dx * (r - 0.5)), Math.floor(cy + dy * (r - 0.5))];
+                        const c = rgbAt(f, x, y);
+                        expect(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], `${style} at ${H}, ${a.lane}: at ${dx}, ${dy} of its circle's rim (${c})`).toBeGreaterThan(210);
+                    }
+                }
+            }
+        }
+        // The pictures' files are as they were: the frame is there, 4 to 20 pixels in, in each of them.
+        const frames = await page.evaluate(async (files) => Promise.all(files.map(async (src) => {
+            const im = new Image();
+            im.src = src;
+            await im.decode();
+            const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(im, 0, 0);
+            const d = ctx.getImageData(0, Math.floor(c.height / 2), 30, 1).data;
+            return [im.naturalWidth, [...Array(30).keys()].filter((x) => d[x * 4 + 3] > 200 && d[x * 4] + d[x * 4 + 1] + d[x * 4 + 2] < 270).length];
+        })), ['rhythm', 'notation', 'pitch'].map((n) => `data:image/png;base64,${fs.readFileSync(path.join(ROOT, `src/hub/icons/${n}.png`)).toString('base64')}`));
+        for (const [width, dark] of frames) expect([width, dark >= 8], 'a 560-pixel picture with its frame').toEqual([560, true]);
     });
 
     test('each lane\'s name, in the app\'s font, fits the rows\' column of labels, so the rows draw it as big as the grid does', async ({ page }) => {
@@ -395,6 +544,20 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         }
         // The fourth square names the tune: words in ink on its wash.
         expect(inkIn(await frameAt(page, midOf(0), 360), g.about!), 'the title, time and key').toBeGreaterThan(150);
+
+        // The F sharp is held over the line's end. The bell struck, at the end of the first line, says its note's whole
+        // length and keeps the ring on the second beat; the bell written again at the start of the next line says no
+        // length (it is no new note), is paler and in dashes, and is in the lit column, not ringed.
+        const g720 = geoOf('lanesGrid', 1280, 720);
+        const held = await frameAt(page, midOf(4), 720);
+        const [struck, again] = [cardIn(g720, 'pitch', 3), cardIn(g720, 'pitch', 4)];
+        expect([ringed(held, struck), ringed(held, again), inDashes(held, again)], 'on beat 4: the bell struck ringed, the bell written again in dashes').toEqual([true, false, true]);
+        expect(badgeInk(held, pictureIn(g720, 'pitch', 3)), 'the bell struck: its length').toBeGreaterThan(20);
+        expect(badgeInk(held, pictureIn(g720, 'pitch', 4)), 'the bell written again: no length').toBe(0);
+        const lit = litColumnIn(held, g720, 'pitch', BELLS_GRID);
+        expect(lit.n, 'its column lit').toBeGreaterThan(300);
+        expect([lit.x0 >= again.x - LIT_PAD * g720.k - 8, lit.y0 >= again.y - LIT_PAD * g720.k - 3], 'on the second line, round the bell written again').toEqual([true, true]);
+        expect(lit.y0, 'and nothing lit on the first line').toBeGreaterThan(struck.y + struck.height);
     });
 
     test('with Bell colours, each bell is the colour of its note\'s head on the stave, in the box lit: do red, re orange, ti pink', async ({ page }) => {
@@ -431,22 +594,28 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         }
     });
 
-    test('a stage of the scaffold hides its beats\' boxes on the stave and the cards in their columns, and nothing else, in the stage\'s video as in its preview', async ({ page }) => {
+    // A stage hides a beat in every lane. With it goes what would give the beat away: the owner, 22 December 2026,
+    // "suppress ties or fragments that would disclose information intentionally hidden from pupils". KD107: the pitch
+    // written under a hidden box stayed in sight, as did the bar along a hidden note's held beats (at the note's height on
+    // the stave), the ties, and all the rest of a note whose first beat was hidden.
+    test('a stage of the scaffold puts a cover on each beat it hides, in every lane and nowhere else, and draws a note only up to its first hidden beat; in the stage\'s video as in its preview', {
+        tag: ['@KD107'],
+    }, async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
         await writeTheFixture(page);
         await makeVideo(page);
         await chooseLanes(page, 'lanes');
         const saved = await saveAnyway(page);
-        // Stages are given on the Sync view, in See Song: beats 1 and 4 hidden from stage 1.
+        // Stages are given on the Sync view, in See Song: beats 1 and 4 hidden from stage 1. Beat 1 is the A, held through
+        // beat 2; beat 4 is the second beat of the F sharp, struck on beat 3 and tied over the bar line.
         await openApp(page);
         await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'lanes.json' });
         await stagesSwitch(page).check();
         await levelButton(page, 1).click();
         await navItems(page).nth(1).click();
         await navItems(page).nth(4).click();
-        // Stage 1 shows a blank tile: all of it covered, so all of a hidden box or card goes (by default it covers only a
-        // tile's word, the strip at its foot).
+        // Stage 1 shows a blank tile: picture and word both covered (by default it covers only the word).
         await modeButton(page, 'Blank tile').click();
         const stages = await hook(page, 'getStages');
         expect(stages.steps).toEqual([0, 1, 0, 0, 1, 0, 0, 0]);
@@ -455,49 +624,80 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
 
         const W = 640, H = 360, k = H / 360;
         const g = geoOf('lanes', W, H);
-        const hidden = new Set([1, 4]);
-        /** Where a mask covers a tile drawn in `r` (drawContentMask), less the corners it rounds and a pixel's edge. */
-        const coveredOf = (r: Rect): Rect => {
-            const margin = Math.max(3 * k, Math.min(14 * k, Math.min(r.width, r.height) * 0.1));
-            const iw = r.width - 2 * margin, ih = r.height - 2 * margin;
-            const cut = 0.35 * Math.min(10 * k, iw / 2, ih / 2) + 1;
-            return { x: r.x + margin + cut, y: r.y + margin + cut, width: iw - 2 * cut, height: ih - 2 * cut };
-        };
-        /** How many pixels of `r` are more than `tol` from the colour most of them are: none, where all of it is one colour. */
-        const unlikeMost = (p: Pixels, r: Rect, tol: number) => {
-            const px = [...pixelsIn(p, r)].map(({ c }) => c);
-            const counts = new Map<string, number>();
-            for (const c of px) counts.set(c.join(), (counts.get(c.join()) ?? 0) + 1);
-            const most = [...counts].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
-            return px.filter((c) => !near(c, most, tol)).length;
-        };
-        for (const beat of [0, 4, 6]) {
+        const notation = areaOf(g, 'notation');
+        for (const beat of [0, 3, 4, 6]) {
             const t = midOf(beat);
             // Full support is stage 0. Not the preview: choosing how stage 1 looks shows stage 1 there.
             const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, H, { stage: 0 }));
             const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, H, { stage: 1 }));
-            // Where the stage hides, whatever the beat (the page shows them all): each hidden beat's box, and the card in each
-            // hidden beat's column. Beat 4's column holds no bell: ti, from beat 3, is held through it.
-            const masked: { what: string; r: Rect }[] = [];
-            for (const b of hidden) masked.push({ what: `box ${b}`, r: boxIn(g, b) });
-            for (const lane of ['rhythm', 'pitch'] as const) {
-                for (const [card, at] of laneItems('lanes', lane)) if (hidden.has(at)) masked.push({ what: `${lane === 'rhythm' ? 'rhythm' : 'bell'} ${card} at ${at}`, r: pictureIn(g, lane, at) });
+            // The covers, whatever the beat (the page shows them all): one on each hidden beat in every lane. On the stave,
+            // beat 1's box and beat 4's, and the pitch written under the A. In the card lanes, the card in each hidden
+            // beat's column: the A's ta-a and re; the ta tied on, on beat 4; and a bell on beat 4, where the full video
+            // has only the bar along ti: the bell is cut where the stave cuts its note, at the bar line.
+            const masked: { what: string; r: Rect; within: Rect; drawn: boolean }[] = [];
+            for (const b of [1, 4]) masked.push({ what: `box ${b}`, r: boxIn(g, b), within: boxIn(g, b), drawn: true });
+            masked.push({ what: 'the pitch under 1', r: nameRectOf(g, notation, 1), within: nameRectOf(g, notation, 1), drawn: true });
+            for (const [lane, card, at] of [['rhythm', 'ta-a', 1], ['rhythm', 'ta', 4], ['pitch', 're', 1], ['pitch', 'ti', 4]] as const) {
+                masked.push({ what: `${lane === 'rhythm' ? 'rhythm' : 'bell'} ${card} at ${at}`, r: pictureIn(g, lane, at), within: cardIn(g, lane, at), drawn: !(lane === 'pitch' && at === 4) });
             }
-            const inside = (x: number, y: number) => masked.some(({ r }) => x >= r.x - 2 && x <= r.x + r.width + 2 && y >= r.y - 2 && y <= r.y + r.height + 2);
+            // What is left out with them, drawn in the full video and not in the stage's. Of the A, hidden where it is
+            // struck: the bar along its two beats in each card lane, and on the stave in the box it is held through, which
+            // no cover stands on (the stage did not hide it). Of the F sharp, cut at its hidden half: the tie under ta and
+            // ta, the stave's tie, and the bar along ti; and its bell says a crotchet, which is all of it left in sight.
+            const across = (lane: LaneName, x: number) => areaOf(g, lane).rect.x + (x - notation.rect.x);
+            const barAlong = (lane: 'rhythm' | 'pitch', at: number, to: number): Rect => {
+                const card = cardIn(g, lane, at), end = boxIn(g, to);
+                return { x: card.x + card.width + 1, y: card.y + card.height / 2 - 6 * k, width: across(lane, end.x + end.width) - (card.x + card.width + 1), height: 12 * k };
+            };
+            const [ta3, ta4, ti3] = [cardIn(g, 'rhythm', 3), cardIn(g, 'rhythm', 4), pictureIn(g, 'pitch', 3)];
+            const [box2, box3, box4] = [boxIn(g, 2), boxIn(g, 3), boxIn(g, 4)];
+            const gone: { what: string; r: Rect; least: number }[] = [
+                { what: 'rhythm: the bar along ta-a', r: barAlong('rhythm', 1, 2), least: 8 },
+                { what: 'bells: the bar along re', r: barAlong('pitch', 1, 2), least: 8 },
+                { what: 'the stave: the bar along the A, in the box it is held through', r: box2, least: 8 },
+                { what: 'rhythm: the tie under ta and ta', r: { x: ta3.x + ta3.width / 2, y: ta3.y + ta3.height + 1, width: ta4.x + ta4.width / 2 - (ta3.x + ta3.width / 2), height: 12 * k }, least: 8 },
+                { what: 'the stave: the tie from the F sharp', r: { x: box3.x + box3.width / 2, y: box3.y + box3.height / 2, width: box4.x - (box3.x + box3.width / 2), height: box3.height / 2 }, least: 8 },
+                { what: 'bells: the bar along ti', r: barAlong('pitch', 3, 4), least: 8 },
+                { what: 'bells: ti says a crotchet, not a minim', r: { x: ti3.x + ti3.width * 0.08, y: ti3.y + ti3.height * 0.08, width: ti3.width * 0.27, height: ti3.height * 0.27 }, least: 2 },
+            ];
+            // On the F sharp's second beat the full video keeps the ring on the two cards struck; the stage's has moved it
+            // to the covers and the cards struck are sung, as a note that ended there. So then those four cards are not as
+            // they were, nor the shadow round the card sounding, which is soft for 10 pixels and falls 2 lower.
+            const struck = [cardIn(g, 'rhythm', 3), cardIn(g, 'pitch', 3)], covers = [cardIn(g, 'rhythm', 4), cardIn(g, 'pitch', 4)];
+            const shadow = 13 * k;
+            const moved = beat === 4 ? [...struck, ...covers].map((r) => ({ x: r.x - shadow, y: r.y - shadow, width: r.width + 2 * shadow, height: r.height + 2 * shadow })) : [];
+            const inside = (x: number, y: number) => [...masked.map((m) => m.within), ...gone.map((m) => m.r), ...moved].some((r) => x >= r.x - 2 && x <= r.x + r.width + 2 && y >= r.y - 2 && y <= r.y + r.height + 2);
             let outside = 0;
             for (const { x, y, c } of pixelsIn(full, { x: 0, y: 0, width: W, height: H })) {
                 const d = rgbAt(stage, x, y);
                 if (c.some((v, j) => Math.abs(v - d[j]) > 6) && !inside(x, y)) outside++;
             }
-            expect(outside, `beat ${beat}: the stage changes nothing but what it hides (${masked.map((m) => m.what)})`).toBe(0);
-            // Under its mask, a hidden box or card is one plain colour: nothing of its lines or picture shows through, even
-            // on a faded card, where the full video has some to hide.
+            expect(outside, `beat ${beat}: the stage changes nothing but what it hides (${[...masked, ...gone].map((m) => m.what)})`).toBe(0);
+            // Under its cover, a hidden box, pitch or card is one plain colour: nothing of its lines or picture shows
+            // through, even on a faded card, where the full video has some to hide.
             for (const m of masked) {
-                const covered = coveredOf(m.r);
-                expect(unlikeMost(full, covered, 24), `beat ${beat}: ${m.what} has lines or a picture to hide`).toBeGreaterThan(15);
+                const covered = coveredOf(m.r, k);
+                if (m.drawn) expect(unlikeMost(full, covered, 24), `beat ${beat}: ${m.what} has lines, letters or a picture to hide`).toBeGreaterThan(m.what.startsWith('the pitch') ? 6 : 15);
                 expect(unlikeMost(stage, covered, 6), `beat ${beat}: ${m.what} is hidden`).toBe(0);
             }
-            expect(masked.map((m) => m.what), `beat ${beat}: what is hidden`).toEqual(['box 1', 'box 4', 'rhythm ta-a at 1', 'rhythm ta at 4', 'bell re at 1']);
+            // And what went with them is gone: there, the two videos are not the same.
+            for (const m of gone) {
+                const changed = [...pixelsIn(full, m.r)].filter(({ x, y, c }) => c.some((v, j) => Math.abs(v - rgbAt(stage, x, y)[j]) > 12)).length;
+                expect(changed, `beat ${beat}: ${m.what}`).toBeGreaterThan(m.least);
+            }
+            // No cover on the box the A is held through: its lines are in sight, with nothing on them. The bar the full
+            // video has there runs from side to side as the lines do, so it is told by its rows: at least two more.
+            expect(onlyLines(stage, box2), `beat ${beat}: box 2 shows the stave's lines and no more`).toBe(true);
+            expect(rowsDrawnIn(full, box2) - rowsDrawnIn(stage, box2), `beat ${beat}: the rows of the A's bar, which the full video has`).toBeGreaterThanOrEqual(2);
+            // The ring: on the cards struck while the F sharp's first beat sounds, on the covers on its second, where the
+            // full video keeps it on the cards struck. Nothing says that beat 4 goes on from beat 3.
+            if (beat === 3 || beat === 4) {
+                expect(struck.map((r) => ringed(stage, r)), `beat ${beat}: the stage's ring on the cards struck`).toEqual([beat === 3, beat === 3]);
+                expect(covers.map((r) => ringed(stage, r)), `beat ${beat}: the stage's ring on the covers`).toEqual([beat === 4, beat === 4]);
+                expect(struck.map((r) => ringed(full, r)), `beat ${beat}: the full video's ring stays on the cards struck`).toEqual([true, true]);
+            }
+            expect(masked.map((m) => m.what), `beat ${beat}: what is hidden`)
+                .toEqual(['box 1', 'box 4', 'the pitch under 1', 'rhythm ta-a at 1', 'rhythm ta at 4', 'bell re at 1', 'bell ti at 4']);
         }
         // The preview at stage 1 draws what the stage's video does.
         await page.locator('#btn-finish-sync').click();
@@ -511,9 +711,90 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect(shown.data.equals(video.data), 'the preview of stage 1 is its video\'s frame').toBe(true);
     });
 
-    // KD107 and KD108: what a stage leaves in sight of a beat it hides, in a tune written on the stave. The pitch under a
-    // note is written outside its box, and a stage covers the box; a note held over a bar line is written again in the
-    // next box, said again by a card tied on, and (over a line's end) shown again as a bell.
+    test('a stage that hides the beat a note is struck on: one cover there in every lane, and nothing of the note after it, in each of the stage\'s looks', {
+        tag: ['@KD107'],
+    }, async ({ page }) => {
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        // The grid, whose lines are a bar each: the F sharp, struck on beat 3, is held over the line's end onto beat 4.
+        await chooseLanes(page, 'lanesGrid');
+        const saved = await saveAnyway(page);
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'lanes.json' });
+        await stagesSwitch(page).check();
+        await levelButton(page, 1).click();
+        // Beat 3 alone is hidden. Beat 4 showed the same note three times over: on the stave, in the rhythm and as a bell.
+        await navItems(page).nth(3).click();
+        expect((await hook(page, 'getStages')).steps).toEqual([0, 0, 0, 1, 0, 0, 0, 0]);
+
+        const W = 640, H = 360, k = H / 360;
+        const g = geoOf('lanesGrid', W, H);
+        const notation = areaOf(g, 'notation');
+        const frames = async () => ({
+            full: await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 })),
+            stage: await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 })),
+        });
+        const plain = (f: Pixels, r: Rect) => unlikeMost(f, coveredOf(r, k), 6) === 0;
+        const same = (a: Pixels, b: Pixels, r: Rect) => differ(a, b, r) < 0.5;
+        /**
+         * A card's picture above its word, and its word, clear of where the two covers meet: the word is the strip at a
+         * tile's foot, 30% of what a cover covers, which is the tile less a margin (drawContentMask).
+         */
+        const pictureOf = (r: Rect): Rect => ({ ...r, height: r.height * 0.6 });
+        const wordOf = (r: Rect): Rect => ({ ...r, y: r.y + r.height * 0.72, height: r.height * 0.16 });
+        const lanes = ['rhythm', 'pitch'] as const;
+        /** Nothing of the note on beat 4: the stave's box holds its lines alone, and no card stands in that column. */
+        const nothingOnBeat4 = (f: { full: Pixels; stage: Pixels }, look: string) => {
+            expect(onlyLines(f.stage, boxIn(g, 4)), `${look}: box 4 shows the stave's lines and no more`).toBe(true);
+            expect(onlyLines(f.full, boxIn(g, 4)), `${look}: where the full video has the note written again`).toBe(false);
+            for (const lane of lanes) {
+                // A card, covered or not, has a white back round its picture: here there is the lane's own colour alone.
+                expect(unlikeMost(f.stage, cardIn(g, lane, 4), 6), `${look}: no card in ${lane} on beat 4`).toBe(0);
+                expect(unlikeMost(f.full, cardIn(g, lane, 4), 24), `${look}: where the full video has one`).toBeGreaterThan(15);
+            }
+            // The cover is on the beat the stage hides, and nowhere else: the next beats are as they were.
+            for (const b of [1, 5, 6]) expect(same(f.full, f.stage, boxIn(g, b)), `${look}: box ${b} as it was`).toBe(true);
+        };
+
+        // Blank tile: beat 3's box, the pitch under it and its card in each lane covered.
+        await modeButton(page, 'Blank tile').click();
+        let f = await frames();
+        expect(plain(f.stage, boxIn(g, 3)), 'blank: box 3 covered').toBe(true);
+        expect(plain(f.stage, nameRectOf(g, notation, 3)), 'blank: the pitch under beat 3 covered').toBe(true);
+        for (const lane of lanes) expect(plain(f.stage, pictureIn(g, lane, 3)), `blank: ${lane} on beat 3 covered`).toBe(true);
+        nothingOnBeat4(f, 'blank');
+
+        // Word only: the pictures covered (the box whole, each card above its word); the words in sight.
+        await modeButton(page, 'Word only').click();
+        f = await frames();
+        expect(plain(f.stage, boxIn(g, 3)), 'word only: box 3 covered').toBe(true);
+        expect(same(f.full, f.stage, nameRectOf(g, notation, 3)), 'word only: the pitch under beat 3 in sight').toBe(true);
+        for (const lane of lanes) {
+            expect(differ(f.full, f.stage, pictureOf(pictureIn(g, lane, 3))), `word only: ${lane} on beat 3, its picture covered`).toBeGreaterThan(3);
+            expect(same(f.full, f.stage, wordOf(pictureIn(g, lane, 3))), `word only: ${lane} on beat 3, its word in sight`).toBe(true);
+        }
+        nothingOnBeat4(f, 'word only');
+
+        // Picture only, the look a stage has until another is chosen: the words covered, the pictures in sight, and so
+        // nothing is left out. On the stave the picture is the box, with its notes and its tie, low notes and all; the
+        // word is the pitch under it. Beat 4 is not hidden: its cards are as they were, words and all.
+        await modeButton(page, 'Picture only').click();
+        f = await frames();
+        for (const b of [3, 4]) expect(same(f.full, f.stage, boxIn(g, b)), `picture only: box ${b} as it was`).toBe(true);
+        expect(plain(f.stage, nameRectOf(g, notation, 3)), 'picture only: the pitch under beat 3 covered').toBe(true);
+        expect(unlikeMost(f.full, coveredOf(nameRectOf(g, notation, 3), k), 24), 'which the full video has to hide').toBeGreaterThan(6);
+        for (const lane of lanes) {
+            expect(same(f.full, f.stage, pictureOf(pictureIn(g, lane, 3))), `picture only: ${lane} on beat 3, its picture as it was`).toBe(true);
+            expect(differ(f.full, f.stage, wordOf(pictureIn(g, lane, 3))), `picture only: ${lane} on beat 3, its word covered`).toBeGreaterThan(2);
+            expect(same(f.full, f.stage, cardIn(g, lane, 4)), `picture only: ${lane} on beat 4 as it was`).toBe(true);
+        }
+    });
+
+    // KD108: on the sheet, the style a tune written on the stave opens in, a stage leaves the same in sight as KD107
+    // says of the lanes. The sheet's covers are See Song's own, over the tiles of the board's page, which are the beats'
+    // boxes; the pitch under a note is drawn on that page outside its box.
     /** A stage 1 that hides `beats` behind a blank tile, on the Sync view of the video saved in `style`. */
     async function hideBeats(page: Page, style: 'sheet' | LanesStyle, beats: readonly number[]): Promise<void> {
         await startMaking(page);
@@ -532,40 +813,6 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
     /** Where the pitch under a beat's note is written: under its box and as wide, 1.9 stave spaces deep under a box of 7.3. */
     const pitchUnder = (box: Rect): Rect => ({ x: box.x, y: box.y + box.height, width: box.width, height: (box.height * 1.9) / 7.3 });
     const darkIn = (p: Pixels, r: Rect) => [...pixelsIn(p, r)].filter(({ c }) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 110).length;
-
-    test.fail('in the lanes, a stage that hides a note covers the pitch written under its box', {
-        tag: ['@known-defect', '@KD107', '@C09'],
-        annotation: {
-            type: 'known-defect',
-            description: 'In a lanes video a stage covers a hidden beat\'s box on the stave and the card in its column, and leaves in sight what gives the beat away: the pitch written under the box, which is outside it (drawStave, src/lanes/draw.ts, masks boxRectOf alone); the bar along a hidden note\'s held beats, at the note\'s own height; and the ties.',
-        },
-    }, async ({ page }) => {
-        test.setTimeout(150_000);
-        await hideBeats(page, 'lanes', [1]);
-        const H = 360, g = geoOf('lanes', 640, H);
-        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 }));
-        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
-        const under = pitchUnder(boxIn(g, 1));
-        expect(darkIn(full, under), 'the full video writes the A under its note').toBeGreaterThan(8);
-        expect(darkIn(stage, under), 'and the stage, which hides the A, does not').toBe(0);
-    });
-
-    test.fail('in the lanes, a stage that hides the beat a note is struck on hides the bell written again on the next line', {
-        tag: ['@known-defect', '@KD107', '@C09'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A stage hides a card by the beat of its own column (drawCard, src/lanes/draw.ts: stage.hidden(p.from)). A note held over a bar line has a second column: with only its first beat hidden, the second shows the note written again on the stave, the card tied on, and in the grid the bell written again, in full.',
-        },
-    }, async ({ page }) => {
-        test.setTimeout(150_000);
-        await hideBeats(page, 'lanesGrid', [3]);
-        const H = 360, g = geoOf('lanesGrid', 640, H);
-        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 }));
-        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
-        // The bell struck is covered; so must be the bell written again at the start of the next line.
-        expect(differ(full, stage, pictureIn(g, 'pitch', 3)), 'ti at beat 3 is covered').toBeGreaterThan(5);
-        expect(differ(full, stage, pictureIn(g, 'pitch', 4)), 'and ti written again at beat 4').toBeGreaterThan(5);
-    });
 
     test.fail('on the sheet of a tune written on the stave, a stage that hides a note covers the pitch written under its box', {
         tag: ['@known-defect', '@KD108', '@C09'],

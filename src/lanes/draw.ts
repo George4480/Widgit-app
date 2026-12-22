@@ -4,24 +4,43 @@
 //   Rhythm    the syllable cards said, each over its note: a held card's length a soft bar along its beats, as the stave
 //             shows a held note, and a tie under two cards that are one note held over a bar line
 //   Notation  the tune's stave, drawn as Notation draws it at the lanes' spacing, its beat's box lit as the sheet lights it
-//   Pitch     a bell a note, under its note, its length on it in the corner and as a soft bar along its beats
+//   Pitch     one bell a note, under its note, its whole length on it in the corner and as a soft bar along its beats
 //
 // A page of whole bars is shown. The beat now is lit in its column in every lane, as its box on the stave is; the card
-// sounding is ringed, those already sung are faded, and those to come are clear. The page turns at a bar line. A card
-// held over the end of a line is drawn again at the start of the next, tied, as a note is written again over a line's end.
+// sounding is ringed, those already sung are faded, and those to come are clear. The page turns at a bar line.
+//
+// A note is struck once, and the ring is on the card it is struck on for as long as it sounds: the beat's column moves
+// on, lit, and the ring stays (the owner, 22 December 2026: "Keep the sounding card ringed while the yellow beat highlight
+// advances. On held beats, highlight the continuation column rather than creating a duplicate sounding card"). A card
+// that only goes on sounding a note struck before it is never ringed, and is drawn so that it cannot be taken for a fresh
+// attack: paler, its edge in dashes, and tied to what it goes on from ("Keep tied continuations visually distinct from
+// fresh attacks"). There are two kinds:
+//   - a rhythm card tied to the one before it: the rhythm is split at a bar line, as the stave splits it;
+//   - a bell written again at the start of a line or a page that its note is held over onto, as a note is written again
+//     over a line's end ("One bell per sounding note"; "Repeat a tied bell only when a line/page wrap requires it").
 //
 // The lanes' labels and the ring are the app's dark ink, not the canon's voice colours, which would read as bell colours.
-// A stage of the scaffold hides a beat's box and the card in that beat's column, with the sheet's own masks.
+//
+// A stage of the scaffold hides beats, each in a look: its picture, its word, or both. A card's picture is over its word;
+// on the stave a beat's picture is its box and its word is the pitch written under its note. The covers are the sheet's
+// own masks. What a stage shows is worked out in one place for the cards (stagedItems) and one for the stave
+// (stagedScene), by one rule (the owner, 22 December 2026: "suppress ties or fragments that would disclose information
+// intentionally hidden from pupils"):
+//   - a cover stands on each beat whose picture the stage hides, in every lane, and nowhere else;
+//   - a note is drawn up to its first such beat, as a note that ends there: no card, note, tie or bar of it from there
+//     on, its ring and its fade ending there, and a bell saying the length of what is left in sight;
+//   - a beat whose word alone is hidden has its word covered, and nothing else changes.
 //
 // Draws on the context it is given; the pictures and the colours of the masks come from the caller.
 
-import { STAVE_PAGE, boxLeft, keyOfTune, type StaveTune } from '../notation/stave-board';
+import { STAVE_PAGE, boxLeft, boxOf, keyOfTune, type StaveTune } from '../notation/stave-board';
 import { HOLD, paintLitBox, paintScene, staveScene, type Scene } from '../notation/stave-page';
 import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
 import {
-    CARD, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, barLinesIn, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry, lineSpan, pageOf,
+    CARD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry, lineSpan,
+    nameRectOf, pageOf,
     type Label, type LaneArea, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from './layout';
 
@@ -89,6 +108,88 @@ export function washOf(background: string, hue: string, amount = WASH): string {
     return `rgb(${mix[0]}, ${mix[1]}, ${mix[2]})`;
 }
 
+/** How a stage hides something, or null where it is shown. */
+export type Hides = ResolvedMaskMode | null;
+
+/** How a stage hides beat `b`: the look chosen for that beat, or null where it is shown (and with no stage). */
+export const lookAt = (stage: LanesStage | undefined, b: number): Hides => (stage?.hidden(b) ? stage.mode(b) : null);
+
+/** Whether a look covers the picture (a card's, and its length with it; on the stave, a beat's box) and whether it covers the word. */
+export const coversPicture = (h: Hides): boolean => h === 'blank' || h === 'word';
+export const coversWord = (h: Hides): boolean => h === 'blank' || h === 'symbol';
+/** A look that covers the word and leaves the picture, or null: all that a stage does to a card it goes on showing. */
+const wordAlone = (h: Hides): Hides => (coversWord(h) && !coversPicture(h) ? h : null);
+
+/**
+ * For each beat of a tune, the beat its note is drawn up to at a stage: the first of the note's beats whose picture the
+ * stage hides, or Infinity where it hides none of them. A silent beat is a note of its own.
+ */
+export function cutBeats(tune: StaveTune, beats: number, look: (beat: number) => Hides): number[] {
+    const out = Array.from({ length: Math.max(0, beats) }, (_, b) => (coversPicture(look(b)) ? b : Infinity));
+    for (const n of tune.notes) {
+        if (n.step === null) continue;
+        const end = Math.min(n.at + n.beats, out.length);
+        let cut = n.at;
+        while (cut < end && !coversPicture(look(cut))) cut++;
+        for (let b = n.at; b < end; b++) out[b] = cut < end ? cut : Infinity;
+    }
+    return out;
+}
+
+/** A card as a stage shows it. */
+export interface StagedItem extends LaneItem {
+    /** How the stage hides it: a cover's look, the word's alone on a card that is shown, or null. */
+    readonly hides: Hides;
+    /** The beats a bell's badge says, where they are not the beats it is drawn for: see stagedItems. */
+    readonly says?: number;
+}
+
+/**
+ * A lane's cards as a stage shows them (`look`: how it hides each beat). For each note, which is a card and the cards
+ * tied on to it:
+ *   - the note is drawn up to the first of its beats whose picture is hidden: the cards that start before it, the last
+ *     of them ending there. They are a note that ends there, so its ring and its fade end there too, and nothing ties
+ *     it to what is hidden;
+ *   - a cover stands on each of the note's beats, from there on, whose picture is hidden, and nothing else of the note
+ *     is shown. A cover is the card that starts on its beat, in the beat's look; on a beat a card is only held through,
+ *     where no word is written, it is a blank cover whatever the look. It is drawn for the beats up to the next cover or
+ *     the note's end, which is how long it is ringed;
+ *   - a card that is shown has its word covered where the stage hides its beat's word alone.
+ * `oneCard` is for the bells, one card a note: a bell is cut as the stave cuts its note, so its cards start at the note's
+ * first beat and at each bar line (`bar` beats a bar). A bell that is cut says, on its badge, the length of the notes
+ * left in sight on the stave, which writes a note once in each bar: the one written in the bar the cut falls in starts
+ * before the cut, so it is in sight, and says all its length in that bar (`says`, where that is more than the beats the
+ * bell is drawn for).
+ */
+export function stagedItems(items: readonly LaneItem[], look: (beat: number) => Hides, bar: number, oneCard: boolean): StagedItem[] {
+    const hidden = (b: number) => coversPicture(look(b));
+    const out: StagedItem[] = [];
+    for (let i = 0; i < items.length;) {
+        let j = i;
+        while (items[j + 1]?.tied) j++;
+        const note = items.slice(i, j + 1);
+        i = j + 1;
+        const end = note[note.length - 1].at + note[note.length - 1].beats;
+        let cut = note[0].at;
+        while (cut < end && !hidden(cut)) cut++;
+        for (const it of note) {
+            if (it.at >= cut) break;
+            const beats = Math.min(it.beats, cut - it.at);
+            // The note written in the bar the cut is in starts before the cut, so it is in sight: the badge counts it whole.
+            const says = oneCard && cut < end ? Math.min((Math.floor((cut - 1) / bar) + 1) * bar, end) - it.at : beats;
+            out.push({ ...it, beats, hides: wordAlone(look(it.at)), ...(says !== beats ? { says } : {}) });
+        }
+        const covers: number[] = [];
+        for (let b = cut; b < end; b++) if (hidden(b)) covers.push(b);
+        covers.forEach((b, n) => {
+            const under = note.filter((it) => it.at <= b).pop()!;
+            const starts = under.at === b || (oneCard && b % bar === 0);
+            out.push({ at: b, beats: (covers[n + 1] ?? end) - b, card: under.card, tied: false, hides: starts ? look(b) : 'blank' });
+        });
+    }
+    return out;
+}
+
 /** The page a frame shows: the first before the first beat, the last after the music ends. */
 export const shownPage = (g: LanesGeometry, beat: number, beats: number): number => pageOf(g.layout, Math.min(Math.max(beat, 0), Math.max(beats - 1, 0)));
 
@@ -125,10 +226,10 @@ function clipTo(ctx: CanvasRenderingContext2D, r: Rect) {
 
 /**
  * A card as a page shows it: the part of an item on one line of the page, from its first beat there for `beats` beats.
- * `head` is the item's own first beat; a card that is not is the item held over from the line before, drawn again.
+ * `head` is the item's own first beat; a card that is not is the item held over from the line before, written again.
  */
-export interface Placed {
-    readonly item: LaneItem;
+export interface Placed<T extends LaneItem = LaneItem> {
+    readonly item: T;
     readonly index: number;
     readonly line: number;
     readonly from: number;
@@ -140,9 +241,9 @@ export interface Placed {
 }
 
 /** The cards of `items` that page `page` shows, split at the ends of its lines, in order. */
-export function placedOn(items: readonly LaneItem[], perLine: number, perPage: number, page: number): Placed[] {
+export function placedOn<T extends LaneItem>(items: readonly T[], perLine: number, perPage: number, page: number): Placed<T>[] {
     const first = page * perPage, end = first + perPage;
-    const out: Placed[] = [];
+    const out: Placed<T>[] = [];
     items.forEach((item, index) => {
         const itemEnd = item.at + item.beats;
         for (let from = Math.max(item.at, first); from < Math.min(itemEnd, end);) {
@@ -163,9 +264,27 @@ export function placedOn(items: readonly LaneItem[], perLine: number, perPage: n
     return out;
 }
 
-/** Whether a card has been sung (faded), is sounding (ringed) or is to come, at `beat` (-1 before the first: all to come). */
-const stateOf = (p: Placed, beat: number): 'past' | 'now' | 'next' =>
-    beat < 0 ? 'next' : p.from + p.beats <= beat ? 'past' : p.from <= beat ? 'now' : 'next';
+/** Whether a card only goes on sounding a note struck before it: tied to the card before it, or written again over a line's end. */
+export const goesOn = (p: Placed): boolean => !p.head || p.item.tied;
+
+/** The beat after the last of the note a card is of: the end of the last card tied on to it, or its own. */
+export function noteEndOf(items: readonly LaneItem[], index: number): number {
+    let i = index;
+    while (items[i + 1]?.tied) i++;
+    return items[i].at + items[i].beats;
+}
+
+/**
+ * Whether a card has been sung (faded), is sounding (ringed) or is to come, at `beat` (-1 before the first: all to come).
+ * The card a note is struck on sounds for as long as the note does: through the cards tied on to it, and the beats it is
+ * held over onto the next line or page. A card that only goes on from it is never the one sounding. All of a note's
+ * cards are faded together, once it has ended.
+ */
+export function stateOf(p: Placed, beat: number, items: readonly LaneItem[]): 'past' | 'now' | 'next' {
+    if (beat < 0) return 'next';
+    if (noteEndOf(items, p.index) <= beat) return 'past';
+    return !goesOn(p) && p.item.at <= beat ? 'now' : 'next';
+}
 
 // ---- Cards ----
 
@@ -173,8 +292,10 @@ const stateOf = (p: Placed, beat: number): 'past' | 'now' | 'next' =>
 function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, items: readonly LaneItem[], f: LanesFrame, page: number) {
     if (!area.cards || items.length === 0) return;
     const k = g.k;
-    const { perLine, perPage } = g.layout;
-    const placed = placedOn(items, perLine, perPage, page);
+    const { perLine, perPage, time } = g.layout;
+    const look = (b: number): Hides => lookAt(f.stage, b);
+    // The lane's cards, or at a stage what the stage shows of them: from here on a cover is a card like any other.
+    const cards: readonly StagedItem[] = f.stage ? stagedItems(items, look, time, area.lane === 'pitch') : items.map((it) => ({ ...it, hides: null }));
     // The beat now is lit in its column, as its box on the stave is, before the cards are drawn over it.
     const beat = f.beat >= 0 ? Math.min(f.beat, f.lanes.beats - 1) : -1;
     if (beat >= 0 && pageOf(g.layout, beat) === page) {
@@ -192,20 +313,35 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
         paintLitBox(ctx, lit, f.tune.colours, g.scale);
     }
     drawBarLines(ctx, g, area, page, f.lanes.beats);
-    const shown = new Map<number, { p: Placed; rect: Rect; opacity: number }>();
-    for (const p of placed) {
-        const state = stateOf(p, beat);
-        const opacity = state === 'past' ? PAST_OPACITY : 1;
-        const rect = cardRectOf(g, area, p.from);
-        if (p.beats > 1) drawHold(ctx, g, area, p, rect, opacity);
-        drawCard(ctx, rect, p, f, state === 'now', opacity, area.lane === 'pitch', k);
-        shown.set(p.from, { p, rect, opacity });
+    // A cover is one colour in a lane, whatever it hides: the colour of the lane's first note's card. Covered in its own
+    // card's colour, a hidden rest would be told from a hidden bell by its cover. A word covered alone is covered in
+    // its own card's colour, as the sheet covers it: its picture is in sight beside it.
+    const coverAs = items.find((it) => it.card !== REST_CARD)?.card ?? REST_CARD;
+    const shown = placedOn(cards, perLine, perPage, page)
+        // A cover stands on the beat it hides and nowhere else: it is not written again over a line's or a page's end.
+        .filter((p) => p.head || !coversPicture(p.item.hides))
+        .map((p) => {
+            const state = stateOf(p, beat, cards);
+            // A card written again over a line's end has its word again: covered where the stage hides that beat's word.
+            const hides = p.head ? p.item.hides : wordAlone(look(p.from));
+            return { p, state, opacity: state === 'past' ? PAST_OPACITY : 1, rect: cardRectOf(g, area, p.from), hides, cover: coversPicture(hides) };
+        });
+    for (const { p, state, opacity, rect, hides, cover } of shown) {
+        // A cover says nothing of what is under it: no bar along its beats, and no length.
+        if (p.beats > 1 && !cover) drawHold(ctx, g, area, p, rect, opacity);
+        drawCard(ctx, rect, p.item.card, f, {
+            now: state === 'now', opacity, hides, maskAs: cover ? coverAs : p.item.card, tied: goesOn(p),
+            // A bell says how long its note is, once, where it is struck; a rest's card is the Shh, with no length to show.
+            badge: area.lane === 'pitch' && p.head && !cover && p.item.card !== REST_CARD ? p.item.says ?? p.item.beats : 0,
+        }, k);
     }
     // A tie under a card that goes on sounding the note before it: whole where both are on one line, and in two halves
-    // over a line's end, as the stave draws a tie.
+    // over a line's end, as the stave draws a tie. A stage has already cut a note where it hides it, so no tie reaches a
+    // cover; and a cover, though it is drawn for the beats it is ringed through, is tied to nothing.
     const span = lineSpan(g, area);
-    for (const { p, rect, opacity } of shown.values()) {
-        const before = p.head && p.item.tied ? [...shown.values()].find((s) => s.p.index === p.index - 1 && s.p.line === p.line) : undefined;
+    for (const { p, rect, opacity, cover } of shown) {
+        if (cover) continue;
+        const before = p.head && p.item.tied ? shown.find((s) => s.p.index === p.index - 1 && s.p.line === p.line) : undefined;
         if (before) tie(ctx, before.rect, rect, opacity, k);
         else if (p.tieIn) tie(ctx, null, rect, opacity, k, span.from);
         if (p.tieOut) tie(ctx, rect, null, opacity, k, span.to);
@@ -251,8 +387,23 @@ function drawHold(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAre
     ctx.restore();
 }
 
-function drawCard(ctx: CanvasRenderingContext2D, r: Rect, p: Placed, f: LanesFrame, now: boolean, opacity: number, badge: boolean, k: number) {
-    const item = p.item;
+/** How a card is drawn. */
+interface CardLook {
+    /** Sounding: ringed. */
+    readonly now: boolean;
+    readonly opacity: number;
+    /** It goes on sounding a note struck before it: paler, its edge in dashes (TIED). Never with `now`, and never a cover. */
+    readonly tied: boolean;
+    /** How a stage hides it. */
+    readonly hides: Hides;
+    /** The card whose colour its mask is: see drawCards. */
+    readonly maskAs: string;
+    /** The beats its badge says (a bell's whole length), or 0 for no badge. */
+    readonly badge: number;
+}
+
+function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: LanesFrame, look: CardLook, k: number) {
+    const { now, opacity, tied } = look;
     const corner = CARD.corner * k;
     ctx.save();
     ctx.globalAlpha = opacity;
@@ -270,15 +421,22 @@ function drawCard(ctx: CanvasRenderingContext2D, r: Rect, p: Placed, f: LanesFra
         ctx.strokeStyle = INK;
         ctx.lineWidth = RING * k;
         ctx.stroke();
+    } else if (tied) {
+        // No ring for a card that goes on: a thin edge in dashes, whatever the beat.
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = TIED.edge * k;
+        ctx.setLineDash(TIED.dash.map((d) => d * k));
+        ctx.stroke();
+        ctx.setLineDash([]);
     }
     // The picture inside the card's white edge.
     const inset = r.width * 0.06;
     const side = r.width - 2 * inset;
     const x = r.x + inset, y = r.y + inset;
-    const pic = f.card(item.card);
+    const pic = f.card(card);
     // A hidden card's picture, length and mask go on a layer of their own first, placed on whole pixels so the picture
     // is drawn as it would be on the frame; the layer is then laid on the frame at the card's fade.
-    const stage = f.stage?.hidden(p.from) ? f.stage : undefined;
+    const stage = look.hides ? f.stage : undefined;
     const lx = Math.floor(x), ly = Math.floor(y);
     const lw = Math.ceil(x - lx + side), lh = Math.ceil(y - ly + side);
     const layer = stage?.layer(lw, lh) ?? null;
@@ -296,12 +454,16 @@ function drawCard(ctx: CanvasRenderingContext2D, r: Rect, p: Placed, f: LanesFra
         const dw = pic.width * fit, dh = pic.height * fit;
         on.imageSmoothingEnabled = true;
         on.imageSmoothingQuality = 'high';
+        // A card that goes on is paler on its white back. A layer is laid on the frame at the card's fade, so on a layer
+        // the picture is at its own strength alone.
+        const whole = layer ? 1 : opacity;
+        if (tied) on.globalAlpha = whole * TIED.picture;
         on.drawImage(pic.image, ox + (side - dw) / 2, oy + (side - dh) / 2, dw, dh);
+        if (tied) on.globalAlpha = whole;
     }
-    // A bell says how long it is held on this line, as Create's video draws it; a rest's card is the Shh, which has no
-    // length to show.
-    if (badge && item.card !== REST_CARD) drawNoteBadge(on, p.beats, ox + side * 0.115, oy + side * 0.115, side * 0.2, side * 0.2);
-    if (stage) drawContentMask(on, stage.cardColour(item.card), ox, oy, side, side, stage.mode(p.from), stage.wordBand, k);
+    // A bell's length, as Create's video draws it.
+    if (look.badge > 0) drawNoteBadge(on, look.badge, ox + side * 0.115, oy + side * 0.115, side * 0.2, side * 0.2);
+    if (stage && look.hides) drawContentMask(on, stage.cardColour(look.maskAs), ox, oy, side, side, look.hides, stage.wordBand, k);
     if (layer) {
         ctx.drawImage(layer.canvas, 0, 0, lw, lh, lx, ly, lw, lh);
         layer.restore();
@@ -358,11 +520,43 @@ export function laneScene(tune: StaveTune, g: LanesGeometry, page: number, beats
     return { ...scene, staves, boxes: scene.boxes.filter((b) => b.index < beats) };
 }
 
-/** The stave: the page's lines on white paper, the boxes a stage hides covered, and the beat now's box lit. */
+/**
+ * A page's stave as a stage shows it (`look`: how it hides each beat; `cut`: the beat each beat's note is drawn up to,
+ * from cutBeats). A note is drawn up to its first beat whose picture is hidden: no head of it from there on, no tie to
+ * one, and the bar along its beats stops before it. What stands in a hidden box is not drawn under its cover, since a
+ * stem, a ledger line and a whole bar's rest reach past what a cover hides: so a rest silent through a hidden beat is
+ * not drawn. Where a beat's word is hidden, the pitch written under its note is not drawn.
+ */
+export function stagedScene(scene: Scene, look: (beat: number) => Hides, cut: readonly number[]): Scene {
+    const upTo = (b: number) => cut[b] ?? Infinity;
+    const hidden = (b: number) => coversPicture(look(b));
+    return {
+        ...scene,
+        heads: scene.heads.filter((h) => h.at < upTo(h.at)),
+        holds: scene.holds.flatMap((h) => {
+            const end = Math.min(h.at + h.beats, upTo(h.at));
+            if (end === h.at + h.beats) return [h];
+            // Its head hidden, or no box left that it is held through.
+            if (end <= h.at + 1) return [];
+            const last = boxOf(scene.layout, end - 1).rect;
+            return [{ ...h, beats: end - h.at, to: last.x + last.width - HOLD.end * S }];
+        }),
+        ties: scene.ties.filter((t) => t.joins[1] < upTo(t.joins[1])),
+        rests: scene.rests.filter((r) => !Array.from({ length: r.beats }, (_, i) => r.at + i).some(hidden)),
+        names: scene.names.filter((n) => !coversWord(look(n.at))),
+    };
+}
+
+/**
+ * The stave: the page's lines on white paper, what a stage hides covered (a beat's box, and the pitch under it), and
+ * the beat now's box lit.
+ */
 function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, f: LanesFrame, page: number) {
     if (!area.paper) return;
     const k = g.k, sc = g.scale;
-    const scene = laneScene(f.tune, g, page, f.lanes.beats);
+    const look = (b: number): Hides => lookAt(f.stage, b);
+    const whole = laneScene(f.tune, g, page, f.lanes.beats);
+    const scene = f.stage ? stagedScene(whole, look, cutBeats(f.tune, f.lanes.beats, look)) : whole;
     if (scene.staves.length === 0) return;
     // The paper as long and as deep as the lines drawn on it.
     const side = STAVE_PAGE.band.side * S;
@@ -390,10 +584,19 @@ function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
     const first = page * g.layout.perPage;
     const last = Math.min(first + g.layout.perPage, f.lanes.beats);
     if (f.stage) {
+        // On the stave a beat's picture is its box and its word is the pitch under its note, which is outside the box: each
+        // is covered whole where the beat's look covers it, in the box's colour.
+        const named = new Set(whole.names.map((n) => n.at));
         for (let b = first; b < last; b++) {
-            if (!f.stage.hidden(b)) continue;
-            const r = boxRectOf(g, area, b);
-            drawContentMask(ctx, f.stage.boxColour(b), r.x, r.y, r.width, r.height, f.stage.mode(b), f.stage.wordBand, k);
+            const hides = look(b);
+            if (coversPicture(hides)) {
+                const r = boxRectOf(g, area, b);
+                drawContentMask(ctx, f.stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', f.stage.wordBand, k);
+            }
+            if (coversWord(hides) && named.has(b)) {
+                const r = nameRectOf(g, area, b);
+                drawContentMask(ctx, f.stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', f.stage.wordBand, k);
+            }
         }
     }
     const beat = Math.min(f.beat, f.lanes.beats - 1);
@@ -432,7 +635,9 @@ function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: 
         ctx.clip();
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(icon.image, l.icon.cx - r + k, l.icon.cy - r + k, 2 * r - 2 * k, 2 * r - 2 * k);
+        // Larger than its circle by the picture's dark frame each way, so the circle cuts the frame off (ICON_FRAME).
+        const side = (2 * r - 2 * k) / (1 - 2 * ICON_FRAME);
+        ctx.drawImage(icon.image, l.icon.cx - side / 2, l.icon.cy - side / 2, side, side);
         ctx.restore();
     }
     // The name's letters, from the top of the tallest to the line they stand on, centred on the pill's middle; a tail below

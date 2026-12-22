@@ -151,12 +151,17 @@ export interface SceneHead {
     readonly ghost: boolean;
 }
 
-export interface SceneHold { readonly from: number; readonly to: number; readonly y: number }
-/** A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. */
-export interface SceneTie { readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
+/** A held note's length, from beside its head along the boxes it is held through; `at` is the box its head is in, `beats` the boxes it fills, its head's included. */
+export interface SceneHold { readonly at: number; readonly beats: number; readonly from: number; readonly to: number; readonly y: number }
+/**
+ * A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. `joins` is the
+ * two heads it ties, each by the box it is in: both for a half of a tie over a line's end too, whichever page holds the other.
+ */
+export interface SceneTie { readonly joins: readonly [number, number]; readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
 /** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. */
 export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number }
-export interface SceneName { readonly x: number; readonly y: number; readonly text: string }
+/** The pitch written under a note; `at` is the box its head is in. */
+export interface SceneName { readonly at: number; readonly x: number; readonly y: number; readonly text: string }
 
 export interface Scene {
     readonly layout: StaveLayout;
@@ -249,26 +254,27 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
         const below = step <= 3;
         const depth = (step <= -1 ? TIE.lowDepth : TIE.depth) * S;
         const tieY = (y: number) => y + (below ? 1 : -1) * TIE.offset * S;
-        let prev: { x: number; y: number; line: number; page: number } | null = null;
+        let prev: { at: number; x: number; y: number; line: number; page: number } | null = null;
         partsOf(note, tune.time).forEach((part, j) => {
             const start = boxOf(layout, part.at), end = boxOf(layout, part.at + part.beats - 1);
             const top = staveTop(start.line);
             const x = centre(start.rect), y = stepY(top, step);
             const here = start.page === page;
             if (here) {
-                if (part.beats > 1) holds.push({ from: x + (part.beats === 3 ? HOLD.fromDotted : HOLD.from) * S, to: end.rect.x + end.rect.width - HOLD.end * S, y });
+                if (part.beats > 1) holds.push({ at: part.at, beats: part.beats, from: x + (part.beats === 3 ? HOLD.fromDotted : HOLD.from) * S, to: end.rect.x + end.rect.width - HOLD.end * S, y });
                 heads.push(headOf(part.at, x, y, top, step, part.beats, colour, false));
-                if (j === 0 && tune.names) names.push({ x, y: top + P.name.y * S, text: pitchNameOf(step, key) });
+                if (j === 0 && tune.names) names.push({ at: part.at, x, y: top + P.name.y * S, text: pitchNameOf(step, key) });
             }
             if (prev) {
+                const joins = [prev.at, part.at] as const;
                 if (prev.page === start.page && prev.line === start.line) {
-                    if (here) ties.push({ from: prev.x + TIE.inset * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                    if (here) ties.push({ joins, from: prev.x + TIE.inset * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
                 } else {
-                    if (prev.page === page) ties.push({ from: prev.x + TIE.inset * S, to: layout.lineEnd + TIE.out * S, y: tieY(prev.y), below, depth });
-                    if (here) ties.push({ from: layout.firstBox - TIE.in * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                    if (prev.page === page) ties.push({ joins, from: prev.x + TIE.inset * S, to: layout.lineEnd + TIE.out * S, y: tieY(prev.y), below, depth });
+                    if (here) ties.push({ joins, from: layout.firstBox - TIE.in * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
                 }
             }
-            prev = { x, y, line: start.line, page: start.page };
+            prev = { at: part.at, x, y, line: start.line, page: start.page };
         });
     }
 

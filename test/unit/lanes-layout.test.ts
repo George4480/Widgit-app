@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     BARS_PER_PAGE, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
-    isLanesStyle, labelWidth, lanesGeometry, lineSpan, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
+    isLanesStyle, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { STAVE_KEYS, STAVE_PAGE, TIMES, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey } from '../../src/notation/stave-board';
 import { TIE } from '../../src/notation/stave-page';
@@ -290,6 +290,27 @@ describe('pages, columns and lines', () => {
                         expect(x).toBeGreaterThan(before.x + before.width);
                     });
                 }
+            }
+        }
+    });
+
+    it('the pitch under a beat\'s note is written under its box: as wide, from the box\'s foot to the end of the stave\'s reach, on the paper', () => {
+        for (const c of CASES) {
+            const gg = geometryOf(c);
+            const notation = gg.areas.find((a) => a.lane === 'notation')!;
+            for (let b = 0; b < gg.layout.perPage; b++) {
+                const box = boxRectOf(gg, notation, b), name = nameRectOf(gg, notation, b), what = `${nameOf(c)}, beat ${b}`;
+                expect([name.x, name.width], what).toEqual([box.x, box.width]);
+                expect(name.y, what).toBeCloseTo(box.y + box.height, 9);
+                // Where the pitch is written: its baseline, and the height of its letters above that, are inside it.
+                const line = boxOf(gg.layout, b).line;
+                const baseline = notation.origin.y + (staveTop(line) + STAVE_PAGE.name.y * S) * gg.scale;
+                expect(baseline - STAVE_PAGE.name.size * S * gg.scale * 0.75, what).toBeGreaterThan(name.y);
+                expect(baseline, what).toBeLessThan(name.y + name.height);
+                expect(name.y + name.height, what).toBeCloseTo(notation.origin.y + (staveTop(line) + STAVE_REACH.below * S) * gg.scale, 9);
+                expect(inside(name, notation.paper!), what).toBe(true);
+                // Clear of the next line's boxes, in the grid.
+                if (b + gg.layout.perLine < gg.layout.perPage) expect(name.y + name.height, what).toBeLessThan(boxRectOf(gg, notation, b + gg.layout.perLine).y);
             }
         }
     });
