@@ -449,6 +449,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await page.evaluate(() => (window as any).__seesongTest.ready);
         const messages = await loadAndWait(page, text, { name: 'board.json' });
         expect(messages.join('\n')).toContain('This board was made from cards in Create. Open it there, from the same cards, to make its audio again.');
+        // The note is read out too, as one sentence: the Audio panel it is written in is shut on this page.
+        await expect(page.locator('#resource-live'), 'read out, where the panel is shut').toHaveText('This board was made in Rhythm: Create, with Fruit characters. Open it there to change its audio.');
         await openAudio(page);
         const status = page.locator('#audio-status');
         await expect(status).toHaveText('This board was made in Rhythm: Create, with Fruit characters. Open it there to change its audio.');

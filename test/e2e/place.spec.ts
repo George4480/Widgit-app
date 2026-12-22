@@ -395,6 +395,16 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         await expect(back(page)).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(first, 'after Escape').toBeFocused();
+
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await dialog(page).click({ position: { x: 4, y: 4 } });       // beside the question, on what dims the page
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(back(page), 'after a click beside the question').toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(first, 'after a click beside the question').toBeFocused();
+        expect((await hook(page, 'getPages'))[0].tiles, 'and the board is as it was').toHaveLength(2);
     });
 
     test('after Stay here on the stave\'s page the next Tab is the stave, and its keys write again', async ({ page }) => {
@@ -438,6 +448,34 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         await expect(back(page), 'the link that asked has the focus').toBeFocused();
         await page.keyboard.press('Tab');
         await expect(page.locator('#resource-tray').getByRole('button').first()).toBeFocused();
+
+        // The logo asks on a double click, and is passed on as the link is.
+        const logo = page.locator('.app-bar .brand-home');
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await logo.dblclick();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        await expect(logo, 'the logo that asked has the focus').toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#resource-tray').getByRole('button').first(), 'and Tab from the logo is the work').toBeFocused();
+    });
+
+    // The Tab is kept only for the control that has the focus back. One that could not take it (here, out of sight
+    // while the question closed) has no key kept for it: in sight again and focused later, Tab from it is the page's
+    // own order, not a way to the work that nobody asked for.
+    test('no Tab is kept for a control that could not take the focus back', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await back(page).evaluate((el) => { (el as HTMLElement).style.display = 'none'; });
+        await page.keyboard.press('Enter');                       // Stay here has the focus
+        await expect(dialog(page)).toHaveCount(0);
+        await back(page).evaluate((el) => { (el as HTMLElement).style.display = ''; (el as HTMLElement).focus(); });
+        await expect(back(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(across(page), 'the page\'s own order').toBeFocused();
     });
 
     test('what the browser does with a link is left to it: a new tab, a download, a place on this page', async ({ page, context }) => {
