@@ -59,7 +59,10 @@ further (`docs/cohesion.md`, "Pentatonic scales: as built so far").
     says how many ("The board keeps the one it already has."). Nothing of it is saved with the board.
   - Kept on the device for each of Pitch's kinds, apart from the activities' Scale choice. Rhythm's cards are not
     notes, so it has no box.
-  - The row under the tray is as it was.
+  - It never has a row of the tray to itself. Where the cards just fill a row (about 1000 to 1060 px wide, and 720 to
+    899: a tablet held sideways is 1024), the box stands in the row under the tray instead, before Make my video, where
+    there is room for it at those widths. At the tray's end there it dropped under the cards, and the row it made took
+    54 px from the board. The tray is now as tall as it was before the box, at every width measured.
 - **Unchanged:** the whole scale's levels, their addresses and their best scores; Rhythm; the teaching settings; every
   sound; every board's music. Nothing is saved differently.
 - **Not here:** a pentatonic choice on Notation's Create, where a note is written four ways; a tune that ends on la

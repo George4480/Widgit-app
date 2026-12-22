@@ -423,6 +423,96 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await expect(pentatonic(page)).toBeVisible();
     });
 
+    /** Where the Pentatonic box stands, and how the tray and the row under it are laid out, as measured on the page. */
+    const boxPlace = (page: Page) => page.evaluate(() => {
+        const trayEl = document.getElementById('resource-tray')!, field = document.getElementById('make-scale-field')!;
+        const cards = [...trayEl.querySelectorAll<HTMLElement>(':scope > .tray-card, :scope > .tray-gap')].map((c) => c.getBoundingClientRect());
+        const f = field.getBoundingClientRect(), middle = f.top + f.height / 2;
+        return {
+            parent: field.parentElement!.id,
+            /** The rows of cards in the tray, and whether the box is level with a card of one of them. */
+            cardRows: new Set(cards.map((c) => Math.round(c.top))).size,
+            besideACard: cards.some((c) => middle > c.top && middle < c.bottom),
+            /** How far the tray reaches below its lowest card: its own padding, and no row more. */
+            under: Math.round(trayEl.getBoundingClientRect().bottom - Math.max(...cards.map((c) => c.bottom))),
+            height: Math.round(f.height),
+        };
+    });
+
+    // The box never has a row of the tray to itself. Where the cards just fill a row (a tablet held sideways), the box
+    // dropped under them, and the row it made came off the board: 54 px at 1024 px wide. The row of controls under the
+    // tray has room for it at those widths, so it stands there.
+    test('the Pentatonic box never has a row of the tray to itself: on a tablet held sideways it stands in the row under the tray, works there, and goes back to the tray\'s end when there is room', async ({ page }) => {
+        // The browser says so on the window when sizes are changed while it is still reporting them (a "ResizeObserver
+        // loop"): the box is moved a frame later, so it never does.
+        await page.addInitScript(() => {
+            (window as any).__sizeLoops = [];
+            window.addEventListener('error', (e) => { if (/ResizeObserver/.test(String(e.message))) (window as any).__sizeLoops.push(e.message); });
+        });
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await startMaking(page);
+        const box = pentatonic(page), field = page.locator('#make-scale-field');
+        await expect(box).toBeVisible();
+        await expect.poll(async () => (await boxPlace(page)).parent, 'under the tray, in the row of controls').toBe('make-controls');
+        let place = await boxPlace(page);
+        expect(place.cardRows, 'the eight cards in one row').toBe(1);
+        expect(place.under, 'the tray ends under its cards: no row for the box').toBeLessThan(20);
+        expect(place.height, 'the box and its word: one touch target').toBeGreaterThanOrEqual(44);
+        // It comes before Make my video, and is inside the row.
+        expect(await page.evaluate(() => {
+            const f = document.getElementById('make-scale-field')!, go = document.getElementById('btn-make-video')!;
+            const row = document.getElementById('make-controls')!.getBoundingClientRect(), b = f.getBoundingClientRect();
+            return !!(f.compareDocumentPosition(go) & Node.DOCUMENT_POSITION_FOLLOWING) && b.left >= row.left && b.right <= row.right && b.top >= row.top && b.bottom <= row.bottom;
+        }), 'before Make my video, inside the row').toBe(true);
+
+        // It works there as it does at the tray's end, and keeps the focus.
+        await box.focus();
+        await page.keyboard.press('Space');
+        await expect(box).toBeChecked();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away.');
+        await expect(card(page, 'Fa')).toHaveCount(0);
+        await expect(tray(page).locator('.tray-gap')).toHaveCount(2);
+        await expect(box).toBeFocused();
+        expect((await boxPlace(page)).parent, 'the tray filled again leaves it where it is').toBe('make-controls');
+
+        // With room for it, it is at the tray's end again, after the last card: still ticked, still with the focus.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(async () => (await boxPlace(page)).parent).toBe('resource-tray');
+        place = await boxPlace(page);
+        expect(place.besideACard, 'level with the cards').toBe(true);
+        expect(await field.evaluate((f) => f.previousElementSibling?.classList.contains('tray-card')), 'after the last card').toBe(true);
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await expect(card(page, 'Fa')).toHaveCount(0);
+
+        // And back under the tray when the window is narrow again.
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await expect.poll(async () => (await boxPlace(page)).parent).toBe('make-controls');
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await box.uncheck();
+        await expect(card(page, 'Fa')).toBeVisible();
+        expect(await page.evaluate(() => (window as any).__sizeLoops), 'no sizes changed while they were being reported').toEqual([]);
+    });
+
+    for (const [kind, path] of [['bells', PITCH], ['hand signs', '/resource-creator-handsigns/'], ['written note cards', '/resource-creator-pitches/']] as const) {
+        test(`the Pentatonic box is in sight at every width and never alone on a row of the tray: the ${kind}`, async ({ page }) => {
+            for (const width of [390, 700, 820, 899, 900, 999, 1000, 1024, 1046, 1080, 1280]) {
+                await page.setViewportSize({ width, height: 768 });
+                await page.goto(path);
+                await page.waitForFunction(() => !!(window as any).__seesongTest);
+                await page.evaluate(() => (window as any).__seesongTest.ready);
+                await expect(tray(page).locator('.tray-card').first(), `${width}`).toBeVisible();
+                await expect(pentatonic(page), `${width}`).toBeVisible();
+                // In the tray it is level with a card; where it would not be, it is in the row under the tray instead.
+                await expect.poll(async () => { const p = await boxPlace(page); return p.parent === 'make-controls' || p.besideACard; }, `${width}: level with a card, or under the tray`).toBe(true);
+                const place = await boxPlace(page);
+                expect(place.under, `${width}: the tray ends under its cards`).toBeLessThan(20);
+                expect(place.height, `${width}: a touch target`).toBeGreaterThanOrEqual(44);
+            }
+        });
+    }
+
     test('the pentatonic box changes the tray and never the board: a fa already placed stays, is said, and is in the video\'s music; a kept choice opens the next board on it', async ({ page }) => {
         test.setTimeout(90_000);
         await startMaking(page);

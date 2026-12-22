@@ -130,11 +130,12 @@ function keepPentatonic(on: boolean): void {
 }
 
 /**
- * Fill the tray with a set's cards, in order. What else is in the tray is left where it is: the Pentatonic box at its end
- * (so a tray filled again from the box keeps the focus on it) and the page's notice over it.
+ * Fill the tray with a set's cards, in order. What is in the tray and is not a card is left where it is (the Pentatonic
+ * box, where it stands at the tray's end, and the page's notice), and the cards go in before it, so a tray filled again
+ * from the box keeps the focus on it.
  */
 function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) => void) {
-    const end = tray.querySelector<HTMLElement>('#make-scale-field');
+    const end = tray.querySelector<HTMLElement>(':scope > :not(.tray-card):not(.tray-gap)');
     for (const child of tray.querySelectorAll(':scope > .tray-card, :scope > .tray-gap')) child.remove();
     const add = (node: HTMLElement) => { if (end) tray.insertBefore(node, end); else tray.append(node); };
     const away = new Set(pentatonic ? outsidePentatonic(set).map((card) => card.id) : []);
@@ -169,6 +170,32 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
         button.addEventListener('click', () => place(card.id));
         add(button);
     }
+}
+
+/**
+ * Where the Pentatonic box stands: at the tray's end, on the row of the last card, wherever it fits there, and otherwise
+ * in the row of controls under the tray, before Make my video. It never has a row of the tray to itself: where the cards
+ * just fill a row (a tablet held sideways, 1024 px wide) the box dropped under them, and that row came off the board,
+ * 54 px of it. The row of controls has room for it at those widths. It is tried in the tray first whenever the tray's
+ * width changes, a frame later, so that moving it is never done while the browser is still reporting sizes.
+ */
+function keepScaleBoxOffARowOfItsOwn(tray: HTMLElement, controls: HTMLElement, field: HTMLElement, before: HTMLElement): void {
+    const place = () => {
+        const cards = tray.querySelectorAll<HTMLElement>(':scope > .tray-card, :scope > .tray-gap');
+        const last = cards[cards.length - 1];
+        // Nothing to measure: the box is not offered, the tray is not on show, or it has no card yet.
+        if (field.hidden || tray.offsetParent === null || !last) return;
+        const focused = field.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+        if (field.parentElement !== tray) tray.insertBefore(field, last.nextSibling);
+        if (field.offsetTop >= last.offsetTop + last.offsetHeight) controls.insertBefore(field, before);
+        // Moving it took the focus off it.
+        if (focused && document.activeElement !== focused) focused.focus();
+    };
+    let waiting = 0;
+    new ResizeObserver(() => {
+        cancelAnimationFrame(waiting);
+        waiting = requestAnimationFrame(place);
+    }).observe(tray);
 }
 
 /**
@@ -552,5 +579,7 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     fillTray(tray, set, place);
     tray.hidden = false;
     wireControls(door, set, () => fillTray(tray, set, place));
+    const controls = byId('make-controls'), scaleField = byId('make-scale-field'), go = byId('btn-make-video');
+    if (controls && scaleField && go) keepScaleBoxOffARowOfItsOwn(tray, controls, scaleField, go);
     return { ok: true };
 }

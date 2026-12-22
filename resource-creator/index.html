@@ -1805,8 +1805,10 @@
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
-        /* The Pentatonic box at the tray's end: the box and its word are one touch target. */
-        .resource-tray > .make-field { align-self: center; min-height: 44px; margin-left: 6px; cursor: pointer; }
+        /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row under
+           the tray where it would have a row of the tray to itself (keepScaleBoxOffARowOfItsOwn in make-board.ts). */
+        #make-scale-field { min-height: 44px; cursor: pointer; }
+        .resource-tray > #make-scale-field { align-self: center; margin-left: 6px; }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
