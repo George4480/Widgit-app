@@ -533,10 +533,16 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                     const title = document.createRange();
                     title.selectNodeContents(document.querySelector('.bar h1')!);
                     const create = document.querySelector<HTMLElement>('.to-create')!;
+                    const bar = document.querySelector<HTMLElement>('.bar')!;
+                    const tall = (sel: string) => bar.querySelector(sel)!.getBoundingClientRect().height;
                     return {
-                        back: r(document.querySelector('.back')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(document.querySelector('.bar')),
+                        back: r(document.querySelector('.back')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(bar),
                         oneLine: create.getClientRects().length === 1 && create.scrollWidth <= create.clientWidth + 1,
                         sideways: document.documentElement.scrollWidth - innerWidth,
+                        firstActivity: Math.min(...[...document.querySelectorAll('main a, main button')].filter((e) => !e.closest('.bar')).map((e) => e.getBoundingClientRect().top)),
+                        // The bar's rows as the browser laid them out, and how tall each of the other parts is.
+                        rows: getComputedStyle(bar).gridTemplateRows.split(' ').map(parseFloat),
+                        heights: { back: tall('.back'), settings: tall('.open-settings'), title: tall('h1') },
                     };
                 });
                 expect(m.sideways, `no sideways scroll, ${at}`).toBeLessThanOrEqual(0);
@@ -549,6 +555,13 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                     if (what !== 'the way back') expect(overlap(m.back, part), `the way back is clear of ${what}, ${at}`).toBe(false);
                 }
                 expect(overlap(m.title, m.settings), `the title is clear of the settings, ${at}`).toBe(false);
+                // It takes no height: each row of the bar is as tall as the tallest of its other parts, so the bar is the
+                // height it was without Create and a screen that fitted still fits. On a phone that is the title's row,
+                // which is shorter than a button: Create reaches a little above and below it.
+                const others = width > 700 ? [Math.max(m.heights.back, m.heights.settings, m.heights.title)] : [Math.max(m.heights.back, m.heights.settings), m.heights.title];
+                expect(m.rows.length, `the bar's rows, ${at}`).toBe(others.length);
+                m.rows.forEach((row, i) => expect(row, `row ${i + 1} of the bar is as tall as its other parts, ${at}`).toBeCloseTo(others[i], 0));
+                expect(m.firstActivity - m.create.b, `clear of the first activity, ${at}`).toBeGreaterThanOrEqual(8);
                 if (width > 700) {
                     // One row: the way back, Create, the title, the settings.
                     expect(m.create.x, `after the way back, ${at}`).toBeGreaterThanOrEqual(m.back.r);
@@ -557,6 +570,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 } else {
                     // Two rows: the way back and the settings, then the title with Create at its end.
                     expect(m.create.y, `under the first row, ${at}`).toBeGreaterThanOrEqual(Math.max(m.back.b, m.settings.b) - 0.5);
+                    expect(m.create.y - m.settings.b, `a gap under the settings, ${at}`).toBeGreaterThanOrEqual(5.5);
                     expect(m.create.x, `after the title, ${at}`).toBeGreaterThanOrEqual(m.title.r);
                     expect(m.bar.r - m.create.r, `at the row's end, ${at}`).toBeLessThanOrEqual(1);
                     expect(m.title.y, `the title is level with it, ${at}`).toBeLessThan(m.create.b);

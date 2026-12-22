@@ -194,11 +194,13 @@ main[data-result="right"] .status { color: var(--success); }
        narrow column of its own which the settings above it span, so it takes no room from the first row. */
     .bar { grid-template-columns: auto 1fr auto auto; }
     .bar h1 { grid-column: 1 / -1; grid-row: 2; }
-    .bar.with-create { row-gap: 6px; }   /* Create makes the title's row a button tall; the rows close up, so the screen is no taller on a small phone */
     .bar.with-create h1 { grid-column: 1 / 4; }
     .ways { display: contents; }
     .back { grid-column: 1; grid-row: 1; justify-self: start; white-space: normal; }
-    .to-create { grid-column: 4; grid-row: 2; justify-self: end; }
+    /* Create is a button tall (44 px) in a row the title makes 32 px tall. Its margins take the difference back, so the row
+       and the bar are the height they were without it and every screen is exactly as tall as it was: the button reaches
+       6 px into the gap above it (6 px is left under Teaching settings) and 6 px into the room under the bar. */
+    .to-create { grid-column: 4; grid-row: 2; justify-self: end; margin-block: -6px; }
     .open-settings { grid-column: 3 / 5; grid-row: 1; }
     .kinds { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .door { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; text-align: left; gap: 4px 12px; }
