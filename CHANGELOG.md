@@ -14,38 +14,44 @@ that work, the engine alone. Nothing in the app calls it yet, so nothing a teach
   chance). `checkAlignment` takes two decoded recordings and says whether the backing track is lined up (`aligned`),
   early or late by the same amount throughout (`offset`), slow or fast as well (`drift`), lined up only in part
   (`partial`, with the stretches that are not: a section the backing track lacks, one it has and the song does not, or
-  sound with nothing under it) or not the same recording as far as can be told (`incompatible`, with why). It gives the
-  offset, the drift in parts per million, the residual, the level between the two, a confidence from 0 to 1 with what
-  it is made of, and every window it read. `adviceFor` turns that into the plan's rule: nothing to apply where the
-  tracks are lined up; applied from a confidence of 0.8; suggested from 0.5; never under that, and never for a partial
-  or an incompatible result.
+  a part of the song the backing recording does not reach) or not the same recording as far as can be told
+  (`incompatible`, with why). It gives the offset, the drift in parts per million, the residual, the level between the
+  two, a confidence from 0 to 1 with what it is made of, and every window it read. `adviceFor` turns that into the
+  plan's rule: nothing to apply where the tracks are lined up; applied from a confidence of 0.8; suggested from 0.5;
+  never under that, and never for a partial or an incompatible result.
 - **The plan's numbers are kept exactly**: lined up within 2 ms, 20 ppm and a 2 ms residual; incompatible under a
   median peak of 0.3 or over a 20 ms residual; drift corrected up to 0.5%; 10 s windows every 5 s, 2 s excerpts read by
   phase-weighted cross-correlation, a Theil-Sen line through the windows.
 - **Where it goes further than the plan's steps.** The plan's steps alone gave wrong answers on the generated songs,
-  which repeat exactly (a click every half second, the chords every eight), so:
+  which repeat exactly (a click every half second, the chords every eight), and on a song with a quiet stretch, so:
   - a window's lag by its envelopes counts for a little less the further it is from where it was expected, so a beat
     along is not taken for in place;
   - the line is fitted to the windows that agree with one another, each counted by its peak, so a song with a section
     missing (two lines) or a few chance matches does not pull it;
   - a drifting track is read again at the drift found, so its peaks are as sharp as a steady one's;
-  - other strong lags are tried against the first by how alike the waveforms are along each, since a song whose bars
-    are all alike matches itself a beat, a bar or a verse along;
+  - other rough lags are tried against the first by how alike the waveforms are along each: those nearly as strong,
+    since a drift smears the strongest into several, and every other one where the backing track accounts for little
+    of the full track, since a song whose bars are all alike matches itself a beat, a bar or a verse along;
   - a second lag is looked for where the first leaves the song bare, which is how a missing or an extra section is
     found and its place given;
+  - **silence in the backing track is nothing to compare, and is not a mismatch.** Where the voice sings alone before
+    the band comes in, or the band rests while the voice goes on, those windows are left out and the pair is still a
+    pair. Only a part of the song the backing recording does not reach at all is given as unmatched;
   - the confidence has a fourth part, `accounted`: how much of the full track the backing track accounts for where it
     accounts for the most. Without it, two different songs over one drum track read as a confident match.
 - **Not in this change**: the Worker it will run in, the panel, the saved field, applying a correction to a Backing
   export, and known defects KD02, KD24 and KD25. They follow.
-- **Known limits, each measured** (`test/README.md`, "Track alignment"): the 0.3 peak threshold has not been set on real
-  recordings; a full track with loud regular hits of its own that the backing track lacks can be given a confident
+- **Known limits, each measured** (`test/README.md`, "Track alignment"). The ones that matter most: the 0.3 peak
+  threshold has not been set on real recordings; a drift near the 0.5% limit is followed through about a minute of
+  song and not through a longer one, which then reads incompatible (nothing is applied, but the plan gives 0.5% as
+  correctable); a full track with loud regular hits of its own that the backing track lacks can be given a confident
   wrong lag; two songs over one drum track are called lined up, and only their low confidence stops a correction.
-- Tests: none changed. New: `test/unit/align.test.ts` (63 tests: the parts, then row 1b.6 on the generated songs),
-  `align-pairs.test.ts` (28: pairs made in the test) and `align-strangers.test.ts` (7: recordings that are not a pair),
-  with the helper `align-songs.ts`. Row 1b.6 passes on every clause. Row 1b.7 (a 3-minute stereo track in 3 s in the
-  Worker) is not measured, as there is no Worker yet; in Node the 180 s pair takes about 1.3 s on the bench machine's
-  kind of processor. Of 81 deliberate one-line breaks of the engine, the tests caught 60; the 21 they did not are
-  listed in `test/README.md` with what each one shows.
+- Tests: none changed. New: `test/unit/align.test.ts` (65 tests: the parts, then row 1b.6 on the generated songs),
+  `align-pairs.test.ts` (37: pairs made in the test) and `align-strangers.test.ts` (10: recordings that are not a pair,
+  or too poor to tell), with the helper `align-songs.ts`. Row 1b.6 passes on every clause. Row 1b.7 (a 3-minute stereo
+  track in 3 s in the Worker) is not measured, as there is no Worker yet; in Node the 180 s pair takes about 1.3 s on
+  a processor of the bench machine's kind. Of 81 deliberate one-line breaks of the engine, the tests catch 80;
+  the one they do not is named in `test/README.md` with why.
 
 ## Unreleased — See Song: a tune written on the stave in lanes (Lanes, Lanes grid)
 

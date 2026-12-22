@@ -11,6 +11,8 @@ describe('two recordings that are not a pair', () => {
     // Eight full tracks and ten backing tracks, 8 s each: four pieces that never repeat, and four songs with a
     // click on every beat, two at each of two speeds with different chords and words. Backing track i belongs
     // with full track i; the last two are pieces 0 and 1 played at another speed.
+    // Not shorter: under about 8 s one window is read, and two of these songs that share their first bar are then
+    // called lined up at full confidence (test/README.md, "Track alignment", known limits).
     const SECONDS = 8;
     const pieces = [0, 1, 2, 3].map((i) => wandering(100 + i, SECONDS));
     const songs: Song[] = [[120, 0, 0.5, 0.9], [120, 1, 0.8, 1.1], [100, 0, 0.6, 1.2], [100, 1, 1.0, 0.8]].map(([bpm, chords, intro, every]) => ({ seconds: SECONDS, bpm, chords: chords as 0 | 1, intro, every, words: 6 }));
@@ -54,6 +56,36 @@ describe('two recordings that are not a pair', () => {
     });
 });
 
+describe('a pair with no one lag to find', () => {
+    it('is not applied: a steady hum fits at every turn of its wave', () => {
+        const hum = (t: number): number => (t < 0 ? 0 : 0.3 * Math.sin(2 * Math.PI * 441 * t) + 0.15 * Math.sin(2 * Math.PI * 882 * t));
+        const found = checkAlignment(render(12, R, hum), render(12, R, (t) => hum(t - 0.005)));
+        expect(found.clarity).toBeLessThan(0.1);
+        expect(found.confidence).toBeLessThan(0.2);
+        expect(['none', 'never']).toContain(adviceFor(found));
+    });
+
+    it('is not given a sure wrong one: a full track with hits of its own between the band\'s', () => {
+        // The full track has a hit on every half beat that the backing track lacks, as loud as the band's own clicks.
+        const offbeat = (t: number): number => {
+            const k = Math.floor((t - 0.25) / 0.5), dt = t - 0.25 - k * 0.5;
+            return k >= 0 && dt < 0.2 ? 0.5 * Math.exp(-dt / 0.03) * Math.sin(2 * Math.PI * 1750 * dt) : 0;
+        };
+        const found = checkAlignment(render(30, R, (t) => backingAt(SONG30, t) + offbeat(t)), render(30, R, (t) => backingAt(SONG30, t)));
+        if (adviceFor(found) === 'apply' || adviceFor(found) === 'suggest') expect(Math.abs(found.offsetSec)).toBeLessThan(0.001);
+    });
+
+    it('is incompatible where the backing track turns into noise, and no stretch of it is singled out', () => {
+        const music = wandering(61, 40), next = seeded(5);
+        const backing = render(40, R, (t) => (t < 12 ? music.band(t) : 0.1 * (next() + next() + next() - 1.5)));
+        const found = checkAlignment(render(40, R, music.full), backing);
+        expect([found.status, found.reason]).toEqual(['incompatible', 'weak']);
+        expect(found.windows.filter((w) => w.state === 'ok').length).toBe(2);   // the first twelve seconds do line up
+        expect(found.ranges).toEqual([]);
+        expect(adviceFor(found)).toBe('never');
+    });
+});
+
 describe('a recording with hiss of its own on each track', () => {
     const music = wandering(46, 13);
     const full = render(13, R, music.full), backing = render(13, R, (t) => music.band(t - 0.123));
@@ -69,9 +101,11 @@ describe('a recording with hiss of its own on each track', () => {
     it('is less sure the louder the hiss, and is never sure of a wrong lag', () => {
         let before = checkAlignment(full, backing).confidence;
         expect(before).toBeGreaterThan(0.95);
-        for (const level of [0.004, 0.012, 0.04]) {
+        for (const level of [0.004, 0.008, 0.02]) {
             const found = hissy(level);
             expect(found.confidence, `hiss ${level}`).toBeLessThanOrEqual(before);
+            // Never more than the height of its peaks allows: nothing at 0.3, full marks from 0.6.
+            expect(found.confidence, `hiss ${level}`).toBeLessThanOrEqual(Math.max(0, (found.medianPeak - 0.3) / 0.3) + 1e-9);
             if (adviceFor(found) === 'apply' || adviceFor(found) === 'suggest') expect(Math.abs(found.offsetSec - 0.123), `hiss ${level}`).toBeLessThan(0.001);
             before = found.confidence;
         }

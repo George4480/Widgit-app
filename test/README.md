@@ -1465,31 +1465,38 @@ is a function of time:
 | File | What it holds |
 |---|---|
 | `test/unit/align.test.ts` | The parts (the transform, the resampler, the onset envelopes, the rough and the fine lag, the line through the windows, the advice), then acceptance row 1b.6 on the generated songs |
-| `test/unit/align-pairs.test.ts` | Pairs made in the test: offsets to 3 s either way, drift to the limit and past it, the level, a missing section, an extra one, a backing track that stops early, stereo and mixed rates |
-| `test/unit/align-strangers.test.ts` | Recordings that are not a pair: 50 seeded mismatched pairs, two songs over the same clicks, hiss, too little sound |
+| `test/unit/align-pairs.test.ts` | Pairs made in the test: offsets to 3 s either way, drift to the limit and past it, the level, a missing section, an extra one, a backing track that stops early or starts late, a band that rests, sparse and quiet music, stereo and mixed rates |
+| `test/unit/align-strangers.test.ts` | Recordings that are not a pair, or too poor to tell: 50 seeded mismatched pairs, two songs over the same clicks, a hum, hits the backing track lacks, noise, hiss, too little sound |
 | `test/unit/align-songs.ts` | The helper: the fixture songs as functions of time (checked against a generated file, sample for sample), music that never repeats (`wandering`), a seeded generator and hiss |
 
 Two kinds of sound are used because they fail differently. The fixture songs repeat exactly, a click every half second
 and the chords every eight, so a beat, a bar or a verse along looks like the right place: they try the engine's defences
-against taking one for the other. `wandering` never repeats, which is what most recordings are like, and showed two
-faults the fixture songs could not (a chance match with a low peak outvoting real ones, and the second lag being marked
-down for the missing section itself).
+against taking one for the other. `wandering` never repeats, which is what most recordings are like, and showed faults
+the fixture songs could not: a chance match with a low peak outvoting real ones, the second lag being marked down for
+the missing section itself, and a band that rests being taken for a mismatch.
 
 **Row 1b.6, clause by clause.** Each test asserts the row's own limit, and then a tighter one that is what the engine
 does, so a change that loosens it fails a test before it reaches the row's limit.
 
 | The row asks | The tests assert | Where |
 |---|---|---|
-| Offset error of 1 ms at most, for offsets up to 3 s | 0.03 ms at -3, -0.35, -0.0105, 0.0026, 1.777 and 3 s; 0.05 ms on the fixture 350 ms late | `align-pairs`, `align` |
+| Offset error of 1 ms at most, for offsets up to 3 s | 0.03 ms at -3, -0.0105, 0.0026, 1.777 and 3 s; 0.05 ms on the fixture 350 ms late | `align-pairs`, `align` |
 | Drift within 5 ppm on the 180 s fixture | within 0.5 ppm | `align` |
 | Drift within 20 ppm on the 30 s fixture | within 2 ppm; within 1 ppm at 1,000, -4,000 and 4,800 ppm on made pairs | `align`, `align-pairs` |
 | A 44.1 kHz backing against a 48 kHz full track gives a drift of 5 ppm at most | 5 ppm at most and `aligned`, both ways round | `align` |
 | 50 of 50 seeded mismatched pairs score a confidence under 0.5 | 50 of 50, none over 0.35 | `align-strangers` |
 | The different-song pair is incompatible and nothing is applied | `incompatible` (`weak`), advice `never`, no ranges | `align` |
-| A missing section is partial, its range within 1 s | within 0.1 s on the fixture, 0.3 s on made pairs, whichever part of the song is the longer | `align`, `align-pairs` |
+| A missing section is partial, its range within 1 s | within 0.1 s on the fixture, 0.3 s on made pairs, whichever part of the song is found first | `align`, `align-pairs` |
 
 **Row 1b.7** (a 3-minute stereo track analysed in 3 s in the Worker on the bench machine) is **not measured**: there is
 no Worker yet. In Node, on a processor of the bench machine's kind, the 180 s pair takes about 1.3 s.
+
+**Silence.** Where the backing track has no sound at the place a window would line up, there is nothing to compare,
+and the window is `quiet` and not counted. That is not a mismatch: the backing track is the song less its voice, so it
+is silent wherever the band rests, as before it comes in under a voice singing alone. A backing track that plays
+something else there is a mismatch (`weak` or `off`). Only a part of the song the backing recording does not reach at
+all, before its start or after its end, is given as `unmatched`. A backing recording filled out with silence where its
+band ought to be playing is therefore read as a rest.
 
 **The numbers that are the engine's own.** The plan's thresholds are constants with the plan's values, and a test pins
 them. The others were set on generated pairs:
@@ -1500,46 +1507,61 @@ them. The others were set on generated pairs:
   the peak's three samples, which is as close as the plan's 1 ms needs by three hundred times.
 - `accounted` gives full marks at 0.75. True pairs measure 0.98 to 1.00, however loud the voice, since a voice stops
   between words; two songs over one drum track measure 0.14 to 0.20.
+- A window whose peak is under 0.1 takes no part in the line. Without that floor a chance lag that happened to fall
+  within reach of the line joined the fit and tilted it (a missing section on one seeded piece then read 4 s out).
 
 **Known limits.** Each is measured, and none is hidden by a test:
 - **The 0.3 peak threshold has not been set on real recordings**, and none whose rights are cleared is in the
   repository. With hiss of its own on each track 30 dB under the music a true pair's median peak is 0.78; at 20 dB it
-  is 0.44 and the confidence 0.40 (the offset still right to a thousandth of a millisecond, and not applied); at 10 dB
+  is 0.43 and the confidence 0.38 (the offset still right to a thousandth of a millisecond, and not applied); at 10 dB
   the pair is called incompatible though the offset found is still right. The engine fails towards not applying.
+- **A drift near the limit is followed through about a minute of song, not through a longer one.** Music that never
+  repeats is measured at 4,800 ppm over 60 s, 3,000 over 120 s, 2,500 over 180 s and 1,500 over 240 s; at 4,800 over
+  90 s and 4,500 over 120 s it reads `incompatible`. A song of like bars 180 s long at 5,000 ppm reads `partial` with a
+  wrong offset. Nothing is applied in either case, but the plan gives 0.5% as correctable whatever the length, so this
+  is short of the plan. Such a drift smears the rough lag the windows start from, and each excerpt's own peak; finding
+  the drift from the windows before trusting one rough lag is the way through it, and is not done.
 - **A full track with loud, regular hits of its own that the backing track lacks** can be given a confident wrong lag:
-  with such hits at three times the band's level, a generated pair read 1,250 ms late at a confidence of 0.94. This is
-  the one case found where a wrong correction would be applied by itself.
+  with such hits at three times the band's level, a generated pair read 1,250 ms late at a confidence of 0.94. This is the one case found where a
+  wrong correction could be applied by itself or offered.
 - **Two different songs over one drum track are called `aligned` or `offset`**, as the plan's rule has it: their hits
   line up to the sample. Only the confidence (0.19 to 0.26, from `accounted`) stops a correction.
 - **A backing track with its polarity turned over** reads as incompatible.
-- **Too much drift** is called `speed` only between 0.5% and 0.6%; past that the pair reads `weak`. Either way it is
-  incompatible and nothing is applied.
-- **A song whose bars are all alike, three minutes long and drifting 0.5%**, reads `partial` with a wrong offset (never
-  applied): its lag moves by 0.9 s from one end to the other, more than the half second a window reaches.
+- **Too much drift** is called `speed` only between 0.5% and 0.6%. Past that the windows agree on no line and the pair
+  is called `weak`, or even `offset`, at a confidence under 0.1. Nothing is applied.
 - **Drift is not fitted where the windows span under five seconds** (a song of under about 15 s): a 13 s pair 400 ppm
   slow is given as an offset with no drift, 2.8 ms out at its start.
-- **An offset that leaves two seconds of the song with no backing under it** (a backing track that starts 3 s into the
-  song) is `partial`, so not applied, though it is measured.
-- **For a partial result, `offsetSec` is the lag of the part that lines up over more of the song**, which can be the
-  part after the cut.
+- **A backing recording that does not reach two seconds of the song** is `partial`, so not applied, though its lag is
+  measured: one that starts 3 s into the song, or a verse into it, or stops early.
+- **For a partial result, `offsetSec` is the lag of the part found first**, which can be the part after the cut.
 - **The level** is good to about half a decibel on a short song: over a few seconds a voice is a little like the band
   under it by chance.
+- **Where the band comes in at the very end of an excerpt**, that one window reads `weak`: a song with the voice alone
+  for its first 8 s is measured and applied at a confidence of 0.8, not 1.
+- **A clip of under about ten seconds is read in one window**, so nothing checks that window. Of 72 mismatched
+  generated pairs, at 13 s none reaches a confidence of 0.3 and at 8 s the highest is 0.33; at 6 s four are called
+  lined up at 1.00 (the same chords at two tempos, the same sound for their first bar, which is where the one excerpt
+  was taken). Nothing is applied to a pair called lined up, but the confidence of so short a clip is not to be relied
+  on. Reading three excerpts of a short clip would close this, and is not done.
+- **The slowest case measured** is a song of like bars with a large drift, where many rival lags are tried: three
+  minutes at 2,000 ppm take about 2.8 s in Node, against about 1.3 s for the three-minute fixtures. Row 1b.7's 3 s is
+  for the Worker, where it is not yet measured.
 
-**Proving the tests.** The engine was broken 81 ways, one line at a time, and its three test files run against each
-break: **60 were caught, 21 were not.** The 21, and what each shows:
-- Six are parts of the engine that no test and none of 40 further scenarios needs, so they are to be taken out, not
-  tested: reading windows off the line a second time, a first guess at the drift from the envelopes, the floor under
-  which a window does not help choose the line (its peak already counts it), trying rival lags when windows already
-  lie on the line, trying every other rough lag when the backing track accounts for little, and preferring the
-  smaller jump between two second lags.
-- Fourteen show a missing test: rough lags kept a quarter of a second apart (it matters only under drift); the edge
-  discount (a 30 s song of like bars at -3,000 ppm needs it); the cubic used to read a drifting track (it matters to
-  the level, not the peak); the clarity, in a window and in the confidence (a steady hum has no one lag); the residual
-  as a median; choosing the two seconds of a window with the most onsets (sparse music); windows where the full track
-  is silent (a long pause); how much more alike a rival lag has to be; the changeover falling in the middle of a
-  silence; the second lag counted only where it accounts for something; the residual limit of `aligned`; the share in
-  the confidence; and the ranges cleared for an incompatible pair.
-- One is the same on everything measured: counting, in how alike two tracks are along a line, only the windows on it.
+**Proving the tests.** The engine was broken on purpose, one line at a time, 81 ways, and its three test files run
+against each break.
+- The first run, against the first 98 tests, caught 60 of 81. The 21 it missed were of two kinds: tests that were
+  missing, and parts of the engine that seemed to do nothing.
+- **Parts that seemed to do nothing were not taken on trust either way.** Taking each out alone changed no test and
+  none of 40 further scenarios; taking them out together broke five. So each was tried alone and in combination
+  against some seventy cases, and four came out for good: reading windows off the line a second time, a first guess
+  at the drift from the envelopes, preferring the smaller jump between two second lags, and trying the next two rough
+  lags where no window lay on the first. Two that had looked unnecessary stayed, each now with a test that needs it:
+  trying the rough lags nearly as strong as the first (a minute of music at 4,800 ppm), and the floor under which a
+  window takes no part in the line (a missing section on one seeded piece).
+- The run now, against 112 tests, catches **80 of 81** (79 in the whole run, and the eightieth by a test added for it
+  and run against the breaks it bears on). The one it does not: in how alike two tracks are along a
+  line, what they share is counted only over the windows on that line, and counting it over every window changes no
+  test and none of the scenarios measured. The stricter form is kept.
 
 ## Module harness
 

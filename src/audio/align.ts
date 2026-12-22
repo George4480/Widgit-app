@@ -19,17 +19,20 @@
 //  3. In 10 s windows every 5 s, the envelopes give that window's lag within half a second of the rough
 //     one, and a 2 s excerpt of the waveform then gives it to a fraction of a sample, by phase-weighted
 //     cross-correlation (GCC-PHAT). The height of that peak says how much of the excerpt the two tracks
-//     share, and how far it stands over the next best says how clear it is.
+//     share, and how far it stands over the next best says how clear it is. A window where the backing
+//     track has no sound is left out: its band rests while the voice goes on, which is no mismatch.
 //  4. A line is fitted to the windows that agree with one another (Theil-Sen). Its intercept is the
 //     offset, its slope the drift and the windows' median distance from it the residual. A drifting track
 //     smears each excerpt's peak, so the excerpts are read again at the drift just found until the drift
 //     stops changing.
-//  5. The other strong rough lags are tried against that line, by how alike the two waveforms are along
-//     each. A song whose bars are all alike matches itself a beat, a bar or a verse along, in its
+//  5. The rough lags nearly as strong are tried against that line, by how alike the two waveforms are
+//     along each, and every other one where the backing track accounts for little of the full track
+//     along it. A song whose bars are all alike matches itself a beat, a bar or a verse along, in its
 //     envelopes and in its phase; only the notes themselves tell those places apart.
-//  6. Where part of the full track has nothing lined up with it, a second lag is looked for there. Two
-//     lags mean the backing track lacks a section, or has one more; the change falls at the place that
-//     leaves the most of the full track accounted for when the backing track is taken away from it.
+//  6. Where part of the full track has something else under it, or the backing recording does not reach
+//     it, a second lag is looked for there. Two lags mean the backing track lacks a section, or has one
+//     more; the change falls at the place that leaves the most of the full track accounted for when the
+//     backing track is taken away from it.
 //  7. The level is the gain that best takes the backing track out of the full track, over the windows
 //     that line up. What the backing track then accounts for, where it accounts for the most, says
 //     whether the two are one recording or only share their hits.
@@ -120,7 +123,9 @@ export type AlignmentReason = 'silent' | 'short' | 'weak' | 'scattered' | 'speed
  * - `elsewhere`: lined up, but at the second lag (after a missing or an extra section).
  * - `off`: a clear peak, away from the line.
  * - `weak`: no clear peak, or no backing here at all.
- * - `quiet`: nothing to hear in the full track here, so it is not counted.
+ * - `quiet`: nothing to compare, so it is not counted: the backing track has no sound where this would line
+ *   up. Its band rests while the voice goes on, or the song itself pauses. That is no mismatch; a backing
+ *   track that plays something else here is `weak` or `off`.
  */
 export type WindowState = 'ok' | 'elsewhere' | 'off' | 'weak' | 'quiet';
 
@@ -874,7 +879,7 @@ interface Tracks {
     full: Float32Array; backing: Float32Array;
     fullEnv: Envelope; backingEnv: Envelope;
     fullOnsets: Float64Array; backingOnsets: Float64Array;       // running totals
-    fullLevels: Float64Array;                                    // running totals
+    backingLevels: Float64Array;                                 // running totals
     fullSound: { from: number; to: number; floor: number };
     backingSound: { from: number; to: number; floor: number };
 }
@@ -883,7 +888,7 @@ interface Tracks {
 interface Probe {
     start: number;                  // its excerpt's first sample in the full track
     coarse: number;                 // the lag its envelopes give, in seconds
-    quiet: boolean;
+    quiet: boolean;                 // nothing to hear in the backing track where it would line up
     t: number; lag: number; peak: number; clarity: number;
     fullPower: number; shared: number; backingPower: number;
 }
@@ -924,9 +929,10 @@ function probeFor(t: Tracks, from: number, to: number, centre: number, reach: nu
     const first = pickExcerpt(t, from, to, Math.round(lagFrames));
     const frames = EXCERPT_SEC * ENVELOPE_RATE;
     const start = Math.round((first * ANALYSIS_RATE) / ENVELOPE_RATE);
+    const there = first + Math.round(lagFrames);
     return {
         start, coarse: lagFrames / ENVELOPE_RATE,
-        quiet: totalBetween(t.fullLevels, first, first + frames) < t.fullSound.floor * frames,
+        quiet: totalBetween(t.backingLevels, there, there + frames) < t.backingSound.floor * frames,
         t: (start + EXCERPT / 2) / ANALYSIS_RATE, lag: lagFrames / ENVELOPE_RATE, peak: 0, clarity: 0, fullPower: 0, shared: 0, backingPower: 0,
     };
 }
@@ -943,9 +949,6 @@ function read(t: Tracks, p: Probe, place: number, rate: number): void {
 
 /** What the windows give along one line. */
 interface Measured { probes: Probe[]; line: LagLine }
-
-/** A window with a peak under this says nothing about where the line is. */
-const HEARD_PEAK = 0.1;
 
 /**
  * Measures the windows `spans` along a starting line. Unless `held`, the drift is fitted as well as the
@@ -964,12 +967,9 @@ function measure(t: Tracks, spans: readonly (readonly [number, number])[], start
         if (!probes.some((q) => q.start === p.start)) probes.push(p);
     }
     const heard = probes.filter((p) => !p.quiet);
-    // A drift the envelopes already show (15 ms or more from one end to the other) is where the first reading starts.
+    // A quiet window is not read, but what the full track has there still counts when two lines are compared.
+    for (const p of probes) if (p.quiet) p.fullPower = powerOf(t.full, p.start);
     let reading = start.slope;
-    if (!held && reading === 0 && heard.length > 2) {
-        const coarse = fitLine(agreeing(heard.map((p) => ({ t: p.t, lag: p.coarse })), 6 * ON_LINE_SEC));
-        if (Math.abs(coarse.slope) * (heard[heard.length - 1].t - heard[0].t) >= 0.015) reading = coarse.slope;
-    }
     let line: LagLine = { offset: start.offset, slope: reading, residual: 0 };
     for (let pass = 0; pass < MAX_PASSES; pass++) {
         const rate = 1 + Math.max(-STEEPEST, Math.min(STEEPEST, reading));
@@ -977,27 +977,37 @@ function measure(t: Tracks, spans: readonly (readonly [number, number])[], start
         for (const p of heard) read(t, p, pass === 0 ? p.start + p.coarse * ANALYSIS_RATE : p.start * (1 + line.slope) + line.offset * ANALYSIS_RATE, rate);
         const members = agreeing(heard.filter((p) => p.peak >= HEARD_PEAK), ON_LINE_SEC, slope, (p) => p.peak);
         line = members.length ? fitLine(members, slope) : { offset: start.offset, slope: start.slope, residual: 0 };
-        if (held) break;
-        const settled = Math.abs(line.slope - reading) * 1e6 <= DRIFT_SETTLED_PPM;
-        // Windows off the line are read once more where it says they are; with no line at all there is nowhere to look.
-        const strays = pass === 0 && members.length > 0 && heard.some((p) => !onLine(p, line));
-        if (settled && !strays) break;
+        if (held || Math.abs(line.slope - reading) * 1e6 <= DRIFT_SETTLED_PPM) break;
         reading = line.slope;
     }
     return { probes, line };
 }
 
+/**
+ * A window with a peak under this says nothing about where the line is. Without it, a chance lag that falls
+ * within reach of the line joins the fit and tilts it, however little its peak counted in choosing the line.
+ */
+const HEARD_PEAK = 0.1;
+
 const onLine = (p: Probe, line: LagLine): boolean => p.peak >= INCOMPATIBLE_PEAK && Math.abs(p.lag - line.offset - line.slope * p.t) <= ON_LINE_SEC;
+
+/** The power of the excerpt of `x` that starts at sample `start`. */
+function powerOf(x: Float32Array, start: number): number {
+    let sum = 0;
+    for (let n = Math.max(0, start); n < Math.min(x.length, start + EXCERPT); n++) sum += x[n] * x[n];
+    return sum;
+}
 
 /**
  * How alike the two tracks' waveforms are along a line, from -1 to 1: what they share over the windows on
- * the line, against the power of both over every window measured. The phase weighting hears that two
- * tracks' hits coincide; this hears whether the notes under them are the same notes.
+ * the line, against the power of both over every window. The phase weighting hears that two tracks' hits
+ * coincide; this hears whether the notes under them are the same notes. A window the line puts no backing
+ * under counts against it: of two lines that fit equally well, the one that puts the backing track under
+ * more of the song is the more alike.
  */
 function likeness(m: Measured): number {
     let shared = 0, fullPower = 0, backingPower = 0;
     for (const p of m.probes) {
-        if (p.quiet) continue;
         fullPower += p.fullPower; backingPower += p.backingPower;
         if (onLine(p, m.line)) shared += p.shared;
     }
@@ -1005,10 +1015,10 @@ function likeness(m: Measured): number {
 }
 
 /**
- * Tries other lines against the one the windows gave, and returns whichever the waveforms bear out. Each
- * is read over three windows spread through the song, at the drift already found, and takes the place of
- * the first only where the two tracks are clearly more alike along it (their likeness a tenth higher, and
- * by 0.05 at least) and still more alike once every window is measured.
+ * Tries other lines against the one the windows gave, and returns whichever the waveforms bear out. Each is
+ * read over three windows spread through the song, at the drift already found, and takes the place of the
+ * first only where the two tracks are clearly more alike along it (their likeness a tenth higher, and by
+ * 0.05 at least) and still more alike once every window is measured.
  *
  * It is needed because the envelopes of a song whose bars are all alike match a beat, a bar or a verse
  * along nearly as well as they match in place, and the phase weighting cannot tell those apart either.
@@ -1129,7 +1139,7 @@ export function checkAlignment(fullPcm: Pcm, backingPcm: Pcm): AlignmentCheck {
     const t: Tracks = {
         full, backing, fullEnv, backingEnv, fullSound, backingSound,
         fullOnsets: runningTotals(fullEnv.onset), backingOnsets: runningTotals(backingEnv.onset),
-        fullLevels: runningTotals(fullEnv.level),
+        backingLevels: runningTotals(backingEnv.level),
     };
     const rough = roughLags(fullEnv, backingEnv);
     if (!rough.length) return refused('weak', fullSec, backingSec);
@@ -1143,19 +1153,18 @@ export function checkAlignment(fullPcm: Pcm, backingPcm: Pcm): AlignmentCheck {
         return shared > 0 && backingPower > 0 ? shared / backingPower : 1;
     };
 
-    // The windows along the strongest rough lag; then the other strong ones are tried against it. Each of those,
-    // as a line: the first line moved by as much as that lag is from the strongest.
+    // The windows along the strongest rough lag; then other rough lags are tried against it, each as a line: the
+    // first line moved by as much as that lag is from the strongest.
     const first = measure(t, spans, { offset: rough[0].lagSec, slope: 0 });
-    const beside = (lag: number): { offset: number; slope: number } => ({ offset: first.line.offset + lag - rough[0].lagSec, slope: first.line.slope });
-    const close = rough.slice(1).filter((r) => r.height >= 0.8 * rough[0].height).slice(0, 5);
-    const nearest = onIt(first).length ? close : rough.slice(1, 3);
-    let main = borneOut(t, spans, first, nearest.map((r) => beside(r.lagSec)));
+    const beside = (r: RoughLag): { offset: number; slope: number } => ({ offset: first.line.offset + r.lagSec - rough[0].lagSec, slope: first.line.slope });
+    // First those nearly as strong: a drift smears the strongest lag into several, and the first is not always the middle one.
+    const nearest = rough.slice(1).filter((r) => r.height >= 0.8 * rough[0].height).slice(0, 5);
+    let main = borneOut(t, spans, first, nearest.map(beside));
     let accounted = onIt(main).length ? mostAccounted(t, gainOver(onIt(main)), main.line) : 0;
     if (onIt(main).length >= 2 && accounted < ACCOUNTED_FULL) {
         // The hits line up and the notes do not, so these may be the wrong hits: every other rough lag is tried.
-        // (A song that repeats and drifts a great deal matches itself several verses along as well as in place.)
-        const tried = [rough[0], ...nearest];
-        const wider = borneOut(t, spans, main, rough.filter((r) => !tried.includes(r)).map((r) => beside(r.lagSec)));
+        // (A song that repeats and drifts matches itself a verse or more along as well as it does in place.)
+        const wider = borneOut(t, spans, main, rough.slice(1).filter((r) => !nearest.includes(r)).map(beside));
         if (wider !== main) {
             main = wider;
             accounted = mostAccounted(t, gainOver(onIt(main)), main.line);
@@ -1171,13 +1180,11 @@ export function checkAlignment(fullPcm: Pcm, backingPcm: Pcm): AlignmentCheck {
     let gain = gainOver(good);
 
     // What of the full track's sound the line leaves with nothing under it: a run of windows off it, or sound
-    // before the backing track's first or after its last. A second lag is looked for there.
+    // before the backing track's start or after its end. A second lag is looked for there.
     const ranges: AlignmentRange[] = [];
     const soundFrom = fullSound.from / ENVELOPE_RATE, soundTo = fullSound.to / ENVELOPE_RATE;
-    /** The stretch of the full track a line puts the backing track's sound under. */
-    const under = (l: LagLine): [number, number] => [
-        (backingSound.from / ENVELOPE_RATE - l.offset) / (1 + l.slope), (backingSound.to / ENVELOPE_RATE - l.offset) / (1 + l.slope),
-    ];
+    /** The stretch of the full track a line puts the backing track under: all of the recording, its silences too. */
+    const under = (l: LagLine): [number, number] => [-l.offset / (1 + l.slope), (backingSec - l.offset) / (1 + l.slope)];
     // A second lag is worth looking for only where the main line is more than one lucky window.
     const heardCount = main.probes.filter((p) => !p.quiet).length;
     if (good.length >= Math.min(2, heardCount) && good.length > 0) {
@@ -1276,19 +1283,17 @@ function mergeSpans(spans: readonly (readonly [number, number])[]): [number, num
 /**
  * A second lag for the stretches of the full track the main line leaves bare (`spans`, in seconds), or null
  * where there is none. The envelopes of those stretches alone are matched against the whole backing track;
- * each of the best lags is measured, and the one that accounts for the most of those stretches is kept, the
- * smallest jump from the main line where two do equally well (a song that repeats matches itself a whole
- * verse away as well as it matches in place). Only the tenths of a second a lag accounts for are counted:
- * the stretches hold the missing section too, and there no lag accounts for anything.
+ * each of the best lags is measured, and the one that accounts for the most of those stretches is kept. Only
+ * the tenths of a second a lag accounts for are counted: the stretches hold the missing section too, and there
+ * no lag accounts for anything.
  */
 function secondLine(t: Tracks, spans: readonly (readonly [number, number])[], main: LagLine, gain: number): { line: LagLine; good: Probe[] } | null {
     const frames = spans.map(([from, to]) => [Math.round(from * ENVELOPE_RATE), Math.round(to * ENVELOPE_RATE)] as const);
     const size = Math.round(SPLIT_FRAME_SEC * ANALYSIS_RATE);
-    let best: { line: LagLine; good: Probe[]; worth: number; jump: number } | null = null;
+    let best: { line: LagLine; good: Probe[]; worth: number } | null = null;
     for (const candidate of roughLags(t.fullEnv, t.backingEnv, frames, 6)) {
         const mid = (spans[0][0] + spans[spans.length - 1][1]) / 2;
-        const jump = Math.abs(candidate.lagSec - main.offset - main.slope * mid);
-        if (jump < 2 * WINDOW_REACH_SEC / 5) continue;                 // the main line again
+        if (Math.abs(candidate.lagSec - main.offset - main.slope * mid) < 2 * WINDOW_REACH_SEC / 5) continue;   // the main line again
         const measured = measure(t, frames.flatMap(([from, to]) => (to - from >= MIN_SOUND_SEC * ENVELOPE_RATE ? windowsOver(from, to) : [])), { offset: candidate.lagSec - main.slope * mid, slope: main.slope }, true);
         const good = measured.probes.filter((p) => !p.quiet && onLine(p, measured.line));
         if (!good.length) continue;
@@ -1298,9 +1303,7 @@ function secondLine(t: Tracks, spans: readonly (readonly [number, number])[], ma
             const end = Math.min(totals.length - 1, Math.round((to * ANALYSIS_RATE) / size));
             for (let f = Math.min(end, Math.round((from * ANALYSIS_RATE) / size)); f < end; f++) if (totals[f + 1] > totals[f]) worth += totals[f + 1] - totals[f];
         }
-        if (!(worth > 0)) continue;
-        const better = !best || worth > best.worth * 1.02 || (worth >= best.worth * 0.98 && jump < best.jump);
-        if (better) best = { line: measured.line, good, worth, jump };
+        if (worth > (best ? best.worth : 0)) best = { line: measured.line, good, worth };
     }
     return best && { line: best.line, good: best.good };
 }

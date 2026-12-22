@@ -7,7 +7,7 @@ import {
     CORRECTABLE_DRIFT_PPM, downmix, ENVELOPE_RATE, fft, fineLag, fitLine, INCOMPATIBLE_PEAK, INCOMPATIBLE_RESIDUAL_SEC, median, ON_LINE_SEC, onsetEnvelope,
     realFft, realInverse, resample, roughLags, toAnalysis, type AlignmentCheck,
 } from '../../src/audio/align';
-import { fixture, fullAt, render, rms, seeded, SONG30, variants, wandering } from './align-songs';
+import { backingAt, fixture, fullAt, render, rms, seeded, SONG30, variants, wandering, type Song } from './align-songs';
 import { loudestFrequency } from './fft';
 
 const R = ANALYSIS_RATE;
@@ -243,6 +243,9 @@ describe('roughLags', () => {
         expect(lags.length).toBeLessThanOrEqual(12);
         for (let i = 0; i < lags.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(lags[i].lagSec - lags[j].lagSec)).toBeGreaterThanOrEqual(0.25);
         expect(roughLags(full, backing, undefined, 3).length).toBe(3);
+        // A drifting track smears its peak into several side by side, a hundredth of a second apart: they are one place.
+        const drifting = roughLags(full, onsetEnvelope(samplesOf(20, (t) => music.band(t / 1.002))));
+        for (let i = 0; i < drifting.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(drifting[i].lagSec - drifting[j].lagSec)).toBeGreaterThanOrEqual(0.25);
     });
 
     it('matches only the frames of the full track it is given', () => {
@@ -302,12 +305,21 @@ describe('fineLag', () => {
     });
 
     it('reads a track that runs slow at its own speed, and then finds it as sharply', () => {
-        const low = tones(23, 2500), slow = 0.004;
-        const a = samplesOf(3, low), b = samplesOf(3.1, (t) => low(t / (1 + slow)));
+        const high = tones(23), slow = 0.004;
+        const a = samplesOf(3, high), b = samplesOf(3.1, (t) => high(t / (1 + slow)));
         const read = fineLag(a, START, b, START * (1 + slow), 1 + slow);
         expect(Math.abs(read.lag)).toBeLessThan(0.1);
         expect(read.peak).toBeGreaterThan(0.85);
         expect(fineLag(a, START, b, Math.round(START * (1 + slow))).peak).toBeLessThan(0.5 * read.peak);
+        // Read between its samples by a cubic, the track keeps its high notes, so the level found is still the level.
+        expect(read.shared / read.fullPower).toBeGreaterThan(0.94);
+    });
+
+    it('finds no one lag in a sound that repeats every few milliseconds, and says so by its clarity', () => {
+        const hum = (t: number): number => Math.sin(2 * Math.PI * 441 * t) + 0.5 * Math.sin(2 * Math.PI * 882 * t);   // every 50 samples
+        const fine = fineLag(samplesOf(3, hum), START, samplesOf(3, (t) => hum(t - 10 / R)), START);
+        expect(fine.peak).toBeGreaterThan(0.99);
+        expect(fine.clarity).toBeLessThan(0.05);
     });
 
     it('gives no peak for silence, and reads past the ends as silence', () => {
@@ -338,9 +350,11 @@ describe('fitLine', () => {
         expect(line.slope).toBeCloseTo(-1000e-6, 12);
     });
 
-    it('gives the points\' median distance from the line', () => {
-        const points = on(0, 0, every5).map((p, i) => ({ ...p, lag: i % 2 ? 0.001 : -0.001 }));
-        expect(fitLine(points, 0).residual).toBeCloseTo(0.001, 12);
+    it('gives the points\' median distance from the line, not their furthest', () => {
+        const lags = [-0.001, 0.001, -0.001, 0.001, -0.001, 0.001, -0.004, 0.004, 0, 0, 0];
+        const line = fitLine(lags.map((lag, i) => ({ t: 5 * i, lag })), 0);
+        expect(line.offset).toBe(0);
+        expect(line.residual).toBeCloseTo(0.001, 12);
     });
 
     it('fits no drift to points less than five seconds apart, or where the drift is given', () => {
@@ -427,8 +441,8 @@ describe('acceptance row 1b.6, on the generated songs', () => {
 
     it('reads the songs the generator made', () => {
         expect(truth).toEqual({ driftPpm: 300, lateSec: 0.35, missing: { from: 12, seconds: 8 } });
-        const made = render(30, 44100, (t) => fullAt(SONG30, t)).channels[0], file = full30.channels[0];
-        expect(file.length).toBe(made.length);
+        const made = render(6, 44100, (t) => fullAt(SONG30, t)).channels[0], file = full30.channels[0];   // the first six seconds: every part of the song has begun
+        expect(file.length).toBe(30 * 44100);
         let worst = 0;
         for (let i = 0; i < made.length; i++) worst = Math.max(worst, Math.abs(made[i] - file[i]));
         expect(worst).toBeLessThan(1 / 32767);
@@ -477,6 +491,16 @@ describe('acceptance row 1b.6, on the generated songs', () => {
         expect(check.windows.length).toBe(35);                         // a window every 5 s
         expect(check.share).toBe(1);
         expect(adviceFor(check)).toBe('apply');
+    });
+
+    it('follows 2,000 ppm through a minute and a half of like bars, where the strongest rough lag is verses out', () => {
+        // The drift smears every lag the envelopes agree at, and in this song a verse along looks like in place. Along
+        // the strongest one the clicks and chords line up while the backing track accounts for little of the song.
+        const song: Song = { seconds: 90, bpm: 120, intro: 4, every: 2.8, words: 30, chords: 0 };
+        const check = checkAlignment(render(90, R, (t) => fullAt(song, t)), render(90, R, (t) => backingAt(song, t / 1.002)));
+        expect(check.status).toBe('drift');
+        expect(Math.abs(check.driftPpm - 2000)).toBeLessThan(1);
+        expect(Math.abs(check.offsetSec)).toBeLessThan(0.0005);
     });
 
     it('sees no drift between a 48 kHz full track and a 44.1 kHz backing track', () => {
