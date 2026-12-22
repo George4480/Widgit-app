@@ -1049,7 +1049,13 @@ function setupEventListeners() {
             title: '⏱️ Reset all recorded timings?',
             message: 'This erases every timing you\'ve recorded and fine-tuned for this song and returns you to the start of recording. Your tiles and their order are kept.',
             confirmText: 'Reset recording',
-            onConfirm: resetSync,
+            onConfirm: () => {
+                resetSync();
+                // The recording starts over, so the focus goes on to what starts it and not back to Reset, which asked.
+                // A focused control keeps Space and Enter in this view (KD18): on Reset the next Space would press Reset
+                // again, to no effect, where it used to begin the next recording; on Record it begins it.
+                dom.sync.btnRecord.focus({ preventScroll: true });
+            },
         });
     });
     dom.sync.btnBack.addEventListener('click', () => switchView('order-view'));
