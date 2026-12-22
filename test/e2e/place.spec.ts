@@ -306,14 +306,21 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
                 a.remove();
             };
             await tryLink('hash', (a) => { a.href = '#stave-maker'; });
+            await tryLink('top of this page', (a) => { a.href = '#'; });
             await tryLink('new tab', (a) => { a.href = '/resources/'; a.target = '_blank'; });
             await tryLink('answered', (a) => { a.href = '/resources/'; }, true);
             await tryLink('download', (a) => { a.href = URL.createObjectURL(new Blob(['x'])); a.download = 'x.txt'; });
+            // This page's own address with no place on it named: the browser would load the page afresh, and the
+            // board with it, so that one does ask.
+            await tryLink('this page again', (a) => { a.href = location.pathname; });
+            await tryLink('this page again, by an empty address', (a) => { a.setAttribute('href', ''); });
             return results;
         });
         expect(asked).toEqual({
-            hash: { asked: false, answeredFirst: false }, 'new tab': { asked: false, answeredFirst: false },
+            hash: { asked: false, answeredFirst: false }, 'top of this page': { asked: false, answeredFirst: false },
+            'new tab': { asked: false, answeredFirst: false },
             answered: { asked: false, answeredFirst: true }, download: { asked: false, answeredFirst: false },
+            'this page again': { asked: true, answeredFirst: false }, 'this page again, by an empty address': { asked: true, answeredFirst: false },
         });
         await expect(dialog(page)).toHaveCount(0);
         expect(pathAndHash(page).replace(/#stave-maker$/, ''), 'none of them left the page').toBe(RHYTHM.path);

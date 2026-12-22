@@ -11840,7 +11840,9 @@ function leaveFor(href: string, name: string, words?: { title: string; confirm: 
 
 /**
  * The link a click follows to another page in this tab, or null: a click the browser keeps for itself (another button,
- * a modifier key, a new tab or window, a download) and a link to a place on this page are not leaving it.
+ * a modifier key, a new tab or window, a download) and a link to a place on this page are not leaving it. A place on
+ * this page is this page's own address with a fragment (an empty one too: "#" is the top of the page). Without one the
+ * browser loads the page afresh, which closes the work on it as surely as another page does, so that link asks.
  */
 function leavingLink(e: MouseEvent): HTMLAnchorElement | null {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
@@ -11849,7 +11851,8 @@ function leavingLink(e: MouseEvent): HTMLAnchorElement | null {
     let to: URL;
     try { to = new URL(a.href, location.href); } catch { return null; }
     if (to.protocol !== 'http:' && to.protocol !== 'https:') return null;
-    if (to.origin === location.origin && to.pathname === location.pathname && to.search === location.search) return null;
+    const thisPage = to.origin === location.origin && to.pathname === location.pathname && to.search === location.search;
+    if (thisPage && to.href.includes('#')) return null;
     return a;
 }
 
