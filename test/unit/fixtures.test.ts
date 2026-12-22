@@ -104,7 +104,7 @@ describe('fixture generator', () => {
         // The board PDFs and the page-area PDFs, and no other.
         const boardPdfs = Object.values(a.boards).filter((b) => b.kind === 'pdf').length;
         expect(boardPdfs).toBe(6);
-        expect(Object.keys(a.pageAreas).length).toBe(9);
+        expect(Object.keys(a.pageAreas).length).toBe(16);
         expect(pdfs.length).toBe(boardPdfs + Object.keys(a.pageAreas).length);
         for (const rel of pdfs) {
             const text = fs.readFileSync(path.join(dirA, rel)).toString('latin1');
@@ -122,16 +122,21 @@ describe('fixture generator', () => {
             return m ? m[1].split(' ').map(Number) : null;
         };
         for (const [name, area] of Object.entries(a.pageAreas)) {
-            const text = fs.readFileSync(path.join(dirA, area.file)).toString('latin1');
-            const [page] = area.pages;
-            expect(area.pages, name).toHaveLength(1);
-            expect(boxOf(text, 'MediaBox'), `${name} MediaBox`).toEqual(page.media);
-            expect(boxOf(text, 'CropBox'), `${name} CropBox`).toEqual(page.crop);
-            expect(Number(/\/Rotate (\d+)/.exec(text)?.[1] ?? 0), `${name} Rotate`).toBe(page.rotate);
-            // The page area is the CropBox clipped to the MediaBox.
-            const [m, c] = [page.media, page.crop ?? page.media];
-            expect(page.view, `${name} view`).toEqual([Math.max(m[0], c[0]), Math.max(m[1], c[1]), Math.min(m[2], c[2]), Math.min(m[3], c[3])]);
+            // Each page's own object, in page order (the one that lists them is /Type /Pages).
+            const written = fs.readFileSync(path.join(dirA, area.file)).toString('latin1').match(/<< \/Type \/Page \/Parent [^\n]*/g) ?? [];
+            expect(written, `${name}: pages written`).toHaveLength(area.pages.length);
+            for (const [i, page] of area.pages.entries()) {
+                const text = written[i], label = `${name} page ${i + 1}`;
+                expect(boxOf(text, 'MediaBox'), `${label} MediaBox`).toEqual(page.media);
+                expect(boxOf(text, 'CropBox'), `${label} CropBox`).toEqual(page.crop);
+                expect(Number(/\/Rotate (\d+)/.exec(text)?.[1] ?? 0), `${label} Rotate`).toBe(page.rotate);
+                // The page area is the CropBox clipped to the MediaBox.
+                const [m, c] = [page.media, page.crop ?? page.media];
+                expect(page.view, `${label} view`).toEqual([Math.max(m[0], c[0]), Math.max(m[1], c[1]), Math.min(m[2], c[2]), Math.min(m[3], c[3])]);
+            }
         }
+        // One fixture has two pages, of which only the second has a page area of its own.
+        expect(a.pageAreas['crop-second-page'].pages.map((p) => p.crop !== null)).toEqual([false, true]);
         // Every plain board still says exactly what it did before the boxes existed.
         for (const board of Object.values(a.boards)) {
             if (board.kind !== 'pdf') continue;

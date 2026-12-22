@@ -1,6 +1,6 @@
 # See Song project format
 
-How a See Song project is stored: the JSON file the app saves today (format 0.2.1; 0.2.2 for a project that holds a track correction; 0.2.3 for one that holds a Reduced vocal version), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
+How a See Song project is stored: the JSON file the app saves today (format 0.2.1; 0.2.2 for a project that holds a track correction; 0.2.3 for one that holds a Reduced vocal version; 0.2.4 for one with a page read wider than its PDF shows it), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
 
 **Status.** Sections 2 to 7 describe what the app does now: the JSON file (slice A) and the package (slice A+, built on 18 December). The decisions behind both are collected in section 9.
 
@@ -24,20 +24,20 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | Derivative | anything built from an original (a resized picture, a page render). Rebuilt on demand and never the only copy of anything a person supplied |
 | Canonical form | a project with the parts that mean nothing removed and the rest put in a fixed order, so two files can be compared as text (section 5) |
 
-## 2. The JSON file (formats 0.2.1 to 0.2.3)
+## 2. The JSON file (formats 0.2.1 to 0.2.4)
 
 ### 2.1 What it is
 
 - UTF-8 JSON, written with two-space indentation, named `<name>_project.json`.
 - Written by one function, `serialize` (`src/project/serialize.ts`). Save, the tests and (from A+) the package all go through it, so a file is the same whichever way it was reached.
-- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The newer fields (ids, `ids`, `assets`, `audio` and `pages[].source` in 0.2.0; `resources` in 0.2.1; `timing` in 0.2.2; `versions` in 0.2.3) are additions an older build ignores. So an older build opens a 0.2.1, a 0.2.2 or a 0.2.3 file. If that build saves it again, it drops the additions (section 6).
+- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The newer fields (ids, `ids`, `assets`, `audio` and `pages[].source` in 0.2.0; `resources` in 0.2.1; `timing` in 0.2.2; `versions` in 0.2.3; `pageBox` inside `pages[].source` in 0.2.4) are additions an older build ignores. So an older build opens a file of any of these formats. If that build saves it again, it drops the additions (section 6).
 
 ### 2.2 Top-level fields
 
 | Field | Type | Meaning |
 |---|---|---|
 | `app` | text | `"See Song"`. The earlier name `"Widget Machine"` is also accepted. Required: any other value is refused |
-| `version` | text | the format: `"0.2.1"`; `"0.2.2"` for a file that holds `timing`; `"0.2.3"` for one that holds `versions` (section 6, rule 5). A file with no version is read as `0.1.0` |
+| `version` | text | the format: `"0.2.1"`; `"0.2.2"` for a file that holds `timing`; `"0.2.3"` for one that holds `versions`; `"0.2.4"` for one with a page whose `source` holds a `pageBox` (section 6, rule 5). A file with no version is read as `0.1.0` |
 | `date` | text | when the file was written (ISO 8601). Differs between two saves of one project, so it is *volatile* (section 5) |
 | `songTitle` | text | the title |
 | `mode` | text | `"karaoke"` (the default) or `"board"` (a printable board) |
@@ -70,7 +70,7 @@ pages[i] = {
   width, height,        // pixels
   symbols: [ tile ],    // the tiles on this page
   sequence: [ n ],      // the per-page order older versions wrote (positions in symbols)
-  source: { asset, page }   // optional: where the artwork came from
+  source: { asset, page, pageBox }   // optional: where the artwork came from; pageBox only for a page read wider (section 2.11)
 }
 tile = {
   id,                   // "t1", "t2", ... stable
@@ -189,7 +189,29 @@ versions = { reducedVocal: { voice } }
 - **Whole, or not at all.** A record that cannot be read whole (no `reducedVocal`, a `voice` that is not a number from 0.01 to 0.99) is left out with a warning. Keys the build does not know inside it are not kept.
 - **A board made from cards has none.** Its two songs are made by the app, and its Full and Backing videos are all it has. A `versions` section in such a file is left out with a warning, and the board is written as before.
 
-### 2.11 Example
+### 2.11 A page read wider than its PDF shows it (0.2.4)
+
+A PDF page has a page area (its CropBox, kept within its MediaBox). That is the page a viewer shows, and the page See Song has always read. A file can keep artwork outside it: a board exported with its edges cut too tightly still holds the outer tiles the cut went through. A PDF chosen as the board is looked round for such artwork, and where there is some the teacher is asked, when the project is started, which to use: the page as the PDF shows it, or the whole sheet (KD55). The whole sheet is kept on each page it applies to:
+
+```
+source = { asset, page, pageBox: { left, top, right, bottom } }
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `pageBox.left`, `.top`, `.right`, `.bottom` | whole numbers from 0 to 14,400, not all 0 | how many PDF points (72 to the inch) more of the sheet the page takes in on each side of the page **as it is shown**, so after the page's own rotation |
+
+- **What it means.** The page's picture is the PDF's page area with that much more round it, drawn at the same two pixels to a point: its width is the page area's width in pixels and `2 × (left + right)`, and so for its height. A tile's `x` and `y` are on that wider page. The page area is the same drawing inside it: the reader is given a larger window, and nothing is moved or scaled.
+- **The PDF is only read.** It is never cut, changed or written again, and a package holds it byte for byte as it was given. `pageBox` says how to read it.
+- **Only where chosen.** A project whose pages are all read as the PDF shows them has no `pageBox` anywhere and is written as before (section 6, rule 5). Every project saved before 0.2.4 is such a project: it opens with the pages it had.
+- **As far as the artwork, not the sheet.** The reader the app uses (pdf.js) gives a page's area and not the size of the sheet it was cut from. So the app looks: it draws the page small with a margin as wide as the page's longer side, reads the margin for ink, and offers the page as far as the ink goes on each side and 6 points of clear paper (`src/runtime/pdf-sheet.ts`). A `pageBox` is therefore not the PDF's MediaBox; a sheet with blank paper round its artwork is not offered whole; and whatever the file draws out there is ink, a printer's marks as much as a tile. Both pages are drawn side by side before one is chosen.
+- **Always wider across.** A page box adds at least one point on the left and one on the right, also where the artwork found was only above or below. A build from before 0.2.4 takes an offered board's page for the project's page when the two are one width and the board's is no taller, and would then cut every tile's picture from the wrong place on a page that had only grown taller. With the point each side it says that the file's size differs from the project's and shows no picture. Both were checked on the build of 22 December 2026 (`cd007cd`).
+- **Putting the pictures back.** When the project is opened with its PDF (in a package, or offered), each page is drawn from the PDF with its own `pageBox`. Nothing is asked again and nothing is looked for again.
+- **Whole, or not at all.** A `pageBox` that is not four whole numbers in range, or is all zeros, cannot be trusted, and a page's tiles are placed on the wider page. So the page's whole `source` is then left out with a warning, and the page is not drawn from a file it may not fit. Keys the build does not know inside a `pageBox` are not kept.
+- **Only a page of a PDF.** A picture is its own whole. A `pageBox` on a page whose asset is not a PDF is left out with the page's `source`, with a warning.
+- **How large.** A wider page may have 16 million pixels at most (4,000 by 4,000, which every browser's canvas holds). Where the page that would hold the artwork is larger, the whole sheet is not offered for that page and the app says so. What was found and not chosen is not kept: the PDF can be looked at again.
+
+### 2.12 Example
 
 Trimmed from a committed fixture (`test/fixtures/formats/0.2.0/micro.json`): hashes are shortened, numbers are rounded and `...` stands for what is left out, so this is not valid JSON as shown.
 
@@ -276,6 +298,7 @@ Everything else loads, with a warning. This is the rule that keeps every old fil
 - an asset record that is not valid is left out; a duplicate is dropped (the first is kept); a source or song that names an asset the file does not list is left out;
 - a track correction (`timing.alignment`, section 2.9) that cannot be read whole is left out, and so is one made for other songs than the file's own: the Backing song then plays as its file has it;
 - a Reduced vocal version (`versions`, section 2.10) that cannot be read whole is left out, and so is one in a board made from cards: the Full and Backing videos are not affected;
+- a page's `source` whose `pageBox` (section 2.11) cannot be read whole is left out, and so is one that gives a `pageBox` to a page that is not a PDF's: the page keeps its size and its tiles, and has no picture until a board is offered that fits it;
 - a file saved by a newer format loads with a warning that what this build does not know will not be kept if it is saved again.
 
 ### 4.4 Limits
@@ -313,7 +336,8 @@ Everything else is part of the project, including the ids and the version. The s
 | 0.2.1 | the owner's live check (boards keep their tune) | adds `resources`: the music a board made from cards was made with (section 2.8) | a 0.2.0 build opens it, says it has a section it does not know, and, if it saves again, drops `resources` and rewrites `version`; a 0.1.0 build as for 0.2.0, and `resources` goes too |
 | 0.2.2 | track alignment (22 December 2026) | adds `timing.alignment`: the Backing song's place against the Full song (section 2.9). Written only by a project that holds one (rule 5) | a 0.2.1 build opens it, says it is from a newer version and has a section it does not know (`timing`), and, if it saves again, drops `timing` and rewrites `version`; its Backing video then plays the Backing song as its file has it. Earlier builds as for 0.2.1, and `timing` goes too |
 | 0.2.3 | named versions (22 December 2026) | adds `versions`: the Reduced vocal version of the song, with the level of its singing (section 2.10). Written only by a project that holds one (rule 5) | a 0.2.2 build opens it, says it is from a newer version and has a section it does not know (`versions`), and, if it saves again, drops `versions` and writes its own format; the Full and Backing videos are as they were, and the Reduced vocal has to be made again. Earlier builds as for 0.2.2, and `versions` goes too |
-| package 1 | slice A+ (18 December 2026) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1, 0.2.2 or 0.2.3, by what the project holds) | shows its ordinary "not a project file" message and changes nothing |
+| 0.2.4 | whole PDF pages (22 December 2026) | adds `pages[].source.pageBox`: how much more of its sheet a page of a PDF is read to (section 2.11). Written only by a project with such a page (rule 5) | a 0.2.3 build opens it and says it was saved by a newer version. It shows the tiles on a page of the saved size. Given the PDF (offered, or in a package), it says the pictures for that page could not be drawn because the file's size differs from the project's, and shows none: never a picture from the wrong place. If it saves again it drops `pageBox` and writes its own format; the page keeps its size, so the PDF's page as shown no longer fits it, and the pictures cannot then be put back from the PDF by any build. Earlier builds as for 0.2.3; those from before 0.2.0 drop the whole `source` |
+| package 1 | slice A+ (18 December 2026) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1 to 0.2.4, by what the project holds) | shows its ordinary "not a project file" message and changes nothing |
 
 The rules that keep this safe:
 
@@ -321,7 +345,7 @@ The rules that keep this safe:
 2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
 3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
 4. A new value of a setting the file already has needs no format step where every older build reads it as a value it has, and that value shows the project as it should be seen there. The two lanes styles (section 2.2) are such values: every build listed in `test/compat-refs.json` reads them as the sheet, as its code shows, and saved again there they are the sheet. No committed saved file is in lanes, so `npm run compat-check` does not open one.
-5. **A file says the oldest format that holds everything in it** (`formatOf`, `src/project/model.ts`). 0.2.2 adds one optional section, so a project without it is written as 0.2.1, byte for byte as before, and a build from before 0.2.2 opens it without a word about a newer version. Only a project that holds a track correction is written as 0.2.2, and only one that holds a Reduced vocal as 0.2.3 (with or without a correction: a file's format is the newest thing in it). A build reads every format up to the newest it knows (`NEWEST_FORMAT`) without that warning.
+5. **A file says the oldest format that holds everything in it** (`formatOf`, `src/project/model.ts`). 0.2.2 adds one optional section, so a project without it is written as 0.2.1, byte for byte as before, and a build from before 0.2.2 opens it without a word about a newer version. Only a project that holds a track correction is written as 0.2.2, only one that holds a Reduced vocal as 0.2.3, and only one with a page read wider than its PDF shows it as 0.2.4 (with or without the others: a file's format is the newest thing in it). A build reads every format up to the newest it knows (`NEWEST_FORMAT`) without that warning.
 
 ## 7. The package (`.seesong`), slice A+
 
@@ -495,3 +519,7 @@ Settled on 18 December 2026, when slice A+ was built (the first on 11 December).
 15. **Of the three versions, only the Reduced vocal's level is kept (2.10).** Decided 2026-12-22, with named versions. Full and Backing only are the project's two songs: a record saying so would be a second place for the same fact, and one a file could have wrong. The Reduced vocal needs one number, and has it only once a teacher has made the version, so that a level the app began at is never read back later as one a teacher chose.
 16. **`versions` is its own format step, 0.2.3, not part of 0.2.2.** Track alignment and named versions are separate pieces of work that may be released apart. A build with the first and not the second would then meet a 0.2.2 file holding a section it does not know, with nothing to tell it the file was newer than itself. If the two are released together, the step can be folded into 0.2.2 before either is in use.
 17. **Whether two songs may be mixed is never kept (2.10).** A saved yes would outlive the songs it was said of. The check runs again on the songs the project holds, and the rule is applied to what it finds.
+18. **A wider page is kept as four margins, in points, on the page as shown (2.11).** Decided 2026-12-22, with whole PDF pages (KD55). Not as the name of one of the PDF's boxes: the reader gives no such box, and what is offered is as far as the artwork goes. Not in pixels: points say how to read the file at any size, which a tile drawn again for a larger video needs. And on the page as shown, so that left is left on the screen whatever the page's rotation.
+19. **The whole sheet is offered, never taken unasked, and asked about when the project is started (2.11).** The owner's decision of 22 December 2026: "choose option 1 using reliable PDF page geometry. Offer recovery beyond the displayed crop where the source contains recoverable artwork. Preserve the original and report limitations honestly." A project's tiles are placed on the page it was made from, so the choice belongs to that moment, and a project already made keeps the page it has.
+20. **A wider page is always wider across (2.11).** So that no build from before 0.2.4 can take the PDF's page for the project's and cut the tiles' pictures from the wrong place. It costs a point of clear paper each side on the rare sheet whose artwork runs only above or below its page.
+21. **What was found and not chosen is not kept (2.11).** A project made from the pages as the PDF shows them is written exactly as before, with no record that more was on offer. The PDF says so itself whenever it is looked at.

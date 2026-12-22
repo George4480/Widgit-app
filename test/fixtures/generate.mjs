@@ -229,7 +229,9 @@ function gridLayout(page, cols, rows, { margin = 36, gap = 14, blank = [] } = {}
  *           corner, so a box that doesn't start at (0, 0) moves the drawing too;
  *   crop    a CropBox [x0 y0 x1 y1], the page area a viewer shows (so anything
  *           outside it is hidden, though it is in the file);
- *   rotate  /Rotate: 90, 180 or 270 degrees clockwise.
+ *   rotate  /Rotate: 90, 180 or 270 degrees clockwise;
+ *   paper   { colour, bleed }: the sheet filled with a colour before the board is drawn, running `bleed` points
+ *           past the sheet on every side (0: to its edges exactly), as a background a designer lets run off the page.
  * A page without those writes the same bytes as before they existed.
  */
 function writeBoardPdf(pages) {
@@ -242,6 +244,10 @@ function writeBoardPdf(pages) {
     for (const page of pages) {
         const images = [];
         const ops = [];
+        if (page.paper) {
+            const b = page.paper.bleed;
+            ops.push(`q ${hex(page.paper.colour).map((v) => num(v / 255)).join(' ')} rg ${num(-b)} ${num(-b)} ${num(page.size.w + 2 * b)} ${num(page.size.h + 2 * b)} re f Q`);
+        }
         for (const tile of page.tiles) {
             const yb = page.size.h - tile.y - tile.h;            // bottom edge, PDF y-up
             ops.push(`q 2.5 w ${hex(tile.border).map((v) => num(v / 255)).join(' ')} RG ${num(tile.x)} ${num(yb)} ${num(tile.w)} ${num(tile.h)} re S Q`);
@@ -545,6 +551,12 @@ function boardSpecs() {
  *   - the MediaBox starts at (100, 200), not (0, 0);
  *   - the page area starts at (160, 320), not where the MediaBox does;
  *   - and the last two with a rotation.
+ *
+ * Four more are for looking round a page for the artwork outside it (src/runtime/pdf-sheet.ts):
+ *   - only the top of the sheet cut off, so the artwork outside is above the page and nowhere else;
+ *   - two pages, of which only the second is cut;
+ *   - a page cut out of the middle of a sheet four times its width, so the artwork runs on past where it is looked for;
+ *   - a large page cut out of a larger sheet, whose whole would be more than can be drawn.
  */
 const AREA_INSET = { x: 60, y: 120 };
 const AREA_ORIGIN = { x: 100, y: 200 };
@@ -558,6 +570,10 @@ function pageAreaSpecs() {
         description,
         pages: [{ size: A4, media, crop, rotate, tiles: layout() }],
     });
+    const onPaper = (description, bleed) => ({
+        description,
+        pages: [{ size: A4, media: atOrigin, tiles: layout(), paper: { colour: '#CFE8FF', bleed } }],
+    });
     return {
         'crop-hides-art': spec('A4; the page area is inset 60 x 120 pt, so the outer tiles are cut', atOrigin, inset(atOrigin), 0),
         'rot90': spec('A4 turned 90 degrees clockwise', atOrigin, undefined, 90),
@@ -568,6 +584,33 @@ function pageAreaSpecs() {
         'crop-offset-rot90': spec('crop-offset turned 90 degrees clockwise', away, inset(away), 90),
         'crop-offset-rot180': spec('crop-offset turned 180 degrees', away, inset(away), 180),
         'crop-offset-rot270': spec('crop-offset turned 270 degrees clockwise', away, inset(away), 270),
+        'crop-top-only': spec('A4 with its top 120 pt cut off: the outer tiles of the top row are cut, and nothing else', atOrigin, [0, 0, A4.w, A4.h - AREA_INSET.y], 0),
+        'crop-second-page': {
+            description: 'Two A4 pages: the first shown whole, the second with the page area inset 60 x 120 pt',
+            pages: [
+                { size: A4, media: atOrigin, tiles: layout() },
+                { size: A4, media: atOrigin, crop: inset(atOrigin), tiles: layout() },
+            ],
+        },
+        // A coloured sheet with no page area of its own: the colour stops at the page's edge, runs a hair past it, or
+        // runs well past it. Only the last is artwork outside the page.
+        'paper-full': onPaper('A4 filled with a colour to its edges exactly: nothing is outside the page', 0),
+        'paper-hairline': onPaper('A4 whose colour runs 1.5 pt past every edge, as a background drawn a hair too large', 1.5),
+        'paper-bleed': onPaper('A4 whose colour runs 9 pt past every edge: a bleed, in a file that does not say so', 9),
+        'crop-deep': squareSpec('A sheet 1200 pt square; the page area is the 300 pt in its middle, a quarter of its width', 1200, 450),
+        'crop-large': squareSpec('A sheet 2400 pt square; the page area is inset 450 pt, so it is 1500 pt square', 2400, 450),
+    };
+}
+
+/** The 3 x 3 board on a square sheet `side` points across, with the page area `inset` points in from every edge. */
+function squareSpec(description, side, inset) {
+    const size = { w: side, h: side };
+    return {
+        description,
+        pages: [{
+            size, media: [0, 0, side, side], crop: [inset, inset, side - inset, side - inset], rotate: 0,
+            tiles: populate(gridLayout(size, 3, 3, { margin: 24, gap: 12 }), 0, 0, 'row', 3),
+        }],
     };
 }
 
@@ -595,6 +638,7 @@ function pageAreaFacts(page) {
         width: page.size.w, height: page.size.h,
         media, crop, rotate: page.rotate ?? 0, view: r2(view),
         area: r2(area),
+        ...(page.paper ? { paper: { colour: page.paper.colour, bleed: page.paper.bleed } } : {}),
         tiles: page.tiles.map((t) => ({
             x: +t.x.toFixed(2), y: +t.y.toFixed(2), w: +t.w.toFixed(2), h: +t.h.toFixed(2),
             word: t.blank ? null : t.word,

@@ -52,6 +52,8 @@ import {
     type ClearedMark, type PlaceMap,
 } from "./src/project/marks";
 import { alignmentHolds, alignmentMoves, alignmentOf, versionsOf, type ModelAlignment, type ModelVersions } from "./src/project";
+import { copySource, sizeWithPageBox, type PageBox } from "./src/project";
+import { setupSheetOffer, type SheetOffer } from "./src/ui/sheet-offer";
 import type { AlignmentCheck } from "./src/audio/align";
 import { sureCorrection } from "./src/audio/align-words";
 import { alignInWorker, correctRecording, pcmOf } from "./src/runtime/align";
@@ -425,6 +427,7 @@ if (import.meta.env.MODE === 'test') {
             panel: () => versionsPanel,
             sound: reducedVocalSound,
         },
+        sheetOffer: () => sheetOffer,
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
@@ -866,7 +869,12 @@ function setupEventListeners() {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
     dom.upload.titleInput.addEventListener('change', commitEdit);   // a new title is an undo step, taken as the field is left
-    dom.upload.btnGenerate.addEventListener('click', startProject);
+    dom.upload.btnGenerate.addEventListener('click', () => {
+        // A PDF that keeps artwork outside its pages: the teacher is asked which to use first, and no answer is no project.
+        const pdf = appState.files.pdf;
+        if (pdf && sheetOffer) sheetOffer.beforeStart(pdf, (pageBoxes) => void startProject(pageBoxes));
+        else void startProject();
+    });
     dom.upload.btnCreateBoard.addEventListener('click', startBoardMode);
 
     // Import from video
@@ -1195,6 +1203,9 @@ function setupEventListeners() {
     if (document.getElementById('align-strip')) {
         alignPanel = setupAlignPanel({ view: alignView, accept: (next) => acceptAlignment(next), decode: decodeBothTracks }, document);
     }
+    if (document.getElementById('sheet-panel')) {
+        sheetOffer = setupSheetOffer({ pdf: () => appState.files.pdf, open: openPdfFile, canvas: pageCanvas }, document);
+    }
     if (document.getElementById('versions-panel')) {
         versionsPanel = setupVersionsPanel({
             view: versionsView,
@@ -1430,7 +1441,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    if (document.querySelector('#rhythm-practice[open], #align-panel[open], #versions-panel[open]')) return true;
+    if (document.querySelector('#rhythm-practice[open], #align-panel[open], #versions-panel[open], #sheet-panel[open]')) return true;
     for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
@@ -1764,6 +1775,9 @@ function renderUploadedFilesList() {
             dom.upload.cardBacking.classList.remove('filled', 'selected');
         }
     }
+
+    // A PDF newly held as the board is looked round for artwork outside its pages (KD55).
+    sheetOffer?.refresh();
 }
 
 function checkReadyToStart() {
@@ -1935,11 +1949,16 @@ async function downloadBoardImages() {
  * are identified now (not at the first save) because a save should not wait on
  * reading a long recording.
  */
-async function recordSources() {
+async function recordSources(pageBoxes: readonly (PageBox | null)[] | null = null) {
     const f = appState.files;
     if (f.pdf) {
         const board = await assetOfFile(f.pdf, 'pdf');
-        if (board) appState.pages.forEach((page, i) => { page.source = { asset: board.id, page: i + 1 }; });
+        if (board) {
+            appState.pages.forEach((page, i) => {
+                const pageBox = pageBoxes?.[i];
+                page.source = { asset: board.id, page: i + 1, ...(pageBox ? { pageBox: { ...pageBox } } : {}) };
+            });
+        }
     } else {
         for (let i = 0; i < appState.pages.length; i++) {
             const board = f.images[i] ? await assetOfFile(f.images[i], 'image') : null;
@@ -1963,7 +1982,11 @@ async function loadSongForSync() {
     ctx.close();
 }
 
-async function startProject() {
+/**
+ * Make a project from the files the Upload view holds. `pageBoxes` is the teacher's answer where the PDF keeps artwork
+ * outside its pages (KD55): how much wider than its own area each page is read, or null for the pages as the PDF shows them.
+ */
+async function startProject(pageBoxes: readonly (PageBox | null)[] | null = null) {
     makeActive = false;
     projectGeneration++;
     forgetTilePictures();
@@ -1974,12 +1997,12 @@ async function startProject() {
         appState.pages = [];
         appState.origin = emptyOrigin();
         resetIds();
-        if (appState.files.pdf) await processPdf(appState.files.pdf);
+        if (appState.files.pdf) await processPdf(appState.files.pdf, pageBoxes);
         else if (appState.files.images.length > 0) {
             appState.files.images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             for (const file of appState.files.images) await processImageFile(file);
         }
-        await recordSources();
+        await recordSources(pageBoxes);
 
         await loadSongForSync();
 
@@ -3106,6 +3129,9 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
     return ab;
 }
 
+/** The Upload view's offer of a PDF's whole sheet (src/ui/sheet-offer.ts): what was found outside its pages, and the teacher's choice. */
+let sheetOffer: SheetOffer | null = null;
+
 /** A canvas for one PDF page: the page reader (src/runtime/pdf.ts) draws on it. */
 function pageCanvas(width: number, height: number): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
@@ -3128,8 +3154,11 @@ async function openPdfFile(file: File): Promise<PdfReader> {
  * project from a PDF and to put a reopened project's pictures back, so both give
  * the same pixels.
  */
-async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ image: HTMLImageElement; width: number; height: number }> {
-    const { canvas } = await pdf.renderPage(pageNumber, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+async function renderBoardPage(pdf: PdfReader, pageNumber: number, pageBox?: PageBox | null): Promise<{ image: HTMLImageElement; width: number; height: number }> {
+    // A page with no page box is drawn by exactly the call it always was.
+    const { canvas } = await pdf.renderPage(pageNumber, pageBox
+        ? { scale: PDF_PAGE_SCALE, pageBox, createCanvas: pageCanvas }
+        : { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
     // A canvas the browser cannot encode (empty, or too big) comes out as "data:,", which never loads:
     // waiting only for a load would wait for ever.
     const image = await decodeImage(canvas.toDataURL('image/png')).catch(() => {
@@ -3138,11 +3167,15 @@ async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ im
     return { image, width: canvas.width, height: canvas.height };
 }
 
-async function processPdf(file: File) {
+/**
+ * The pages of a PDF, as the project's pages. `pageBoxes` is the teacher's choice of the whole sheet (KD55): for each
+ * page, how much wider than its own area it is read, or null for a page that stays as the PDF shows it.
+ */
+async function processPdf(file: File, pageBoxes: readonly (PageBox | null)[] | null = null) {
     const pdf = await openPdfFile(file);
     try {
         for (let i = 1; i <= pdf.pageCount; i++) {
-            const { image, width, height } = await renderBoardPage(pdf, i);
+            const { image, width, height } = await renderBoardPage(pdf, i, pageBoxes?.[i - 1]);
             appState.pages.push({ image, width, height, symbols: [], sequence: [] });
             dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.pageCount}`;
         }
@@ -5213,21 +5246,24 @@ function pdfAreaSource(page: ProjectPage, box: { x: number; y: number; width: nu
     const asset = page.source ? assetStore.get(page.source.asset) : undefined;
     if (!page.source || !asset || asset.kind !== 'pdf' || !(box.width >= 1) || !(box.height >= 1)) return null;
     const pageNumber = page.source.page;
+    const pageBox = page.source.pageBox ?? null;   // a page read wider than its own area: the box is in the wider page's pixels
     const pageSize = { width: page.width, height: page.height };
     return {
-        source: pdfSourceId(asset.id, pageNumber), box, width: box.width, height: box.height, limit: Infinity, from: 'pdf',
+        source: pdfSourceId(asset.id, pageNumber, 'view', pageBox), box, width: box.width, height: box.height, limit: Infinity, from: 'pdf',
         make: async (scale) => {
             const reader = await sourcePdf(asset);
             // The tile's box is in pixels of the page as the app drew it from this PDF: if the page is not that size,
             // the box is not in its coordinates, and the tile keeps the picture cut from the page.
             const g = await reader.geometry(pageNumber);
-            if (Math.trunc(g.width * PDF_PAGE_SCALE) !== pageSize.width || Math.trunc(g.height * PDF_PAGE_SCALE) !== pageSize.height) {
+            const drawn = sizeWithPageBox({ width: Math.trunc(g.width * PDF_PAGE_SCALE), height: Math.trunc(g.height * PDF_PAGE_SCALE) }, pageBox, PDF_PAGE_SCALE);
+            if (drawn.width !== pageSize.width || drawn.height !== pageSize.height) {
                 throw new Error(`page ${pageNumber} of the board is not the size the project's page is`);
             }
             const size = sizeAtScale(box.width, box.height, scale);
             const { canvas } = await reader.renderArea(pageNumber, {
                 scale: PDF_PAGE_SCALE * scale,
                 area: { x: box.x * scale, y: box.y * scale, width: size.width, height: size.height },
+                ...(pageBox ? { pageBox } : {}),
                 createCanvas: sharpCanvas,
             });
             return sharpPicture(canvas, 'pdf');
@@ -10762,7 +10798,7 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         pages: appState.pages.map(page => ({
             width: page.width,
             height: page.height,
-            ...(page.source ? { source: { ...page.source } } : {}),
+            ...(page.source ? { source: copySource(page.source) } : {}),
             legacySequence: [...page.sequence],
             tiles: page.symbols.map(s => ({
                 id: s.id,
@@ -11441,7 +11477,7 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
             image: img,
             width: canvas.width,
             height: canvas.height,
-            ...(pageData.source ? { source: { ...pageData.source } } : {}),
+            ...(pageData.source ? { source: copySource(pageData.source) } : {}),
             symbols,
             sequence: [...(pageData.legacySequence ?? [])],
         });
@@ -11750,7 +11786,7 @@ async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly O
                     reader = await openPdfFile(board.file);
                     readers.set(board.asset, reader);
                 }
-                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage));
+                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage, step.pageBox));
             } else {
                 const image = await loadBoardImage(board.file);
                 drawn.set(step.page, { image, width: image.naturalWidth, height: image.naturalHeight });
@@ -11864,7 +11900,7 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
         const was = pictureNames.peek(page.image);
         if (was) replacedPictures.add(was);
         page.image = image;
-        page.source = { asset: step.asset, page: step.sourcePage };
+        page.source = { asset: step.asset, page: step.sourcePage, ...(step.pageBox ? { pageBox: { ...step.pageBox } } : {}) };
         if (backgrounds && backgrounds[step.page]) backgrounds[step.page].image = image;
         restored.push(step.page);
         const board = used.get(step.asset);

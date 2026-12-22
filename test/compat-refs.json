@@ -41,6 +41,7 @@
       "- globalSequence[].id",
       "- ids",
       "- pages[].source",
+      "- pages[].source.pageBox",
       "- pages[].symbols[].id",
       "- resources",
       "- timing",

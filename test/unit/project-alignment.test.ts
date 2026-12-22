@@ -23,6 +23,8 @@ const correction = (over: Partial<ModelAlignment> = {}): ModelAlignment => ({
 });
 const withCorrection = (alignment: unknown = correction()): any => ({ ...basic(), version: '0.2.2', timing: { alignment } });
 const codes = (issues: Issue[]) => issues.map((i) => i.code);
+/** A format this build does not know: the newest it reads, and one more. */
+const LATER = NEWEST_FORMAT.replace(/\d+$/, (n) => String(Number(n) + 1));
 
 describe('the format a project is written as', () => {
     it('is 0.2.1 as it was, and 0.2.2 for a project that holds a correction', () => {
@@ -61,7 +63,7 @@ describe('the format a project is written as', () => {
 
     it('a 0.2.2 file is not called newer than this build; a later one is', () => {
         expect(codes(parseSave(withCorrection()).issues)).toEqual([]);
-        expect(codes(parseSave({ ...withCorrection(), version: '0.2.4' }).issues)).toEqual(['version.newer']);
+        expect(codes(parseSave({ ...withCorrection(), version: LATER }).issues)).toEqual(['version.newer']);
         expect(codes(parseSave({ ...basic(), version: '0.3.0' }).issues)).toEqual(['version.newer']);
     });
 

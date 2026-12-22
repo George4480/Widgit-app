@@ -21,6 +21,7 @@ import type { AlignPanel, AlignView } from '../ui/align-panel';
 import type { ModelAlignment } from '../project';
 import { ExportFailure, failureKind } from '../runtime/export-failure';
 import type { VersionsPanel, VersionsView } from '../ui/versions-panel';
+import type { SheetOffer } from '../ui/sheet-offer';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -86,6 +87,8 @@ export interface TestInternals {
         /** The Reduced vocal's sound as an export has it, decoded in the given context. Refused where it may not be made. */
         sound(ctx: BaseAudioContext): Promise<AudioBuffer>;
     };
+    /** The Upload view's offer of a PDF's whole sheet (src/ui/sheet-offer.ts). */
+    sheetOffer(): SheetOffer | null;
     resultCanvas(): HTMLCanvasElement;
     /** The preview audio element's position; the preview draws at this time. */
     previewTime(): number;
@@ -505,6 +508,25 @@ export function installTestHooks(I: TestInternals) {
                 direction: t.direction || '', custom: !!t.customImage,
             })),
         })),
+        /** How much wider than its PDF's own page area each page is read (src/project/page-box.ts): null for a page that is not. */
+        getPageBoxes: () => S.pages.map((p) => (p.source?.pageBox ? { ...p.source.pageBox } : null)),
+        /**
+         * Each page's picture as the project holds it: its size, and the SHA-256 of its pixels (RGBA). Not a state
+         * accessor: a picture is the same after a save and a reopen only where it is drawn from the same part of the
+         * same file.
+         */
+        async pageHashes(): Promise<{ width: number; height: number; sha256: string }[]> {
+            const out = [];
+            for (const p of S.pages) {
+                const image = p.image as HTMLImageElement;
+                const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+                const ctx = canvas.getContext('2d')!;
+                ctx.drawImage(image, 0, 0);
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', ctx.getImageData(0, 0, canvas.width, canvas.height).data));
+                out.push({ width: canvas.width, height: canvas.height, sha256: [...digest].map((b) => b.toString(16).padStart(2, '0')).join('') });
+            }
+            return out;
+        },
         /** Whether each tile keeps its picture's shape when resized (runtime only, so not part of getPages' committed states). */
         getKeepShape: () => S.pages.map((p) => p.symbols.map((t) => t.keepShape !== false)),
         /** Each tile's own picture (its address, a data URL for a card), or null for a tile cut from the page. Not a state accessor. */
@@ -619,6 +641,11 @@ export function installTestHooks(I: TestInternals) {
         },
         /** The versions the project holds beyond its two tracks, as its file would: the Reduced vocal's level, or null. */
         getSongVersions: () => S.versions,
+        /**
+         * What looking round the Upload view's PDF came to: whether it is still looking, what was found on each page,
+         * and whether the teacher has chosen the whole sheet. Null before the Upload view is set up.
+         */
+        getSheetOffer: () => I.sheetOffer()?.state() ?? null,
         /** What the Reduced vocal panel's listening loop is doing. */
         getVersionsHear: () => I.versions.panel()?.hear() ?? null,
         /**

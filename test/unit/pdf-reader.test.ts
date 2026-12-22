@@ -205,6 +205,71 @@ describe('drawing one part of a page', () => {
     });
 });
 
+describe('a page read wider than its own area', () => {
+    /** A page 100 by 200 points, shown turned (200 by 100), that writes down exactly what it is asked. */
+    function widePage() {
+        const asked: { viewports: unknown[]; made: [number, number][] } = { viewports: [], made: [] };
+        const open: PdfOpener = () => ({
+            promise: Promise.resolve({
+                numPages: 1,
+                getPage: async () => ({
+                    rotate: 90, view: [0, 0, 100, 200],
+                    getViewport: (options) => { asked.viewports.push(options); return { width: 200 * options.scale + 0.56, height: 100 * options.scale + 0.25 }; },
+                    render: () => ({ promise: Promise.resolve() }),
+                }),
+            }),
+            destroy: () => undefined,
+        });
+        const createCanvas = (width: number, height: number): CanvasLike => { asked.made.push([width, height]); return { width: 0, height: 0, getContext: () => ({}) }; };
+        return { open, asked, createCanvas };
+    }
+    const box = { left: 10, top: 20, right: 30, bottom: 40 };
+
+    it('draws the page on a canvas that much bigger, with the page\'s own area that far in from its corner', async () => {
+        const { open, asked, createCanvas } = widePage();
+        const reader = await openPdf(open, new Uint8Array(1));
+        const { viewport } = await reader.renderPage(1, { scale: 2, pageBox: box, createCanvas });
+        // The page's own viewport at the scale, moved right by the left margin and down by the top one, in pixels.
+        expect(asked.viewports).toEqual([{ scale: 2, offsetX: 20, offsetY: 40 }]);
+        // The canvas: the page's size as pdf.js gives it, fractions and all, and the margins in pixels.
+        expect(asked.made).toEqual([[400.56 + 80, 200.25 + 120]]);
+        expect(viewport).toEqual({ width: 480.56, height: 320.25 });
+    });
+
+    it('asks nothing new of a page with no box: the same call as ever, with no offsets in it', async () => {
+        for (const none of [undefined, null]) {
+            const { open, asked, createCanvas } = widePage();
+            const reader = await openPdf(open, new Uint8Array(1));
+            await reader.renderPage(1, { scale: 2, pageBox: none, createCanvas });
+            expect(asked.viewports).toEqual([{ scale: 2 }]);
+            expect(Object.keys(asked.viewports[0] as object)).toEqual(['scale']);
+            expect(asked.made).toEqual([[400.56, 200.25]]);
+        }
+    });
+
+    it('draws a part of the wider page from the wider page\'s corner', async () => {
+        const { open, asked, createCanvas } = widePage();
+        const reader = await openPdf(open, new Uint8Array(1));
+        await reader.renderArea(1, { scale: 4, area: { x: 100, y: 60, width: 50, height: 30 }, pageBox: box, createCanvas });
+        // Moved by the part's corner, and back by the margins at this scale: the page's own area starts 40, 80 in.
+        expect(asked.viewports).toEqual([{ scale: 4, offsetX: -100 + 40, offsetY: -60 + 80 }]);
+        expect(asked.made).toEqual([[50, 30]]);
+        // With no box the part is measured from the page's own corner, as it always was.
+        await reader.renderArea(1, { scale: 4, area: { x: 100, y: 60, width: 50, height: 30 }, createCanvas });
+        expect(asked.viewports[1]).toEqual({ scale: 4, offsetX: -100, offsetY: -60 });
+    });
+
+    it('refuses a box that is not four whole numbers of points, and draws nothing for it', async () => {
+        const { open, asked, createCanvas } = widePage();
+        const reader = await openPdf(open, new Uint8Array(1));
+        for (const bad of [{ ...box, left: -1 }, { ...box, top: 0.5 }, { left: 0, top: 0, right: 0, bottom: 0 }, { left: 10 }]) {
+            await expect(reader.renderPage(1, { scale: 2, pageBox: bad as any, createCanvas }), JSON.stringify(bad)).rejects.toThrow(RangeError);
+            await expect(reader.renderArea(1, { scale: 2, area: { x: 0, y: 0, width: 10, height: 10 }, pageBox: bad as any, createCanvas }), JSON.stringify(bad)).rejects.toThrow(/page box/);
+        }
+        expect(asked.made).toEqual([]);
+    });
+});
+
 describe('closing', () => {
     it('destroys the document once, however often it is asked', async () => {
         const calls: string[] = [];
@@ -228,6 +293,26 @@ describe('closing', () => {
 
 describe('page source ids', () => {
     const asset = `sha256:${HASH}` as const;
+
+    it('name a page read wider than its box by how much, so the two are never taken for each other', () => {
+        const box = { left: 44, top: 59, right: 43, bottom: 0 };
+        const wide = pdfSourceId(asset, 3, 'view', box);
+        expect(wide).toBe(`pdf:${HASH}:3:view+44,59,43,0`);
+        expect(wide).not.toBe(pdfSourceId(asset, 3));
+        expect(parsePdfSourceId(wide)).toEqual({ asset, page: 3, box: 'view', pageBox: box });
+        // No box, and no box given as null: the name every page has always had.
+        expect(pdfSourceId(asset, 3, 'view', null)).toBe(`pdf:${HASH}:3:view`);
+        expect(parsePdfSourceId(pdfSourceId(asset, 3))).toEqual({ asset, page: 3, box: 'view' });
+        expect('pageBox' in parsePdfSourceId(pdfSourceId(asset, 3))!).toBe(false);
+        // A box that could not be drawn to is not named, and a name that says one is not a name.
+        for (const bad of [{ ...box, left: -1 }, { ...box, top: 1.5 }, { left: 0, top: 0, right: 0, bottom: 0 }]) {
+            expect(() => pdfSourceId(asset, 3, 'view', bad), JSON.stringify(bad)).toThrow(RangeError);
+        }
+        for (const bad of ['+0,0,0,0', '+1,2,3', '+1,2,3,4,5', '+01,2,3,4', '+-1,2,3,4', '+1.5,2,3,4', '+1,2,3,14401', '+a,b,c,d', '+', '+1,2,3,4 ']) {
+            expect(parsePdfSourceId(`pdf:${HASH}:3:view${bad}`), bad).toBeNull();
+        }
+        expect(parsePdfSourceId(`pdf:${HASH}:3:view+14400,0,0,0`)).toEqual({ asset, page: 3, box: 'view', pageBox: { left: 14400, top: 0, right: 0, bottom: 0 } });
+    });
 
     it('name a page by its PDF\'s content, its number and its box', () => {
         expect(pdfSourceId(asset, 1)).toBe(`pdf:${HASH}:1:view`);
@@ -274,7 +359,7 @@ describe('page geometry, read by the real pdf.js', () => {
 
     it('is what the generator wrote, for every page-area fixture', async () => {
         const areas = Object.entries(manifest().pageAreas as Record<string, any>);
-        expect(areas.length).toBe(9);
+        expect(areas.length).toBe(16);
         for (const [name, area] of areas) {
             const reader = await openPdf(open, fs.readFileSync(path.join(OUT, area.file)));
             try {

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-    ALIGNMENT_FORMAT, FORMAT_VERSION, NEWEST_FORMAT, VOICE_LIMITS, buildModel, differences, draftFromSnapshot, formatOf, isVoice,
+    ALIGNMENT_FORMAT, FORMAT_VERSION, NEWEST_FORMAT, VERSIONS_FORMAT, VOICE_LIMITS, buildModel, differences, draftFromSnapshot, formatOf, isVoice,
     migrate, parseSave, readVersions, serialize, versionsOf, type AppSnapshot, type Issue, type ModelAlignment, type ModelVersions,
 } from '../../src/project';
 
@@ -21,6 +21,8 @@ const correction = (): ModelAlignment => ({
     checkedHashes: { full: basic().audio.full, backing: basic().audio.backing },
 });
 const codes = (issues: Issue[]) => issues.map((i) => i.code);
+/** A format this build does not know: the newest it reads, and one more. */
+const LATER = NEWEST_FORMAT.replace(/\d+$/, (n) => String(Number(n) + 1));
 const opened = (file: unknown) => {
     const r = migrate(file);
     if (!r.ok) throw new Error('the file does not open');
@@ -29,7 +31,7 @@ const opened = (file: unknown) => {
 
 describe('the format a project is written as', () => {
     it('is the oldest that holds everything in it: 0.2.1, 0.2.2 with a track correction, 0.2.3 with a Reduced vocal', () => {
-        expect([FORMAT_VERSION, ALIGNMENT_FORMAT, NEWEST_FORMAT]).toEqual(['0.2.1', '0.2.2', '0.2.3']);
+        expect([FORMAT_VERSION, ALIGNMENT_FORMAT, VERSIONS_FORMAT]).toEqual(['0.2.1', '0.2.2', '0.2.3']);
         expect(formatOf({})).toBe('0.2.1');
         expect(formatOf({ alignment: correction() })).toBe('0.2.2');
         expect(formatOf({ versions: reduced() })).toBe('0.2.3');
@@ -72,7 +74,7 @@ describe('the format a project is written as', () => {
 
     it('a 0.2.3 file is not called newer than this build; a later one is', () => {
         expect(codes(parseSave(withVersions()).issues)).toEqual([]);
-        expect(codes(parseSave({ ...withVersions(), version: '0.2.4' }).issues)).toEqual(['version.newer']);
+        expect(codes(parseSave({ ...withVersions(), version: LATER }).issues)).toEqual(['version.newer']);
     });
 
     it('an older file that holds the section keeps it, and is written as 0.2.3', () => {

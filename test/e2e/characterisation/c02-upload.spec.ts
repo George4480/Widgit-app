@@ -83,7 +83,8 @@ test.describe('@C02 upload: sorting files into slots', () => {
 
         await chooseFiles(page, [pdf('board.pdf')]);
         expect(await files(page)).toMatchObject({ pdf: 'board.pdf', images: [] });
-        await expect(page.locator('#status-songboard')).toHaveText('PDF Loaded');
+        // A PDF is looked round for artwork outside its pages, and the card says what that found (KD55; whole-sheet.spec.ts).
+        await expect(page.locator('#status-songboard')).toHaveText('PDF Loaded. Nothing is cut off.');
         await expect(page.locator('#list-songboard .card-file-item span')).toHaveText(['board.pdf']);
 
         await chooseFiles(page, [png('extra.png')]);

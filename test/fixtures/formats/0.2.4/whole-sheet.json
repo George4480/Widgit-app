@@ -1,0 +1,282 @@
+{
+  "app": "See Song",
+  "version": "0.2.4",
+  "date": "2026-12-22T21:55:22.827Z",
+  "songTitle": "Whole sheet",
+  "mode": "karaoke",
+  "sourceFiles": {
+    "pdfName": "crop-hides-art.pdf",
+    "imageNames": [],
+    "audioVocalName": "song8-full-44k.wav",
+    "audioBackingName": "song8-backing-44k.wav"
+  },
+  "styleConfig": {
+    "backgroundColor": "#f0f8ff",
+    "activeScale": 1.1,
+    "nextCount": 2,
+    "nextScale": 0.7,
+    "nextOpacity": 0.7,
+    "spacing": 150,
+    "prevCount": 1,
+    "prevScale": 0.7,
+    "prevOpacity": 0.4,
+    "durationFill": false,
+    "activeCard": false,
+    "beatPulse": false,
+    "roundEnabled": false,
+    "roundVoices": 2,
+    "roundGap": 4,
+    "roundCountdown": true,
+    "roundCountInBeats": 4,
+    "canonEnabled": false,
+    "canonVoices": 2,
+    "canonEntries": [
+      1,
+      2,
+      3
+    ],
+    "canonPhrasesEnabled": false,
+    "canonStarts": [
+      0,
+      0,
+      0
+    ],
+    "canonEnds": [
+      -1,
+      -1,
+      -1
+    ],
+    "canonLoopStart": -1,
+    "canonLoopEnd": -1,
+    "canonLoopRepeats": 0,
+    "canonUnisonFinish": false,
+    "canonCountdown": true,
+    "exportRes": "720",
+    "canonCountInBeats": 4,
+    "sheetMode": false,
+    "presentationMode": "conveyor"
+  },
+  "gridConfig": {
+    "contentThreshold": 245
+  },
+  "scaffold": {
+    "enabled": true,
+    "levelCount": 3,
+    "levelModes": [
+      "symbol",
+      "word",
+      "blank",
+      "blank",
+      "blank",
+      "blank"
+    ],
+    "wordBand": 0.3,
+    "selectedAssignmentLevel": 0,
+    "previewLevel": 0,
+    "exportMode": "single"
+  },
+  "latencyOffset": 0,
+  "currentView": "result-view",
+  "globalSequence": [
+    {
+      "id": "o1",
+      "page": 0,
+      "sym": 0
+    },
+    {
+      "id": "o2",
+      "page": 0,
+      "sym": 1,
+      "removalLevel": 1
+    },
+    {
+      "id": "o3",
+      "page": 0,
+      "sym": 2,
+      "removalLevel": 2
+    },
+    {
+      "id": "o4",
+      "page": 0,
+      "sym": 3,
+      "removalLevel": 3
+    }
+  ],
+  "timings": [
+    {
+      "id": "o1",
+      "st": 0.9999999999999999,
+      "et": 2.5,
+      "dir": ""
+    },
+    {
+      "id": "o2",
+      "st": 2.5,
+      "et": 4,
+      "dir": ""
+    },
+    {
+      "id": "o3",
+      "st": 4,
+      "et": 5.5,
+      "dir": ""
+    },
+    {
+      "id": "o4",
+      "st": 5.5,
+      "et": 7,
+      "dir": ""
+    }
+  ],
+  "round": {
+    "start": -1,
+    "end": -1
+  },
+  "pages": [
+    {
+      "pageIndex": 0,
+      "width": 1124,
+      "height": 1439,
+      "symbols": [
+        {
+          "id": "t1",
+          "x": 12,
+          "y": 12,
+          "width": 356,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t2",
+          "x": 386,
+          "y": 12,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t3",
+          "x": 759,
+          "y": 12,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t4",
+          "x": 12,
+          "y": 490,
+          "width": 356,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t5",
+          "x": 386,
+          "y": 490,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t6",
+          "x": 759,
+          "y": 490,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t7",
+          "x": 12,
+          "y": 968,
+          "width": 356,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t8",
+          "x": 386,
+          "y": 968,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        },
+        {
+          "id": "t9",
+          "x": 759,
+          "y": 968,
+          "width": 355,
+          "height": 460,
+          "direction": "",
+          "startTime": 0,
+          "endTime": 0,
+          "customImageBase64": ""
+        }
+      ],
+      "sequence": [],
+      "source": {
+        "asset": "sha256:ca2e4784adbf3df31b5e83e87e5cdbd386572fdc9da9fe7c8cfb3b095caaa3fa",
+        "page": 1,
+        "pageBox": {
+          "left": 44,
+          "top": 59,
+          "right": 43,
+          "bottom": 59
+        }
+      }
+    }
+  ],
+  "ids": {
+    "tile": 10,
+    "occurrence": 5
+  },
+  "assets": [
+    {
+      "id": "sha256:6428c58a92687639b948c048cbd4d87c1b5ebd5ed9067812b379a2f926da6312",
+      "kind": "audio",
+      "bytes": 705644,
+      "name": "song8-backing-44k.wav"
+    },
+    {
+      "id": "sha256:b75256935ff52bebdb816d339400c438fe710dd7c028130310d96eb8c77741cb",
+      "kind": "audio",
+      "bytes": 705644,
+      "name": "song8-full-44k.wav"
+    },
+    {
+      "id": "sha256:ca2e4784adbf3df31b5e83e87e5cdbd386572fdc9da9fe7c8cfb3b095caaa3fa",
+      "kind": "pdf",
+      "bytes": 4378,
+      "name": "crop-hides-art.pdf"
+    }
+  ],
+  "audio": {
+    "full": "sha256:b75256935ff52bebdb816d339400c438fe710dd7c028130310d96eb8c77741cb",
+    "backing": "sha256:6428c58a92687639b948c048cbd4d87c1b5ebd5ed9067812b379a2f926da6312"
+  }
+}

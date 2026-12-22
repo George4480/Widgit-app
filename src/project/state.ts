@@ -31,6 +31,7 @@
 
 import { effectiveOrder, isUntimed, tidyTiming, type DraftStep, type ProjectDraft } from './draft';
 import { followCanon, followRound, type PlaceMap } from './marks';
+import { copySource } from './page-box';
 import type { AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelSettings, ModelVersions, PageSource, SourceNames } from './model';
 import type { BoardResource } from './resources';
 
@@ -198,7 +199,7 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
         pages: s.pages.map((p) => ({
             width: p.width,
             height: p.height,
-            ...(p.source ? { source: { ...p.source } } : {}),
+            ...(p.source ? { source: copySource(p.source) } : {}),
             legacySequence: [...p.legacySequence],
             tiles: p.tiles.map((t) => ({
                 ...(t.id !== undefined ? { id: t.id } : {}),

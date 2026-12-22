@@ -325,22 +325,31 @@ test('a press on stacked tiles picks the topmost (newest) tile', {
     expect((await hook(page, 'getUi')).selected).toEqual([1]);
 });
 
-test.fail('a PDF whose page area cuts the artwork can be read whole', {
-    tag: ['@known-defect', '@KD55', '@C02'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The app reads a PDF page through pdf.js\'s getViewport, which draws the page area (the CropBox clipped to the '
-            + 'MediaBox) and nothing outside it, and has no other way to read a page. Artwork a file keeps outside its page area, '
-            + 'such as a character whose top pokes past it, is lost. crop-hides-art is a 3 x 3 board on an A4 sheet whose page area '
-            + 'is inset 60 x 120 pt; the page the app makes is 950 x 1203 px, not the sheet\'s 1190 x 1683, and every outer tile is cut.',
-    },
+// KD55: a PDF was read through its page area only (pdf.js's getViewport draws the CropBox clipped to the MediaBox and
+// nothing outside it), so artwork the file keeps outside it was lost. A PDF chosen as the board is now looked round, and
+// where there is more, Start asks which to use; "The whole sheet" reads the page as far as the artwork goes. That is
+// the artwork and a little clear paper round it, not the sheet's own 1190 x 1683: pdf.js does not say how large the
+// sheet is (docs/verification/whole-page-feasibility.md). crop-hides-art is a 3 x 3 board on an A4 sheet whose page area
+// is inset 60 x 120 pt: as the PDF shows it the page is 950 x 1203 px and every outer tile is cut.
+// whole-sheet.spec.ts has the question, the other answer, saving and reopening, and the turned and offset pages.
+test('a PDF whose page area cuts the artwork can be read whole', {
+    tag: ['@KD55', '@C02'],
 }, async ({ page }) => {
     const sheet = manifest().pageAreas['crop-hides-art'].pages[0];
-    await startKaraoke(page, { board: [pageAreaFile('crop-hides-art')] });
+    await startKaraoke(page, { board: [pageAreaFile('crop-hides-art')], sheet: 'whole' });
     const [pg] = await hook(page, 'getPages');
-    // The whole sheet at two pixels a point, with every tile whole.
-    expect([pg.width, pg.height]).toEqual([Math.trunc(sheet.width * 2), Math.trunc(sheet.height * 2)]);
+    const [box] = await hook(page, 'getPageBoxes');
+    // Wider than the page area on every side, and no wider than the sheet the artwork is drawn on.
+    expect(box, 'how much wider than its page area the page is read, in points').toEqual({ left: 44, top: 59, right: 43, bottom: 59 });
+    expect([pg.width, pg.height]).toEqual([950 + (box!.left + box!.right) * 2, 1203 + (box!.top + box!.bottom) * 2]);
+    expect(pg.width).toBeLessThanOrEqual(Math.trunc(sheet.width * 2));
+    expect(pg.height).toBeLessThanOrEqual(Math.trunc(sheet.height * 2));
+    // Every tile of the sheet is there, and whole: the size the fixture draws it, with its border (2.5 pt wide).
     expect(pg.tiles).toHaveLength(sheet.tiles.length);
+    for (const t of pg.tiles) {
+        expect(Math.abs(t.width - (sheet.tiles[0].w + 2.5) * 2), `a tile ${t.width} px wide`).toBeLessThanOrEqual(3);
+        expect(Math.abs(t.height - (sheet.tiles[0].h + 2.5) * 2), `a tile ${t.height} px tall`).toBeLessThanOrEqual(3);
+    }
 });
 
 // KD69, found building the package's dialogs (18 December): a destructive confirmation's title is the stylesheet's red,

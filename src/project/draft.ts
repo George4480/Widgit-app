@@ -16,6 +16,7 @@ import type {
     ModelTiming, PageSource, ProjectModel, SourceNames, TileId,
 } from './model';
 import { alignmentHolds } from './alignment';
+import { copySource, pageBoxOf } from './page-box';
 import { isFiniteNumber, isInteger, isRecord } from './guards';
 import type { BoardResource } from './resources';
 
@@ -120,7 +121,7 @@ export function buildModel(draft: ProjectDraft): BuildResult {
     counters.tile = tileRes.next;
     let at = 0;
     const tileIds: TileId[][] = [];
-    const pages: ModelPage[] = draft.pages.map((p) => {
+    const pages: ModelPage[] = draft.pages.map((p, pi) => {
         const ids: TileId[] = [];
         const tiles = p.tiles.map((t) => {
             const id = tileRes.ids[at++];
@@ -131,7 +132,12 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         });
         tileIds.push(ids);
         const page: ModelPage = { width: p.width, height: p.height, legacySequence: [...(p.legacySequence ?? [])], tiles };
-        if (p.source) page.source = { asset: p.source.asset, page: p.source.page };
+        if (p.source) {
+            // A page box that is not one whole is not half kept: the page's tiles are placed on the wider page.
+            const pageBox = p.source.pageBox === undefined ? undefined : pageBoxOf(p.source.pageBox);
+            if (pageBox !== null) page.source = { asset: p.source.asset, page: p.source.page, ...(pageBox ? { pageBox } : {}) };
+            else issues.push(issueWarning('source.invalid', `pages[${pi}].source`, 'The record of where this page came from is not valid and was left out.'));
+        }
         return page;
     });
 
@@ -181,6 +187,12 @@ export function buildModel(draft: ProjectDraft): BuildResult {
     pages.forEach((p, pi) => {
         if (p.source && !byId.has(p.source.asset)) {
             issues.push(issueWarning('source.unknown-asset', `pages[${pi}].source`, `Page ${pi + 1} names an asset the file does not list, and it was left out.`));
+            delete p.source;
+        }
+        // Only a PDF has a page area to be read wider than: a picture is its own whole.
+        if (p.source?.pageBox && byId.get(p.source.asset)?.kind !== 'pdf') {
+            issues.push(issueWarning('source.page-box.not-pdf', `pages[${pi}].source`,
+                `Page ${pi + 1} is recorded as read wider than its board's page, which only a page of a PDF can be, so the record of where it came from was left out.`));
             delete p.source;
         }
     });
@@ -244,7 +256,7 @@ export function toDraft(model: ProjectModel): ProjectDraft {
         pages: model.pages.map((p) => ({
             width: p.width,
             height: p.height,
-            ...(p.source ? { source: { ...p.source } } : {}),
+            ...(p.source ? { source: copySource(p.source) } : {}),
             legacySequence: [...p.legacySequence],
             tiles: p.tiles.map((t) => ({ id: t.id, x: t.x, y: t.y, width: t.width, height: t.height, ...(t.picture ? { picture: t.picture } : {}) })),
         })),

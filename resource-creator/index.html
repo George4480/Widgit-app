@@ -2949,6 +2949,24 @@
             #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; align-items: flex-start; }
         }
 
+        /* ---- Upload: what was found outside a PDF's own pages, and the question of the whole sheet (KD55) ---- */
+        /* What was found is said on the Songboard card's own line, after "PDF Loaded": no new row, so nothing on the view moves. */
+        .sheet-panel { width: min(680px, calc(100vw - 24px)); }
+        .sheet-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+        @media (max-width: 520px) { .sheet-options { grid-template-columns: minmax(0, 1fr); } }
+        /* Where the whole sheet cannot be used there is one way on, in the middle. */
+        .sheet-panel.sheet-notice .sheet-options { grid-template-columns: minmax(0, 320px); justify-content: center; }
+        .sheet-option[hidden], .sheet-option-note:empty { display: none; }
+        .sheet-option {
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            margin: 0; padding: 12px; min-width: 0;
+            border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text);
+            font: inherit; font-weight: 700; line-height: 1.3; text-align: center; cursor: pointer;
+        }
+        .sheet-option:hover { border-color: var(--primary); }
+        .sheet-option .sheet-preview { max-width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 4px; }
+        .sheet-option .sheet-option-note { font-weight: 400; font-size: 0.9rem; }
+
         /* ---- The round buttons, the nudge buttons: small word-only buttons in panels ---- */
         #sync-view .round-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: stretch; justify-content: stretch; }
         #sync-view .round-panel > span:first-child, #sync-view .round-panel #round-range-label { grid-column: 1 / -1; }
@@ -4075,6 +4093,28 @@
     <!-- The Reduced vocal version (src/ui/versions-panel.ts): the same pictures and timings as the Full and Backing videos, with
          the full track and the backing track mixed so that the singing is quieter. It is made only of two tracks the check
          calls one recording (src/audio/versions.ts); otherwise this says why not. -->
+    <!-- The question of a PDF's whole sheet: asked when a project is started from a PDF that keeps artwork outside its page (src/ui/sheet-offer.ts). -->
+    <dialog id="sheet-panel" class="sheet-panel align-panel" aria-labelledby="sheet-panel-title" aria-describedby="sheet-panel-found">
+        <h2 id="sheet-panel-title">Which should the project use?</h2>
+        <p id="sheet-panel-found"></p>
+        <div class="sheet-options">
+            <button type="button" id="btn-sheet-page" class="sheet-option">
+                <canvas id="sheet-preview-page" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The page as the PDF shows it</span>
+                <span id="sheet-page-words" class="sheet-option-note"></span>
+            </button>
+            <button type="button" id="btn-sheet-whole" class="sheet-option">
+                <canvas id="sheet-preview-whole" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The whole sheet</span>
+                <span id="sheet-whole-words" class="sheet-option-note"></span>
+            </button>
+        </div>
+        <p id="sheet-panel-kept" class="align-note"></p>
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-sheet-cancel" class="button secondary">Not now</button>
+        </div>
+    </dialog>
+
     <dialog id="versions-panel" class="versions-panel align-panel" aria-labelledby="versions-panel-title">
         <h2 id="versions-panel-title">Reduced vocal</h2>
         <p>The same video as the Full and Backing videos, with the singing quieter: the full track and the backing track, mixed.</p>

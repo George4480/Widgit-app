@@ -29,10 +29,16 @@ export const FORMAT_VERSION = '0.2.1';
  */
 export const ALIGNMENT_FORMAT = '0.2.2';
 /**
- * The newest format this build reads and writes. 0.2.3 adds `versions`: the Reduced vocal version a teacher has made
- * of the song, with the level of its singing. Only a project that holds one is written as 0.2.3.
+ * 0.2.3 adds `versions`: the Reduced vocal version a teacher has made of the song, with the level of its singing.
+ * Only a project that holds one is written as 0.2.3.
  */
-export const NEWEST_FORMAT = '0.2.3';
+export const VERSIONS_FORMAT = '0.2.3';
+/**
+ * The newest format this build reads and writes. 0.2.4 adds `pages[].source.pageBox`: how much of a PDF's sheet a
+ * page is read from, beyond the page area the file defines (src/project/page-box.ts). Only a project with such a
+ * page is written as 0.2.4.
+ */
+export const NEWEST_FORMAT = '0.2.4';
 /** `app` values a file may carry: the current name and the one it had before. */
 export const ACCEPTED_APP_NAMES: readonly string[] = ['See Song', 'Widget Machine'];
 
@@ -65,10 +71,23 @@ export interface ModelTile {
     picture?: string;
 }
 
+/**
+ * How far a page reaches beyond its PDF's own page area, on each side of the page as it is shown (after the page's
+ * own rotation), in PDF points: whole numbers, none below 0, not all 0 (src/project/page-box.ts).
+ */
+export interface PageBox {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
 /** Where a page's artwork comes from: page `page` (1-based) of the asset. */
 export interface PageSource {
     asset: AssetId;
     page: number;
+    /** A PDF page read wider than the page area its file defines. Absent: the page area, as every page was before 0.2.4. */
+    pageBox?: PageBox;
 }
 
 export interface ModelPage {
@@ -200,7 +219,9 @@ export interface ProjectModel {
 }
 
 /** The format a project is written as: the oldest that holds everything in it. */
-export const formatOf = (model: { alignment?: unknown; versions?: unknown }): string =>
-    (model.versions ? NEWEST_FORMAT : model.alignment ? ALIGNMENT_FORMAT : FORMAT_VERSION);
+export const formatOf = (model: { alignment?: unknown; versions?: unknown; pages?: readonly { source?: { pageBox?: unknown } }[] }): string => {
+    if (model.pages?.some((page) => page.source?.pageBox)) return NEWEST_FORMAT;
+    return model.versions ? VERSIONS_FORMAT : model.alignment ? ALIGNMENT_FORMAT : FORMAT_VERSION;
+};
 
 export const emptyNames = (): SourceNames => ({ pdfName: '', imageNames: [], audioVocalName: '', audioBackingName: '' });

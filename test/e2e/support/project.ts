@@ -26,8 +26,10 @@ export interface ProjectSpec {
     mode: 'karaoke' | 'board';
     /** A board in the fixture manifest (karaoke mode). */
     board?: string;
-    /** Private runs: board files under test/private, instead of `board`. */
+    /** Board files by name, instead of `board`: a generated fixture, or (private runs) a file under test/private. */
     boardFiles?: string[];
+    /** For a PDF that keeps artwork outside its pages: the answer to give when the app asks which to use (KD55). */
+    sheet?: 'page' | 'whole';
     audio?: { full?: string; backing?: string };
     /** The song whose word onsets give the tap times. */
     song?: string;
@@ -358,7 +360,7 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     const audio = [spec.audio?.full, spec.audio?.backing].filter((f): f is string => !!f).map(specFile);
     const board = spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
     await uploadFiles(page, [...board, ...audio]);
-    await createProject(page);
+    await createProject(page, spec.sheet);
     await addCustomPictures(page, spec);
     await setOrder(page, spec);
     await recordTaps(page, spec);

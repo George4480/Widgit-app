@@ -33,7 +33,7 @@
 // and the others are judged without it: one damaged file must not stop the board
 // offered with it being found. The caller can stop a match at any point.
 
-import type { AssetId, AssetRecord, ModelAudio, PageSource, SourceNames } from './model';
+import type { AssetId, AssetRecord, ModelAudio, PageBox, PageSource, SourceNames } from './model';
 
 export interface BoardSize {
     width: number;
@@ -70,11 +70,15 @@ export interface BoardFile {
     pages(): Promise<readonly BoardSize[]>;
 }
 
-/** One page to restore: page `page` of the project (from 0) takes page `sourcePage` (from 1) of `asset`. */
+/**
+ * One page to restore: page `page` of the project (from 0) takes page `sourcePage` (from 1) of `asset`, read as wide
+ * as `pageBox` says where the project's page was (src/project/page-box.ts).
+ */
 export interface BoardPagePlan {
     page: number;
     asset: AssetId;
     sourcePage: number;
+    pageBox?: PageBox;
 }
 
 /** How a match is followed, and stopped. */
@@ -298,7 +302,7 @@ async function matchIdentified(model: BoardNeeds, offered: readonly BoardFile[],
         // The same bytes always have the same pages, so the last test only fails for a
         // file that names a page its board does not have.
         if (!source || count === undefined || source.page > count) { left.push(i); continue; }
-        pages.push({ page: i, asset: source.asset, sourcePage: source.page });
+        pages.push({ page: i, asset: source.asset, sourcePage: source.page, ...(source.pageBox ? { pageBox: { ...source.pageBox } } : {}) });
     }
     const skipped = skippedOf(offered, unread);
     if (pages.length === 0) {

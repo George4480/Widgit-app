@@ -4,6 +4,54 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Whole PDF pages: artwork a PDF keeps outside its page can be used (KD55)
+
+**Where this comes from:** known defect KD55; `docs/delivery-plan.md`, "Whole PDF pages (KD55)"; the feasibility check
+of 18 December (`docs/verification/whole-page-feasibility.md`), which put three ways to the owner; and the owner,
+22 December: "KD55: choose option 1 using reliable PDF page geometry. Offer recovery beyond the displayed crop where the
+source contains recoverable artwork. Preserve the original and report limitations honestly."
+- **What was wrong.** A PDF page has a page area, the part a viewer shows, and See Song read that and nothing else. A
+  board saved with its edges cut too tightly still holds the outer tiles in the file, but they came into the project
+  cut, with no way to get them back.
+- **Now a PDF chosen as the board is looked round**, page by page, for artwork outside the page it shows. The
+  Songboard card says what was found, every time, in a few words on its own line: "PDF Loaded. Nothing is cut off."
+  or "PDF Loaded. Part is cut off." Nothing on the Upload view moves to make room for it: a longer sentence there
+  took the room of the file's own row, with its name and the button that removes it.
+- **Where part is cut off, Start Project asks** "Which should the project use?", with both pages drawn side by side:
+  "The page as the PDF shows it" and "The whole sheet", which says how much more it takes in on each side, in
+  millimetres, and has the page's own edge marked on it. "Not now" and Escape start nothing. The first is the one a
+  key press gives, and makes exactly the project the app always made.
+- **The whole sheet** is the page read as far as the artwork goes on each side, with 6 points of clear paper. Every
+  tile is then whole, on pages turned a quarter or a half and on pages that do not begin at the sheet's corner. A tile
+  drawn again for a large video is drawn from the wider page.
+- **The choice is kept with the project** (`pages[].source.pageBox`, format 0.2.4; `docs/project-format.md`, section
+  2.11): saved, packaged and opened again, the page is the same picture, and nothing is asked twice. A project with
+  no such page is written exactly as before.
+- **The PDF is only ever read.** A package holds it byte for byte as it was given.
+- **Not changed:** every existing project, and every project made from a PDF with nothing outside its pages or with
+  the page as the PDF shows it. No golden frame changed.
+- **What it cannot do, and says:** it does not know how big the sheet was, so it offers as far as the artwork and no
+  further; it reads whatever the file draws outside the page, a printer's marks or a background that runs off the page
+  as much as a tile, which is why both pages are shown first; it looks as far as the page's longer side, and says
+  when the artwork runs on past that; a sheet that would be more than 16 million pixels is not offered, and Start
+  Project then says "The whole sheet is too large to use" and offers the page as the PDF shows it; one answer is for
+  every page of the PDF; and a project already made keeps the page it has.
+- **Older versions of See Song:** given a whole-sheet project and its PDF, the version in use today says that the
+  pictures could not be drawn because the file's size differs from the project's, and shows none; never a picture from
+  the wrong place. To make sure of that, a wider page is always at least a point wider on each side. If that version
+  saves the project again, the record of how the page was read is lost, and the pictures cannot be put back from the
+  PDF afterwards.
+- Tests: 50 new unit tests (`test/unit/page-box.test.ts` 18, `test/unit/pdf-sheet.test.ts` 27,
+  `test/unit/pdf-reader.test.ts` 5 more). 62 more browser tests: `test/e2e/whole-sheet.spec.ts` 21 new;
+  `test/e2e/pdf-whole-sheet.spec.ts` 25 more (what looking finds on each of sixteen fixtures and three ordinary
+  boards); `test/e2e/pdf-reader.spec.ts` 14 more and the migration tests 2 more, from seven new generated fixtures
+  and the one committed 0.2.4 file. Changed: KD55's own test in `known-defects/upload-define.spec.ts` is an ordinary
+  test and expects the whole sheet; one expectation in `characterisation/c02-upload.spec.ts` (the card's line reads
+  "PDF Loaded. Nothing is cut off." once the PDF has been looked round); two unit tests that counted the page-area
+  fixtures, and one that read one page of each; `test/compat-refs.json` lists the one field an older build drops.
+  Deliberate breaks caught: 114 of 114 against the unit tests (106 of 110 at first), 51 of 53 against the browser
+  tests (43 of 46 at first); the two not caught are named in `test/README.md`, with why.
+
 ## Unreleased — The Delete tool beside the board stays a picture with its word (KD110)
 
 **Where this comes from:** known defect KD110. It was found by the work on the Create pages' layout, where the first

@@ -79,12 +79,21 @@ uses stale files.
   `two-page`, `three-page-40`, `a4p-4x4-alt` (same layout and words, different
   pictures), `image-3page` (three PNG pages, the image route) and `slide-16x9`
   (a 16:9 slide, 960 x 540 pt: a landscape page that is not A4).
-- **Page areas:** `pagearea/*.pdf`, nine one-page PDFs of the same 3 x 3 A4 board
+- **Page areas:** `pagearea/*.pdf`, sixteen PDFs. Nine are the same 3 x 3 A4 board
   described to the PDF in different ways: `crop-hides-art` (the page area, the
   CropBox, is inset 60 x 120 pt, so the outer tiles are cut), `rot90`, `rot180`,
   `rot270`, `origin-offset` (a MediaBox that starts at (100, 200)), `crop-offset`
   (a page area that starts at (160, 320), not where the MediaBox does) and that
-  last one turned by 90, 180 and 270. The manifest's `pageAreas` records each
+  last one turned by 90, 180 and 270. Seven were added with whole PDF pages (KD55):
+  `crop-top-only` (only the top 120 pt cut off, so the artwork outside is above the
+  page and nowhere else), `crop-second-page` (two pages, of which only the second
+  has a page area of its own), `crop-deep` (a sheet 1,200 pt square whose page area
+  is the 300 pt in its middle: the artwork runs past where it is looked for),
+  `crop-large` (a sheet 2,400 pt square with a page area 1,500 pt square: the page
+  that would hold the artwork is too large to draw), and three coloured sheets with
+  no page area of their own, `paper-full` (colour to the page's edges exactly),
+  `paper-hairline` (colour 1.5 pt past them) and `paper-bleed` (colour 9 pt past
+  them). The manifest's `pageAreas` records each
   file's boxes and rotation, the page area pdf.js reads (the CropBox clipped to the
   MediaBox) and, for every tile, whether that area shows all of it, some or none.
   They are kept apart from `boards`, so the tests that go through every board
@@ -273,7 +282,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD52 | fixed (pending release) | C10 | A custom picture is stretched to fill its tile's box in every presentation mode, so a picture of another shape is squashed or stretched. | `known-defects/result-exports.spec.ts` |
 | KD53 | fixed (pending release) | C12 | A file from before the reading order (252ddca) that orders some pages and not others loses the unordered pages: their tiles are left out of the song, and the load still reports success. | `migration.spec.ts` |
 | KD54 | fixed (pending release) | C17 | The canon picker's pressed voice button and its voice badges have text under WCAG AA's 4.5:1 on the voice colours: dark text on voice 2's red is 4.3:1, and the white V2 to V4 badges are 3.9:1, 3.3:1 and 3.2:1. | `known-defects/result-exports.spec.ts` |
-| KD55 | open | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. | `known-defects/upload-define.spec.ts` |
+| KD55 | fixed (pending release) | C02 | A PDF is read through its page area only (the CropBox clipped to the MediaBox): artwork the file keeps outside it, such as a character whose top pokes past it, is lost, and no setting reads the whole sheet. A PDF chosen as the board is now looked round for artwork outside its pages; where there is some, Start asks which to use, and "The whole sheet" reads each such page as far as its artwork goes. The choice is saved with the project (`pages[].source.pageBox`, format 0.2.4); the PDF is never changed. | `known-defects/upload-define.spec.ts`, `whole-sheet.spec.ts`, `pdf-whole-sheet.spec.ts` |
 | KD56 | fixed (pending release) | C05 | In the Define view, deleting a tile, clearing a page or detecting it again left the song's tile list as it was, so the steps that remained were paired with other steps' recorded times. The same slide happened after a tile was nudged by a pixel or two, and in a song with no order drawn (saved times were paired with tiles by position). | `project-ids.spec.ts` |
 | KD57 | fixed (pending release) | C12 | Opening a project left the tiles (and the Sync step) the last project had selected, so a press on the Define board could throw in the new project (a selected tile it does not have). | `open-project.spec.ts` |
 | KD58 | fixed (pending release) | C12 | A project file with a page the browser cannot draw (narrower than a pixel, or larger than its canvas limit) hung the load for good: no message, nothing opened. | `open-project.spec.ts` |
@@ -981,10 +990,12 @@ loads, and that saving loses nothing.
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.
 
-  Formats 0.2.2 and 0.2.3 are written only by a project that holds what they add (a
-  track correction; a Reduced vocal), so no reference project saves as either. Each
-  has one file made for it and committed with the state it loads as: `0.2.2/basic-late`
-  and `0.2.3/basic-late-reduced`. They are opened and saved again like the rest
+  Formats 0.2.2, 0.2.3 and 0.2.4 are written only by a project that holds what they add (a
+  track correction; a Reduced vocal; a page read wider than its PDF shows it), so no
+  reference project saves as any of them. Each has one file made for it and committed with
+  the state it loads as: `0.2.2/basic-late`, `0.2.3/basic-late-reduced` and
+  `0.2.4/whole-sheet` (the micro project made from `crop-hides-art` with the whole sheet
+  chosen). They are opened and saved again like the rest
   ("canonical round trip" and "loads as recorded"), and are not rewritten by a round trip.
 
   Each round trip compares its save with the committed file of the same version.
@@ -1781,6 +1792,91 @@ teacher's own correction is further than 2 ms from the check's, the mix reads th
   Both reads now wait for the sound to stop. The app is as it was: the sound outlives the panel by the time the
   browser takes to say that it has shut.
 
+## Whole PDF pages (KD55)
+
+A PDF page has a page area, and the app has always read that and nothing else. A file can keep artwork outside it: a
+board cut too tightly still holds the outer tiles the cut went through. A PDF chosen as the board is now looked round
+for such artwork (`src/runtime/pdf-sheet.ts`), the Songboard card says in a few words what was found, and where part
+is cut off, Start Project asks which to use, with both pages drawn (`src/ui/sheet-offer.ts`). The whole sheet is the page read that much
+wider on each side (`src/runtime/pdf.ts`), and is kept with the project (`pages[].source.pageBox`, format 0.2.4,
+`src/project/page-box.ts`). The owner's decision, 22 December 2026: "choose option 1 using reliable PDF page geometry.
+Offer recovery beyond the displayed crop where the source contains recoverable artwork. Preserve the original and
+report limitations honestly." What it does and what it measured are in `docs/verification/whole-page-feasibility.md`;
+the saved record is in `docs/project-format.md`, section 2.11.
+
+| File | What it holds |
+|---|---|
+| `test/unit/page-box.test.ts` | The saved record: what a file may hold, that a box which is not whole takes the page's source with it (where the file is read and where the model is built), that only a PDF's page may have one, that only a project with such a page is written as 0.2.4, and that the box goes from the running app to the file, back, and into the plan that puts a page's picture back |
+| `test/unit/pdf-sheet.test.ts` | The looking, on runs of pixels: what is ink, the ring that is not read, each side's reach, a speck, the edge of what was searched; the page box from what was found, the point each side, the page too large; the search of a big page at a coarser scale; and every sentence the card and the question say |
+| `test/unit/pdf-reader.test.ts` | Four more for the page reader: a page drawn wider, a page with no box drawn by the same call as ever, a part of a wider page, a box that is not one refused; and a wider page's name for the picture caches |
+| `test/e2e/pdf-whole-sheet.spec.ts` | Through the module harness, in the browser: what looking finds on each of the sixteen page-area fixtures and on three ordinary boards; the page drawn that wide against the page as drawn today; a part of it drawn alone; the tiles the app's detector then finds |
+| `test/e2e/whole-sheet.spec.ts` | In the built app: what the card says, and that nothing on the Upload view moves for it at three window sizes; the question, its words, its two pictures and its three ways out; each answer's project; Undo; save, package and reopen; the PDF's bytes; turned pages and pages that begin elsewhere; a PDF of two pages; a PDF swapped while another is being looked at; what cannot be had, and how Start says so; a tile of a wider page in a video |
+| `test/e2e/known-defects/upload-define.spec.ts` | KD55's own test, now an ordinary one |
+| `test/fixtures/formats/0.2.4/whole-sheet.json` | A committed 0.2.4 file, for the round-trip tests and for every older build to open |
+
+**The task's "Done when", clause by clause.**
+
+| Clause | Where it is shown |
+|---|---|
+| KD55's test is a normal test and its row is changed | `known-defects/upload-define.spec.ts`, "a PDF whose page area cuts the artwork can be read whole", tagged `@KD55`; the row above reads "fixed (pending release)" |
+| A PDF that keeps artwork outside its page area offers the wider sheet | `whole-sheet.spec.ts`, "Start asks which to use, with both pages drawn"; `pdf-whole-sheet.spec.ts`, "looking round a PDF page for artwork outside it" |
+| The teacher's choice is kept through save and reopen | `whole-sheet.spec.ts`, "kept through save and reopen" (the file, the package, and the file with the PDF dropped on it: the same picture, by the hash of its pixels) and "opened with the PDF already held"; `0.2.4/whole-sheet` in the migration tests |
+| The original file is never changed | The reader has no way to write a PDF. `whole-sheet.spec.ts` finds the PDF's own bytes inside the package, and the app's copy still has the hash it is named by |
+| Where nothing beyond the crop can be recovered, the page says so in plain words | On the card: "PDF Loaded. Nothing is cut off."; "PDF Loaded. Edges not checked." for a PDF that could not be read. At Start: "The whole sheet is too large to use", with why and what the project can use; and in the question, "It runs as far as was looked, so there may be more of it still." Each is read from the page by a test |
+| Rotated pages and pages with a non-zero origin still read correctly | `crop-offset` and its three turns, in both files: the box found, the page's size, nine whole tiles. `rot90`, `rot180`, `rot270` and `origin-offset`: nothing found, and the page reader's own tests of them (`pdf-reader.spec.ts`) are as they were |
+| No existing project's pictures change unless the teacher chooses the wider sheet: the golden frames stay as they are | A page with no box is drawn by the same call as before (a unit test reads the call). No golden frame changed. "The page as the PDF shows it" makes the project it always made, saved as 0.2.1. Every committed file of every older format loads as recorded |
+
+**What is not proved, or not done.**
+
+- **Nobody has looked at it.** No teacher has seen the question or its two pictures, and no real songboard has been
+  through it: every PDF here is a generated fixture.
+- **It does not know the sheet's size**, reads whatever the file draws outside the page (a bleed and a printer's
+  marks as much as a tile), and looks only as far as the page's longer side. `paper-bleed` is the case in the
+  fixtures: colour running 9 points past the page is found, and Start would ask about it.
+- **One answer for the whole PDF**, and a project already made keeps its page.
+- **A project started before the looking has ended is not asked.** It takes 31 to 160 ms a page on the fixtures. No
+  test starts a project inside that time; the card's "Checking its edges…", said after half a second, has no
+  test either, because no fixture takes that long.
+- **In the page area of a wider page, up to 0.12% of pixels differ from the page as shown** (soft edges, and on a
+  page turned a quarter, edges a pixel to one side). The test allows 0.2%. Nothing reads a wider page against the
+  PDF's own MediaBox, which the app cannot know.
+- **The millimetres in the question** are the points over 72, times 25.4, rounded: no test measures a print.
+- **The board's own PDF** prints a wider page on paper of its own size, as it does any page of a PDF
+  (`src/runtime/paper.ts`): the artwork at its true size with its clear paper, not the sheet it was first made on.
+  That follows from the rule; no test prints one.
+- **An older build that saves a whole-sheet project again drops the page box** (`test/compat-refs.json`), and the
+  pictures cannot then be put back from the PDF. What it does when given the PDF was run by hand on the build of
+  22 December 2026 (`cd007cd`), as a file with the PDF held and as a package: it says "The pictures for page 1, which
+  could not be drawn from the file offered: its size differs from the project's" and shows none. The same build given
+  a page that was only taller, which the point each side prevents, said "Restored: The pictures" and drew every tile
+  from the wrong place. Neither is in the older-builds check, which opens files and has no board to offer.
+- **Chromium only.** Not Firefox or Safari, a phone or tablet, or a screen reader. The question is a `<dialog>` like
+  the others, named by its heading and described by what was found.
+
+**Proving the tests.**
+- 110 breaks of the saved record, the page reader's wider pages, the looking and the words, against the unit tests:
+  the first run caught 106. The four it missed were tests that were not there: the box refused where the file is read
+  (the model refuses it again, so the first refusal could go unseen); a picture's page given a box (the test had
+  used a song, and a rule that let pictures through would have passed it); and two for a page too big to search at a
+  pixel to a point, where the margin and the reach are in different units and the small fixtures cannot tell them
+  apart. With the card's words rewritten and the too-large notice added, the list is 114, and the run catches
+  **114 of 114**.
+- 46 breaks of the Upload view's offer and the page's own code, against the browser tests: the first run caught 43.
+  One miss was a test that could not lose its race (a PDF swapped while another is being looked at: the two looks
+  took about as long as each other, so the older answer rarely came last; it is now three pages against one, dropped
+  in one step). With the rewrite the list is 53, and one more miss was a check that a canvas nothing had been drawn
+  on could pass (one pixel square is "square", and a clear pixel is not paper). The run now catches **51 of 53**.
+- The two not caught, because nothing a person can do reaches them today: a wider page's tile going by its page's own
+  name in the picture cache (the pictures are let go when a project starts, so two readings of one page never meet
+  there; the name itself has a unit test); and keys reaching the page behind the question (no key acts on the Upload
+  view).
+- **What no break found, and a measurement did.** The card first said a whole sentence ("Nothing is hidden outside its
+  page."), and a test held the view still for it at 1,366 pixels wide. At 1,024 the sentence wrapped, and the second
+  line took its room from the file's own row: the row with the file's name and the button that removes it was left a
+  sliver, and by the longest sentence, nothing. The card now says at most 31 letters, the too-large case is told at
+  Start, and the test holds the view still at 1,024, 1,280 and 1,366 pixels wide for every outcome. A test at one
+  window size had proved one window size.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports
@@ -1806,6 +1902,11 @@ results can be checked on their own (`test/e2e/harness.spec.ts`):
   off comes back, and nothing in the page area moves; pdf.js does not say what the
   MediaBox is, so the test takes it from the fixtures. The record is
   `docs/verification/whole-page-feasibility.md`;
+- looking round a PDF page for artwork outside it, as the app does (`findSheets`, the
+  same file; "Whole PDF pages" above): what is found on every page of every page-area
+  fixture and of three ordinary boards, the page drawn that much wider against the
+  page as it is drawn today, a part of it drawn alone, and the tiles the app's
+  detector finds on it;
 - the PDF page reader (`src/runtime/pdf.ts`), page by page against the way the app
   drew a PDF page before the reader existed. The harness keeps a copy of those
   steps (`legacyPage`) as the oracle; the reader's canvas must equal the oracle's,
@@ -2016,7 +2117,13 @@ correction; a project that holds none is written as 0.2.1, so there is no other 
 Its Backing video there plays the backing track as its file has it. For a 0.2.3 file
 (`basic-late-reduced`, a project that holds a correction and a Reduced vocal) every
 build on the list drops `versions` as well: the Full and Backing videos are as they
-were, and the Reduced vocal has to be made again. A file older
+were, and the Reduced vocal has to be made again. For a 0.2.4 file (`whole-sheet`, a
+project whose page is read wider than its PDF shows it) the build just before 0.2.2
+keeps each page's `source` and drops the `pageBox` inside it; the older ones drop the
+whole `source`, as they always did. The page keeps the size it was saved with, so
+after such a re-save the PDF's own page no longer fits it and the pictures cannot be
+put back from the PDF ("Whole PDF pages", above, has what that build does when it is
+given the PDF). A file older
 than a build's own format is brought up to it: the fields the build adds and the
 version it writes are its format's, not losses. Nothing else may change, and over a full
 run a listed change that no file shows is an error too, so the list cannot go

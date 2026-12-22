@@ -20,6 +20,7 @@ import { FALLBACK_PAGE, LIMITS } from './limits';
 import { readAlignment } from './alignment';
 import { readVersions } from './versions';
 import { readResources } from './resources';
+import { pageBoxOf } from './page-box';
 import { ACCEPTED_APP_NAMES, NEWEST_FORMAT, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
 
 export interface ParseResult {
@@ -99,7 +100,13 @@ const directionUnreadable = (raw: unknown): boolean => isRecord(raw) && raw.dir 
 
 function readSource(raw: unknown, path: string, issues: Issue[]): PageSource | undefined {
     if (raw === undefined) return undefined;
-    if (isRecord(raw) && isAssetId(raw.asset) && isInteger(raw.page) && raw.page >= 1) return { asset: raw.asset, page: raw.page };
+    if (isRecord(raw) && isAssetId(raw.asset) && isInteger(raw.page) && raw.page >= 1) {
+        if (raw.pageBox === undefined) return { asset: raw.asset, page: raw.page };
+        // A page read wider than its own area has its tiles placed on the wider page. Without knowing how much wider,
+        // the board's picture would go in the wrong place under them, so the whole record is left out, not half kept.
+        const pageBox = pageBoxOf(raw.pageBox);
+        if (pageBox) return { asset: raw.asset, page: raw.page, pageBox };
+    }
     issues.push(issueWarning('source.invalid', path, 'The record of where this page came from is not valid and was left out.'));
     return undefined;
 }
