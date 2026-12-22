@@ -136,8 +136,9 @@ now, and every new control is an offer, never a step.
 editors can handle it (Phases 6 and 7). So lengths inside a beat arrive with F, and words with G, each in its own
 versioned step, rather than ahead of an editor that can write them.
 
-**The old queue:** track alignment now comes before G's recording part. Named versions, Buttons and whole PDF pages
-(KD55) are not affected and can go in any order.
+**The order, as the owner set it on 22 December:** stage C, then track alignment, then the named versions. Track
+alignment still comes before G's recording part. Buttons, whole PDF pages (KD55), the lanes' card sizes (KD28) and the
+canon's ending (C11) follow from the queue; none of them depends on a stage.
 
 ## Decisions, and who made them
 
@@ -148,30 +149,65 @@ versioned step, rather than ahead of an editor that can write them.
 | A bell shows the note's scale point in the tune's key, in any octave ("do is just scale point 1, never only C") | the owner, 21 December |
 | Three beats is a minim tied to a crotchet; no 3-beat card | the owner, 21 December |
 | Every card stands in its own beat's column, over or under its note, as syllables and solfa are written under a stave | the owner, 21 December: the first drawing, which spaced the cards by their own width so that only the card sounding stood over its note, was "incorrect" |
-| The rhythm lane uses the syllable cards, since the fruit characters have no long notes | a default, the owner to confirm |
-| A rest shows the Shh card, one a beat. It is the fruit cards' rest, since the syllables have none, so the lane mixes the two sets for rests only | a default, the owner to confirm |
-| A bell held 3 beats keeps the dotted-minim badge Create's video already draws | a default, the owner to confirm |
-| Lanes are offered for tunes written on the stave; bells boards wait for stage C | a default, the owner to confirm |
-| The two styles are named "Lanes" and "Lanes grid" | a default, the owner to confirm |
-| In the style panel, the styles a video can be shown in come first, and those it cannot come after them | a default, the owner to confirm |
-| A tied card is ringed when its beat comes, as a new card is, though nothing new is sounded; the tie under it is the only sign it is held | a default, the owner to confirm |
-| A stage that hides a tied card leaves the tie under it in sight | a default, the owner to confirm |
-| A page holds whole bars (two of 4/4 or 3/4, four of 2/4) and turns at a bar line; nothing slides | a default, the owner to confirm |
 | Each lane is named in a dark pill, its picture and then its name, the same in both styles; in the rows the pills stand in a column at the left as wide as Notation's, so the cards there are about 5% smaller than beside the square chips first drawn | the owner, 21 December: the square chips crossed out, the grid's pills ticked ("the tube like shape ones") |
 | A lane's name is centred on its pill by the height of its own letters | the owner, 21 December: the Pitch name was marked as sitting low in its chip |
-| Whether the section pictures are drawn in their labels' circles without their own dark frame, of which a thin edge shows at the circle's sides | open, the owner's |
-| A bell held over a bar line is one bell in the rows, its whole length in its badge, but two tied bells in the grid, whose lines are a bar long | open, the owner's (storyboard, point 1) |
-| On a held beat, the lit column holds only the soft bar of the card held; the card stays ringed in its own column | open, the owner's (storyboard, point 2) |
-| Whether a tune holds a word on each note | open, the owner's |
-| **Stage B.** The way back from a Create page goes to its section's page, not to the start menu; the logo still goes to the start menu | a default, the owner to confirm |
-| The way back and the way across are two picture cards at the start of the app bar; under 1000 px they stand in the top corners of the logo's row | a default, the owner to confirm (the sheet shows every size) |
-| A Create page is called by its section and its door: "Rhythm: Create" | a default, the owner to confirm |
+| The rhythm lane uses the syllable cards; a rest is the Shh card, one a beat; a held bell keeps its length badge; a page holds whole bars and turns at a bar line; the styles are named "Lanes" and "Lanes grid"; and the styles a video can be shown in come first in the panel | the owner, 22 December: the shipped defaults kept ("Preserve bar-aligned pages, syllable cards, Shh rests, musical duration badges, the two style names and usable styles first") |
+| One bell for each sounding note. The rhythm lane may split a length at a bar line; the bells may not. A tied bell is drawn again only where a line or a page wraps, and nothing sounds a second time | the owner, 22 December ("One bell per sounding note… Show its continuation as tied where a line or page wraps, without any second audible attack"; "Rhythm notation may split a duration at a barline, but Pitch represents one sounding event") |
+| The card sounding stays ringed while the lit beat moves on; on a held beat the lit column shows the continuation, not a second sounding card | the owner, 22 December: the storyboard's second point, confirmed |
+| A tied continuation looks different from a fresh attack | the owner, 22 December. It replaces the default that ringed a tied card as a new one |
+| A stage that hides a beat also hides the ties and the parts of a held card that would give it away | the owner, 22 December. It replaces the default that left a hidden card's tie in sight |
+| A frame that is not wanted round a picture is cropped or masked where the picture is drawn; the picture's file is never changed | the owner, 22 December |
+| Lanes are for tunes written on the stave in stages A and B, and from stage C for the bells boards that can be shown so | the owner, 22 December |
+| A tune's words are an optional fourth lane, later. Syllables belong to musical events, so a melisma, a rest and several verses can be written; a word a note is never the rule. The saved format changes, in a versioned step, only when its editor and its migration are ready | the owner, 22 December |
+| **Stage B.** The way back from a Create page goes to its section's page; the logo goes to the four-section menu | the owner, 22 December |
+| The way back and the way across stay on the logo's row under 1000 px, each at least 44 × 44 px to touch, with nothing overflowing awkwardly | the owner, 22 December |
+| A Create page is called "Rhythm: Create", "Pitch: Create" or "Notation: Create", everywhere | the owner, 22 December |
 | Every way out of a page asks first where there is work on it, and "work" includes a tune being written on the stave (KD103, KD104) | a fix; said here because it adds a question where there was none |
-| The activities take the videos' beat and clap levels, so a round's beat is accented in level as well as in sound; the videos are unchanged | a default, the owner to confirm by ear |
-| Notation's Create has no heading over the stave; its tab, its cards and its guide name it. A heading row would take about 36 px from the stave on a short window | open, the owner's |
-| Whether the pitch-name cards' Create page is brought back into view (from where) or retired | open, the owner's |
-| Whether a video is counted in by a woodblock where its tune is shorter than its count-in, as a short pattern is in the activities since 18 December | open, the owner's |
-| The word list: one word for each thing | open, the owner's (the sheet lists each change proposed; none is made) |
+| After "Stay here" the focus is back on the control that asked, and Tab from there leads predictably to the editor. A key that changes the tune works only on the editing surface, so no other control can alter it | the owner, 22 December |
+| The activities take the videos' beat and clap levels, so a round's beat is accented in level as well as in sound; the videos are unchanged | the owner, 22 December: kept for now. Listening to both at one volume, for clipping and for the accent being heard, is still to be done by a person |
+| Notation's Create has no heading in sight over the stave, and keeps a page heading a screen reader can find | the owner, 22 December |
+| The pitch-name cards' Create page stays. Pitch links to it as "Written note cards", apart from "Bell cards", and what is saved keeps opening | the owner, 22 December |
+| The woodblock is an unpitched sound for rhythm: a rhythmic cue or a count-in, never a tune. Pitch and Notation play a melody's own pitches | the owner, 22 December |
+| The word list: all eleven changes | the owner, 22 December |
+
+## The owner's answers of 22 December 2026
+
+The owner answered every open point on 22 December. The table above holds the answers that are decisions about the app.
+The rest set the order of work, what a person must still check, and what may leave this computer.
+
+**The order**
+- **Stage C next:** Practise the pitch from Notation, See it on the stave from the bells boards that can be shown so,
+  and lanes for those boards. Each is read-only, each section goes on working alone, no music is invented, and the
+  saved format is not changed without need.
+- **Then track alignment, then the named versions:** Full, Reduced vocal and Backing only. A reduced vocal is made from
+  recordings that belong together, never from a blend of unrelated tracks.
+- **Then, from the queue:**
+  - whole PDF pages (KD55), found by the PDF's own page geometry. Where the file holds artwork beyond the crop that is
+    shown, the app offers it; the original is kept, and what could not be recovered is said plainly;
+  - cards of one size within a round's or a canon's lanes, spaced in proportion, the focus plain and no picture
+    stretched (KD28);
+  - a canon's video keeps the leader's whole ending loop, with its time and the sound's tail made plain. No sound is
+    invented and nothing is cut short without a word (C11).
+- **Stage F:** quavers and dotted crotchets when exact timing supports them; an optional sound as a note is written,
+  and a separate Play tune control. A correctly sized, legible A4 PDF counts as print.
+- **Stage E:** Adapt is the default, an editable copy that keeps where it came from; Detach makes an independent copy;
+  neither writes back to its source. It follows stages C and D.
+
+**Still to be checked by a person.** Automated tests in Chromium stand in for none of these:
+- the sound levels, by ear at one volume;
+- an exported Full and Backing pair on a classroom Windows computer and on an iPad;
+- a real phone and a real tablet, Safari, a screen reader, a lone PNG or MP3 brought in, and a classroom speaker's
+  delay.
+
+**What may leave this computer**
+- Stage B went up as a draft (PR #114) on the owner's word. It is not merged: a merge to `main` goes live.
+- Each of these needs its own yes: going live, a public release, publishing a licence, renaming the repository,
+  deleting a branch, writing to anyone outside the project, and any application made in its name.
+- Prepared for the owner's review, and not in the repository: new wording for the README and the About box; an audit of
+  the pictures' rights, kept apart from the code's MIT licence, with what is unresolved left marked so; a plan to rename
+  the repository to SeeSong; and the list of branches that could go.
+- The site's counting of visits stays for now. Nothing the project publishes may say that it does no tracking.
+- The credit for the rhythm syllables waits for the owner's wording.
 
 ## Stage A: what the lanes show
 
@@ -257,7 +293,7 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 - That an older build opens a tune saved in lanes as its sheet was checked by reading each build's code, and by running
   main's own reading of a style; `npm run compat-check` has no project saved in lanes to open.
 
-## Stage B: as built (22 December 2026; not pushed)
+## Stage B: as built (22 December 2026; draft PR #114)
 
 **What a teacher gains**
 - **A way back that can be seen.** See Song and every Create page start their bar with a picture card: Menu on See
@@ -361,11 +397,13 @@ could be louder there, and is not changed.
   production check has been made, and nobody has listened to the new levels.
 
 **Open: found while building, not changed**
-- Notation's Create has no heading over its stave (decisions above).
-- The pitch-name cards' Create page has no link from anywhere (decisions above).
+- Notation's Create has no heading over its stave. Decided on 22 December: none in sight, and a page heading a screen
+  reader can find.
+- The pitch-name cards' Create page has no link from anywhere. Decided on 22 December: Pitch links to it as "Written
+  note cards".
 - On a Create page, See Song's words remain where the page is See Song's: Start Over's question speaks of "your
   current song" and "recorded timings", Clear's of "tiles", and the board's own-picture panel of "a tile". They are in
-  the word list.
+  the word list, which the owner approved whole on 22 December.
 - The message for a board made from another set's cards still has no link to where it can be changed (F1).
 - A link's preview of a Create page has its own title and address, but See Song's description.
 - At 701 to 705 px wide, Rhythm's five activities are in two columns and the last row is below an 800 px window. The
@@ -374,7 +412,9 @@ could be louder there, and is not changed.
   does the same at the same sizes.
 - After Stay here on a way out, the focus is on that link (KD105). In the Sync view Space then does not begin a
   recording, and on Notation's Create the pitch keys write nothing, until the page or the stave is pressed: the same
-  as after any control in the bar is pressed, but not what happened when the question dropped the focus.
+  as after any control in the bar is pressed, but not what happened when the question dropped the focus. Decided on
+  22 December: the focus stays with the control that asked, Tab from it must lead predictably to the editor, and a key
+  that changes the tune works only on the editing surface.
 - Until the page's script has started, a Create page shows See Song's bar and its Upload view, the way back reading
   Menu. It was so for the steps and the view; the way back follows the same rule, and is put right first.
 
