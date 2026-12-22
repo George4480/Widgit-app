@@ -221,6 +221,41 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         expect((await hook(page, 'getPages'))[0].tiles, 'the board is kept').toHaveLength(2);
     });
 
+    test.fail('after a question is answered by staying, the focus is back on what asked it: a place card, by Enter and by Escape, and any other button', {
+        tag: ['@known-defect', '@KD105'],
+        annotation: {
+            type: 'known-defect',
+            description: 'The app\'s own confirmation (showConfirm in index.tsx) takes the focus when it opens and gives it to nothing when it closes: the focus falls to the page, so the next Tab starts again from the top of the page, and what was being done is lost to a keyboard user. Every confirmation is like this (Clear, Start Over, the logo, the ways back). The sync-issues warning and the load report give the focus back (KD51).',
+        },
+    }, async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(back(page), 'Stay here: the focus is back on the way back').toBeFocused();
+
+        await across(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm resources?');
+        await page.keyboard.press('Escape');
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(across(page), 'Escape: the focus is back on the way across').toBeFocused();
+
+        // Not only the place cards: Clear on the board's rail, answered Cancel.
+        const clear = page.locator('#btn-clear-page');
+        await clear.focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toContainText('Clear all tiles on this page?');
+        await page.keyboard.press('Enter');                       // Cancel has the focus
+        await expect(dialog(page)).toHaveCount(0);
+        expect((await hook(page, 'getPages'))[0].tiles, 'nothing was cleared').toHaveLength(2);
+        await expect(clear, 'Cancel: the focus is back on Clear').toBeFocused();
+    });
+
     test('what the browser does with a link is left to it: a new tab, a download, a place on this page', async ({ page, context }) => {
         await open(page, RHYTHM.path);
         await placeTwo(page);
