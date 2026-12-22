@@ -19,6 +19,7 @@ import { setMode } from './characterisation/c10-11-helpers';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { readZip } from '../../src/project/zip';
+import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { expect, test } from './support/test';
 
 const MAKE = '/resource-creator-rhythm/';
@@ -833,6 +834,67 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#resource-live')).toContainText('at least one card');
         await expect(page.locator('#define-symbols-view')).toBeVisible();
+    });
+
+    // KD109: what a board of cards says is read out through a status region no one sees. A press that changes nothing in
+    // sight (a refusal) told a sighted teacher nothing: Make my video on an empty board did, to the eye, nothing at all.
+    /** Whether words stand on the page in sight: in something a person can see, not the one-pixel region a screen reader reads. */
+    const inSight = (page: Page, words: string) => page.evaluate((text) => [...document.querySelectorAll<HTMLElement>('body *')].some((e) => {
+        if (e.children.length > 0 || e.textContent?.trim() !== text || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const b = e.getBoundingClientRect(), style = getComputedStyle(e);
+        return b.width >= 40 && b.height >= 12 && style.clipPath === 'none' && (style.clip === 'auto' || style.clip === '')
+            && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
+    }), words);
+
+    test.fail('a refusal that changes nothing in sight is shown as well as said: Make my video on an empty board, and a card pressed on a full page', {
+        tag: ['@known-defect', '@KD109', '@C05'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A board of cards speaks through #resource-live alone (announceMake, index.tsx), which is hidden from sight (.vh). So "Put at least one card on the board first." and "Every slot is full. Add a page to keep going." are read out and never shown, and the press that brought them changes nothing a sighted teacher can see. Notation\'s Create shows what it says under its stave (#stave-said).',
+        },
+    }, async ({ page }) => {
+        const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page to keep going.';
+        await startMaking(page);
+        expect(await inSight(page, EMPTY)).toBe(false);
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#resource-live')).toHaveText(EMPTY);
+        await expect.poll(() => inSight(page, EMPTY), 'the refusal is in sight').toBe(true);
+        // Over the foot of the board: it takes no room, and covers neither the tray nor the row under it.
+        const shown = page.getByText(EMPTY, { exact: true }).last();
+        const box = (await shown.boundingBox())!, trayBox = (await tray(page).boundingBox())!;
+        expect(box.y + box.height, 'above the tray').toBeLessThanOrEqual(trayBox.y);
+        expect(box.x, 'inside the tray\'s width').toBeGreaterThanOrEqual(trayBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(trayBox.x + trayBox.width);
+        // Said once: the words in sight are hidden from a reader, who has them from the status region.
+        expect(await shown.evaluate((e) => !!e.closest('[aria-hidden="true"]'))).toBe(true);
+        expect(await shown.evaluate((e) => getComputedStyle(e).pointerEvents), 'a press goes through it').toBe('none');
+        const { fg, bg } = await shown.evaluate((e) => ({ fg: getComputedStyle(e).color, bg: getComputedStyle(e).backgroundColor }));
+        expect(contrastRatio(parseColour(fg), parseColour(bg) as Rgba), `its words can be read (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+        // It stays until the next press or key, with no clock on it. A key takes it away.
+        await page.waitForTimeout(1200);
+        expect(await inSight(page, EMPTY), 'still there: nothing was pressed').toBe(true);
+        await page.keyboard.press('Shift');
+        await expect.poll(() => inSight(page, EMPTY)).toBe(false);
+        // Asked again, it is shown again; the next press takes it away, and what that press says is not shown: a card
+        // placed is seen on the board.
+        await page.locator('#btn-make-video').click();
+        await expect.poll(() => inSight(page, EMPTY)).toBe(true);
+        await card(page, 'Beet').click();
+        await expect(page.locator('#resource-live')).toHaveText('Beet placed in slot 1 of 24.');
+        expect(await inSight(page, EMPTY)).toBe(false);
+        expect(await inSight(page, 'Beet placed in slot 1 of 24.'), 'a card placed is seen, not written out').toBe(false);
+
+        // A full page: the card pressed goes nowhere, and the page says why, in sight.
+        for (let i = 1; i < CELLS.length; i++) await card(page, 'Beet').click();
+        await expect.poll(async () => (await cellsFilled(page))[0].length).toBe(CELLS.length);
+        await card(page, 'Cherry').click();
+        await expect(page.locator('#resource-live')).toHaveText(FULL);
+        await expect.poll(() => inSight(page, FULL), 'the full page is said in sight').toBe(true);
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(CELLS.length);
+        // Doing what it says takes it away.
+        await page.locator('#btn-add-page').click();
+        await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
+        expect(await inSight(page, FULL)).toBe(false);
     });
 
     test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind', async ({ page }) => {
