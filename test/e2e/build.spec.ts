@@ -43,12 +43,35 @@ test.describe('production build @build', () => {
     test('the Rhythm version is the same page and the same script as the app, not a second copy', () => {
         const app = fs.readFileSync(path.join(outDir, 'resource-creator', 'index.html'), 'utf8');
         const rhythm = fs.readFileSync(path.join(outDir, 'resource-creator-rhythm', 'index.html'), 'utf8');
-        expect(rhythm, 'the version page is the app page').toBe(app);
+        // The same page but for its own name and address in its head (the next test): four lines, and nothing else.
+        const differing = (a: string, b: string) => { const x = a.split('\n'), y = b.split('\n'); return x.length === y.length ? x.flatMap((line, i) => (line === y[i] ? [] : [y[i].trim()])) : null; };
+        expect(differing(app, rhythm), 'the version page is the app page, named as itself').toEqual([
+            '<title>Rhythm: Create — See Song</title>',
+            '<meta property="og:title" content="Rhythm: Create — See Song">',
+            '<meta property="og:url" content="https://www.seesong.co.uk/resource-creator-rhythm/">',
+            '<meta name="twitter:title" content="Rhythm: Create — See Song">',
+        ]);
         const chunks = filesUnder(path.join(outDir, 'assets')).filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
         expect(chunks, 'one app script, not two').toHaveLength(1);
         expect(app).not.toContain('__seesongTest');
         expect(fs.readFileSync(chunks[0], 'utf8')).not.toContain('__seesongTest');
         expect(fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
+    });
+
+    test('every version\'s page is named as itself before any script runs: its section\'s Create in the tab and in a link\'s preview, at its own address', () => {
+        const head = (file: string) => {
+            const html = fs.readFileSync(path.join(outDir, file, 'index.html'), 'utf8');
+            const one = (re: RegExp) => { const all = [...html.matchAll(re)]; expect(all, `${file}: ${re}`).toHaveLength(1); return all[0][1]; };
+            return {
+                title: one(/<title>([^<]*)<\/title>/g), og: one(/<meta property="og:title" content="([^"]*)">/g),
+                twitter: one(/<meta name="twitter:title" content="([^"]*)">/g), url: one(/<meta property="og:url" content="([^"]*)">/g),
+            };
+        };
+        const named = (title: string, file: string) => ({ title, og: title, twitter: title, url: `https://www.seesong.co.uk/${file}/` });
+        expect(head('resource-creator')).toEqual(named('See Song — symbol karaoke maker', 'resource-creator'));
+        for (const [id, section] of [['rhythm', 'Rhythm'], ['syllables', 'Rhythm'], ['pitch', 'Pitch'], ['handsigns', 'Pitch'], ['notation', 'Notation'], ['pitches', 'Notation']]) {
+            expect(head(`resource-creator-${id}`), id).toEqual(named(`${section}: Create — See Song`, `resource-creator-${id}`));
+        }
     });
 
     test('the start menu is light: none of the app\'s code, and under 30 KB of script in all', () => {

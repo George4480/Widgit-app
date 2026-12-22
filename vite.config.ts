@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { SEE_SONG_TITLE, placeOf } from './src/teach/place';
 
 /**
  * The Rhythm version of the app lives at /resource-creator-rhythm/. It is the same page and the same script as
@@ -7,6 +8,31 @@ import { defineConfig, type Plugin } from 'vite';
  * a copy of the built app page, and the dev server answers the version's address with the app page.
  */
 const VERSIONS = ['rhythm', 'syllables', 'pitch', 'handsigns', 'notation', 'pitches'];
+
+/** What the app page's head says of itself: its name three times (the tab, and the two link previews) and its address. */
+const APP_ADDRESS = 'https://www.seesong.co.uk/resource-creator/';
+const HEAD_NAMES: readonly (readonly [string, (title: string, id: string) => string])[] = [
+    [`<title>${SEE_SONG_TITLE}</title>`, (title) => `<title>${title}</title>`],
+    [`<meta property="og:title" content="${SEE_SONG_TITLE}">`, (title) => `<meta property="og:title" content="${title}">`],
+    [`<meta name="twitter:title" content="${SEE_SONG_TITLE}">`, (title) => `<meta name="twitter:title" content="${title}">`],
+    [`<meta property="og:url" content="${APP_ADDRESS}">`, (_title, id) => `<meta property="og:url" content="${APP_ADDRESS.replace('/resource-creator/', `/resource-creator-${id}/`)}">`],
+];
+
+/**
+ * A version's copy of the app page, named as itself in its head (src/teach/place.ts): the tab says "Rhythm: Create"
+ * before the script has run, and a link to the page is previewed under its own name and address. Nothing else differs.
+ * Null where the head no longer has a line this changes: the build stops, so the copies cannot go out misnamed.
+ */
+function namedCopy(html: string, id: string): string | null {
+    const title = placeOf(id).title;
+    let out = html;
+    for (const [from, to] of HEAD_NAMES) {
+        if (out.split(from).length !== 2) return null;
+        out = out.replace(from, to(title, id));
+    }
+    return out;
+}
+
 function appVersions(): Plugin {
     return {
         name: 'see-song-app-versions',
@@ -14,8 +40,11 @@ function appVersions(): Plugin {
         generateBundle(_options, bundle) {
             const app = bundle['resource-creator/index.html'];
             if (!app || app.type !== 'asset') return;
+            const html = typeof app.source === 'string' ? app.source : Buffer.from(app.source).toString('utf8');
             for (const v of VERSIONS) {
-                this.emitFile({ type: 'asset', fileName: `resource-creator-${v}/index.html`, source: app.source });
+                const source = namedCopy(html, v);
+                if (source === null) this.error('The app page\'s head no longer has the title and address lines vite.config.ts renames in each version\'s copy (namedCopy): look at them again.');
+                else this.emitFile({ type: 'asset', fileName: `resource-creator-${v}/index.html`, source });
             }
         },
         configureServer(server) {

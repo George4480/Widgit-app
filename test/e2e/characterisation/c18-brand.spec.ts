@@ -1,7 +1,9 @@
 // Row 18: the logo. The eyes-and-quavers mark over "SeeSong" is the picture at the top
 // of the app: in the middle of the app bar's one row on a desktop, with the five steps
-// on its left and the tools on its right, and on a row of its own above everything on a
-// tablet or a phone. It is also the browser's tab and touch icon (seesong/index.html's head).
+// on its left and the tools on its right, and in the middle of a row above everything on a
+// tablet or a phone. The only other things in that row are the two place cards at its ends
+// (the way back, and on a Create page the way across to Resources), which place.spec.ts
+// measures clear of it. It is also the browser's tab and touch icon (seesong/index.html's head).
 // The master picture is docs/brand/seesong-logo.png; the app shows two copies of it at
 // app size, one for the light bar and one for the dark and high-contrast bars, whose
 // "SeeSong" is in the app's own text colours. The artwork is the owner's own: ".co.uk"
@@ -140,7 +142,7 @@ test.describe('@C18 the logo in the app bar', () => {
     const CENTRED_FROM = 1134;
     const GIVES_WAY_BY = 45;
 
-    test('it is in the middle at the top by itself, at every width from a desktop to a small phone', async ({ page }) => {
+    test('it is in the middle at the top, at every width from a desktop to a small phone', async ({ page }) => {
         await openApp(page);
         for (const [width, height, where, drawnAt] of LAYOUTS) {
             await page.setViewportSize({ width, height });
@@ -166,7 +168,7 @@ test.describe('@C18 the logo in the app bar', () => {
                 expect(Math.abs((logo!.y + logo!.b) / 2 - (bar!.y + bar!.b) / 2), `centred in the bar's height ${at}`).toBeLessThanOrEqual(3);
                 expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(width >= CENTRED_FROM ? 1.5 : GIVES_WAY_BY);
             } else {
-                // Its own row: in the middle to a pixel and a half, and the steps and the tools are all below it.
+                // The top row: in the middle to a pixel and a half, and the steps and the tools are all below it.
                 expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(1.5);
                 expect(logo!.y - bar!.y, `how far down from the top of the bar ${at}`).toBeLessThanOrEqual(12);
                 expect(steps!.y, `the steps are below it ${at}`).toBeGreaterThanOrEqual(logo!.b);

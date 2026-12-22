@@ -1,0 +1,399 @@
+// Where each version of the app page is in the site, and the ways out of it that can be seen (src/teach/place.ts,
+// showPlace and leaveFor in index.tsx). Until this, the one way out of See Song or of any Create page was a double-click
+// on the logo, and it went to the start menu whichever section the page belonged to; every Create page was titled and
+// helped as See Song. Now each page has two picture cards at the start of its bar: the way back (See Song: to the start
+// menu; a Create page: to its section's page) and, on a Create page, the way across to its section's ready-made
+// activities. Each is a link. With work on the page it asks first, as the logo does (KD103, KD104).
+
+import type { Locator, Page } from '@playwright/test';
+import { hook } from './support/app';
+import { contrastRatio, parseColour, type Rgba } from './support/colour';
+import { buildProject } from './support/project';
+import { expect, test } from './support/test';
+
+interface Version {
+    /** The address of this version of the app page. */
+    path: string;
+    title: string;
+    back: { word: string; says: string; to: string; asks: string };
+    across: { says: string; to: string; asks: string } | null;
+    /** The heading over the board, where the page shows one (the stave has the page to itself). */
+    heading: string | null;
+    helper: string | null;
+    guide: 'seesong' | 'cards' | 'stave';
+    guideTitle: string;
+}
+
+const PRESS = 'Press a card to put it in the next empty slot, then press Make my video.';
+const HELD = 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Make my video.';
+
+function createPage(id: string, section: 'rhythm' | 'pitch' | 'notation', name: string, helper: string | null, guide: 'cards' | 'stave'): Version {
+    return {
+        path: `/resource-creator-${id}/`, title: `${name}: Create — See Song`,
+        back: { word: name, says: `Back to ${name}`, to: `/#${section}`, asks: name },
+        across: { says: `${name} resources: ready-made activities`, to: `/resources/#${section}`, asks: `${name} resources` },
+        heading: guide === 'stave' ? null : `${name}: Create`, helper, guide, guideTitle: `${name}: Create Guide`,
+    };
+}
+
+const SEE_SONG: Version = {
+    path: '/resource-creator/', title: 'See Song — symbol karaoke maker',
+    back: { word: 'Menu', says: 'Back to the start menu', to: '/', asks: 'the start menu' },
+    across: null, heading: null, helper: null, guide: 'seesong', guideTitle: 'See Song Guide',
+};
+const VERSIONS: readonly Version[] = [
+    SEE_SONG,
+    createPage('rhythm', 'rhythm', 'Rhythm', PRESS, 'cards'),
+    createPage('syllables', 'rhythm', 'Rhythm', PRESS, 'cards'),
+    createPage('pitch', 'pitch', 'Pitch', HELD, 'cards'),
+    createPage('handsigns', 'pitch', 'Pitch', HELD, 'cards'),
+    createPage('notation', 'notation', 'Notation', null, 'stave'),
+    createPage('pitches', 'notation', 'Notation', HELD, 'cards'),
+];
+const RHYTHM = VERSIONS[1];
+
+async function open(page: Page, path: string): Promise<void> {
+    await page.goto(path);
+    await page.waitForFunction(() => !!(window as any).__seesongTest);
+    await page.evaluate(() => (window as any).__seesongTest.ready);
+}
+
+const place = (page: Page) => page.getByRole('navigation', { name: 'Where you are' });
+const back = (page: Page) => page.locator('#place-back');
+const across = (page: Page) => page.locator('#place-across');
+const dialog = (page: Page) => page.locator('body > .warning-modal-overlay');
+const pathAndHash = (page: Page) => { const u = new URL(page.url()); return u.pathname + u.hash; };
+const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
+
+/** Two cards on Rhythm's board: work that leaving would lose. */
+async function placeTwo(page: Page): Promise<void> {
+    const tray = page.locator('#resource-tray');
+    await tray.getByRole('button', { name: /^Place Beet\b/ }).click();
+    await tray.getByRole('button', { name: /^Place Cherry\b/ }).click();
+    expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+}
+
+test.describe('where a page is, and the ways out of it that can be seen @make', () => {
+    test.use({ viewport: { width: 1280, height: 720 } });
+
+    for (const v of VERSIONS) {
+        test(`${v.path}: named as itself, with its way back${v.across ? ' and its way across to Resources' : ''}, and its own guide`, async ({ page }) => {
+            await open(page, v.path);
+            await expect(page).toHaveTitle(v.title);
+
+            // The way back: a link that can be seen, named for where it goes, with its word under its picture.
+            await expect(place(page)).toBeVisible();
+            await expect(back(page)).toBeVisible();
+            await expect(back(page)).toHaveAccessibleName(v.back.says);
+            await expect(back(page)).toHaveAttribute('title', v.back.says);
+            await expect(back(page).locator('.ctl-label')).toHaveText(v.back.word);
+            await expect(back(page).locator('.ctl-label')).toBeVisible();
+            expect(await back(page).evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash)).toBe(v.back.to);
+            expect(await back(page).evaluate((a) => a.querySelector('svg.pi use')?.getAttribute('href'))).toBe('#pi-out');
+
+            // The way across to the section's activities: on a Create page only.
+            if (v.across) {
+                await expect(across(page)).toBeVisible();
+                await expect(across(page)).toHaveAccessibleName(v.across.says);
+                await expect(across(page).locator('.ctl-label')).toHaveText('Resources');
+                expect(await across(page).evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash)).toBe(v.across.to);
+                await expect(place(page).getByRole('link')).toHaveCount(2);
+            } else {
+                await expect(across(page)).toBeHidden();
+                await expect(place(page).getByRole('link')).toHaveCount(1);
+            }
+
+            // Its name over its board, and how a board is begun, in place of See Song's "Refine Grid".
+            const head = page.locator('#define-symbols-view .stage-head');
+            if (v.heading !== null) {
+                await expect(head.getByRole('heading', { level: 2 })).toHaveText(v.heading);
+                await expect(head.locator('.helper-text')).toHaveText(v.helper!);
+                await expect(page.getByText('Refine Grid').filter({ visible: true }), 'See Song\'s step name is not on show').toHaveCount(0);
+            }
+
+            // Help opens the guide of what this page makes, and only that one.
+            await page.locator('#btn-global-help').click();
+            const guides = page.locator('#global-help-panel .guide');
+            await expect(guides).toHaveCount(3);
+            const shown = guides.filter({ visible: true });
+            await expect(shown).toHaveCount(1);
+            await expect(shown).toHaveAttribute('data-guide', v.guide);
+            await expect(shown.getByRole('heading', { level: 3 })).toHaveText(v.guideTitle);
+            if (v.guide !== 'seesong') await expect(shown, 'a Create page\'s guide has none of See Song\'s steps').not.toContainText(/Upload Media|Refine Grid|Sequence Path|Sync & Export/);
+        });
+    }
+
+    test('with nothing made, each way out goes straight there: the section\'s page, its Resources, the start menu', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await back(page).click();
+        await page.waitForURL('**/#rhythm');
+        expect(pathAndHash(page)).toBe('/#rhythm');
+        await expect(page.getByRole('heading', { level: 1, name: 'Rhythm' })).toBeVisible();
+        await expect(page).toHaveTitle('Rhythm — See Song');
+
+        await open(page, RHYTHM.path);
+        await across(page).click();
+        await page.waitForURL('**/resources/#rhythm');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rhythm resources');
+
+        await open(page, SEE_SONG.path);
+        await back(page).click();
+        await page.waitForURL((u) => u.pathname === '/');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
+        await expect(dialog(page)).toHaveCount(0);
+    });
+
+    test('with cards on the board, the way back and the way across each ask first: Stay here keeps the board', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+
+        await back(page).click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await expect(dialog(page).locator('.warning-modal-body')).toContainText('Anything you have not saved is lost');
+        await expect(dialog(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
+        expect(pathAndHash(page), 'still on the board').toBe(RHYTHM.path);
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        await expect(dialog(page)).toHaveCount(0);
+        expect((await hook(page, 'getPages'))[0].tiles, 'the two cards are still on the board').toHaveLength(2);
+
+        await across(page).click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm resources?');
+        await page.keyboard.press('Escape');
+        await expect(dialog(page)).toHaveCount(0);
+        expect(pathAndHash(page), 'Escape stays').toBe(RHYTHM.path);
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+
+        await across(page).click();
+        await dialog(page).getByRole('button', { name: 'Go to Rhythm resources' }).click();
+        await page.waitForURL('**/resources/#rhythm');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rhythm resources');
+    });
+
+    test('in See Song, with a project open the way back asks first, in the words the logo uses', async ({ page }) => {
+        await buildProject(page, 'micro');
+        const at = page.url();
+        await back(page).click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to the start menu?');
+        await expect(dialog(page).getByRole('button', { name: 'Stay here' })).toBeFocused();
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        expect(page.url()).toBe(at);
+        expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Micro' });
+        await back(page).click();
+        await dialog(page).getByRole('button', { name: 'Go to the start menu' }).click();
+        await page.waitForURL((u) => u.pathname === '/');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
+    });
+
+    test('by the keyboard: the way back and the way across are reached in order with a ring that shows, and Enter follows them', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        // In the order they are read: the two place cards come before the tools.
+        const order = await page.evaluate(() => {
+            const all = [...document.querySelectorAll<HTMLElement>('.app-bar a[href], .app-bar button:not([disabled])')].filter((e) => e.getClientRects().length > 0);
+            return all.map((e) => e.id);
+        });
+        expect(order.indexOf('place-back'), 'the way back is in the bar').toBeGreaterThanOrEqual(0);
+        expect(order.indexOf('place-across')).toBe(order.indexOf('place-back') + 1);
+        expect(order.indexOf('place-across'), 'before the tools').toBeLessThan(order.indexOf('btn-global-help'));
+
+        await back(page).focus();
+        await page.keyboard.press('Tab');
+        await expect(across(page)).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(back(page)).toBeFocused();
+        // The ring: an outline at least 2 px wide that stands out from the bar behind it.
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        const ring = await back(page).evaluate((a) => {
+            const s = getComputedStyle(a);
+            return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), colour: s.outlineColor, bar: getComputedStyle(document.querySelector('.app-bar')!).backgroundColor };
+        });
+        expect(ring.style, 'a ring is drawn').not.toBe('none');
+        expect(ring.width).toBeGreaterThanOrEqual(2);
+        expect(contrastRatio(parseColour(ring.colour), parseColour(ring.bar) as Rgba), `${ring.colour} on ${ring.bar}`).toBeGreaterThanOrEqual(3);
+
+        await placeTwo(page);
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await page.keyboard.press('Enter');                       // Stay here has the focus
+        await expect(dialog(page)).toHaveCount(0);
+        expect(pathAndHash(page)).toBe(RHYTHM.path);
+        expect((await hook(page, 'getPages'))[0].tiles, 'the board is kept').toHaveLength(2);
+    });
+
+    test('what the browser does with a link is left to it: a new tab, a download, a place on this page', async ({ page, context }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+
+        // Ctrl+click opens the section's page in a new tab; this one keeps its board and asks nothing.
+        const opened = context.waitForEvent('page');
+        await back(page).click({ modifiers: ['ControlOrMeta'] });
+        const tab = await opened;
+        await tab.waitForLoadState();
+        expect(new URL(tab.url()).pathname + new URL(tab.url()).hash).toBe('/#rhythm');
+        await tab.close();
+        await expect(dialog(page)).toHaveCount(0);
+        expect(pathAndHash(page)).toBe(RHYTHM.path);
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+
+        // A link that saves a file, one to a place on this page, one that opens elsewhere and one another handler has
+        // already answered: none leaves the page, so none asks.
+        const asked = await page.evaluate(async () => {
+            const results: Record<string, boolean> = {};
+            const tryLink = async (name: string, set: (a: HTMLAnchorElement) => void) => {
+                const a = document.createElement('a');
+                a.textContent = name;
+                set(a);
+                a.addEventListener('click', (e) => { if (name !== 'download') e.preventDefault(); }, { capture: name === 'answered' });
+                document.querySelector('main')!.append(a);
+                a.click();
+                await new Promise((r) => setTimeout(r, 60));
+                results[name] = !!document.querySelector('body > .warning-modal-overlay');
+                a.remove();
+            };
+            await tryLink('hash', (a) => { a.href = '#stave-maker'; });
+            await tryLink('new tab', (a) => { a.href = '/resources/'; a.target = '_blank'; });
+            await tryLink('answered', (a) => { a.href = '/resources/'; });
+            await tryLink('download', (a) => { a.href = URL.createObjectURL(new Blob(['x'])); a.download = 'x.txt'; });
+            return results;
+        });
+        expect(asked).toEqual({ hash: false, 'new tab': false, answered: false, download: false });
+
+        // And a plain link to another page does ask, whoever wrote it: the rule is the page's, not the two cards'.
+        const plain = await page.evaluate(async () => {
+            const a = document.createElement('a');
+            a.href = '/resources/#pitch';
+            a.textContent = 'Somewhere  else';
+            document.querySelector('main')!.append(a);
+            a.click();
+            await new Promise((r) => setTimeout(r, 60));
+            return document.querySelector('body > .warning-modal-overlay .warning-modal-title')?.textContent ?? null;
+        });
+        expect(plain, 'named by the link\'s own words').toBe('Go to Somewhere else?');
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        expect(pathAndHash(page)).toBe(RHYTHM.path);
+    });
+});
+
+/** Where the place cards, their words, the logo, the steps and the tools are. */
+async function barGeometry(page: Page) {
+    return page.evaluate(() => {
+        const box = (el: Element | null) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } : null;
+        };
+        const card = (id: string) => {
+            const a = document.getElementById(id);
+            if (!a || (a as HTMLElement).hidden) return null;
+            const word = a.querySelector('.ctl-label')!;
+            const range = document.createRange();
+            range.selectNodeContents(word);
+            const centre = (r: DOMRect) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2] as const;
+            const hit = (r: DOMRect) => { const [x, y] = centre(r); const at = document.elementFromPoint(x, y); return !!at && a.contains(at); };
+            return {
+                box: box(a)!, word: box(word), ink: box(range as unknown as Element), wordShown: getComputedStyle(word).display !== 'none',
+                fits: word.scrollWidth <= word.clientWidth + 1, reached: hit(a.getBoundingClientRect()),
+                fg: getComputedStyle(word).color,
+            };
+        };
+        const tools = [...document.querySelectorAll('.global-control-bar .ctl-btn')].map(box).filter(Boolean) as { x: number; y: number; r: number; b: number; w: number; h: number }[];
+        const logo = [...document.querySelectorAll('.app-bar .brand-logo')].find((el) => getComputedStyle(el).display !== 'none') ?? null;
+        const root = document.documentElement;
+        return {
+            back: card('place-back'), across: card('place-across'), logo: box(logo), home: box(document.querySelector('.app-bar .brand-home')),
+            bar: box(document.querySelector('.app-bar'))!, steps: box(document.getElementById('progress-stepper')), tools,
+            barBg: getComputedStyle(document.querySelector('.app-bar')!).backgroundColor,
+            sideways: root.scrollWidth - root.clientWidth,
+        };
+    });
+}
+
+const overlap = (a: { x: number; y: number; r: number; b: number }, b: { x: number; y: number; r: number; b: number }) =>
+    a.x < b.r - 0.5 && a.r > b.x + 0.5 && a.y < b.b - 0.5 && a.b > b.y + 0.5;
+
+// One row from 1000 px: the place cards lead the bar's left side, before the steps. Under that the logo has a row of
+// its own, and the cards stand at its two ends: the way back in the top corner, where a way back is looked for.
+const WIDTHS: readonly [number, number, 'row' | 'corners'][] = [
+    [1920, 950, 'row'], [1366, 650, 'row'], [1280, 720, 'row'], [1024, 700, 'row'], [1000, 700, 'row'],
+    [999, 700, 'corners'], [900, 700, 'corners'], [768, 1000, 'corners'], [600, 800, 'corners'], [390, 800, 'corners'], [320, 640, 'corners'],
+];
+
+test.describe('the place cards in the bar, from a desktop to a small phone @make', () => {
+    for (const path of [SEE_SONG.path, '/resource-creator-notation/', '/resource-creator-handsigns/']) {
+        test(`${path}: big enough to press, their words shown whole, clear of the logo, the steps and the tools`, async ({ page }) => {
+            await open(page, path);
+            for (const [width, height, where] of WIDTHS) {
+                await page.setViewportSize({ width, height });
+                await settle(page);
+                const at = `at ${width} x ${height}`;
+                const m = await barGeometry(page);
+                expect(m.sideways, `the page does not scroll sideways ${at}`).toBeLessThanOrEqual(0);
+                const cards = [['the way back', m.back], ['the way across', m.across]] as const;
+                expect(m.back, `the way back is there ${at}`).not.toBeNull();
+                expect(m.across === null, `the way across is ${path === SEE_SONG.path ? 'not ' : ''}there ${at}`).toBe(path === SEE_SONG.path);
+                for (const [name, c] of cards) {
+                    if (!c) continue;
+                    expect(Math.min(c.box.w, c.box.h), `${name} is a target of 44 px or more ${at}`).toBeGreaterThanOrEqual(44);
+                    expect(c.reached, `${name} is not under anything ${at}`).toBe(true);
+                    expect(c.wordShown && !!c.word, `${name} shows its word ${at}`).toBe(true);
+                    expect(c.fits, `${name}'s word is not cut short ${at}`).toBe(true);
+                    expect(c.ink!.x, `${name}'s word is inside the bar ${at}`).toBeGreaterThanOrEqual(m.bar.x);
+                    expect(c.ink!.r, `${name}'s word is inside the bar ${at}`).toBeLessThanOrEqual(m.bar.r);
+                    expect(c.ink!.y, `${name}'s word is under its picture ${at}`).toBeGreaterThanOrEqual(c.box.b - 1);
+                    expect(Math.abs((c.ink!.x + c.ink!.r) / 2 - (c.box.x + c.box.r) / 2), `${name}'s word is centred under it ${at}`).toBeLessThanOrEqual(1.5);
+                    expect(contrastRatio(parseColour(c.fg), parseColour(m.barBg) as Rgba), `${name}'s word can be read on the bar ${at}`).toBeGreaterThanOrEqual(4.5);
+                    // Clear of everything else in the bar, word and all.
+                    for (const part of [c.box, c.ink!]) {
+                        expect(overlap(part, m.home!), `${name} is clear of the logo ${at}`).toBe(false);
+                        if (m.steps) expect(overlap(part, m.steps), `${name} is clear of the steps ${at}`).toBe(false);
+                        for (const t of m.tools) expect(overlap(part, t), `${name} is clear of the tools ${at}`).toBe(false);
+                    }
+                }
+                if (m.back && m.across) {
+                    expect(overlap(m.back.ink!, m.across.ink!), `the two words do not run together ${at}`).toBe(false);
+                    expect(m.across.ink!.x - m.back.ink!.r, `a gap between the two words ${at}`).toBeGreaterThanOrEqual(4);
+                    expect(m.back.box.w, `the two cards are one size ${at}`).toBeCloseTo(m.across.box.w, 0);
+                }
+                if (where === 'row') {
+                    // They lead the left side: the bar's edge, the way back, the way across, then the steps, then the logo.
+                    expect(m.back!.box.x - m.bar.x, `the way back starts the bar ${at}`).toBeLessThanOrEqual(20);
+                    if (m.across) expect(m.across.box.x, `then the way across ${at}`).toBeGreaterThan(m.back!.box.r);
+                    const last = m.across ?? m.back!;
+                    if (m.steps) expect(m.steps.x, `then the steps ${at}`).toBeGreaterThanOrEqual(Math.max(last.box.r, last.ink!.r) + 4);
+                    expect(Math.max(last.box.r, last.ink!.r) + 8, `room before the logo ${at}`).toBeLessThanOrEqual(m.logo!.x);
+                    expect(m.back!.box.b, `the cards stand on the tools' line ${at}`).toBeCloseTo(m.tools[0].b, 0);
+                } else {
+                    // The logo's row: the way back in its top left corner, the way across in its top right, the logo between.
+                    expect(m.back!.box.x - m.bar.x, `the way back is in the left corner ${at}`).toBeLessThanOrEqual(20);
+                    expect(m.back!.box.y - m.bar.y, `at the top ${at}`).toBeLessThanOrEqual(20);
+                    expect(Math.max(m.back!.box.r, m.back!.ink!.r) + 8, `room before the logo ${at}`).toBeLessThanOrEqual(m.logo!.x);
+                    if (m.across) {
+                        expect(m.bar.r - m.across.box.r, `the way across is in the right corner ${at}`).toBeLessThanOrEqual(20);
+                        expect(m.across.box.y, `level with the way back ${at}`).toBeCloseTo(m.back!.box.y, 0);
+                        expect(m.logo!.r + 8, `room after the logo ${at}`).toBeLessThanOrEqual(Math.min(m.across.box.x, m.across.ink!.x));
+                    }
+                    for (const t of m.tools) expect(t.y, `the tools are below the cards ${at}`).toBeGreaterThanOrEqual(Math.max(m.back!.box.b, m.back!.ink!.b) - 1);
+                }
+            }
+        });
+    }
+});
+
+test.describe('the place cards on a phone, by touch @make', () => {
+    test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
+
+    test('the way back is pressed with a finger and asks where there is work; the way across leaves when told to', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await page.locator('#resource-tray').getByRole('button', { name: /^Place Beet\b/ }).tap();
+        await back(page).tap();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await dialog(page).getByRole('button', { name: 'Stay here' }).tap();
+        await expect(dialog(page)).toHaveCount(0);
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(1);
+        await across(page).tap();
+        await dialog(page).getByRole('button', { name: 'Go to Rhythm resources' }).tap();
+        await page.waitForURL('**/resources/#rhythm');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rhythm resources');
+    });
+});

@@ -28,6 +28,7 @@ import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
 import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
+import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
 import { paintLitBox } from "./src/notation/stave-page";
 import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type StaveTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
@@ -692,6 +693,9 @@ function setupEventListeners() {
             if (target && !(btn as HTMLButtonElement).disabled) switchView(target);
         });
     });
+
+    // --- Where this page is: its name, the way back that can be seen, and across to Resources ---
+    showPlace(placeOf(makeVariant));
 
     // --- The logo: back to the start menu, on a double-click ---
     // A link to the site's root, followed on a double-click (or double tap) so that a stray click on the logo never takes
@@ -3443,6 +3447,36 @@ const makerHistoryHere = (): MakerHistory | null => (appState.currentView === 'd
  * stay in it, and a version has no Set Order or Sync step: the tempo does their job.
  */
 const makeVariant: string | null = /^\/resource-creator-([a-z]+)\//.exec(location.pathname)?.[1] ?? null;
+
+/**
+ * The page as the version of the app its address is (src/teach/place.ts): what the tab says, the app bar's way back and
+ * its way across to the section's Resources, a Create page's own heading over its board, and the guide Help opens.
+ * See Song's are written in the page; a Create page's replace them here, once, as the page starts.
+ */
+function showPlace(place: Place) {
+    document.title = place.title;
+    const fill = (a: HTMLAnchorElement | null, link: PlaceLink | null) => {
+        if (!a) return;
+        a.hidden = link === null;
+        if (link === null) return;
+        a.href = link.href;
+        a.title = link.says;
+        a.setAttribute('aria-label', link.says);
+        a.dataset.leave = link.goesTo;   // what the question before leaving work calls it
+        const word = a.querySelector('.ctl-label');
+        if (word) word.textContent = link.word;
+    };
+    fill(document.querySelector<HTMLAnchorElement>('#place-back'), place.back);
+    fill(document.querySelector<HTMLAnchorElement>('#place-across'), place.across);
+    if (place.heading !== null) {
+        const head = document.querySelector('#define-symbols-view .stage-head');
+        const title = head?.querySelector('h2'), helper = head?.querySelector('.helper-text');
+        if (title) title.textContent = place.heading;
+        if (helper && place.helper !== null) helper.textContent = place.helper;
+        for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title')) t.textContent = place.heading;
+    }
+    for (const guide of document.querySelectorAll<HTMLElement>('#global-help-panel .guide')) guide.hidden = guide.dataset.guide !== place.guide;
+}
 
 /** A blank white page of the given size, as the page image a board with nothing behind it has. */
 function blankPageImage(width: number, height: number): Promise<HTMLImageElement> {

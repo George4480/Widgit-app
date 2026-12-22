@@ -1999,6 +1999,20 @@
         .brand-home { display: block; border-radius: 14px; outline-offset: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
         .brand-home:hover .brand-logo, .brand-home:focus-visible .brand-logo { filter: brightness(1.1); }
         .app-bar .progress-stepper { grid-area: steps; justify-self: stretch; }
+        /* Where the page is: the way back, and across to Resources. Two picture cards like the tools, each a link. Under
+           1000 px they stand at the two ends of the logo's row, which the logo has to itself in the middle, so they cost
+           the bar no height and the way back is in the top corner; from 1000 px they lead the bar's left side, before the
+           steps (see the bar's layouts, below). The wrapper only groups them with the steps for that one-row layout. */
+        .app-left { display: contents; }
+        .app-place {
+            grid-area: logo; justify-self: stretch; align-self: start;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 18px;
+            pointer-events: none;   /* the row is the logo's: only the cards themselves take a click */
+        }
+        .app-place > * { pointer-events: auto; }
+        /* "Resources" is wider than the smallest card (46 px on a short window) and its usual spill, so these two may
+           spill as the steps do; the gap between them keeps their words apart at that size. */
+        .app-bar .place-btn { text-decoration: none; --cap-spill: 22px; }
         .global-control-bar {
             grid-area: tools;
             justify-self: stretch;
@@ -2942,6 +2956,9 @@
             .stepper-step, .app-bar .ctl-btn { --cap-room: 0px; }
             .stepper-step > .step-label, .app-bar .ctl-btn > .ctl-label { display: none; }
             .ctl-divider { margin-bottom: 0; }
+            /* The two place cards keep their words: where a card goes is its word, and the logo's row has the room. */
+            .app-bar .ctl-btn.place-btn { --cap-room: initial; }
+            .app-bar .ctl-btn.place-btn > .ctl-label { display: inline; }
         }
         /* Below a wide desktop the tools and the steps sit closer, so the one-row bar still fits at 1000 px. */
         @media (max-width: 1099px) {
@@ -2970,6 +2987,15 @@
             .app-bar .header { --logo-h: 76px; }
             .app-bar .progress-stepper { justify-self: start; }
             .global-control-bar { justify-self: end; }
+            /* The place cards and the steps share the left side: the cards first, as the way back is where a row starts.
+               A short line parts them, as one parts Undo and Redo from Save, so that the way back is not read as a step;
+               it is the steps' own, so a Create page, which has no steps, has no line. */
+            .app-left { display: flex; grid-area: steps; justify-self: start; align-items: flex-end; gap: 10px; min-width: 0; }
+            .app-place { align-self: auto; justify-content: flex-start; align-items: flex-end; pointer-events: auto; }
+            .app-left > .progress-stepper::before {
+                content: ""; flex: none; align-self: center; width: 2px; height: 26px; margin-bottom: var(--cap-h);
+                background: var(--border); border-radius: 2px;
+            }
         }
 
         /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
@@ -3051,6 +3077,8 @@
 <symbol id="pi-canon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="32" height="12" rx="6" fill="#56b4e9"/><rect x="17" y="26" width="32" height="12" rx="6" fill="#e69f00"/><rect x="27" y="43" width="32" height="12" rx="6" fill="#009e73"/></g></symbol>
 <symbol id="pi-warning" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6L60 55H4z" fill="#f0e442"/><path d="M32 23v15" stroke-width="5"/><circle cx="32" cy="46" r="3.2" fill="#1b1740" stroke="none"/></g></symbol>
 <symbol id="pi-check" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 33l14 14 26-30" stroke="#1b1740" stroke-width="13"/><path d="M12 33l14 14 26-30" stroke="#009e73" stroke-width="6.6"/></g></symbol>
+<symbol id="pi-out" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M36 8h16a5 5 0 0 1 5 5v38a5 5 0 0 1-5 5H36z" fill="#c7c3ff"/><path d="M46 25H26V14L6 32l20 18V39h20z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-resources" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 37V31a19 19 0 0 1 38 0v6" stroke-width="4.4"/><rect x="7" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><rect x="44" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><path d="M26 45l5 5 9-12" stroke="#1b1740" stroke-width="7.4"/><path d="M26 45l5 5 9-12" stroke="#009e73" stroke-width="3.8"/></g></symbol>
 <symbol id="pi-shape-locked" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#009e73"/><path d="M40 34v-5a6 6 0 0 1 12 0v5"/></g></symbol>
 <symbol id="pi-shape-free" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#e69f00"/><path d="M40 34v-5a6 6 0 0 1 11-3"/></g></symbol>
 </svg>
@@ -3069,6 +3097,16 @@
             </h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
+
+        <!-- Where this page is in the site: the way back that can be seen (to the start menu; from a Create page, to its
+             section's page), and on a Create page the way across to its section's ready-made activities. As written they
+             are See Song's own; index.tsx fills them for the version of the app this address is (src/teach/place.ts).
+             Each is a link, so it opens in a new tab like any other; with work on the page it asks first (index.tsx). -->
+        <div class="app-left">
+        <nav id="app-place" class="app-place" aria-label="Where you are">
+            <a id="place-back" class="button secondary small ctl-btn place-btn" href="/" data-leave="the start menu" title="Back to the start menu" aria-label="Back to the start menu"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-out"/></svg><span class="ctl-label">Menu</span></a>
+            <a id="place-across" class="button secondary small ctl-btn place-btn" href="/resources/" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-resources"/></svg><span class="ctl-label">Resources</span></a>
+        </nav>
 
         <!-- Workflow Progress Stepper -->
     <nav id="progress-stepper" class="progress-stepper" aria-label="Workflow progress">
@@ -3092,6 +3130,7 @@
             <span class="step-dot">5</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="step-label">Export</span>
         </button>
     </nav>
+        </div>
 
         <!-- Global Control & Accessibility Bar -->
         <div class="global-control-bar">
@@ -3121,6 +3160,9 @@
 
     <!-- Global Help Overlay Panel -->
     <div id="global-help-panel" style="display: none;">
+        <!-- One guide for each kind of page: See Song's own, a board made from a section's cards, and a tune written on
+             the stave. index.tsx shows the one for this version of the app (src/teach/place.ts). -->
+        <div class="guide" data-guide="seesong">
         <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> See Song Guide</h3>
         <p style="margin-bottom: 15px; color: var(--text);">Convert communication symbol charts into beautifully timed karaoke animations and boards:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
@@ -3143,6 +3185,57 @@
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
             <span><strong>Keyboard shortcuts:</strong> <code>Spacebar</code>/<code>Enter</code> to tap while recording. On the fine-tune timeline: <code>↑</code>/<code>↓</code> select a tile, <code>←</code>/<code>→</code> nudge its timing (hold <code>Shift</code> for bigger steps). <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
+        </div>
+        <div class="guide" data-guide="cards" hidden>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span id="guide-cards-title">Create</span> Guide</h3>
+        <p style="margin-bottom: 15px; color: var(--text);">Make a board from this section's cards and turn it into a video with its sound:</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Choose your cards</strong>
+                Press a card under the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Change the board</strong>
+                Press a card on the board to choose it; Delete takes it off. Add page starts another page.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
+                Makes the video with its sound. On the video, Audio changes the sound, the tempo, the count-in and the steady beat (and the key, for bells and hand signs); Style changes how it looks; Back returns to the board.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Keep it</strong>
+                Full Video and Backing Video download the video. Save all keeps the board with its sound, to open again with Load. PDF saves the board as a file to print.
+            </div>
+        </div>
+        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
+            <span><strong>Keyboard shortcuts:</strong> <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
+        </div>
+        <div class="guide" data-guide="stave" hidden>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span id="guide-stave-title">Create</span> Guide</h3>
+        <p style="margin-bottom: 15px; color: var(--text);">Write a tune on the stave and turn it into a video with its sound:</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Write your tune</strong>
+                Choose a note's length, then press a pitch: the note is written in the blue box, and the box moves on. Rest writes a rest. ◀ ▶ move the blue box, to change a note.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Time and key</strong>
+                Time sets how many beats are in a bar. Key sets the tune's key, which is where do is. With Bell colours on, each note takes the colour of its place in that key. Show the pitch writes each note's pitch under it.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
+                Makes the video with its sound: the tune as its sheet, each beat's box lit in turn. On the video, Style can show it in lanes instead; Audio changes the sound, the tempo, the count-in and the steady beat; Back returns to the stave.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Use it</strong>
+                Practise the rhythm shows the tune's rhythm beat by beat and plays it. Download PDF saves the tune as a file to print. Full Video and Backing Video download the video. Save all keeps the tune, to open again with Load.
+            </div>
+        </div>
+        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
+            <span><strong>Keyboard shortcuts:</strong> the keys for writing are listed beside the stave. <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
         </div>
     </div>
 
