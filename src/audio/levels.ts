@@ -2,7 +2,8 @@
 // (src/exercises/sound.ts) and for the videos Create makes (src/teach/compile.ts and its partners), so a pupil hears the
 // same beat and the same clap in both. Until this table each path had its own numbers: the beat was one level (0.35)
 // in the activities, accented only by the click's own sound, and two (0.3 and 0.4) in the videos; a clap was 0.6 in one
-// and 0.5 in the other.
+// and 0.5 in the other. (A third clap level, 0.45, was in compile() of src/teach/compile.ts, which makes a whole rhythm
+// project and which no page calls: it takes the table's too, so its tracks changed where a board's and a tune's did not.)
 //
 // Sounds are added together, so the levels are chosen by what can sound at once, and the track stays under 1:
 // - a clap on the first beat of a bar: clap + accent;
