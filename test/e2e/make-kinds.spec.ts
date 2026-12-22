@@ -7,6 +7,7 @@
 
 import type { Locator, Page } from '@playwright/test';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
+import { hook } from './support/app';
 import { expect, test } from './support/test';
 
 /** Each pair, in the order the switch shows it, with the screen each name leads to. */
@@ -76,6 +77,34 @@ test.describe('Create: the switch between an area\'s two kinds of card @make', (
         await kinds.getByRole('link', { name: 'Fruit characters' }).click();
         await page.waitForURL('**/resource-creator-rhythm/');
         await expect(page.getByRole('navigation', { name: 'Cards' }).locator('[aria-current="page"]')).toHaveText('Fruit characters');
+    });
+
+    test.fail('with cards on the board, the link to the other kind asks first: Stay here keeps the board, Go to Syllables leaves', {
+        tag: ['@known-defect', '@KD104'],
+        annotation: {
+            type: 'known-defect',
+            description: 'The other kind of card is another screen, and the switch\'s link to it is a plain link (src/workspace/make-board.ts, wireControls): pressed with cards on the board, it leaves the page at once and the board is lost without a word, where the logo, the other way out, asks first (index.tsx, goHome). Found probing the ways out of each page for stage B of docs/cohesion.md, on main\'s build.',
+        },
+    }, async ({ page }) => {
+        const kinds = await openMaker(page, 'rhythm');
+        const tray = page.locator('#resource-tray');
+        await tray.getByRole('button', { name: /^Place Beet\b/ }).click();
+        await tray.getByRole('button', { name: /^Place Cherry\b/ }).click();
+        const dialog = page.locator('.warning-modal-overlay:visible');
+        await kinds.getByRole('link', { name: 'Syllables' }).click();
+        // Said first, so a page that has left fails here by its address, not by waiting for a dialog that cannot come.
+        await page.waitForTimeout(500);
+        expect(new URL(page.url()).pathname, 'still on the Fruit characters screen').toBe('/resource-creator-rhythm/');
+        await expect(dialog.locator('.warning-modal-title')).toHaveText('Go to Syllables?');
+        await expect(dialog.locator('.warning-modal-body')).toContainText('Anything you have not saved is lost');
+        await expect(dialog.getByRole('button', { name: 'Stay here' })).toBeFocused();
+        await dialog.getByRole('button', { name: 'Stay here' }).click();
+        await expect(dialog).toHaveCount(0);
+        expect((await hook(page, 'getPages'))[0].tiles, 'the two cards are still on the board').toHaveLength(2);
+        await kinds.getByRole('link', { name: 'Syllables' }).click();
+        await dialog.getByRole('button', { name: 'Go to Syllables' }).click();
+        await page.waitForURL('**/resource-creator-syllables/');
+        await expect(page.getByRole('navigation', { name: 'Cards' }).locator('[aria-current="page"]')).toHaveText('Syllables');
     });
 
     test('on a phone the switch spans its row, like Make my video under it, and neither name wraps', async ({ page }) => {
