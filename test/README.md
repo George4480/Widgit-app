@@ -1468,6 +1468,8 @@ is a function of time:
 | `test/unit/align-pairs.test.ts` | Pairs made in the test: offsets to 3 s either way, drift to the limit and past it, the level, a missing section, an extra one, a backing track that stops early or starts late, a band that rests, sparse and quiet music, stereo and mixed rates |
 | `test/unit/align-strangers.test.ts` | Recordings that are not a pair, or too poor to tell: 50 seeded mismatched pairs, two songs over the same clicks, a hum, hits the backing track lacks, noise, hiss, too little sound |
 | `test/unit/align-songs.ts` | The helper: the fixture songs as functions of time (checked against a generated file, sample for sample), music that never repeats (`wandering`), a seeded generator and hiss |
+| `test/unit/align-worker.test.ts` | The check off the page's thread (`src/runtime/align.ts`), with a stand-in for the Worker: the samples are handed over for good, the answer is the engine's, a failure or a stop is said, a late answer is ignored |
+| `test/e2e/align-worker.spec.ts` | The real Worker in the built app, through the test hook `alignSongs`: it gives the answer the engine gives in Node on songs the browser decoded at another rate, and the page goes on answering while it works |
 
 Two kinds of sound are used because they fail differently. The fixture songs repeat exactly, a click every half second
 and the chords every eight, so a beat, a bar or a verse along looks like the right place: they try the engine's defences
@@ -1488,8 +1490,13 @@ does, so a change that loosens it fails a test before it reaches the row's limit
 | The different-song pair is incompatible and nothing is applied | `incompatible` (`weak`), advice `never`, no ranges | `align` |
 | A missing section is partial, its range within 1 s | within 0.1 s on the fixture, 0.3 s on made pairs, whichever part of the song is found first | `align`, `align-pairs` |
 
-**Row 1b.7** (a 3-minute stereo track analysed in 3 s in the Worker on the bench machine) is **not measured**: there is
-no Worker yet. In Node, on a processor of the bench machine's kind, the 180 s pair takes about 1.3 s.
+**Row 1b.7** (a 3-minute stereo track analysed in 3 s in the Worker on the bench machine): **1.93 s**, the median of
+three runs (1.93, 1.86 and 2.31 s), in Chromium, on the three-minute fixture pair decoded at 48 kHz and handed over as
+two channels each, from the mixing on the page to the Worker's answer. `npm run bench` records it as
+`align-check-stereo`. It was measured on a machine of the bench machine's description (a 2.10 GHz Xeon, 4 cores); that
+it is the same machine is not known, and the scaling the benchmarks section asks for elsewhere has not been done. In
+Node the same pair takes about 1.3 s. The fixture pair is lined up; a song of like bars with a large drift takes
+longer (see the limits below), and has not been timed in the Worker.
 
 **Silence.** Where the backing track has no sound at the place a window would line up, there is nothing to compare,
 and the window is `quiet` and not counted. That is not a mismatch: the backing track is the song less its voice, so it
@@ -1650,6 +1657,7 @@ What is measured (`bench/bench.spec.ts`):
 | `renderer-rss`, `renderer-peak-rss` | `long` | the renderer process's resident memory now and at its highest (`VmRSS`, `VmHWM`; Linux only) |
 | `heap-after-50-undo` | `long` | used JS heap after 50 undo snapshots, made by stepping the word-band slider back and forth |
 | `hash-songs`, `hash-songs-plain` | `long` | naming both songs by their contents (SHA-256, as the loader does): the median of 5 runs over bytes read once, summed over the two songs (about 31.7 MB), with the browser's own implementation and with the plain one a page that isn't secure has to use. Builds that don't name files by content have no such measure, so a comparison shows it as new. The board's time is recorded in the details, not compared (a synthetic board is a few kilobytes) |
+| `align-check-stereo` | `long` | the alignment check on the project's two songs in its Worker (criterion 1b.7), each decoded at 48 kHz and handed over as two channels: from the mixing on the page to the Worker's answer, the median of three runs |
 | `package-save`, `package-open`, `package-open-renderer-peak` | `long` | Save all, from the click to the download, and opening the package it wrote (about 30 MB) in a fresh browser, from when the page has the file to "loaded successfully"; and the peak resident memory (`VmHWM`) of that fresh page's own renderer once it has opened. The package is chosen by its path: a buffer handed to the page crosses the browser protocol, and that alone took the renderer to about 1 GB. On 18 December: 0.52 s, 1.06 s and 330 MB, against 0.81 s and 292 MB for opening the project file with its board and songs already held. Builds without the package have no such measures, so a comparison shows them as new |
 
 Deviations from the plan's list: the real-time path is measured on `basic` (a

@@ -4,12 +4,13 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Track alignment: the engine that measures a backing track against its full track
+## Unreleased — Track alignment: the engine that measures a backing track against its full track, and its Worker
 
 **Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)" and Release 1b's acceptance
 rows 1b.6 to 1b.10. A project's cue times are tapped against the Full track; the Backing video, and any blend of the
 two tracks, plays the backing track at those times, so the two recordings have to line up. This is the first part of
-that work, the engine alone. Nothing in the app calls it yet, so nothing a teacher sees, saves or exports has changed.
+that work: the engine, and the Worker it runs in. Nothing a teacher sees calls it yet, so nothing a teacher sees,
+saves or exports has changed.
 - **New: `src/audio/align.ts`**, a pure module (samples in, numbers out; no page, no audio context, nothing left to
   chance). `checkAlignment` takes two decoded recordings and says whether the backing track is lined up (`aligned`),
   early or late by the same amount throughout (`offset`), slow or fast as well (`drift`), lined up only in part
@@ -39,8 +40,17 @@ that work, the engine alone. Nothing in the app calls it yet, so nothing a teach
     pair. Only a part of the song the backing recording does not reach at all is given as unmatched;
   - the confidence has a fourth part, `accounted`: how much of the full track the backing track accounts for where it
     accounts for the most. Without it, two different songs over one drum track read as a confident match.
-- **Not in this change**: the Worker it will run in, the panel, the saved field, applying a correction to a Backing
-  export, and known defects KD02, KD24 and KD25. They follow.
+- **New: `src/runtime/align.ts` and its Worker** (`align-worker.ts`). The check takes a second or two over a whole
+  song, so it is made off the page's thread: each recording is mixed to one channel on the page, a copy is handed to a
+  Worker for good (the recording the page plays from stays whole), and the Worker answers with the result or with why
+  there is none. A check can be given up, which stops the Worker. One Worker serves one check and is then let go. Only
+  the test hook starts it so far (`alignSongs`), so the built app is unchanged.
+- **Row 1b.7 is measured**: the check on the three-minute fixture pair, decoded at 48 kHz and handed over as two
+  channels each, takes 1.93 s in the Worker in Chromium (the median of three runs: 1.93, 1.86 and 2.31 s), against the
+  row's 3 s, on a machine of the bench machine's description (a 2.10 GHz Xeon, 4 cores). A timer on the page turned
+  172 to 208 times in each run, so the page went on answering. `npm run bench` now records it as `align-check-stereo`.
+- **Not in this change**: the panel, the saved field, applying a correction to a Backing export, and known defects
+  KD02, KD24 and KD25. They follow.
 - **Known limits, each measured** (`test/README.md`, "Track alignment"). The ones that matter most: the 0.3 peak
   threshold has not been set on real recordings; a drift near the 0.5% limit is followed through about a minute of
   song and not through a longer one, which then reads incompatible (nothing is applied, but the plan gives 0.5% as
@@ -48,10 +58,11 @@ that work, the engine alone. Nothing in the app calls it yet, so nothing a teach
   wrong lag; two songs over one drum track are called lined up, and only their low confidence stops a correction.
 - Tests: none changed. New: `test/unit/align.test.ts` (65 tests: the parts, then row 1b.6 on the generated songs),
   `align-pairs.test.ts` (37: pairs made in the test) and `align-strangers.test.ts` (10: recordings that are not a pair,
-  or too poor to tell), with the helper `align-songs.ts`. Row 1b.6 passes on every clause. Row 1b.7 (a 3-minute stereo
-  track in 3 s in the Worker) is not measured, as there is no Worker yet; in Node the 180 s pair takes about 1.3 s on
-  a processor of the bench machine's kind. Of 81 deliberate one-line breaks of the engine, the tests catch 80;
-  the one they do not is named in `test/README.md` with why.
+  or too poor to tell), with the helper `align-songs.ts`; `align-worker.test.ts` (10: what is handed to the Worker and
+  what comes back, with a stand-in for it); `test/e2e/align-worker.spec.ts` (3: the real Worker in the built app); and
+  the measure `align-check-stereo` in `bench/bench.spec.ts`. Row 1b.6 passes on every clause, and row 1b.7 as above. Of
+  81 deliberate one-line breaks of the engine, the tests catch 80; the one they do not is named in `test/README.md`
+  with why.
 
 ## Unreleased — See Song: a tune written on the stave in lanes (Lanes, Lanes grid)
 

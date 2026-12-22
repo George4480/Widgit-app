@@ -15,6 +15,8 @@ import { pickExportFormat, pickVideoCodec, renderFast, type SoundShape, type Vid
 import type { SetDoor } from '../workspace/open-made';
 import type { CacheStats } from '../images';
 import type { PackageLimits } from '../project';
+import type { AlignmentCheck } from '../audio/align';
+import { alignInWorker, pcmOf } from '../runtime/align';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -399,6 +401,34 @@ export function installTestHooks(I: TestInternals) {
                 out.push({ what, bytes: bytes.length, subtleMs: await time({}), plainMs: await time({ subtle: null }) });
             }
             return out;
+        },
+
+        /**
+         * The alignment check on the two songs the project holds, in its Worker (src/runtime/align.ts): each decoded by
+         * the browser at `rate`, mixed to one channel on the page and handed over. `stereo` gives each recording two
+         * channels first, as a stereo file has. `ms` is from the mixing to the Worker's answer, and `ticks` counts the
+         * turns of a 10 ms timer in that time, which shows whether the page went on answering. Null where the project
+         * has not both songs. It reads; nothing the project holds changes.
+         */
+        async alignSongs(opts: { rate?: number; stereo?: boolean } = {}): Promise<{ check: AlignmentCheck; ms: number; ticks: number; rate: number; seconds: number[]; channels: number } | null> {
+            const full = S.files.audioVocal, backing = S.files.audioBacking;
+            if (!full || !backing) return null;
+            const rate = opts.rate ?? 48000;
+            const decoded = await Promise.all([full, backing].map(async (file) => new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer())));
+            const recordings = decoded.map((audio) => {
+                const data = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
+                const channels = opts.stereo && data.length === 1 ? [data[0], data[0]] : data;
+                return { sampleRate: audio.sampleRate, numberOfChannels: channels.length, getChannelData: (c: number) => channels[c] };
+            });
+            let ticks = 0;
+            const timer = setInterval(() => { ticks++; }, 10);
+            const started = performance.now();
+            try {
+                const check = await alignInWorker(pcmOf(recordings[0]), pcmOf(recordings[1])).result;
+                return { check, ms: performance.now() - started, ticks, rate, seconds: decoded.map((audio) => audio.duration), channels: recordings[0].numberOfChannels };
+            } finally {
+                clearInterval(timer);
+            }
         },
 
         /**
