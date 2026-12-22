@@ -461,8 +461,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 
     // The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing surface; unrelated controls must
     // never alter the tune." The maker took its keys from anywhere inside it, so with the focus on Make my video,
-    // Download PDF or Practise the rhythm a pitch key wrote a note and Delete took one out.
-    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Download PDF, Practise the rhythm or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
+    // Download PDF or Practise the rhythm a pitch key wrote a note and Delete took one out. Practise the pitch came after.
+    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Download PDF, either practice button or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
         await startMaking(page);
         await stave(page).focus();
         for (const key of ['c', 'd', 'e']) await page.keyboard.press(key);
@@ -478,7 +478,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // Every key the stave knows, typed on each control of the maker that is not the stave's: none is taken, and
         // nothing changes. (Enter and Space press the button itself, so they are not among them.)
         const KEYS = ['c', 'r', '2', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown'];
-        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise']) {
+        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise', 'btn-stave-pitch']) {
             await page.locator(`#${id}`).focus();
             for (const key of KEYS) expect(await prevented(page, key), `${key} on #${id} is left to the page`).toBe(false);
             await page.keyboard.press('Shift+C');
@@ -1376,7 +1376,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         const maker = page.locator('#stave-maker');
         expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
-            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF', 'Practise the rhythm']);
+            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF', 'Practise the rhythm', 'Practise the pitch']);
         for (const name of ['Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
         await expect(maker.getByRole('combobox')).toHaveCount(2);
         for (const name of NOTE_LENGTHS) await expect(lengths(page).getByRole('radio', { name, exact: true })).toBeVisible();
@@ -1385,14 +1385,28 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(maker.getByRole('application')).toHaveAccessibleDescription(/Choose a note's length, then press a pitch to write it in the blue box/);
         // A switch or a box is pressed by its whole row, its label too.
         const targets = maker.locator('button:visible, select:visible, label:has(input):visible');
+        // The panel scrolls inside its own frame where it is too tall for it: a control under the frame's foot, or past a
+        // side of it, is cut off there, though it is still inside the window.
+        const frame = (await maker.locator('.stave-panel').boundingBox())!;
         for (const t of await targets.all()) {
             const box = (await t.boundingBox())!;
             const what = (await t.getAttribute('aria-label')) ?? (await t.textContent())?.trim();
             expect(Math.min(box.width, box.height), `${what}: at least 24 px each way`).toBeGreaterThanOrEqual(24);
             expect(box.y + box.height, `${what}: in the window`).toBeLessThanOrEqual(720);
+            if (await t.evaluate((el) => !!el.closest('.stave-panel'))) {
+                expect(box.y + box.height, `${what}: not cut off by the foot of the panel's frame`).toBeLessThanOrEqual(frame.y + frame.height + 0.5);
+                expect(box.x, `${what}: not cut off by the left of the panel's frame`).toBeGreaterThanOrEqual(frame.x - 0.5);
+                expect(box.x + box.width, `${what}: not cut off by the right of the panel's frame`).toBeLessThanOrEqual(frame.x + frame.width + 0.5);
+            }
             expect(box.x + box.width, `${what}: in the window`).toBeLessThanOrEqual(1280);
             expect(box.y, `${what}: below the top`).toBeGreaterThanOrEqual(0);
         }
+        // The two ways to practise share one row, the rhythm first, each a full touch target: a second row of buttons
+        // would push the last of them under the foot of the panel's frame.
+        const [rhythm, pitch] = await Promise.all(['Practise the rhythm', 'Practise the pitch'].map(async (name) => (await maker.getByRole('button', { name, exact: true }).boundingBox())!));
+        expect(Math.abs(rhythm.y - pitch.y), 'the two practice buttons on one row').toBeLessThanOrEqual(0.5);
+        expect(rhythm.x + rhythm.width, 'the rhythm first, the pitch beside it').toBeLessThanOrEqual(pitch.x);
+        for (const b of [rhythm, pitch]) expect(Math.min(b.width, b.height), 'each practice button at least 44 px each way').toBeGreaterThanOrEqual(44);
         expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
         // The board is drawn as wide as its frame: none of the stave is off to the side.
         expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(0);

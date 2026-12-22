@@ -2,10 +2,12 @@
 // struck, held or resting, bar by bar (src/music/beat-cells.ts), and Play sounds it as Rhythm sounds its cards
 // (phraseTrack in src/exercises/sound.ts), lighting each beat as it is heard. It owns no editor, route, project or saved
 // audio: it reads the rhythm it is given and writes nothing back, so the tune, its cursor and its undo are as they were.
+// How it opens, closes and keeps the keys is practice-view.ts, which Practise the pitch shares.
 import { Player, type Cue } from '../exercises/player';
 import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
 import { beatCellsOf, type BeatKind } from '../music/beat-cells';
 import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
+import { practiceView } from './practice-view';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -42,45 +44,13 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
         play.textContent = 'Play rhythm';
     };
 
-    // The view stands over the stave as a page of its own would, so the browser's Back (a phone's back gesture too)
-    // closes it and leaves the tune where it was, rather than leaving Notation and the unsaved tune. Opening it adds one
-    // history entry, at the same address and holding nothing of the tune; Back takes that entry away, and every other
-    // way of closing steps back over it, so the history is as it was. `entry`: the view's entry is the one the browser is
-    // on. `stepping`: a step back of the view's own is still to land; a view opened again before it lands waits for it
-    // before adding its entry, so the late step cannot close the new view.
-    let entry = false;
-    let stepping = false;
-    const addEntry = () => { history.pushState({ rhythmPractice: true }, ''); entry = true; };
-
-    /** Close the view and stop its sound. `stepBack`: take its history entry away (not when Back already has). */
-    const close = (stepBack = true) => {
-        stop();
-        run = undefined;
-        bars.replaceChildren();
-        if (dialog.open) dialog.close();
-        if (entry && stepBack) { stepping = true; history.back(); }
-        entry = false;
-    };
-    window.addEventListener('popstate', () => {
-        if (stepping) {
-            stepping = false;
-            if (dialog.open && !entry) addEntry();
-            return;
-        }
-        entry = false;
-        if (dialog.open) close(false);
-    });
-    back.onclick = () => close();
-    dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
-    // Hiding the page, or leaving it, stops the sound and leaves the view open: a page the browser keeps and shows again
-    // comes back to the view on its own history entry, so Back still closes it.
-    window.addEventListener('pagehide', () => stop());
-    document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) stop(); });
+    // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
+    const view = practiceView(dialog, { mark: 'rhythmPractice', title, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
     beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };
 
     return {
-        close: () => close(),
+        close: () => view.close(),
         /** Show `input`, a tune's rhythm, with the steady beat on or off to begin with; nothing sounds until Play. */
         open(input: RhythmDefinition, steadyBeat: boolean): PractiseShown {
             const def = parseRhythm(input);
@@ -144,9 +114,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                 status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
                 void player.play(track.samples, cues);
             };
-            dialog.showModal();
-            if (!stepping) addEntry();
-            title.focus();
+            view.show();
             return { ok: true };
         },
     };

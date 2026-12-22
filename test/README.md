@@ -1244,7 +1244,9 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   its tune on the stave;
 - Download PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
-- every control named, at least 24 px each way, readable at 4.5:1 and in the window at 1280 x 720, and the board as
+- every control named, at least 24 px each way, readable at 4.5:1, in the window at 1280 x 720 and not cut off by the
+  foot or a side of the panel's own frame (the panel scrolls inside it where it is too tall, which the window's edge
+  does not show); the two practice buttons on one row, the rhythm first, each at least 44 px each way; and the board as
   wide as its frame; on a phone, a tap moving the blue box without writing, and the pitch keys writing; a note tapped,
   then a pitch, writing it at that length; the four notes in one row over the keys, each at least 44 px each way and
   the whole tile its target (a tap at its corner chooses it), with no sideways scrolling.
@@ -1310,11 +1312,68 @@ so in the report ("no sound"):
   sideways scrolling and nothing played; at 390 x 800 and 768 x 1024, the brief's tune written by taps, the view on the
   screen with no sideways scrolling, Practise the rhythm, Play, the switch and Back each at least 44 px, and the tune
   played, stopped by the switch and closed by taps, the focus back on the button that opened it;
-- leaving: the browser's Back while it plays (the view shut, the sound stopped, the page, its address, the tune and its
-  undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a view opened
-  again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound and keeping
-  the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps one in its
-  back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
+- leaving: the browser's Back while it plays (the view shut and emptied, the sound stopped, the page, its address, the
+  tune and its undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a
+  view opened again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound
+  and keeping the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps
+  one in its back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
+
+## Notation: Practise the pitch
+
+The same tune (above) as its pitches in a row: do, re, ti, do in G, written G, A, F♯, G, sounding the notes 67, 69, 66
+and 67 (MIDI numbers; 60 is middle C). The rest and the notes' lengths are not in the row.
+
+`test/unit/pitch-row.test.ts` tests the music half without a browser (`src/teach/pitch-row.ts`):
+- the brief's tune: four notes, each with its line or space, the note it sounds, its written and its spoken pitch, its
+  scale point, its bell and its move from the note before; the F sharp once, though the stave writes it twice; no pitch
+  for the rest; the do the row is heard from (the G above middle C, not the G the music counts from); and the same
+  bells, in the same order, as the lanes show for the tune;
+- each key: do on the lowest line or space from middle C up that is do (C 60, G 67, D 62, F 65, B flat 70); a pitch
+  spelt as its key writes it; in C the two Cs do and the crowned high do; in G the notes under do keeping their own
+  bells;
+- what a row leaves out and what it keeps: no pitch for a rest (a tune of rests is an empty row); a note one pitch
+  however long it is held, the same pitch struck twice two; the notes read in the order they sound, the tune
+  unchanged; each note's own line or space, so an octave is not folded away;
+- how a move is said.
+
+`test/unit/exercises.test.ts` tests the row's sound (`pitchRow` in `src/exercises/sound.ts`): a bell for each note at
+the level of a bell heard by itself, and nothing else (against a mix built in the test from equal temperament, within
+1e-9); each of eight notes measured to be its own pitch; the gap the caller's; a held sound stopping before the next
+note; the same note struck twice; and silence for no notes.
+
+`test/e2e/pitch-practice.spec.ts` drives Notation's Create with its own controls. What it shares with
+`rhythm-practice.spec.ts` is `test/e2e/support/practice-audio.ts`: the watch on the samples handed to the audio node,
+and whether this browser can play a sound at all. Its first case is `@smoke`:
+- the brief's tune, opened by the keyboard: four bells (do, re, ti, do) by their pictures' names, each picture the
+  Pitch section's own card, loaded; G, A, F♯, G written under them and hidden from a reader, who is told "F sharp, 2
+  steps lower"; the A a step above the Gs and the F sharp a step below, each step the same rise, the row as tall as the
+  tune and no taller; the line saying what is hidden, which describes the view; Ctrl+Z in the view changing nothing;
+  the focus ring on Play; "Playing the pitches.", the first bell ringed (4 px) and no other; the samples given to the
+  audio node compared with a row built in the test from the notes' numbers (within 1e-6); "Pitches finished." and no
+  bell lit; Play do sounding the G above middle C alone; Escape closing it, the focus back on its button; the tune,
+  the blue box, Undo and Redo as they were;
+- each pitch lit in time: pitch k lights 0.75 k s after the sound is first heard (never before, within 0.1 s), and the
+  last goes out a beat after it starts;
+- one sound at a time: Stop stopping the pitches and saying so; Play do taking their place, with no bell lit and the
+  button offering Play again; Play starting them again from the first;
+- do is the key's own: in C, middle C and the C above are do and the crowned high do, seven steps apart, the row as
+  tall as that; the same notes in B flat spelt C, C, E♭ and named re, re, fa; Play do sounding C, then the B flat on
+  the stave;
+- the tune's own sound and tempo: with the video's Audio set to the organ at 120 beats a minute, each note held for
+  0.88 of its beat, the dotted minim no longer than the crotchet, and nothing written back;
+- an empty stave, and one of rests alone: each said, with no view, no history entry and no sound;
+- no key reaching the tune while the view is up: twelve keys with the focus on the view's title, then with the focus
+  nowhere; the tune, the blue box and the note length as they were; and the keys the stave's again once it has gone;
+- by touch at 390 x 800 and 768 x 1024: the view on the screen with no sideways scrolling, every bell inside it;
+  Practise the pitch, Play pitches, Play do and Back to the tune each at least 44 px; played, do sounded and closed by
+  taps;
+- leaving: the browser's Back while it plays; Escape and Back to the tune each taking the view's history entry away;
+  the view emptied as it closes; the two views together, one closed and the other opened before the step back lands,
+  each way round, the one opened keeping its own entry and Back closing it and not the page; the page hidden
+  (simulated); a file dropped on the open view refused.
+
+Two lines of the views' code are not reached from the page, so no test reaches them: the view's own refusal of a row
+with no notes (the maker refuses such a tune first), and closing a view that is not the one on show.
 
 ## See Song: a tune in lanes
 

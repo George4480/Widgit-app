@@ -4,6 +4,49 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Notation's Create: Practise the pitch
+
+**Where this comes from:** the owner's decision of 22 December 2026 ("Stage C next. Implement read-only Practise the
+pitch from Notation…") and the brief's phase 3: "Notation → Practise the pitch using the same melodic sequence", with
+"written note names and, where a tonic is defined, movable-do". It is the first of stage C's three parts
+(`docs/cohesion.md`, "Stage C: as built").
+- **Practise the pitch.** A new button on Notation's Create, beside Practise the rhythm. It opens a view over the stave
+  with the tune's pitches, without its rhythm: each note that sounds, once, in order.
+  - Each is its bell: the scale point it is in the tune's key, do being scale point 1 in any key. Its pitch is written
+    under it as the stave writes it (G, A, F♯).
+  - Each bell stands higher the higher its note is on the stave, so the row reads as the tune's shape. The row is as
+    tall as the tune is in pitch, and wraps as words do.
+  - A line above says how many notes there are, where do is, and what is left out: each note is played for one beat,
+    and the rests are not played.
+- **Heard at its own pitch.** Play pitches sounds each note at its own pitch, one beat each at the tune's tempo, with
+  no beat under it and no count-in. The sound is the one the tune's video is made with: a bell, unless another is
+  chosen under Audio. Each bell is ringed as it is heard. Play do sounds the key's do by itself. One sound at a time:
+  do takes the place of the pitches if they are playing.
+- **For a reader.** Each bell is named by its picture ("Do", "High do"). Its pitch is said in words ("F sharp"), with
+  how far it is from the pitch before it ("2 steps lower").
+- **Back to the tune,** as in Practise the rhythm. Back to the tune, Escape or the browser's Back closes the view and
+  stops the sound, and the stave, the blue box and Undo are as they were. Nothing plays until Play is pressed, the
+  address does not change, and a file dropped on the open view is refused.
+- **The two practice views share one way out.** One view opened as the other closes keeps its own place in the
+  browser's history: the other's step back does not close it.
+- **The keys are a view's own while it is up.** A key pressed in either practice view goes no further than the view,
+  and a key pressed with the focus nowhere goes nowhere. None reaches the stave, the board or the page's shortcuts.
+- **The two buttons share one row,** read across: Practise, the rhythm, the pitch. Each is still named in full for a
+  reader ("Practise the rhythm"). The panel is no taller than it was, so at 1280 x 720 nothing in it is cut off.
+- **Unchanged:** Practise the rhythm looks and sounds as it did. Nothing is saved differently: no new project field,
+  format or migration.
+- **Not here:** hand signs (the view shows bells); the notes' lengths, hidden by choice as the pitches are in Practise
+  the rhythm.
+
+Tests: unit, 13 more (1,560 in all): `pitch-row.test.ts` (12: the brief's tune as four pitches with their written
+names, scale points and bells; the do each key is heard from; a pitch spelt as its key writes it; rests left out; a note
+held or struck twice; the words for a move) and one in `exercises.test.ts` (the pitches a gap apart, each at its own
+pitch in the voice it is given). Browser, 13 more (895 in all), in `pitch-practice.spec.ts`: the brief's tune by the
+keyboard; each pitch lit as it is heard; one sound at a time; C and B flat; the tune's own sound and tempo; an empty
+stave; no key reaching the tune; a touch phone and tablet; and every way out, the two views together included. With
+them, the panel's layout in `notation-make.spec.ts` and the shared way out in `rhythm-practice.spec.ts`. Faults put in
+one at a time: 56, of which 55 were caught; the other changes nothing on the page.
+
 ## Unreleased — The lanes: a note is struck once. One ring a note, a card that goes on in dashes, and a stage that covers what it hides and gives nothing away (KD107)
 
 **Where this comes from:** the owner's answers of 22 December 2026 on the lanes (`docs/cohesion.md`, the decisions

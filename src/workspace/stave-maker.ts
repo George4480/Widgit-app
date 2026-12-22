@@ -27,6 +27,7 @@ import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { openMade, type SetDoor } from './open-made';
+import { pitchPractice } from './pitch-practice';
 import { rhythmPractice } from './rhythm-practice';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -121,6 +122,26 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         };
         new MutationObserver(() => {
             if (view.style.display === 'none' && dialog.open) practice.close();
+        }).observe(view, { attributes: true, attributeFilter: ['style'] });
+    }
+
+    // Practise the pitch: the same tune's pitches without its rhythm, in the sound the tune's video is made with.
+    const pitchTrigger = byId<HTMLButtonElement>('btn-stave-pitch');
+    const pitchDialog = byId<HTMLDialogElement>('pitch-practice');
+    const pitches = pitchDialog && pitchPractice(pitchDialog);
+    if (pitchTrigger && pitchDialog && pitches) {
+        pitchTrigger.onclick = () => {
+            try {
+                const board = music(editor.state.tune);
+                if (!board) { say('Write a note on the stave first.'); return; }
+                const shown = pitches.open(board.definition as PitchDefinition, shared.audio.sound);
+                if (shown.ok === false) say(shown.message);
+            } catch (error) {
+                say(error instanceof BoardError ? error.message : 'This tune\'s pitches cannot be shown here.');
+            }
+        };
+        new MutationObserver(() => {
+            if (view.style.display === 'none' && pitchDialog.open) pitches.close();
         }).observe(view, { attributes: true, attributeFilter: ['style'] });
     }
 
@@ -327,6 +348,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         },
         opened(opened) {
             if (dialog?.open) practice?.close();
+            if (pitchDialog?.open) pitches?.close();
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
             if (making && tune && tuneKey(tune) === tuneKey(making)) return true;

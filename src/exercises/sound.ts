@@ -3,7 +3,7 @@
 // fall. The page plays them (src/exercises/page.ts).
 
 import { LEVELS, clickLevel } from '../audio/levels';
-import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../audio/synth';
+import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
 import { soundsOf } from './rhythm-time';
 import { frequencyOf, frequencyOfMidi } from '../music/pitch';
 import { CARD_NOTES } from '../teach/resource-sets';
@@ -72,6 +72,20 @@ export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDL
     const starts = ids.map((_, i) => i * gap);
     const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id, tonic)), gain: LEVELS.bellAlone }));
     return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], shown: [], end: starts[starts.length - 1] + gap };
+}
+
+/**
+ * A tune's pitches one after another, `gap` seconds apart, each at its own pitch (a MIDI note) and each for the same
+ * length: none of the tune's rhythm is used, as none of its pitches is in phraseTrack. The sound is the tune's own
+ * pitched one (`voice`: a bell unless another is chosen; one that is held stops a little before the next, as a hummed
+ * note does), at the level of Pitch's bells in a row (melody). No beat and no count-in: nothing here is in time with
+ * anything but itself.
+ */
+export function pitchRow(midis: readonly number[], gap: number = NOTE_SECONDS, voice: (hz: number, seconds: number) => Voice = (hz) => bell(hz)): Timed {
+    const starts = midis.map((_, i) => i * gap);
+    const hits: Hit[] = midis.map((midi, i) => ({ at: starts[i], voice: voice(frequencyOfMidi(midi), gap * HUM_SHARE), gain: LEVELS.bellAlone }));
+    const last = starts[starts.length - 1] ?? 0;
+    return { samples: mixHits(hits, last + 1.5), starts, countIn: [], shown: [], end: last + gap };
 }
 
 /**

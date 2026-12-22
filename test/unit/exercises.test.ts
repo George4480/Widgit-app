@@ -4,10 +4,10 @@ import {
     type Area, type Kind, type Level, type Look,
 } from '../../src/exercises/model';
 import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom } from '../../src/exercises/settings';
-import { clamp, countInOf, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
+import { clamp, countInOf, echoTrack, melody, pitchRow, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
 import { LEVELS } from '../../src/audio/levels';
-import { click, mixHits, seededRandom, woodblock } from '../../src/audio/synth';
+import { bell, click, mixHits, organ, seededRandom, woodblock } from '../../src/audio/synth';
 import { MIDI, STAFF_STEP, STAVE_NOTES, isStaveNote } from '../../src/notation/stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from '../../src/teach/resource-sets';
 
@@ -298,6 +298,41 @@ describe('sounds', () => {
         expect(samples.length).toBe(Math.round((2 * NOTE_SECONDS + 1.5) * SAMPLE_RATE));
         for (const t of starts) expect(energy(samples, t, t + 0.05)).toBeGreaterThan(0);
         expect(melody(['do', 'mi'], 1).starts).toEqual([0, 1]);
+    });
+
+    it('a row of pitches sounds each at its own pitch, a gap apart and for the same length, in the sound it is given: none of a tune\'s rhythm, and no unpitched sound', () => {
+        // The release fixture's pitches, as Practise the pitch plays them: G, A, F sharp, G above middle C.
+        const midis = [67, 69, 66, 67];
+        const { samples, starts, countIn, shown, end } = pitchRow(midis, 0.75);
+        expect(starts).toEqual([0, 0.75, 1.5, 2.25]);
+        expect(countIn).toEqual([]);
+        expect(shown).toEqual([]);
+        expect(end).toBe(3);
+        expect(samples.length).toBe(Math.round((2.25 + 1.5) * SAMPLE_RATE));
+        // A bell for each, at the level of a bell heard by itself, and nothing else: no click, no knock, no clap.
+        const bells = mixHits(midis.map((m, i) => ({ at: i * 0.75, voice: bell(equalTempered(m)), gain: LEVELS.bellAlone })), 3.75);
+        let worst = 0;
+        for (let i = 0; i < bells.length; i++) worst = Math.max(worst, Math.abs(samples[i] - bells[i]));
+        expect(worst).toBeLessThan(1e-9);
+        // Heard one at a time, each is the pitch its note is, to well within a quarter of a semitone.
+        for (const m of [60, 62, 66, 67, 69, 70, 72, 73]) {
+            const hz = pitchOf(pitchRow([m]).samples);
+            expect(Math.abs(hz / equalTempered(m) - 1), `MIDI ${m}: ${hz.toFixed(1)} Hz`).toBeLessThan(0.005);
+        }
+        // The gap is the caller's (a beat of the tune's tempo); with none given, a note of Pitch's own rows.
+        expect(pitchRow(midis, 0.5).starts).toEqual([0, 0.5, 1, 1.5]);
+        expect(pitchRow([60, 64]).starts).toEqual([0, NOTE_SECONDS]);
+        // A sound that is held stops before the next note, so each is heard to start: silence just before the second.
+        const held = pitchRow([60, 60], 1, (hz, seconds) => organ(hz, seconds));
+        expect(energy(held.samples, 0.1, 0.8)).toBeGreaterThan(1);
+        expect(energy(held.samples, 0.95, 0.999)).toBe(0);
+        expect(energy(held.samples, 1.05, 1.8)).toBeGreaterThan(1);
+        // The same note twice is struck twice.
+        const twice = pitchRow([67, 67], 0.75);
+        expect(energy(twice.samples, 0.75, 0.8)).toBeGreaterThan(energy(twice.samples, 0.7, 0.75) * 2);
+        // Nothing to sound: no step, and silence.
+        expect(pitchRow([]).starts).toEqual([]);
+        expect(energy(pitchRow([]).samples, 0, 1.4)).toBe(0);
     });
 
     it('a hand sign sounds as its bell, in any key; a note on the stave sounds at its own pitch, whatever the key', () => {

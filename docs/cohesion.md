@@ -513,7 +513,7 @@ Built on top of stage B from the owner's answers of 22 December (above). No save
 - The page's footer says "your files never leave your device". What can be claimed is to be settled by a trace of
   the network, which has not been run.
 
-## The lanes' held and tied notes: as built (22 December 2026; draft PR, stacked on #115)
+## The lanes' held and tied notes: as built (22 December 2026; draft PR #116, stacked on #115)
 
 Built from the owner's answers of 22 December on the lanes (the decisions table above). No saved format changes, and
 the sound is as it was.
@@ -623,3 +623,109 @@ the sound is as it was.
 - "Word only" leaves in sight whatever of a card's picture reaches into the strip its word is in: the foot of a note
   on a syllable card, the rim of a bell. The strip is the stage's own setting, as on the sheet.
 - How pale a card that goes on is (45% of its picture), and its dashes, are this build's choice.
+
+## Stage C: as built so far (22 December 2026; a draft PR stacked on #116)
+
+The owner, 22 December: "Stage C next. Implement read-only Practise the pitch from Notation, See it on the stave from
+compatible bells boards, and Lanes for compatible bells boards. Preserve each environment's independent functionality.
+Do not invent missing musical information or introduce unnecessary schema changes."
+
+It has three parts. The first is built. What was found on the way to the other two is written under it, since it
+shapes them.
+
+### Part 1: Practise the pitch, from Notation
+
+**What a teacher sees**
+- **A second practice button,** beside the first. The two share a row, read across: Practise, the rhythm, the pitch.
+- **The tune's pitches in a row, without its rhythm.** Each note that sounds, once, in order:
+  - its bell, which is the scale point it is in the tune's key;
+  - its pitch under the bell, as the stave writes it;
+  - its place: higher on the view the higher it is on the stave, so the row is the tune's shape.
+- **A line that says what is hidden.** How many notes, where do is, that each is played for one beat and the rests are
+  not played.
+- **Play pitches** sounds each note at its own pitch, in the sound the tune's video is made with, one beat each at the
+  tune's tempo. Each bell is ringed as it is heard.
+- **Play do** sounds the key's do by itself.
+- **Back to the tune,** Escape or the browser's Back closes it. The tune, the blue box and Undo are as they were.
+
+**The brief's phase 3, point by point**
+
+| The brief | Here |
+|---|---|
+| "Notation → Practise the pitch using the same melodic sequence." | Each note that sounds, once, in the tune's order (`pitchRowOf`). A note held over a bar line is one note. |
+| "Provide written note names and, where a tonic is defined, movable-do." | The pitch under each bell, as the stave writes it. The bell is the scale point in the tune's own key. A tune on the stave always has a key. |
+| "Retain octave, pitch spelling and interval relationships." | A note keeps its line or space: that is its place on the view, and the note it sounds. It is spelt as its key spells it (F♯ in G, B♭ in F). The row's shape shows the steps between notes; a reader is told them ("2 steps lower"). |
+| "Hide rhythm only as a presentation choice." | The lengths and the rests are hidden, and the view says so. The tune is only read, so nothing is lost. |
+| "Keep hand signs and bells; label unsupported chromatic or transposition cases rather than approximating." | Bells. Hand signs are not in the view yet. The stave writes only its key's notes, so no chromatic case arises, and nothing is transposed. |
+| The gate: "One known-key phrase gives correct written names and scale degrees; no-tonic input does not silently become C major." | The first half is met: the release fixture gives G, A, F♯, G and do, re, ti, do, in a unit test and in the page. The second half does not arise here. It arises in part 2, for a bells board. |
+
+**The code**
+- `src/teach/pitch-row.ts`, pure: a tune's notes in order, each with its line or space, the note it sounds, its written
+  and its spoken pitch, its scale point, its bell (the lanes' `bellOf`) and its move from the note before; and the do
+  the row is heard from, the lowest do the stave shows in the key.
+- `pitchRow` in `src/exercises/sound.ts`: the notes one after another, a gap apart, each at its own pitch in the voice
+  it is given, at the level of a bell heard by itself. No beat and no count-in.
+- `src/workspace/pitch-practice.ts`: the view. It takes the tune's music as its board keeps it, checks it, and reads it
+  through the stave's own reading (`tuneOf`).
+- `src/workspace/practice-view.ts`: what the two practice views share.
+  - **One history entry between them.** Each view used to keep its own. A view opened while the other's step back was
+    still to land would have been closed by it.
+  - **The keys.** A key pressed in a view goes no further than its dialog. A key pressed with the focus nowhere is
+    stopped before any listener of the page's.
+- **No line of the page's script changed.** Its `dialogOpen()` still names the rhythm's dialog alone. The views now
+  keep their own keys, so the pitch's dialog needs no line there.
+
+**Choices that are the owner's**
+- **One beat each, not the tune's rhythm.** Practise the rhythm leaves the pitches out; this leaves the rhythm out.
+  The tune played as it is written, pitches in rhythm, is the Play tune control the owner put in stage F.
+- **Bells only.** Pitch has hand signs too. They can be a second look of the same row.
+- **The two buttons on one row.** Practise the rhythm's button now reads "the rhythm" after the word Practise. As two
+  buttons one under the other, the second was cut off at the foot of the panel at 1280 x 720.
+- **Play do.** Not asked for. A pitch is sung from do, so the view can sound it.
+- **A note under do keeps its bell's name.** In G the F sharp under do is ti, lower on the view, as the lanes show it.
+  The bells have one ti; tonic sol-fa would mark this one as the ti below.
+
+**Found on the way, for parts 2 and 3**
+- **A bells board has no metre.** Its music says 4 beats in a bar because the code writes 4; nobody chose it (M4). Its
+  beat is accented in fours all the same.
+  - So on the stave a bells board has no time signature and no bar lines, and a note is not cut at a bar line.
+  - Writing it in 4/4 would break the brief: "Do not turn unknown durations into crotchets, unknown metre into 4/4 or
+    unknown tonic into C major."
+  - The stave's page and the lanes are drawn in bars throughout, so both need a way to be drawn without them.
+- **A bells board has no music until its video is made, and no key until one is chosen.**
+  - Before the video, the page knows the board's cards, not a tune.
+  - The key is chosen on the video's Audio panel, and is C until then (M5). The view has to say which do it shows, and
+    never pass C off as chosen.
+- **Which boards fit the stave,** by the note each bell sounds:
+  - in C, every card;
+  - in B flat, every card but low do, which is below middle C;
+  - in D, every card but high do, which is above the stave's top C;
+  - in F, do to sol;
+  - B, D flat, E flat and E have no key signature the stave here writes.
+- **Pitch's D and F are an octave above the stave's.** The stave counts do from the D and the F below middle C. The
+  notes that sound are the same, so the view can read one as the other. Nothing is saved, so nothing is converted.
+
+**What was tested**
+- Unit (1,560 tests pass, 13 of them new): `pitch-row.test.ts` (12 tests: the brief's tune as four pitches with their
+  written names, scale points and bells; the do each key is heard from; a pitch spelt as its key writes it; rests left
+  out; a note held, and a pitch struck twice; the words for a move) and one in `exercises.test.ts` (the pitches a gap
+  apart, each at its own pitch in the voice it is given).
+- Browser (13 new tests, 895 in the suite): `pitch-practice.spec.ts`, with the panel's layout in
+  `notation-make.spec.ts` (no control cut off by the panel's frame on any side; the two practice buttons on one row,
+  each a full touch target) and the shared way out in `rhythm-practice.spec.ts`. The three files together: 56 passed.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+- Faults put into the new code one at a time, to see whether a test notices: 56, of which 55 were caught.
+  - Two were not caught at first. One showed a real gap: nothing checked that Practise the rhythm empties its view as
+    it closes. A test now does, and catches it. The other showed the layout test only compared a control with the
+    window; it now compares it with the panel's frame on three sides and checks the two buttons' row and size.
+  - The one still not caught changes nothing on the page: the row's two buttons laid out as a column that wraps are
+    still side by side.
+- Not reached from the page, so not tested: the view's own refusal of a tune with no notes (the maker refuses first),
+  and the shared way out's guard for a view that is not the one on show.
+
+**Open**
+- Parts 2 and 3.
+- Hand signs in the view.
+- A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
+- A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
