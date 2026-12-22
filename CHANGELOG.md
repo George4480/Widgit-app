@@ -4,6 +4,66 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Create: a board of cards laid out as the owner drew it, and the page has most of the window
+
+**Where this comes from:** the owner, 22 December 2026. First on a marked-up picture of Pitch's Create: "Could these
+move to above the page so then you can show more of the actual size of the paper". Then a drawing of the whole page,
+which this follows. The page stood between a heading row over it and the cards, their controls and an empty bar under
+it: 269 px of a 720 px window.
+- **The page's name and the kinds of card stand in the bar,** beside the way back. The heading row over the stage is
+  not shown on a board of cards; the name in the bar is the page's heading.
+- **The note's length stands in the bar,** after the logo (Pitch's three screens).
+- **Under the bar: the tray of cards, a strip, then the page.** The strip has the page on show between Prev pg and
+  Next pg, then Add page, and Make my video at its end. Those three page buttons were side tools, and the count was a
+  caption over the page. A page turned from the strip is said to a reader ("Page 1 of 2."), as a page added was.
+- **The page runs to the foot of the stage.** The bar under it is See Song's, for its next step; on a Create page it
+  held nothing, and is not shown there.
+- **Nine side tools, in one column where nine fit at a full touch size:** from a window about 760 px tall. A picture of
+  your own is one of them ("Picture"); it was a panel in the heading row. It opens the file chooser and says what the
+  panel said.
+- **More of the paper.** On Pitch's bells, the page's width by its height:
+
+  | Window | Before | Now |
+  |---|---|---|
+  | 1280 x 720 | 1064 x 269 | 1064 x 384 |
+  | 1366 x 768 | 1142 x 317 | 1217 x 432 |
+  | 1280 x 800 | 1056 x 349 | 1127 x 464 |
+  | 1024 x 768 | 800 x 246 | 875 x 356 |
+  | 1366 x 650 | 1098 x 199 | 1162 x 314 |
+  | 1000 x 600 | 738 x 120 | 800 x 188 |
+  | 1920 x 950 | 1696 x 499 | 1751 x 614 |
+
+- **Where a window has not the drawing's room, each thing has a second place.** The kinds of card and the note's length
+  go to a row over the tray (Pitch's three kinds on a tablet held sideways). The note's length alone goes to the start
+  of the strip (a taller window has bigger tools in the bar). A box the cards leave no room for at the tray's end goes
+  to that row. With nothing in it, the row is not shown.
+- **A window too short for the tray, the strip and the page scrolls its column (KD111).** Before this the stage cut
+  off what did not fit, and that was the cards' controls: at 900 x 600 Make my video could not be reached at all, and
+  at 1000 x 600 it was cut through. It is so in what is live. A short window also has two columns of side tools where
+  See Song has three.
+- **On a phone** the page's name has a row at the foot of the bar, the cards come before the page, and the two ways
+  between pages are their pictures alone, each a full touch target that keeps its name.
+- **The sentence that said what to do** ("Press a card to put it in the next empty slot, then press Make my video.")
+  is not in sight any more. A reader has it from the tray, and Help's guide says it, which now says the cards are over
+  the board.
+- **Not as drawn, and why.** The side tools are in two columns in a window under about 760 px tall, the drawing's own
+  720 px included: nine cards of 44 px with their words need 605 px of stage, and it has 566. "Picture", not "Own
+  picture": two words do not fit on one line under a 44 px card. Zoom out stands before Zoom in, as on See Song's page.
+  The two thin lines beside the logo are left out: the one before the note's length has no room at 1280 px.
+- **Unchanged:** what every control does; See Song's own page; Notation's Create.
+- **Found on the way, not mended here (KD110):** the Delete side tool stops being a picture card once a card is
+  selected. It is See Song's code, on its own page too, and in what is live.
+
+Tests: new `make-layout.spec.ts` (30 tests: where each thing stands at twelve sizes, the strip, the side tools' columns,
+resizing, the first frame, the keyboard, the video's page and back, a window too short, a phone, See Song's page and
+the stave's; KD110 as an expected failure). Changed: `rhythm-make.spec.ts` (the layout; Add page; the notice under the
+strip), `pitch-make.spec.ts` (the box's second place, at a tablet held upright; what comes with the tray),
+`make-kinds.spec.ts` (what the rail keeps), `place.spec.ts` (the name in the bar; the picture tool; Tab through the
+bar), `board-pdf.spec.ts` (Add page). 937 tests in all (907 before). Faults put in one at a time: 51 in a first round,
+46 caught; the 5 not caught led to two lines taken out as doing nothing, two tests mended, and one left as the same
+answer reached another way. A second round of 8 on the lines changed since: 7 caught, and one that cannot show in a
+test (`docs/cohesion.md` has each).
+
 ## Unreleased — A board of cards shows what it says when a press changes nothing in sight (KD109)
 
 **Where this comes from:** found on 22 December 2026 while building stage C, and live until this lands. A Create page

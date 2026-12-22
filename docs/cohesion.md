@@ -896,3 +896,120 @@ second part, which has to say why a board of bells cannot be shown on the stave.
 - A person's checks: whether the notice is noticed on a classroom's screen, and on a real phone; a screen reader
   hearing the words once and not twice.
 - The note for a board made on another page, and the Audio panel's own status, are shown where they always were.
+
+## Create: the page laid out as the owner drew it: as built (22 December 2026; a draft PR stacked on #120)
+
+**What was asked.** The owner, on a marked-up picture of Pitch's Create, the tray of cards and the row of controls
+ringed and an arrow to the top of the page: "Could these move to above the page so then you can show more of the
+actual size of the paper". Then a drawing of the whole page, which is what was built:
+- in the bar: the ways out, the page's name over the kinds of card, the logo, the note's length, the tools;
+- no heading row;
+- the side tools in one column: Pan up, Pan down, the two zooms, a picture of one's own, Delete, Clear, PDF, ZIP;
+- the tray of cards, with the Pentatonic box at its end;
+- a thin strip: the page on show between Prev pg and Next pg, Add page, and Make my video at its end;
+- the page, down to the foot.
+
+**What was there.** A heading row (the name, a sentence saying what to do, a panel for a picture of one's own); then
+the page; then the tray; then the row of controls with Make my video; then a bar with nothing in it. Eleven side tools
+in two columns. The page had what was left: 269 px of a 720 px window.
+
+**What was built**
+- **The bar holds the page's name, the kinds of card and the note's length** while a board of cards is on show, and
+  none of them on the video's page or on any other page. The name is the page's heading there.
+- **See Song's heading row, its page caption, its three page buttons and the bar under its stage are not shown** on a
+  board of cards. Each is hidden by one rule of the makers' own, under a class the makers' host puts on the page
+  (`make-cards`) only while a board of cards is on show. See Song's page never has it.
+- **The strip is the makers' own.** Its buttons call what See Song's own page buttons call; its count is the page's
+  own count, copied. A way that leads nowhere (Prev pg on the first page) is marked so, stays in reach of Tab and does
+  nothing, as the side tools' own did. A page turned is said to a reader ("Page 1 of 2."), since the count changes in
+  sight only; a page added was said already.
+- **A picture of one's own is a side tool** on a board of cards, since the panel it was in went with the heading row.
+  It presses that panel's own button, and what the panel said is told in the notice.
+- **The notice** (KD109) hangs under the strip, over the head of the board.
+- **What is read and reached by Tab is in the order seen:** in the bar, and down the page.
+- **Earlier sections of this document describe the page as it was when they were written:** the row of controls under
+  the tray, the notice over the foot of the board, the Pentatonic box's second place in that row.
+
+**Where each thing stands, by the room there is.** The page measures itself and tries each thing in its first place
+again when the layout comes on and when the window or the tray changes size.
+
+| | First place | Second place, and when |
+|---|---|---|
+| The page's name | The bar, after the ways out | A row at the bar's foot, under 1000 px, where the bar is not one row |
+| The kinds of card | The bar, under the name | A row over the tray, where they would run into the logo (Pitch's three, under about 1200 px), or the bar is not one row |
+| The note's length | The bar, after the logo | That row, if there is one; otherwise the start of the strip. Where it would run into the bar's tools, which grow with the window's height: from about 1350 px wide it stands in the bar at any height; at 1280 px wide it does at 720 px tall, with a pixel to spare, and not at 740 |
+| The Pentatonic box, Show the word | The tray's end | That row, where the cards fill the tray. Show the word leaves first |
+| The side tools | One column, from a stage 605 px tall (a window of about 760 px) | Two columns below that; See Song's three below a stage of 406 px (a window of about 560 px) |
+
+**What it gives, measured.** On Pitch's bells, the page's width by its height:
+
+| Window | Before | Now |
+|---|---|---|
+| 1280 x 720 | 1064 x 269 | 1064 x 384 |
+| 1366 x 768 | 1142 x 317 | 1217 x 432 |
+| 1280 x 800 | 1056 x 349 | 1127 x 464 |
+| 1024 x 768 | 800 x 246 | 875 x 356 |
+| 1366 x 650 | 1098 x 199 | 1162 x 314 |
+| 1000 x 600 | 738 x 120 | 800 x 188 |
+| 1920 x 950 | 1696 x 499 | 1751 x 614 |
+
+- At 1280 x 720 the 115 px of height come from four places, each with its gap: the heading row (66 px), the page's
+  caption (11 px), the row of controls, where the bar holds what was in it (76 px), and the empty bar under the stage
+  (22 px). The strip takes 60 px back.
+- The width comes from the side tools: one column where they stood in two.
+- The page is still drawn to its frame's width, so a wider frame shows the sheet larger and a taller one shows more of
+  it. At 1280 x 720 the first row of slots is whole and the second has begun.
+
+**A fault that was there, and is mended by this (KD111).** In a window too short for the cards and the page together, the
+stage cut off what did not fit, and with the cards under the page that was the row with Make my video: out of reach
+at 900 x 600 and at 940 x 700, cut through at 1000 x 600. The stage's rule is See Song's, whose own page has only the
+board in that column. On a board of cards the column now scrolls: at 900 x 600 the tray, the strip and the page are
+all reached, and from 1000 x 600 everything is in sight without scrolling.
+
+**Not as drawn, and why**
+- **Two columns of side tools at the drawing's own size.** Nine cards of 44 px, each with its word, need 605 px of
+  stage; a 720 px window has 566. One column there would mean cards of 40 px. The owner's rule for touch targets is
+  44 px, so the column waits for a window of about 760 px.
+- **"Picture", not "Own picture".** A side tool's word is one line under its card, and two words do not fit under a
+  card of 44 px. Its name for a reader and under the pointer is "Add your own picture".
+- **Zoom out before Zoom in.** The drawing has them the other way round. The order is the one See Song's page has,
+  and a different order on this page alone would be read and reached in an order other than the one seen.
+- **No thin lines beside the logo.** The one before the note's length has no room at 1280 px: with it the note's
+  length would leave the bar at the drawing's own size.
+
+**Choices that are the owner's**
+- **One column at 720 px, with smaller cards.** Cards of 40 px would do it, and each has its word under it, which is
+  pressed with it. It breaks the 44 px rule as the rule is tested here.
+- **The sentence that said what to do** is out of sight: Help's guide has it, and a reader has it from the tray. It
+  could stand in the strip on a first visit.
+- **The whole sheet, with the window scrolling.** The page at its full height under the cards. It changes how every
+  step of See Song fits the window, so it is a change to plan with See Song's side.
+
+**What reaches into See Song's part of the page.** All of it is in force only under `make-cards`.
+- Two places in the bar, empty and not shown at any other time.
+- One side tool added to the rail, hidden at any other time. The rail's own rules count its children, and it had ten
+  before: no rule of See Song's changes its answer at eleven.
+- Rules that hide the heading row, the caption, the three page buttons and the bar under the stage.
+- Rules for the rail: one column in a tall stage, two in a short one.
+- One rule that lets the stage's column scroll.
+- The host calls `changePage`, `resizeCanvas` and `addBlankPage`, and presses the panel's own button for a picture.
+  It draws the page again when its frame changes size, since nothing else does unless the window changes.
+
+**Found on the way: KD110, See Song's.** Once a card is selected, the Delete side tool is no longer a picture card:
+its picture and its word are replaced by the text "Delete Selected (1)", which does not fit in the card. A card
+placed is selected, so on a board of cards the first card placed does it. It is in what is live, on See Song's own
+page too. Recorded with an expected-failure test; not mended here.
+
+**What was tested**
+- Browser: the twelve files that use a Create page, 216 passed, 30 of them new (`make-layout.spec.ts`). Unit tests:
+  1,567 passed, none of them changed.
+- Faults put in one at a time: 51 in a first round, 46 caught, each by a failing check. Of the 5 not caught, two showed lines that did nothing, which were taken out (an observer of the page's class; a rule for the size of a phone's two page buttons); two showed tests that looked in the wrong place, which were mended and then caught them (the layout following the view, on Rhythm, which has no box that moves; a size changed while the browser reports sizes, with the tray changing alone); and one is the same answer reached another way: whether the bar is one row is asked outright, and under the bar's present rules the measuring that follows gives the same answer when it is not. A second round of 8, on the lines changed since: 7 caught. The one not caught takes away the first placing of its own, and cannot show: the cards' pictures wait for the page's font, so the font is there before the tray is, and the placing asked for when the font arrives comes in the same frame.
+- The whole Chromium suite, run by hand on this tree: 936 of 937 passed. The one that failed was one of the new
+  tests, on the first frame: it read the page between two frames, where nothing of it is drawn yet. It now reads each
+  frame as the frame is drawn. Repeated 40 times under load it passed 40 times, and the twelve Create-page files were
+  run again after it.
+
+**Open**
+- A person's checks: a tablet in the hand, both ways up; a phone; a classroom's screen; Safari; a screen reader on the
+  bar's new heading and on the strip.
+- Whether the note's length should move between the bar and the strip as a window is resized, or keep one place.
