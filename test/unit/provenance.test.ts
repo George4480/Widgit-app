@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-    awaitingOwner, isCovered, LICENCES, provenanceProblems, sha256, type ProvenanceRecord,
+    awaitingOwner, isCovered, LICENCES, provenanceProblems, RECORDS, sha256, UNVERIFIED, unverifiedRights,
+    type ProvenanceRecord, type ProvenanceRecords, type ProvenanceSet,
 } from '../../scripts/lib/provenance.mjs';
 
 const bytes = new Map<string, string>([
@@ -14,11 +16,16 @@ const read = (p: string) => {
 };
 const record = (path: string, extra: Partial<ProvenanceRecord> = {}): ProvenanceRecord => ({
     path, sha256: sha256(bytes.get(path) ?? ''), creator: 'Someone', date: '2026-12-12',
-    method: 'drawn by hand', licence: 'MIT', thirdParty: false, ...extra,
+    method: 'drawn by hand', licence: 'MIT', copyright: 'Someone', permission: 'the MIT licence, as LICENSE says',
+    thirdParty: false, ...extra,
 });
 const all = () => ({ files: [record('src/hub/a.png'), record('src/hub/b.svg'), record('docs/brand/master.png')] });
-const files = [...bytes.keys(), 'src/hub/views.ts', 'src/art/PROVENANCE.json'];
-const problems = (records: unknown) => provenanceProblems(records as { files: ProvenanceRecord[] }, files, read);
+const files = [
+    ...bytes.keys(), 'src/hub/views.ts', 'src/art/PROVENANCE.json',
+    'test/e2e/__goldens__/a/frame-1.png', 'test/e2e/__goldens__/a/frame-2.png', 'examples/song/song.wav',
+];
+const problems = (records: unknown) => provenanceProblems(records as ProvenanceRecords, files, read);
+const AT = 'src/art/PROVENANCE.json';
 
 describe('which files need a record', () => {
     it('is every picture, sound, video and font under src/, docs/, public/ and seesong/, and at the root', () => {
@@ -83,8 +90,11 @@ describe('provenanceProblems', () => {
 
     it("needs someone else's work to say where it is from, and under a licence that is not the owner's to state", () => {
         const third = (extra: Partial<ProvenanceRecord>) => problems({ files: [record('src/hub/a.png', { thirdParty: true, ...extra }), record('src/hub/b.svg'), record('docs/brand/master.png')] });
-        expect(third({ licence: 'owner to state', source: 'https://example.org', attribution: 'Example' }))
+        expect(third({ licence: 'owner to state', permission: UNVERIFIED, source: 'https://example.org', attribution: 'Example' }))
             .toEqual(["src/art/PROVENANCE.json: src/hub/a.png: someone else's work needs a licence of its own, not \"owner to state\"."]);
+        // Nor may its copyright holder be left unknown: someone else's work arrives with its holder named.
+        expect(third({ copyright: UNVERIFIED, source: 'https://example.org', attribution: 'Example' }))
+            .toEqual([`${AT}: src/hub/a.png: someone else's work needs its copyright holder named, not "unverified".`]);
         expect(third({ source: 'https://example.org' })).toEqual(["src/art/PROVENANCE.json: src/hub/a.png: someone else's work needs an \"attribution\"."]);
         expect(third({ attribution: 'Example' })).toEqual(["src/art/PROVENANCE.json: src/hub/a.png: someone else's work needs a \"source\"."]);
         expect(third({ source: 'https://example.org', attribution: 'Example' })).toEqual([]);
@@ -98,6 +108,111 @@ describe('provenanceProblems', () => {
 
     it('fails a records file with no list', () => {
         expect(problems({})[0]).toBe('src/art/PROVENANCE.json has no "files" list.');
+    });
+});
+
+describe('the rights in a file, recorded apart from how it was made', () => {
+    const one = (extra: Record<string, unknown>) => problems({ files: [{ ...record('src/hub/a.png'), ...extra }, record('src/hub/b.svg'), record('docs/brand/master.png')] });
+
+    it('needs every record to say who holds the copyright and what lets the file be published, or that nobody has yet', () => {
+        expect(one({ copyright: undefined })).toEqual([`${AT}: src/hub/a.png: "copyright" is missing: who holds it, or "unverified".`]);
+        expect(one({ permission: '' })).toEqual([`${AT}: src/hub/a.png: "permission" is missing: what lets the file be published here, or "unverified".`]);
+        expect(one({ copyright: UNVERIFIED, permission: UNVERIFIED, licence: 'owner to state' })).toEqual([]);
+    });
+
+    it('lets no file claim a permission while its licence waits for the owner', () => {
+        expect(one({ licence: 'owner to state' }))
+            .toEqual([`${AT}: src/hub/a.png: with the licence "owner to state", "permission" can only be "unverified".`]);
+        // The holder may be known before the licence is: that is two different questions.
+        expect(one({ licence: 'owner to state', permission: UNVERIFIED, copyright: 'the owner, as they state' })).toEqual([]);
+    });
+
+    it('lets no file carry a licence that its permission does not stand behind', () => {
+        expect(one({ licence: 'MIT', permission: UNVERIFIED }))
+            .toEqual([`${AT}: src/hub/a.png: "permission" is "unverified", but the licence is MIT: say what the licence allows, or make the licence "owner to state".`]);
+    });
+
+    it('lists the files and sets in which a right is still unverified', () => {
+        const records = {
+            files: [record('src/hub/a.png', { licence: 'owner to state', copyright: UNVERIFIED, permission: UNVERIFIED }), record('src/hub/b.svg', { copyright: UNVERIFIED })],
+            sets: [{ where: 'test/e2e/__goldens__/', copyright: UNVERIFIED, permission: UNVERIFIED }, { where: 'examples/song/', copyright: 'Someone', permission: 'MIT' }],
+        };
+        expect(unverifiedRights(records as unknown as ProvenanceRecords)).toEqual(['src/hub/a.png', 'src/hub/b.svg', 'test/e2e/__goldens__/']);
+        expect(unverifiedRights(undefined)).toEqual([]);
+    });
+});
+
+describe('sets: the folders whose files have no records of their own', () => {
+    const set = (extra: Partial<ProvenanceSet> = {}): ProvenanceSet => ({
+        where: 'test/e2e/__goldens__/', what: 'pictures of the output', creator: 'made by the tests', copyright: UNVERIFIED,
+        permission: UNVERIFIED, licence: 'owner to state', ...extra,
+    });
+    const withSets = (...sets: unknown[]) => problems({ ...all(), sets });
+
+    it('finds nothing wrong with a set that says what its files are and what is known of the rights in them', () => {
+        expect(withSets(set(), set({ where: 'examples/song/', copyright: 'Someone', permission: 'MIT, as its README says', licence: 'MIT' }))).toEqual([]);
+        expect(withSets(set({ shows: ['src/hub/a.png', 'src/hub/'], note: 'a frame that shows a card is a copy of it' }))).toEqual([]);
+        expect(problems({ ...all(), sets: [] })).toEqual([]);
+    });
+
+    it('fails a set that is not a folder, is there twice, or has a field missing or unknown', () => {
+        expect(withSets(set({ where: 'test/e2e/__goldens__' }))).toEqual([`${AT}: the set test/e2e/__goldens__: "where" must be a folder, ending in "/".`]);
+        expect(withSets(set(), set())).toEqual([`${AT}: the set test/e2e/__goldens__/: recorded twice.`]);
+        expect(withSets(set({ what: '' }))).toEqual([`${AT}: the set test/e2e/__goldens__/: "what" is missing.`]);
+        expect(withSets({ ...set(), copyright: undefined, permission: undefined })).toEqual([
+            `${AT}: the set test/e2e/__goldens__/: "copyright" is missing.`, `${AT}: the set test/e2e/__goldens__/: "permission" is missing.`,
+        ]);
+        expect(withSets({ ...set(), count: 316 })).toEqual([`${AT}: the set test/e2e/__goldens__/: unknown field "count".`]);
+        expect(problems({ ...all(), sets: 'the tests' })).toEqual([`${AT}: "sets" must be a list.`]);
+    });
+
+    it('fails a set for a folder with no files, so that a set cannot outlive what it describes', () => {
+        expect(withSets(set({ where: 'test/gone/' }))).toEqual([`${AT}: the set test/gone/: there are no files in that folder.`]);
+    });
+
+    it('is not a way round a record: a folder with a file that needs its own cannot be a set', () => {
+        expect(withSets(set({ where: 'src/hub/' }))).toEqual([`${AT}: the set src/hub/: src/hub/a.png needs a record of its own, so its folder cannot be a set.`]);
+    });
+
+    it('needs what a set shows to be recorded', () => {
+        expect(withSets(set({ shows: ['src/teach/cards/'] }))).toEqual([`${AT}: the set test/e2e/__goldens__/: "shows" names src/teach/cards/, which has no record.`]);
+        expect(withSets(set({ shows: ['src/hub/gone.png'] }))).toEqual([`${AT}: the set test/e2e/__goldens__/: "shows" names src/hub/gone.png, which has no record.`]);
+        expect(withSets({ ...set(), shows: 'the cards' })).toEqual([`${AT}: the set test/e2e/__goldens__/: "shows" must be a list of recorded files or their folders.`]);
+    });
+});
+
+describe('audit: the last reading of the whole record', () => {
+    const audit = (extra: Record<string, unknown> = {}) => problems({ ...all(), audit: { date: '2026-12-22', checked: ['every file was counted'], notChecked: ['who holds the copyright'], ...extra } });
+
+    it('finds nothing wrong with a day, what was checked and what was not', () => {
+        expect(audit()).toEqual([]);
+    });
+
+    it('is not believed if it names nothing it left out', () => {
+        expect(audit({ notChecked: [] })).toEqual([`${AT}: "audit": "notChecked" must list what was not: an audit that names nothing it left out is not believed.`]);
+        expect(audit({ notChecked: undefined })).toHaveLength(1);
+    });
+
+    it('fails a day that is not one, nothing checked, an unknown field, and anything but an object', () => {
+        expect(audit({ date: '22 December' })).toEqual([`${AT}: "audit": "date" must be YYYY-MM-DD.`]);
+        expect(audit({ checked: ['ok'] })).toEqual([`${AT}: "audit": "checked" must list what was checked.`]);
+        expect(audit({ by: 'someone' })).toEqual([`${AT}: "audit": unknown field "by".`]);
+        expect(problems({ ...all(), audit: 'done' })).toEqual([`${AT}: "audit" must be an object.`]);
+    });
+});
+
+describe("the repository's own record", () => {
+    const own = JSON.parse(fs.readFileSync(RECORDS, 'utf8')) as ProvenanceRecords;
+
+    it("claims the code's licence for no picture, sound or font: the owner has not said that it covers them", () => {
+        // The owner, 22 December 2026: "Do not expand the published licence to cover media without verification."
+        // When they state a licence for a file, change its record and this test together, with their words.
+        expect((own.files ?? []).filter((r) => r.licence === 'MIT').map((r) => r.path)).toEqual([]);
+    });
+
+    it('has a set for the golden frames, the fixtures, the test fonts and the example, and an audit that says what it did not check', () => {
+        expect((own.sets ?? []).map((s) => s.where)).toEqual(['test/e2e/__goldens__/', 'test/fixtures/', 'test/fonts/', 'examples/four-note-warmup/']);
+        expect(own.audit?.notChecked.length).toBeGreaterThan(0);
     });
 });
 
