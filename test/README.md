@@ -574,6 +574,24 @@ licence. "owner to state" is the licence of the owner's own artwork, and of
 artwork made for them, until they say which licence it is under; lint prints how
 many records wait for that, as a note. Unit tests: `test/unit/provenance.test.ts`.
 
+The rights in a file are recorded apart from how it was made. Each record says who holds
+the copyright and what lets the file be published here, and each of the two is
+`unverified` until the person who can state it has. Lint fails a record with either
+missing, a permission claimed while the licence is still "owner to state", a licence
+whose permission is still unverified, and someone else's work whose holder is not named.
+The code's licence covers no picture, sound or font unless its record says so: a unit
+test reads the repository's own record and fails if one claims MIT, since the owner has
+not said that it covers them. It is to be changed with their words, when they have.
+
+The folders the record does not list file by file each have one entry under `sets`: the
+golden frames, the fixtures, the test fonts and the example. A set says what its files
+are, who made them, what is known of the rights in them, and which recorded pictures
+they show (a golden frame of the lanes is a copy of the cards it shows). Lint fails a set
+for a folder with no files, and one for a folder with a file that needs a record of its
+own, so a set is not a way round a record. `audit` is the last reading of the whole
+record: its day, what was checked and what was not, and lint fails one that names
+nothing it left out.
+
 A PNG or JPEG that ships carries only its picture: no EXIF, XMP, content credentials,
 comment, colour profile or thumbnail, nothing between the scans of a progressive picture and
 nothing after its end (`scripts/lib/media-metadata.mjs`, run by `npm run lint` over every

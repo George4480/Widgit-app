@@ -4,6 +4,30 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The media record: rights apart from origin, and the folders it did not list
+
+**Where this comes from:** the owner, 22 December 2026: "Audit the media rights separately from the MIT source-code
+licence. Record authorship, copyright, permissions, licences and required attribution. Leave unresolved assets
+explicitly unverified. Do not expand the published licence to cover media without verification."
+
+No picture, sound or font changes, and nothing in the app. The record of them says more, and says what it does not know.
+
+- **Two things are recorded for every file, apart from how it was made:** who holds the copyright, and what lets the
+  file be published here. Each is `unverified` until the person who can state it has. For 111 of the 113 files both
+  are; the other two are the Andika font, whose licence names its holder.
+- **The code's licence is claimed for no picture.** A file's record cannot claim a permission while its licence is
+  still "owner to state", and a test fails if the repository's own record claims MIT for one.
+- **The folders the record did not list now have an entry each,** under `sets`: the golden frames (those of the lanes
+  show the cards and the three menu pictures, so what holds for those holds for them), the fixtures, the test fonts
+  and the example.
+- **An audit note says what a reading of the whole record checked on 22 December, and what it did not:** every file
+  counted (438); every commit this copy held read for pictures, sounds and documents (620 commits); the 40 supplied
+  pictures' credentials read; the 67 pictures a script makes made again, byte for byte. Not checked: who holds the
+  copyright in the supplied pictures and under what terms they were generated, and whether any resembles another
+  party's artwork.
+
+Tests: `test/unit/provenance.test.ts` (26, 14 new). Thirteen deliberate breaks of the new rules each failed a test.
+
 ## Unreleased — What the app asks of the network: a trace of the production build
 
 **Where this comes from:** the owner's review pack, 22 December 2026: "Do not assert that every execution path is
