@@ -792,6 +792,14 @@ Each choice is named below and is the owner's to change.
   the two wider steps.
 - **A box, and at the tray's end.** In the row under the tray it pushed Make my video to a second line on the hand
   signs' screen, and took 55 px from the board.
+  - **Not at every width, though.** As first pushed, the box at the tray's end did the same harm at other widths: where
+    the eight cards just fill a row, it dropped under them and its row took 54 px from the board. That is from about
+    1000 to 1060 px and from 720 to 899; a tablet held sideways is 1024. It was found by measuring the tray before and
+    after the box at twenty widths, and put right before any merge.
+  - **So the box stands where it costs nothing.** At the tray's end where it fits on the row of the last card; in the
+    row under the tray, before Make my video, where it does not. That row already has a second line at those widths.
+    The page measures which, whenever the tray's width changes (`keepScaleBoxOffARowOfItsOwn`). Between about 1055 and
+    1060 px neither has room, and a row is added either way.
 - **A card put away is still on the board if it was there.** The other way is to refuse the box, or to take the
   cards off; both change a tune because of a setting.
 - **The order of the notes.** The levels grow as the whole scale's do, wide apart first: do and sol, then mi, then the
@@ -824,6 +832,12 @@ Each choice is named below and is the owner's to change.
   `pitch-make.spec.ts`; the nine files that use a Create page, 154 passed.
   - Faults put in one at a time: 22, all caught, each by a failing check. One was not at first: the page counting the
     box as a card in the tray. A test with the cards' pictures held back now catches it.
+  - The box's place by width: 4 more browser tests (904 in the suite). One at a tablet's width: under the tray, before
+    Make my video, a full touch target; it works there and keeps the focus; back to the tray's end when the window is
+    wide, and under the tray again when it is narrow; and the browser never told of sizes changed while it reported
+    them. Three more, one for each kind of card, at eleven widths from 390 to 1280: in sight, and never alone on a row
+    of the tray. Faults put in one at a time: 9, all caught. One was not at first: the box moved in the same moment
+    the browser reports a size. The test now listens for the browser's own complaint, and catches it.
   - Two things found by the tests, both put right before the push. A rule for the box's height also reached the Audio
     panel's own box and pushed it out of view. And a test that measured the cards' places from the window passed alone
     and failed beside other files: the view slides up a few pixels as the page opens. The places are now measured
