@@ -4,6 +4,29 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The OpenSSF reading: each one kept whole, and a baseline that can be repeated
+
+**Where this comes from:** the owner's review pack, 22 December 2026: "Establish a reproducible official criticality
+score baseline with the full raw signal record, scorer version, date, commit and configuration. Preserve the reported
+0.23333 reading; do not replace it with a modified score presented as official."
+
+Nothing in the app changes. The daily workflow keeps more of each reading, and a page holds the baseline. **The
+workflow's change takes effect only when it is on `main`.**
+
+- **Each reading is kept whole,** in a new file beside the widget's on the branch `telemetry`: the score as the tool
+  printed it, every signal it printed, the tool's release and checksum, the Go it was built with, the settings, the
+  commit of `main`, and the run.
+- **The widget's file keeps its form.** The scores alone, added to and never rewritten; the two readings taken so far
+  stay as they were reported (0.23333 and 0.23346).
+- **The job that runs the downloaded tool still passes on only checked values:** a number, and names and values that
+  each fit a fixed pattern. The job that writes checks them again and runs nothing downloaded.
+- **`docs/openssf-baseline.md`** holds the first two readings in full, copied from the runs' logs, and works each score
+  out again from its own signals with the scoring the tool ships (read from the tool's source at that release). Both
+  come out as printed.
+
+Tests: `test/unit/telemetry-workflow.test.ts` (40, new): the workflow's two programs are taken out of the file and run
+on what the tool really printed, and on what it must refuse. Thirty deliberate breaks each failed a test.
+
 ## Unreleased — The media record: rights apart from origin, and the folders it did not list
 
 **Where this comes from:** the owner, 22 December 2026: "Audit the media rights separately from the MIT source-code

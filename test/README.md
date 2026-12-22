@@ -1732,6 +1732,31 @@ Not tested: an older build opening a board of bells saved in lanes (by its code 
 the compatibility check has no such file); and a board's file with its cues out of order opened on its own Create page
 without its audio, where the page makes the video again from the board (`docs/cohesion.md` says what happens).
 
+## The telemetry workflow
+
+`.github/workflows/telemetry.yml` scores the repository once a day with the OpenSSF criticality_score tool and keeps
+each reading on the branch `telemetry` (`docs/openssf-baseline.md` says what a reading holds and how a score follows
+from its signals). Its two programs are written inside the workflow file. `test/unit/telemetry-workflow.test.ts` takes
+them out of the file and runs them as the workflow does, with Python, on what the tool really printed in the first two
+readings. Nothing is asked of GitHub, and the tool itself is never run. Where Python is missing the tests that need it
+are skipped, and say so.
+
+- **Reading what the tool printed:** the score as printed, every signal by name and in order, and what the program says
+  it was built from. A signal not met before is kept if its name and value are of the known kinds.
+- **What it refuses, each for its own reason:** no score; a score that is not a number or is outside 0 to 1; a line that
+  is not a name and a value; a name that is not a signal's; a name printed twice; a value that could be read as a
+  command or as a line of a workflow; more lines than a reading has; a program built from another release or another
+  module, or one that does not say.
+- **Adding a reading:** the score goes to the widget's file, whose earlier readings and whose form are left as they
+  were; the whole reading goes beside it; the next is added after it and none is rewritten; both files are started on a
+  branch that has neither.
+- **What that refuses, leaving every file as it was:** a score not in the form it is handed on in; signals that are not
+  JSON, not names and values, or not of the known kinds; a score and signals that disagree; a build of another release,
+  or one that says less or more than it should; readings kept so far that are not a list.
+- **The file itself:** the tool runs only where the token can only read; the job that can write uses no action and runs
+  nothing downloaded; the tool is asked for at one fixed release; the other job's values are handed on as values, never
+  written into a script; both files of a reading are pushed together.
+
 ## What the app asks of the network
 
 `test/e2e/network-trace.spec.ts` (`@build`, `@trace`) records every request the production build makes and judges it
