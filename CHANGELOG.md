@@ -4,6 +4,49 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Track alignment: the engine that measures a backing track against its full track
+
+**Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)" and Release 1b's acceptance
+rows 1b.6 to 1b.10. A project's cue times are tapped against the Full track; the Backing video, and any blend of the
+two tracks, plays the backing track at those times, so the two recordings have to line up. This is the first part of
+that work, the engine alone. Nothing in the app calls it yet, so nothing a teacher sees, saves or exports has changed.
+- **New: `src/audio/align.ts`**, a pure module (samples in, numbers out; no page, no audio context, nothing left to
+  chance). `checkAlignment` takes two decoded recordings and says whether the backing track is lined up (`aligned`),
+  early or late by the same amount throughout (`offset`), slow or fast as well (`drift`), lined up only in part
+  (`partial`, with the stretches that are not: a section the backing track lacks, one it has and the song does not, or
+  sound with nothing under it) or not the same recording as far as can be told (`incompatible`, with why). It gives the
+  offset, the drift in parts per million, the residual, the level between the two, a confidence from 0 to 1 with what
+  it is made of, and every window it read. `adviceFor` turns that into the plan's rule: nothing to apply where the
+  tracks are lined up; applied from a confidence of 0.8; suggested from 0.5; never under that, and never for a partial
+  or an incompatible result.
+- **The plan's numbers are kept exactly**: lined up within 2 ms, 20 ppm and a 2 ms residual; incompatible under a
+  median peak of 0.3 or over a 20 ms residual; drift corrected up to 0.5%; 10 s windows every 5 s, 2 s excerpts read by
+  phase-weighted cross-correlation, a Theil-Sen line through the windows.
+- **Where it goes further than the plan's steps.** The plan's steps alone gave wrong answers on the generated songs,
+  which repeat exactly (a click every half second, the chords every eight), so:
+  - a window's lag by its envelopes counts for a little less the further it is from where it was expected, so a beat
+    along is not taken for in place;
+  - the line is fitted to the windows that agree with one another, each counted by its peak, so a song with a section
+    missing (two lines) or a few chance matches does not pull it;
+  - a drifting track is read again at the drift found, so its peaks are as sharp as a steady one's;
+  - other strong lags are tried against the first by how alike the waveforms are along each, since a song whose bars
+    are all alike matches itself a beat, a bar or a verse along;
+  - a second lag is looked for where the first leaves the song bare, which is how a missing or an extra section is
+    found and its place given;
+  - the confidence has a fourth part, `accounted`: how much of the full track the backing track accounts for where it
+    accounts for the most. Without it, two different songs over one drum track read as a confident match.
+- **Not in this change**: the Worker it will run in, the panel, the saved field, applying a correction to a Backing
+  export, and known defects KD02, KD24 and KD25. They follow.
+- **Known limits, each measured** (`test/README.md`, "Track alignment"): the 0.3 peak threshold has not been set on real
+  recordings; a full track with loud regular hits of its own that the backing track lacks can be given a confident
+  wrong lag; two songs over one drum track are called lined up, and only their low confidence stops a correction.
+- Tests: none changed. New: `test/unit/align.test.ts` (63 tests: the parts, then row 1b.6 on the generated songs),
+  `align-pairs.test.ts` (28: pairs made in the test) and `align-strangers.test.ts` (7: recordings that are not a pair),
+  with the helper `align-songs.ts`. Row 1b.6 passes on every clause. Row 1b.7 (a 3-minute stereo track in 3 s in the
+  Worker) is not measured, as there is no Worker yet; in Node the 180 s pair takes about 1.3 s on the bench machine's
+  kind of processor. Of 81 deliberate one-line breaks of the engine, the tests caught 60; the 21 they did not are
+  listed in `test/README.md` with what each one shows.
+
 ## Unreleased — See Song: a tune written on the stave in lanes (Lanes, Lanes grid)
 
 **Where this comes from:** the owner asked for the whole app to be audited and a route worked out to one app whose

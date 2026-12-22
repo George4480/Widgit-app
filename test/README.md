@@ -1455,6 +1455,92 @@ hook, because a test machine cannot keep real taps steady:
 - long notes and the rest in the listening activities;
 - every tapping screen, the settings and the check fitting without scrolling at three sizes.
 
+## Track alignment
+
+`src/audio/align.ts` measures a backing track against the full track it belongs with (`docs/plan.md`, "Alignment
+check: F2 extended"). It is a pure module, and nothing in the app calls it yet. Its tests are unit tests on sound made
+by the fixture generator or in the test itself, where every delay, speed and level is known exactly because each track
+is a function of time:
+
+| File | What it holds |
+|---|---|
+| `test/unit/align.test.ts` | The parts (the transform, the resampler, the onset envelopes, the rough and the fine lag, the line through the windows, the advice), then acceptance row 1b.6 on the generated songs |
+| `test/unit/align-pairs.test.ts` | Pairs made in the test: offsets to 3 s either way, drift to the limit and past it, the level, a missing section, an extra one, a backing track that stops early, stereo and mixed rates |
+| `test/unit/align-strangers.test.ts` | Recordings that are not a pair: 50 seeded mismatched pairs, two songs over the same clicks, hiss, too little sound |
+| `test/unit/align-songs.ts` | The helper: the fixture songs as functions of time (checked against a generated file, sample for sample), music that never repeats (`wandering`), a seeded generator and hiss |
+
+Two kinds of sound are used because they fail differently. The fixture songs repeat exactly, a click every half second
+and the chords every eight, so a beat, a bar or a verse along looks like the right place: they try the engine's defences
+against taking one for the other. `wandering` never repeats, which is what most recordings are like, and showed two
+faults the fixture songs could not (a chance match with a low peak outvoting real ones, and the second lag being marked
+down for the missing section itself).
+
+**Row 1b.6, clause by clause.** Each test asserts the row's own limit, and then a tighter one that is what the engine
+does, so a change that loosens it fails a test before it reaches the row's limit.
+
+| The row asks | The tests assert | Where |
+|---|---|---|
+| Offset error of 1 ms at most, for offsets up to 3 s | 0.03 ms at -3, -0.35, -0.0105, 0.0026, 1.777 and 3 s; 0.05 ms on the fixture 350 ms late | `align-pairs`, `align` |
+| Drift within 5 ppm on the 180 s fixture | within 0.5 ppm | `align` |
+| Drift within 20 ppm on the 30 s fixture | within 2 ppm; within 1 ppm at 1,000, -4,000 and 4,800 ppm on made pairs | `align`, `align-pairs` |
+| A 44.1 kHz backing against a 48 kHz full track gives a drift of 5 ppm at most | 5 ppm at most and `aligned`, both ways round | `align` |
+| 50 of 50 seeded mismatched pairs score a confidence under 0.5 | 50 of 50, none over 0.35 | `align-strangers` |
+| The different-song pair is incompatible and nothing is applied | `incompatible` (`weak`), advice `never`, no ranges | `align` |
+| A missing section is partial, its range within 1 s | within 0.1 s on the fixture, 0.3 s on made pairs, whichever part of the song is the longer | `align`, `align-pairs` |
+
+**Row 1b.7** (a 3-minute stereo track analysed in 3 s in the Worker on the bench machine) is **not measured**: there is
+no Worker yet. In Node, on a processor of the bench machine's kind, the 180 s pair takes about 1.3 s.
+
+**The numbers that are the engine's own.** The plan's thresholds are constants with the plan's values, and a test pins
+them. The others were set on generated pairs:
+- `PHAT_FLOOR` (0.01): a bin this far under an excerpt's mean cross-power counts for less than half in the phase
+  weighting. At 0.001, hiss that the two tracks do not share filled the quiet bins and pulled a true pair's peak down;
+  from about 0.03 the loudest bins decide, and the same chords at another tempo jumped from a peak of 0.08 to 0.52.
+- A window's lag is out by up to 0.06 of a sample (under 3 millionths of a second) between samples: a parabola through
+  the peak's three samples, which is as close as the plan's 1 ms needs by three hundred times.
+- `accounted` gives full marks at 0.75. True pairs measure 0.98 to 1.00, however loud the voice, since a voice stops
+  between words; two songs over one drum track measure 0.14 to 0.20.
+
+**Known limits.** Each is measured, and none is hidden by a test:
+- **The 0.3 peak threshold has not been set on real recordings**, and none whose rights are cleared is in the
+  repository. With hiss of its own on each track 30 dB under the music a true pair's median peak is 0.78; at 20 dB it
+  is 0.44 and the confidence 0.40 (the offset still right to a thousandth of a millisecond, and not applied); at 10 dB
+  the pair is called incompatible though the offset found is still right. The engine fails towards not applying.
+- **A full track with loud, regular hits of its own that the backing track lacks** can be given a confident wrong lag:
+  with such hits at three times the band's level, a generated pair read 1,250 ms late at a confidence of 0.94. This is
+  the one case found where a wrong correction would be applied by itself.
+- **Two different songs over one drum track are called `aligned` or `offset`**, as the plan's rule has it: their hits
+  line up to the sample. Only the confidence (0.19 to 0.26, from `accounted`) stops a correction.
+- **A backing track with its polarity turned over** reads as incompatible.
+- **Too much drift** is called `speed` only between 0.5% and 0.6%; past that the pair reads `weak`. Either way it is
+  incompatible and nothing is applied.
+- **A song whose bars are all alike, three minutes long and drifting 0.5%**, reads `partial` with a wrong offset (never
+  applied): its lag moves by 0.9 s from one end to the other, more than the half second a window reaches.
+- **Drift is not fitted where the windows span under five seconds** (a song of under about 15 s): a 13 s pair 400 ppm
+  slow is given as an offset with no drift, 2.8 ms out at its start.
+- **An offset that leaves two seconds of the song with no backing under it** (a backing track that starts 3 s into the
+  song) is `partial`, so not applied, though it is measured.
+- **For a partial result, `offsetSec` is the lag of the part that lines up over more of the song**, which can be the
+  part after the cut.
+- **The level** is good to about half a decibel on a short song: over a few seconds a voice is a little like the band
+  under it by chance.
+
+**Proving the tests.** The engine was broken 81 ways, one line at a time, and its three test files run against each
+break: **60 were caught, 21 were not.** The 21, and what each shows:
+- Six are parts of the engine that no test and none of 40 further scenarios needs, so they are to be taken out, not
+  tested: reading windows off the line a second time, a first guess at the drift from the envelopes, the floor under
+  which a window does not help choose the line (its peak already counts it), trying rival lags when windows already
+  lie on the line, trying every other rough lag when the backing track accounts for little, and preferring the
+  smaller jump between two second lags.
+- Fourteen show a missing test: rough lags kept a quarter of a second apart (it matters only under drift); the edge
+  discount (a 30 s song of like bars at -3,000 ppm needs it); the cubic used to read a drifting track (it matters to
+  the level, not the peak); the clarity, in a window and in the confidence (a steady hum has no one lag); the residual
+  as a median; choosing the two seconds of a window with the most onsets (sparse music); windows where the full track
+  is silent (a long pause); how much more alike a rival lag has to be; the changeover falling in the middle of a
+  silence; the second lag counted only where it accounts for something; the residual limit of `aligned`; the share in
+  the confidence; and the ranges cleared for an incompatible pair.
+- One is the same on everything measured: counting, in how alike two tracks are along a line, only the windows on it.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports
