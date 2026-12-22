@@ -4,6 +4,67 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — After stage B: the owner's words, a short way back to the work by the keyboard, keys that reach a tune only from the stave, and a board of cards that Fill could empty
+
+**Where this comes from:** the owner's answers of 22 December 2026 to stage B's open points (`docs/cohesion.md`, "The
+owner's answers of 22 December 2026"), built on top of stage B. One defect was found on the way and is fixed here
+(KD106). No saved format changes: a board saved from any set of cards opens as before.
+- **Words, as the owner approved them.**
+  - The control that sets how long the next card is held is named **Note length**, as the stave's is.
+  - The bells' set is **Bell cards** and the written pitches' set **Written note cards**; Rhythm's characters are
+    **Fruit characters** in Resources too. No two sets share a name. Their ids, addresses and saved boards are
+    unchanged.
+  - **The written note cards are one of Pitch's kinds.** Pitch's switch names three: Bells, Hand signs, Written note
+    cards. Their page is "Pitch: Create" and its way back is Pitch. They were Notation's, and had no way in once
+    Notation's Create became the stave.
+  - The start menu says "Reading music on the stave" and "Ready-made activities, in levels", and under Notation's
+    Create "Write a tune of your own on the stave and turn it into a video".
+  - See Song's guide names its steps as the steps do: 1. Upload, 2. Refine Grid, 3. Set Order, 4. Sync, then Export.
+  - **A Create page asks in its own words.** Clear asks about cards ("Clear all cards on this page?", "This takes all
+    3 cards off this page.", **Clear cards**), and no longer says that it cannot be undone, since Undo brings them
+    back. Start Over asks about a board, or on the stave a tune. The panel for a picture of one's own is "Add your own
+    picture", and says that the picture is not one of the video's cards. The rail's Delete says "Delete selected
+    card". See Song's own questions are as they were.
+  - A board that was made on another kind's page says which page it was made on, and the word "there" in "Open it
+    there to change its audio" is a link to that page. The link asks first, like any that leaves.
+  - Notation's Create shows no heading over the stave; a heading that a screen reader finds names the page "Notation:
+    Create".
+- **After "Stay here", the keyboard has a short way back to the work.** The focus is on the control that asked, in
+  every browser. The next Tab from it goes to the work: the stave on Notation's Create, the first card of the tray on
+  a board's page, Record on See Song's Sync view. It was 8 presses to the stave and 23 to a board's first card. It is
+  that one Tab only: Shift+Tab and every other key do what they did, and once the focus has been anywhere else the
+  page's own order is back.
+- **The stave's keys write only from the stave and its own controls.** With the focus on Make my video, Download PDF,
+  Practise the rhythm or a setting, a letter no longer writes a note and Delete no longer takes one out. With the
+  focus nowhere, Delete and Backspace act only where the stave was the last thing pressed or typed on.
+- **KD106, found on the way and fixed: a board of cards is not offered Fill or Match.** They are See Song's tools for
+  a sheet that was uploaded. Beside a board of cards, Fill emptied the board without a word (one Undo brought the
+  cards back) and Match selected every card. Neither is on a Create page's rail now, and with them gone the rail fits
+  a 1280 by 800 window without scrolling. See Song's own page keeps both.
+- **Kept as they are, and said:** the sound levels, for now (the comparison by ear is still to do); and a melody is
+  always played at its pitches, on the bell, the xylophone or the organ, never on the woodblock, which is for the
+  count-in.
+- **Found in See Song's own code and left for See Song's own work:** See Song's Clear question still says "This can't
+  be undone.", though Undo brings the tiles back; the report after a file is opened speaks of tiles, and of "reload
+  See Song", on every page; See Song's Delete key takes the selected tiles out from any focus that is not a text box,
+  on a board of cards too; and once a tile is selected the rail's Delete button shows the words "Delete Selected (1)"
+  in place of its picture.
+
+Tests: in the unit tests, `place.test.ts` (a Create page's own words; the note for a board made elsewhere, as words
+and as a link; the written note cards in Pitch) and `tune-sounds.test.ts` (a melody at its pitches, never on the wood
+block): 1,416 pass, none fail. In the browser, `place.spec.ts` (the focus after Stay here, by Enter, Escape and a click
+beside the question; the next Tab to the cards, to the stave and to Record, and no further; a browser that does not
+focus a link it is clicked on, for a link and for the logo; no Tab kept for a control that could not take the focus
+back; a page's own questions and hints), `make-kinds.spec.ts` (Pitch's three kinds; KD106 on each of the five screens
+of cards, and See Song's rail as it was), `notation-make.spec.ts` (the stave's keys from the stave alone),
+`rhythm-make.spec.ts` (the note for a board made elsewhere: its words, its link, and read out), `pitches-make.spec.ts`,
+`c08-sync.spec.ts` and `c18-brand.spec.ts`. The whole Chromium suite on the final code: 879 passed, none failed and
+none passed only on a second try (25.5 minutes). Faults put into the new code one at a time, to see whether a test
+notices: 54, of which 49 were caught. Four of the five not caught showed tests that were missing: a click beside the
+question, the logo as the control that asked, a Tab kept for a control that could not take the focus back, and the
+note read out. Those tests are written, and each of the four faults now fails its own. The fifth changes nothing: it
+leaves the stave page's hidden heading unfilled, and the page's markup already holds the same words.
+
 ## Unreleased — Joined on the surface: a way back that can be seen, Resources and Create linked, each Create page named as itself
 
 **Where this comes from:** stage B of the route to one app whose sections work towards one thing (`docs/cohesion.md`),

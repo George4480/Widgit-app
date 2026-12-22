@@ -418,3 +418,83 @@ could be louder there, and is not changed.
 - Until the page's script has started, a Create page shows See Song's bar and its Upload view, the way back reading
   Menu. It was so for the steps and the view; the way back follows the same rule, and is put right first.
 
+
+## Stage B follow-ups: as built (22 December 2026; draft PR #115)
+
+Built on top of stage B from the owner's answers of 22 December (above). No saved format changes.
+
+**What a teacher gains**
+- **The words the owner approved.** "Note length" names the control that sets how long the next card is held. The
+  bells' set is "Bell cards", the written pitches' set "Written note cards", Rhythm's characters "Fruit characters" in
+  Resources too. The start menu says "Reading music on the stave", "Ready-made activities, in levels" and, for
+  Notation's Create, "Write a tune of your own on the stave and turn it into a video". See Song's guide names its steps
+  as the steps do.
+- **The written note cards have a way in again.** They are one of Pitch's three kinds, beside the bells and the hand
+  signs, and their page is "Pitch: Create".
+- **A Create page asks in its own words:** Clear of its cards, Start Over of a board or a tune, Delete of the selected
+  card, and the panel for a picture of one's own says what the picture is not.
+- **A board made on another kind's page** names that page and links to it.
+- **By the keyboard, a short way back to the work.** After "Stay here" the focus is on the control that asked, and the
+  next Tab from it is the work: the stave, a board's first card, or Record on See Song's Sync view.
+- **Nothing but the stave alters a tune.** The stave's keys write from the stave and its own controls, and Delete and
+  Backspace with the focus nowhere act only where the stave was last used.
+- **Fill can no longer empty a board of cards** (KD106, below).
+
+**The code**
+- `src/teach/place.ts`: `CreateWords`, a Create page's own questions and hints; `madeFromOther`, the note for a board
+  made on another page, as the words before a link, the link and the words after it; the written note cards in Pitch
+  (`SECTION_OF`); what Create is, by section (`CREATE_ABOUT`).
+- `src/teach/resource-sets.ts`: each set names its section's other kinds (`others`); the switch is built from that
+  (`src/workspace/make-board.ts`).
+- `index.tsx`: `showConfirm` takes the control that asked (`from`) and tells whoever asked that the question was
+  refused (`onCancel`); `leaveFor` passes both; `workStart` finds where the work on show begins, by a view's
+  `data-work-start` mark; `nextTabGoesToWork` gives that one Tab; `showPlace` sets the page's own hints;
+  `updateMakeUI` takes See Song's two sheet tools off the rail while a board of cards is made.
+- `src/workspace/stave-maker.ts`: the editing surface (the stave, the note lengths, the pitch keys, Rest and the
+  arrows), and whether the last press or key was on it.
+- The Clear and Start Over handlers, the Record button's mark and See Song's guide are in See Song's part of the page:
+  they were changed before the work was divided between two sessions, and are listed in the pull request.
+
+**Found on the way, recorded and fixed**
+- **KD106:** on a Create page the rail beside a board of cards offered See Song's Fill and Match, which are for a sheet
+  that was uploaded. Fill reads a sheet's tiles again from its picture; a board of cards has a blank page under it, so
+  Fill took every card off, and said nothing. One Undo brought them back. Match selected every card. Found while the
+  rail's words were being read; it is the same on the main branch. Neither is offered now while a board of cards is
+  made, as "Add an empty tile" never was. See Song's page keeps both.
+- **Two of this work's own notes were wrong and are corrected:** "Add an empty tile" was already hidden on a Create
+  page, so only Delete's word needed changing there; and the written note cards' test still expected no switch.
+
+**What was tested**
+- Unit (1,416 tests pass): `place.test.ts` (a Create page's own words; the note for a board made elsewhere, as words
+  and as a link; the written note cards in Pitch) and `tune-sounds.test.ts` (a melody at its pitches, never on the
+  wood block).
+- Browser: `place.spec.ts` (the focus after Stay here, by Enter, Escape and a click beside the question; the next Tab
+  to the cards, the stave and Record, and no further; a browser that does not focus a link it is clicked on, for a
+  link and for the logo; a page's own questions and hints), `make-kinds.spec.ts` (Pitch's three kinds; KD106 on each
+  of the five screens of cards), `notation-make.spec.ts` (the stave's keys from the stave alone), and
+  `rhythm-make.spec.ts` (the note for a board made elsewhere: its words, its link, and read out).
+- The whole Chromium suite on the final code: 879 passed, none failed and none passed only on a second try (25.5
+  minutes).
+- Faults put into the new code one at a time, to see whether a test notices: 54, of which 49 were caught.
+  - Four of the five not caught showed tests that were missing: a click beside the question; the logo as the control
+    that asked; a Tab kept for a control that could not take the focus back; the note read out. Those tests are
+    written, and each of the four faults now fails its own.
+  - The fifth changes nothing: it leaves the stave page's hidden heading unfilled, and the page's markup already holds
+    the same words.
+- Not tested here, and still a person's to check: a screen reader, Safari, a real phone and a real tablet.
+
+**Kept as they are, by the owner's word**
+- The sound levels, for now. The comparison by ear (equal loudness, no clipping, the accent on the bar's first beat)
+  is still to do, and is the owner's.
+- A melody is played at its pitches and never on the woodblock, which is for the count-in.
+
+**Open: found in See Song's own code, not changed**
+- See Song's Clear question says "This can't be undone.", though Undo brings the tiles back.
+- The report after a file is opened speaks of tiles, and of "reload See Song", on every page; it cannot tell that it
+  is shown on a Create page.
+- See Song's Delete key takes the selected tiles out from any focus that is not a text box. On a board of cards it is
+  the same key, so the owner's answer 6 is met on the stave and not yet on a board of cards.
+- Once a tile is selected the rail's Delete button shows the words "Delete Selected (1)" in place of its picture and
+  its label, on every page.
+- The page's footer says "your files never leave your device". What can be claimed is to be settled by a trace of
+  the network, which has not been run.
