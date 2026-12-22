@@ -511,6 +511,88 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect(shown.data.equals(video.data), 'the preview of stage 1 is its video\'s frame').toBe(true);
     });
 
+    // KD107 and KD108: what a stage leaves in sight of a beat it hides, in a tune written on the stave. The pitch under a
+    // note is written outside its box, and a stage covers the box; a note held over a bar line is written again in the
+    // next box, said again by a card tied on, and (over a line's end) shown again as a bell.
+    /** A stage 1 that hides `beats` behind a blank tile, on the Sync view of the video saved in `style`. */
+    async function hideBeats(page: Page, style: 'sheet' | LanesStyle, beats: readonly number[]): Promise<void> {
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        if (style !== 'sheet') await chooseLanes(page, style);
+        const saved = await saveAnyway(page);
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'tune.json' });
+        await stagesSwitch(page).check();
+        await levelButton(page, 1).click();
+        for (const b of beats) await navItems(page).nth(b).click();
+        await modeButton(page, 'Blank tile').click();
+        expect((await hook(page, 'getStages')).steps).toEqual(BEATS.map((b) => (beats.includes(b) ? 1 : 0)));
+    }
+    /** Where the pitch under a beat's note is written: under its box and as wide, 1.9 stave spaces deep under a box of 7.3. */
+    const pitchUnder = (box: Rect): Rect => ({ x: box.x, y: box.y + box.height, width: box.width, height: (box.height * 1.9) / 7.3 });
+    const darkIn = (p: Pixels, r: Rect) => [...pixelsIn(p, r)].filter(({ c }) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 110).length;
+
+    test.fail('in the lanes, a stage that hides a note covers the pitch written under its box', {
+        tag: ['@known-defect', '@KD107', '@C09'],
+        annotation: {
+            type: 'known-defect',
+            description: 'In a lanes video a stage covers a hidden beat\'s box on the stave and the card in its column, and leaves in sight what gives the beat away: the pitch written under the box, which is outside it (drawStave, src/lanes/draw.ts, masks boxRectOf alone); the bar along a hidden note\'s held beats, at the note\'s own height; and the ties.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(150_000);
+        await hideBeats(page, 'lanes', [1]);
+        const H = 360, g = geoOf('lanes', 640, H);
+        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 }));
+        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
+        const under = pitchUnder(boxIn(g, 1));
+        expect(darkIn(full, under), 'the full video writes the A under its note').toBeGreaterThan(8);
+        expect(darkIn(stage, under), 'and the stage, which hides the A, does not').toBe(0);
+    });
+
+    test.fail('in the lanes, a stage that hides the beat a note is struck on hides the bell written again on the next line', {
+        tag: ['@known-defect', '@KD107', '@C09'],
+        annotation: {
+            type: 'known-defect',
+            description: 'A stage hides a card by the beat of its own column (drawCard, src/lanes/draw.ts: stage.hidden(p.from)). A note held over a bar line has a second column: with only its first beat hidden, the second shows the note written again on the stave, the card tied on, and in the grid the bell written again, in full.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(150_000);
+        await hideBeats(page, 'lanesGrid', [3]);
+        const H = 360, g = geoOf('lanesGrid', 640, H);
+        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 }));
+        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
+        // The bell struck is covered; so must be the bell written again at the start of the next line.
+        expect(differ(full, stage, pictureIn(g, 'pitch', 3)), 'ti at beat 3 is covered').toBeGreaterThan(5);
+        expect(differ(full, stage, pictureIn(g, 'pitch', 4)), 'and ti written again at beat 4').toBeGreaterThan(5);
+    });
+
+    test.fail('on the sheet of a tune written on the stave, a stage that hides a note covers the pitch written under its box', {
+        tag: ['@known-defect', '@KD108', '@C09'],
+        annotation: {
+            type: 'known-defect',
+            description: 'On the sheet (drawSheetFrame, index.tsx) a stage covers a hidden cue\'s tile, which for a tune written on the stave is the beat\'s box (src/notation/stave-board.ts, beatBoxOf). The pitch under the note is drawn on the board\'s page outside the box, so it stays in sight under the cover; and a note held over a bar line is written again, tied, in the next box.',
+        },
+    }, async ({ page }) => {
+        test.setTimeout(150_000);
+        await hideBeats(page, 'sheet', [3]);
+        expect(await presentation(page)).toBe('sheet');
+        const H = 360;
+        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 0 }));
+        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
+        // Where the two videos differ is the cover over the F sharp's box. The pitch is written just under it.
+        const cover = extentIn(full, { x: 0, y: 0, width: 640, height: H }, () => true);
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
+        for (const { x, y, c } of pixelsIn(full, { x: cover.x0, y: cover.y0, width: cover.x1 - cover.x0, height: cover.y1 - cover.y0 })) {
+            if (!c.some((v, j) => Math.abs(v - rgbAt(stage, x, y)[j]) > 24)) continue;
+            n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+        }
+        expect(n, 'the stage covers the box').toBeGreaterThan(50);
+        const under: Rect = { x: x0 - 4, y: y1 + 1, width: x1 - x0 + 8, height: (y1 - y0) * 0.45 };
+        expect(darkIn(full, under), 'the full video writes F sharp under its note').toBeGreaterThan(8);
+        expect(darkIn(stage, under), 'and the stage, which hides it, does not').toBe(0);
+    });
+
     test('saved and opened again, as its project file and as its package, it is in lanes as it was: every frame the same', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
