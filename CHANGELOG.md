@@ -4,6 +4,29 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A board of cards shows what it says when a press changes nothing in sight (KD109)
+
+**Where this comes from:** found on 22 December 2026 while building stage C, and live until this lands. A Create page
+with a board of cards spoke through a status region hidden from sight, and nowhere else. Make my video pressed on an
+empty board said "Put at least one card on the board first." to a screen reader, and to the eye did nothing at all.
+- **A notice in sight** for what has nothing else to show for it: an empty board asked for its video, a card pressed on
+  a full page, a picture that cannot be read, a board that cannot be timed, and the cards the board keeps when the
+  Pentatonic box is ticked.
+- **Over the foot of the board,** above the tray. It takes no room, so nothing moves when it comes and goes, and a
+  press goes through it to what is under it.
+- **No clock.** It stays until the next thing is said, or the next press or key.
+- **On a phone or a tablet held upright,** where the page is one long column, it holds to the top of the window: the
+  tray may be off the screen when Make my video is pressed.
+- **Said once.** A reader has the words from the status region, as before; the notice is hidden from it.
+- **Unchanged:** what a press can be seen to do is only said, as it was: a card placed, the hands shown without their
+  words. Notation's Create shows what it says under its stave, as it did.
+
+Tests: KD109's expected failure, now an ordinary test in `rhythm-make.spec.ts` (the two refusals in sight, where the
+notice stands, hidden from a reader, readable at 4.5:1, a press through it, no clock, taken away by a key, by a press
+that says nothing and by a card set off with no press at all; a card placed not written out), with two more at 390 x
+800 and 768 x 1024; and the Pentatonic box's notice in `pitch-make.spec.ts`. 3 more browser tests (903 in all). Faults
+put in one at a time: 16, all caught once one check was added (15 before it).
+
 ## Unreleased — Pentatonic scales: Pitch's and Notation's levels, and a Pentatonic box on Pitch's Create
 
 **Where this comes from:** the owner, 22 December 2026: "pentatonic scales". Nothing here knew one. The only scale was

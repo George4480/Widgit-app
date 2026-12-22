@@ -874,6 +874,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await inSight(page, EMPTY), 'still there: nothing was pressed').toBe(true);
         await page.keyboard.press('Shift');
         await expect.poll(() => inSight(page, EMPTY)).toBe(false);
+        await expect(shown, 'gone, not left standing empty').toBeHidden();
         // Asked again, it is shown again; the next press takes it away, and what that press says is not shown: a card
         // placed is seen on the board.
         await page.locator('#btn-make-video').click();

@@ -835,10 +835,50 @@ Each choice is named below and is the owner's to change.
   Not started.
 - **The written note cards are a scale on C alone.** The pentatonic scales on F and G also need no sharp or flat (F, G,
   A, C, D and G, A, B, D, E), and the box does not offer them.
-- **The box's words are spoken, not shown.** What a card maker says is read out and not written on the page (found on
-  22 December, not yet recorded as a defect). The tray shows what the box did; that the board keeps a card does not
-  show.
+- **The box's words were spoken, not shown.** What a card maker says was read out and not written on the page. It is
+  recorded as KD109 and fixed in the pull request stacked on this one (below).
 - **The lanes' title square** still says "G major".
 - **The minor pentatonic** (a tune that ends on la) needs the la and the sol below do. The bells have neither; the
   stave has them in G and F.
 - A person's checks: how the two choosers read on a real phone, and with a screen reader.
+
+## What a board of cards says, in sight: as built (22 December 2026; a draft PR stacked on #119; KD109)
+
+**The defect.** A Create page with a board of cards spoke through a status region hidden from sight, and nowhere else.
+Where a press changes nothing a person can see, a sighted teacher was told nothing. Make my video on an empty board
+did, to the eye, nothing at all. It is live until this lands, on every screen of cards. Found while mapping stage C's
+second part, which has to say why a board of bells cannot be shown on the stave.
+
+**The fix**
+- **Two ways to speak** (`MakeDoor` in `src/workspace/make-door.ts`). `say` is read out, as before. `tell` is read out
+  and shown. A maker tells what has nothing else to show for it: an empty board asked for its video, a full page, a
+  picture that cannot be read, a board that cannot be timed, the cards the board keeps under the Pentatonic box. It
+  says what a press can be seen to do: a card placed, the hands shown without their words.
+- **The notice** stands over the foot of the board, in the middle of the tray's width. It takes no room, lets a press
+  through, and is hidden from a reader, who has the words from the status region.
+- **No clock.** It goes at the next thing said, or the next press or key. The press that brought it comes before it,
+  so it is not taken away by its own press.
+- **On a long page** (under 900 px wide, where the page is one column) it holds to the top of the window.
+
+**Choices that are the owner's**
+- **A notice, and not a line that is always there.** Notation's Create keeps a line under its stave for whatever it
+  last said. A line like it here costs the board about 25 px of height at 1280 x 720, where the first row of cards is
+  already cut off at the foot, and it would say "Beet placed in slot 1 of 24." under a card everyone can see land.
+- **Only what has nothing else to show for it.** The other way is to show everything said.
+- **Where it stands.** Over the foot of the board it covers a strip of the board until the next press. It could hold
+  to the top of the window at every size, as it does on a long page.
+
+**What was tested**
+- Browser: 3 new tests (903 in the suite), in `rhythm-make.spec.ts`, and the Pentatonic box's notice in
+  `pitch-make.spec.ts`. The eleven files that use a Create page: 182 passed.
+- KD109's test was first written as an expected failure, and run once as an ordinary test to see that it fails at the
+  check that the words are in sight, and nowhere before it.
+- Faults put in one at a time: 16, all caught, each by a failing check. One was not at first: the notice emptied and
+  left standing. A check that it is gone now catches it.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+
+**Open**
+- A person's checks: whether the notice is noticed on a classroom's screen, and on a real phone; a screen reader
+  hearing the words once and not twice.
+- The note for a board made on another page, and the Audio panel's own status, are shown where they always were.
