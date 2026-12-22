@@ -929,14 +929,10 @@ function setupEventListeners() {
                 const temp = appState.files.audioVocal;
                 appState.files.audioVocal = appState.files.audioBacking;
                 appState.files.audioBacking = temp;
-                
-                // Update UI
-                dom.upload.statusVocal.textContent = appState.files.audioVocal ? appState.files.audioVocal.name : "No audio loaded";
-                dom.upload.statusBacking.textContent = appState.files.audioBacking ? appState.files.audioBacking.name : "No audio loaded";
-                
-                dom.upload.cardVocal.classList.toggle('filled', !!appState.files.audioVocal);
-                dom.upload.cardBacking.classList.toggle('filled', !!appState.files.audioBacking);
-                
+
+                // Each card's line, and the list of names under it with the × that removes that song (KD02: the
+                // lists were left as they were, so a name stood under the card it had left and its × removed the other).
+                renderUploadedFilesList();
                 cardOther.classList.remove('selected');
             } else {
                 cardType.classList.add('selected');

@@ -68,28 +68,42 @@ test('board mode: Save is enabled once a board has been created', {
     await expect(page.locator('#btn-global-save')).toBeEnabled({ timeout: 2_000 });
 });
 
-test.fail('after the audio cards are swapped, the file lists follow the files, and the × beside a name removes that file', {
-    tag: ['@known-defect', '@KD02', '@C02'],
-    annotation: {
-        type: 'known-defect',
-        description: 'After the vocal and backing cards are swapped, the file lists under them still name the old files, '
-            + 'so the × beside a name removes the other file. The card click handler (handleAudioCardClick, index.tsx 759) '
-            + 'updates the status lines but does not redraw the lists (renderUploadedFilesList, 1312). Plan: known defect.',
-    },
+// KD02, fixed (pending release): swapping the two songs' cards changed the line on each card and left the lists of
+// names under them as they were, so each name stood under the card it had left and its × removed the other song. A
+// swap now draws both lists again.
+test('after the audio cards are swapped, the file lists follow the files, and the × beside a name removes that file', {
+    tag: ['@KD02', '@C02'],
 }, async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, [
         fixtureFile('boards/a4p-4x4.pdf'), fixtureFile('audio/song8-full-44k.wav'), fixtureFile('audio/song30-backing-44k.wav'),
     ]);
+    const names = (list: string) => page.locator(`${list} .card-file-item span`).allTextContents();
+    const shown = async () => ({
+        vocal: await names('#list-vocal'), backing: await names('#list-backing'),
+        lines: [await page.locator('#status-vocal').textContent(), await page.locator('#status-backing').textContent()],
+    });
+    expect(await shown()).toEqual({ vocal: ['song8-full-44k.wav'], backing: ['song30-backing-44k.wav'], lines: ['song8-full-44k.wav', 'song30-backing-44k.wav'] });
+
     await page.locator('#card-vocal').click();
     await page.locator('#card-backing').click();
     expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'song30-backing-44k.wav', backing: 'song8-full-44k.wav' });
+    expect(await shown()).toEqual({ vocal: ['song30-backing-44k.wav'], backing: ['song8-full-44k.wav'], lines: ['song30-backing-44k.wav', 'song8-full-44k.wav'] });
+    // Neither card is left chosen, so the next click starts a new swap.
+    await expect(page.locator('#card-vocal.selected, #card-backing.selected')).toHaveCount(0);
 
-    const names = (list: string) => page.locator(`${list} .card-file-item span`).allTextContents();
-    expect({ vocal: await names('#list-vocal'), backing: await names('#list-backing') })
-        .toEqual({ vocal: ['song30-backing-44k.wav'], backing: ['song8-full-44k.wav'] });
+    // Swapped back, the lists follow again.
+    await page.locator('#card-backing').click();
+    await page.locator('#card-vocal').click();
+    expect(await shown()).toEqual({ vocal: ['song8-full-44k.wav'], backing: ['song30-backing-44k.wav'], lines: ['song8-full-44k.wav', 'song30-backing-44k.wav'] });
+    await page.locator('#card-vocal').click();
+    await page.locator('#card-backing').click();
+
+    // The × beside a name removes that song, and leaves the other.
     await page.locator('.card-file-item', { hasText: 'song30-backing-44k.wav' }).locator('.remove-btn').click();
     expect(await hook(page, 'getFiles')).toMatchObject({ vocal: null, backing: 'song8-full-44k.wav' });
+    expect(await shown()).toEqual({ vocal: [], backing: ['song8-full-44k.wav'], lines: ['No audio loaded', 'song8-full-44k.wav'] });
+    await expect(page.locator('#generate-button'), 'one song is enough to go on').toBeEnabled();
 });
 
 test.describe('video import of micro', () => {

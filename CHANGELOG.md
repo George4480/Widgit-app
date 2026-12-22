@@ -4,6 +4,19 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Swapping the two songs' cards moves their names with them (KD02)
+
+**Where this comes from:** known defect KD02, and `docs/plan.md`, Release 1b, commit 4f.
+- **On the first view, with both songs chosen**, choosing the Full card and then the Backing card swaps the two songs.
+  The line on each card changed, but the list of file names under each card did not: each name stayed under the card
+  it had left, and the × beside it removed the other song. A swap now draws both lists again, so each name stands under
+  its own card and its × removes that song.
+- Nothing else about the cards changes: which song a name with "backing" or "full" in it goes to, the swap itself, and
+  when Create is offered.
+- Tests whose expectations changed: none. `known-defects/upload-define.spec.ts`: KD02's test is a normal test now, and
+  also checks the line on each card, a swap back, and that neither card is left chosen. Three deliberate breaks of
+  the change were all caught.
+
 ## Unreleased — The timing slider says which way it moves the pictures (KD24, KD25)
 
 **Where this comes from:** known defects KD24 and KD25, and `docs/plan.md`, Release 1b, commit 1f ("its label says
