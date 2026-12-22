@@ -3571,7 +3571,31 @@ async function addBlankPage() {
 function announceMake(text: string) {
     const live = document.getElementById('resource-live');
     if (live) { live.textContent = ''; live.textContent = text; }
+    // The next thing said takes away what was shown for the last (tellMake).
+    hideMakeNotice();
 }
+
+/**
+ * What a board of cards says that has nothing else to show for it (a refusal, a fault): read out as everything it says
+ * is, and shown over the foot of the board, in the tray's own corner of the page, until the next thing is said or the
+ * next press or key. It has no clock: it goes when the person does something. It was read out and never shown (KD109), so
+ * Make my video on an empty board did nothing a sighted teacher could see.
+ */
+function tellMake(text: string) {
+    announceMake(text);
+    const notice = document.getElementById('make-notice');
+    if (!notice) return;
+    notice.textContent = text;
+    notice.hidden = false;
+}
+function hideMakeNotice() {
+    const notice = document.getElementById('make-notice');
+    if (notice && !notice.hidden) { notice.hidden = true; notice.textContent = ''; }
+}
+// A press or a key is the person moving on: the press that brought a notice comes before it, so it is not taken away
+// by its own press.
+document.addEventListener('pointerdown', hideMakeNotice, true);
+document.addEventListener('keydown', hideMakeNotice, true);
 
 /** The blank project a made board begins as: one blank A4 page on the Define view, with any song already added. */
 async function startMakeProject() {
@@ -3684,6 +3708,7 @@ const makeDoor: MakeDoor = {
         };
     },
     say: announceMake,
+    tell: tellMake,
     holdExports: (work) => holdExportsUntil(work),
     onOpened: (listener) => { madeOpened = listener; },
     ownHistory(history) {

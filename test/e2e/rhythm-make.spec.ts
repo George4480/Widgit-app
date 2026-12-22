@@ -836,8 +836,10 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#define-symbols-view')).toBeVisible();
     });
 
-    // KD109: what a board of cards says is read out through a status region no one sees. A press that changes nothing in
-    // sight (a refusal) told a sighted teacher nothing: Make my video on an empty board did, to the eye, nothing at all.
+    // KD109, fixed: what a board of cards says was read out through a status region no one sees, and nowhere else. A
+    // press that changes nothing in sight (a refusal) told a sighted teacher nothing: Make my video on an empty board
+    // did, to the eye, nothing at all. Such words are now shown too, over the foot of the board, until the next press
+    // or key. What a press can be seen to do (a card placed) is still only said.
     /** Whether words stand on the page in sight: in something a person can see, not the one-pixel region a screen reader reads. */
     const inSight = (page: Page, words: string) => page.evaluate((text) => [...document.querySelectorAll<HTMLElement>('body *')].some((e) => {
         if (e.children.length > 0 || e.textContent?.trim() !== text || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
@@ -846,12 +848,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
             && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
     }), words);
 
-    test.fail('a refusal that changes nothing in sight is shown as well as said: Make my video on an empty board, and a card pressed on a full page', {
-        tag: ['@known-defect', '@KD109', '@C05'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A board of cards speaks through #resource-live alone (announceMake, index.tsx), which is hidden from sight (.vh). So "Put at least one card on the board first." and "Every slot is full. Add a page to keep going." are read out and never shown, and the press that brought them changes nothing a sighted teacher can see. Notation\'s Create shows what it says under its stave (#stave-said).',
-        },
+    test('a refusal that changes nothing in sight is shown as well as said: Make my video on an empty board, and a card pressed on a full page', {
+        tag: ['@KD109'],
     }, async ({ page }) => {
         const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page to keep going.';
         await startMaking(page);
@@ -860,7 +858,8 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#resource-live')).toHaveText(EMPTY);
         await expect.poll(() => inSight(page, EMPTY), 'the refusal is in sight').toBe(true);
         // Over the foot of the board: it takes no room, and covers neither the tray nor the row under it.
-        const shown = page.getByText(EMPTY, { exact: true }).last();
+        const shown = page.locator('#make-notice');
+        await expect(shown).toHaveText(EMPTY);
         const box = (await shown.boundingBox())!, trayBox = (await tray(page).boundingBox())!;
         expect(box.y + box.height, 'above the tray').toBeLessThanOrEqual(trayBox.y);
         expect(box.x, 'inside the tray\'s width').toBeGreaterThanOrEqual(trayBox.x);
@@ -879,7 +878,13 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // placed is seen on the board.
         await page.locator('#btn-make-video').click();
         await expect.poll(() => inSight(page, EMPTY)).toBe(true);
-        await card(page, 'Beet').click();
+        // A press anywhere is the person moving on, whatever it is on and whether or not it says anything.
+        await page.mouse.click(4, 4);
+        await expect.poll(() => inSight(page, EMPTY), 'a press that says nothing takes it away too').toBe(false);
+        await page.locator('#btn-make-video').click();
+        await expect.poll(() => inSight(page, EMPTY)).toBe(true);
+        // A card set off with no press and no key (as a switch or a voice does it): the next thing said takes it away.
+        await card(page, 'Beet').evaluate((button) => (button as HTMLElement).click());
         await expect(page.locator('#resource-live')).toHaveText('Beet placed in slot 1 of 24.');
         expect(await inSight(page, EMPTY)).toBe(false);
         expect(await inSight(page, 'Beet placed in slot 1 of 24.'), 'a card placed is seen, not written out').toBe(false);
@@ -896,6 +901,33 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
         expect(await inSight(page, FULL)).toBe(false);
     });
+
+    for (const size of [{ width: 390, height: 800 }, { width: 768, height: 1024 }]) {
+        test(`where the page is one long column the refusal holds to the top of the window, in view wherever the page is (${size.width} x ${size.height})`, {
+            tag: ['@KD109'],
+        }, async ({ page }) => {
+            const EMPTY = 'Put at least one card on the board first.';
+            await page.setViewportSize(size);
+            await startMaking(page);
+            const go = page.locator('#btn-make-video');
+            await go.scrollIntoViewIfNeeded();
+            await go.click();
+            await expect(page.locator('#resource-live')).toHaveText(EMPTY);
+            await expect.poll(() => inSight(page, EMPTY), 'in the window, though the tray may not be').toBe(true);
+            const box = (await page.locator('#make-notice').boundingBox())!;
+            expect(box.y, 'at the top of the window').toBeLessThanOrEqual(16);
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page does not scroll sideways').toBe(true);
+            // Scrolled, it stays in the window; the next press takes it away.
+            await page.mouse.wheel(0, -300);
+            await expect.poll(() => inSight(page, EMPTY)).toBe(true);
+            await card(page, 'Beet').scrollIntoViewIfNeeded();
+            await card(page, 'Beet').click();
+            await expect(page.locator('#resource-live')).toHaveText('Beet placed in slot 1 of 24.');
+            expect(await inSight(page, EMPTY)).toBe(false);
+        });
+    }
 
     test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind', async ({ page }) => {
         await startMaking(page);

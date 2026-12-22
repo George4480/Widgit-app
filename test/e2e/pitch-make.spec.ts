@@ -434,6 +434,9 @@ test.describe('make your own Pitch board @pitch-make', () => {
 
         await pentatonic(page).check();
         await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the 2 it already has.');
+        // In sight as well as said (KD109): that the board keeps a card is not something the tray shows.
+        await expect(page.locator('#make-notice')).toBeVisible();
+        await expect(page.locator('#make-notice')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the 2 it already has.');
         expect((await hook(page, 'getPages'))[0].tiles, 'the three cards are still on the board').toHaveLength(3);
         expect(await undoInfo(page), 'the box is no step to undo: it changed nothing on the board').toEqual(undo);
         await expect(card(page, 'Fa')).toHaveCount(0);
@@ -448,6 +451,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
         // The cards left place as they did, after the ones already there.
         await card(page, 'La').click();
         await expect(page.locator('#resource-live')).toContainText('La, held for 1 beat, placed in slot 3 of');
+        await expect(page.locator('#make-notice'), 'the next press takes the notice away').toBeHidden();
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
         const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));

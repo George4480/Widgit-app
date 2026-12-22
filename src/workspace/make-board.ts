@@ -130,12 +130,12 @@ function keepPentatonic(on: boolean): void {
 }
 
 /**
- * Fill the tray with a set's cards, in order. The Pentatonic box stands at the tray's end and is left where it is, so a
- * tray filled again from the box keeps the focus on it.
+ * Fill the tray with a set's cards, in order. What else is in the tray is left where it is: the Pentatonic box at its end
+ * (so a tray filled again from the box keeps the focus on it) and the page's notice over it.
  */
 function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) => void) {
     const end = tray.querySelector<HTMLElement>('#make-scale-field');
-    for (const child of [...tray.children]) if (child !== end) child.remove();
+    for (const child of tray.querySelectorAll(':scope > .tray-card, :scope > .tray-gap')) child.remove();
     const add = (node: HTMLElement) => { if (end) tray.insertBefore(node, end); else tray.append(node); };
     const away = new Set(pentatonic ? outsidePentatonic(set).map((card) => card.id) : []);
     tray.setAttribute('aria-label', `${set.title}${away.size > 0 ? ', pentatonic' : ''}: press one to put it in the next empty slot`);
@@ -203,7 +203,7 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
             const names = away.map((card) => card.name).join(' and ');
             // What is on the board stays, and is said: a card put away is still seen there, and can still be taken off.
             const onBoard = door.snapshot().flatMap((page) => page.tiles).filter((t) => away.some((card) => card.id === cardBySrc.get(t.picture)?.card)).length;
-            door.say(pentatonic
+            door.tell(pentatonic
                 ? `Pentatonic: ${names} are put away.${onBoard > 0 ? ` The board keeps the ${onBoard === 1 ? 'one' : onBoard} it already has.` : ''}`
                 : `Whole scale: ${names} are back.`);
         };
@@ -230,7 +230,7 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
                     for (const t of page.tiles) {
                         const known = cardBySrc.get(t.picture);
                         if (known?.beats === undefined || (known.bare ?? false) === bare || !set.cards.some((c) => c.id === known.card)) continue;
-                        try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bare, known.note ?? false)); } catch (e) { door.say((e as Error).message); return; }
+                        try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bare, known.note ?? false)); } catch (e) { door.tell((e as Error).message); return; }
                     }
                 }
                 if (swaps.size > 0) door.repicture(swaps);
@@ -344,7 +344,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
             })),
         })));
     } catch (e) {
-        door.say((e as Error).message);
+        door.tell((e as Error).message);
         return false;
     }
     const settings = again ? await door.settings() : undefined;
@@ -356,14 +356,14 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
             ...(settings ? { settings } : {}), ...(settings && marks ? { marks } : {}),
         });
     } catch (e) {
-        door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
+        door.tell(e instanceof BoardError ? e.message : 'The board could not be timed.');
         if (!(e instanceof BoardError)) console.error(e);
         return false;
     }
     if (!again) openDoor.busy('Making your video...');
     const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
     const result: SetOpenResult = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
-    if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); return false; }
+    if (result.ok === false) { openDoor.busy(null); if (result.message) door.tell(result.message); return false; }
     if (made.cleared.length) door.marksCleared(made.cleared);
     return true;
 }
@@ -534,11 +534,11 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
         const bare = set.bare === true && bareWord;
         return inTurn(async () => {
             let picture: HTMLImageElement;
-            try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
+            try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.tell((e as Error).message); return; }
             // Everything from here is synchronous, so two quick presses cannot take the same slot.
             const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
             const card = set.cards.find((c) => c.id === cardId)!;
-            if (!slot) { door.say('Every slot is full. Add a page to keep going.'); return; }
+            if (!slot) { door.tell('Every slot is full. Add a page to keep going.'); return; }
             door.placeTile(slot.page, cells[slot.cell], picture);
             door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
         });
