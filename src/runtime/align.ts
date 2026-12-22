@@ -13,6 +13,7 @@
 // The Worker is handed in (start), so the unit tests can stand in for one and run without a browser.
 
 import { checkAlignment, downmix, type AlignmentCheck, type Pcm } from '../audio/align';
+import { correctedLength, correctedTrack, type Correction } from '../audio/align-apply';
 
 /** What the page sends the Worker, and what comes back: the check, or why it could not be made. */
 export interface AlignRequest { id: number; full: Pcm; backing: Pcm }
@@ -86,4 +87,37 @@ export function alignInWorker(full: Pcm, backing: Pcm, start: () => AlignWorker 
         worker.postMessage({ id, full, backing }, [...new Set(buffers)]);
     });
     return { result, cancel: () => cancel() };
+}
+
+/** A recording that can be written to: what a browser's AudioBuffer is. */
+export interface WritableRecording extends Recording {
+    length: number;
+    copyToChannel(source: Float32Array, channel: number, start?: number): void;
+}
+
+/** Seconds of sound worked out between two rests, so a three-minute track never holds the page up. */
+const CORRECT_SECONDS = 4;
+
+/**
+ * The backing track moved to where the full track is (src/audio/align-apply.ts), as a new recording: every channel,
+ * at the recording's own rate. It is made a few seconds at a time, resting between, so the page goes on drawing.
+ * `make` gives the recording to write into (a browser's `createBuffer`); the one given is not changed.
+ */
+export async function correctRecording<T extends WritableRecording>(
+    recording: Recording & { length: number },
+    correction: Correction,
+    make: (channels: number, length: number, sampleRate: number) => T,
+    rest: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve)),
+): Promise<T> {
+    const rate = recording.sampleRate;
+    const channels = Array.from({ length: recording.numberOfChannels }, (_, ch) => recording.getChannelData(ch));
+    const length = correctedLength(recording.length, rate, correction);
+    // A recording has at least one sample: a correction that leaves nothing of the track leaves one sample of silence.
+    const out = make(recording.numberOfChannels, Math.max(1, length), rate);
+    const block = Math.round(CORRECT_SECONDS * rate);
+    for (let from = 0; from < length; from += block) {
+        if (from > 0) await rest();
+        correctedTrack(channels, rate, correction, from, Math.min(block, length - from)).forEach((data, ch) => out.copyToChannel(data, ch, from));
+    }
+    return out;
 }
