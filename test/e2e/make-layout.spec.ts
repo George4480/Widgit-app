@@ -451,16 +451,10 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
       });
     }
 
-    // KD111. A window too short for the tray, the strip and the page together. The stage hides what does not fit (See
-    // Song's rule for its own page, which has only the board in this column). With the cards under the page that was the
-    // cards' row of controls: at 900 x 600 Make my video could not be reached at all. With the cards over it, it is the page.
-    test.fail('in a window too short for it all nothing is out of reach: the column scrolls to the page and back to the cards, and Make my video answers', {
-        tag: ['@known-defect', '@KD111', '@C17'],
-        annotation: {
-            type: 'known-defect',
-            description: 'The Define view\'s column hides what it cannot show (overflow: hidden on .stage-main in the window-fit rules). A board of cards has its tray, its strip and its page in that column, so in a short window (900 x 600 on Pitch\'s bells) the page is cut off out of reach. While the cards stood under the page, as they do in what is live, the part cut off was the row with Make my video.',
-        },
-    }, async ({ page }) => {
+    // KD111. A window too short for the tray, the strip and the page together. The stage hid what did not fit (See Song's
+    // rule for its own page, which has only the board in this column), and with the cards under the page that was the
+    // cards' row of controls: at 900 x 600 Make my video could not be reached at all. Here the column scrolls.
+    test('in a window too short for it all nothing is out of reach: the column scrolls to the page and back to the cards, and Make my video answers', { tag: ['@KD111'] }, async ({ page }) => {
         await open(page, 'pitch', { width: 900, height: 600 });
         await expect.poll(() => arrangement(page)).toEqual({ ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls' });
         const m = await measured(page);

@@ -1869,6 +1869,9 @@
            columns, where a card stays its size. The stage is a size container (See Song's rule), so the room is asked
            of it: nine cards, each with 4 px and a line of word under it, 4 px between them, and the rail's own 8 px. */
         @media (min-width: 900px) and (min-height: 540px) {
+            /* A window too short for the tray, the strip and the page together: the column scrolls to what is under it.
+               (See Song's rule hides what does not fit: its own page has only the board in this column.) */
+            body.make-cards #define-symbols-view .stage-main { overflow-y: auto; }
             /* In a short stage Refine Grid's ten or more tools take three columns (See Song's rule, to 470 px). A board
                of cards has nine: from 406 px they fit in two, five rows of 54 px cards with the rail's own 8 px counted,
                and the tray, the strip and the page have the third column's width. (A smaller card is narrower than the
