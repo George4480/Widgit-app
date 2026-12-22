@@ -1123,7 +1123,13 @@ ordinary tests in `known-defects/project-undo-settings.spec.ts`.
 - the teaching settings read back from anything kept, calm motion following the device until chosen;
 - the keys Pitch is heard in: each round's do from the B♭ below middle C to the F above it, from the seed, never the same
   twice running; a fifth stays a fifth (do and sol 1.5 apart, measured) in every key;
-- the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should.
+- the addresses (`route.ts`) drop what they cannot use and write back the same; the sounds fall where they should;
+- **the pentatonic scale** (do, re, mi, sol and la): its five degrees, no two a semitone apart, the two it leaves out
+  each a semitone from one it keeps; Pitch's and Notation's levels on it, none with fa or ti (F or B on the stave), a
+  whole-scale level that has neither being the same level and any other marked as the pentatonic scale's own, as many
+  levels as the whole scale's and each as long and with as wide a step, the last being the scale with the high do;
+  Rhythm having no scale; a pentatonic level named as one; and its address, read after the look and nowhere else, an
+  address with no scale being the whole scale's. Every rule of a round above is checked on the pentatonic levels too.
 
 `test/unit/stave.test.ts` tests the stave cards' drawing: each note half a space above the last, middle C on its ledger
 line, the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label
@@ -1134,6 +1140,15 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
 `test/e2e/resources.spec.ts` (`@resources`) tests the page:
 - the menu's Notation page leading to it and back;
 - the levels in the look last used, a look changed in place, Back and Forward through the screens;
+- the pentatonic scale: the Scale choice beside Cards, each choice a full touch target; the whole scale until it is
+  chosen; chosen, the address saying so, the levels named and described as the model has them, each level's pictures
+  the five bells and the high do and never fa or ti; a look changed on the same scale; a level of it named in its
+  heading and the tab's title, offering the five notes; Stop going back to the pentatonic levels; a shared level named
+  plainly; the scale kept for another activity and for Notation (C, D, E, G, A and high C to choose from); an address
+  with no scale opening the whole scale, which is then the one kept; and Rhythm with no Scale choice;
+- a pentatonic level played to its end: all eight rounds from the five notes; its best score kept under the level's
+  own name and the whole scale's level 3 left as it was; Choose a level and Back staying on the scale; the button to
+  the next level naming it and opening it; a level the scales share showing its one best on both;
 - a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
   by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
 - the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a

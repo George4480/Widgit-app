@@ -624,7 +624,7 @@ the sound is as it was.
   on a syllable card, the rim of a bell. The strip is the stage's own setting, as on the sheet.
 - How pale a card that goes on is (45% of its picture), and its dashes, are this build's choice.
 
-## Stage C: as built so far (22 December 2026; a draft PR stacked on #116)
+## Stage C: as built so far (22 December 2026; draft PR #118, stacked on #116)
 
 The owner, 22 December: "Stage C next. Implement read-only Practise the pitch from Notation, See it on the stave from
 compatible bells boards, and Lanes for compatible bells boards. Preserve each environment's independent functionality.
@@ -729,3 +729,86 @@ shapes them.
 - Hand signs in the view.
 - A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
 - A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
+
+## Pentatonic scales: as built so far (22 December 2026; a draft PR stacked on #118)
+
+**What was asked.** The owner, 22 December, in two words: "pentatonic scales". A question put back (where, and in what
+order the notes should come) was closed unanswered when the session restarted, so what follows is this build's reading.
+Each choice is named below and is the owner's to change.
+
+**What the app had**
+- **No scale but the seven-note one.** A tune's note is a degree of the major scale, 1 to 7, and nothing named any
+  other set of notes.
+- **Levels that leave a pentatonic class early.** Pitch's and Notation's levels bring in fa at level 3 (level 2 of the
+  dictations), before la. Without fa and ti a class could use two levels of Aural perception and one dictation.
+- **Create pages that always offer all eight notes.**
+- **One label that says more than was chosen.** The lanes' title square calls a tune with do on G "G major". For a
+  pentatonic tune that is the wrong word. Not changed yet.
+
+**The scale**
+- Do, re, mi, sol and la: degrees 1, 2, 3, 5 and 6 (`PENTATONIC` in `src/music/pitch.ts`). Fa and ti are the two
+  degrees a semitone from a neighbour, so no two notes of it are a semitone apart.
+- Movable do, as everything else here: the same five degrees whatever note do is on. A tune's notes are kept as they
+  were, so no saved file changes and a pentatonic tune is a tune that uses these degrees.
+
+**Part 1: the activities' levels** (`src/exercises/`)
+- **A Scale choice** on an activity's levels in Pitch and Notation, beside Cards: Whole scale or Pentatonic.
+- **The levels.** The whole scale's levels with no fa and no ti are the same levels, as the same objects, so a best
+  score is one record on both scales. After them: the pentatonic scale, then the scale with the high do.
+
+  | | Whole scale | Pentatonic |
+  |---|---|---|
+  | Aural perception 1 | do, sol, high do | the same level |
+  | Aural perception 2 | do, mi, sol, high do | the same level |
+  | Aural perception 3 | do to sol, by step | do, re, mi, sol, la |
+  | Aural perception 4 | every note | do, re, mi, sol, la, high do |
+  | Melodic dictation 1 | three notes from do, mi, sol | the same level |
+  | Melodic dictation 2 | four notes from do to sol | four notes from do, re, mi, sol, la |
+  | Melodic dictation 3 | five notes from every note | five notes from the scale and the high do |
+
+  Notation's three activities are the same on C: C, D, E, G and A, then with high C.
+- **The address** says the scale after the look (`#pitch/perception/bells/pentatonic/3`). One that names no scale is
+  the whole scale's, so every link kept before opens what it did. The scale last shown is kept on the device, once for
+  Pitch and Notation.
+- **A level only the pentatonic scale has** is named as one wherever it stands alone ("Level 3, pentatonic"), and
+  keeps a best score of its own.
+
+**Choices that are the owner's**
+- **Where.** The activities first, because that is where a pentatonic class was stopped. Create is next (below).
+- **The order of the notes.** The levels grow as the whole scale's do, wide apart first: do and sol, then mi, then the
+  whole pentatonic scale, then the high do. Pentatonic singing is more often taught from sol and mi outwards: sol and
+  mi, then la, then do, then re. That order is a change of the lists in `model.ts`, and of nothing else.
+  - A level of two notes cannot be a perception level as the rounds are made: the note shown would give the answer
+    away in six rounds of eight. A route from sol and mi would begin with mi, sol and la, or the rounds would have to
+    hear the same note again far more often.
+- **Level 3 brings in re and la together.** The whole scale's level 3 brings in two notes as well (re and fa). A level
+  between, with re alone or la alone, would make five levels.
+- **One choice for Pitch and Notation, kept apart from the Create pages.** A class is on one scale, so Notation opens
+  on the scale last shown in Pitch. The Create pages will keep their own.
+- **"Whole scale" and "Pentatonic"** are the two names. The whole scale's last level already called itself "The whole
+  scale".
+
+**What was tested**
+- Unit (1,563 tests pass, 3 of them new, in `exercises.test.ts`): the scale's five degrees; the levels on it; the
+  addresses. The tests that walk every level and check every rule of a round now walk the pentatonic levels too.
+- Browser (2 new tests, 897 in the suite, in `resources.spec.ts`): the choice, the address, what is kept, what an old
+  link opens, Rhythm without the choice; and a pentatonic level played to its end. The three tests that every screen
+  fits without scrolling also open the new screens. The four files that use the Resources page: 101 passed.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+- Faults put into the new code one at a time: 40, of which 39 were caught, each by a failing check. The one not caught
+  counts a pentatonic address's levels against the whole scale's list: the two lists are as long, which a test pins,
+  so it changes nothing.
+- A mistake of this build's own, caught by a count: an edit to `resources.spec.ts` cut out the existing test of a whole
+  perception level. The suite's count came to one fewer than it should; the test was put back unchanged.
+
+**Open**
+- **Create.** A Pentatonic choice on Pitch's Create that puts fa and ti away from the tray, for the bells, the hand
+  signs and the written note cards (on C: F and B). A board that already has them keeps them.
+- **Notation's Create.** A note is written there four ways (a pitch key, a typed pitch, a click on a line or space, and
+  an arrow that moves a note a step), so a pentatonic choice has to settle each: refuse fa and ti, or step over them.
+  Not started.
+- **The lanes' title square** still says "G major".
+- **The minor pentatonic** (a tune that ends on la) needs the la and the sol below do. The bells have neither; the
+  stave has them in G and F.
+- A person's checks: how the two choosers read on a real phone, and with a screen reader.

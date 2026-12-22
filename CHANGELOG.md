@@ -4,6 +4,43 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pentatonic scales: Pitch's and Notation's levels on the pentatonic scale
+
+**Where this comes from:** the owner, 22 December 2026: "pentatonic scales". Nothing here knew one. The only scale was
+the seven-note one, and Pitch's and Notation's levels brought in fa at level 3 (level 2 of the dictations), before la.
+A class working without fa and ti could use the first two levels of Aural perception and the first dictation, and no
+further (`docs/cohesion.md`, "Pentatonic scales: as built so far").
+- **A Scale choice on an activity's levels,** beside Cards, in Pitch and in Notation: Whole scale or Pentatonic. Rhythm
+  has no notes, so it has no such choice.
+- **The pentatonic levels.** Do, re, mi, sol and la: the scale without fa and ti.
+  - The levels with no fa and no ti are the same levels on both scales, each with its one best score: levels 1 and 2 of
+    Aural perception (do, sol and the high do; then mi too) and level 1 of Melodic dictation.
+  - After them comes "The pentatonic scale: do, re, mi, sol and la", and last the scale with the high do.
+  - As many levels as the whole scale has, each asking more than the one before, with the same lengths of tune and the
+    same widest steps.
+  - Notation's are the same on C: C, D, E, G and A, then with high C. No F and no B.
+- **Said wherever a level stands alone:** "Level 3, pentatonic" in the list, over a round, in the tab's title and on
+  the button to the next level.
+- **In the address.** A pentatonic level says so after the look (`#pitch/perception/bells/pentatonic/3`), so a kept
+  link opens that level. An address that names no scale is the whole scale's: every link kept before opens what it did.
+- **Kept on the device,** as one choice for Pitch and Notation: an activity opened from its section opens on the scale
+  last shown.
+- **Every way on stays on the scale:** Stop, Back, Choose a level, and the next level.
+- **A best score of its own** for a level only the pentatonic scale has. The whole scale's level of the same number
+  keeps its own.
+- **Unchanged:** the whole scale's levels, their addresses and their best scores; Rhythm; the teaching settings; every
+  sound. Nothing is saved differently.
+- **Not here:** a pentatonic choice on the Create pages; a tune that ends on la (the minor pentatonic), which needs the
+  la and the sol below do, and the bells have neither.
+
+Tests: unit, 3 more (1,563 in all), in `exercises.test.ts`: the scale's five degrees, none a semitone from another; the
+levels on it (no fa or ti in any; a level with neither on the whole scale the same level; as many levels, as long and
+with as wide a step; Pitch and Notation alike); and the addresses. Every rule a round keeps is now checked on the
+pentatonic levels too. Browser, 2 more (897 in all), in `resources.spec.ts`: the choice, the address, what is kept and
+what an old link opens; and a pentatonic level played to its end, with its best score and the level after it. The
+three "fits without scrolling" tests also open the new screens. Faults put in one at a time: 40, of which 39 were
+caught; the other changes nothing while the two scales have as many levels.
+
 ## Unreleased — Notation's Create: Practise the pitch
 
 **Where this comes from:** the owner's decision of 22 December 2026 ("Stage C next. Implement read-only Practise the
