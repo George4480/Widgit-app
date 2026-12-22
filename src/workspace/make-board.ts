@@ -19,6 +19,7 @@ import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { drawNoteBadge } from '../teach/note-badge';
+import { madeFromOther } from '../teach/place';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetOpenResult } from './open-made';
@@ -410,8 +411,7 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
             own?.opened(null);
-            const other = RESOURCE_SETS.find((s) => s.id === music.set);
-            status.textContent = `This board was made from ${other ? `the ${other.kind} cards` : 'other cards'}. Open it from those cards in Create to change its audio.`;
+            status.textContent = madeFromOther(music.set);
             door.say(status.textContent);
             return;
         }

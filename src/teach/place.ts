@@ -102,3 +102,15 @@ export function createOf(section: Section): PlaceLink {
     const name = SECTION_NAMES[section];
     return { href: `/resource-creator-${section}/`, word: 'Create', says: `${name}: Create`, goesTo: `${name}: Create` };
 }
+
+/**
+ * What a Create page says of a board that was made from another set's cards, so cannot be changed on this page: which
+ * cards, by their kind's name. A kind that is already called cards ("Stave cards", "Pitch cards") is not called cards
+ * twice, as it was. `set` is the board's set id, as its file names it; an id no set has is "other cards".
+ */
+export function madeFromOther(set: string): string {
+    const other = RESOURCE_SETS.find((s) => s.id === set);
+    const cards = other ? `the ${other.kind.replace(/ cards$/, '')} cards` : 'other cards';
+    return `This board was made from ${cards}. Open it from those cards in Create to change its audio.`;
+}
+

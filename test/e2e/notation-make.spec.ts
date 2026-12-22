@@ -934,6 +934,9 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await opens({ ...saved, resources: [{ ...board, set: 'pitch' }] }, 'bells.json', '');
         await expect(page.locator('#audio-status')).toHaveText('This board was made from the Bells cards. Open it from those cards in Create to change its audio.');
         expect(await boardMusic(page), 'its music as it was').toEqual({ ...board, set: 'pitch' });
+        // A kind that is already called cards is not called cards twice (it read "the Pitch cards cards").
+        await opens({ ...saved, resources: [{ ...board, set: 'pitches' }] }, 'pitch-cards.json', '');
+        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Pitch cards. Open it from those cards in Create to change its audio.');
 
         // A tune the stave cannot write (in D an octave up, a key the menu does not offer): said, and its music as it was.
         const high = { ...board, definition: { ...board.definition, tonic: 62 } };

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { routeOf } from '../../src/exercises/route';
 import { TITLES, viewFor } from '../../src/hub/views';
-import { CREATE_ABOUT, SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createOf, placeOf, type Section } from '../../src/teach/place';
+import { CREATE_ABOUT, SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createOf, madeFromOther, placeOf, type Section } from '../../src/teach/place';
 import { RESOURCE_SETS } from '../../src/teach/resource-sets';
 
 const hashOf = (href: string) => new URL(href, 'https://site.example').hash;
@@ -99,3 +99,24 @@ describe('createOf: the way across from a section\'s Resources to its Create', (
         }
     });
 });
+
+describe('madeFromOther: what is said of a board made from another set\'s cards', () => {
+    it('names the cards by their kind, and never says "cards" twice', () => {
+        const said = Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, madeFromOther(s.id)]));
+        const rest = ' Open it from those cards in Create to change its audio.';
+        expect(said).toEqual({
+            rhythm: 'This board was made from the Fruit characters cards.' + rest,
+            syllables: 'This board was made from the Syllables cards.' + rest,
+            pitch: 'This board was made from the Bells cards.' + rest,
+            handsigns: 'This board was made from the Hand signs cards.' + rest,
+            notation: 'This board was made from the Stave cards.' + rest,
+            pitches: 'This board was made from the Pitch cards.' + rest,
+        });
+        for (const text of Object.values(said)) expect(text).not.toMatch(/cards cards/);
+    });
+
+    it('says "other cards" of a set this app does not have', () => {
+        for (const id of ['', 'bells', 'Pitch', 'toString']) expect(madeFromOther(id), JSON.stringify(id)).toBe('This board was made from other cards. Open it from those cards in Create to change its audio.');
+    });
+});
+
