@@ -995,7 +995,8 @@ all reached, and from 1000 x 600 everything is in sight without scrolling.
 - The host calls `changePage`, `resizeCanvas` and `addBlankPage`, and presses the panel's own button for a picture.
   It draws the page again when its frame changes size, since nothing else does unless the window changes.
 
-**Found on the way: KD110, See Song's.** Once a card is selected, the Delete side tool is no longer a picture card:
+**Recorded on the way: KD110, See Song's.** It was noted for See Song's side in pull request #115, and has a row in
+the register and a test since this layout, which puts it in plain sight. Once a card is selected, the Delete side tool is no longer a picture card:
 its picture and its word are replaced by the text "Delete Selected (1)", which does not fit in the card. A card
 placed is selected, so on a board of cards the first card placed does it. It is in what is live, on See Song's own
 page too. Recorded with an expected-failure test; not mended here.

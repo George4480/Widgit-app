@@ -51,8 +51,9 @@ it: 269 px of a 720 px window.
   picture": two words do not fit on one line under a 44 px card. Zoom out stands before Zoom in, as on See Song's page.
   The two thin lines beside the logo are left out: the one before the note's length has no room at 1280 px.
 - **Unchanged:** what every control does; See Song's own page; Notation's Create.
-- **Found on the way, not mended here (KD110):** the Delete side tool stops being a picture card once a card is
-  selected. It is See Song's code, on its own page too, and in what is live.
+- **Recorded on the way, not mended here (KD110):** the Delete side tool stops being a picture card once a card is
+  selected. It is See Song's code, on its own page too, and in what is live. It was noted for See Song's side in #115;
+  it has its row and its test now.
 
 Tests: new `make-layout.spec.ts` (30 tests: where each thing stands at twelve sizes, the strip, the side tools' columns,
 resizing, the first frame, the keyboard, the video's page and back, a window too short, a phone, See Song's page and
