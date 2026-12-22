@@ -289,26 +289,31 @@ test.describe('@C18 a double-click on the logo goes back to the start menu', () 
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
     });
 
-    test.fail('in Notation\'s Create, with a tune being written on the stave a double-click asks first, and Stay here keeps the tune', {
-        tag: ['@known-defect', '@KD103'],
-        annotation: {
-            type: 'known-defect',
-            description: 'What counts as work on the page (workOnPage, index.tsx) is a board with tiles on it, or files chosen on the Upload view. A tune written on the stave is neither until its video is made: it is the stave maker\'s own, kept with the project as its music (MakeDoor.keepMusic). So a double-click on the logo leaves Notation\'s Create at once, and the tune is lost without a word; a card board asks first. Found probing the ways out of each page for stage B of docs/cohesion.md, on main\'s build.',
-        },
+    // KD103, fixed with the ways back that can be seen: what counted as work was a board with tiles on it or files chosen on
+    // the Upload view, and a tune on the stave is neither until its video is made, so the logo left it without a word.
+    test('in Notation\'s Create, with a tune being written on the stave a double-click asks first, and Stay here keeps the tune', {
+        tag: ['@KD103'],
     }, async ({ page }) => {
         await startMaking(page);
         await pitchKey(page, 'G').click();
         await pitchKey(page, 'A').click();
         await logoLink(page).dblclick();
-        // Said first, so a page that has left fails here by its address, not by waiting for a dialog that cannot come.
-        await page.waitForTimeout(500);
-        expect(new URL(page.url()).pathname, 'still on Notation\'s Create').toBe(NOTATION);
         await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
+        expect(new URL(page.url()).pathname, 'still on Notation\'s Create').toBe(NOTATION);
         await dialog(page).getByRole('button', { name: 'Stay here' }).click();
         await expect(dialog(page)).toHaveCount(0);
         // The tune is as it was written: the box before the blue one holds the A.
-        await page.getByRole('button', { name: 'Move the blue box back a beat' }).click();
+        const back = page.getByRole('button', { name: 'Move the blue box back a beat' });
+        await back.click();
         await expect(page.locator('#stave-board')).toHaveAttribute('aria-label', 'Stave. The blue box: bar 1, beat 2: A.');
+        // With its notes taken out again there is nothing to lose, and the logo goes straight back, as it does from an empty stave.
+        await page.locator('#stave-board').focus();
+        await page.keyboard.press('Delete');
+        await back.click();
+        await page.keyboard.press('Delete');
+        await expect(page.locator('#stave-board')).toHaveAttribute('aria-label', 'Stave. The blue box: bar 1, beat 1: empty.');
+        await logoLink(page).dblclick();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
     });
 });
 

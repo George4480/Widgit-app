@@ -701,16 +701,7 @@ function setupEventListeners() {
     // browser's own: it leaves this page as it is.
     const brandHome = document.querySelector<HTMLAnchorElement>('.app-bar .brand-home');
     const goHome = () => {
-        if (!brandHome) return;
-        if (!workOnPage()) { window.location.assign(brandHome.href); return; }
-        showConfirm({
-            title: 'Go back to the start menu?',
-            message: 'This closes the project open here. Anything you have not saved is lost: save it first with Save, or with Save all to keep its board and songs with it.',
-            confirmText: 'Go to the start menu',
-            cancelText: 'Stay here',
-            danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
-            onConfirm: () => { window.location.assign(brandHome.href); },
-        });
+        if (brandHome) leaveFor(brandHome.href, 'the start menu', { title: 'Go back to the start menu?', confirm: 'Go to the start menu' });
     };
     brandHome?.addEventListener('click', (e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -721,6 +712,16 @@ function setupEventListeners() {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         goHome();
+    });
+
+    // --- Every other link that leaves the page ---
+    // The other kind of card in Create, and any link to another page, closes the project too, so with work open it asks
+    // first, as the logo does (KD104). A link says where it goes in `data-leave`, or by its own words.
+    document.addEventListener('click', (e) => {
+        const a = leavingLink(e);
+        if (!a || a === brandHome || !workOnPage()) return;
+        e.preventDefault();
+        leaveFor(a.href, a.dataset.leave || (a.textContent ?? '').trim().replace(/\s+/g, ' '));
     });
 
     // --- Global Controls ---
@@ -11762,10 +11763,49 @@ function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boar
     });
 }
 
-/** Whether leaving the page would lose anything: a board with tiles on it, or files chosen on the Upload view. */
+/**
+ * Whether leaving the page would lose anything: a board with tiles on it, files chosen on the Upload view, or a board a
+ * maker is writing on a page of its own (a tune on Notation's stave, whose music is kept with the project from its
+ * first note and has no tiles until its video is made: KD103).
+ */
 function workOnPage(): boolean {
     const f = appState.files;
-    return appState.pages.some(p => p.symbols.length > 0) || !!(f.pdf || f.images.length > 0 || f.audioVocal || f.audioBacking);
+    return appState.pages.some(p => p.symbols.length > 0) || boardResourceOf(appState.origin.resources) !== undefined
+        || !!(f.pdf || f.images.length > 0 || f.audioVocal || f.audioBacking);
+}
+
+/** What leaving the page costs, said before it is left with work on it. */
+const LEAVE_MESSAGE = 'This closes the project open here. Anything you have not saved is lost: save it first with Save, or with Save all to keep its board and songs with it.';
+
+/**
+ * Go to another page, asking first where that closes work open here, as Start Over does. `name` is where the link
+ * goes, as the question says it ("Go to Syllables?"); `title` and `confirm` word the question otherwise.
+ */
+function leaveFor(href: string, name: string, words?: { title: string; confirm: string }) {
+    if (!workOnPage()) { window.location.assign(href); return; }
+    showConfirm({
+        title: words?.title ?? `Go to ${escapeHtml(name)}?`,
+        message: LEAVE_MESSAGE,
+        confirmText: words?.confirm ?? `Go to ${name}`,
+        cancelText: 'Stay here',
+        danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
+        onConfirm: () => { window.location.assign(href); },
+    });
+}
+
+/**
+ * The link a click follows to another page in this tab, or null: a click the browser keeps for itself (another button,
+ * a modifier key, a new tab or window, a download) and a link to a place on this page are not leaving it.
+ */
+function leavingLink(e: MouseEvent): HTMLAnchorElement | null {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+    const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
+    if (!a || a.hasAttribute('download') || (a.target !== '' && a.target !== '_self')) return null;
+    let to: URL;
+    try { to = new URL(a.href, location.href); } catch { return null; }
+    if (to.protocol !== 'http:' && to.protocol !== 'https:') return null;
+    if (to.origin === location.origin && to.pathname === location.pathname && to.search === location.search) return null;
+    return a;
 }
 
 /** Files dropped on a project view: the board of the open project, offered again. */

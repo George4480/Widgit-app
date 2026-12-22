@@ -79,12 +79,10 @@ test.describe('Create: the switch between an area\'s two kinds of card @make', (
         await expect(page.getByRole('navigation', { name: 'Cards' }).locator('[aria-current="page"]')).toHaveText('Fruit characters');
     });
 
-    test.fail('with cards on the board, the link to the other kind asks first: Stay here keeps the board, Go to Syllables leaves', {
-        tag: ['@known-defect', '@KD104'],
-        annotation: {
-            type: 'known-defect',
-            description: 'The other kind of card is another screen, and the switch\'s link to it is a plain link (src/workspace/make-board.ts, wireControls): pressed with cards on the board, it leaves the page at once and the board is lost without a word, where the logo, the other way out, asks first (index.tsx, goHome). Found probing the ways out of each page for stage B of docs/cohesion.md, on main\'s build.',
-        },
+    // KD104, fixed with the ways back that can be seen: the link to the other screen was a plain link, and left a board
+    // with cards on it without a word, where the logo asks first.
+    test('with cards on the board, the link to the other kind asks first: Stay here keeps the board, Go to Syllables leaves', {
+        tag: ['@KD104'],
     }, async ({ page }) => {
         const kinds = await openMaker(page, 'rhythm');
         const tray = page.locator('#resource-tray');
@@ -92,10 +90,8 @@ test.describe('Create: the switch between an area\'s two kinds of card @make', (
         await tray.getByRole('button', { name: /^Place Cherry\b/ }).click();
         const dialog = page.locator('.warning-modal-overlay:visible');
         await kinds.getByRole('link', { name: 'Syllables' }).click();
-        // Said first, so a page that has left fails here by its address, not by waiting for a dialog that cannot come.
-        await page.waitForTimeout(500);
-        expect(new URL(page.url()).pathname, 'still on the Fruit characters screen').toBe('/resource-creator-rhythm/');
         await expect(dialog.locator('.warning-modal-title')).toHaveText('Go to Syllables?');
+        expect(new URL(page.url()).pathname, 'still on the Fruit characters screen').toBe('/resource-creator-rhythm/');
         await expect(dialog.locator('.warning-modal-body')).toContainText('Anything you have not saved is lost');
         await expect(dialog.getByRole('button', { name: 'Stay here' })).toBeFocused();
         await dialog.getByRole('button', { name: 'Stay here' }).click();
