@@ -1511,7 +1511,7 @@ opened in a page of its own.
 | The row asks | The tests assert |
 |---|---|
 | 1b.8: on the aligned fixture the Backing export's decoded sound equals its entry in `test/expected/pcm.json` (fast path) | `micro`, just made: the check says `aligned`, nothing is held, Undo has no new step, and the Backing video's sound matches `pcm.json` as the export suite matches it (loudness window by window; the hash too with `GOLDEN_EXACT=1`). `export.spec.ts` goes on matching the Full and Backing videos of all seven reference projects, each of which is now checked on the way |
-| 1b.8: on every existing project, until a correction is accepted | A project with the backing track 350 ms late, opened: the check reports it, nothing is held, and its Backing video's sound sits where the late track's does (within 5 ms of that file, and nowhere within 10 ms of the Full video's). A saved file of a project with no correction is 0.2.1 with no `timing`, and the 0.2.1 round trips of every reference project still give their committed files (`migration.spec.ts`) |
+| 1b.8: on every existing project, until a correction is accepted | A project with the backing track 350 ms late, opened: the check reports it, nothing is held, and its Backing video's sound sits where the late track's does (within 5 ms of that file, and 350 ms behind the Full video's at each of four places, within 1 ms). A saved file of a project with no correction is 0.2.1 with no `timing`, and the 0.2.1 round trips of every reference project still give their committed files (`migration.spec.ts`) |
 | 1b.9: after accepting a correction the backing lags the full track by 1 ms at most at 0, 60, 120 and 180 s in the exported audio | The three-minute pair with the backing track 300 parts in a million slow, just made (the check applies its own result): the Full and Backing videos, made frame by frame, decoded as a player decodes them and compared over two seconds at 0, 60, 120 and 177 s (the last three seconds stand for 180 s, where the song ends). Slow. The 30 s pair 350 ms late, lined up by the teacher: the same at 0, 10, 20 and 26.5 s |
 | 1b.9: swapping the tracks clears the correction | The two cards pressed with a correction held: the project holds none, none is in force, and the pair is checked again as it then stands. (See the limits: the cards cannot be reached with a project open.) `project-alignment.test.ts`: a correction does not hold for its two tracks the other way round |
 | 1b.9: one-track projects never show it | `image-board`, which has a full track only: no line, and nothing to check |
@@ -1664,6 +1664,15 @@ against each break.
   open), each caught at its first run, the run now catches **52 of 52**.
 - A comparison of two long runs of samples that fails takes minutes to print, which made a break look like a test that
   never ends. The tests now say where two runs first differ.
+- **One assertion passed by luck, and a run on GitHub's machines found it.** Row 1b.8's test said that the Backing
+  video of a track 350 ms late was "nowhere within 10 ms" of the Full video, by the measure that later shows the two
+  within a millisecond. That measure sees 50 ms either side of where it looks. A track 350 ms out is beyond its
+  reach, so its answer was whatever chance likeness lay inside it: more than 10 ms on the machines that had run the
+  test until then, and 1.8 ms on one that had not, where the test failed. No break of the app could have been shown
+  by that line, and no run of the breaks could have found it, because the line was true by accident and not by what
+  the app did. The test now looks for the track where it is expected, 350 ms on, and asserts that it is found there
+  within a millisecond at each of the four places. The other uses of the measure are inside its reach (a millisecond
+  after the move; 18 ms at one minute of the three-minute pair without its correction).
 
 ## Named versions: Full, Reduced vocal, Backing only
 

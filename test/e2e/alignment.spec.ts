@@ -49,11 +49,16 @@ async function reopened(page: Page): Promise<void> {
  * How far the Backing video's sound is behind the Full video's at each of `from` seconds, in seconds: the two decoded
  * as a player decodes them, and compared over two seconds as the check compares a window. Both were written by the
  * same encoder, so anything it adds to the one it adds to the other.
+ *
+ * The measure sees 50 ms either side of where it looks and no further: asked about a track further out than that, it
+ * answers with whatever chance likeness it finds inside its reach. So a track expected `behind` seconds late is looked
+ * for there, and the answer is that plus how far from there it was found.
  */
-async function lagsBetween(page: Page, full: Buffer, backing: Buffer, from: number[]): Promise<number[]> {
+async function lagsBetween(page: Page, full: Buffer, backing: Buffer, from: number[], behind = 0): Promise<number[]> {
     const a = await soundOf(page, full, from), b = await soundOf(page, backing, from);
     const heard = (samples: Float32Array) => toAnalysis({ sampleRate: 48000, channels: [samples] });
-    return from.map((_, i) => fineLag(heard(a[i]), ANALYSIS_RATE / 2, heard(b[i]), ANALYSIS_RATE / 2).lag / ANALYSIS_RATE);
+    const start = ANALYSIS_RATE / 2, there = Math.round(behind * ANALYSIS_RATE);
+    return from.map((_, i) => (there + fineLag(heard(a[i]), start, heard(b[i]), start + there).lag) / ANALYSIS_RATE);
 }
 
 
@@ -228,8 +233,8 @@ test.describe('@alignment a project that exists', () => {
         const asItIs = await exportFile(page, '#download-backing', { path: 'fast', timeoutSec: 180 });
         const before = await analyseVideo(page, asItIs.buffer, [], { source: late });
         expect(Math.abs(before.sourceLag!.sec), 'against the late track').toBeLessThanOrEqual(SOURCE_LAG_MAX);
-        // And nowhere near the full track's: the measure used below can tell.
-        for (const lag of await lagsBetween(page, full.buffer, asItIs.buffer, [0, 10, 20, 26.5])) expect(Math.abs(lag)).toBeGreaterThan(0.01);
+        // And 350 ms behind the Full video's, at each place: the measure used below finds it there, to the millisecond.
+        for (const lag of await lagsBetween(page, full.buffer, asItIs.buffer, [0, 10, 20, 26.5], 0.35)) expect(Math.abs(lag - 0.35), `${(lag * 1000).toFixed(3)} ms behind`).toBeLessThanOrEqual(0.001);
 
         // The teacher lines it up: one step, and the Backing video's sound is where the full track's is.
         await page.locator('#btn-align-apply').click();
@@ -239,7 +244,7 @@ test.describe('@alignment a project that exists', () => {
         const moved = await exportFile(page, '#download-backing', { path: 'fast', timeoutSec: 180 });
         const after = await analyseVideo(page, moved.buffer, [], { source: inStep });
         expect(Math.abs(after.sourceLag!.sec), 'against the track that lines up').toBeLessThanOrEqual(SOURCE_LAG_MAX);
-        for (const lag of await lagsBetween(page, full.buffer, moved.buffer, [0, 10, 20, 26.5])) expect(Math.abs(lag)).toBeLessThanOrEqual(0.001);
+        for (const lag of await lagsBetween(page, full.buffer, moved.buffer, [0, 10, 20, 26.5])) expect(Math.abs(lag), `${(lag * 1000).toFixed(3)} ms behind`).toBeLessThanOrEqual(0.001);
         // 350 ms of the late track went with the move, and no more.
         expect(before.pcm!.duration - after.pcm!.duration).toBeGreaterThan(0.3);
         expect(before.pcm!.duration - after.pcm!.duration).toBeLessThan(0.4);
