@@ -258,39 +258,66 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         await open(page, RHYTHM.path);
         await placeTwo(page);
 
-        // Ctrl+click opens the section's page in a new tab; this one keeps its board and asks nothing.
-        const opened = context.waitForEvent('page');
+        // Ctrl+click is the browser's: it opens the section's page in a new tab. The page's part is to leave the click
+        // alone, and that is what is read here. The window hears a click after the page's rule on the document, finds
+        // it unanswered, and stops the browser there: the headless browser this suite runs in does not reliably
+        // report a tab opened this way (a probe lost 11 of 48, with the tab loading unseen; the full browser opened
+        // 96 of 96), so a real tab is opened in the walkthrough, not here.
+        await page.evaluate(() => {
+            window.addEventListener('click', (e) => {
+                (window as unknown as { heard: unknown }).heard = { answered: e.defaultPrevented, withKey: e.ctrlKey || e.metaKey, link: (e.target as Element).closest('a')?.id };
+                e.preventDefault();
+            }, { once: true });
+        });
         await back(page).click({ modifiers: ['ControlOrMeta'] });
-        const tab = await opened;
-        await tab.waitForLoadState();
-        expect(new URL(tab.url()).pathname + new URL(tab.url()).hash).toBe('/#rhythm');
-        await tab.close();
+        expect(await page.evaluate(() => (window as unknown as { heard: unknown }).heard)).toEqual({ answered: false, withKey: true, link: 'place-back' });
         await expect(dialog(page)).toHaveCount(0);
         expect(pathAndHash(page)).toBe(RHYTHM.path);
         expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
 
         // A link that saves a file, one to a place on this page, one that opens elsewhere and one another handler has
-        // already answered: none leaves the page, so none asks.
+        // already answered: none leaves the page, so none asks. Each is clicked with nothing answered before the page's
+        // rule hears it (but for the one that says so), so each is let through by its own reason; what the browser
+        // would then do is stopped at the window, which hears a click after the page does. A question that is asked
+        // is closed, so one link's cannot be counted as the next's.
         const asked = await page.evaluate(async () => {
-            const results: Record<string, boolean> = {};
-            const tryLink = async (name: string, set: (a: HTMLAnchorElement) => void) => {
+            const results: Record<string, { asked: boolean; answeredFirst: boolean }> = {};
+            const tryLink = async (name: string, set: (a: HTMLAnchorElement) => void, answer = false) => {
                 const a = document.createElement('a');
                 a.textContent = name;
                 set(a);
-                a.addEventListener('click', (e) => { if (name !== 'download') e.preventDefault(); }, { capture: name === 'answered' });
+                let answeredFirst = false;
+                const heardByPage = (e: Event) => { answeredFirst = e.defaultPrevented; };
+                if (answer) a.addEventListener('click', (e) => e.preventDefault());
+                // The root element is the last to hear a click before the page's rule on the document: was it answered
+                // by then?
+                document.documentElement.addEventListener('click', heardByPage);
+                const stop = (e: Event) => e.preventDefault();
+                window.addEventListener('click', stop);
                 document.querySelector('main')!.append(a);
                 a.click();
                 await new Promise((r) => setTimeout(r, 60));
-                results[name] = !!document.querySelector('body > .warning-modal-overlay');
+                window.removeEventListener('click', stop);
+                document.documentElement.removeEventListener('click', heardByPage);
+                const question = document.querySelector<HTMLElement>('body > .warning-modal-overlay');
+                results[name] = { asked: !!question, answeredFirst };
+                question?.querySelector<HTMLButtonElement>('button')?.click();
+                await new Promise((r) => setTimeout(r, 30));
                 a.remove();
             };
             await tryLink('hash', (a) => { a.href = '#stave-maker'; });
             await tryLink('new tab', (a) => { a.href = '/resources/'; a.target = '_blank'; });
-            await tryLink('answered', (a) => { a.href = '/resources/'; });
+            await tryLink('answered', (a) => { a.href = '/resources/'; }, true);
             await tryLink('download', (a) => { a.href = URL.createObjectURL(new Blob(['x'])); a.download = 'x.txt'; });
             return results;
         });
-        expect(asked).toEqual({ hash: false, 'new tab': false, answered: false, download: false });
+        expect(asked).toEqual({
+            hash: { asked: false, answeredFirst: false }, 'new tab': { asked: false, answeredFirst: false },
+            answered: { asked: false, answeredFirst: true }, download: { asked: false, answeredFirst: false },
+        });
+        await expect(dialog(page)).toHaveCount(0);
+        expect(pathAndHash(page).replace(/#stave-maker$/, ''), 'none of them left the page').toBe(RHYTHM.path);
+        expect(context.pages(), 'and none opened a tab').toHaveLength(1);
 
         // And a plain link to another page does ask, whoever wrote it: the rule is the page's, not the two cards'.
         const plain = await page.evaluate(async () => {
