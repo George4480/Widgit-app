@@ -223,9 +223,20 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
   the stave shows in that key, so only in C. A rest is Shh.
 - **Together:** every card in the column of its own beat, over or under its note, as syllables and solfa are written
   under a stave: the columns run straight down the three rows, and are in the same place in each square of the grid.
-  The beat now is lit in its column in every lane; the card sounding is ringed and the cards sung are faded. A held
-  card's length is a soft bar along its beats, and a card held over a line's end is drawn again at the next line's
-  start, tied. A stage of the scaffold hides a beat's box and the card in its column, as the sheet does.
+  The beat now is lit in its column in every lane. A held card's length is a soft bar along its beats.
+- **A note is struck once** (since the owner's answers of 22 December; "The lanes' held and tied notes: as built",
+  below):
+  - the ring is on the card the note is struck on, for as long as it sounds, while the lit column moves on;
+  - a card that only goes on from another (a rhythm card tied to the one before; a bell written again where its note
+    is held over a line's or a page's end) is paler, its edge in dashes, tied, and never ringed;
+  - a bell says its note's whole length, once, where it is struck;
+  - a note's cards are faded together, once it has ended.
+- **A stage** of the scaffold, by one rule in every lane:
+  - a cover stands on each beat whose picture the stage hides, and nowhere else: the beat's box on the stave, a card
+    in its column in each card lane (the bell is cut at a bar line, as the stave cuts its note, to have one);
+  - a note is drawn up to its first such beat, as a note that ends there: nothing of it after, the ring leaving it
+    there, its bell saying the length left in sight;
+  - a beat's word is the card's word, and on the stave the pitch under its note: covered where the look covers it.
 
 ## Stage A: as built (21 December 2026; merged as #113)
 
@@ -277,14 +288,17 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 
 **Open: found while building, not changed**
 - A stage's "Picture only" hides a card's word band. A box of stave has almost none, so the box hardly changes, on the
-  sheet as in the lanes ("Blank tile" hides it). It was so before the lanes.
-- A tied card is ringed as a new one, and a stage that hides it leaves its tie in sight (decisions above).
+  sheet as in the lanes ("Blank tile" hides it). It was so before the lanes. *In the lanes: closed with KD107. The
+  word of a beat on the stave is the pitch under its note. On the sheet: KD108.*
+- A tied card is ringed as a new one, and a stage that hides it leaves its tie in sight (decisions above). *Closed:
+  "The lanes' held and tied notes: as built".*
 - The rhythm lane's Shh is the fruit cards' rest.
 - The grid draws the stave smaller than the rows do (about two thirds: each square holds two lines).
 - A box's picture replaced on the Define view is not shown in the lanes, which draw the stave from the tune.
 - A bell's octave cannot be seen, except high do's crown.
 - A card or bell held into a hidden beat is not hidden with it, and its soft bar stays in sight in that beat's column,
   where the stave's box is covered. Only a card drawn again in that column, after a line's end, is hidden there.
+  *Closed with KD107: the card ends at the hidden beat, and a cover stands on it in every lane.*
 - Moving a box on the Define view makes Order ask to make the cues again and lose their recorded times, so a cue off its
   box with its times kept comes only from a project file. That route is tested: the file opens as its sheet, and the
   load report says why.
@@ -498,3 +512,114 @@ Built on top of stage B from the owner's answers of 22 December (above). No save
   its label, on every page.
 - The page's footer says "your files never leave your device". What can be claimed is to be settled by a trace of
   the network, which has not been run.
+
+## The lanes' held and tied notes: as built (22 December 2026; draft PR, stacked on #115)
+
+Built from the owner's answers of 22 December on the lanes (the decisions table above). No saved format changes, and
+the sound is as it was.
+
+**What a teacher sees**
+- **The ring stays with the note.** The card a note is struck on is ringed for as long as the note sounds; the beat's
+  column moves on, lit. In the rows, on the second beat of a note held over the bar line, the rhythm and the bells now
+  read alike: the ring on the card struck, the lit column beside it.
+- **A card that only goes on is plainly not a new note:** paler, its edge in dashes, tied, never ringed. The ta tied
+  over a bar line is one; the bell written again where a line or a page ends is the other.
+- **One bell a note.** It says its whole length where it is struck. Written again on the next line, it says none.
+- **A stage covers what it hides, in every lane, and nothing gives it away.**
+  - Hide a beat, and a cover stands on it in all three lanes: the stave's box, and a card in each card lane. No cover
+    stands anywhere else.
+  - The note is drawn only up to there, as a note that ends there. Hide the F sharp's second beat, and each lane shows
+    a crotchet F sharp and then a cover. Hide its first, and each lane shows one cover and nothing after it.
+  - "Picture only" covers the words: each card's, and the pitch under the stave. Nothing is left out for a word.
+- **The lanes' labels** show each section's picture without the picture's dark frame.
+
+**The stage's rule, in full**
+- A look covers a beat's picture, its word, or both. A card's picture is over its word. On the stave a beat's picture
+  is its box and its word is the pitch under its note.
+- **Covers.** One on each beat whose picture is hidden, in every lane, and nowhere else.
+  - On the stave: the box, whole.
+  - In a card lane: the card that starts on that beat, in the beat's look. On a beat a card is only held through, a
+    blank cover whatever the look: no word is written there.
+  - A bell is one card a note. At a stage it is cut where the stave cuts its note, at a bar line, so that it has a card
+    where the stave has a note and the rhythm a card. This is the one place a bell is written twice within a line.
+  - One colour in a lane, the colour of the lane's first note's card.
+- **A note is drawn up to its first hidden beat.** No note, card, tie or bar of it from there on, except the covers.
+  - Its cards end there: the bar along a held card stops before the cover, the ring leaves at that beat, and the cards
+    fade as a note sung.
+  - A bell says, on its badge, the length of the notes left in sight on the stave.
+  - A cover keeps the ring for as long as what it hides sounds: to the next cover, or to the note's end.
+- **Words.** Where a beat's word alone is hidden, the card that starts there has its word covered, and the pitch under
+  a note struck there is covered. Nothing else changes.
+
+**The code**
+- `src/lanes/draw.ts`:
+  - `stateOf` (which card is the one sounding), `goesOn`, `noteEndOf`; the pale card with its edge in dashes; the
+    label's picture drawn larger than its circle;
+  - `stagedItems` (a lane's cards as a stage shows them) and `stagedScene` (a page's stave as a stage shows it), with
+    `lookAt` and `cutBeats`. The drawing below them draws what they give it: no rule about hiding is anywhere else.
+- `src/lanes/layout.ts`: `TIED` (the pale card's strength and dashes), `ICON_FRAME` (how much of a section's picture a
+  label cuts off), `nameRectOf` (where the pitch under a note is written).
+- `src/notation/stave-page.ts`: a scene's ties, held bars and pitches each say the box they belong to, and a bar how
+  many boxes it fills, so the lanes can leave out or shorten the ones a stage hides. Notation's own drawing is
+  unchanged.
+- Nothing in `index.tsx`, and nothing in See Song's own code.
+
+**Choices made here, for the owner to confirm**
+- **The ring.** The nine defaults kept on 22 December include "a tied card is ringed when its beat comes". The owner's
+  answer on held beats, the same day, says the sounding card keeps the ring and a held beat lights its column "rather
+  than creating a duplicate sounding card". On the ta tied over a bar line the two pull apart. This build follows the
+  answer on held beats, so the rhythm and the bells read alike. Ringing the tied card again is one line (`stateOf`).
+- **A bell written twice at a stage.** "One bell per sounding note" has one exception here: where a stage hides the
+  half of a note after a bar line, a covered bell stands on that beat. Without it the bells would have nothing to
+  cover there, and the one bell's length would say what the cover hides.
+- **A cut note looks like a shorter note.** With its tied half hidden, the F sharp is drawn as a crotchet, on the
+  stave, in the rhythm and on the bell. That is what suppressing the tie leaves; the cover beside it says there is
+  more.
+
+**Found on the way**
+- **KD107, fixed here.** In the lanes a stage covered a hidden beat's box and the card in its column, and no more. The
+  pitch under a hidden note was read under its covered box. With only a note's first beat hidden, its second showed
+  the note in full, three times over. The bar along a hidden note's held beats stayed, on the stave at the note's own
+  height. A hidden rest's cover was not a hidden bell's colour.
+- **A first form of the fix was dropped before it left the branch.** It covered every later part of a hidden note in
+  the struck beat's look. That put covers on beats the stage had not hidden; and with a note's tied half hidden, the
+  bell's badge, its bar and the ring on the card struck still said what was under the cover. The rule above replaced
+  it: it is shorter, and it is the owner's own word, "suppress".
+- **KD108, recorded, not changed.** On the sheet, the style a tune written on the stave opens in, a stage leaves the
+  same in sight. The sheet's covers are See Song's own, over the board's page, which is Notation's: it needs both.
+
+**What was tested**
+- `npm run lint`: passes (18 checklist rows and 108 known defects, across 882 tests).
+- **Unit:** 1,547 passed (131 more than the follow-ups' 1,416).
+  - `lanes-draw.test.ts`, 288. Every lane of 660 frames, at six stages on five tunes in both styles, against the
+    tests' own reading of the tune note by note: the stave's page, each card's place and strength, the rings, the bars,
+    the edges in dashes, the ties, the bells' badges and every mask. `stagedItems` and `stagedScene` case by case. The
+    ring, the pale card and the badge with no stage.
+  - `compile-stave.test.ts`: a note held over a bar line is struck once in the sound. The bell is weaker just after the
+    bar line than just before it; the same two beats written as two notes are not.
+  - `stave-page.test.ts`: a note held over two bar lines is written three times, each tie between the two heads
+    beside it.
+- **Browser:** `notation-lanes.spec.ts`, 17 (three more), one of them KD108's expected failure. The whole Chromium
+  suite: 882 passed, none failed and none on a second try (27.2 minutes).
+- **Golden frames:** the lanes' 22 drawn again; the other 270 compared byte for byte, unchanged.
+- **Deliberate breaks,** one at a time, each catch read to be a failing check and not a crash:
+  - 78 against the unit tests: 77 caught. The one not caught showed a missing test (a tune that starts with a rest:
+    its covers took the rest's colour). The test is added and catches it.
+  - 17 of them against the browser tests alone: 16 caught. The one not caught (the bells cut as the rhythm is cut)
+    showed that no browser test looked at a cover's word. A "Word only" check is added and catches it.
+  - Before the rule was rewritten, 54 against its first form: 48 caught. Two of the six not caught were in
+    `stave-page.ts` (which box a later part's bar says, and a third part's tie); the test of a note written three
+    times closes both. Of the other four, three were in code the rewrite removed, and one changes nothing that is
+    drawn.
+- **Where:** this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser or production
+  check has been made, and no person has yet looked at how pale a card that goes on is.
+
+**Open**
+- KD108, above.
+- A cover keeps the ring for as long as the note under it sounds, which tells how long the hidden note is. So does
+  the sound. A cover ringed for one beat would say a hidden minim is a crotchet.
+- A grouped rest on the stave (a minim's or a whole bar's) is left out whole where a stage hides one of its beats, so
+  its other beats' boxes are empty while the card lanes show their Shh. Nothing false is shown; it is not pretty.
+- "Word only" leaves in sight whatever of a card's picture reaches into the strip its word is in: the foot of a note
+  on a syllable card, the rim of a bell. The strip is the stage's own setting, as on the sheet.
+- How pale a card that goes on is (45% of its picture), and its dashes, are this build's choice.

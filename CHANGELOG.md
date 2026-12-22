@@ -4,6 +4,54 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The lanes: a note is struck once. One ring a note, a card that goes on in dashes, and a stage that covers what it hides and gives nothing away (KD107)
+
+**Where this comes from:** the owner's answers of 22 December 2026 on the lanes (`docs/cohesion.md`, the decisions
+table and "The lanes' held and tied notes: as built"). Two defects were found on the way: KD107, fixed here, and KD108,
+recorded for See Song's sheet. No saved format changes, and no sound changes.
+- **The ring is on the card a note is struck on, for as long as the note sounds.** The beat's column moves on, lit, and
+  the ring stays where it is, in both card lanes.
+  - Before, on a note's second beat over a bar line, the ring moved to a second card (the ta tied on; in the grid, the
+    bell drawn again on the next line) and the card struck was faded while its note still sounded.
+  - On a held beat within a line the bells already did this, and the owner confirmed it: the bell ringed, the beat's
+    column lit beside it with the bar through it and no second bell.
+  - This replaces the default, kept on 22 December with the other eight, that ringed a tied rhythm card when its beat
+    came: the owner's answer on held beats ("Keep the sounding card ringed while the yellow beat highlight advances…
+    rather than creating a duplicate sounding card") speaks of the same card, and the two lanes now read alike.
+- **A card that only goes on from another does not look like a fresh attack.** It is paler, its edge in dashes, tied to
+  what it goes on from, and never ringed. There are two: a rhythm card tied to the one before it, and a bell written
+  again where its note is held over a line's or a page's end.
+- **One bell a note.** A bell says its note's whole length where it is struck: a minim, though its line holds one beat
+  of it. The bell written again on the next line says no length. Before, in the grid, each half said a crotchet.
+- **A note's cards are faded together,** once the note has ended.
+- **A stage covers what it hides, in every lane, and nothing gives it away (KD107).**
+  - **A cover stands on each beat the stage hides, in all three lanes, and nowhere else.** On the stave it is the
+    beat's box, covered whole. In the card lanes it is a card in that beat's column. The bell of a note held over a bar
+    line is cut there at a stage, as the stave and the rhythm cut it, so the bells have a card to cover where they do.
+  - **A note is drawn up to its first hidden beat, as a note that ends there.** Nothing of it is drawn after: no note
+    written again, no card tied on, no tie, no bar. The ring leaves it there, and its bell says the length left in
+    sight. So with the F sharp's second beat hidden, each lane shows a crotchet F sharp and a cover, and no more.
+  - **Before:** the pitch stayed in sight under a covered box, whatever the look. The bars and the ties stayed. With a
+    note's first beat hidden, its second showed the note in full, three times over. With its second hidden, the bell
+    still said a minim, its bar ran through the hidden beat, and no bell was covered there.
+  - **A beat's word** is the card's word, and on the stave the pitch written under its note. "Picture only" covers
+    those and leaves out nothing. It used to cover the foot of the stave's box, where the low notes are.
+  - **A cover is one colour in a lane.** In its own card's colour, a hidden rest was told from a hidden bell.
+- **The labels' pictures have no dark edge.** Each section's picture is drawn larger than its circle and cut to it, so
+  the picture's own frame falls outside. The pictures' files are unchanged.
+- **Unchanged:** a note sounds once, as it did (the tracks are made from the tune's notes; a test now says so over a
+  bar line); the syllable cards, the Shh a beat, the pages of whole bars, the two styles' names and their order.
+- **Found, not changed (KD108).** On the sheet, the style a tune written on the stave opens in, a stage leaves the same
+  in sight: the pitch under a covered box, and the note written again beside it. The sheet's covers are See Song's own.
+
+Tests: unit, 131 more (1,547 in all): in `lanes-draw.test.ts` every lane of 660 frames at six stages against the
+tests' own reading of the tune, `stagedItems` and `stagedScene` case by case, the ring, the pale card and the badge;
+in `compile-stave.test.ts` a note held over a bar line struck once in the sound; in `stave-page.test.ts` a note written
+three times. Browser, `notation-lanes.spec.ts`: 17, three more (the labels; the beat a note is struck on hidden, in each
+look; KD108's expected failure), and the stage test rewritten. The lanes' 22 golden frames drawn again, the other 270
+unchanged byte for byte. 78 deliberate breaks against the unit tests and 17 of them against the browser tests: all
+caught, after one test was added at each level for the one that was not.
+
 ## Unreleased — After stage B: the owner's words, a short way back to the work by the keyboard, keys that reach a tune only from the stave, and a board of cards that Fill could empty
 
 **Where this comes from:** the owner's answers of 22 December 2026 to stage B's open points (`docs/cohesion.md`, "The

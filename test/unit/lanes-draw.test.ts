@@ -1734,6 +1734,12 @@ describe('a stage: a cover on each beat it hides, in every lane, and a note draw
         vi.mocked(drawContentMask).mockClear();
         drawn(frame({ style, beat: 0, stage: stageOf([1, 5], 'symbol') }));
         expect(masked().filter(([colour]) => String(colour).startsWith('card-'))).toEqual([['card-re', 'symbol'], [`card-${REST_CARD}`, 'symbol'], [`card-${REST_CARD}`, 'symbol'], ['card-ta-a', 'symbol']].sort());
+        // A tune that starts with a rest: the covers are the colour of the first note's card, not of the first card, the rest's.
+        vi.mocked(drawContentMask).mockClear();
+        const late = tuneFrom([[null, 1], [0, 1], [1, 1], [null, 1]]);
+        expect(lanesOf(late).bells.map((c) => c.card)).toEqual([REST_CARD, 'mi', 'fa', REST_CARD]);
+        drawn(frame({ style, tune: late, beat: 0, stage: stageOf([2, 3]) }));
+        expect(masked().filter(([colour]) => String(colour).startsWith('card-'))).toEqual([['card-mi', 'blank'], ['card-mi', 'blank'], ['card-ta', 'blank'], ['card-ta', 'blank']]);
         // A lane of rests alone has only their colour to cover in.
         vi.mocked(drawContentMask).mockClear();
         const rests: LaneItem[] = Array.from({ length: 4 }, (_, b) => ({ card: REST_CARD, at: b, beats: 1, tied: false }));

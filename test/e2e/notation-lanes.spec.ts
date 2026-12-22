@@ -699,6 +699,17 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
             expect(masked.map((m) => m.what), `beat ${beat}: what is hidden`)
                 .toEqual(['box 1', 'box 4', 'the pitch under 1', 'rhythm ta-a at 1', 'rhythm ta at 4', 'bell re at 1', 'bell ti at 4']);
         }
+        // Word only: a cover keeps its card's word, under its covered picture. The bell on beat 4 stands where the stave
+        // writes the note again, so it is a card of its own with its word, as the ta tied on is in the rhythm.
+        await modeButton(page, 'Word only').click();
+        const words = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', BEFORE, H, { stage: 1 }));
+        for (const lane of ['rhythm', 'pitch'] as const) {
+            const picture = pictureIn(g, lane, 4), inner = coveredOf(picture, k);
+            expect(unlikeMost(words, { ...inner, height: inner.height * 0.55 }, 6), `word only: ${lane} on beat 4, its picture covered`).toBe(0);
+            // The word's strip, inside what a cover would cover: under a blank cover it would be one plain colour.
+            expect(unlikeMost(words, { ...inner, y: picture.y + picture.height * 0.72, height: picture.height * 0.16 }, 24), `word only: ${lane} on beat 4, its word in sight`).toBeGreaterThan(3);
+        }
+        await modeButton(page, 'Blank tile').click();
         // The preview at stage 1 draws what the stage's video does.
         await page.locator('#btn-finish-sync').click();
         await expect(page.locator('#result-view')).toBeVisible();

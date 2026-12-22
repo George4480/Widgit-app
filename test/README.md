@@ -1406,7 +1406,8 @@ and the state it was made in, in both styles, at 640×360 and 1280×720, for fou
     saying a crotchet; the ring moving from the cards struck to the covers); the beat a note is struck on hidden (one
     cover in each lane, no card and no note on the next beat, the ring staying on the covers while the note sounds);
     both halves, each in its own look; a beat a card is held through; a page's end, where a cover is not written
-    again; and a cover one colour in a lane, a hidden rest's as a hidden note's;
+    again; and a cover one colour in a lane, a hidden rest's as a hidden note's, which is the colour of the lane's first
+    note's card where the tune starts with a rest;
   - a hidden card put together on a layer of its own and laid on the frame at its fade, so its mask hides all the picture
     it covers; a card that goes on, with its word covered, paler on its layer under a mask that is not; a layer handed
     in faded, multiplied and moved used as a clean one; a card masked on the frame itself where no layer is given; a
@@ -1454,7 +1455,8 @@ only those, and a card that goes on with its edge in dashes:
   covered, showing the stave's lines and no more; left out, the bars along the A's beats (the stave's too) and along
   ti, the tie under ta and ta and the stave's tie; the bell ti saying a crotchet; the ring on the cards struck on the F
   sharp's first beat and on the covers on its second, where the full video keeps it on the cards struck; nothing else
-  changed; the preview of the stage its video's frame;
+  changed; the same two beats as Word only, where beat 4's cover in each card lane, the bell's as the rhythm's, leaves
+  a word in sight under a picture covered plain; the preview of the stage its video's frame;
 - a stage that hides the beat a note is struck on (the F sharp, in the grid; KD107), in each of the stage's looks. Blank
   tile: its box, the pitch under it and its card in each lane covered. Word only: the box and each card's picture
   covered, the pitch and the cards' words in sight. In both, nothing of the note on beat 4: the stave's box there shows
