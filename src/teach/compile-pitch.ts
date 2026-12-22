@@ -9,6 +9,7 @@
 //
 // The tracks run long enough for the last bell to ring out. Pure: no page, no audio context.
 
+import { LEVELS } from '../audio/levels';
 import type { Hit, Voice } from '../audio/synth';
 import { frequencyOf, parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { schedule } from '../music/rhythm';
@@ -17,8 +18,8 @@ import { buildSet, clickHits, tracksSeconds, type CompiledSet } from './compile'
 import { cardForNote } from './pitch-cards';
 import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
 
-/** How loud each bell is as a share of its own peak. With the click's 0.4 and a bell still ringing from the note before, the Full track stays under 1. */
-const BELL_GAIN = 0.3;
+/** How loud each bell is: a bell over the beat in the app's one table (src/audio/levels.ts). With the accented click and a bell still ringing from the note before, the Full track stays under 1. */
+const BELL_GAIN = LEVELS.bellOverBeat;
 /** Quiet after the last bell has finished ringing. */
 const RING_OUT_SECONDS = 0.1;
 

@@ -6,6 +6,7 @@ import {
 import { DEFAULT_SETTINGS, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom } from '../../src/exercises/settings';
 import { clamp, countInOf, echoTrack, melody, rhythm, takeTrack, SAMPLE_RATE, NOTE_SECONDS } from '../../src/exercises/sound';
 import { beatSounds, delayFrom, judge, POINTS, soundsOf, WINDOW, type Tap } from '../../src/exercises/rhythm-time';
+import { LEVELS } from '../../src/audio/levels';
 import { click, mixHits, seededRandom, woodblock } from '../../src/audio/synth';
 import { MIDI, STAFF_STEP, STAVE_NOTES, isStaveNote } from '../../src/notation/stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from '../../src/teach/resource-sets';
@@ -456,8 +457,9 @@ describe('rhythm: sounds, taps and takes', () => {
     it('Echo it back\'s two-beat pattern is counted in by the woodblock; a four-beat one by the click, as before', () => {
         const beat = 0.5;
         const firstBeat = (samples: Float64Array) => Array.from(samples.subarray(0, Math.round(beat * SAMPLE_RATE)));
-        const knock = firstBeat(mixHits([{ at: 0, voice: woodblock(), gain: 0.5 }], beat));
-        const tick = firstBeat(mixHits([{ at: 0, voice: click(true), gain: 0.35 }], beat));
+        // At the app's one table of levels (src/audio/levels.ts): a knock, and the accented click that starts a bar.
+        const knock = firstBeat(mixHits([{ at: 0, voice: woodblock(), gain: LEVELS.knock }], beat));
+        const tick = firstBeat(mixHits([{ at: 0, voice: click(true), gain: LEVELS.accent }], beat));
         const two = echoTrack(['beet', 'cherry'], 4, beat);
         expect(two.shown).toEqual([null, null, 1, 2]);
         expect(firstBeat(two.samples)).toEqual(knock);

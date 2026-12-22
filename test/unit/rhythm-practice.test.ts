@@ -3,6 +3,7 @@ import { midiOf, toRhythm, type PitchDefinition } from '../../src/music/pitch';
 import { parseRhythm, schedule, type RhythmDefinition, type RhythmEvent } from '../../src/music/rhythm';
 import { beatCellsOf, type BeatCell } from '../../src/music/beat-cells';
 import { phraseTrack, countInOf, SAMPLE_RATE } from '../../src/exercises/sound';
+import { LEVELS } from '../../src/audio/levels';
 import { click } from '../../src/audio/synth';
 import { musicOf } from '../../src/teach/compile-stave';
 import type { StaveTune } from '../../src/notation/stave-board';
@@ -86,9 +87,9 @@ describe('phraseTrack: a phrase\'s rhythm as Rhythm sounds it, timed by the phra
         expect(beats.map((h) => h.sound)).toEqual(['accent', 'click', 'click', 'click', 'accent', 'click', 'click', 'click']);
         // The notes are as with the clicks off.
         expect(notes(track)).toEqual(notes(phraseTrack(toRhythm(fixture()), { beat: false })));
-        // The rest's beat holds exactly one unaccented click at Rhythm's click level, made here from the click itself.
+        // The rest's beat holds exactly one unaccented click at the click's level, made here from the click itself.
         const rest = span(track.samples, 6.75, 7.5);
-        const alone = Array.from(rest, (_, i) => 0.35 * click(false).at(i / SAMPLE_RATE));
+        const alone = Array.from(rest, (_, i) => LEVELS.click * click(false).at(i / SAMPLE_RATE));
         expect(peak(rest.map((s, i) => s - alone[i]))).toBeLessThan(1e-12);
         expect(peak(rest)).toBeGreaterThan(0.1);
     });

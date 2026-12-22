@@ -2,6 +2,7 @@
 // note on the stave at its own pitch), and a beat of a rhythm card as clicks on the beat and claps where its syllables
 // fall. The page plays them (src/exercises/page.ts).
 
+import { LEVELS, clickLevel } from '../audio/levels';
 import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit } from '../audio/synth';
 import { soundsOf } from './rhythm-time';
 import { frequencyOf, frequencyOfMidi } from '../music/pitch';
@@ -51,16 +52,16 @@ export function countInOf(patternBeats: number, countIn: number): CountBeat[] {
     return Array.from({ length: countIn }, (_, b) => ({ knock: short, shown: short && b >= from ? b - from + 1 : null }));
 }
 
-/** How loud a count-in's knock is: as loud as the pupil's own tap (tapSound). */
-const KNOCK_GAIN = 0.5;
-/** How loud a click is, accented or not (the accent is in the click itself). */
-const CLICK_GAIN = 0.35;
+/** How loud a count-in's knock is: as loud as the pupil's own tap (tapSound). Every level is the app's one table's (src/audio/levels.ts). */
+const KNOCK_GAIN = LEVELS.knock;
+/** The beats of a bar in the ready-made patterns: every one is in four, so the first of each four is a bar's first beat. */
+const BAR = 4;
+/** A click on beat `b` of a pattern in four, at `at` seconds: the first beat of each bar is accented, in its sound and its level, as a video's is. */
+const clickHit = (b: number, at: number): Hit => ({ at, voice: click(b % BAR === 0), gain: clickLevel(b % BAR === 0) });
 
 /** A count-in's sounds, from beat 0: a knock, or a click (the first of each four accented). */
 function countInHits(plan: readonly CountBeat[], beat: number): Hit[] {
-    return plan.map((c, b) => (c.knock
-        ? { at: b * beat, voice: woodblock(), gain: KNOCK_GAIN }
-        : { at: b * beat, voice: click(b % 4 === 0), gain: CLICK_GAIN }));
+    return plan.map((c, b) => (c.knock ? { at: b * beat, voice: woodblock(), gain: KNOCK_GAIN } : clickHit(b, b * beat)));
 }
 
 /**
@@ -69,7 +70,7 @@ function countInHits(plan: readonly CountBeat[], beat: number): Hit[] {
  */
 export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDLE_C): Timed {
     const starts = ids.map((_, i) => i * gap);
-    const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id, tonic)), gain: 0.55 }));
+    const hits: Hit[] = ids.map((id, i) => ({ at: starts[i], voice: bell(hz(id, tonic)), gain: LEVELS.bellAlone }));
     return { samples: mixHits(hits, starts[starts.length - 1] + 1.5), starts, countIn: [], shown: [], end: starts[starts.length - 1] + gap };
 }
 
@@ -81,8 +82,8 @@ export type RhythmVoice = 'clap' | 'hum';
 /** The hum's pitch: G above middle C, comfortable to sing along to. */
 const HUM_HZ = 392;
 /** How loud a hummed note and a clap are. */
-const HUM_GAIN = 0.45;
-const CLAP_GAIN = 0.6;
+const HUM_GAIN = LEVELS.hum;
+const CLAP_GAIN = LEVELS.clap;
 /** A hummed note stops a little before the next (this share of its length, and never shorter than the least), so each one is heard to start. */
 const HUM_SHARE = 0.88;
 const HUM_LEAST = 0.08;
@@ -102,7 +103,7 @@ function rhythmHits(ids: readonly string[], lead: number, beat: number, voice: R
 /** Clicks on beats `from` up to (not including) `to`, counted from `lead`, the first of each four accented; `keep` picks which sound. */
 function clicks(from: number, to: number, beat: number, keep: (b: number) => boolean = () => true): Hit[] {
     const out: Hit[] = [];
-    for (let b = from; b < to; b++) if (keep(b)) out.push({ at: b * beat, voice: click(b % 4 === 0), gain: CLICK_GAIN });
+    for (let b = from; b < to; b++) if (keep(b)) out.push(clickHit(b, b * beat));
     return out;
 }
 
@@ -214,10 +215,10 @@ export function phraseTrack(def: RhythmDefinition, { beat: withBeat }: { beat: b
         if (c.beat < def.countIn) {
             const knock = plan[c.beat].knock;
             hits.push({ at: c.at, kind: 'count-in', sound: knock ? 'knock' : tick, beat: c.beat });
-            sounds.push(knock ? { at: c.at, voice: woodblock(), gain: KNOCK_GAIN } : { at: c.at, voice: click(c.accent), gain: CLICK_GAIN });
+            sounds.push(knock ? { at: c.at, voice: woodblock(), gain: KNOCK_GAIN } : { at: c.at, voice: click(c.accent), gain: clickLevel(c.accent) });
         } else if (withBeat) {
             hits.push({ at: c.at, kind: 'beat', sound: tick, beat: c.beat });
-            sounds.push({ at: c.at, voice: click(c.accent), gain: CLICK_GAIN });
+            sounds.push({ at: c.at, voice: click(c.accent), gain: clickLevel(c.accent) });
         }
     }
     let k = 0;
@@ -240,5 +241,5 @@ export function clamp(samples: Float64Array): Float32Array {
 
 /** The short knock heard when the pupil taps, so a tap can be heard against the click. */
 export function tapSound(): Float64Array {
-    return mixHits([{ at: 0, voice: woodblock(), gain: 0.5 }], 0.12);
+    return mixHits([{ at: 0, voice: woodblock(), gain: KNOCK_GAIN }], 0.12);
 }

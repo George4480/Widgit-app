@@ -13,6 +13,7 @@
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
+import { LEVELS } from '../audio/levels';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
@@ -158,7 +159,8 @@ export function marksFollowing(marks: BoardMarks | undefined, steps: readonly Ti
 }
 /** Middle C as a MIDI note: do of C major. */
 const C_MAJOR = 60;
-const HIT_GAIN = 0.5;
+/** How loud an instrument's sound is on a rhythm board: a clap's level in the app's one table (src/audio/levels.ts). */
+const HIT_GAIN = LEVELS.clap;
 
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
 export function compileBoard(input: BoardInput): CompiledBoard {

@@ -21,6 +21,7 @@
 // cards are first used, not the cards themselves). Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
+import { LEVELS, clickLevel } from '../audio/levels';
 import { clap, click, mixHits, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { parseRhythm, schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
@@ -36,10 +37,8 @@ export const TILE_SIDE = 480;
 const GAP = 40;
 /** Quiet at the end of both tracks, so the last sound rings out before the video stops. */
 const TAIL_SECONDS = 0.6;
-/** How loud each sound is as a share of its own peak. Chosen so the loudest moment, a clap on an accented click, stays under 1. */
-const CLICK_GAIN = 0.3;
-const ACCENT_GAIN = 0.4;
-const CLAP_GAIN = 0.45;
+/** How loud each sound is: the app's one table's (src/audio/levels.ts), where the loudest moment, a clap on an accented click, stays under 1. */
+const CLAP_GAIN = LEVELS.clap;
 /** How many different claps take turns, so a run of claps is not the same sound over and over. */
 const CLAP_VARIANTS = 4;
 /** What a generated project says it was written at: fixed, so the same set is the same bytes every time. */
@@ -102,9 +101,7 @@ const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes
 /** The beat: a click on every beat of a schedule, the first of each bar accented. Both tracks of every set carry it. */
 export function clickHits(sched: Schedule): Hit[] {
     const v = voices();
-    return sched.clicks.map((c) => (c.accent
-        ? { at: c.at, voice: v.accent, gain: ACCENT_GAIN }
-        : { at: c.at, voice: v.plain, gain: CLICK_GAIN }));
+    return sched.clicks.map((c) => ({ at: c.at, voice: c.accent ? v.accent : v.plain, gain: clickLevel(c.accent) }));
 }
 
 /** How long the tracks of a schedule run: to the end of the last event, and a quiet tail after it. */
