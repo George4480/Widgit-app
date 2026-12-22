@@ -122,6 +122,32 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
         await expect(page.getByRole('navigation', { name: 'Cards' }).locator('[aria-current="page"]')).toHaveText('Syllables');
     });
 
+    // KD106: the rail beside a board of cards offers two of See Song's tools for a sheet that was uploaded. Fill finds
+    // the sheet's tiles again from its picture, and a board of cards has a blank page under it, so Fill takes every
+    // card off and says nothing; Match picks the tiles of one colour, and every card stands on the same white page.
+    for (const [id, name] of GROUPS.flat()) {
+        test.fail(`on the ${name} screen the rail offers no Fill and no Match, which are for an uploaded sheet`, {
+            tag: ['@known-defect', '@KD106'],
+            annotation: {
+                type: 'known-defect',
+                description: 'On a Create page the rail still shows See Song\'s Fill ("Auto-complete the grid") and Match ("Select tiles of a matching colour"). Fill runs runGridDetection (index.tsx), which clears the page\'s tiles and reads them again from the page\'s picture: a board of cards has a blank page, so its cards are gone, with nothing said (one Undo brings them back). Match selects every card. updateMakeUI hides "Add an empty tile" while a board is made, and not these two.',
+            },
+        }, async ({ page }) => {
+            await openMaker(page, id);
+            const tray = page.locator('#resource-tray');
+            await tray.getByRole('button').nth(0).click();
+            await tray.getByRole('button').nth(1).click();
+            expect((await hook(page, 'getPages'))[0].tiles, 'two cards on the board').toHaveLength(2);
+            await expect(page.locator('#btn-autocomplete-grid'), 'Fill').toBeHidden();
+            await expect(page.locator('#btn-select-matching-color'), 'Match').toBeHidden();
+            // What a board of cards does keep on its rail: Delete and Clear for its cards, and the printable board.
+            for (const kept of ['#btn-delete-symbol', '#btn-clear-page', '#btn-add-page', '#btn-download-pdf', '#btn-download-zip']) {
+                await expect(page.locator(kept), kept).toBeVisible();
+            }
+            await expect(page.locator('#btn-add-tile'), 'Add an empty tile').toBeHidden();
+        });
+    }
+
     // A name is never broken over two lines or cut off. Before the third kind, Rhythm's two names broke at 360 px and
     // under; with it, Pitch's three would have been cut off at 320 px (249 px of names in a 220 px switch that hides
     // what does not fit). A kind that does not fit beside the others takes a row of its own.
