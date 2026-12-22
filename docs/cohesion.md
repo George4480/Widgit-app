@@ -730,7 +730,7 @@ shapes them.
 - A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
 - A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
 
-## Pentatonic scales: as built so far (22 December 2026; a draft PR stacked on #118)
+## Pentatonic scales: as built so far (22 December 2026; draft PR #119, stacked on #118)
 
 **What was asked.** The owner, 22 December, in two words: "pentatonic scales". A question put back (where, and in what
 order the notes should come) was closed unanswered when the session restarted, so what follows is this build's reading.
@@ -773,8 +773,27 @@ Each choice is named below and is the owner's to change.
 - **A level only the pentatonic scale has** is named as one wherever it stands alone ("Level 3, pentatonic"), and
   keeps a best score of its own.
 
+**Part 2: Pitch's Create** (`src/workspace/make-board.ts`)
+- **A Pentatonic box at the end of the tray,** for the cards that are notes: the bells, the hand signs and the written
+  note cards. Rhythm's cards are not notes.
+- **Ticked, the cards the scale leaves out are put away:** fa and ti; F and B of the written notes, which are a scale
+  on C (`outsidePentatonic` in `src/teach/resource-sets.ts`).
+- **Each leaves its place empty.** The cards left stay where they were, and the gap shows the wider step from mi to
+  sol and from la to the high do, as a xylophone's does with two bars lifted off.
+- **The tray's, not the board's.** A card already on the board stays and can still be taken off; the page says how
+  many the board keeps. The box is no step to undo, and nothing of it is saved with the board.
+- **Kept on the device** for each of Pitch's kinds.
+- **One line of the page's script** (the makers' host) changed with it. The tray was "filled" once it had a child; the
+  box is now a child from the start, so it is filled once it holds a card.
+
 **Choices that are the owner's**
-- **Where.** The activities first, because that is where a pentatonic class was stopped. Create is next (below).
+- **Where.** The activities first, because that is where a pentatonic class was stopped. Then Pitch's Create.
+- **Gaps, not a shorter row.** The tray could close up to six cards. The gaps keep each card in its place and show
+  the two wider steps.
+- **A box, and at the tray's end.** In the row under the tray it pushed Make my video to a second line on the hand
+  signs' screen, and took 55 px from the board.
+- **A card put away is still on the board if it was there.** The other way is to refuse the box, or to take the
+  cards off; both change a tune because of a setting.
 - **The order of the notes.** The levels grow as the whole scale's do, wide apart first: do and sol, then mi, then the
   whole pentatonic scale, then the high do. Pentatonic singing is more often taught from sol and mi outwards: sol and
   mi, then la, then do, then re. That order is a change of the lists in `model.ts`, and of nothing else.
@@ -801,13 +820,24 @@ Each choice is named below and is the owner's to change.
   so it changes nothing.
 - A mistake of this build's own, caught by a count: an edit to `resources.spec.ts` cut out the existing test of a whole
   perception level. The suite's count came to one fewer than it should; the test was put back unchanged.
+- Part 2. Unit: 4 new tests (1,567 pass), in `pentatonic-cards.test.ts`. Browser: 3 new tests (900 in the suite), in
+  `pitch-make.spec.ts`; the nine files that use a Create page, 154 passed.
+  - Faults put in one at a time: 22, all caught, each by a failing check. One was not at first: the page counting the
+    box as a card in the tray. A test with the cards' pictures held back now catches it.
+  - Two things found by the tests, both put right before the push. A rule for the box's height also reached the Audio
+    panel's own box and pushed it out of view. And a test that measured the cards' places from the window passed alone
+    and failed beside other files: the view slides up a few pixels as the page opens. The places are now measured
+    from the tray's own corner.
 
 **Open**
-- **Create.** A Pentatonic choice on Pitch's Create that puts fa and ti away from the tray, for the bells, the hand
-  signs and the written note cards (on C: F and B). A board that already has them keeps them.
 - **Notation's Create.** A note is written there four ways (a pitch key, a typed pitch, a click on a line or space, and
   an arrow that moves a note a step), so a pentatonic choice has to settle each: refuse fa and ti, or step over them.
   Not started.
+- **The written note cards are a scale on C alone.** The pentatonic scales on F and G also need no sharp or flat (F, G,
+  A, C, D and G, A, B, D, E), and the box does not offer them.
+- **The box's words are spoken, not shown.** What a card maker says is read out and not written on the page (found on
+  22 December, not yet recorded as a defect). The tray shows what the box did; that the board keeps a card does not
+  show.
 - **The lanes' title square** still says "G major".
 - **The minor pentatonic** (a tune that ends on la) needs the la and the sol below do. The bells have neither; the
   stave has them in G and F.

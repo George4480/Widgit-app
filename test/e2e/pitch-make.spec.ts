@@ -403,6 +403,26 @@ test.describe('make your own Pitch board @pitch-make', () => {
         }
     });
 
+    test('the tray and the row under it come together, once the cards are in the tray: not while their pictures are still on the way', async ({ page }) => {
+        // The Pentatonic box is in the tray from the start and is not a card, so the tray is filled once it holds a card,
+        // not once it holds anything: a slow device would have shown an empty tray, and the row under it, at once.
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        let asked = 0;
+        await page.route(/\/(do|re|mi|fa|sol|la|ti|do-high)[.-][^/]*$/, async (route) => { asked++; await held; await route.continue(); });
+        await page.goto(PITCH);
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect.poll(() => asked, 'the cards\' pictures are asked for').toBeGreaterThan(0);
+        await page.waitForTimeout(300);
+        await expect(tray(page), 'no tray yet').toBeHidden();
+        await expect(page.locator('#make-controls'), 'nor the row under it').toBeHidden();
+        release();
+        await expect(tray(page)).toBeVisible();
+        await expect(page.locator('#make-controls')).toBeVisible();
+        await expect(tray(page).getByRole('button')).toHaveCount(8);
+        await expect(pentatonic(page)).toBeVisible();
+    });
+
     test('the pentatonic box changes the tray and never the board: a fa already placed stays, is said, and is in the video\'s music; a kept choice opens the next board on it', async ({ page }) => {
         test.setTimeout(90_000);
         await startMaking(page);

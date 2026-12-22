@@ -4,7 +4,7 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Pentatonic scales: Pitch's and Notation's levels on the pentatonic scale
+## Unreleased — Pentatonic scales: Pitch's and Notation's levels, and a Pentatonic box on Pitch's Create
 
 **Where this comes from:** the owner, 22 December 2026: "pentatonic scales". Nothing here knew one. The only scale was
 the seven-note one, and Pitch's and Notation's levels brought in fa at level 3 (level 2 of the dictations), before la.
@@ -28,10 +28,19 @@ further (`docs/cohesion.md`, "Pentatonic scales: as built so far").
 - **Every way on stays on the scale:** Stop, Back, Choose a level, and the next level.
 - **A best score of its own** for a level only the pentatonic scale has. The whole scale's level of the same number
   keeps its own.
+- **A Pentatonic box on Pitch's Create,** at the end of the tray, for the bells, the hand signs and the written note
+  cards.
+  - Ticked, fa and ti are put away (F and B of the written notes, which are a scale on C). Each leaves its place empty,
+    as a bar lifted off a xylophone does: the cards left stay where they were, and the gap shows the wider step.
+  - It is what the tray offers, never a rule the board is held to. A card already on the board stays, and the page
+    says how many ("The board keeps the one it already has."). Nothing of it is saved with the board.
+  - Kept on the device for each of Pitch's kinds, apart from the activities' Scale choice. Rhythm's cards are not
+    notes, so it has no box.
+  - The row under the tray is as it was.
 - **Unchanged:** the whole scale's levels, their addresses and their best scores; Rhythm; the teaching settings; every
-  sound. Nothing is saved differently.
-- **Not here:** a pentatonic choice on the Create pages; a tune that ends on la (the minor pentatonic), which needs the
-  la and the sol below do, and the bells have neither.
+  sound; every board's music. Nothing is saved differently.
+- **Not here:** a pentatonic choice on Notation's Create, where a note is written four ways; a tune that ends on la
+  (the minor pentatonic), which needs the la and the sol below do, and the bells have neither.
 
 Tests: unit, 3 more (1,563 in all), in `exercises.test.ts`: the scale's five degrees, none a semitone from another; the
 levels on it (no fa or ti in any; a level with neither on the whole scale the same level; as many levels, as long and
@@ -39,7 +48,11 @@ with as wide a step; Pitch and Notation alike); and the addresses. Every rule a 
 pentatonic levels too. Browser, 2 more (897 in all), in `resources.spec.ts`: the choice, the address, what is kept and
 what an old link opens; and a pentatonic level played to its end, with its best score and the level after it. The
 three "fits without scrolling" tests also open the new screens. Faults put in one at a time: 40, of which 39 were
-caught; the other changes nothing while the two scales have as many levels.
+caught; the other changes nothing while the two scales have as many levels. For the box: 4 more unit tests (1,567 in
+all), in `pentatonic-cards.test.ts`, of which cards the scale leaves out; and 3 more browser tests (900 in all), in
+`pitch-make.spec.ts`: the box by the keyboard, every place in the tray kept, the three kinds, what is kept, and Rhythm
+without it; a fa already on the board staying, said, and in the video's music; and the tray shown only once its cards
+are in it. Faults put in one at a time: 22, all caught once that last test was added (21 before it).
 
 ## Unreleased — Notation's Create: Practise the pitch
 
