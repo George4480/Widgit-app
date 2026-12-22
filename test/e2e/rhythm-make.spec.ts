@@ -195,7 +195,11 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
         const go = await boxOf('#btn-make-video');
         expect(strip.x + strip.width - (go.x + go.width), 'Make my video at the strip\'s end').toBeLessThan(20);
-        for (const id of inStrip.filter((i) => i !== 'make-page-count')) expect((await boxOf(`#${id}`)).height, `${id}: a full touch target`).toBeGreaterThanOrEqual(44);
+        // Measured to a tenth of a pixel, as make-layout.spec.ts measures the same buttons: a box that is 44 px tall can
+        // come back as 43.99998 when its edges fall between pixels, and that is not a smaller target.
+        for (const id of inStrip.filter((i) => i !== 'make-page-count')) {
+            expect(Math.round((await boxOf(`#${id}`)).height * 10) / 10, `${id}: a full touch target`).toBeGreaterThanOrEqual(44);
+        }
         // What is read and reached by Tab is in the order it is seen.
         expect(await page.evaluate(() => {
             const order = ['make-bar-head', 'resource-tray', 'make-pages', 'define-canvas-container'].map((id) => document.getElementById(id)!);
