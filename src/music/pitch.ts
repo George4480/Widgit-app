@@ -64,6 +64,14 @@ const EVENT_KEYS = ['id', 'degree', 'octave', 'beats'];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11] as const;
 /** Syllables of the scale, by degree. */
 export const SOLFEGE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti'] as const;
+/**
+ * The pentatonic scale, by the degrees of the major scale it keeps: do, re, mi, sol and la. It leaves out fa and ti, the
+ * two degrees a semitone from a neighbour, so no two of its notes are a semitone apart. Movable do, as everything here:
+ * the same five degrees whatever note do is sung on.
+ */
+export const PENTATONIC: readonly number[] = [1, 2, 3, 5, 6];
+/** Whether a degree of the major scale (1 do to 7 ti) is one the pentatonic scale keeps. */
+export const inPentatonic = (degree: number): boolean => PENTATONIC.includes(degree);
 const PITCH_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
 /** Everything wrong with a value that is meant to be a tune, in the order it is found. An empty list means it is one. */

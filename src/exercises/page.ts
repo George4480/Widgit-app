@@ -15,8 +15,9 @@ import { PITCH_NAME, type StaveNote } from '../notation/stave';
 import { CREATE_ABOUT, createOf } from '../teach/place';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
-    ACTIVITIES, TAPPING, activityOf, keysOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scoreOf, summary,
-    type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult,
+    ACTIVITIES, TAPPING, activityOf, keysOf, levelNameOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf, scalesOf, scoreOf,
+    summary,
+    type Activity, type Area, type Kind, type Level, type Look, type Outcome, type Round, type RoundResult, type Scale,
 } from './model';
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
@@ -33,12 +34,14 @@ const nameOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictur
 const saysOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
 
 const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
+const SCALE_NAME: Record<Scale, string> = { whole: 'Whole scale', pentatonic: 'Pentatonic' };
 const LOOK_NAME: Record<Look, string> = { characters: 'Fruit characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', pitches: 'Pitches', beat: 'Beat' };
 /** What one card of a look is called in a question ("Which pitch is it?"). */
 const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', pitches: 'pitch' };
 const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
 
-// What is kept on this device: the teaching settings, each activity's last look, and the best score of each level.
+// What is kept on this device: the teaching settings, each activity's last look, the scale last shown, and the best
+// score of each level.
 function read(key: string): string | null {
     try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -46,7 +49,19 @@ function write(key: string, value: string): void {
     try { localStorage.setItem(key, value); } catch { /* private browsing: not kept */ }
 }
 const lookKey = (area: Area, kind: Kind) => `seesong.exercise.look.${area}.${kind}`;
-const bestKey = (r: Required<Route>) => `seesong.exercise.best.${r.area}.${r.kind}.${r.look}.${r.level}`;
+/** The scale Pitch's and Notation's levels were last shown on: one choice for both, since a class works on one scale. */
+const SCALE_KEY = 'seesong.exercise.scale';
+
+/** An activity's levels in a look (the pentatonic ones where the address says so), and one of them being played. */
+type LevelsRoute = Required<Omit<Route, 'level' | 'scale'>> & Pick<Route, 'scale'>;
+type PlayRoute = LevelsRoute & { readonly level: number };
+const scaleOf = (route: Pick<Route, 'scale'>): Scale => route.scale ?? 'whole';
+const levelsAt = (route: LevelsRoute): readonly Level[] => levelsOf(route.area, route.kind, route.look, scaleOf(route));
+/**
+ * Where a level's best score is kept. A level only the pentatonic scale has keeps its own; a level the two scales share
+ * is one level with one best, whichever scale it was reached on.
+ */
+const bestKey = (r: PlayRoute) => `seesong.exercise.best.${r.area}.${r.kind}.${r.look}.${r.level}${levelsAt(r)[r.level - 1]?.scale === 'pentatonic' ? '.pentatonic' : ''}`;
 
 const root = document.getElementById('ex') as HTMLElement;
 const player = new Player();
@@ -104,6 +119,10 @@ function lookFor(area: Area, activity: Activity): Look {
     const kept = read(lookKey(area, activity.kind)) as Look | null;
     return kept && activity.looks.includes(kept) ? kept : activity.looks[0];
 }
+/** The scale an area's levels were last shown on, as an address says it: the pentatonic one, or nothing for the whole. */
+function scaleFor(area: Area): Pick<Route, 'scale'> {
+    return scalesOf(area).includes('pentatonic') && read(SCALE_KEY) === 'pentatonic' ? { scale: 'pentatonic' } : {};
+}
 /** The look a slot is drawn in: a reading round shows its note on the stave and is answered in the activity's look. */
 const slotLook = (kind: Kind, index: number, look: Look): Look => (kind === 'reading' && index === 0 ? 'stave' : look);
 
@@ -139,12 +158,13 @@ function render(): void {
     if (!route.kind) return drawHome(route.area);
     const activity = activityOf(route.area, route.kind)!;
     if (!route.look) {
-        history.replaceState(null, '', hashOf({ ...route, look: lookFor(route.area, activity) }));
+        history.replaceState(null, '', hashOf({ ...route, look: lookFor(route.area, activity), ...scaleFor(route.area) }));
         return render();
     }
     write(lookKey(route.area, route.kind), route.look);
-    if (!route.level) return drawLevels(route as Required<Omit<Route, 'level'>>);
-    drawPlay(route as Required<Route>);
+    if (scalesOf(route.area).length > 1) write(SCALE_KEY, scaleOf(route));
+    if (!route.level) return drawLevels(route as LevelsRoute);
+    drawPlay(route as PlayRoute);
 }
 
 function drawHome(area: Area): void {
@@ -167,8 +187,9 @@ function drawHome(area: Area): void {
     screen(header(`${AREA_TITLE[area]} resources`, { href: `/#${area}`, label: `Back to ${AREA_TITLE[area]}` }, true, area), list);
 }
 
-function drawLevels(route: Required<Omit<Route, 'level'>>): void {
+function drawLevels(route: LevelsRoute): void {
     const { area, kind, look } = route;
+    const scale = scaleOf(route);
     const activity = activityOf(area, kind)!;
     document.title = `${activity.title} — ${AREA_TITLE[area]} resources — See Song`;
     let looks: HTMLElement | null = null;
@@ -177,24 +198,35 @@ function drawLevels(route: Required<Omit<Route, 'level'>>): void {
             el('span', { class: 'looks-label', 'aria-hidden': 'true' }, kind === 'reading' ? 'Answer with' : 'Cards'));
         for (const l of activity.looks) {
             const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === look), 'data-look': l }, LOOK_NAME[l]);
-            b.addEventListener('click', () => { if (l !== look) location.replace(hashOf({ area, kind, look: l })); });
+            b.addEventListener('click', () => { if (l !== look) location.replace(hashOf({ ...route, look: l })); });
             looks.append(b);
         }
     }
+    // Pitch's and Notation's levels on the whole scale or the pentatonic one: the levels under it say which notes that is.
+    let scales: HTMLElement | null = null;
+    if (scalesOf(area).length > 1) {
+        scales = el('div', { class: 'scales', role: 'radiogroup', 'aria-label': 'Scale' }, el('span', { class: 'looks-label', 'aria-hidden': 'true' }, 'Scale'));
+        for (const s of scalesOf(area)) {
+            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(s === scale), 'data-scale': s }, SCALE_NAME[s]);
+            b.addEventListener('click', () => { if (s !== scale) location.replace(hashOf({ area, kind, look, ...(s === 'pentatonic' ? { scale: s } : {}) })); });
+            scales.append(b);
+        }
+    }
     const list = el('ol', { class: 'levels' });
-    levelsOf(area, kind, look).forEach((level, i) => {
-        const best = Number(read(bestKey({ area, kind, look, level: i + 1 }))) || 0;
-        list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ area, kind, look, level: i + 1 }), 'data-level': String(i + 1) },
-            el('span', { class: 'word' }, level.name),
+    levelsAt(route).forEach((level, i) => {
+        const best = Number(read(bestKey({ ...route, level: i + 1 }))) || 0;
+        list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ ...route, level: i + 1 }), 'data-level': String(i + 1) },
+            el('span', { class: 'word' }, levelNameOf(level)),
             el('span', { class: 'best' }, best ? `Best: ${best}` : ''),
             el('span', { class: 'desc' }, level.about),
             el('span', { class: 'cards', 'aria-hidden': 'true' }, ...level.cards.map((id) => picture(look, id))))));
     });
-    screen(header(activity.title, { href: hashOf({ area }), label: 'Back' }, true), looks, list);
+    const choosers = looks || scales ? el('div', { class: 'choosers' }, looks, scales) : null;
+    screen(header(activity.title, { href: hashOf({ area }), label: 'Back' }, true), choosers, list);
 }
 
 interface Play {
-    readonly route: Required<Route>;
+    readonly route: PlayRoute;
     readonly activity: Activity;
     readonly level: Level;
     readonly rounds: Round[];
@@ -213,10 +245,10 @@ interface Play {
 }
 let play: Play | null = null;
 
-function drawPlay(route: Required<Route>): void {
+function drawPlay(route: PlayRoute): void {
     const activity = activityOf(route.area, route.kind)!;
-    const level = levelsOf(route.area, route.kind, route.look)[route.level - 1];
-    document.title = `${activity.title}, ${level.name} — See Song`;
+    const level = levelsAt(route)[route.level - 1];
+    document.title = `${activity.title}, ${levelNameOf(level)} — See Song`;
     const seed = testSeed ?? Math.floor(Math.random() * 2 ** 31);
     const rounds = roundsOf(level, route.kind, seed);
     // Pitch is heard in a new key each round, or in the one key the teacher keeps (the settings). Notation takes no key:
@@ -485,7 +517,7 @@ function drawRound(startAtOnce: boolean): void {
     });
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Stop' }, false),
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${roundsFor(kind)}`), score),
         beats, slots, speed,
         el('div', { class: 'actions' }, main, undo, again, next),
@@ -685,7 +717,7 @@ function drawTake(startAtOnce: boolean): void {
     };
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${p.level.name}`, { href: hashOf({ area: p.route.area, kind, look }), label: 'Stop' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Stop' }, false),
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${rounds}`), score),
         beats, slots,
         el('div', { class: 'actions' }, main, again, next),
@@ -698,7 +730,7 @@ function drawEnd(): void {
     const p = play!;
     const { route } = p;
     const s = summary(p.results, roundsFor(route.kind));
-    const levels = levelsOf(route.area, route.kind, route.look);
+    const levels = levelsAt(route);
     const best = Number(read(bestKey(route))) || 0;
     const isBest = s.points > best;
     if (isBest) write(bestKey(route), String(s.points));
@@ -715,15 +747,15 @@ function drawEnd(): void {
         ]));
     const actions = el('div', { class: 'actions' });
     if (s.passed && route.level < levels.length) {
-        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${levels[route.level].name}`);
+        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${levelNameOf(levels[route.level])}`);
         nextLevel.addEventListener('click', () => { startNow = true; location.hash = hashOf({ ...route, level: route.level + 1 }); });
         actions.append(nextLevel);
     }
     const againBtn = el('button', { type: 'button', class: s.passed && route.level < levels.length ? 'again' : 'again primary' }, 'Play again');
     againBtn.addEventListener('click', () => { startNow = true; drawPlay(route); });
-    actions.append(againBtn, el('a', { class: 'button', href: hashOf({ area: route.area, kind: route.kind, look: route.look }) }, 'Choose a level'));
+    actions.append(againBtn, el('a', { class: 'button', href: hashOf({ ...route, level: undefined }) }, 'Choose a level'));
 
-    screen(header(s.passed ? 'Well done!' : 'Your score', { href: hashOf({ area: route.area, kind: route.kind, look: route.look }), label: 'Back' }, false),
+    screen(header(s.passed ? 'Well done!' : 'Your score', { href: hashOf({ ...route, level: undefined }), label: 'Back' }, false),
         el('p', { class: 'big', 'data-score': String(s.points) }, String(s.points)),
         el('p', { class: 'lead' }, `${s.right} of ${s.of} right${isBest ? ' · a new best!' : ''}`),
         strip, counts,
