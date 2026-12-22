@@ -106,22 +106,24 @@ interface Phrase {
 
 /**
  * The track Rhythm's sounds make of `phrase`, built here from its numbers alone, not by the app's code: the count-in
- * (clicks at 0.35, the first beat of a bar accented; a woodblock's knocks at 0.5 where the phrase is shorter than the
- * count-in), a click on each of the phrase's beats with the beat clicks on, then one sound a note, at its first beat:
- * hummed at 392 Hz for 0.88 of its length (at 0.45) where any note lasts more than a beat, clapped (at 0.6) otherwise.
- * A rest has no sound, and a note held over a barline sounds once.
+ * (clicks at 0.3, and the accented click of a bar's first beat at 0.4; a woodblock's knocks at 0.5 where the phrase is
+ * shorter than the count-in), a click on each of the phrase's beats with the beat clicks on, then one sound a note, at
+ * its first beat: hummed at 392 Hz for 0.88 of its length (at 0.45) where any note lasts more than a beat, clapped (at
+ * 0.5) otherwise. A rest has no sound, and a note held over a barline sounds once. The beat and the clap are at the
+ * levels of a video made in Create.
  */
 function expected(p: Phrase, beatClicks: boolean): Float32Array {
     const beat = 60 / p.bpm;
     const accent = (b: number) => (b - p.countIn) % p.metre === 0;
+    const level = (b: number) => (accent(b) ? 0.4 : 0.3);
     const knocks = p.beats < p.countIn;
     const hits: Hit[] = [];
-    for (let b = 0; b < p.countIn; b++) hits.push(knocks ? { at: b * beat, voice: woodblock(), gain: 0.5 } : { at: b * beat, voice: click(accent(b)), gain: 0.35 });
-    if (beatClicks) for (let b = p.countIn; b < p.countIn + p.beats; b++) hits.push({ at: b * beat, voice: click(accent(b)), gain: 0.35 });
+    for (let b = 0; b < p.countIn; b++) hits.push(knocks ? { at: b * beat, voice: woodblock(), gain: 0.5 } : { at: b * beat, voice: click(accent(b)), gain: level(b) });
+    if (beatClicks) for (let b = p.countIn; b < p.countIn + p.beats; b++) hits.push({ at: b * beat, voice: click(accent(b)), gain: level(b) });
     const hum = p.notes.some(([, n]) => n > 1);
     p.notes.forEach(([at, n], k) => hits.push(hum
         ? { at: (p.countIn + at) * beat, voice: organ(392, n * beat * 0.88), gain: 0.45 }
-        : { at: (p.countIn + at) * beat, voice: clap(k + 1), gain: 0.6 }));
+        : { at: (p.countIn + at) * beat, voice: clap(k + 1), gain: 0.5 }));
     return clamp(mixHits(hits, (p.countIn + p.beats) * beat + 0.6));
 }
 
@@ -165,9 +167,10 @@ async function expectTrack(page: Page, index: number, phrase: Phrase, beatClicks
         if (struck) expect(peak(from(b), from(b, 0.04)), `beat ${b}: a note starts`).toBeGreaterThan(0.1);
         else if (held) expect(peak(from(b), from(b, 0.04)), `beat ${b}: the note is held`).toBeGreaterThan(0.1);
         else {
-            const tick = click(b % phrase.metre === 0);
+            const first = b % phrase.metre === 0;
+            const tick = click(first);
             let off = 0;
-            for (let i = from(b); i < from(b + 1); i++) off = Math.max(off, Math.abs(samples[i] - (beatClicks ? 0.35 * tick.at((i - from(b)) / SAMPLE_RATE) : 0)));
+            for (let i = from(b); i < from(b + 1); i++) off = Math.max(off, Math.abs(samples[i] - (beatClicks ? (first ? 0.4 : 0.3) * tick.at((i - from(b)) / SAMPLE_RATE) : 0)));
             expect(off, `beat ${b}: a rest, ${beatClicks ? 'a click alone' : 'silent'}`).toBeLessThan(1e-6);
         }
     }
