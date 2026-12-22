@@ -309,7 +309,11 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             await tryLink('top of this page', (a) => { a.href = '#'; });
             await tryLink('new tab', (a) => { a.href = '/resources/'; a.target = '_blank'; });
             await tryLink('answered', (a) => { a.href = '/resources/'; }, true);
-            await tryLink('download', (a) => { a.href = URL.createObjectURL(new Blob(['x'])); a.download = 'x.txt'; });
+            // A file to save: an address on this site that would otherwise be another page, so only its being a download
+            // lets it through. And two addresses that are not pages at all: a file made in the browser, and a letter.
+            await tryLink('download', (a) => { a.href = '/resources/'; a.download = 'x.txt'; });
+            await tryLink('made in the browser', (a) => { a.href = URL.createObjectURL(new Blob(['x'])); });
+            await tryLink('a letter', (a) => { a.href = 'mailto:nobody@nowhere.invalid'; });
             // This page's own address with no place on it named: the browser would load the page afresh, and the
             // board with it, so that one does ask.
             await tryLink('this page again', (a) => { a.href = location.pathname; });
@@ -320,6 +324,7 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             hash: { asked: false, answeredFirst: false }, 'top of this page': { asked: false, answeredFirst: false },
             'new tab': { asked: false, answeredFirst: false },
             answered: { asked: false, answeredFirst: true }, download: { asked: false, answeredFirst: false },
+            'made in the browser': { asked: false, answeredFirst: false }, 'a letter': { asked: false, answeredFirst: false },
             'this page again': { asked: true, answeredFirst: false }, 'this page again, by an empty address': { asked: true, answeredFirst: false },
         });
         await expect(dialog(page)).toHaveCount(0);
