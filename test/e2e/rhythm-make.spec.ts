@@ -1,5 +1,5 @@
 // Make your own Rhythm board (docs/delivery-plan.md): the Rhythm tile on the menu opens the board maker; the Define
-// view shows a tray of the five Rhythm cards along the bottom, and a click drops a card into the next empty slot of
+// view shows a tray of the five Rhythm cards over the page, and a click drops a card into the next empty slot of
 // the page's grid; Add page makes another page. There is no tapping to a song: a tempo and a choice of percussion time
 // the cards in reading order and "Make my video" opens the result, which is an ordinary project from then on (Result,
 // the Full and Backing exports), with the printable board downloads before it.
@@ -155,7 +155,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(await hook(page, 'getTimings')).toHaveLength(2);
     });
 
-    test('starting gives one blank page on Define, the five cards in teaching order along the bottom, and the grid as guides', async ({ page }) => {
+    test('starting gives one blank page on Define, laid out as the owner drew it: the page\'s name and the kinds in the bar, the five cards in teaching order, the strip of pages, then the page to the foot of the stage, with the grid as guides', async ({ page }) => {
         await startMaking(page);
         const names = await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')));
         expect(names).toEqual(RHYTHM_RESOURCES.cards.map((c) => c.id));
@@ -168,10 +168,52 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(pages).toHaveLength(1);
         expect(pages[0].tiles).toEqual([]);
         expect(pages[0].width).toBe(BOARD_GRID.width);
-        // the tray sits under the canvas, inside the window
-        const t = (await tray(page).boundingBox())!, c = (await page.locator('#define-canvas-container').boundingBox())!;
-        expect(t.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
-        expect(t.y + t.height).toBeLessThanOrEqual(COMPUTER.height);
+        // The page laid out for a board of cards, as the owner drew it (22 December 2026, after "Could these move to
+        // above the page so then you can show more of the actual size of the paper"): the page's name over the kinds of
+        // card in the bar; then the tray; then the strip of pages, with Make my video at its end; then the page, which has
+        // the rest of the window down to the foot of the stage.
+        const boxOf = async (selector: string) => (await page.locator(selector).boundingBox())!;
+        const bar = await boxOf('.app-bar'), t = await boxOf('#resource-tray'), strip = await boxOf('#make-pages'), c = await boxOf('#define-canvas-container');
+        for (const inBar of ['#make-title', '#make-kinds']) {
+            const b = await boxOf(inBar);
+            expect(b.y >= bar.y && b.y + b.height <= bar.y + bar.height, `${inBar} is in the bar`).toBe(true);
+        }
+        // The name is after the way back and before the logo, and runs into neither; the logo is still in the bar's middle.
+        const name = await boxOf('#make-bar-head'), across = await boxOf('#place-across'), logo = await boxOf('.app-bar .header');
+        expect(name.x, 'after the way across').toBeGreaterThanOrEqual(across.x + across.width);
+        expect(name.x + name.width, 'clear of the logo').toBeLessThan(logo.x);
+        expect(Math.abs(logo.x + logo.width / 2 - (bar.x + bar.width / 2)), 'the logo in the middle of the bar').toBeLessThanOrEqual(1);
+        // Nothing is left for a row over the tray, so there is none; See Song's heading row is not shown either.
+        await expect(page.locator('#make-controls'), 'no row over the tray').toBeHidden();
+        await expect(page.locator('#define-symbols-view .stage-head'), 'no heading row').toBeHidden();
+        expect(t.y + t.height, 'the tray over the strip').toBeLessThanOrEqual(strip.y + 1);
+        expect(strip.y + strip.height, 'the strip over the page').toBeLessThanOrEqual(c.y + 1);
+        expect(c.y + c.height, 'the page inside the window').toBeLessThanOrEqual(COMPUTER.height);
+        // The strip: the page on show between the ways to the one before and after, a new page, and Make my video last.
+        const inStrip = await page.locator('#make-pages').locator('button, #make-page-count').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.id));
+        expect(inStrip).toEqual(['make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video']);
+        await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
+        const go = await boxOf('#btn-make-video');
+        expect(strip.x + strip.width - (go.x + go.width), 'Make my video at the strip\'s end').toBeLessThan(20);
+        for (const id of inStrip.filter((i) => i !== 'make-page-count')) expect((await boxOf(`#${id}`)).height, `${id}: a full touch target`).toBeGreaterThanOrEqual(44);
+        // What is read and reached by Tab is in the order it is seen.
+        expect(await page.evaluate(() => {
+            const order = ['make-bar-head', 'resource-tray', 'make-pages', 'define-canvas-container'].map((id) => document.getElementById(id)!);
+            return order.every((el, i) => i === 0 || !!(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+        }), 'in the page in the order seen').toBe(true);
+        // Nothing stands under the page: the bar that holds See Song's next step holds nothing here, and is not shown.
+        await expect(page.locator('#define-symbols-view .stage-bottom')).toBeHidden();
+        await expect(page.locator('#define-symbols-view .page-caption'), 'the page\'s own caption: the strip has its count').toBeHidden();
+        const stage = await boxOf('#define-symbols-view .stage-frame');
+        expect(stage.y + stage.height - (c.y + c.height), 'the page runs to the foot of the stage').toBeLessThan(4);
+        // More of the paper: 384 px at this size, where it was 269 with the cards and their controls under it. The first
+        // row of slots is whole in it, and the second has begun.
+        expect(c.height, 'the page\'s height in the window').toBeGreaterThanOrEqual(380);
+        const scale = (await boxOf('#define-canvas')).width / BOARD_GRID.width, cells = gridCells(BOARD_GRID);
+        expect(c.height - (cells[0].y + cells[0].height) * scale, 'room under the first row of slots').toBeGreaterThanOrEqual(100);
+        expect(cells[4].y * scale, 'the second row of slots has begun').toBeLessThan(c.height);
+        // The page is drawn to its frame's width, though the frame took its size after the page was first drawn.
+        expect(Math.abs((await boxOf('#define-canvas')).width - c.width), 'the page as wide as its frame').toBeLessThanOrEqual(8);
         await expect(page.locator('#grid-sensitivity-bar')).toBeHidden();
     });
 
@@ -208,7 +250,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#resource-live')).toContainText('Every slot is full');
         expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(CELLS.length);
 
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
         await card(page, 'Cherry').click();
         await expect.poll(async () => (await cellsFilled(page))[1]).toEqual([0]);
@@ -219,7 +261,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         await card(page, 'Beet').click();
         await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0]);
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
         await expect.poll(async () => (await undoInfo(page)).depth).toBeGreaterThan(1);
 
@@ -254,7 +296,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     test('the printable board downloads cover every page', async ({ page }) => {
         await startMaking(page);
         await card(page, 'Beet').click();
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await card(page, 'Cherry').click();
         await expect.poll(async () => (await cellsFilled(page)).flat().length).toBe(2);
         const pdf = await captureDownload(page, () => page.locator('#btn-download-pdf').click());
@@ -272,7 +314,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     }, async ({ page }) => {
         await startMaking(page);
         await card(page, 'Beet').click();
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await card(page, 'Cherry').click();
         await expect.poll(async () => (await cellsFilled(page)).flat().length).toBe(2);
         const papers = await readPapers((await captureDownload(page, () => page.locator('#btn-download-pdf').click())).buffer);
@@ -283,7 +325,9 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
 
     test('the audio is not chosen on the board: no tempo or instrument there, and no tapping; the way on is Make my video', async ({ page }) => {
         await startMaking(page);
-        await expect(page.locator('#make-controls')).toBeVisible();
+        // The way on is the last thing in the strip of pages, under the tray.
+        await expect(page.locator('#make-pages')).toBeVisible();
+        await expect(page.locator('#make-pages > #btn-make-video')).toBeVisible();
         await expect(page.locator('#make-tempo')).toHaveCount(0);
         await expect(page.locator('#make-instrument')).toHaveCount(0);
         await expect(page.locator('#btn-goto-order')).toBeHidden();
@@ -838,7 +882,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
 
     // KD109, fixed: what a board of cards says was read out through a status region no one sees, and nowhere else. A
     // press that changes nothing in sight (a refusal) told a sighted teacher nothing: Make my video on an empty board
-    // did, to the eye, nothing at all. Such words are now shown too, over the foot of the board, until the next press
+    // did, to the eye, nothing at all. Such words are now shown too, under the strip of pages, over the head of the board, until the next press
     // or key. What a press can be seen to do (a card placed) is still only said.
     /** Whether words stand on the page in sight: in something a person can see, not the one-pixel region a screen reader reads. */
     const inSight = (page: Page, words: string) => page.evaluate((text) => [...document.querySelectorAll<HTMLElement>('body *')].some((e) => {
@@ -857,13 +901,15 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#resource-live')).toHaveText(EMPTY);
         await expect.poll(() => inSight(page, EMPTY), 'the refusal is in sight').toBe(true);
-        // Over the foot of the board: it takes no room, and covers neither the tray nor the row under it.
+        // Under the strip of pages, over the head of the board: it takes no room, and covers neither the tray nor the
+        // strip, where Make my video is.
         const shown = page.locator('#make-notice');
         await expect(shown).toHaveText(EMPTY);
-        const box = (await shown.boundingBox())!, trayBox = (await tray(page).boundingBox())!;
-        expect(box.y + box.height, 'above the tray').toBeLessThanOrEqual(trayBox.y);
-        expect(box.x, 'inside the tray\'s width').toBeGreaterThanOrEqual(trayBox.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(trayBox.x + trayBox.width);
+        const box = (await shown.boundingBox())!, stripBox = (await page.locator('#make-pages').boundingBox())!;
+        expect(box.y, 'under the strip').toBeGreaterThanOrEqual(stripBox.y + stripBox.height);
+        expect(box.y - (stripBox.y + stripBox.height), 'and close under it').toBeLessThan(24);
+        expect(box.x, 'inside the strip\'s width').toBeGreaterThanOrEqual(stripBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(stripBox.x + stripBox.width);
         // Said once: the words in sight are hidden from a reader, who has them from the status region.
         expect(await shown.evaluate((e) => !!e.closest('[aria-hidden="true"]'))).toBe(true);
         expect(await shown.evaluate((e) => getComputedStyle(e).pointerEvents), 'a press goes through it').toBe('none');
@@ -898,7 +944,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect.poll(() => inSight(page, FULL), 'the full page is said in sight').toBe(true);
         expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(CELLS.length);
         // Doing what it says takes it away.
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await expect(page.locator('#page-indicator')).toHaveText('Page 2 / 2');
         expect(await inSight(page, FULL)).toBe(false);
     });

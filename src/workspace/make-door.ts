@@ -40,8 +40,8 @@ export interface MakeDoor {
     say(text: string): void;
     /**
      * What has nothing else to show for it: a refusal, a fault, a card the board keeps. Said as `say` says it, and shown
-     * in sight over the foot of the board until the next thing is said, or the next press or key. What a press can be seen
-     * to do (a card placed) is only said.
+     * in sight under the strip of pages, over the head of the board, until the next thing is said, or the next press or key.
+     * What a press can be seen to do (a card placed) is only said.
      */
     tell(text: string): void;
     /** Saving and exporting wait until `work` settles: the audio being made again after a change on the Result view. */

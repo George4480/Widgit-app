@@ -103,11 +103,15 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
                 await expect(place(page).getByRole('link')).toHaveCount(1);
             }
 
-            // Its name over its board, and how a board is begun, in place of See Song's "Refine Grid".
-            const head = page.locator('#define-symbols-view .stage-head');
+            // Its name, in place of See Song's "Refine Grid": in the bar, beside the way back, since a board of cards has
+            // no heading row over its stage. How a board is begun is said of the tray, to a reader.
             if (v.heading !== null) {
-                await expect(head.getByRole('heading', { level: 2 })).toHaveText(v.heading);
-                await expect(head.locator('.helper-text')).toHaveText(v.helper!);
+                const name = page.locator('#make-title');
+                await expect(name).toHaveText(v.heading);
+                await expect(name).toBeVisible();
+                expect(await name.evaluate((h) => h.tagName === 'H2' && !!h.closest('.app-bar')), 'a heading, in the bar').toBe(true);
+                await expect(page.locator('#define-symbols-view .stage-head'), 'no heading row over the stage').toBeHidden();
+                await expect(page.locator('#resource-tray')).toHaveAccessibleDescription(v.helper!);
                 await expect(page.getByText('Refine Grid').filter({ visible: true }), 'See Song\'s step name is not on show').toHaveCount(0);
             }
 
@@ -291,12 +295,22 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         await page.locator('#btn-global-undo').click();
         expect((await hook(page, 'getPages'))[0].tiles, 'Undo brings it back').toHaveLength(2);
 
-        const panel = page.locator('#define-symbols-view .head-details');
-        await expect(panel.locator('summary')).toHaveText('Add your own picture');
-        await panel.locator('summary').click();
-        await expect(panel.locator('.head-details-body p')).toHaveText(
-            'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. It is on the board, but it is not one of the video\'s cards.');
-        await panel.locator('summary').click();
+        // A picture of one's own: a side tool here, since the heading row and its panel are not shown. It is named as
+        // the panel was; pressed, it opens the file chooser, and what the panel said of the picture is told, in sight
+        // and to a reader, and stays until the next press.
+        const ABOUT = 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. It is on the board, but it is not one of the video\'s cards.';
+        const own = page.locator('#make-own-picture');
+        await expect(own).toBeVisible();
+        await expect(own).toHaveAccessibleName('Add your own picture');
+        await expect(own).toHaveAttribute('title', 'Add your own picture');
+        await expect(page.locator('#define-symbols-view .head-details'), 'the heading\'s own panel').toBeHidden();
+        const chooser = page.waitForEvent('filechooser');
+        await own.click();
+        await (await chooser).setFiles([]);
+        await expect(page.locator('#resource-live')).toHaveText(ABOUT);
+        await expect(page.locator('#make-notice')).toBeVisible();
+        await expect(page.locator('#make-notice')).toHaveText(ABOUT);
+        expect((await hook(page, 'getPages'))[0].tiles, 'no picture chosen: the board is as it was').toHaveLength(2);
 
         const clear = page.locator('#btn-clear-page'), body = dialog(page).locator('.warning-modal-body');
         await clear.click();
@@ -385,8 +399,11 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         // And only the next Tab: once the focus has been anywhere else, the card is a card like any other.
         await page.keyboard.press('Tab');
         await expect(across(page)).toBeFocused();
+        // The bar's own order: after the ways out come the kinds of card, which stand in the bar on a board of cards.
         await page.keyboard.press('Tab');
-        await expect(page.locator('#btn-global-undo'), 'the bar\'s own order, once the focus has moved on').toBeFocused();
+        await expect(page.locator('#make-kinds a'), 'the bar\'s own order, once the focus has moved on').toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#btn-global-undo'), 'and then the bar\'s tools').toBeFocused();
 
         // Escape and a click beside the question stay too.
         await back(page).focus();

@@ -3489,7 +3489,10 @@ function showPlace(place: Place) {
         if (title) title.textContent = place.heading;
         if (helper && place.helper !== null) helper.textContent = place.helper;
         // The stave's page shows no heading (the stave has the page to itself); its hidden one names the page all the same.
-        for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title, #stave-title')) t.textContent = place.heading;
+        for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title, #stave-title, #make-title')) t.textContent = place.heading;
+        // A board of cards shows no heading row (showMakeLayout): what it said to do is still said to a reader, from the tray.
+        const said = document.getElementById('make-helper');
+        if (said && place.helper !== null) said.textContent = place.helper;
     }
     if (place.words !== null) {
         // The page's own words where See Song's would be wrong: Start Over's hint, the rail's Delete, and the panel for a
@@ -3501,6 +3504,10 @@ function showPlace(place: Place) {
         if (name && name.nodeType === Node.TEXT_NODE) name.textContent = place.words.ownPicture.name;
         const about = panel?.querySelector('.head-details-body p');
         if (about) about.textContent = place.words.ownPicture.about;
+        // The same, for the side tool a board of cards has in that panel's place.
+        const tool = document.getElementById('make-own-picture');
+        if (tool) { tool.title = place.words.ownPicture.name; tool.setAttribute('aria-label', place.words.ownPicture.name); }
+        ownPictureAbout = place.words.ownPicture.about;
     }
     for (const guide of document.querySelectorAll<HTMLElement>('#global-help-panel .guide')) guide.hidden = guide.dataset.guide !== place.guide;
 }
@@ -3550,6 +3557,78 @@ function updateMakeUI() {
     else if (tray && filled) tray.hidden = false;
     // The controls are shown once the maker has filled the tray (it fills the tray, then shows them), and only while a board is being made.
     if (controls) controls.hidden = !(makeActive && filled);
+    showMakePages();
+    showMakeLayout();
+}
+
+/** What the panel for a picture of one's own says of it on this page (showPlace): told when the side tool is pressed. */
+let ownPictureAbout = '';
+
+/**
+ * A board of cards on show (the Define view, its tray filled) has the page laid out for it, as the owner drew it on
+ * 22 December 2026, so that the paper has the most of the window: `body.make-cards`, and the rules under that name in
+ * the page's styles. There the heading over the stage, the page's caption, the side tools' three page buttons and the
+ * bar under the stage are not shown; the makers' own strip and side tool stand in for them, and call what they call.
+ * Off at any other time: another view, See Song's own Refine Grid, the stave.
+ */
+function showMakeLayout() {
+    const view = document.getElementById('define-symbols-view');
+    // A board of cards is being made once the maker has filled the tray.
+    const made = makeActive && !!document.querySelector('#resource-tray .tray-card');
+    // The strip of pages under the tray and the side tool for a picture of one's own are shown with the tray.
+    for (const id of ['make-pages', 'make-own-picture']) {
+        const own = document.getElementById(id);
+        if (own) own.hidden = !made;
+    }
+    document.body.classList.toggle('make-cards', made && view?.style.display === 'block');
+}
+// The page shows a view by writing its style, and the maker fills the tray when its cards are ready: the layout follows
+// the Define view coming and going, and the tray being filled.
+{
+    const view = document.getElementById('define-symbols-view'), tray = document.getElementById('resource-tray');
+    if (view) new MutationObserver(showMakeLayout).observe(view, { attributes: true, attributeFilter: ['style'] });
+    if (tray) new MutationObserver(showMakeLayout).observe(tray, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+    // The page is drawn to the size of its frame when the window changes size. Here the frame also changes size when the
+    // layout comes on, or a row over the tray comes and goes: the page is drawn again to it then, a frame later.
+    const frame = document.getElementById('define-canvas-container');
+    let drawing = 0;
+    if (frame) new ResizeObserver(() => {
+        if (!document.body.classList.contains('make-cards')) return;
+        cancelAnimationFrame(drawing);
+        drawing = requestAnimationFrame(resizeCanvas);
+    }).observe(frame);
+}
+
+/**
+ * The strip of pages: its count is the page's own caption, and a way that leads nowhere is marked so (it stays in reach
+ * of Tab, and does nothing, as the side tools' own did).
+ */
+function showMakePages() {
+    const count = document.getElementById('make-page-count'), own = document.getElementById('page-indicator');
+    if (count && own) count.textContent = own.textContent;
+    const at = appState.currentPageIndex, last = appState.pages.length - 1;
+    document.getElementById('make-prev')?.setAttribute('aria-disabled', String(at <= 0));
+    document.getElementById('make-next')?.setAttribute('aria-disabled', String(at >= last));
+}
+{
+    const own = document.getElementById('page-indicator');
+    if (own) new MutationObserver(showMakePages).observe(own, { childList: true, characterData: true, subtree: true });
+    // A way between pages: the page is turned (See Song's own function), and the page now on show is said, as a page
+    // added is. A way that leads nowhere turns nothing and says nothing.
+    const turnPage = (by: number) => {
+        const from = appState.currentPageIndex;
+        changePage(by);
+        if (appState.currentPageIndex !== from) announceMake(`Page ${appState.currentPageIndex + 1} of ${appState.pages.length}.`);
+    };
+    document.getElementById('make-prev')?.addEventListener('click', () => turnPage(-1));
+    document.getElementById('make-next')?.addEventListener('click', () => turnPage(1));
+    document.getElementById('make-add-page')?.addEventListener('click', () => { addBlankPage(); });
+    // A picture of one's own: what the heading's panel said of it is told as the picture is chosen (it stays in sight
+    // until the next press), and the panel's own button is pressed.
+    document.getElementById('make-own-picture')?.addEventListener('click', () => {
+        if (ownPictureAbout) tellMake(ownPictureAbout);
+        document.getElementById('btn-upload-symbol')?.click();
+    });
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */
@@ -3577,7 +3656,7 @@ function announceMake(text: string) {
 
 /**
  * What a board of cards says that has nothing else to show for it (a refusal, a fault): read out as everything it says
- * is, and shown over the foot of the board, in the tray's own corner of the page, until the next thing is said or the
+ * is, and shown under the strip of pages, over the head of the board, until the next thing is said or the
  * next press or key. It has no clock: it goes when the person does something. It was read out and never shown (KD109), so
  * Make my video on an empty board did nothing a sighted teacher could see.
  */

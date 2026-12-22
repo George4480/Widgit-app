@@ -1774,23 +1774,119 @@
         .trigger-tile.picked { border-color: var(--primary); }
         .trigger-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
-        /* ---- Make your own board: the tray of cards along the bottom of the Define view, and the Upload view's start panel ---- */
+        /* ---- Make your own board: the tray of cards and its controls over the page of the Define view, and the Upload view's start panel ---- */
         .resource-tray { display: flex; flex: none; gap: 10px; align-items: stretch; justify-content: center; flex-wrap: wrap;
             box-sizing: border-box; min-width: 0; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border);
             border-radius: var(--radius-sm); }
         .resource-tray[hidden], #btn-add-page[hidden] { display: none; }
-        /* The page's notice: over the foot of the board, in the middle of the tray's width. It takes no room, so nothing
-           moves when it comes and goes; it is dark with a light edge on any background. */
-        .resource-tray { position: relative; }
-        .make-notice { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 6; transform: translateX(-50%); box-sizing: border-box;
+        /* The page's notice: under the strip of pages, over the head of the board, in the middle of the strip's width. It
+           takes no room, so nothing moves when it comes and goes; it is dark with a light edge on any background. */
+        .make-notice { position: absolute; left: 50%; top: calc(100% + 10px); z-index: 6; transform: translateX(-50%); box-sizing: border-box;
             width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 8px 14px; font-weight: 700; line-height: 1.3; text-align: center;
             color: #fff; background: #1b1740; border: 2px solid #fff; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
             pointer-events: none; }
         .make-notice[hidden] { display: none; }
-        /* Where the page is one long column (under 900 px) the tray may be off the screen when something under it is
-           pressed. There the notice holds to the top of the window instead, so it is in view wherever the page is. */
+        /* Where the page is one long column (under 900 px) the strip may be off the screen when the page under it is
+           being looked at. There the notice holds to the top of the window instead, so it is in view wherever the page is. */
         @media (max-width: 899px) {
-            .make-notice { position: fixed; left: 12px; right: 12px; top: 12px; bottom: auto; transform: none; width: auto; max-width: none; }
+            .make-notice { position: fixed; left: 12px; right: 12px; top: 12px; transform: none; width: auto; max-width: none; }
+        }
+
+        /* ---- A board of cards on show (body.make-cards, set by index.tsx): the page laid out as the owner drew it on
+           22 December 2026, so that the paper has the most of the window. These rules are the makers' own and reach
+           no other page: See Song's own Refine Grid is as it was. ----
+           What is See Song's and is not shown here: the heading over the stage (the page's name is in the bar, or in
+           the row over the tray; a picture of one's own is a side tool), the page's caption and the side tools' three
+           page buttons (the strip has them), and the bar under the stage (its one button is See Song's next step). */
+        body.make-cards #define-symbols-view .stage-head,
+        body.make-cards #define-symbols-view .page-caption,
+        body.make-cards #define-symbols-view .stage-bottom,
+        body.make-cards #btn-prev-page,
+        body.make-cards #btn-next-page,
+        body.make-cards #btn-add-page { display: none !important; }
+
+        /* The page's name, in the bar: over the kinds of card, or alone where they have no room under it. */
+        .make-title { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; color: var(--text); white-space: nowrap; }
+        /* The bar's two places: nothing where nothing is put in them. */
+        .make-bar-slot { display: none; }
+        body.make-cards .make-bar-slot:not(:empty) { display: flex; flex: none; min-width: 0; align-self: center; }
+        /* The name over the kinds, after the way back and a short line, as one parts Undo and Redo from Save. */
+        #make-bar-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-left: 12px; border-left: 2px solid var(--border); }
+        /* Under 1000 px the bar is not one row: the name has a row of its own at the bar's foot, in the middle. */
+        @media (max-width: 999px) {
+            #make-bar-head { grid-column: 1 / -1; justify-self: center; align-items: center; padding-left: 0; border-left: 0; }
+        }
+        /* The note's length, at the start of the tools' side of the bar, with the same line before the tools. */
+        #make-bar-length { grid-area: tools; justify-self: start; padding-right: 10px; border-right: 2px solid var(--border); }
+        #make-bar-length .make-field { flex-direction: column; align-items: flex-start; gap: 2px; }
+        #make-bar-length .make-field > span { font-size: 0.9rem; line-height: 1.2; }
+        /* The row over the tray holds only what the bar has no room for: with nothing in it, it is not shown. */
+        .make-controls[data-empty] { display: none; }
+
+        /* The strip of pages: the page on show between the ways to the one before and the one after, a new page, and
+           Make my video at its end. */
+        .make-pages { position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 14px; box-sizing: border-box;
+            min-width: 0; padding: 2px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
+        .make-pages[hidden] { display: none; }
+        .make-pages-turn { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; min-width: 0; }
+        /* The page on show between its two ways: the three are kept on one line. */
+        .make-pages-pager { display: inline-flex; flex: none; align-items: center; gap: 10px; }
+        .make-pages-line { flex: none; align-self: center; width: 2px; height: 26px; background: var(--border); border-radius: 2px; }
+        /* Under 1000 px Add page can take a line of its own: the line that parted it from the pages would be left at a line's end. */
+        @media (max-width: 999px) { .make-pages-line { display: none; } }
+        /* On a phone the two ways are their pictures alone (48 px wide with the button's own padding), so the three still
+           fit on one line: each keeps its name for a reader (aria-label) and under the pointer (title). */
+        @media (max-width: 479px) {
+            .make-pages-pager .make-pages-word { display: none; }
+        }
+        .make-page-count { min-width: 6.2em; text-align: center; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+        /* Each of its buttons: a small picture card and its word beside it, a full touch target. */
+        .make-pages-btn { display: inline-flex; flex: none; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin: 0;
+            padding: 0 10px 0 4px; font: inherit; font-weight: 700; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm);
+            cursor: pointer; touch-action: manipulation; }
+        /* A way that leads nowhere (the first page has none before it) stays in reach of Tab and looks out of use. */
+        .make-pages-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+        .make-pages-btn:hover:not([aria-disabled="true"]) { background: var(--surface-3); }
+        .make-pages-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px;
+            background: var(--pt-lav); border-radius: 9px; box-shadow: var(--pt-shadow); }
+        .make-pages-ico .pi { width: 24px; height: 24px; }
+        .make-pages > #btn-make-video { flex: none; margin-left: auto; min-height: 44px; }
+        /* The note's length at the strip's start, where the bar has no room for it. */
+        .make-pages > .make-field { flex: none; }
+        /* From 900 px the ways between pages stand in the strip's middle, under the tray's cards, as drawn: the part
+           before them is as wide as the part after them, which holds Make my video (the first holds the note's length,
+           where it stands here). Where the two cannot be as wide as each other, each has what it needs, and where the
+           three do not fit, the ways between pages take a second line. */
+        @media (min-width: 900px) {
+            .make-pages { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+            .make-pages > .make-field { grid-column: 1; justify-self: start; }
+            .make-pages > .make-pages-turn { grid-column: 2; }
+            .make-pages > #btn-make-video { grid-column: 3; justify-self: end; margin-left: 0; }
+        }
+
+        /* The side tools in one column, as drawn, where the nine of them fit in it at a full touch size (44 px) with
+           their words: a stage 605 px tall, which is a window of about 760 px. In a shorter window they keep their two
+           columns, where a card stays its size. The stage is a size container (See Song's rule), so the room is asked
+           of it: nine cards, each with 4 px and a line of word under it, 4 px between them, and the rail's own 8 px. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            /* In a short stage Refine Grid's ten or more tools take three columns (See Song's rule, to 470 px). A board
+               of cards has nine: from 406 px they fit in two, five rows of 54 px cards with the rail's own 8 px counted,
+               and the tray, the strip and the page have the third column's width. (A smaller card is narrower than the
+               word "Zoom out" by more than the rail has beside its first column.) */
+            @container (min-height: 406px) and (max-height: 470px) {
+                body.make-cards #define-symbols-view .stage-rail {
+                    --rt: clamp(54px, min(var(--card-m), (100cqh - 6px * 4 - 8px) / 5 - var(--cap-h)), 66px);
+                    grid-template-columns: repeat(2, var(--rt));
+                }
+            }
+            @container (min-height: 605px) {
+                /* The column is wider than a card by what its widest word needs ("Pan down"), so no word is cut off at the
+                   column's edge. */
+                body.make-cards #define-symbols-view .stage-rail {
+                    --cap-gap: 4px; --cap-spill: 20px; --rt: clamp(44px, min(var(--card-m), (100cqh - 4px * 8 - 8px) / 9 - 4px - 1.15 * var(--cap-fs)), 66px);
+                    grid-template-columns: calc(var(--rt) + 20px); justify-items: center; grid-auto-rows: calc(var(--rt) + 4px + 1.15 * var(--cap-fs)); row-gap: 4px;
+                }
+            }
         }
         .tray-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 76px; min-height: 44px;
             padding: 6px 8px; font: inherit; font-weight: 700; font-size: 0.85rem; color: var(--pt-ink, #1b1740); background: var(--pt-lav);
@@ -1805,10 +1901,12 @@
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
-        /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row under
+        /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row over
            the tray where it would have a row of the tray to itself (keepScaleBoxOffARowOfItsOwn in make-board.ts). */
         #make-scale-field { min-height: 44px; cursor: pointer; }
-        .resource-tray > #make-scale-field { align-self: center; margin-left: 6px; }
+        .resource-tray > .make-field { align-self: center; }
+        /* A line parts the cards from the boxes at the tray's end, as drawn. */
+        .resource-tray > :is(.tray-card, .tray-gap) + .make-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
@@ -1830,7 +1928,7 @@
             .make-kinds { width: 100%; flex-wrap: wrap; }
             .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
         }
-        #btn-make-video { margin-left: auto; min-height: 44px; }
+        #btn-make-video { min-height: 44px; }
 
         /* ---- Notation's Create: the board written on the stave (src/workspace/stave-maker.ts) ----
            The Define view shows the stave and its panel instead of the grid of cards and its tools. */
@@ -3154,6 +3252,10 @@
             <a id="place-back" class="button secondary small ctl-btn place-btn" href="/" data-leave="the start menu" title="Back to the start menu" aria-label="Back to the start menu"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-out"/></svg><span class="ctl-label">Menu</span></a>
             <a id="place-across" class="button secondary small ctl-btn place-btn" href="/resources/" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-resources"/></svg><span class="ctl-label">Resources</span></a>
         </nav>
+        <!-- A board of cards: the page's name stands here, beside the way back, and is its heading (See Song's own over
+             the stage is not shown then). Its kinds of card stand under it on a window wide enough
+             (src/workspace/make-board.ts puts them here and takes them out). Not shown at any other time. -->
+        <div id="make-bar-head" class="make-bar-slot"><h2 id="make-title" class="make-title"></h2></div>
 
         <!-- Workflow Progress Stepper -->
     <nav id="progress-stepper" class="progress-stepper" aria-label="Workflow progress">
@@ -3178,6 +3280,10 @@
         </button>
     </nav>
         </div>
+
+        <!-- A board of bells, hand signs or written notes, on a window wide enough: how long the next card is held stands
+             here, beside the logo (put here and taken out as the page's name is). -->
+        <div id="make-bar-length" class="make-bar-slot"></div>
 
         <!-- Global Control & Accessibility Bar -->
         <div class="global-control-bar">
@@ -3240,7 +3346,7 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Choose your cards</strong>
-                Press a card under the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
+                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Change the board</strong>
@@ -3375,6 +3481,9 @@
                 <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
                 <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
                 <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
+                <!-- A board of cards: a picture of one's own, in the place of the panel in the heading, which is not shown
+                     there (index.tsx presses that panel's own button). -->
+                <button id="make-own-picture" class="rail-btn" type="button" title="Add a picture of your own as a tile" hidden><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg></span><span class="rail-lbl">Picture</span></button>
                 <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Delete</span></button>
                 <!-- Karaoke-mode tools (hidden in board mode) -->
                 <div id="karaoke-tools" style="display:flex; flex-direction:column; gap:8px;">
@@ -3391,6 +3500,50 @@
             </div>
 
             <div class="stage-main">
+                <!-- A board made from cards, laid out as the owner drew it (22 December 2026), so that the page has the most
+                     of the window: the page's name, the kinds of card and the note's length in the bar where the window is
+                     wide enough for them; then the tray of cards; then a strip with the page's own buttons and Make my
+                     video; then the page, down to the foot of the stage. Where the bar has no room, what does not fit
+                     stands in this row over the tray instead (make-board.ts measures which). -->
+                <div id="make-controls" class="make-controls" hidden>
+                    <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->
+                    <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
+                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it. The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Note length</span>
+                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
+                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time.
+                         It stands at the tray's end, after the Pentatonic box, where it fits there. -->
+                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
+                </div>
+                <!-- A tray of cards over the page, for a board made from an area's own cards: a click drops the card into
+                     the next empty slot of the page under it. Filled by src/workspace/make-board.ts, shown only while one is
+                     in use. What to do with it is said to a reader from #make-helper (the sentence See Song's heading had). -->
+                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" aria-describedby="make-helper" data-work-start hidden>
+                    <!-- Cards that are notes (bells, hand signs, written notes): the pentatonic scale. It stands at the end of
+                         the tray, the cards it changes: fa and ti (F and B of the written notes) are put away, each leaving
+                         its place empty; what is on the board stays. The cards are put in before it (make-board.ts). -->
+                    <label class="make-field" id="make-scale-field" for="make-pentatonic" hidden><input type="checkbox" id="make-pentatonic"><span>Pentatonic</span></label>
+                </div>
+                <p id="make-helper" class="vh"></p>
+                <!-- The page's own strip: the page on show and the ways to another, a new page, and the button that makes
+                     the video. Its three page buttons do what the side tools' own do (index.tsx), which are not shown while
+                     a board of cards is on show; the count is the page's own count. -->
+                <div id="make-pages" class="make-pages" hidden>
+                    <div class="make-pages-turn" role="group" aria-label="Pages">
+                        <span class="make-pages-pager">
+                            <button id="make-prev" class="make-pages-btn" type="button" title="Previous page" aria-label="Previous page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="make-pages-word">Prev pg</span></button>
+                            <span id="make-page-count" class="make-page-count">Page 1 / 1</span>
+                            <button id="make-next" class="make-pages-btn" type="button" title="Next page" aria-label="Next page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="make-pages-word">Next pg</span></button>
+                        </span>
+                        <span class="make-pages-line" aria-hidden="true"></span>
+                        <button id="make-add-page" class="make-pages-btn" type="button" title="Add a blank page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span>Add page</span></button>
+                    </div>
+                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
+                    <!-- What the page says that has nothing else to show for it (a refusal, a fault), in sight under the
+                         strip, over the head of the board, until the next press or key (tellMake in index.tsx). It is read
+                         out from #resource-live, so it is hidden from a reader here; a press goes through it. -->
+                    <p id="make-notice" class="make-notice" aria-hidden="true" hidden></p>
+                </div>
                 <div class="page-caption"><span id="page-indicator">Page 1 / 1</span></div>
 
                 <div id="define-canvas-container" class="canvas-container">
@@ -3400,29 +3553,6 @@
                     <button id="btn-keep-shape" class="keep-shape-btn" type="button" aria-pressed="true" aria-label="Keep picture shape" title="Keep picture shape: on" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-shape-locked"/></svg></button>
                 </div>
 
-                <!-- A tray of cards along the bottom, for a board made from an area's own cards (Rhythm's, for now): a click
-                     drops the card into the next empty slot. Filled by src/workspace/make-board.ts, shown only while one is in use. -->
-                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" data-work-start hidden>
-                    <!-- Cards that are notes (bells, hand signs, written notes): the pentatonic scale. It stands at the end of
-                         the tray, the cards it changes: fa and ti (F and B of the written notes) are put away, each leaving
-                         its place empty; what is on the board stays. The cards are put in before it (make-board.ts). -->
-                    <label class="make-field" id="make-scale-field" for="make-pentatonic" hidden><input type="checkbox" id="make-pentatonic"><span>Pentatonic</span></label>
-                    <!-- What the page says that has nothing else to show for it (a refusal, a fault), in sight over the foot
-                         of the board until the next press or key (tellMake in index.tsx). It is read out from
-                         #resource-live, so it is hidden from a reader here; a press goes through it. -->
-                    <p id="make-notice" class="make-notice" aria-hidden="true" hidden></p>
-                </div>
-                <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
-                <div id="make-controls" class="make-controls" hidden>
-                    <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->
-                    <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
-                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it. The length is written on the tile. -->
-                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Note length</span>
-                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
-                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time. -->
-                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
-                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
-                </div>
                 <!-- Notation's Create: the board written on the stave, one small box a beat, with the pitch keys and the board's
                      settings beside it (under it on a phone). Built by src/workspace/stave-maker.ts, shown only on that page. -->
                 <section id="stave-maker" class="stave-maker" hidden aria-labelledby="stave-title">

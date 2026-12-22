@@ -137,9 +137,16 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
             expect((await hook(page, 'getPages'))[0].tiles, 'two cards on the board').toHaveLength(2);
             await expect(page.locator('#btn-autocomplete-grid'), 'Fill').toBeHidden();
             await expect(page.locator('#btn-select-matching-color'), 'Match').toBeHidden();
-            // What a board of cards does keep on its rail: Delete and Clear for its cards, and the printable board.
-            for (const kept of ['#btn-delete-symbol', '#btn-clear-page', '#btn-add-page', '#btn-download-pdf', '#btn-download-zip']) {
+            // What a board of cards does keep on its rail: Delete and Clear for its cards, the printable board, and a
+            // picture of one's own. Its three page buttons are in the strip under the tray, and not on the rail.
+            for (const kept of ['#btn-delete-symbol', '#btn-clear-page', '#btn-download-pdf', '#btn-download-zip', '#make-own-picture']) {
                 await expect(page.locator(kept), kept).toBeVisible();
+                expect(await page.locator(kept).evaluate((b) => !!b.closest('.stage-rail')), `${kept} is on the rail`).toBe(true);
+            }
+            for (const moved of ['#btn-prev-page', '#btn-next-page', '#btn-add-page']) await expect(page.locator(moved), `${moved} is not on the rail here`).toBeHidden();
+            for (const own of ['#make-prev', '#make-next', '#make-add-page']) {
+                await expect(page.locator(own), own).toBeVisible();
+                expect(await page.locator(own).evaluate((b) => !!b.closest('#make-pages')), `${own} is in the strip`).toBe(true);
             }
             await expect(page.locator('#btn-add-tile'), 'Add an empty tile').toBeHidden();
         });
@@ -159,7 +166,7 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
     // under; with it, Pitch's three would have been cut off at 320 px (249 px of names in a 220 px switch that hides
     // what does not fit). A kind that does not fit beside the others takes a row of its own.
     for (const [id, rowsAt] of [['rhythm', { 320: 2, 360: 2, 390: 1, 414: 1, 600: 1 }], ['pitch', { 320: 2, 360: 2, 390: 2, 414: 2, 600: 1 }]] as const) {
-        test(`on a phone ${id === 'rhythm' ? 'Rhythm\'s' : 'Pitch\'s'} switch spans its row, like Make my video under it; every name is whole and on one line`, async ({ page }) => {
+        test(`on a phone ${id === 'rhythm' ? 'Rhythm\'s' : 'Pitch\'s'} switch spans its row; every name is whole and on one line`, async ({ page }) => {
             for (const [width, rows] of Object.entries(rowsAt)) {
                 await page.setViewportSize({ width: Number(width), height: 800 });
                 const kinds = await openMaker(page, id);
@@ -185,7 +192,8 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
                 for (const p of parts) {
                     // One line: a name that broke would make its part taller than the 44 px target.
                     expect(p.height, `${width} px, ${p.name}: one line`).toBeLessThanOrEqual(44.5);
-                    expect(p.height, `${width} px, ${p.name}: a target 44 px tall`).toBeGreaterThanOrEqual(44);
+                    // To a hundredth of a pixel: the row can start on a part of a pixel, and a height read from two such edges is then a hair short of itself.
+                    expect(Math.round(p.height * 100) / 100, `${width} px, ${p.name}: a target 44 px tall`).toBeGreaterThanOrEqual(44);
                     expect(p.inside, `${width} px, ${p.name}: inside the switch`).toBe(true);
                     expect(p.whole, `${width} px, ${p.name}: its name is not cut off`).toBe(true);
                 }

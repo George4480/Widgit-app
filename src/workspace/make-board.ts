@@ -1,7 +1,7 @@
 // Making a board of your own from an area's cards (Rhythm's and Pitch's).
 //
 // There is one production line and every area uses it; what differs is only the material it draws on. This file is
-// the part that is about that material: it offers an area's cards as a tray along the bottom of the Define view, a
+// the part that is about that material: it offers an area's cards as a tray over the page of the Define view, a
 // click on a card drops it into the next empty slot of the page's grid, and, because each card says how long it
 // lasts (a Rhythm card one beat; a Pitch card, a note, as many beats as the teacher chose when placing it, which the
 // tile shows), the timing comes from a tempo (and, for Rhythm, a choice of percussion) instead of from tapping along to a song: "Make my
@@ -173,29 +173,91 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
 }
 
 /**
- * Where the Pentatonic box stands: at the tray's end, on the row of the last card, wherever it fits there, and otherwise
- * in the row of controls under the tray, before Make my video. It never has a row of the tray to itself: where the cards
- * just fill a row (a tablet held sideways, 1024 px wide) the box dropped under them, and that row came off the board,
- * 54 px of it. The row of controls has room for it at those widths. It is tried in the tray first whenever the tray's
- * width changes, a frame later, so that moving it is never done while the browser is still reporting sizes.
+ * Where the card maker's controls stand, measured on the page (the owner's drawing, 22 December 2026). The kinds of card
+ * stand under the page's name in the bar, beside the way back, and the note's length beside the logo, so that no row of
+ * the page is spent on them and the paper has that room. The two boxes (Pentatonic, Show the word) stand at the tray's
+ * end, with the cards they change.
+ *
+ * Where one of them has no room there, it stands where it costs the paper least:
+ * - the kinds of card, in a row over the tray, where they would run into the logo, or the bar is not one row (under
+ *   1000 px, where the page's name has a row at the bar's foot: the page's own rules);
+ * - a box that would drop under the cards, where they just fill a row, in that row too: alone on a row of the tray it
+ *   took 54 px from the board. Show the word leaves first;
+ * - the note's length, where it would run into the bar's tools (they grow with the window's height) or the bar is not
+ *   one row: in the row over the tray if there is one anyway, and otherwise at the start of the strip of pages, which
+ *   has room for it.
+ * With nothing in it, the row over the tray is not shown.
+ *
+ * Each is tried in its first place when the cards come to the tray (in the frame that first draws them, so nothing is
+ * seen on its way), and again a frame after the window or the tray changes size, which the tray does when its view
+ * comes back: nothing is moved while the browser is still reporting sizes. What had the focus keeps it.
  */
-function keepScaleBoxOffARowOfItsOwn(tray: HTMLElement, controls: HTMLElement, field: HTMLElement, before: HTMLElement): void {
+function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
+    const kinds = byId('make-kinds'), length = byId('make-beats-field'), word = byId('make-word-field'), scale = byId('make-scale-field');
+    const barHead = byId('make-bar-head'), barLength = byId('make-bar-length');
+    if (!kinds || !length || !word || !scale || !barHead || !barLength) return;
+    const barLeft = document.querySelector<HTMLElement>('.app-left'), logo = document.querySelector<HTMLElement>('.app-bar .header');
+    const tools = document.querySelector<HTMLElement>('.global-control-bar'), strip = byId('make-pages');
+    /** The room kept between a thing in the bar and what follows it: the logo; and the tools, which the length's own line parts it from. */
+    const ROOM = 10, LINE_ROOM = 6;
+    /** `nodes`, in this order, as the last things in `parent`: only what is out of place is moved. */
+    const last = (parent: HTMLElement, nodes: readonly HTMLElement[]) => {
+        let after: ChildNode | null = null;
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            if (nodes[i].parentElement !== parent || nodes[i].nextSibling !== after) parent.insertBefore(nodes[i], after);
+            after = nodes[i];
+        }
+    };
+    const edges = (el: HTMLElement) => el.getBoundingClientRect();
     const place = () => {
+        // Only a board of cards on show has these places (index.tsx, showMakeLayout): at any other time nothing is measured.
+        if (!document.body.classList.contains('make-cards')) return;
+        const focused = document.activeElement instanceof HTMLElement && [kinds, length, word, scale].some((n) => n.contains(document.activeElement)) ? document.activeElement : null;
+        // The bar in one row (from 1000 px) has the two places beside the logo. A thing that is not offered on this
+        // screen is left where it is.
+        const oneRow = !!barLeft && !!logo && !!tools && getComputedStyle(barLeft).display !== 'contents';
+        const at = { kinds: oneRow, length: oneRow, scale: true, word: true };
+        const shown = (...fields: HTMLElement[]) => fields.filter((f) => !f.hidden);
+        const arrange = () => {
+            // Under the page's name, which is the bar's own.
+            last(barHead, at.kinds ? shown(kinds) : []);
+            // The row over the tray: what the bar and the tray's end have no room for.
+            const row = [...(at.kinds ? [] : shown(kinds)), ...(at.scale ? [] : shown(scale)), ...(at.word ? [] : shown(word))];
+            // The note's length: in the bar; or in that row after the kinds, where there is one anyway; or at the start of the strip.
+            if (!length.hidden) {
+                if (at.length) last(barLength, [length]);
+                else if (row.length > 0 || !strip) row.splice(at.kinds ? 0 : shown(kinds).length, 0, length);
+                else if (strip.firstElementChild !== length) strip.prepend(length);
+            }
+            last(controls, row);
+            last(tray, [...(at.scale ? shown(scale) : []), ...(at.word ? shown(word) : [])]);
+            controls.toggleAttribute('data-empty', controls.querySelector(':scope > :not([hidden])') === null);
+        };
+        arrange();
+        if (oneRow) {
+            if (at.kinds && !kinds.hidden && edges(barHead).right + ROOM > edges(logo!).left) { at.kinds = false; arrange(); }
+            if (at.length && !length.hidden && edges(barLength).right + LINE_ROOM > edges(tools!).left) { at.length = false; arrange(); }
+        }
         const cards = tray.querySelectorAll<HTMLElement>(':scope > .tray-card, :scope > .tray-gap');
-        const last = cards[cards.length - 1];
-        // Nothing to measure: the box is not offered, the tray is not on show, or it has no card yet.
-        if (field.hidden || tray.offsetParent === null || !last) return;
-        const focused = field.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-        if (field.parentElement !== tray) tray.insertBefore(field, last.nextSibling);
-        if (field.offsetTop >= last.offsetTop + last.offsetHeight) controls.insertBefore(field, before);
+        const lastCard = cards[cards.length - 1];
+        const under = (field: HTMLElement) => !!lastCard && !field.hidden && field.parentElement === tray && field.offsetTop >= lastCard.offsetTop + lastCard.offsetHeight;
+        if (under(word)) { at.word = false; arrange(); }
+        if (under(scale)) { at.scale = false; arrange(); }
         // Moving it took the focus off it.
         if (focused && document.activeElement !== focused) focused.focus();
     };
     let waiting = 0;
-    new ResizeObserver(() => {
+    const soon = () => {
         cancelAnimationFrame(waiting);
         waiting = requestAnimationFrame(place);
-    }).observe(tray);
+    };
+    // The tray changes size with the window, and without it (a scrollbar beside it comes or goes); the bar's room is the
+    // window's, whatever the tray does.
+    new ResizeObserver(soon).observe(tray);
+    window.addEventListener('resize', soon);
+    // The words' widths are the font's, which can arrive after them.
+    void document.fonts?.ready.then(soon);
+    soon();
 }
 
 /**
@@ -212,8 +274,9 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * The controls under the tray (a card's length, the pentatonic scale, the word on the hands, the other screen) and the
- * button that makes the video; and the audio's own panel on the Result view. `refill` fills the tray again.
+ * The card maker's controls (a card's length, the pentatonic scale, the word on the hands, the other screens) and the
+ * button that makes the video; and the audio's own panel on the Result view. Where each stands is layOutControls's.
+ * `refill` fills the tray again.
  */
 function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
     const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
@@ -579,7 +642,7 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     fillTray(tray, set, place);
     tray.hidden = false;
     wireControls(door, set, () => fillTray(tray, set, place));
-    const controls = byId('make-controls'), scaleField = byId('make-scale-field'), go = byId('btn-make-video');
-    if (controls && scaleField && go) keepScaleBoxOffARowOfItsOwn(tray, controls, scaleField, go);
+    const controls = byId('make-controls');
+    if (controls) layOutControls(tray, controls);
     return { ok: true };
 }
