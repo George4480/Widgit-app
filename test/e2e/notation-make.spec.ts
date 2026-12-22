@@ -459,6 +459,78 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(eventsOf(await boardMusic(page))).toEqual([[1, 1], [3, 1], [4, 1], [null, 1]]);
     });
 
+    // The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing surface; unrelated controls must
+    // never alter the tune." The maker took its keys from anywhere inside it, so with the focus on Make my video,
+    // Download PDF or Practise the rhythm a pitch key wrote a note and Delete took one out.
+    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Download PDF, Practise the rhythm or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
+        await startMaking(page);
+        await stave(page).focus();
+        for (const key of ['c', 'd', 'e']) await page.keyboard.press(key);
+        const cde = [[1, 1], [2, 1], [3, 1], [null, 1]];
+        expect(eventsOf(await boardMusic(page))).toEqual(cde);
+        await expect(said(page)).toHaveText('E in bar 1, beat 3.');
+        const unchanged = async (after: string) => {
+            expect(eventsOf(await boardMusic(page)), `the tune ${after}`).toEqual(cde);
+            await expect(said(page), `nothing said ${after}`).toHaveText('E in bar 1, beat 3.');
+            await expect(noteLength(page, 1), `the note length ${after}`).toBeChecked();
+        };
+
+        // Every key the stave knows, typed on each control of the maker that is not the stave's: none is taken, and
+        // nothing changes. (Enter and Space press the button itself, so they are not among them.)
+        const KEYS = ['c', 'r', '2', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown'];
+        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise']) {
+            await page.locator(`#${id}`).focus();
+            for (const key of KEYS) expect(await prevented(page, key), `${key} on #${id} is left to the page`).toBe(false);
+            await page.keyboard.press('Shift+C');
+            await unchanged(`after the keys on #${id}`);
+        }
+
+        // With the focus nowhere after a control that is not the stave's, Delete and Backspace take nothing out.
+        const nowhere = () => page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); return document.activeElement === document.body; });
+        expect(await nowhere()).toBe(true);
+        for (const key of ['Delete', 'Backspace']) expect(await prevented(page, key), `${key} with the focus nowhere`).toBe(false);
+        await unchanged('after Delete and Backspace with the focus nowhere');
+        // A key that writes still writes from there, and the keys that take out follow it: the stave was the last thing used.
+        await page.keyboard.press('f');
+        await expect(said(page)).toHaveText('F in bar 1, beat 4.');
+        expect(await page.evaluate(() => document.activeElement === document.body), 'the focus is not moved').toBe(true);
+        await page.keyboard.press('Backspace');
+        await expect(said(page)).toHaveText('F in bar 1, beat 4 taken out.');
+        expect(eventsOf(await boardMusic(page))).toEqual(cde);
+        // So do they after a key that only moves the blue box.
+        await page.locator('#btn-stave-pdf').focus();
+        expect(await nowhere()).toBe(true);
+        expect(await prevented(page, 'Delete'), 'Delete after another control had the focus').toBe(false);
+        await page.keyboard.press('ArrowLeft');
+        await expect(said(page)).toHaveText('Bar 1, beat 3: E.');
+        await page.keyboard.press('Delete');
+        await expect(said(page)).toHaveText('E in bar 1, beat 3 taken out.');
+        const cd = [[1, 1], [2, 1], [null, 1], [null, 1]];
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
+        // A press on the page that is not on the stave ends it: a stray Delete after that takes nothing.
+        await page.mouse.click(4, 4);
+        expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+        for (const key of ['Delete', 'Backspace']) expect(await prevented(page, key), `${key} after a press elsewhere`).toBe(false);
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
+
+        // A browser that does not give a button the focus when it is pressed (Safari on a Mac or an iPad) leaves it
+        // nowhere. After one of the stave's own controls is pressed there, Backspace still takes out the note just
+        // written, and the focus is not moved to do it; after a setting is pressed, it takes nothing. A pointer press
+        // whose default is prevented stands for that browser.
+        await page.evaluate(() => document.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button, input, label')) e.preventDefault(); }, true));
+        await pitchKey(page, 'G').click();
+        await expect(said(page)).toHaveText('G in bar 1, beat 3.');
+        expect(await page.evaluate(() => document.activeElement === document.body), 'a pitch key pressed: the focus is nowhere, and is left there').toBe(true);
+        await page.keyboard.press('Backspace');
+        await expect(said(page)).toHaveText('G in bar 1, beat 3 taken out.');
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
+        await page.locator('#stave-names').click();
+        await expect(page.locator('#stave-names')).not.toBeChecked();
+        expect(await page.evaluate(() => document.activeElement === document.body), 'a setting pressed: the focus is nowhere').toBe(true);
+        for (const key of ['Delete', 'Backspace']) expect(await prevented(page, key), `${key} after a setting was pressed`).toBe(false);
+        expect(eventsOf(await boardMusic(page))).toEqual(cd);
+    });
+
     test('a note\'s length by the keys: 1 2 3 4 choose it; Tab reaches the notes, the arrows move between them and the focus shows; a pitch typed there writes it', async ({ page }) => {
         await startMaking(page);
         const chosen = () => lengths(page).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).checked));
@@ -932,11 +1004,17 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 
         // Music from other cards: the Audio panel says where to open it; its music is as it was.
         await opens({ ...saved, resources: [{ ...board, set: 'pitch' }] }, 'bells.json', '');
-        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Bells cards. Open it from those cards in Create to change its audio.');
+        await expect(page.locator('#audio-status')).toHaveText('This board was made in Pitch: Create, with Bells. Open it there to change its audio.');
+        // The panel is shut on this page, so the link is read as it is written: where it goes, and how it is named.
+        const there = page.locator('#audio-status a');
+        await expect(there).toHaveAttribute('href', '/resource-creator-pitch/');
+        await expect(there).toHaveAttribute('aria-label', 'Open Pitch: Create');
         expect(await boardMusic(page), 'its music as it was').toEqual({ ...board, set: 'pitch' });
-        // A kind that is already called cards is not called cards twice (it read "the Pitch cards cards").
+        // The written note cards are Pitch's too, and are named apart from the bells (both sets were "Pitch cards").
         await opens({ ...saved, resources: [{ ...board, set: 'pitches' }] }, 'pitch-cards.json', '');
-        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Pitch cards. Open it from those cards in Create to change its audio.');
+        await expect(page.locator('#audio-status')).toHaveText('This board was made in Pitch: Create, with Written note cards. Open it there to change its audio.');
+        await expect(there).toHaveAttribute('href', '/resource-creator-pitches/');
+        await expect(there).toHaveAttribute('aria-label', 'Open Pitch: Create');
 
         // A tune the stave cannot write (in D an octave up, a key the menu does not offer): said, and its music as it was.
         const high = { ...board, definition: { ...board.definition, tonic: 62 } };

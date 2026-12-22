@@ -473,11 +473,33 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         else change({ type: 'place', index: hit.index, step: hit.step });
     });
 
-    /** A key typed on the board, or anywhere on the page where nothing else takes keys. */
+    // The editing surface: the stave, and the controls that write on it or move about it. A key reaches the tune only
+    // from there, or from nowhere (no control has the focus). Every other control keeps its keys to itself, in the
+    // maker as outside it: with the focus on Make my video, Download PDF or Practise the rhythm, a letter wrote a note
+    // and Delete took one away. (The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing
+    // surface; unrelated controls must never alter the tune.")
+    const surface: readonly HTMLElement[] = [frame, pagesRow, lengths, keys, back, on, rest];
+    const onSurface = (el: EventTarget | null): boolean => el instanceof Element && surface.some((part) => part.contains(el));
+
+    // Whether the last thing pressed or typed was on the surface. With the focus nowhere, Delete and Backspace take a
+    // note out only then: a tune just opened, or a page pressed somewhere else, loses nothing to a stray key. It is
+    // the press that is remembered and not the focus that is moved, because a browser that does not focus a button it
+    // is pressed on (Safari, on a Mac or an iPad) leaves the focus nowhere after a pitch key, and moving it to the
+    // stave would take a screen reader's place from the key just pressed.
+    let lastOnSurface = false;
+    const remember = (e: Event) => { lastOnSurface = onSurface(e.target); };
+    document.addEventListener('pointerdown', remember, true);
+    document.addEventListener('click', remember, true);
+    document.addEventListener('focusin', (e) => { if (!onSurface(e.target)) lastOnSurface = false; });
+
+    /** A key typed on the editing surface, or with the focus nowhere. */
     window.addEventListener('keydown', (e) => {
         if (root.hidden || view.style.display === 'none' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         const target = e.target instanceof Element ? e.target : null;
-        if (!(target && root.contains(target)) && target !== document.body) return;
+        const nowhere = target === document.body || target === document.documentElement;
+        if (!onSurface(target) && !nowhere) return;
+        // Delete and Backspace take a note out, so from nowhere they act only where the stave was the last thing used.
+        if ((e.key === 'Delete' || e.key === 'Backspace') && nowhere && !lastOnSurface) return;
         // A note-length tile keeps the arrows and Space, which choose between the tiles; the board takes its other keys,
         // so a length clicked and then a pitch typed writes the note.
         const onLength = target !== null && lengths.contains(target);
@@ -506,6 +528,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         change(action);
         // A length chosen by its number from the tiles: the focus goes with it, as it would with an arrow.
         if (onLength && action.type === 'hold') lengths.querySelector<HTMLInputElement>('input:checked')?.focus();
+        lastOnSurface = true;   // a key the stave took: Delete and Backspace follow it, wherever the focus is
     });
 
     // ---- Open ----

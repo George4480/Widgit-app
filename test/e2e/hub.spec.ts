@@ -13,7 +13,7 @@ import type { Page } from '@playwright/test';
 // expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
 const CARDS = [
     { name: 'Rhythm', description: 'Say, clap and read rhythm patterns', href: '#rhythm', picture: '/src/hub/icons/rhythm.png' },
-    { name: 'Notation', description: 'Reading music on the staff', href: '#notation', picture: '/src/hub/icons/notation.png' },
+    { name: 'Notation', description: 'Reading music on the stave', href: '#notation', picture: '/src/hub/icons/notation.png' },
     { name: 'Pitch', description: 'Solfege, pitch names and singing', href: '#pitch', picture: '/src/hub/icons/pitch.png' },
     { name: 'See Song', description: 'Turn symbol songboards into karaoke videos', href: '/resource-creator/', picture: '/src/hub/seesong-mark.png' },
 ] as const;
@@ -60,7 +60,7 @@ test.describe('the start menu @hub', () => {
               - listitem:
                 - link "Notation":
                   - /url: "#notation"
-                  - text: Notation Reading music on the staff
+                  - text: Notation Reading music on the stave
               - listitem:
                 - link "Pitch":
                   - /url: "#pitch"
@@ -414,9 +414,11 @@ test.describe('the areas\' pages @hub', () => {
             const view = page.locator('.view:not([hidden])');
             const offers = AREA_PAGES[name];
             await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAttribute('href', offers.resources);
-            await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAccessibleDescription('Ready-made listening activities, in levels');
+            await expect(view.getByRole('link', { name: 'Resources', exact: true })).toHaveAccessibleDescription('Ready-made activities, in levels');
             await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute('href', offers.create);
-            await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAccessibleDescription('Make a board of your own and turn it into a video');
+            // Notation's Create is a tune written on the stave, and says so; the other two make a board.
+            await expect(view.getByRole('link', { name: 'Create', exact: true })).toHaveAccessibleDescription(name === 'Notation'
+                ? 'Write a tune of your own on the stave and turn it into a video' : 'Make a board of your own and turn it into a video');
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
             await back.click();

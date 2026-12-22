@@ -1793,16 +1793,22 @@
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
-        /* Which cards: the area's two kinds, both named, the one on show marked, the other a link to its screen. */
-        .make-kinds { display: inline-flex; flex: none; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+        /* Which cards: the section's kinds (two for Rhythm, three for Pitch), all named, the one on show marked, each
+           other a link to its screen. The lines between them are gaps the switch's own colour shows through, so two
+           kinds that are not on show are told apart, and a kind on a second row has a line over it. */
+        .make-kinds { display: inline-flex; flex: none; gap: 2px; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 24px; overflow: hidden;
+            background: var(--border-strong); }
         .make-kinds[hidden] { display: none; }
-        .make-kinds > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 700; color: var(--text); text-decoration: none; }
+        .make-kinds > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 700; color: var(--text); background: var(--surface-2);
+            text-decoration: none; white-space: nowrap; }
         .make-kinds [aria-current] { background: var(--btn-primary); color: var(--on-primary); }
         .make-kinds a:hover { background: var(--surface-3); }
         .make-kinds a:focus-visible { outline-offset: -5px !important; }
-        /* On a phone the switch spans the row, as Make my video below it does, each name on one line. */
+        /* On a phone the switch spans the row, as Make my video below it does. A name is never broken or cut off: where
+           the names do not fit in one row (Pitch's three, or Rhythm's two under about 370 px), the last takes a row
+           of its own. */
         @media (max-width: 600px) {
-            .make-kinds { width: 100%; }
+            .make-kinds { width: 100%; flex-wrap: wrap; }
             .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
         }
         #btn-make-video { margin-left: auto; min-height: 44px; }
@@ -3176,7 +3182,7 @@
         <p style="margin-bottom: 15px; color: var(--text);">Convert communication symbol charts into beautifully timed karaoke animations and boards:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Upload Media</strong>
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Upload</strong>
                 Drag and drop your symbol chart PDF/images, and the song vocal/backing track. Set your song title!
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -3184,11 +3190,11 @@
                 Draw, delete, and resize the boxes around each symbol. You can also add your own image as a tile.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Sequence Path</strong>
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Set Order</strong>
                 Click the symbol boxes in the exact order they should be read (1, 2, 3...) to establish the vocal timing order.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Sync & Export</strong>
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Sync, then Export</strong>
                 Play the audio and press the <code>Spacebar</code>/<code>Enter</code> or tap-button as each word is sung. Review and export!
             </div>
         </div>
@@ -3364,13 +3370,13 @@
 
                 <!-- A tray of cards along the bottom, for a board made from an area's own cards (Rhythm's, for now): a click
                      drops the card into the next empty slot. Filled by src/workspace/make-board.ts, shown only while one is in use. -->
-                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" hidden></div>
+                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" data-work-start hidden></div>
                 <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
                 <div id="make-controls" class="make-controls" hidden>
-                    <!-- Which cards: this area's two kinds, each its own screen; a board never mixes the two. -->
+                    <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->
                     <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
-                    <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
-                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
+                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it. The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Note length</span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
                     <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time. -->
                     <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
@@ -3379,9 +3385,11 @@
                 <!-- Notation's Create: the board written on the stave, one small box a beat, with the pitch keys and the board's
                      settings beside it (under it on a phone). Built by src/workspace/stave-maker.ts, shown only on that page. -->
                 <section id="stave-maker" class="stave-maker" hidden aria-labelledby="stave-title">
-                    <h2 id="stave-title" class="vh">Write your tune</h2>
+                    <!-- The page's heading, for a screen reader: no heading is in sight over the stave, which has the page
+                         to itself (the owner, 22 December 2026). It names the page as the tab and the bar do. -->
+                    <h2 id="stave-title" class="vh">Notation: Create</h2>
                     <div class="stave-side">
-                        <div id="stave-board" class="stave-board" tabindex="0" role="application" aria-roledescription="stave" aria-describedby="stave-hint stave-kbd">
+                        <div id="stave-board" class="stave-board" tabindex="0" role="application" aria-roledescription="stave" aria-describedby="stave-hint stave-kbd" data-work-start>
                             <canvas id="stave-canvas"></canvas>
                             <span id="stave-tip" class="stave-tip" hidden aria-hidden="true"></span>
                         </div>
@@ -3565,7 +3573,7 @@
 
         <div class="sync-col-side">
         <div class="sync-area">
-             <button id="record-tap-button" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-record"/></svg><span class="tile-label">Start Recording / Tap</span></button>
+             <button id="record-tap-button" class="button" data-work-start><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-record"/></svg><span class="tile-label">Start Recording / Tap</span></button>
         </div>
 
         <!-- Playback speed: slow the song down to place taps / the round loop accurately -->

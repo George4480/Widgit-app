@@ -56,7 +56,7 @@ async function clearBoard(page: Page): Promise<void> {
     if ((await hook(page, 'getView')).view === 'result-view') await page.locator('#back-to-sync-from-result').click();
     await expect(page.locator('#define-symbols-view')).toBeVisible();
     await page.locator('#btn-clear-page').click();
-    await page.locator('.warning-modal-overlay:not([id])').getByRole('button', { name: 'Clear tiles' }).click();
+    await page.locator('.warning-modal-overlay:not([id])').getByRole('button', { name: 'Clear cards' }).click();
     await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(0);
 }
 
@@ -450,8 +450,26 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         const messages = await loadAndWait(page, text, { name: 'board.json' });
         expect(messages.join('\n')).toContain('This board was made from cards in Create. Open it there, from the same cards, to make its audio again.');
         await openAudio(page);
-        await expect(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
+        const status = page.locator('#audio-status');
+        await expect(status).toHaveText('This board was made in Rhythm: Create, with Fruit characters. Open it there to change its audio.');
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from the wrong cards').toBeNull();
+        // "there" is a link to the page the board was made on. The board opened here is work on this page, so the
+        // link asks first, as every way out does; Stay here keeps the board, and going on opens that page.
+        const there = status.getByRole('link', { name: 'Open Rhythm: Create' });
+        await expect(there).toHaveText('there');
+        await expect(there).toHaveAttribute('href', '/resource-creator-rhythm/');
+        const dialog = page.locator('.warning-modal-overlay:visible');
+        await there.click();
+        await expect(dialog.locator('.warning-modal-title')).toHaveText('Go to Rhythm: Create?');
+        expect(new URL(page.url()).pathname, 'still on the Syllables screen').toBe('/resource-creator-syllables/');
+        await dialog.getByRole('button', { name: 'Stay here' }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(there, 'Stay here: the focus is back on the link').toBeFocused();
+        expect((await hook(page, 'getPages'))[0].tiles, 'the board is still open').toHaveLength(2);
+        await there.click();
+        await dialog.getByRole('button', { name: 'Go to Rhythm: Create' }).click();
+        await page.waitForURL('**/resource-creator-rhythm/');
+        await expect(page).toHaveTitle('Rhythm: Create — See Song');
     });
 
     // The same, over a board made there: that board's songs are not this board's, so they are let go, and none are made
@@ -476,7 +494,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect.soft(said, 'where to make its audio').toContain('This board was made from cards in Create. Open it there, from the same cards, to make its audio again.');
         expect.soft(said, 'no word of the syllable board\'s songs').not.toContain('loaded now');
         await openAudio(page);
-        await expect.soft(page.locator('#audio-status')).toHaveText('This board was made from the Fruit characters cards. Open it from those cards in Create to change its audio.');
+        await expect.soft(page.locator('#audio-status')).toHaveText('This board was made in Rhythm: Create, with Fruit characters. Open it there to change its audio.');
         expect.soft(await hook(page, 'getFiles'), 'none of the syllable board\'s tracks held for it').toMatchObject({ vocal: null, backing: null });
         expect.soft(await players(page), 'nothing in either player').toEqual(EMPTY_PLAYERS);
     });

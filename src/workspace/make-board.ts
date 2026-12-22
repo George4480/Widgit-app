@@ -190,13 +190,13 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     }
     if (!controls || !go) return;
     if (beatsField) beatsField.hidden = set.timing !== 'held';
-    // The other cards of the area are another screen, not a group on this one: a board never mixes the two. The switch
-    // names both kinds, in the same order on both screens; the one on show is marked, the other is a link to its screen.
+    // The section's other cards are other screens, not groups on this one: a board never mixes them. The switch names
+    // every kind, in the same order on each screen; the one on show is marked, each other is a link to its screen.
     const kinds = byId<HTMLElement>('make-kinds');
-    const other = set.other ? resourceSetFor(set.other.id) : undefined;
-    if (kinds && other) {
-        const pair = [set, other].sort((a, b) => RESOURCE_SETS.indexOf(a) - RESOURCE_SETS.indexOf(b));
-        kinds.replaceChildren(...pair.map((s) => {
+    const others = (set.others ?? []).map((id) => resourceSetFor(id)).filter((s): s is ResourceSet => s !== undefined);
+    if (kinds && others.length > 0) {
+        const all = [set, ...others].sort((a, b) => RESOURCE_SETS.indexOf(a) - RESOURCE_SETS.indexOf(b));
+        kinds.replaceChildren(...all.map((s) => {
             if (s === set) {
                 const here = document.createElement('span');
                 here.setAttribute('aria-current', 'page');
@@ -411,8 +411,20 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
             own?.opened(null);
-            status.textContent = madeFromOther(music.set);
-            door.say(status.textContent);
+            // The page the board can be changed on, by name, with a link to it. The link leaves this page as any other
+            // does: where there is work here, the page asks first (index.tsx, leavingLink).
+            const note = madeFromOther(music.set);
+            if (note.link) {
+                const there = document.createElement('a');
+                there.href = note.link.href;
+                there.textContent = note.link.word;
+                there.setAttribute('aria-label', `Open ${note.link.goesTo}`);
+                there.dataset.leave = note.link.goesTo;
+                status.replaceChildren(note.before, there, note.after);
+            } else {
+                status.textContent = note.says;
+            }
+            door.say(note.says);
             return;
         }
         const def = music.definition;

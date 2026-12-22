@@ -48,7 +48,7 @@ const VERSIONS: readonly Version[] = [
     createPage('pitch', 'pitch', 'Pitch', HELD, 'cards'),
     createPage('handsigns', 'pitch', 'Pitch', HELD, 'cards'),
     createPage('notation', 'notation', 'Notation', null, 'stave'),
-    createPage('pitches', 'notation', 'Notation', HELD, 'cards'),
+    createPage('pitches', 'pitch', 'Pitch', HELD, 'cards'),   // the written note cards: Pitch's since 22 December 2026
 ];
 const RHYTHM = VERSIONS[1];
 
@@ -111,6 +111,19 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
                 await expect(page.getByText('Refine Grid').filter({ visible: true }), 'See Song\'s step name is not on show').toHaveCount(0);
             }
 
+            // A Create page's name is its heading for a screen reader, once: over the board where one is shown, and out
+            // of sight on the stave's page, where the stave has the page to itself (the owner, 22 December 2026: "No
+            // visible heading above the stave; retain an accessible page heading").
+            if (v.guide !== 'seesong') {
+                const name = v.title.replace(' — See Song', '');
+                const named = page.getByRole('heading', { level: 2, name, exact: true });
+                await expect(named, `one heading names the page ${name}`).toHaveCount(1);
+                const box = (await named.boundingBox())!;
+                if (v.heading === null) expect(Math.max(box.width, box.height), 'no heading in sight over the stave').toBeLessThanOrEqual(1);
+                else await expect(named).toBeVisible();
+                await expect(page.getByRole('heading', { level: 1 }), 'and the page has one first heading, the logo').toHaveCount(1);
+            }
+
             // Help opens the guide of what this page makes, and only that one.
             await page.locator('#btn-global-help').click();
             const guides = page.locator('#global-help-panel .guide');
@@ -119,7 +132,10 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             await expect(shown).toHaveCount(1);
             await expect(shown).toHaveAttribute('data-guide', v.guide);
             await expect(shown.getByRole('heading', { level: 3 })).toHaveText(v.guideTitle);
-            if (v.guide !== 'seesong') await expect(shown, 'a Create page\'s guide has none of See Song\'s steps').not.toContainText(/Upload Media|Refine Grid|Sequence Path|Sync & Export/);
+            // See Song's guide names its steps as the bar does: Upload, Refine Grid, Set Order, Sync, then Export.
+            const steps = shown.locator('strong').filter({ hasText: /^\d\. / });
+            if (v.guide === 'seesong') await expect(steps).toHaveText(['1. Upload', '2. Refine Grid', '3. Set Order', '4. Sync, then Export']);
+            else await expect(shown, 'a Create page\'s guide has none of See Song\'s steps').not.toContainText(/1\. Upload|Refine Grid|Set Order|Sync, then Export/);
         });
     }
 
@@ -247,11 +263,167 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         const clear = page.locator('#btn-clear-page');
         await clear.focus();
         await page.keyboard.press('Enter');
-        await expect(dialog(page).locator('.warning-modal-title')).toContainText('Clear all tiles on this page?');
+        await expect(dialog(page).locator('.warning-modal-title')).toContainText('Clear all cards on this page?');
         await page.keyboard.press('Enter');                       // Cancel has the focus
         await expect(dialog(page)).toHaveCount(0);
         expect((await hook(page, 'getPages'))[0].tiles, 'nothing was cleared').toHaveLength(2);
         await expect(clear, 'Cancel: the focus is back on Clear').toBeFocused();
+    });
+
+    // The word list, rows h to j (approved 22 December 2026). A Create page asked in See Song's words: Start Over of
+    // "your current song" and its "recorded timings", Clear of "tiles" and "their ordering", and the panel for a picture
+    // of one's own of "a tile". A board has cards, and neither a song nor an order of its own.
+    test('a board\'s page asks in its own words: Clear of its cards, which Undo brings back; a picture of your own, and what it is not; Start Over of the board', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+
+        const panel = page.locator('#define-symbols-view .head-details');
+        await expect(panel.locator('summary')).toHaveText('Add your own picture');
+        await panel.locator('summary').click();
+        await expect(panel.locator('.head-details-body p')).toHaveText(
+            'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. It is on the board, but it is not one of the video\'s cards.');
+        await panel.locator('summary').click();
+
+        const clear = page.locator('#btn-clear-page'), body = dialog(page).locator('.warning-modal-body');
+        await clear.click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🗑️ Clear all cards on this page?');
+        await expect(body).toHaveText('This takes all 2 cards off this page.');
+        await dialog(page).getByRole('button', { name: 'Clear cards' }).click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(0);
+        // It does not say it cannot be undone, and it can be.
+        await page.locator('#btn-global-undo').click();
+        expect((await hook(page, 'getPages'))[0].tiles, 'Undo brings the cards back').toHaveLength(2);
+        // One card is one card.
+        await page.locator('#btn-global-undo').click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(1);
+        await clear.click();
+        await expect(body).toHaveText('This takes the one card off this page.');
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+        expect((await hook(page, 'getPages'))[0].tiles, 'Cancel keeps it').toHaveLength(1);
+
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const startOver = page.locator('#reset-button');
+        await expect(startOver).toHaveAttribute('title', 'Start a new board');
+        await startOver.click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🔄 Start a new board?');
+        await expect(body).toHaveText('This clears your board and its video. Save it first to keep it.');
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+        expect((await hook(page, 'getPages'))[0].tiles, 'Cancel keeps the board').toHaveLength(1);
+    });
+
+    test('the stave\'s page asks about a tune, and See Song about its song as before', async ({ page }) => {
+        await open(page, '/resource-creator-notation/');
+        await page.locator('#stave-board').focus();
+        await page.keyboard.press('c');
+        await page.locator('#btn-stave-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const body = dialog(page).locator('.warning-modal-body');
+        await expect(page.locator('#reset-button')).toHaveAttribute('title', 'Start a new tune');
+        await page.locator('#reset-button').click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🔄 Start a new tune?');
+        await expect(body).toHaveText('This clears your tune and its video. Save it first to keep it.');
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+
+        await buildProject(page, 'micro');
+        await page.locator('#reset-button').click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🔄 Start a completely new project?');
+        await expect(body).toContainText('This discards your current song');
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+        await page.locator('#back-to-sync-from-result').click();
+        await page.locator('.stepper-step[data-step-view="define-symbols-view"]').click();
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect(page.locator('#define-symbols-view .head-details summary')).toHaveText('Add your own image as a tile');
+        await page.locator('#btn-clear-page').click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('🗑️ Clear all tiles on this page?');
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+    });
+
+    // The owner, 22 December 2026: "Restore focus to the originating control after 'Stay here'. The next Tab should
+    // provide a predictable, accessible route back to the active editor." The focus was back on the card (KD105), but the
+    // card is in the bar: the cards of a board were 23 Tab presses from it and the stave 8.
+    test('after Stay here the next Tab goes to the work: a board\'s cards, and the page\'s own order from there', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+        const tray = page.locator('#resource-tray');
+        const first = tray.getByRole('button').first(), second = tray.getByRole('button').nth(1);
+
+        for (const [name, card] of [['the way back', back(page)], ['the way across', across(page)]] as const) {
+            await card.focus();
+            await page.keyboard.press('Enter');
+            await page.keyboard.press('Enter');                   // Stay here has the focus
+            await expect(dialog(page)).toHaveCount(0);
+            await expect(card, `${name}: the focus is back on it`).toBeFocused();
+            await page.keyboard.press('Tab');
+            await expect(first, `${name}: Tab goes to the first card of the tray`).toBeFocused();
+            await page.keyboard.press('Tab');
+            await expect(second, `${name}: and Tab goes on from there in the page's own order`).toBeFocused();
+        }
+        expect((await hook(page, 'getPages'))[0].tiles, 'the board is as it was').toHaveLength(2);
+
+        // The other way round is the page's own order: Shift+Tab from the card that asked goes to what is before it.
+        await across(page).focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(across(page)).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(back(page), 'Shift+Tab is the page\'s own order').toBeFocused();
+        // And only the next Tab: once the focus has been anywhere else, the card is a card like any other.
+        await page.keyboard.press('Tab');
+        await expect(across(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#btn-global-undo'), 'the bar\'s own order, once the focus has moved on').toBeFocused();
+
+        // Escape and a click beside the question stay too.
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        await expect(back(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(first, 'after Escape').toBeFocused();
+    });
+
+    test('after Stay here on the stave\'s page the next Tab is the stave, and its keys write again', async ({ page }) => {
+        await open(page, '/resource-creator-notation/');
+        await page.locator('#stave-board').focus();
+        await page.keyboard.press('c');
+        /** How many notes the tune holds, as the project keeps it. */
+        const music = async (): Promise<number> => {
+            const board = ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
+            return board ? board.definition.events.filter((e: { degree: number | null }) => e.degree !== null).length : 0;
+        };
+        expect(await music(), 'one note written').toBe(1);
+
+        await back(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Notation?');
+        await page.keyboard.press('Enter');
+        await expect(back(page)).toBeFocused();
+        // On the card that asked, a pitch key writes nothing: the card is not the stave.
+        await page.keyboard.press('d');
+        expect(await music(), 'a key typed on the way back writes nothing').toBe(1);
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#stave-board'), 'Tab goes to the stave').toBeFocused();
+        await page.keyboard.press('d');
+        expect(await music(), 'and its keys write').toBe(2);
+    });
+
+    // A browser that does not give a link the focus when it is clicked (Safari on a Mac or an iPad) leaves the focus
+    // where it was, or nowhere. The link that asked has it after Stay here all the same. A pointer press whose default
+    // is prevented stands for that browser here.
+    test('after Stay here the focus is on the link that asked, in a browser that does not focus a link it is clicked on', async ({ page }) => {
+        await open(page, RHYTHM.path);
+        await placeTwo(page);
+        await page.evaluate(() => {
+            document.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('a')) e.preventDefault(); }, true);
+            (document.activeElement as HTMLElement | null)?.blur();
+        });
+        await back(page).click();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go to Rhythm?');
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        await expect(back(page), 'the link that asked has the focus').toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#resource-tray').getByRole('button').first()).toBeFocused();
     });
 
     test('what the browser does with a link is left to it: a new tab, a download, a place on this page', async ({ page, context }) => {
@@ -495,7 +667,9 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
             const create = page.getByRole('link', { name: `${name}: Create`, exact: true });
             await expect(create).toBeVisible();
             await expect(create).toHaveText('Create');
-            await expect(create).toHaveAttribute('title', 'Make a board of your own and turn it into a video');
+            await expect(create).toHaveAttribute('title', area === 'notation'
+                ? 'Write a tune of your own on the stave and turn it into a video'
+                : 'Make a board of your own and turn it into a video');
             expect(await create.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(`/resource-creator-${area}/`);
             await expect(page.locator('main .bar').getByRole('link')).toHaveText([`Back to ${name}`, 'Create']);
 

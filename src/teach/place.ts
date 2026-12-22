@@ -15,11 +15,14 @@ export type Section = 'rhythm' | 'pitch' | 'notation';
 
 export const SECTION_NAMES: Readonly<Record<Section, string>> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
 
-/** The section each Create page belongs to. */
+/**
+ * The section each Create page belongs to. The written note cards (`pitches`) are Pitch's, beside the bells and the hand
+ * signs, since the owner's answer of 22 December 2026; they were Notation's while the stave cards had a tray.
+ */
 export const SECTION_OF: Readonly<Record<ResourceSet['id'], Section>> = {
     rhythm: 'rhythm', syllables: 'rhythm',
-    pitch: 'pitch', handsigns: 'pitch',
-    notation: 'notation', pitches: 'notation',
+    pitch: 'pitch', handsigns: 'pitch', pitches: 'pitch',
+    notation: 'notation',
 };
 
 /** A link to another page of the site, as a picture card with a word under it. */
@@ -48,6 +51,42 @@ export interface Place {
     readonly helper: string | null;
     /** Which guide the Help button opens: See Song's, a board of cards', or the stave's. */
     readonly guide: 'seesong' | 'cards' | 'stave';
+    /** A Create page's own words where See Song's speak of songs, tiles and recorded timings; null for See Song. */
+    readonly words: CreateWords | null;
+}
+
+/**
+ * What a Create page asks and says in its own words. The page is See Song's, so its questions spoke of "your current
+ * song", "tiles" and "recorded timings", none of which a board of cards or a tune on the stave has.
+ */
+export interface CreateWords {
+    /** Start Over: the hint on its button, the question, and what is said under it. */
+    readonly startOver: { readonly hint: string; readonly title: string; readonly message: string };
+    /** Clear, on the board's rail: the question, what is said under it for that many cards, and the button that does it. */
+    readonly clear: { readonly title: string; readonly message: (count: number) => string; readonly confirmText: string };
+    /** The panel that adds a picture of the person's own: its name, and what it says the picture is and is not. */
+    readonly ownPicture: { readonly name: string; readonly about: string };
+}
+
+/** A Create page's words for the thing it makes: a tune on the stave, a board anywhere else. */
+function createWords(thing: 'board' | 'tune'): CreateWords {
+    return {
+        startOver: {
+            hint: `Start a new ${thing}`,
+            title: `🔄 Start a new ${thing}?`,
+            message: `This clears your ${thing} and its video. Save it first to keep it.`,
+        },
+        clear: {
+            title: '🗑️ Clear all cards on this page?',
+            message: (count) => (count === 1 ? 'This takes the one card off this page.' : `This takes all ${count} cards off this page.`),
+            confirmText: 'Clear cards',
+        },
+        ownPicture: {
+            name: 'Add your own picture',
+            about: 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. '
+                + 'It is on the board, but it is not one of the video\'s cards.',
+        },
+    };
 }
 
 /** See Song's own title: the site's, since See Song is what a link to the site is about. */
@@ -61,6 +100,7 @@ const SEE_SONG: Place = {
     heading: null,
     helper: null,
     guide: 'seesong',
+    words: null,
 };
 
 /** How a board is begun on each Create page, said under its heading. */
@@ -88,11 +128,16 @@ export function placeOf(variant: string | null): Place {
         heading: `${name}: Create`,
         helper: helperOf(set),
         guide: set.id === 'notation' ? 'stave' : 'cards',
+        words: createWords(set.id === 'notation' ? 'tune' : 'board'),
     };
 }
 
-/** What Create is, as the start menu says it under each section's Create door. */
-export const CREATE_ABOUT = 'Make a board of your own and turn it into a video';
+/** What Create is, as the start menu says it under each section's Create door: Notation's is a tune written on the stave. */
+export const CREATE_ABOUT: Readonly<Record<Section, string>> = {
+    rhythm: 'Make a board of your own and turn it into a video',
+    pitch: 'Make a board of your own and turn it into a video',
+    notation: 'Write a tune of your own on the stave and turn it into a video',
+};
 
 /**
  * The way across from a section's Resources page to its Create: the page the start menu's Create door opens, whose
@@ -103,14 +148,30 @@ export function createOf(section: Section): PlaceLink {
     return { href: `/resource-creator-${section}/`, word: 'Create', says: `${name}: Create`, goesTo: `${name}: Create` };
 }
 
+/** What a Create page says of a board it cannot change: the words before a link, the link, and the words after it. */
+export interface ElsewhereNote {
+    readonly before: string;
+    /** The page the board can be changed on, and the word that is the link to it; null where no page is known. */
+    readonly link: { readonly href: string; readonly word: string; readonly goesTo: string } | null;
+    readonly after: string;
+    /** The whole sentence, as it is read out. */
+    readonly says: string;
+}
+
 /**
- * What a Create page says of a board that was made from another set's cards, so cannot be changed on this page: which
- * cards, by their kind's name. A kind that is already called cards ("Stave cards", "Pitch cards") is not called cards
- * twice, as it was. `set` is the board's set id, as its file names it; an id no set has is "other cards".
+ * What a Create page says of a board that was made from another set's cards, so cannot be changed on this page: the
+ * page it was made on, by the name that page gives itself, the kind of card, and a link there. It named only the
+ * cards ("made from the Bells cards") and had no link. `set` is the board's set id, as its file names it; an id no set
+ * has names no page, so it has no link.
  */
-export function madeFromOther(set: string): string {
+export function madeFromOther(set: string): ElsewhereNote {
     const other = RESOURCE_SETS.find((s) => s.id === set);
-    const cards = other ? `the ${other.kind.replace(/ cards$/, '')} cards` : 'other cards';
-    return `This board was made from ${cards}. Open it from those cards in Create to change its audio.`;
+    if (!other) {
+        const says = 'This board was made from other cards. Open it from those cards in Create to change its audio.';
+        return { before: says, link: null, after: '', says };
+    }
+    const page = `${SECTION_NAMES[SECTION_OF[other.id]]}: Create`;
+    const before = `This board was made in ${page}, with ${other.kind}. Open it `, word = 'there', after = ' to change its audio.';
+    return { before, link: { href: `/resource-creator-${other.id}/`, word, goesTo: page }, after, says: before + word + after };
 }
 

@@ -458,5 +458,27 @@ test.describe('@C08 Sync: warnings and clearing', () => {
         expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: true });
     });
 
+    // A way out of the page asks first, and after Stay here the focus is on the card that asked, in the bar. In this view
+    // a focused control keeps Space and Enter (KD18), so Space there asked the same question again and began nothing.
+    // The next Tab from the card goes to the work, which in this view is Record (the owner, 22 December 2026: "The
+    // next Tab should provide a predictable, accessible route back to the active editor").
+    test('after Stay here on the way back, the next Tab is on Record and Space begins the recording', async ({ page }) => {
+        await untimedSync(page);
+        const modal = confirmModal(page);
+        const wayBack = page.locator('#place-back'), record = page.locator('#record-tap-button');
+        await wayBack.focus();
+        await page.keyboard.press('Enter');
+        await expect(modal.title).toHaveText('Go to the start menu?');
+        await expect(modal.button('Stay here')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(modal.overlay).toHaveCount(0);
+        await expect(wayBack, 'Stay here: the focus is back on the way back').toBeFocused();
+        expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false });
+        await page.keyboard.press('Tab');
+        await expect(record, 'Tab goes to Record').toBeFocused();
+        await page.keyboard.press('Space');
+        expect(await hook(page, 'getUi'), 'Space begins the recording').toMatchObject({ isRecordingSync: true });
+    });
+
     // Known defect, see known-defects/order-sync-stages.spec.ts: "Enter and Space in the Reset Recording confirmation leave the timings untouched".
 });

@@ -705,7 +705,7 @@ function setupEventListeners() {
     // browser's own: it leaves this page as it is.
     const brandHome = document.querySelector<HTMLAnchorElement>('.app-bar .brand-home');
     const goHome = () => {
-        if (brandHome) leaveFor(brandHome.href, 'the start menu', { title: 'Go back to the start menu?', confirm: 'Go to the start menu' });
+        if (brandHome) leaveFor(brandHome.href, 'the start menu', { title: 'Go back to the start menu?', confirm: 'Go to the start menu' }, brandHome);
     };
     brandHome?.addEventListener('click', (e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -725,7 +725,7 @@ function setupEventListeners() {
         const a = leavingLink(e);
         if (!a || a === brandHome || !workOnPage()) return;
         e.preventDefault();
-        leaveFor(a.href, a.dataset.leave || (a.textContent ?? '').trim().replace(/\s+/g, ' '));
+        leaveFor(a.href, a.dataset.leave || (a.textContent ?? '').trim().replace(/\s+/g, ' '), undefined, a);
     });
 
     // --- Global Controls ---
@@ -968,7 +968,14 @@ function setupEventListeners() {
     dom.define.btnClear.addEventListener('click', () => {
         const page = appState.pages[appState.currentPageIndex];
         if (!page || page.symbols.length === 0) { clearCurrentPageSymbols(); return; }
-        showConfirm({
+        // A Create page's board has cards, and no ordering of its own to lose: it asks in its own words (src/teach/place.ts).
+        const own = placeOf(makeVariant).words?.clear;
+        showConfirm(own ? {
+            title: own.title,
+            message: escapeHtml(own.message(page.symbols.length)),
+            confirmText: own.confirmText,
+            onConfirm: clearCurrentPageSymbols,
+        } : {
             title: '🗑️ Clear all tiles on this page?',
             message: `This removes all <strong>${page.symbols.length}</strong> tile(s) defined on this page, along with their ordering. This can't be undone.`,
             confirmText: 'Clear tiles',
@@ -1128,9 +1135,11 @@ function setupEventListeners() {
         else switchView('sync-view');
     });
     dom.result.btnReset.addEventListener('click', () => {
+        // A Create page has a board or a tune, and no song or recorded timings: it asks in its own words (src/teach/place.ts).
+        const own = placeOf(makeVariant).words?.startOver;
         showConfirm({
-            title: '🔄 Start a completely new project?',
-            message: 'This discards your current song — all tiles, ordering and recorded timings — and reloads the app from scratch. Make sure you\'ve exported or saved anything you want to keep first.',
+            title: own?.title ?? '🔄 Start a completely new project?',
+            message: own ? escapeHtml(own.message) : 'This discards your current song — all tiles, ordering and recorded timings — and reloads the app from scratch. Make sure you\'ve exported or saved anything you want to keep first.',
             confirmText: 'Start over',
             onConfirm: () => window.location.reload(),
         });
@@ -3479,7 +3488,17 @@ function showPlace(place: Place) {
         const title = head?.querySelector('h2'), helper = head?.querySelector('.helper-text');
         if (title) title.textContent = place.heading;
         if (helper && place.helper !== null) helper.textContent = place.helper;
-        for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title')) t.textContent = place.heading;
+        // The stave's page shows no heading (the stave has the page to itself); its hidden one names the page all the same.
+        for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title, #stave-title')) t.textContent = place.heading;
+    }
+    if (place.words !== null) {
+        // The page's own words where See Song's would be wrong: Start Over's hint, and the panel for a picture of one's own.
+        document.querySelector<HTMLElement>('#reset-button')?.setAttribute('title', place.words.startOver.hint);
+        const panel = document.querySelector('#define-symbols-view .head-details');
+        const name = panel?.querySelector('summary')?.lastChild;
+        if (name && name.nodeType === Node.TEXT_NODE) name.textContent = place.words.ownPicture.name;
+        const about = panel?.querySelector('.head-details-body p');
+        if (about) about.textContent = place.words.ownPicture.about;
     }
     for (const guide of document.querySelectorAll<HTMLElement>('#global-help-panel .guide')) guide.hidden = guide.dataset.guide !== place.guide;
 }
@@ -10335,6 +10354,10 @@ function showConfirm(opts: {
     cancelText?: string;
     danger?: boolean;
     onConfirm: () => void;
+    /** The control that asked, where it may not have the focus: a browser that does not focus a link or button it is clicked on. */
+    from?: HTMLElement | null;
+    /** Called once the question is refused (its safe button, Escape, a click beside it), with the focus back where it was. */
+    onCancel?: (asker: HTMLElement | null) => void;
 }) {
     const overlay = document.createElement('div');
     overlay.className = 'warning-modal-overlay';
@@ -10361,22 +10384,28 @@ function showConfirm(opts: {
     // What had the focus when the question was asked: the button or link that asked it. It has the focus again when the
     // dialog closes, however it closes, so a keyboard user goes on from where they were and not from the top of the page
     // (KD105). The action runs after that, and may move the focus itself.
-    const asker = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    const asker = opts.from ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
     const close = () => {
         if (overlay.parentNode) document.body.removeChild(overlay);
         document.removeEventListener('keydown', onKey);
         if (asker && asker.isConnected) asker.focus({ preventScroll: true });
     };
+    /** The question refused: closed, and whoever asked is told. */
+    const cancel = () => {
+        if (!overlay.parentNode) return;
+        close();
+        opts.onCancel?.(asker && asker.isConnected ? asker : null);
+    };
 
     const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        if (e.key === 'Escape') { e.preventDefault(); cancel(); }
     };
 
     const btnCancel = document.createElement('button');
     btnCancel.className = 'button secondary';
     btnCancel.style.margin = '0';
     btnCancel.textContent = opts.cancelText || 'Cancel';
-    btnCancel.addEventListener('click', close);
+    btnCancel.addEventListener('click', cancel);
 
     const btnConfirm = document.createElement('button');
     btnConfirm.className = 'button';
@@ -10395,7 +10424,7 @@ function showConfirm(opts: {
     content.appendChild(btnContainer);
     overlay.appendChild(content);
 
-    closeOnClickBeside(overlay, close);
+    closeOnClickBeside(overlay, cancel);
 
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
@@ -11824,9 +11853,10 @@ const LEAVE_MESSAGE = 'This closes the project open here. Anything you have not 
 
 /**
  * Go to another page, asking first where that closes work open here, as Start Over does. `name` is where the link
- * goes, as the question says it ("Go to Syllables?"); `title` and `confirm` word the question otherwise.
+ * goes, as the question says it ("Go to Syllables?"); `title` and `confirm` word the question otherwise. `from` is the
+ * link that asked: after Stay here it has the focus, and the next Tab from it goes back to the work.
  */
-function leaveFor(href: string, name: string, words?: { title: string; confirm: string }) {
+function leaveFor(href: string, name: string, words?: { title: string; confirm: string }, from?: HTMLElement | null) {
     if (!workOnPage()) { window.location.assign(href); return; }
     showConfirm({
         title: words?.title ?? `Go to ${escapeHtml(name)}?`,
@@ -11835,7 +11865,49 @@ function leaveFor(href: string, name: string, words?: { title: string; confirm: 
         cancelText: 'Stay here',
         danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
         onConfirm: () => { window.location.assign(href); },
+        from,
+        onCancel: nextTabGoesToWork,
     });
+}
+
+/**
+ * Where the work on show begins for a keyboard: the stave on Notation's Create, the cards on a board maker, and on any
+ * other view its first control. A view marks the place with `data-work-start`: the control itself, or what holds it.
+ */
+function workStart(): HTMLElement | null {
+    const view = document.getElementById(appState.currentView);
+    if (!view) return null;
+    const shown = (el: HTMLElement) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const usable = (el: HTMLElement) => shown(el) && el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]');
+    const marked = [...view.querySelectorAll<HTMLElement>('[data-work-start]')].find(shown);
+    if (marked && usable(marked)) return marked;
+    return [...(marked ?? view).querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]')].find(usable) ?? null;
+}
+
+/**
+ * After Stay here the focus is on the control that asked, which is in the bar as often as not: the stave was 8 Tab
+ * presses from it and a board's cards 23. So the next Tab from that control goes to the work (the owner, 22 December
+ * 2026: "The next Tab should provide a predictable, accessible route back to the active editor"). That one key only,
+ * and only while the focus has not been anywhere else: Shift+Tab and every other key do what they always do, and from
+ * the work the page's own order goes on.
+ */
+function nextTabGoesToWork(asker: HTMLElement | null) {
+    if (!asker || document.activeElement !== asker) return;
+    const end = () => {
+        asker.removeEventListener('keydown', onKey);
+        document.removeEventListener('focusin', onFocus);
+    };
+    const onFocus = (e: FocusEvent) => { if (e.target !== asker) end(); };
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+        end();
+        const start = workStart();
+        if (!start || start === asker) return;
+        e.preventDefault();
+        start.focus();
+    };
+    asker.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocus);
 }
 
 /**

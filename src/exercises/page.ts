@@ -33,7 +33,7 @@ const nameOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictur
 const saysOf = (look: Look, id: string) => pitchOf(look, id) ?? CARDS.get(pictureId(look, id))?.says ?? nameOf(look, id);
 
 const AREA_TITLE: Record<Area, string> = { rhythm: 'Rhythm', pitch: 'Pitch', notation: 'Notation' };
-const LOOK_NAME: Record<Look, string> = { characters: 'Characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', pitches: 'Pitches', beat: 'Beat' };
+const LOOK_NAME: Record<Look, string> = { characters: 'Fruit characters', syllables: 'Syllables', bells: 'Bells', hands: 'Hand signs', stave: 'Stave', pitches: 'Pitches', beat: 'Beat' };
 /** What one card of a look is called in a question ("Which pitch is it?"). */
 const ONE_OF: Partial<Record<Look, string>> = { bells: 'bell', hands: 'hand sign', pitches: 'pitch' };
 const OUTCOME: Record<Outcome, string> = { independent: 'Right without help', prompted: 'Right after hearing it again', 'not-yet': 'Not yet' };
@@ -119,7 +119,7 @@ function header(title: string, back: { href: string; label: string }, withSettin
     const ways = el('div', { class: 'ways' }, el('a', { class: 'back', href: back.href }, back.label));
     if (create) {
         const link = createOf(create);
-        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT }, link.word));
+        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, link.word));
     }
     const bar = el('header', { class: create ? 'bar with-create' : 'bar' }, ways, el('h1', { tabindex: '-1' }, title));
     if (withSettings) {

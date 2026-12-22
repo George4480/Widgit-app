@@ -25,6 +25,7 @@ describe('placeOf: See Song itself', () => {
         expect(p.heading).toBeNull();
         expect(p.helper).toBeNull();
         expect(p.guide).toBe('seesong');
+        expect(p.words, 'See Song keeps its own questions').toBeNull();
     });
 
     it('is the place of an address that names no cards, so the way back from it is still the menu', () => {
@@ -36,7 +37,8 @@ describe('placeOf: a Create page', () => {
     it('gives every card set a section, and every section its sets', () => {
         expect(Object.keys(SECTION_OF).sort()).toEqual(RESOURCE_SETS.map((s) => s.id).sort());
         expect([...new Set(Object.values(SECTION_OF))].sort()).toEqual([...SECTIONS].sort());
-        expect(SECTION_OF).toEqual({ rhythm: 'rhythm', syllables: 'rhythm', pitch: 'pitch', handsigns: 'pitch', notation: 'notation', pitches: 'notation' });
+        // The written note cards are Pitch's since 22 December 2026; only the stave is Notation's.
+        expect(SECTION_OF).toEqual({ rhythm: 'rhythm', syllables: 'rhythm', pitch: 'pitch', handsigns: 'pitch', pitches: 'pitch', notation: 'notation' });
     });
 
     for (const set of RESOURCE_SETS) {
@@ -85,7 +87,11 @@ describe('createOf: the way across from a section\'s Resources to its Create', (
             pitch: { href: '/resource-creator-pitch/', word: 'Create', says: 'Pitch: Create', goesTo: 'Pitch: Create' },
             notation: { href: '/resource-creator-notation/', word: 'Create', says: 'Notation: Create', goesTo: 'Notation: Create' },
         });
-        expect(CREATE_ABOUT).toBe('Make a board of your own and turn it into a video');
+        expect(CREATE_ABOUT).toEqual({
+            rhythm: 'Make a board of your own and turn it into a video',
+            pitch: 'Make a board of your own and turn it into a video',
+            notation: 'Write a tune of your own on the stave and turn it into a video',
+        });
     });
 
     it('goes to a Create page of that section, whose own way across leads back to that section\'s Resources', () => {
@@ -101,22 +107,64 @@ describe('createOf: the way across from a section\'s Resources to its Create', (
 });
 
 describe('madeFromOther: what is said of a board made from another set\'s cards', () => {
-    it('names the cards by their kind, and never says "cards" twice', () => {
-        const said = Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, madeFromOther(s.id)]));
-        const rest = ' Open it from those cards in Create to change its audio.';
+    it('names the page it was made on as that page names itself, and its kind of card, and links to that page', () => {
+        const said = Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, madeFromOther(s.id).says]));
+        const rest = ' Open it there to change its audio.';
         expect(said).toEqual({
-            rhythm: 'This board was made from the Fruit characters cards.' + rest,
-            syllables: 'This board was made from the Syllables cards.' + rest,
-            pitch: 'This board was made from the Bells cards.' + rest,
-            handsigns: 'This board was made from the Hand signs cards.' + rest,
-            notation: 'This board was made from the Stave cards.' + rest,
-            pitches: 'This board was made from the Pitch cards.' + rest,
+            rhythm: 'This board was made in Rhythm: Create, with Fruit characters.' + rest,
+            syllables: 'This board was made in Rhythm: Create, with Syllables.' + rest,
+            pitch: 'This board was made in Pitch: Create, with Bells.' + rest,
+            handsigns: 'This board was made in Pitch: Create, with Hand signs.' + rest,
+            notation: 'This board was made in Notation: Create, with Stave cards.' + rest,
+            pitches: 'This board was made in Pitch: Create, with Written note cards.' + rest,
         });
-        for (const text of Object.values(said)) expect(text).not.toMatch(/cards cards/);
+        for (const set of RESOURCE_SETS) {
+            const note = madeFromOther(set.id);
+            // The sentence is its three parts in order, and the link is the one word "there".
+            expect(note.before + note.link!.word + note.after, set.id).toBe(note.says);
+            expect(note.link, set.id).toEqual({ href: `/resource-creator-${set.id}/`, word: 'there', goesTo: placeOf(set.id).heading });
+            // The page the link opens calls itself what the sentence calls it.
+            expect(note.says).toContain(`made in ${placeOf(set.id).heading},`);
+            expect(note.says).not.toMatch(/cards cards/);
+        }
     });
 
-    it('says "other cards" of a set this app does not have', () => {
-        for (const id of ['', 'bells', 'Pitch', 'toString']) expect(madeFromOther(id), JSON.stringify(id)).toBe('This board was made from other cards. Open it from those cards in Create to change its audio.');
+    it('says "other cards", with no link, of a set this app does not have', () => {
+        for (const id of ['', 'bells', 'Pitch', 'toString']) {
+            const says = 'This board was made from other cards. Open it from those cards in Create to change its audio.';
+            expect(madeFromOther(id), JSON.stringify(id)).toEqual({ before: says, link: null, after: '', says });
+        }
+    });
+});
+
+describe('a Create page\'s own words, where See Song\'s speak of songs, tiles and recorded timings', () => {
+    it('Start Over asks about a board, or on the stave a tune, and says to save first', () => {
+        const asked = Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, placeOf(s.id).words!.startOver]));
+        const board = { hint: 'Start a new board', title: '🔄 Start a new board?', message: 'This clears your board and its video. Save it first to keep it.' };
+        const tune = { hint: 'Start a new tune', title: '🔄 Start a new tune?', message: 'This clears your tune and its video. Save it first to keep it.' };
+        expect(asked).toEqual({ rhythm: board, syllables: board, pitch: board, handsigns: board, pitches: board, notation: tune });
+        for (const { title, message } of Object.values(asked)) expect(title + message).not.toMatch(/song|tile|timing|project/i);
+    });
+
+    it('Clear asks about cards, by how many there are', () => {
+        for (const set of RESOURCE_SETS) {
+            const clear = placeOf(set.id).words!.clear;
+            expect(clear.title, set.id).toBe('🗑️ Clear all cards on this page?');
+            expect(clear.confirmText, set.id).toBe('Clear cards');
+            expect([1, 2, 12].map(clear.message), set.id).toEqual([
+                'This takes the one card off this page.', 'This takes all 2 cards off this page.', 'This takes all 12 cards off this page.',
+            ]);
+            expect(clear.title + clear.message(3) + clear.confirmText).not.toMatch(/tile|ordering/i);
+        }
+    });
+
+    it('a picture of one\'s own is called a picture, and is said not to be one of the video\'s cards', () => {
+        for (const set of RESOURCE_SETS) {
+            const own = placeOf(set.id).words!.ownPicture;
+            expect(own.name, set.id).toBe('Add your own picture');
+            expect(own.about, set.id).toContain('It is on the board, but it is not one of the video\'s cards.');
+            expect(own.name + own.about).not.toMatch(/tile/i);
+        }
     });
 });
 
