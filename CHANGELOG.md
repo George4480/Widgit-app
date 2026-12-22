@@ -4,6 +4,74 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Joined on the surface: a way back that can be seen, Resources and Create linked, each Create page named as itself
+
+**Where this comes from:** stage B of the route to one app whose sections work towards one thing (`docs/cohesion.md`),
+which the owner approved on 21 December 2026. The audit found that the one way out of See Song or of any Create page was
+a double-click on the logo, that nothing joined a section's Resources to its Create, that every Create page was titled
+and helped as See Song, and that the activities and the videos played the same sounds at different levels. No saved
+format changes.
+- **A way back that can be seen**, on See Song and on every Create page: two picture cards start the app bar, in a
+  navigation landmark named "Where you are".
+  - The first is the way back: **Menu** on See Song, to the start menu; on a Create page its section's name
+    (**Rhythm**, **Pitch**, **Notation**), to that section's page on the start menu.
+  - The second, on a Create page only, is **Resources**: that section's ready-made activities.
+  - From 1000 px wide they lead the bar's left side, parted from See Song's steps by a short line. Under 1000 px they
+    stand in the top corners of the logo's row, and keep their words on a phone, where the tools' words are hidden.
+  - The bar is no taller at any size. From 1000 to 1059 px wide its cards stop growing at the size they have in a
+    window 700 px tall (49 and 60 px; they were up to 54 and 66 in a taller one), which is what lets the way back
+    stand beside the steps there. With that the logo is exactly in the middle at every width of the one-row bar; in a
+    tall window at 1000 px the tools used to push it 17 px off.
+  - Each is a link, so Ctrl+click opens the place in a new tab. With work on the page each asks first (below).
+  - The logo's double-click is as it was, and still goes to the start menu.
+- **Create linked from each section's Resources:** each area's activities have a **Create** link beside "Back to
+  Rhythm", to the page the start menu's Create door opens. On a phone it stands at the end of the title's row and takes
+  no height: every screen is exactly as tall as it was, so what fitted still fits. From 701 to 730 px wide Notation's
+  title sits up to 15 px right of the middle, where the two links beside it need the room.
+- **Each Create page named and helped as itself:**
+  - The tab says "Rhythm: Create — See Song" (Pitch, Notation). The build writes that, and the page's own address,
+    into each version's copy of the page, so the tab and a link's preview are right before any script runs.
+  - A board of cards is headed "Rhythm: Create" with how a board is begun, in place of See Song's "Refine Grid" and its
+    line about boxes.
+  - Help opens the guide of what the page makes: See Song's own, a board of cards', or the stave's.
+- **Every way out of a page asks first where there is work on it** (KD103, KD104):
+  - A tune being written on the stave counts as work. A double-click on the logo left Notation's Create without a word
+    and the tune was lost.
+  - The switch between a section's two kinds of card asks too. It was a plain link.
+  - The rule is the page's, not each link's: any link that leaves the page asks; a new tab, a download and a place on
+    this page are left to the browser. A link to the page's own address that names no place on it would load the page
+    afresh, so it asks too.
+- **A confirmation gives the focus back to what asked** (KD105): after Stay here, Cancel or Escape, the button or link
+  that asked has the focus again. It fell to the page, so a keyboard user's next Tab started from the top. Every
+  confirmation in the app was like this.
+  - Reset Recording, confirmed, puts the focus on Record instead: the recording has started over, and Space or Enter
+    then begins the next one, as Space did when the question left the focus on the page.
+  - What follows from it, as after any control that is pressed: in the Sync view, after Stay here on a way out, Space
+    does not begin a recording until the page is pressed; on Notation's Create the pitch keys write nothing until the
+    stave is pressed.
+- **One table of sound levels** (`src/audio/levels.ts`) for the activities and for the videos Create makes:
+  - In the activities the beat is 0.3, and 0.4 on a bar's first beat (it was 0.35 on every beat), and a clap is 0.5
+    (it was 0.6): the videos' levels, so the beat and a clap over it sound the same in a round as in a video.
+  - The videos are byte for byte what they were.
+  - `compile()` in `src/teach/compile.ts`, which makes a whole rhythm project and which no page calls, had a third
+    clap level (0.45); it takes the table's 0.5.
+  - Still different: a bell is 0.55 by itself in a round and 0.3 over the beat in a video; and a short pattern in the
+    activities is counted in by a woodblock, a video by its clicks.
+- **A board made from another set's cards** is no longer said to be made from "the Stave cards cards" or "the Pitch
+  cards cards".
+
+Tests: `place.spec.ts` (new: the seven versions' names, cards and guides; going straight out with nothing made; asking
+first with work, by mouse, keyboard and touch; the cards at seventeen sizes on three versions, the steps against the
+logo; what is left to the browser, each kind of link by its own rule; the Resources link's round trip, its place at ten
+sizes and that it takes no height), `place.test.ts` and `levels.test.ts` (new; the second builds the Rhythm view's own
+track from numbers written out), `c18-brand.spec.ts` (KD103; the logo's row now holds the two cards at its ends),
+`make-kinds.spec.ts` (KD104), `build.spec.ts` (a version's page differs from the app page in four head lines; it was the
+same bytes), `notation-make.spec.ts` (a Pitch cards board opened on another page), `exercises.test.ts` and
+`rhythm-practice.test.ts` (the click's level is the table's, not 0.35), `rhythm-practice.spec.ts` (the track it expects,
+built from numbers of its own, has the beat at 0.3 and 0.4 and a clap at 0.5; it had 0.35 and 0.6), `c18-brand.spec.ts`
+again (the logo is in the middle at every width of the row, where 45 px off was allowed under 1134 px; six tall windows
+measured), `c08-sync.spec.ts` (two new: where the focus is after Reset Recording is confirmed and cancelled).
+
 ## Unreleased — See Song: a tune written on the stave in lanes (Lanes, Lanes grid)
 
 **Where this comes from:** the owner asked for the whole app to be audited and a route worked out to one app whose

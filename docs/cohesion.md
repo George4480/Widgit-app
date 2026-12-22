@@ -64,6 +64,8 @@ The audit was made on `128dc65` (main `2c0d939` with the note-length and rest wo
 - **S1. Two sound paths** that share only the voices: practice (`src/exercises/sound.ts`) and Create's tracks
   (`src/teach/compile*.ts`). The click is 0.35 in one and 0.3 in the other. Practice accents every fourth beat whatever
   the time (`src/exercises/sound.ts:63`, `:105`); Create accents the first beat of each bar.
+  *Stage B: one table of levels, read by both (`src/audio/levels.ts`). What is still different is in "Stage B: as
+  built".*
 
 ### Video
 
@@ -85,14 +87,19 @@ The audit was made on `128dc65` (main `2c0d939` with the note-length and rest wo
 
 - **N1. No control joins Resources and Create** in any section, or one section to another, except Notation's read-only
   Practise the rhythm.
+  *Stage B: each joins the other in its own section. Nothing yet joins one section to another.*
 - **N2. The only way out of See Song or a Create page is a double-click on the logo**
   (`resource-creator/index.html:3063`), and it goes to the start menu, not the section.
+  *Stage B: a way back that can be seen, to the section's page; the logo is as it was.*
 - **N3. Every Create page is titled "See Song — symbol karaoke maker"** and carries See Song's help. The pitch-name
   cards' Create page has no link from anywhere.
+  *Stage B: each is named and helped as itself. The pitch-name cards' page still has no link: the owner's to say.*
 - **N4. One thing, several names:** board, tune and songboard; card, tile, symbol, cue and note; "Hold each new card
   for" and "Note length"; two sets both titled "Pitch cards" (`src/teach/resource-sets.ts:91`, `:165`); Rhythm's tapping
   activities described as "listening activities" (`index.html:90`); "the Stave cards cards" can be shown
   (`src/workspace/make-board.ts:456`).
+  *Stage B: "cards cards" is fixed. The rest is the word list, which waits for the owner's sign-off; nothing in it is
+  changed.*
 
 ### Saving
 
@@ -156,6 +163,15 @@ versioned step, rather than ahead of an editor that can write them.
 | A bell held over a bar line is one bell in the rows, its whole length in its badge, but two tied bells in the grid, whose lines are a bar long | open, the owner's (storyboard, point 1) |
 | On a held beat, the lit column holds only the soft bar of the card held; the card stays ringed in its own column | open, the owner's (storyboard, point 2) |
 | Whether a tune holds a word on each note | open, the owner's |
+| **Stage B.** The way back from a Create page goes to its section's page, not to the start menu; the logo still goes to the start menu | a default, the owner to confirm |
+| The way back and the way across are two picture cards at the start of the app bar; under 1000 px they stand in the top corners of the logo's row | a default, the owner to confirm (the sheet shows every size) |
+| A Create page is called by its section and its door: "Rhythm: Create" | a default, the owner to confirm |
+| Every way out of a page asks first where there is work on it, and "work" includes a tune being written on the stave (KD103, KD104) | a fix; said here because it adds a question where there was none |
+| The activities take the videos' beat and clap levels, so a round's beat is accented in level as well as in sound; the videos are unchanged | a default, the owner to confirm by ear |
+| Notation's Create has no heading over the stave; its tab, its cards and its guide name it. A heading row would take about 36 px from the stave on a short window | open, the owner's |
+| Whether the pitch-name cards' Create page is brought back into view (from where) or retired | open, the owner's |
+| Whether a video is counted in by a woodblock where its tune is shorter than its count-in, as a short pattern is in the activities since 18 December | open, the owner's |
+| The word list: one word for each thing | open, the owner's (the sheet lists each change proposed; none is made) |
 
 ## Stage A: what the lanes show
 
@@ -175,7 +191,7 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
   card's length is a soft bar along its beats, and a card held over a line's end is drawn again at the next line's
   start, tied. A stage of the scaffold hides a beat's box and the card in its column, as the sheet does.
 
-## Stage A: as built (21 December 2026; not merged)
+## Stage A: as built (21 December 2026; merged as #113)
 
 **The code**
 - `src/teach/lanes.ts`: the rules above, from the board's music to each lane's cards.
@@ -240,3 +256,125 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
   was not measured.
 - That an older build opens a tune saved in lanes as its sheet was checked by reading each build's code, and by running
   main's own reading of a style; `npm run compat-check` has no project saved in lanes to open.
+
+## Stage B: as built (22 December 2026; not pushed)
+
+**What a teacher gains**
+- **A way back that can be seen.** See Song and every Create page start their bar with a picture card: Menu on See
+  Song, and on a Create page its section's name, which goes to that section's page on the start menu. The logo's
+  double-click is as it was.
+- **Resources and Create joined in each section.** A Create page's second card is Resources, its section's ready-made
+  activities. Each section's activities have a Create link beside their way back, to the page the start menu's Create
+  door opens.
+- **Each Create page named and helped as itself.** Its tab says "Rhythm: Create — See Song" (the build writes that, and
+  the page's own address, into each version's copy of the page, so it is right before any script runs and in a link's
+  preview). A board of cards is headed "Rhythm: Create" with how a board is begun. Help opens the guide of what the
+  page makes: See Song's own, a board of cards', or the stave's.
+- **One set of sounds, as far as it goes.** The beat and a clap over it are the same in a round as in a video.
+
+**The code**
+- `src/teach/place.ts`: where each version of the page is, in words and addresses: its title, the way back, the way
+  across, its heading and helper, and which guide; the way across from Resources (`createOf`); and what is said of a
+  board made from another set's cards (`madeFromOther`).
+- `index.tsx`: `showPlace` fills the page from that table once, as it starts. `leaveFor` asks before leaving where
+  there is work on the page (`workOnPage`, which now counts a tune being written), and one listener gives that to every
+  link that leaves the page, leaving a new tab, a download and a place on this page to the browser. `showConfirm`
+  gives the focus back to what asked.
+- `resource-creator/index.html`: the two cards and their two pictograms, their place in the bar at each width, and
+  the three guides.
+- `src/exercises/page.ts` and `exercises.css`: the Create link in the activities' bar.
+- `vite.config.ts`: each version's copy of the page named in its head.
+- `src/audio/levels.ts`: the one table of levels, read by `src/exercises/sound.ts` and `src/teach/compile*.ts`.
+
+**Found on the way, recorded and fixed**
+- **KD103:** a double-click on the logo left Notation's Create without a word and lost a tune being written: what
+  counted as work was tiles or files, and a tune on the stave is neither until its video is made.
+- **KD104:** the switch between a section's two kinds of card was a plain link, and left a board the same way.
+- **KD105:** the app's own confirmation took the focus and gave it back to nothing, so a keyboard user's next Tab
+  started from the top of the page. Every confirmation was like this.
+- "The Stave cards cards" and "the Pitch cards cards" in the message for a board made from another set.
+
+**Found in proving it, and put right before it left this computer**
+
+An independent review read the branch, and the whole-suite run and the mutation run were made. Between them:
+- **See Song's last step ran into the logo** in a tall window just above 1000 px wide: by 30 px at 1000 x 800, by 4 px
+  at 1024 x 768 (a tablet held sideways). The way back and its line add about 78 px to the steps' side, the bar's cards
+  grow with the window's height, and every size the tests measured in that band was 700 px tall. From 1000 to 1059 px
+  the bar's cards now stop growing at their 700 px size. Measured against a build of main at every width from 320 to
+  1920 px at four heights on three pages (6,404 sizes each): nothing touches that did not on main, the bar is never
+  taller, and the logo is never further from the middle; it is now exactly in the middle at every width of the row.
+- **After Reset Recording was confirmed, Space no longer began the next recording.** KD105's fix gave the focus back
+  to Reset, and a focused control keeps Space in the Sync view (KD18). A confirmed reset now puts the focus on Record.
+- **A link to the page's own address** with no place on it named was let through as "a place on this page"; the
+  browser would load the page afresh. It asks now. No link on the page did this.
+- **The Rhythm view's sample-by-sample check** named the activities' old levels (0.35 and 0.6) in numbers of its own;
+  the whole-suite run failed there, and it now has the table's.
+- **On a phone, Create made the activities' bar 6 px taller than main's**, and the rule's own note said it did not: a
+  list with less than 6 px to spare no longer fitted. Create's margins now take the difference back. Against main at
+  2,667 phone sizes on each section's home: the bar is main's height and every control under it is where main has it.
+- **Weaknesses in the new tests.** The links test stopped each test link before the page's rule heard it, so its
+  same-page and other-tab cases were passed by the wrong rule, and its download was let through for not being a page
+  at all; and its Ctrl+click check opened a real tab, which the headless browser the suite runs in does not reliably
+  report (a probe lost 11 of 48; the full browser opened 96 of 96). Each link is now let through by its own rule, and
+  the Ctrl+click check reads the page's part. No unit test noticed the Rhythm view's own levels; one does now.
+- `compile()`, which no page calls, had a third clap level (0.45); it takes the table's, and that is now said.
+
+**The sounds: what is the same now, and what is not**
+
+| Sound | In an activity | In a video | |
+|---|---|---|---|
+| The beat | 0.3, and 0.4 on a bar's first beat (it was 0.35 on every beat) | 0.3, and 0.4 on a bar's first beat | the same now |
+| A clap | 0.5 (it was 0.6) | 0.5 | the same now |
+| A bell | 0.55, by itself | 0.3, over the beat | the same bell at two levels: in a video the beat is under it and the bell before still rings, and twice 0.3 with the accent is 1 |
+| The count-in | a woodblock where the pattern is shorter than the count-in, its last beats numbered; clicks otherwise | clicks | different: the owner's to say |
+| A hum, for held notes | 0.45 | none: a video's held note is a bell, or an instrument that can be held | only one has it |
+
+The videos are byte for byte what they were (a rhythm board with claps and with a drum, and a pitch board, Full and
+Backing, hashed before and after). A bell in a video with its beat turned off is still 0.3, with nothing under it: it
+could be louder there, and is not changed.
+
+**What was tested**
+- Unit (1,400 tests pass): `place.test.ts` (every address checked against the start menu's views and the Resources
+  page's routes) and `levels.test.ts` (the table, what can sound at once, each level found in the activities' samples,
+  the Rhythm view's own track built from numbers written out, and a made board's two tracks read as files).
+- Browser: `place.spec.ts` (the seven versions; straight out with nothing made; asking first with work, by mouse,
+  keyboard and touch; what is left to the browser, each kind of link by its own rule; the cards at seventeen sizes on
+  three versions, the steps against the logo and the logo against the middle; the Resources link's round trip, its
+  place at ten sizes and that it takes no height), KD103's and KD104's tests, `build.spec.ts` (a version's page differs
+  from the app page in four head lines and nothing else), `c18-brand.spec.ts` and `c08-sync.spec.ts` (the review's
+  two fixes), and one more case in `notation-make.spec.ts`.
+- The whole Chromium suite on the final code: 862 passed, none failed and none passed only on a second try (26 minutes).
+  Its first full run, before the fixes above, failed three (the Rhythm view's own reference track).
+- Faults put into the code one at a time, to see whether a test notices: 65, of which 63 are caught. The two that are
+  not change nothing a person could see (the page's rule and the function it calls both ask whether there is work; the
+  logo's own handler already answers a single click). On the first run four more went unnoticed; each showed a test
+  that was weaker than it looked, and those tests are the ones rewritten above.
+- Against a build of main, by measurement: the app bar at every width from 320 to 1920 px at four heights on three
+  pages (6,404 sizes each); the activities' bar at every width from 320 to 1440 px at three heights on eight screens
+  (3,363 each); the three home screens at phone widths at seven heights (2,667 each).
+- A walkthrough on a production-like build in the full browser, by keyboard, mouse and touch: 35 checks, a real new
+  tab among them. And the Sync fix by itself, by the route a teacher has (a board made on Rhythm's Create, saved whole,
+  opened in See Song, step 4, Reset Recording cancelled and then confirmed, Space): 9 checks.
+- An independent review of the branch by a reader with no part in it, which found the bar's overlap, the Sync
+  regression, the own-address link and the third clap level, and that the links test stopped its links too early.
+- Where: this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser, screen reader or
+  production check has been made, and nobody has listened to the new levels.
+
+**Open: found while building, not changed**
+- Notation's Create has no heading over its stave (decisions above).
+- The pitch-name cards' Create page has no link from anywhere (decisions above).
+- On a Create page, See Song's words remain where the page is See Song's: Start Over's question speaks of "your
+  current song" and "recorded timings", Clear's of "tiles", and the board's own-picture panel of "a tile". They are in
+  the word list.
+- The message for a board made from another set's cards still has no link to where it can be changed (F1).
+- A link's preview of a Create page has its own title and address, but See Song's description.
+- At 701 to 705 px wide, Rhythm's five activities are in two columns and the last row is below an 800 px window. The
+  list's own rules do it, and they are as they were; the bar is the height it was.
+- On See Song under about 327 px wide the steps stick out of the bar, and from 320 x 768 the page scrolls sideways. Main
+  does the same at the same sizes.
+- After Stay here on a way out, the focus is on that link (KD105). In the Sync view Space then does not begin a
+  recording, and on Notation's Create the pitch keys write nothing, until the page or the stave is pressed: the same
+  as after any control in the bar is pressed, but not what happened when the question dropped the focus.
+- Until the page's script has started, a Create page shows See Song's bar and its Upload view, the way back reading
+  Menu. It was so for the steps and the view; the way back follows the same rule, and is put right first.
+
