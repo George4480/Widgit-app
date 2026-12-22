@@ -374,8 +374,11 @@ const overlap = (a: { x: number; y: number; r: number; b: number }, b: { x: numb
 
 // One row from 1000 px: the place cards lead the bar's left side, before the steps. Under that the logo has a row of
 // its own, and the cards stand at its two ends: the way back in the top corner, where a way back is looked for.
+// The row is at its tightest from 1000 to 1059 px, and the bar's cards grow with the window's height: the tall windows
+// there (a tablet held sideways is 1024 x 768) are where See Song's last step ran into the logo, so they are measured.
 const WIDTHS: readonly [number, number, 'row' | 'corners'][] = [
-    [1920, 950, 'row'], [1366, 650, 'row'], [1280, 720, 'row'], [1024, 700, 'row'], [1000, 700, 'row'],
+    [1920, 950, 'row'], [1366, 650, 'row'], [1280, 720, 'row'], [1100, 900, 'row'], [1060, 900, 'row'], [1059, 900, 'row'],
+    [1024, 1366, 'row'], [1024, 768, 'row'], [1024, 700, 'row'], [1000, 800, 'row'], [1000, 700, 'row'],
     [999, 700, 'corners'], [900, 700, 'corners'], [768, 1000, 'corners'], [600, 800, 'corners'], [390, 800, 'corners'], [320, 640, 'corners'],
 ];
 
@@ -422,6 +425,11 @@ test.describe('the place cards in the bar, from a desktop to a small phone @make
                     const last = m.across ?? m.back!;
                     if (m.steps) expect(m.steps.x, `then the steps ${at}`).toBeGreaterThanOrEqual(Math.max(last.box.r, last.ink!.r) + 4);
                     expect(Math.max(last.box.r, last.ink!.r) + 8, `room before the logo ${at}`).toBeLessThanOrEqual(m.logo!.x);
+                    // The cards take room from the steps' side, so the steps are measured too: they end before the logo,
+                    // which is in the middle of the bar, the tools after it.
+                    if (m.steps) expect(m.steps.r + 8, `the steps end before the logo ${at}`).toBeLessThanOrEqual(m.logo!.x);
+                    expect(Math.abs((m.logo!.x + m.logo!.r) / 2 - (m.bar.x + m.bar.r) / 2), `the logo is in the middle of the bar ${at}`).toBeLessThanOrEqual(1.5);
+                    for (const t of m.tools) expect(m.logo!.r + 8, `the tools start after the logo ${at}`).toBeLessThanOrEqual(t.x);
                     expect(m.back!.box.b, `the cards stand on the tools' line ${at}`).toBeCloseTo(m.tools[0].b, 0);
                 } else {
                     // The logo's row: the way back in its top left corner, the way across in its top right, the logo between.

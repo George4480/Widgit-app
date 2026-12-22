@@ -2979,9 +2979,9 @@
         }
         /* From 1000 px: one row, the logo in the middle. It is the height of the row, so the bar is no
            taller than it was with the mark, and the window-fit page keeps all its room. The logo is
-           exactly in the middle once the window is about 1134 px wide, which is as much room as twice
-           the tools needs. Under that the middle gives way, by 39 px at the most (at 1000 px), rather
-           than overlapping the steps or the tools. */
+           exactly in the middle at every width of this layout: each side has half of what the logo
+           leaves, and from 1000 to 1059 px, where that is least, the bar's cards are held to a size
+           both sides fit at (the rule after this one). */
         @media (min-width: 1000px) {
             .app-bar { grid-template-columns: 1fr auto 1fr; grid-template-areas: "steps logo tools"; }
             .app-bar .header { --logo-h: 76px; }
@@ -2996,6 +2996,15 @@
                 content: ""; flex: none; align-self: center; width: 2px; height: 26px; margin-bottom: var(--cap-h);
                 background: var(--border); border-radius: 2px;
             }
+        }
+        /* The row at its tightest. The bar's cards grow with the window's height, and at their full size (54 and 66 px)
+           the way back, the line and the five steps need 470 px: half of what the logo leaves only from 1054 px wide.
+           Under that the last step ran into the logo in a tall window (by 30 px at 1000 x 800, by 4 px on a tablet held
+           sideways, 1024 x 768). So from 1000 to 1059 px the bar's cards stop growing at the size they have in a window
+           700 px tall (49 and 60 px), where both sides fit with 21 px to spare at the least. Only the bar's: the cards
+           below it keep their sizes. */
+        @media (min-width: 1000px) and (max-width: 1059.98px) {
+            .app-bar { --card-s: clamp(46px, 7vh, 49px); --card-m: clamp(54px, 8.6vh, 60px); }
         }
 
         /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
@@ -3188,7 +3197,7 @@
         </div>
         </div>
         <div class="guide" data-guide="cards" hidden>
-        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span id="guide-cards-title">Create</span> Guide</h3>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span><span id="guide-cards-title">Create</span> Guide</span></h3>
         <p style="margin-bottom: 15px; color: var(--text);">Make a board from this section's cards and turn it into a video with its sound:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -3213,7 +3222,7 @@
         </div>
         </div>
         <div class="guide" data-guide="stave" hidden>
-        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span id="guide-stave-title">Create</span> Guide</h3>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span><span id="guide-stave-title">Create</span> Guide</span></h3>
         <p style="margin-bottom: 15px; color: var(--text);">Write a tune on the stave and turn it into a video with its sound:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">

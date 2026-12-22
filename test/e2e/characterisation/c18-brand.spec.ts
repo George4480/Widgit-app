@@ -132,15 +132,18 @@ test.describe('@C18 the logo in the app bar', () => {
     const LAYOUTS: [number, number, 'row' | 'above' | 'column', number][] = [
         [1920, 950, 'row', 76], [1366, 650, 'row', 76], [1280, 720, 'row', 76], [1134, 700, 'row', 76], [1100, 700, 'row', 76],
         [1024, 700, 'row', 76], [1000, 700, 'row', 76],
+        // The same widths in a tall window, where the bar's cards are at their largest and the row at its tightest.
+        [1100, 900, 'row', 76], [1060, 900, 'row', 76], [1059, 900, 'row', 76], [1024, 1366, 'row', 76], [1024, 768, 'row', 76],
+        [1000, 800, 'row', 76],
         [999, 700, 'above', 84], [900, 700, 'above', 84],
         [899, 800, 'column', 120], [768, 1000, 'column', 120], [601, 800, 'column', 120], [600, 800, 'column', 120],
         [390, 800, 'column', 120], [320, 640, 'column', 120],
     ];
-    // The logo is exactly in the middle of a one-row bar once the window is as wide as twice the tools (496 px each at
-    // this width), the steps' room, the logo and the gaps need: 1134 px. Under that it gives way (38.9 px at 1000, 16.9 at
-    // 1100) rather than overlap the steps or the tools. Measured, so a change to the controls' widths shows up here.
-    const CENTRED_FROM = 1134;
-    const GIVES_WAY_BY = 45;
+    // The logo is exactly in the middle of a one-row bar at every width. Each side has half of what the logo leaves; with
+    // the way back beside them the steps need 470 px at their full size, which half is only from 1054 px, so from 1000 to
+    // 1059 px the bar's cards are held to the size they have in a window 700 px tall. Before that rule the tools pushed
+    // the logo 17 px off the middle in a tall window at 1000 px, and with the way back added the last step ran into it.
+    // Measured, so a change to the controls' widths shows up here.
 
     test('it is in the middle at the top, at every width from a desktop to a small phone', async ({ page }) => {
         await openApp(page);
@@ -166,7 +169,7 @@ test.describe('@C18 the logo in the app bar', () => {
                 // The logo adds no height: the bar is the steps plus its own padding and border (16 px, measured at every size here).
                 expect(bar!.h - steps!.h, `the bar is no taller than the steps need ${at}`).toBeLessThanOrEqual(17);
                 expect(Math.abs((logo!.y + logo!.b) / 2 - (bar!.y + bar!.b) / 2), `centred in the bar's height ${at}`).toBeLessThanOrEqual(3);
-                expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(width >= CENTRED_FROM ? 1.5 : GIVES_WAY_BY);
+                expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(1.5);
             } else {
                 // The top row: in the middle to a pixel and a half, and the steps and the tools are all below it.
                 expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(1.5);
