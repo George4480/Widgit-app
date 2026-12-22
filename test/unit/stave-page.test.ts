@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
     BAR_REST_PATH, BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, MINIM_REST_PATH, NOTE, NOTE_ICON_BOX, REST_PATH, REST_SHAPES,
-    SHARP_PARTS, TIE, TIME_DIGITS, noteIcon, paintLitBox, paintScene, staveScene,
+    SHARP_PARTS, TIE, TIME_DIGITS, noteIcon, paintLitBox, paintScene, sceneUpTo, staveScene,
 } from '../../src/notation/stave-page';
 import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
 import {
-    BELL_COLOURS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, TIMES, barLinesOf, boxOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write,
-    type StaveTune,
+    BELL_COLOURS, FREE, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, TIMES, barLinesOf, boxOf, freeLayoutOf, keyOfTune, layoutOf, lineBandOf, staveTop, stepY, write,
+    type FreeTune, type StaveTune,
 } from '../../src/notation/stave-board';
 
 const S = STAVE_PAGE.space;
@@ -379,6 +379,48 @@ describe('a stave board page: painting it', () => {
         const firstInk = calls.findIndex((c) => c.name === 'stroke' && c.state.strokeStyle === INK);
         expect(calls.slice(firstInk).every((c) => c.name !== 'stroke' || c.state.lineDash.length === 0)).toBe(true);
         expect(lastIndex(calls, (c) => c.name === 'stroke' && c.state.strokeStyle === BOX_LOOK.beat.stroke)).toBeLessThan(firstInk);
+    });
+
+    it('paints no line down the stave of a tune with no bars, and no time signature: no bar line between its boxes and none at a line\'s end, where the tune ends too; its five lines stop where the scene says', () => {
+        const key = keyOfTune(NEW_TUNE);
+        const layout = freeLayoutOf(key, { beats: 4, lines: 2, right: 600 });
+        const bare: FreeTune = { time: FREE, key, colours: false, names: false, notes: [] };
+        const whole = staveScene(bare, 0, {}, layout);
+        // The whole page, and the page stopped after six beats: a whole line, and a line that stops at the tune's end.
+        for (const scene of [whole, sceneUpTo(whole, 6)]) {
+            const { ctx, calls } = recorder();
+            paintScene(ctx, scene);
+            const ink = painted(calls, 'stroke').filter((c) => c.state.strokeStyle === INK);
+            const across = ink.filter((c) => c.path[0].args[1] === c.path[1].args[1]);
+            expect(across.map((c) => c.path.map((p) => p.args))).toEqual(scene.staves.flatMap((st) => [0, 1, 2, 3, 4].map((i) => [[st.left, st.top + i * S], [st.right, st.top + i * S]])));
+            expect(ink.filter((c) => c.path[0].args[0] === c.path[1].args[0]), 'no line down the stave').toEqual([]);
+            expect(ink.length, 'nothing in ink but the staves\' lines').toBe(5 * scene.staves.length);
+            // And no time signature: nothing is written on a page with no notes.
+            expect(calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])).toEqual([]);
+        }
+        // A page in bars with no notes has its time written, the two digits of it, once.
+        const timed = recorder();
+        paintScene(timed.ctx, staveScene({ ...NEW_TUNE, notes: [] }, 0));
+        expect(timed.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])).toEqual([String(NEW_TUNE.time), '4']);
+        expect(sceneUpTo(whole, 6).staves[1].right).toBeLessThan(whole.staves[1].right);
+        // With notes on it: stems go down from their heads, and still nothing runs from the top line to the bottom one.
+        const notes = [{ at: 0, beats: 1, step: 0 }, { at: 1, beats: 2, step: 4 }, { at: 3, beats: 4, step: 6 }, { at: 7, beats: 1, step: 2 }];
+        const sung = staveScene({ ...bare, notes }, 0, {}, layout);
+        const { ctx, calls } = recorder();
+        paintScene(ctx, sung);
+        const down = painted(calls, 'stroke').filter((c) => c.state.strokeStyle === INK && c.path.length === 2 && c.path[0].args[0] === c.path[1].args[0]);
+        expect(down.length, 'the stems').toBeGreaterThan(0);
+        for (const st of sung.staves) {
+            const full = down.filter((c) => Math.min(c.path[0].args[1] as number, c.path[1].args[1] as number) <= st.top && Math.max(c.path[0].args[1] as number, c.path[1].args[1] as number) >= st.top + 4 * S);
+            expect(full, `line ${st.line}: no stroke from the top line to the bottom one`).toEqual([]);
+        }
+        // The same notes in 4/4 have a bar line after the fourth beat and one closing each line.
+        const barred = staveScene(notes.reduce((t, n) => write(t, n.at, n.step, n.beats), { ...NEW_TUNE } as StaveTune), 0);
+        const b = recorder();
+        paintScene(b.ctx, barred);
+        const lines = painted(b.calls, 'stroke').filter((c) => c.state.strokeStyle === INK && c.path.length === 2 && c.path[0].args[0] === c.path[1].args[0]
+            && c.path[0].args[1] === barred.staves[0].top && c.path[1].args[1] === barred.staves[0].top + 4 * S);
+        expect(lines.map((c) => c.path[0].args[0])).toEqual([...barred.staves[0].bars, barred.staves[0].right]);
     });
 
     it('paints each stave\'s five lines and its bar lines, its clef, its key signature, and the time signature on the first line', () => {

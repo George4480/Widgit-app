@@ -15,7 +15,7 @@
 // See Song frame is (frameScale). The stave's own drawing is in its page's pixels (src/notation/stave-board.ts), drawn
 // `scale` frame pixels to one.
 
-import { STAVE_PAGE, barLinesOf, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey, type StaveLayout } from '../notation/stave-board';
+import { FREE, STAVE_PAGE, barLinesOf, boxOf, freeLayoutOf, layoutOf, staveTop, type BeatsPerBar, type Free, type StaveKey, type StaveLayout } from '../notation/stave-board';
 
 export type LanesStyle = 'lanes' | 'lanesGrid';
 export const LANES_STYLES: readonly LanesStyle[] = ['lanes', 'lanesGrid'];
@@ -32,12 +32,17 @@ export interface Rect { readonly x: number; readonly y: number; readonly width: 
  * big enough to read across a room. A tune of two bars of 4/4 is one page.
  */
 export const BARS_PER_PAGE: Readonly<Record<BeatsPerBar, number>> = { 4: 2, 3: 2, 2: 4 };
+/**
+ * The beats a page holds of a tune with no bars (a board of cards): eight, so its cards are as big as those of a tune in
+ * bars. It is a page's length and nothing more: a page of such a tune ends where its room does, not at a bar line.
+ */
+export const FREE_BEATS_PER_PAGE = 8;
 /** The lines a page is drawn in: one in the rows; two in each square of the grid, so its cards are as big as the rows'. */
 export const LINES_PER_PAGE: Readonly<Record<LanesStyle, number>> = { lanes: 1, lanesGrid: 2 };
 
 const S = STAVE_PAGE.space;
 /** A line of stave, from the top of its clef to below the pitches under its notes, in stave spaces from its top line. */
-export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: 7.9 } as const;
+export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: STAVE_PAGE.band.below } as const;
 
 /**
  * A card's share of its beat's column (the rest is the gap between it and the next); its corners, at k = 1; and its
@@ -132,14 +137,19 @@ const reachTop = staveTop(0) - STAVE_REACH.above * S;
  * The stave's lines for `lines` lines across `width` frame pixels at `scale`: the paper is that wide, and the stave's
  * lines stop half a space inside it, as a board's page draws them.
  */
-function staveLayout(time: BeatsPerBar, key: StaveKey, style: LanesStyle, width: number, scale: number): StaveLayout {
+function staveLayout(time: BeatsPerBar | Free, key: StaveKey, style: LanesStyle, width: number, scale: number): StaveLayout {
     const lines = LINES_PER_PAGE[style];
     const side = STAVE_PAGE.band.side * S;
-    return layoutOf(time, key, { bars: BARS_PER_PAGE[time] / lines, lines, right: STAVE_PAGE.left + width / scale - 2 * side });
+    const right = STAVE_PAGE.left + width / scale - 2 * side;
+    return time === FREE ? freeLayoutOf(key, { beats: FREE_BEATS_PER_PAGE / lines, lines, right }) : layoutOf(time, key, { bars: BARS_PER_PAGE[time] / lines, lines, right });
 }
 
-/** Where everything goes in a frame `w` by `h` pixels, for a tune in `time` and `key`. */
-export function lanesGeometry(style: LanesStyle, w: number, h: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+/** The beats a line of the lanes holds, in a style: where a held note of a tune with no bars is cut and tied. */
+export const beatsPerLine = (style: LanesStyle, time: BeatsPerBar | Free): number =>
+    (time === FREE ? FREE_BEATS_PER_PAGE : BARS_PER_PAGE[time] * time) / LINES_PER_PAGE[style];
+
+/** Where everything goes in a frame `w` by `h` pixels, for a tune in `time` (FREE for one with no bars) and `key`. */
+export function lanesGeometry(style: LanesStyle, w: number, h: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const k = h / 360;
     return style === 'lanes' ? rows(w, h, k, time, key) : grid(w, h, k, time, key);
 }
@@ -147,7 +157,7 @@ export function lanesGeometry(style: LanesStyle, w: number, h: number, time: Bea
 /** The card side for a column `column` wide in a row `room` high: the card's share of the column, no taller than the row lets it be. */
 const cardSide = (column: number, room: number): number => Math.max(0, Math.min(column * CARD.share, room));
 
-function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+function rows(w: number, h: number, k: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const bandH = h / ORDER.length;
     const margin = 6 * k;
     // The labels in a column at the left; the lanes' columns start after them, where the stave starts, as far from the
@@ -178,7 +188,7 @@ function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey)
     return { k, style: 'lanes', layout, scale, areas, dividers };
 }
 
-function grid(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+function grid(w: number, h: number, k: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const cw = w / 2, ch = h / 2;
     const cell = (i: number): Rect => ({ x: (i % 2) * cw, y: Math.floor(i / 2) * ch, width: cw, height: ch });
     const head = 30 * k, margin = 6 * k;

@@ -5,22 +5,23 @@
 // one note; a bell's whole length on it, once, but not on a rest; a card's picture cut to round corners nested in the
 // card's own, with its length and its cover; the page of whole bars the beat is on; a stage, which
 // puts a cover on each beat it hides and draws a note only up to its first hidden beat; and nothing left changed on the
-// context.
+// context. Last, a board of bells, which has no bars: the same lanes with no bar line and no time, a page eight beats.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     INK, LANE_HUES, WASH, coversPicture, coversWord, cutBeats, drawLanes, goesOn, laneScene, lookAt, noteEndOf, placedOn, shownPage, stagedItems, stagedScene,
     stateOf, washOf, wrap, type Hides, type LanesFrame, type LanesStage, type Picture, type Placed,
 } from '../../src/lanes/draw';
 import {
-    CARD, ICON_FRAME, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, TIE_ROOM, barLinesIn, labelWidth, lanesGeometry,
-    lineSpan, nameRectOf, pageOf,
+    CARD, ICON_FRAME, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, TIE_ROOM, barLinesIn, beatsPerLine, cardRectOf,
+    labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf,
     type LaneArea, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { parsePitch } from '../../src/music/pitch';
-import { NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxLeft, boxOf, keyOfTune, tuneOf, write, type StaveTune } from '../../src/notation/stave-board';
+import { FREE, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxLeft, boxOf, keyOfTune, tuneOf, write, type StaveTune } from '../../src/notation/stave-board';
 import { HOLD, paintLitBox, paintScene, staveScene, type Scene } from '../../src/notation/stave-page';
 import { drawContentMask } from '../../src/scaffold';
-import { REST_CARD, lanesOf, type LaneItem } from '../../src/teach/lanes';
+import { boardOnStave } from '../../src/teach/board-stave';
+import { REST_CARD, lanesOf, lanesOfBoard, type LaneItem } from '../../src/teach/lanes';
 import { drawNoteBadge } from '../../src/teach/note-badge';
 
 // The badge and the masks are drawn for real, and watched, so a test can say which were asked for and where.
@@ -143,7 +144,10 @@ const beatsOf = (tune: StaveTune): number[] => Array.from({ length: lanesOf(tune
 const pic = (name: string, width = 100, height = 100): Picture => ({ image: { name } as unknown as CanvasImageSource, width, height });
 const nameOf = (image: unknown): string => (image as { name?: string })?.name ?? '';
 
-function frame(over: Partial<LanesFrame> = {}): LanesFrame {
+/** A frame of a tune written on the stave, in bars: what the tests here draw, but for the last group, a board of bells, which has none. */
+type BarFrame = LanesFrame & { readonly tune: StaveTune };
+
+function frame(over: Partial<BarFrame> = {}): BarFrame {
     const tune = over.tune ?? FIXTURE;
     return {
         style: 'lanes', tune, lanes: lanesOf(tune), beat: 0, background: '#fdf8ee',
@@ -153,10 +157,10 @@ function frame(over: Partial<LanesFrame> = {}): LanesFrame {
     };
 }
 
-const geo = (f: LanesFrame, w = 1280, h = 720): LanesGeometry => lanesGeometry(f.style, w, h, f.tune.time, keyOfTune(f.tune));
+const geo = (f: BarFrame, w = 1280, h = 720): LanesGeometry => lanesGeometry(f.style, w, h, f.tune.time, keyOfTune(f.tune));
 const areaOf = (g: LanesGeometry, lane: LaneName): LaneArea => g.areas.find((a) => a.lane === lane)!;
 
-function drawn(f: LanesFrame, w = 1280, h = 720) {
+function drawn(f: BarFrame, w = 1280, h = 720) {
     const r = recorder();
     drawLanes(r.ctx, w, h, f);
     return r;
@@ -214,9 +218,9 @@ const wordGone = (look: Hides) => look === 'blank' || look === 'symbol';
 /** The look that hides a word and leaves its picture, or null. */
 const wordOnly = (look: Hides): Hides => (wordGone(look) && !pictureGone(look) ? look : null);
 /** How a frame's stage hides a beat: the look chosen for that beat, or null where it is shown and with no stage. */
-const own = (f: LanesFrame, b: number): Hides => (f.stage?.hidden(b) ? f.stage.mode(b) : null);
+const own = (f: BarFrame, b: number): Hides => (f.stage?.hidden(b) ? f.stage.mode(b) : null);
 /** The beat a note is shown up to at a frame's stage: the first of its beats whose picture is hidden, or its end. */
-function shownTo(f: LanesFrame, note: { readonly from: number; readonly to: number }): number {
+function shownTo(f: BarFrame, note: { readonly from: number; readonly to: number }): number {
     for (let b = note.from; b < note.to; b++) if (pictureGone(own(f, b))) return b;
     return note.to;
 }
@@ -236,7 +240,7 @@ interface MeantItem extends LaneItem {
  * stage they are the lane's own. At a stage a note is shown up to its first beat whose picture is hidden, as a note that
  * ends there; from there on there is a cover on each such beat, and nothing else of the note.
  */
-function itemsMeant(f: LanesFrame, lane: LaneName): MeantItem[] {
+function itemsMeant(f: BarFrame, lane: LaneName): MeantItem[] {
     const items = lane === 'rhythm' ? f.lanes.rhythm : f.lanes.bells;
     const bar = f.tune.time;
     const out: MeantItem[] = [];
@@ -287,13 +291,13 @@ interface Meant {
  * colour in a lane, whatever it hides: the colour of the lane's first note's card, so that a hidden rest is not told
  * from a hidden note by its cover. A word hidden alone is covered in its own card's colour.
  */
-function maskMeant(f: LanesFrame, m: Meant): string {
+function maskMeant(f: BarFrame, m: Meant): string {
     const first = (m.area.lane === 'rhythm' ? f.lanes.rhythm : f.lanes.bells).find((it) => it.card !== REST_CARD);
     return `card-${m.cover ? first?.card ?? REST_CARD : m.p.item.card}`;
 }
 
 /** The cards a frame should show: each card of each card lane on the beat's page, sounding, sung or to come. */
-function cardsMeant(f: LanesFrame, g: LanesGeometry): Meant[] {
+function cardsMeant(f: BarFrame, g: LanesGeometry): Meant[] {
     const page = shownPage(g, f.beat, f.lanes.beats);
     const beat = f.beat < 0 ? -1 : Math.min(f.beat, f.lanes.beats - 1);
     return g.areas.filter((a) => a.cards).flatMap((a) => {
@@ -319,7 +323,7 @@ function cardsMeant(f: LanesFrame, g: LanesGeometry): Meant[] {
  * picture is hidden (the stave writes a note again after each bar line, tied), the bar along its beats stopping there,
  * a rest only where none of its beats is hidden, and a pitch where its word is in sight.
  */
-function sceneMeant(f: LanesFrame, whole: Scene): Scene {
+function sceneMeant(f: BarFrame, whole: Scene): Scene {
     const time = f.tune.time;
     const heads = new Set<number>(), ties = new Set<string>(), names = new Set<number>(), holds = new Map<number, number>();
     for (const n of f.tune.notes) {
@@ -2131,5 +2135,221 @@ describe('wrap', () => {
     it('cuts a word wider than the line', () => {
         expect(wrap(tenEach, 'Supercalifragilistic', 70, 2)).toEqual(['Superc…']);
         for (const l of wrap(tenEach, 'Supercalifragilistic expialidocious', 70, 2)) expect(l.length * 10).toBeLessThanOrEqual(70);
+    });
+});
+
+// ---- A board of bells: a tune with no bars ----
+
+describe('a board of bells in the lanes: the same three lanes, with no bars', () => {
+    /**
+     * Do, re, mi; sol for two beats, over the middle of a line of eight; la for two; the high do for four, over the end of
+     * the first page; then do. Twelve beats: do 0, re 1, mi 2, sol 3 and 4, la 5 and 6, high do 7 to 10, do 11.
+     */
+    const NOTES = [[1, 0, 1], [2, 0, 1], [3, 0, 1], [5, 0, 2], [6, 0, 2], [1, 1, 4], [1, 0, 1]] as const;
+    const EVENTS = NOTES.map(([degree, octave, beats], i) => ({ id: `card-${i + 1}`, degree, octave, beats }));
+    /** The card each beat is part of: a stage hides a card, so every beat of it. */
+    const CARD_OF = EVENTS.flatMap((e, i) => Array.from({ length: e.beats }, () => i));
+    const LENGTH = CARD_OF.length;
+    const TONICS = [58, 60, 62, 65] as const;
+
+    /** A frame of the board as the page reads it for the lanes: its tune on the stave, and its cards cut at the style's line. */
+    function board(style: LanesStyle, tonic: number, over: Partial<LanesFrame> = {}): LanesFrame {
+        const read = boardOnStave({ tonic, events: EVENTS }, { keyed: true, colours: true });
+        if (read.ok === false) throw new Error(read.why);
+        return {
+            style, tune: read.tune, lanes: lanesOfBoard(EVENTS, beatsPerLine(style, FREE))!, beat: 0, background: '#fdf8ee',
+            card: (id) => pic(`card:${id}`), icon: (lane) => pic(`icon:${lane}`, 64, 64),
+            about: { title: 'My board', time: '', key: `do is ${read.doOn!.spoken}` },
+            ...over,
+        };
+    }
+    const geoOf = (f: LanesFrame, w = 1280, h = 720): LanesGeometry => lanesGeometry(f.style, w, h, f.tune.time, keyOfTune(f.tune));
+    function drawnBoard(f: LanesFrame, w = 1280, h = 720) {
+        const r = recorder();
+        drawLanes(r.ctx, w, h, f);
+        return r;
+    }
+    /** Before the first beat, each of the twelve, and one after the end. */
+    const BEATS = Array.from({ length: LENGTH + 2 }, (_, i) => i - 1);
+    const ALL = LANES_STYLES.flatMap((style) => TONICS.flatMap((tonic) => SIZES.map(([w, h]) => [style, tonic, w, h] as const)));
+    /** The cards of a lane drawn, by the beat whose column each is in. */
+    function laneDrawn(calls: readonly Call[], g: LanesGeometry, lane: LaneName, page: number): [number, string][] {
+        const area = areaOf(g, lane);
+        const beats = Array.from({ length: g.layout.perPage }, (_, i) => page * g.layout.perPage + i);
+        return cardsDrawn(calls, g).filter((c) => c.lane === lane).map((c): [number, string] => {
+            const at = beats.find((b) => { const r = cardRectOf(g, area, b); return close(c.cx, r.x + r.width / 2, 1e-6) && close(c.cy, r.y + r.height / 2, 1e-6); });
+            expect(at, `${lane}: ${c.card} is in a beat's column`).toBeDefined();
+            return [at!, c.card];
+        }).sort((a, b) => a[0] - b[0]);
+    }
+
+    it('is a tune with no time: the stave\'s own word for it, in the key do is on', () => {
+        for (const tonic of TONICS) {
+            const f = board('lanes', tonic);
+            expect(f.tune.time).toBe(FREE);
+            expect(geoOf(f).layout).toMatchObject({ time: FREE, perLine: 8, perPage: 8, lines: 1 });
+            expect(geoOf(board('lanesGrid', tonic)).layout).toMatchObject({ time: FREE, perLine: 4, perPage: 8, lines: 2 });
+        }
+        expect(board('lanes', 60).lanes.beats).toBe(LENGTH);
+        expect(LENGTH).toBe(12);
+    });
+
+    it.each(ALL)('%s, do on %i at %i x %i: no bar line in any lane, and a stave with no time signature and no bar lines, at every beat', (style, tonic, w, h) => {
+        for (const beat of BEATS) {
+            const { calls, open, unmatched } = drawnBoard(board(style, tonic, { beat }), w, h);
+            expect(barsDrawn(calls), `beat ${beat}`).toEqual([]);
+            const st = staveDrawn(calls)!;
+            expect(st.scene.staves.length, `beat ${beat}`).toBeGreaterThan(0);
+            for (const s of st.scene.staves) {
+                expect(s.time, `beat ${beat}, line ${s.line}`).toBeNull();
+                expect(s.bars, `beat ${beat}, line ${s.line}`).toEqual([]);
+                // Nor one at the line's end: the stave of a board is left open, where the board ends too.
+                expect(s.closed, `beat ${beat}, line ${s.line}`).toBe(false);
+            }
+            expect([open(), unmatched()], 'the context left as it was found').toEqual([0, 0]);
+        }
+    });
+
+    it.each(ALL)('%s, do on %i at %i x %i: a page is eight beats, and the stave stops at the board\'s last beat', (style, tonic, w, h) => {
+        for (const beat of BEATS) {
+            const f = board(style, tonic, { beat });
+            const g = geoOf(f, w, h);
+            const page = shownPage(g, beat, LENGTH);
+            expect(page, `beat ${beat}`).toBe(beat >= 8 ? 1 : 0);
+            const st = staveDrawn(drawnBoard(f, w, h).calls)!;
+            const first = page * 8, last = Math.min(first + 8, LENGTH);
+            expect(st.scene.boxes.map((b) => b.index), `beat ${beat}`).toEqual(Array.from({ length: last - first }, (_, i) => first + i));
+            // The second page holds four beats: half a line of the rows', stopped after its fourth box, and one whole
+            // line of the grid's two, the other not drawn.
+            if (page === 1) {
+                expect(st.scene.staves.length).toBe(1);
+                if (style === 'lanes') expect(st.scene.staves[0].right).toBeLessThan(g.layout.lineEnd);
+                else expect(st.scene.staves[0].right).toBe(g.layout.lineEnd);
+            } else expect(st.scene.staves.length).toBe(g.layout.lines);
+        }
+    });
+
+    it.each(ALL)('%s, do on %i at %i x %i: every card in the column of its own beat, one bell a note, the rhythm cut only where a line ends', (style, tonic, w, h) => {
+        const rows = style === 'lanes';
+        const first = board(style, tonic, { beat: 0 }), g = geoOf(first, w, h);
+        const one = drawnBoard(first, w, h).calls;
+        // The first page. In the rows sol is one ta-a over beats 4 and 5, counting from 1; in the grid its line ends between them.
+        expect(laneDrawn(one, g, 'rhythm', 0)).toEqual(rows
+            ? [[0, 'ta'], [1, 'ta'], [2, 'ta'], [3, 'ta-a'], [5, 'ta-a'], [7, 'ta']]
+            : [[0, 'ta'], [1, 'ta'], [2, 'ta'], [3, 'ta'], [4, 'ta'], [5, 'ta-a'], [7, 'ta']]);
+        // One bell a note; in the grid sol is written again at the start of the line it is held into.
+        expect(laneDrawn(one, g, 'pitch', 0)).toEqual(rows
+            ? [[0, 'do'], [1, 're'], [2, 'mi'], [3, 'sol'], [5, 'la'], [7, 'do-high']]
+            : [[0, 'do'], [1, 're'], [2, 'mi'], [3, 'sol'], [4, 'sol'], [5, 'la'], [7, 'do-high']]);
+        // The second page: the high do is held into it, written again and tied in, and the last do is struck.
+        const two = drawnBoard(board(style, tonic, { beat: 9 }), w, h).calls;
+        expect(laneDrawn(two, g, 'rhythm', 1)).toEqual([[8, 'ta-a'], [10, 'ta'], [11, 'ta']]);
+        expect(laneDrawn(two, g, 'pitch', 1)).toEqual([[8, 'do-high'], [11, 'do']]);
+    });
+
+    it('says each bell\'s whole length on it once, where it is struck: sol and la minims, the high do a semibreve', () => {
+        for (const style of LANES_STYLES) {
+            vi.mocked(drawNoteBadge).mockClear();
+            drawnBoard(board(style, 60, { beat: 0 }));
+            expect(vi.mocked(drawNoteBadge).mock.calls.map(([, beats]) => beats), `${style}, the first page`).toEqual([1, 1, 1, 2, 2, 4]);
+            vi.mocked(drawNoteBadge).mockClear();
+            drawnBoard(board(style, 60, { beat: 9 }));
+            // The high do written again says nothing: it was struck on the page before.
+            expect(vi.mocked(drawNoteBadge).mock.calls.map(([, beats]) => beats), `${style}, the second page`).toEqual([1]);
+        }
+    });
+
+    it('ties nothing in the rows on the first page but the high do, held over the page\'s end; in the grid, sol too, over its line\'s end', () => {
+        const middle = (g: LanesGeometry, beat: number) => { const r = cardRectOf(g, areaOf(g, 'rhythm'), beat); return r.x + r.width / 2; };
+        const rows = board('lanes', 60), gr = geoOf(rows);
+        const tiesRows = tiesDrawn(drawnBoard(rows).calls);
+        expect(tiesRows.length).toBeGreaterThan(0);
+        // Each starts under the high do's card, on beat 8 counting from 1: none under sol's or la's, which a bar of four would have cut.
+        for (const t of tiesRows) expect(t.x0).toBeGreaterThan(middle(gr, 7));
+        const grid = board('lanesGrid', 60), gg = geoOf(grid);
+        const tiesGrid = tiesDrawn(drawnBoard(grid).calls);
+        // In the grid sol's two cards are a line apart: a half-tie out from the first and one in to the second, besides the high do's.
+        expect(tiesGrid.length).toBeGreaterThan(tiesRows.length);
+        expect(tiesGrid.some((t) => t.x0 > middle(gg, 3) && Math.abs(t.y - (cardRectOf(gg, areaOf(gg, 'rhythm'), 3).y + cardRectOf(gg, areaOf(gg, 'rhythm'), 3).height)) < 6 * gg.k)).toBe(true);
+    });
+
+    it('rings the card a note is struck on for as long as it sounds, and no card of a note written again on the next page', () => {
+        for (const style of LANES_STYLES) {
+            // The high do sounds beats 7 to 10; on beat 9 the page is the second, where it is only written again.
+            const f = board(style, 60, { beat: 9 });
+            const g = geoOf(f);
+            const rings = ringsDrawn(drawnBoard(f).calls, g.k).map(rectOf);
+            for (const lane of ['rhythm', 'pitch'] as const) {
+                const again = cardRectOf(g, areaOf(g, lane), 8);
+                expect(rings.some((r) => within(again.x + again.width / 2, again.y + again.height / 2, r)), `${style}, ${lane}: no ring on the card written again`).toBe(false);
+            }
+            // On beat 4 sol sounds (beats 3 and 4): its bell is ringed, struck on beat 3, and no other bell is.
+            const sounding = board(style, 60, { beat: 4 });
+            const gs = geoOf(sounding);
+            const ringed = ringsDrawn(drawnBoard(sounding).calls, gs.k).map(rectOf);
+            const sol = cardRectOf(gs, areaOf(gs, 'pitch'), 3);
+            expect(ringed.some((r) => within(sol.x + sol.width / 2, sol.y + sol.height / 2, r)), `${style}: sol ringed on its second beat`).toBe(true);
+            expect(ringed.filter((r) => within(r.x + r.width / 2, r.y + r.height / 2, areaOf(gs, 'pitch').rect)), `${style}: one bell ringed`).toHaveLength(1);
+        }
+    });
+
+    it('at a stage, covers every beat of a hidden card in all three lanes, and draws the cards either side as they were', () => {
+        // The stage hides the fourth card, sol: beats 3 and 4.
+        const stage: LanesStage = { ...stageOf([]), hidden: (b) => CARD_OF[b] === 3 };
+        for (const style of LANES_STYLES) {
+            vi.mocked(drawContentMask).mockClear();
+            const f = board(style, 60, { beat: 0, stage });
+            const g = geoOf(f);
+            const { calls } = drawnBoard(f);
+            const masks = vi.mocked(drawContentMask).mock.calls.map(([, , x, y, mw, mh]) => ({ x, y, width: mw, height: mh }));
+            // In each card lane a cover stands on the picture of each of sol's two beats, and on no other beat's.
+            for (const lane of ['rhythm', 'pitch'] as const) {
+                const covered = Array.from({ length: 8 }, (_, b) => b).filter((b) => {
+                    const r = cardRectOf(g, areaOf(g, lane), b), inset = r.width * INSET;
+                    return masks.some((m) => close(m.x, r.x + inset, 1e-6) && close(m.y, r.y + inset, 1e-6) && close(m.width, r.width - 2 * inset, 1e-6));
+                });
+                expect(covered, `${style}, ${lane}: a cover on beats 3 and 4`).toEqual([3, 4]);
+            }
+            // On the stave, covers too, and neither sol's note, the bar along its two beats, nor its pitch is drawn.
+            expect(masks.filter((m) => within(m.x + m.width / 2, m.y + m.height / 2, areaOf(g, 'notation').rect)).length, `${style}: covers on the stave`).toBeGreaterThanOrEqual(2);
+            const st = staveDrawn(calls)!;
+            expect(st.scene.heads.map((h) => h.at)).toEqual([0, 1, 2, 5, 7]);
+            expect(st.scene.names.map((n) => n.at)).toEqual([0, 1, 2, 5, 7]);
+            // (The high do is on the page's last beat: a crotchet there, tied over the page's end, with no bar along it.)
+            expect(st.scene.holds.map((h) => h.at).filter((at) => at === 3)).toEqual([]);
+            // With no stage the same page has sol's note, and in the rows, where its two beats are on one line, the bar along them.
+            const plain = staveDrawn(drawnBoard(board(style, 60, { beat: 0 })).calls)!;
+            expect(plain.scene.heads.map((h) => h.at)).toContain(3);
+            if (style === 'lanes') expect(plain.scene.holds.map((h) => h.at)).toEqual([3, 5]);
+        }
+    });
+
+    it('at a stage that leaves a card\'s word, covers a held bell in its look where it is struck and blank on a beat it is only held through; in the grid, whose line ends between sol\'s two beats, in its look on both', () => {
+        for (const style of LANES_STYLES) {
+            vi.mocked(drawContentMask).mockClear();
+            const stage: LanesStage = { ...stageOf([], 'word'), hidden: (b) => CARD_OF[b] === 3 };
+            const f = board(style, 60, { beat: 0, stage });
+            const g = geoOf(f);
+            drawnBoard(f);
+            const masks = vi.mocked(drawContentMask).mock.calls.map(([, , x, y, , , mode]) => ({ x, y, mode }));
+            const lookAtBeat = (lane: LaneName, b: number) => {
+                const r = cardRectOf(g, areaOf(g, lane), b), inset = r.width * INSET;
+                return masks.find((m) => close(m.x, r.x + inset, 1e-6) && close(m.y, r.y + inset, 1e-6))?.mode;
+            };
+            // A board has no bar for a bell to be written again in: only a line's end does that, and the rows' line is eight beats.
+            const want = style === 'lanes' ? ['word', 'blank'] : ['word', 'word'];
+            expect([lookAtBeat('pitch', 3), lookAtBeat('pitch', 4)], `${style}: the bell`).toEqual(want);
+            expect([lookAtBeat('rhythm', 3), lookAtBeat('rhythm', 4)], `${style}: its rhythm`).toEqual(want);
+        }
+    });
+
+    it('says where do is in the grid\'s fourth square, and no time: nothing is put where a time would be', () => {
+        for (const [tonic, said] of [[58, 'do is B flat'], [60, 'do is C'], [62, 'do is D'], [65, 'do is F']] as const) {
+            const said12 = texts(drawnBoard(board('lanesGrid', tonic)).calls);
+            expect(said12, said).toEqual(expect.arrayContaining(['My board', said]));
+            expect(said12.some((t) => t.includes('·') || /\d\/\d/.test(t) || /major/.test(t)), `${said}: no time, no dot between, no "major"`).toBe(false);
+        }
+        // A tune in bars keeps both, with the dot between them.
+        expect(texts(drawn(frame({ style: 'lanesGrid' })).calls)).toEqual(expect.arrayContaining(['4/4  ·  G major']));
     });
 });

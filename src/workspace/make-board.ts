@@ -13,8 +13,9 @@
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
-import { KEYS, isKey, keyName, scalePointOf, type PitchEvent } from '../music/pitch';
+import { KEYS, isKey, keyName, scalePointOf, type PitchDefinition, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
+import { boardOnStave, type BoardOnStave } from '../teach/board-stave';
 import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
@@ -24,6 +25,7 @@ import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsi
 import { CARD_FILES } from './card-art';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import { staveView } from './stave-view';
 
 /** A blob as a data URL. A picture held that way is saved into undo snapshots as it is; one loaded from a file address would be drawn out and re-encoded each time. */
 const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
@@ -486,6 +488,7 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     const showTempo = () => { tempoOut.textContent = `${tempo.value} beats a minute`; };
     showTempo();
     tempo.oninput = showTempo;
+    const stave = wireStaveView(set, !!own);
 
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
     // Whether the board on show is the own maker's (the stave's), made again by it rather than from the board's cards.
@@ -542,6 +545,8 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     // came back at the first choices, 80 beats a minute and Clap, before), and, where its tracks did not come with it,
     // the tracks made again from them. A video this panel makes again opens the same way and is left alone.
     door.onOpened(({ music, songs, view, again }) => {
+        // The way to the stave is for the video on show, made again or not: its music is what the stave would write.
+        stave(music);
         // Every other project is heard, even one that opens while the video is made again (which then does not open over
         // it), so the panel, and the stave, hold nothing of the board before for it.
         if (again) return;
@@ -599,6 +604,64 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     };
     panel.addEventListener('toggle', show);
     return showAudio;
+}
+
+/** What the button beside Key says: the way to the stave, or, where the stave cannot write the board, the question that answers why. */
+const STAVE_WORDS = { see: 'See it on the stave', why: 'Why not on the stave?' } as const;
+
+/**
+ * "See it on the stave", beside Key in the Audio panel: the board of the video on show as the stave writes it
+ * (stave-view.ts), for a board of held cards. Returns what to call with the music of each project that opens: the button
+ * is there while that is a board of this page's own cards. Where the stave cannot write it (a key of more than two
+ * sharps or flats) nothing is put in its place: the button asks "Why not on the stave?", and pressing it writes the
+ * reason under the row, and takes it away again. `written`: the board is written on the stave already (Notation's),
+ * so there is nothing to offer.
+ */
+function wireStaveView(set: ResourceSet, written: boolean): (music: BoardResource | undefined) => void {
+    const open = byId<HTMLButtonElement>('stave-view-open'), why = byId('stave-view-why');
+    const dialog = byId<HTMLDialogElement>('stave-view'), result = byId('result-view');
+    if (!open || !why || !dialog || written || set.timing !== 'held') return () => {};
+    const view = staveView(dialog);
+    // Bells are scale points, drawn in their own colours; hand signs are scale points with no colours of their own; a
+    // written note card is a pitch with no do, so the stave says nothing of one.
+    const look = { keyed: inAKey(set), colours: set.id === 'pitch' };
+    let read: BoardOnStave | null = null;
+    /**
+     * The reason, written under the row or taken away; and the button said as what it is: a way to a view, or a question
+     * whose answer is written under the row, open or shut.
+     */
+    const answer = (shown: boolean) => {
+        const asks = read?.ok === false;
+        why.textContent = shown && read?.ok === false ? read.why : '';
+        why.hidden = !shown;
+        if (asks) {
+            open.setAttribute('aria-expanded', String(shown));
+            open.setAttribute('aria-controls', why.id);
+            open.removeAttribute('aria-haspopup');
+        } else {
+            open.removeAttribute('aria-expanded');
+            open.removeAttribute('aria-controls');
+            open.setAttribute('aria-haspopup', 'dialog');
+        }
+    };
+    open.onclick = () => {
+        if (!read) return;
+        if (read.ok === false) answer(why.hidden); else view.open(read);
+    };
+    // The view is over the video's page: leaving that page any other way closes it.
+    if (result) {
+        new MutationObserver(() => {
+            if (result.style.display === 'none' && dialog.open) view.close();
+        }).observe(result, { attributes: true, attributeFilter: ['style'] });
+    }
+    return (music) => {
+        const board = music && music.set === set.id && music.kind === 'pitch' && !music.stave ? music : null;
+        read = board ? boardOnStave(board.definition as PitchDefinition, look) : null;
+        open.hidden = !read;
+        open.textContent = read?.ok === false ? STAVE_WORDS.why : STAVE_WORDS.see;
+        // A reason is for the key it was asked of: a video made again starts with none written.
+        answer(false);
+    };
 }
 
 /**

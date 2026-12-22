@@ -24,6 +24,7 @@ import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
 import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
+import { readingOrder } from './reading-order';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from './resource-sets';
 
 export interface BoardTile {
@@ -103,16 +104,9 @@ export interface CompiledBoard {
     readonly cleared: readonly ClearedMark[];
 }
 
-/** Where the tiles of a page fall in reading order: rows from the top (tiles whose middles are within 0.6 of a tile's height share a row), each row left to right. Returns indexes into `tiles`. */
-export function readingOrder(tiles: readonly Pick<BoardTile, 'x' | 'y' | 'width' | 'height'>[]): number[] {
-    const byMiddle = tiles.map((t, i) => ({ i, cy: t.y + t.height / 2, x: t.x, h: t.height })).sort((a, b) => a.cy - b.cy || a.x - b.x);
-    const rows: { cy: number; h: number; items: typeof byMiddle }[] = [];
-    for (const t of byMiddle) {
-        const row = rows.find((r) => Math.abs(r.cy - t.cy) <= 0.6 * Math.max(r.h, t.h));
-        if (row) row.items.push(t); else rows.push({ cy: t.cy, h: t.h, items: [t] });
-    }
-    return rows.flatMap((r) => r.items.sort((a, b) => a.x - b.x).map((t) => t.i));
-}
+// The order a page's tiles are read in (rows from the top, each from the left) is a file of its own, so that the
+// app's page can ask it without fetching this one.
+export { readingOrder };
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
 

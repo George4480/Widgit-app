@@ -195,11 +195,12 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await openAudio(page);
         const key = page.getByRole('combobox', { name: 'Key' });
         await expect(key, 'C at first').toHaveValue('60');
-        // With the Key added, every control of the panel is still in view at 1280 x 720 without scrolling (its note and
-        // status, below them, may need the panel scrolled, as they did before).
+        // With the Key added, and See it on the stave beside it in Key's own row, every control of the panel is still in
+        // view at 1280 x 720 without scrolling (its note and status, below them, may need the panel scrolled, as they
+        // did before).
         const inView = await page.evaluate(() => {
             const panel = document.querySelector('#audio-settings-details')!.getBoundingClientRect();
-            return ['#audio-sound', '#audio-key', '#audio-tempo', '#audio-countin', '#audio-beat'].map((sel) => {
+            return ['#audio-sound', '#audio-key', '#stave-view-open', '#audio-tempo', '#audio-countin', '#audio-beat'].map((sel) => {
                 const b = document.querySelector(sel)!.getBoundingClientRect();
                 return { sel, shown: b.height > 0 && b.top >= panel.top && b.bottom <= Math.min(panel.bottom, innerHeight) };
             });

@@ -30,10 +30,12 @@ import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots"
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
 import { paintLitBox } from "./src/notation/stave-page";
-import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type StaveTune } from "./src/notation/stave-board";
+import { FREE, boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
-import { cardsOf, lanesOf, type Lanes } from "./src/teach/lanes";
-import { isLanesStyle } from "./src/lanes/layout";
+import { cardsOf, lanesOf, lanesOfBoard, type Lanes } from "./src/teach/lanes";
+import { boardOnStave } from "./src/teach/board-stave";
+import { readingOrder } from "./src/teach/reading-order";
+import { LANES_STYLES, beatsPerLine, isLanesStyle, type LanesStyle } from "./src/lanes/layout";
 import { drawLanes } from "./src/lanes/draw";
 import { cardPicture, lanePicture, loadLanePictures } from "./src/lanes/pictures";
 import { installOverlayLock } from "./src/ui/overlay-lock";
@@ -7135,20 +7137,24 @@ function syncStyleControls(canonPicker = true) {
     segSet('nextCount', c.nextCount);
     segSet('prevCount', c.prevCount);
     // The button lit is the presentation the board is shown in (shownMode). A tune written on the stave is shown as its
-    // sheet or in lanes: the other presentations are not offered, and a note says why. The lanes are for nothing else,
-    // and are not offered while its cues are not as Notation made them (lanesBoard), which a second note says.
+    // sheet or in lanes: the other presentations are not offered, and a note says why. The lanes are for such a tune and
+    // for a board of bells (lanesWay), and for nothing else; where they cannot be shown just now, their buttons are
+    // not to be had and a second note says why.
     const stave = isStaveBoard();
-    const lanesOk = stave && lanesBoard() !== null;
+    const way = lanesWay();
+    const lanesOk = !!way?.board;
     segSet('displayMode', Math.max(0, PRESENTATION_MODES.indexOf(shownMode(c.presentationMode))));
     document.querySelectorAll<HTMLButtonElement>('.seg-group[data-style="displayMode"] button').forEach((b) => {
         const mode = PRESENTATION_MODES[Number(b.dataset.value)];
-        b.hidden = isLanesStyle(mode) && !stave;
-        b.disabled = stave && mode !== 'sheet' && !(isLanesStyle(mode) && lanesOk);
+        b.hidden = isLanesStyle(mode) && !way;
+        b.disabled = isLanesStyle(mode) ? !!way && !lanesOk : stave && mode !== 'sheet';
     });
     const sheetNote = document.getElementById('stave-sheet-only');
     if (sheetNote) sheetNote.hidden = !stave;
     const lanesNote = document.getElementById('lanes-not-now');
-    if (lanesNote) lanesNote.hidden = !stave || lanesOk;
+    // Why the lanes are not to be had just now, in the words of the board it is said of (a tune on the stave, or bells).
+    if (lanesNote && way && !lanesOk) lanesNote.textContent = way.why;
+    if (lanesNote) lanesNote.hidden = !way || lanesOk;
     segSet('exportRes', parseInt(c.exportRes || '720', 10));
     segSet('canonLoopRepeats', c.canonLoopRepeats || 0);
     // Conveyor-only settings (Main tile, Next/Previous tiles, Extra cues) only
@@ -8678,17 +8684,43 @@ type PresentationMode = StyleConfig['presentationMode'];
 /**
  * The presentation a board is shown in, for the one chosen. A tune written on the stave is shown as its sheet, or in lanes
  * while its cues are as Notation made them (lanesBoard). Any other board is shown in the one chosen, but for the lanes,
- * which need a tune written on the stave: it is shown on the conveyor instead.
+ * which are for a tune written on the stave and for a board of bells the stave can write: any other is shown on the
+ * conveyor instead.
  */
 function shownMode(chosen: PresentationMode): PresentationMode {
-    if (isStaveBoard()) return chosen === 'sheet' || (isLanesStyle(chosen) && lanesBoard() !== null) ? chosen : 'sheet';
-    return isLanesStyle(chosen) ? 'conveyor' : chosen;
+    if (isStaveBoard()) return chosen === 'sheet' || (isLanesStyle(chosen) && lanesBoard(chosen) !== null) ? chosen : 'sheet';
+    return isLanesStyle(chosen) && lanesBoard(chosen) === null ? 'conveyor' : chosen;
 }
 
-/** A tune written on the stave as its lanes show it (src/lanes/): the tune, which the lanes draw the stave from, and its cards. */
+/**
+ * A board as its lanes show it (src/lanes/): the tune the lanes draw the stave from, its cards, and how the video's time
+ * and its cues meet the tune's beats. A tune written on the stave has a cue a beat. A board of bells has a cue a card,
+ * and a card may be held for several beats.
+ */
 interface LanesBoard {
-    readonly tune: StaveTune;
+    readonly tune: DrawnTune;
     readonly lanes: Lanes;
+    /** The beat sounding at a time of the video: -1 before the first. */
+    beatAt(time: number): number;
+    /** The cue a beat belongs to: a stage hides cues, and a beat is hidden as its cue is. */
+    cueOf(beat: number): number;
+    /** The colour a beat's box on the stave is covered with at a stage. */
+    boxColour(beat: number): string;
+    /** What the grid's fourth square says under the title: the time (none for a board, which has no bars) and the key. */
+    readonly about: { readonly time: string; readonly key: string };
+}
+
+/** The music a board made from cards was made with, as the project keeps it (boardResourceOf). */
+type BoardMusic = NonNullable<ReturnType<typeof boardResourceOf>>;
+
+/**
+ * Whether the lanes can show the board open: the board as they show it, or why they cannot just now, as a note for the
+ * Style panel (`why`) and as the load report says it of a video saved in lanes (`clause`).
+ */
+interface LanesWay {
+    readonly board: LanesBoard | null;
+    readonly why: string;
+    readonly clause: string;
 }
 
 /** Whether a tile is at a place, each edge to half a page pixel (the pictures of a stave board are cut on half pixels). */
@@ -8698,30 +8730,124 @@ function tileIsAt(t: { x: number; y: number; width: number; height: number }, r:
 }
 
 /**
- * The board open as its lanes show it, or null where they cannot be shown: it is not a tune written on the stave, or its
- * cues are not as Notation made them, one a beat in order, each on its beat's box (a cue moved, taken out or added on the
- * Define or Order view), so the cues' times are not the tune's beats.
+ * A tune written on the stave as its lanes show it, or why they cannot: its cues are not as Notation made them, one a
+ * beat in order, each on its beat's box (a cue moved, taken out or added on the Define or Order view), so the cues'
+ * times are not the tune's beats.
  */
-function lanesBoard(): LanesBoard | null {
-    const music = boardResourceOf(appState.origin.resources);
-    if (!music?.stave || music.kind !== 'pitch') return null;
+function staveLanes(music: BoardMusic): LanesWay {
+    const no: LanesWay = {
+        board: null,
+        why: 'The lanes need the cues as Notation made them, one a beat in order. Undo the change, or make the video again in Notation\'s Create.',
+        clause: 'which need its cues as Notation made them, one a beat in order',
+    };
     const tune = tuneOf(music.definition as PitchDefinition, music.stave);
-    if (!tune) return null;
+    if (!tune) return no;
     const lanes = lanesOf(tune);
     const cues = appState.symbols;
-    if (cues.length !== lanes.beats) return null;
+    if (cues.length !== lanes.beats) return no;
     const layout = layoutOf(tune.time, keyOfTune(tune));
     for (let i = 0; i < cues.length; i++) {
         const b = beatBoxOf(layout, i);
-        if ((cues[i].pageIndex ?? 0) !== b.page || !tileIsAt(cues[i], b.rect)) return null;
+        if ((cues[i].pageIndex ?? 0) !== b.page || !tileIsAt(cues[i], b.rect)) return no;
     }
-    return { tune, lanes };
+    return {
+        board: {
+            tune, lanes,
+            // A cue a beat: the cue sounding is the beat sounding, and a beat's box is its cue's own picture.
+            beatAt: activeIndexAt,
+            cueOf: (b) => b,
+            boxColour: (b) => tileMaskColor(tileImage(b), tileKeyOf(cues[b]) ?? tileSourceKey(cues[b])),
+            about: { time: `${tune.time}/4`, key: `${keyOfTune(tune).name} major` },
+        },
+        why: '', clause: '',
+    };
 }
 
-/** The cards the lanes of the board open draw, and the sections' pictures, loaded (at once where they already are). */
+/**
+ * A board of bells as its lanes show it in a style, or why they cannot. The stave must be able to write it (its key one
+ * of the stave's: src/teach/board-stave.ts), and its cues must be as Pitch's Create made them, one a card in the order
+ * the board is read, so that the cards of the video are the notes of its music.
+ *
+ * A board has no bars, so nothing is said of a time, and of its key only where do is: the board says no more than that.
+ * Its cue is a card: a card held for several beats lights each of them in turn, for an even share of the cue's time.
+ */
+function bellsLanes(music: BoardMusic, style: LanesStyle): LanesWay {
+    const def = music.definition as PitchDefinition;
+    const read = boardOnStave(def, { keyed: true, colours: true });
+    if (read.ok === false) return { board: null, why: `The lanes show the board on the stave. ${read.why}`, clause: 'which show it on the stave, and the stave here does not write its key' };
+    const lanes = lanesOfBoard(def.events, beatsPerLine(style, FREE));
+    if (!lanes) return { board: null, why: 'A note of this board has no bell card, so the lanes cannot show it.', clause: 'which have no bell for one of its notes' };
+    const changed: LanesWay = {
+        board: null,
+        why: 'The lanes need the cues as Pitch\'s Create made them, one a card in the order the board is read. Undo the change, or make the video again from the board.',
+        clause: 'which need its cues as Pitch\'s Create made them, one a card in the order the board is read',
+    };
+    const cues = appState.symbols;
+    if (cues.length !== def.events.length) return changed;
+    // Page after page, and on each page in the order its cards are read.
+    for (let i = 0; i < cues.length;) {
+        const page = cues[i].pageIndex ?? 0;
+        if (i > 0 && page <= (cues[i - 1].pageIndex ?? 0)) return changed;
+        let j = i;
+        while (j < cues.length && (cues[j].pageIndex ?? 0) === page) j++;
+        if (readingOrder(cues.slice(i, j)).some((at, n) => at !== n)) return changed;
+        i = j;
+    }
+    // The beat each card starts on, and the card each beat is part of.
+    const starts: number[] = [], cueOfBeat: number[] = [];
+    def.events.forEach((e, i) => {
+        starts.push(cueOfBeat.length);
+        for (let j = 0; j < e.beats; j++) cueOfBeat.push(i);
+    });
+    return {
+        board: {
+            tune: read.tune, lanes,
+            beatAt(time) {
+                const i = activeIndexAt(time);
+                if (i < 0) return -1;
+                const beats = def.events[i].beats;
+                const from = cues[i].startTime || 0;
+                // The cue's own time, as it is tapped or made; where it has no end, a beat lasts as the music's tempo says.
+                const each = cues[i].endTime > from ? (cues[i].endTime - from) / beats : 60 / def.tempo;
+                let j = 0;
+                while (j + 1 < beats && time >= from + (j + 1) * each) j++;
+                return starts[i] + j;
+            },
+            cueOf: (b) => cueOfBeat[b] ?? -1,
+            // A board's cue is a card, whose colour is not the stave's paper: a beat's box is covered as the paper is.
+            boxColour: () => '#ffffff',
+            about: { time: '', key: `do is ${read.doOn!.spoken}` },
+        },
+        why: '', clause: '',
+    };
+}
+
+/**
+ * Whether the lanes can show the board open, in a style: the board as they show it, or why not just now. Null where the
+ * lanes are not for the board at all: they are for a tune written on the stave and for a board of bells. (A board of
+ * hand signs is the same notes, but whether its cards show their words is not kept with its music, so the lanes could
+ * not show them as the board does. Written note cards have no do, so they have no bells.)
+ */
+function lanesWay(style: LanesStyle = 'lanes'): LanesWay | null {
+    const music = boardResourceOf(appState.origin.resources);
+    if (!music || music.kind !== 'pitch') return null;
+    if (music.stave) return staveLanes(music);
+    return music.set === 'pitch' ? bellsLanes(music, style) : null;
+}
+
+/** The board open as its lanes show it in a style, or null where they cannot (lanesWay). */
+function lanesBoard(style: PresentationMode = 'lanes'): LanesBoard | null {
+    return lanesWay(isLanesStyle(style) ? style : 'lanes')?.board ?? null;
+}
+
+/**
+ * The cards the lanes of the board open draw, and the sections' pictures, loaded (at once where they already are): in
+ * either style, since a board's rhythm is cut where a style's lines end, and may be said with other cards in the other.
+ */
 function lanePicturesReady(): Promise<void> {
-    const board = lanesBoard();
-    return board ? loadLanePictures(cardsOf(board.lanes)) : Promise.resolve();
+    const cards = new Set<string>();
+    for (const style of LANES_STYLES) for (const id of cardsOf(lanesBoard(style)?.lanes ?? { rhythm: [], bells: [], beats: 0 })) cards.add(id);
+    return cards.size ? loadLanePictures([...cards]) : Promise.resolve();
 }
 
 /** The cards asked for last, so a frame asks once for those it lacks and is drawn again once they have come. */
@@ -8739,7 +8865,7 @@ function laneLayer(width: number, height: number): CanvasRenderingContext2D | nu
 
 /** A lanes frame of the board open, at video time `time`; false, with nothing drawn, where it cannot be shown in lanes. */
 function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, style: 'lanes' | 'lanesGrid'): boolean {
-    const board = lanesBoard();
+    const board = lanesBoard(style);
     if (!board) return false;
     const cards = cardsOf(board.lanes);
     if (cards.some((id) => !cardPicture(id)) || !lanePicture('rhythm')) {
@@ -8751,7 +8877,7 @@ function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             });
         }
     }
-    const beat = activeIndexAt(time);
+    const beat = board.beatAt(time);
     note(beat === -1 ? 'lanes before' : `lanes ${beat}`);
     const level = currentScaffoldLevel();
     const syms = appState.symbols;
@@ -8760,16 +8886,17 @@ function drawLanesFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
         style, lanes: board.lanes, beat, background: appState.styleConfig.backgroundColor,
         tune: board.tune, card: cardPicture, icon: lanePicture,
         ...(level > 0 ? {
+            // A stage hides cues: a beat is hidden, and in the look, of the cue it is part of.
             stage: {
-                hidden: (b: number) => isMasked(syms[b]?.removalLevel, level),
-                mode: (b: number) => scaffoldMaskModeAt(level, b),
+                hidden: (b: number) => isMasked(syms[board.cueOf(b)]?.removalLevel, level),
+                mode: (b: number) => scaffoldMaskModeAt(level, board.cueOf(b)),
                 wordBand: appState.scaffold.wordBand,
-                boxColour: (b: number) => tileMaskColor(tileImage(b), tileKeyOf(syms[b]) ?? tileSourceKey(syms[b])),
+                boxColour: board.boxColour,
                 cardColour: (id: string) => tileMaskColor(cardPicture(id)?.image as HTMLImageElement | undefined, `lane-card:${id}`),
                 layer: laneLayer,
             },
         } : {}),
-        about: { title: appState.songTitle.trim() || definition.title, time: `${board.tune.time}/4`, key: `${keyOfTune(board.tune).name} major` },
+        about: { title: appState.songTitle.trim() || definition.title, ...board.about },
     });
     return true;
 }
@@ -11394,7 +11521,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
             appState.styleConfig.presentationMode = shown;
             appState.styleConfig.sheetMode = sheetModeOf(shown);
             if (isLanesStyle(saved)) {
-                const why = isStaveBoard() ? 'which need its cues as Notation made them, one a beat in order' : 'which show a tune written on the stave in Notation';
+                const why = lanesWay(saved)?.clause || 'which show a tune written on the stave in Notation, or a board of bells';
                 loading.report(issueWarning('settings.value', 'styleConfig.presentationMode',
                     `The video was saved in ${PRESENTATION_NAMES[saved]}, ${why}, so it is shown in ${PRESENTATION_NAMES[shown]}.`));
             }

@@ -33,8 +33,8 @@
 //
 // Draws on the context it is given; the pictures and the colours of the masks come from the caller.
 
-import { STAVE_PAGE, boxLeft, boxOf, keyOfTune, type StaveTune } from '../notation/stave-board';
-import { HOLD, paintLitBox, paintScene, staveScene, type Scene } from '../notation/stave-page';
+import { FREE, STAVE_PAGE, boxOf, cutOf, keyOfTune, type DrawnTune } from '../notation/stave-board';
+import { HOLD, paintLitBox, paintScene, sceneUpTo, staveScene, type Scene } from '../notation/stave-page';
 import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
@@ -78,8 +78,8 @@ export interface LanesStage {
 
 export interface LanesFrame {
     readonly style: LanesStyle;
-    /** The tune as written on the stave, and its cards. */
-    readonly tune: StaveTune;
+    /** The tune as the stave draws it (one written on the stave, or a board of cards, which has no bars), and its cards. */
+    readonly tune: DrawnTune;
     readonly lanes: Lanes;
     /** The beat sounding (its box lit), or -1 before the first. */
     readonly beat: number;
@@ -89,7 +89,7 @@ export interface LanesFrame {
     /** The picture of a section, for its lane's label. */
     readonly icon: (lane: LaneName) => Picture | undefined;
     readonly stage?: LanesStage;
-    /** The grid's fourth square: the tune's title, its time and its key. */
+    /** The grid's fourth square: the tune's title, and under it its time and its key, or the key alone for a board, which has no time (''). */
     readonly about: { readonly title: string; readonly time: string; readonly key: string };
 }
 
@@ -124,7 +124,7 @@ const wordAlone = (h: Hides): Hides => (coversWord(h) && !coversPicture(h) ? h :
  * For each beat of a tune, the beat its note is drawn up to at a stage: the first of the note's beats whose picture the
  * stage hides, or Infinity where it hides none of them. A silent beat is a note of its own.
  */
-export function cutBeats(tune: StaveTune, beats: number, look: (beat: number) => Hides): number[] {
+export function cutBeats(tune: DrawnTune, beats: number, look: (beat: number) => Hides): number[] {
     const out = Array.from({ length: Math.max(0, beats) }, (_, b) => (coversPicture(look(b)) ? b : Infinity));
     for (const n of tune.notes) {
         if (n.step === null) continue;
@@ -295,7 +295,8 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
     const { perLine, perPage, time } = g.layout;
     const look = (b: number): Hides => lookAt(f.stage, b);
     // The lane's cards, or at a stage what the stage shows of them: from here on a cover is a card like any other.
-    const cards: readonly StagedItem[] = f.stage ? stagedItems(items, look, time, area.lane === 'pitch') : items.map((it) => ({ ...it, hides: null }));
+    // A bell is cut where the stave cuts its note: at a bar line, or at a line's end in a tune with no bars.
+    const cards: readonly StagedItem[] = f.stage ? stagedItems(items, look, cutOf(time, perLine), area.lane === 'pitch') : items.map((it) => ({ ...it, hides: null }));
     // The beat now is lit in its column, as its box on the stave is, before the cards are drawn over it.
     const beat = f.beat >= 0 ? Math.min(f.beat, f.lanes.beats - 1) : -1;
     if (beat >= 0 && pageOf(g.layout, beat) === page) {
@@ -350,9 +351,10 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
 
 /** The bar lines between the bars of each line of cards, faint, so the lanes' bars are the stave's. */
 function drawBarLines(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, page: number, beats: number) {
-    if (!area.cards) return;
-    const k = g.k, half = area.cards.side / 2 + (LIT_PAD + RING) * k;
     const { perLine, perPage, time } = g.layout;
+    // A tune with no bars has no bar lines, in any lane.
+    if (!area.cards || time === FREE) return;
+    const k = g.k, half = area.cards.side / 2 + (LIT_PAD + RING) * k;
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.globalAlpha = 0.22;
@@ -511,20 +513,8 @@ function tie(ctx: CanvasRenderingContext2D, a: Rect | null, b: Rect | null, opac
  * What page `page` of the lanes shows of the tune's stave: its lines as Notation draws them at the lanes' spacing, up to
  * the end of the tune's last bar (a line after it is not drawn, and the last line stops at the bar's end).
  */
-export function laneScene(tune: StaveTune, g: LanesGeometry, page: number, beats: number): Scene {
-    const layout = g.layout;
-    const scene = staveScene(tune, page, {}, layout);
-    const first = page * layout.perPage;
-    const staves = scene.staves.flatMap((st) => {
-        const start = first + st.line * layout.perLine;
-        if (start >= beats) return [];
-        const left = beats - start;
-        if (left >= layout.perLine) return [st];
-        const right = boxLeft(layout, left - 1) + layout.boxWidth + STAVE_PAGE.endPad * S;
-        // The bar lines between the bars it keeps (the i-th is before bar i + 1); the line's own end closes the last.
-        return [{ ...st, right, bars: st.bars.filter((_, i) => (i + 1) * layout.time < left) }];
-    });
-    return { ...scene, staves, boxes: scene.boxes.filter((b) => b.index < beats) };
+export function laneScene(tune: DrawnTune, g: LanesGeometry, page: number, beats: number): Scene {
+    return sceneUpTo(staveScene(tune, page, {}, g.layout), beats);
 }
 
 /**
@@ -683,7 +673,7 @@ function drawAbout(ctx: CanvasRenderingContext2D, r: Rect, f: LanesFrame, k: num
     const titleTop = r.y + r.height / 2 - 10 * k - ((lines.length - 1) * lh) / 2;
     lines.forEach((t, i) => ctx.fillText(t, cx, titleTop + i * lh));
     ctx.font = `400 ${16 * k}px ${FONT}`;
-    ctx.fillText(`${f.about.time}  ·  ${f.about.key}`, cx, titleTop + (lines.length - 1) * lh + 32 * k);
+    ctx.fillText([f.about.time, f.about.key].filter(Boolean).join('  ·  '), cx, titleTop + (lines.length - 1) * lh + 32 * k);
     ctx.restore();
 }
 

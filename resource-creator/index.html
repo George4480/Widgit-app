@@ -2014,13 +2014,13 @@
            each beat is named in words (Strike, Hold, Rest) as well as drawn: a held beat dashed, a rest on the darker
            ground, the beat heard ringed. In the pitch each note is its bell, named by the bell's own word, with its pitch
            written under it, higher on the view the higher it is on the stave; the pitch heard is ringed. */
-        #rhythm-practice, #pitch-practice { box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
+        #rhythm-practice, #pitch-practice, #stave-view { box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
             padding: clamp(1rem, 4vw, 1.75rem); font-family: var(--font-ui); color: var(--text); background: var(--surface);
             border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
-        #rhythm-practice::backdrop, #pitch-practice::backdrop { background: rgb(15 12 35 / 68%); }
-        #rhythm-practice h2, #pitch-practice h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
+        #rhythm-practice::backdrop, #pitch-practice::backdrop, #stave-view::backdrop { background: rgb(15 12 35 / 68%); }
+        #rhythm-practice h2, #pitch-practice h2, #stave-view h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
         #rhythm-practice h3 { margin: 0 0 .35rem; font-size: 1rem; }
-        #rhythm-practice-summary, #pitch-practice-summary { margin: 0 0 .75rem; color: var(--text-muted); }
+        #rhythm-practice-summary, #pitch-practice-summary, #stave-view-summary { margin: 0 0 .75rem; color: var(--text-muted); }
         .practice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
         .practice-controls .stave-go, .practice-controls .stave-pdf { padding: 0 1rem; }
         .practice-bar { margin-block: .85rem; }
@@ -2042,6 +2042,18 @@
         .practice-pitches li[aria-current] { outline: 4px solid var(--warn); outline-offset: 1px; }
         .practice-pitches img { display: block; width: 100%; aspect-ratio: 1; border-radius: .3rem; font-size: .9rem; font-weight: 700; }
         .practice-pitches .practice-pitch { display: block; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+        /* See it on the stave: the board's notes on white paper, as wide as the view lets the stave be drawn (the lines
+           are cut to fit it, src/notation/stave-board.ts freeLinesOf), in the middle when the stave is narrower. The
+           way to it, in the Audio panel: a button in Key's row, taking the room Key leaves (its words on two lines
+           where that is little), so the row is one row at any width; and under the row, once asked for, why the stave
+           cannot write the board. */
+        .stave-view-paper { margin-top: .85rem; padding: .5rem; text-align: center; background: #ffffff; border: 2px solid var(--border-strong); border-radius: .5rem; }
+        .stave-view-paper canvas { display: block; margin: 0 auto; max-width: 100%; }
+        .stave-view-row { display: flex; align-items: center; gap: 10px; }
+        .stave-view-row:not(:has(> :not([hidden]))) { display: none; }
+        .stave-view-row > .make-field { flex: none; }
+        .stave-view-row > .stave-pdf { flex: 1 1 0; min-width: 0; padding: 0 .6rem; line-height: 1.15; }
+        #stave-view-why { margin: 0; }
         /* A window that fits the view: the board on the left, scrolling inside its frame, and the panel on the right. */
         @media (min-width: 900px) and (min-height: 540px) {
             #define-symbols-view.is-stave .stave-maker:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; flex: 1 1 0; min-height: 0; }
@@ -3890,7 +3902,15 @@
             <div class="audio-panel">
                 <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
                 <label class="make-field" for="audio-sound"><span id="audio-sound-label">Sound</span><select id="audio-sound"></select></label>
-                <label class="make-field" id="audio-key-field" for="audio-key" hidden><span>Key</span><select id="audio-key"></select></label>
+                <!-- Key, and beside it the way to see the board as the stave writes it (src/workspace/stave-view.ts): a board of
+                     bells, hand signs or written note cards. They share a row, so the panel is no taller for it and each of its
+                     controls stays in view. Where the stave cannot write the board in its key, the button asks why not, and
+                     pressing it writes the reason under the row. -->
+                <div class="stave-view-row">
+                    <label class="make-field" id="audio-key-field" for="audio-key" hidden><span>Key</span><select id="audio-key"></select></label>
+                    <button id="stave-view-open" type="button" class="stave-pdf" aria-haspopup="dialog" hidden>See it on the stave</button>
+                </div>
+                <p id="stave-view-why" class="section-note" role="status" hidden></p>
                 <label class="make-field" for="audio-tempo"><span>Tempo</span>
                     <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
                     <output id="audio-tempo-value" for="audio-tempo">80 beats a minute</output></label>
@@ -4367,6 +4387,21 @@
         </div>
         <p id="pitch-practice-status" role="status"></p>
         <ol id="pitch-practice-notes" class="practice-pitches" aria-label="The tune's pitches, in order"></ol>
+    </dialog>
+
+    <!-- See it on the stave (Pitch's Create): the board's notes as the stave writes them, opened from the Audio panel on the
+         video's page. Outside every stage, as the practice views are and for the same reason. The stave is a picture;
+         the list after it says the same notes in words, for a reader who does not see it. -->
+    <dialog id="stave-view" aria-labelledby="stave-view-title" aria-describedby="stave-view-summary">
+        <h2 id="stave-view-title" tabindex="-1" autofocus>Your board on the stave</h2>
+        <p id="stave-view-summary"></p>
+        <div class="practice-controls">
+            <button id="stave-view-back" type="button" class="stave-pdf">Back to the video</button>
+        </div>
+        <div id="stave-view-paper" class="stave-view-paper">
+            <canvas id="stave-view-canvas" role="img" aria-label="The board's notes on a treble stave" aria-describedby="stave-view-notes"></canvas>
+        </div>
+        <ol id="stave-view-notes" class="vh" aria-label="The board's notes, in order"></ol>
     </dialog>
 
     <!-- Footer with Version Number & Branding -->

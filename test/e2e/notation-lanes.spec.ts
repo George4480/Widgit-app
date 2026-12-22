@@ -16,11 +16,18 @@
 // A note is struck once: the card it is struck on is ringed for as long as it sounds, and a card that only goes on from
 // it (the card tied on, the bell written again) is paler, its edge in dashes, never ringed. A card's picture has round
 // corners, nested in the white card's own: its file is square, and is cut at the drawing.
+//
+// The lanes also show a board of bells made in Pitch's Create (stage C), which the last group here tests. Such a board
+// has no bars: its stave has no time signature and no bar lines, a page is eight beats, and a held note's rhythm is cut
+// and tied only where a line ends. Its board is support/bells.ts's: do, re, mi; sol for two beats; la for two; the high
+// do for four, over the end of the first page; do. A cue of such a video is a card, not a beat.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { hook, openApp, openFile, saveAll } from './support/app';
+import { setAudio } from './support/audio';
+import { BOARD, BOARD_BEATS, BOARD_STARTS, HAND_SIGNS, WRITTEN_NOTES, beatMiddle, beatStart, makeCardsVideo, makeTheBoard, place, startCards } from './support/bells';
 import { ROOT } from './support/fixtures';
 import { revealSettings } from './support/settings';
 import { analyseVideo, exportFile, FPS, setExportSize } from './support/exports';
@@ -28,7 +35,7 @@ import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { loadAndWait, saveAnyway, settle } from './migration/helpers';
 import { finishOrder, levelButton, modeButton, navItems, orderReady, previewButton, stagesSwitch } from './characterisation/c06-09-helpers';
 import { clickTile } from './characterisation/upload-define-helpers';
-import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf } from '../../src/notation/stave-board';
+import { BELL_COLOURS, FREE, STAVE_KEYS, STAVE_PAGE, boxOf, layoutOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
 import {
@@ -247,12 +254,12 @@ async function candidatesFor(page: Page, items: readonly Item[], sq: Square, str
  * from another is read against the files drawn paler, as it is; `full` is how unlike its file at full strength it is, so
  * a test can say that it is paler and not a fresh card.
  */
-async function cardsShown(page: Page, f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', items: readonly Item[]) {
+async function cardsShown(page: Page, f: Pixels, g: LanesGeometry, lane: 'rhythm' | 'pitch', items: readonly Item[], on: (item: Item) => boolean = goesOn) {
     const out: { card: string; at: number; score: number; full: number; scores: Record<string, number> }[] = [];
     for (const item of items) {
         const [id, at] = item;
         const sq = pictureIn(g, lane, at);
-        const { card, scores } = whichCard(f, sq, await candidatesFor(page, items, sq, goesOn(item) ? TIED.picture : 1));
+        const { card, scores } = whichCard(f, sq, await candidatesFor(page, items, sq, on(item) ? TIED.picture : 1));
         out.push({ card, at, score: scores[card], full: Math.round(unlike(f, sq, await cardAsDrawn(page, id, sq)) * 10) / 10, scores });
     }
     return out;
@@ -339,6 +346,39 @@ function onlyLines(p: Pixels, r: Rect): boolean {
         for (let x = x0 + 1; x < x1; x++) if (!near(rgbAt(p, x, y), first, 10)) return false;
     }
     return true;
+}
+
+/**
+ * How much of the stave is dark between beat `b`'s box and the next, from its top line to its bottom one, from 0 to 1,
+ * in the darkest column of the gap: a bar line is ink all the way down; with none, only the stave's five lines are dark.
+ */
+function inkBetween(f: Pixels, g: LanesGeometry, b: number): number {
+    const area = areaOf(g, 'notation'), a = boxRectOf(g, area, b), next = boxRectOf(g, area, b + 1);
+    return inkDown(f, g, b, Math.ceil(a.x + a.width) + 1, Math.floor(next.x) - 1);
+}
+/**
+ * The same measure where a line of the stave ends: in the darkest column from beat `b`'s box, the last of its line (or
+ * of the tune), to a little past the stave's end. A tune in bars ends each line at a bar line; the stave of a board of
+ * cards is left open there.
+ */
+function inkAtEnd(f: Pixels, g: LanesGeometry, b: number): number {
+    const a = boxRectOf(g, areaOf(g, 'notation'), b);
+    return inkDown(f, g, b, Math.ceil(a.x + a.width) + 1, Math.ceil(a.x + a.width + (STAVE_PAGE.endPad + 0.4) * STAVE_PAGE.space * g.scale));
+}
+/** The darkest column from `x0` to `x1`, on beat `b`'s line of the stave: the share of it that is dark from the top line to the bottom one. */
+function inkDown(f: Pixels, g: LanesGeometry, b: number, x0: number, x1: number): number {
+    const top = areaOf(g, 'notation').origin.y + (STAVE_PAGE.top + Math.floor((b % g.layout.perPage) / g.layout.perLine) * STAVE_PAGE.lineHeight) * g.scale;
+    const y0 = Math.ceil(top) + 2, y1 = Math.floor(top + 4 * STAVE_PAGE.space * g.scale) - 2;
+    let most = 0;
+    for (let x = x0; x < x1; x++) {
+        let dark = 0;
+        for (let y = y0; y < y1; y++) {
+            const c = rgbAt(f, x, y);
+            if (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 140) dark++;
+        }
+        most = Math.max(most, dark / (y1 - y0));
+    }
+    return most;
 }
 
 /** How many rows of the middle of a box have something drawn on them: a row is told by the pixel at its start, which is not the paper's white. */
@@ -467,6 +507,12 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
             return inkIn(f, { x: x0, y: ra.y + ra.height + 1.5 * g720.k, width: x1 - x0, height: 10 * g720.k });
         };
         expect(tieUnder(3, 4), 'ta at beat 3 tied to ta at beat 4').toBeGreaterThan(150);
+        // The bar line on the stave, between beats 3 and 4: ink all the way from its top line to its bottom one. Between
+        // two beats of one bar there is none. (A board of cards has no bar line anywhere: the last group of tests.)
+        expect(inkBetween(f, g720, 3), 'the bar line between the two bars').toBeGreaterThan(0.9);
+        for (const b of [0, 1, 2, 4, 5, 6]) expect(inkBetween(f, g720, b), `no bar line after beat ${b}`).toBeLessThan(0.4);
+        // And the bar line that closes the second bar, at the line's end.
+        expect(inkAtEnd(f, g720, 7), 'the bar line that closes the line').toBeGreaterThan(0.9);
         for (const [a, b] of [[0, 1], [1, 3], [4, 5], [5, 6]]) expect(tieUnder(a, b), `beats ${a} and ${b}: two notes, no tie`).toBe(0);
 
         // On the F sharp's second beat the bell that was struck is still the one ringed, and it says a minim: the beat's
@@ -622,6 +668,8 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect(lit.n, 'its column lit').toBeGreaterThan(300);
         expect([lit.x0 >= again.x - LIT_PAD * g720.k - 8, lit.y0 >= again.y - LIT_PAD * g720.k - 3], 'on the second line, round the bell written again').toEqual([true, true]);
         expect(lit.y0, 'and nothing lit on the first line').toBeGreaterThan(struck.y + struck.height);
+        // A bar a line: each line of the stave ends at its bar's line. (The stave of a board of cards has none: the last group.)
+        for (const b of [3, 7]) expect(inkAtEnd(held, g720, b), `the bar line that closes the line ending with beat ${b}`).toBeGreaterThan(0.9);
     });
 
     test('with Bell colours, each bell is the colour of its note\'s head on the stave, in the box lit: do red, re orange, ti pink', async ({ page }) => {
@@ -1118,7 +1166,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         expect((await hook(page, 'frameFingerprints', [midOf(2)]))[0].notes).toBe('lanes 2');
     });
 
-    test('a board of cards saved in lanes opens on the conveyor, and the report says the lanes show a tune written on the stave', async ({ page }) => {
+    test('a board of stave cards saved in lanes opens on the conveyor, and the report says what the lanes show: a tune written on the stave, or a board of bells', async ({ page }) => {
         const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
         const made = compileBoard({
             title: 'My Notation board', area: 'pitch', set: 'notation', tempo: 60,
@@ -1130,7 +1178,7 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         const inLanes = { ...made.project, styleConfig: { ...made.project.styleConfig, presentationMode: 'lanes', sheetMode: true } };
         await startMaking(page);
         const said = await loadAndWait(page, JSON.stringify(inLanes), { name: 'cards.json' });
-        expect(said.at(-1)).toContain('The video was saved in Lanes, which show a tune written on the stave in Notation, so it is shown in Conveyor.');
+        expect(said.at(-1)).toContain('The video was saved in Lanes, which show a tune written on the stave in Notation, or a board of bells, so it is shown in Conveyor.');
         expect(await presentation(page)).toBe('conveyor');
         await revealSettings(page);
         await expect(styleButton(page, 'lanes'), 'not shown').toBeHidden();
@@ -1238,5 +1286,395 @@ test.describe('See Song\'s lanes on a phone @lanes', () => {
             expectEdges(lit, box, `beat ${beat}: the beat's own box`);
         }
         expect(await page.evaluate(() => document.scrollingElement!.scrollWidth), 'no sideways scrolling').toBeLessThanOrEqual(390);
+    });
+});
+
+// ---- A board of bells ----
+
+const C_MAJOR = STAVE_KEYS[0], B_FLAT = STAVE_KEYS[4];
+/** Where a frame of a board of bells puts things: the lanes' layout for a tune with no bars, in the key do is on. */
+const geoOfBoard = (style: LanesStyle, w: number, h: number, key = C_MAJOR): LanesGeometry => lanesGeometry(style, w, h, FREE, key);
+/**
+ * The board's cards on its first page (beats 0 to 7) and its second (8 to 11), in each style, as [card, beat, beats].
+ * In the rows a line is eight beats: sol's two beats are one ta-a. In the grid a line is four: sol is cut at the line's
+ * end, its second ta tied on and its bell written again. The high do is held over the page's end in both.
+ */
+const BOARD_RHYTHM: Readonly<Record<LanesStyle, readonly (readonly Item[])[]>> = {
+    lanes: [[['ta', 0, 1], ['ta', 1, 1], ['ta', 2, 1], ['ta-a', 3, 2], ['ta-a', 5, 2], ['ta', 7, 1]], [['ta-a', 8, 2], ['ta', 10, 1], ['ta', 11, 1]]],
+    lanesGrid: [[['ta', 0, 1], ['ta', 1, 1], ['ta', 2, 1], ['ta', 3, 1], ['ta', 4, 1], ['ta-a', 5, 2], ['ta', 7, 1]], [['ta-a', 8, 2], ['ta', 10, 1], ['ta', 11, 1]]],
+};
+const BOARD_BELLS: Readonly<Record<LanesStyle, readonly (readonly Item[])[]>> = {
+    lanes: [[['do', 0, 1], ['re', 1, 1], ['mi', 2, 1], ['sol', 3, 2], ['la', 5, 2], ['do-high', 7, 1]], [['do-high', 8, 3], ['do', 11, 1]]],
+    lanesGrid: [[['do', 0, 1], ['re', 1, 1], ['mi', 2, 1], ['sol', 3, 1], ['sol', 4, 1], ['la', 5, 2], ['do-high', 7, 1]], [['do-high', 8, 3], ['do', 11, 1]]],
+};
+const boardItems = (style: LanesStyle, lane: 'rhythm' | 'pitch', page: number) => (lane === 'rhythm' ? BOARD_RHYTHM : BOARD_BELLS)[style][page];
+/** Whether a card of the board only goes on from a note struck before it: its beat is not one a card is struck on. */
+const boardGoesOn = ([, at]: Item) => !BOARD_STARTS.includes(at);
+const ALL_BEATS = Array.from({ length: BOARD_BEATS }, (_, b) => b);
+/** The music of the board open, as the project keeps it. */
+const boardMusic = async (page: Page) => ((await hook(page, 'getSources')).origin as any).resources?.find((r: { id: string }) => r.id === 'board');
+const lanesOffered = async (page: Page) => [await styleButton(page, 'lanes').isEnabled(), await styleButton(page, 'lanesGrid').isEnabled()];
+/**
+ * Where the stave of a frame of the board is lit: the gold frame round the box lit, which a board of bells has, its
+ * heads being in their bells' colours (LIT_LOOK.colours). Looked for on the stave's paper, clear of the lane's label; the
+ * frame is drawn across the box's outline, so its outer edge is the box's to a pixel or two.
+ */
+const boardLit = (f: Pixels, g: LanesGeometry) => extentIn(f, areaOf(g, 'notation').paper!, (c) => near(c, GOLD, 8));
+
+/**
+ * A page of the board in a style, read from a frame in which none of the page's cards is faded or lit over: every card in
+ * its own beat's column, as its file draws it; a card that only goes on paler, its edge in dashes.
+ */
+async function expectBoardCards(page: Page, f: Pixels, g: LanesGeometry, style: LanesStyle, pageNo: number, what: string): Promise<void> {
+    for (const lane of ['rhythm', 'pitch'] as const) {
+        const items = boardItems(style, lane, pageNo);
+        const shown = await cardsShown(page, f, g, lane, items, boardGoesOn);
+        expect(shown.map((c) => [c.card, c.at]), `${what}, ${lane}: each card in its own beat's column (${JSON.stringify(shown.map((c) => c.scores))})`)
+            .toEqual(items.map(([card, at]) => [card, at]));
+        for (const item of items) {
+            const [card, at] = item;
+            const full = shown.find((c) => c.at === at)!.full;
+            if (boardGoesOn(item)) {
+                expect(full, `${what}, ${lane} ${card} at ${at}: paler than its file`).toBeGreaterThan(8);
+                expect(inDashes(f, cardIn(g, lane, at)), `${what}, ${lane} ${card} at ${at}: its edge in dashes`).toBe(true);
+            } else expect(full, `${what}, ${lane} ${card} at ${at}: its file at full strength`).toBeLessThan(4);
+        }
+    }
+}
+
+test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', () => {
+    test.use({ viewport: { width: 1280, height: 720 } });
+
+    test('made in Pitch\'s Create and shown in Lanes: every card in its own beat\'s column, one bell a note; a stave with no bar line; each beat\'s box lit; the bell struck ringed while it sounds; the page turned after eight beats', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        const music = await boardMusic(page);
+        expect(music, 'a board of bells, not written on the stave').toMatchObject({ kind: 'pitch', set: 'pitch' });
+        expect(music.stave).toBeUndefined();
+        // Four beats in a bar is what the format holds for a board: nobody chose it, and the lanes draw no bars from it.
+        expect(music.definition).toMatchObject({ tonic: 60, tempo: 80, beatsPerBar: 4 });
+        expect(music.definition.events.map((e: { degree: number; octave: number; beats: number }) => [e.degree, e.octave, e.beats])).toEqual(BOARD.map((c) => [c.degree, c.octave, c.beats]));
+        await revealSettings(page);
+        expect(await presentation(page), 'a new board\'s video opens on the conveyor').toBe('conveyor');
+        for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), `${STYLE_NAMES[style]} is offered`).toBeVisible();
+        expect(await lanesOffered(page)).toEqual([true, true]);
+        await expect(page.locator('#lanes-not-now')).toBeHidden();
+        await chooseLanes(page, 'lanes');
+        await expect(page.locator('#btn-global-undo'), 'the pick is an edit, as any style is').toBeEnabled();
+        // A cue is a card: seven, each from the beat it is struck on for the beats it is held.
+        expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]), 'one cue a card')
+            .toEqual(BOARD.map((c, i) => [beatStart(BOARD_STARTS[i]), beatStart(BOARD_STARTS[i] + c.beats)]));
+        // What each frame is of: every beat of a held card is its own beat, lit in its own column.
+        const notes = (await hook(page, 'frameFingerprints', [BEFORE, ...ALL_BEATS.map(beatMiddle), beatStart(BOARD_BEATS) + 0.6])).map((f: { notes: string }) => f.notes);
+        expect(notes).toEqual(['lanes before', ...ALL_BEATS.map((b) => `lanes ${b}`), 'lanes 11']);
+
+        // Before the first beat, the first page: eight beats, whatever the format's four says.
+        const g = geoOfBoard('lanes', 640, 360);
+        expect([g.layout.perLine, g.layout.perPage]).toEqual([8, 8]);
+        const before = await frameAt(page, BEFORE, 360);
+        await expectBoardCards(page, before, g, 'lanes', 0, 'the first page');
+        for (const lane of ['rhythm', 'pitch'] as const) for (const [, at] of boardItems('lanes', lane, 0)) expect(ringed(before, cardIn(g, lane, at)), `${lane} at ${at}: none ringed before the first beat`).toBe(false);
+        // The second page, on the high do's third beat: the cards written again, paler, and the last do.
+        await expectBoardCards(page, await frameAt(page, beatMiddle(9), 360), g, 'lanes', 1, 'the second page');
+
+        // Each beat lights its own box on the stave, and nothing else there: the box is where a stave with no time
+        // signature and no bar's gap puts it.
+        for (const beat of ALL_BEATS) {
+            const f = await frameAt(page, beatMiddle(beat), 360);
+            const box = boxIn(g, beat);
+            expect(colourIn(f, box, PALE, 3).n, `beat ${beat}: its box lit, pale`).toBeGreaterThan(0.3 * box.width * box.height);
+            const lit = boardLit(f, g);
+            expect(lit.n, `beat ${beat}: in a gold frame`).toBeGreaterThan(40);
+            expectEdges(lit, box, `beat ${beat}: the beat's own box, and nothing else on the stave`);
+        }
+
+        // No bar line anywhere on the stave, where the same eight beats written in 4/4 have one after the fourth.
+        const g720 = geoOfBoard('lanes', 1280, 720);
+        const f720 = await frameAt(page, BEFORE, 720);
+        for (const b of [0, 1, 2, 3, 4, 5, 6]) expect(inkBetween(f720, g720, b), `no bar line after beat ${b}`).toBeLessThan(0.4);
+        // Nor one where a line ends: the stave is left open where the board goes on to the next page, and where it ends.
+        expect(inkAtEnd(f720, g720, 7), 'no bar line closes the first page\'s line').toBeLessThan(0.4);
+        const last720 = await frameAt(page, beatMiddle(9), 720);
+        expect(inkAtEnd(last720, g720, 11), 'no bar line where the board ends').toBeLessThan(0.4);
+        for (const b of [8, 9, 10]) expect(inkBetween(last720, g720, b), `no bar line after beat ${b}`).toBeLessThan(0.4);
+        // Sol is one bell and one ta-a over beats 3 and 4, with no tie under it and no second card in beat 4's column.
+        const column4 = pictureIn(g720, 'pitch', 4);
+        expect(unlikeMost(f720, { x: column4.x + 4, y: column4.y + 4, width: column4.width - 8, height: column4.height * 0.3 }, 12), 'no bell in beat 4\'s column').toBeLessThan(column4.width);
+        const sol = cardIn(g720, 'rhythm', 3);
+        expect(inkIn(f720, { x: sol.x + sol.width / 2, y: sol.y + sol.height + 1.5 * g720.k, width: sol.width, height: 10 * g720.k }), 'no tie under sol\'s ta-a').toBe(0);
+
+        // On sol's second beat its bell, struck on the beat before, is still the one ringed, and says a minim.
+        const held = await frameAt(page, beatMiddle(4), 720);
+        expect([ringed(held, cardIn(g720, 'pitch', 3)), ringed(held, cardIn(g720, 'rhythm', 3))], 'sol\'s cards ringed on its second beat').toEqual([true, true]);
+        expect(ringed(held, cardIn(g720, 'pitch', 5)), 'la is not').toBe(false);
+        expect(badgeInk(held, pictureIn(g720, 'pitch', 3)), 'the bell says how long its note is').toBeGreaterThan(20);
+        // On the second page the high do's cards only go on: none of them is ringed, on any of its beats there.
+        for (const beat of [8, 9, 10]) {
+            const f = await frameAt(page, beatMiddle(beat), 720);
+            expect([ringed(f, cardIn(g720, 'pitch', 8)), ringed(f, cardIn(g720, 'rhythm', 8)), ringed(f, cardIn(g720, 'rhythm', 10))], `beat ${beat}: no card written again is ringed`).toEqual([false, false, false]);
+        }
+        const last = await frameAt(page, beatMiddle(11), 720);
+        expect([ringed(last, cardIn(g720, 'pitch', 11)), ringed(last, cardIn(g720, 'rhythm', 11))], 'the last do, struck on the second page, is ringed').toEqual([true, true]);
+    });
+
+    test('in Lanes grid: lines of four beats, sol cut at its line\'s end with its bell written again; the Key in Audio is the key of the stave, and changes neither the cards nor the cues', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanesGrid');
+        const g = geoOfBoard('lanesGrid', 640, 360);
+        expect([g.layout.perLine, g.layout.lines, g.layout.perPage]).toEqual([4, 2, 8]);
+        const before = await frameAt(page, BEFORE, 360);
+        await expectBoardCards(page, before, g, 'lanesGrid', 0, 'the first page');
+        await expectBoardCards(page, await frameAt(page, beatMiddle(9), 360), g, 'lanesGrid', 1, 'the second page');
+        // The stave has no bar line: its lines are four beats, and no line is drawn between any two of them.
+        const g720 = geoOfBoard('lanesGrid', 1280, 720);
+        const f720 = await frameAt(page, BEFORE, 720);
+        for (const b of [0, 1, 2, 4, 5, 6]) expect(inkBetween(f720, g720, b), `no bar line after beat ${b}`).toBeLessThan(0.4);
+        // Nor at the end of either line, nor where the board ends on the next page.
+        for (const b of [3, 7]) expect(inkAtEnd(f720, g720, b), `no bar line closes the line ending with beat ${b}`).toBeLessThan(0.4);
+        expect(inkAtEnd(await frameAt(page, beatMiddle(9), 720), g720, 11), 'no bar line where the board ends').toBeLessThan(0.4);
+        for (const beat of [0, 3, 4, 7, 8, 11]) {
+            const f = await frameAt(page, beatMiddle(beat), 360);
+            expectEdges(boardLit(f, g), boxIn(g, beat), `beat ${beat}: the beat's own box, and nothing else on the stave`);
+        }
+
+        // The fourth square says the board's name and, under it, where do is and no more: "do is C" is a short line in
+        // the square's middle. A time and a dot before it would make it more than twice as wide.
+        const about = g.about!;
+        const said = extentIn(before, { x: about.x, y: about.y + about.height * 0.54, width: about.width, height: about.height * 0.2 }, ([r, gr, b]) => 0.2126 * r + 0.7152 * gr + 0.0722 * b < 120);
+        expect(said.n, 'a line under the name').toBeGreaterThan(20);
+        expect((said.x1 - said.x0) / about.width, `"do is C", and no time before it (from ${said.x0} to ${said.x1})`).toBeLessThan(0.21);
+        expect(Math.abs((said.x0 + said.x1) / 2 - (about.x + about.width / 2)), 'in the middle').toBeLessThan(0.04 * about.width);
+
+        // Do on B flat: two flats on the stave, so its boxes start further in, and do is under middle C. The cards and
+        // the cues are as they were; the fourth square says another do.
+        const cues = await hook(page, 'getTimings');
+        await setAudio(page, { key: 58 });
+        expect(await presentation(page), 'still in the grid').toBe('lanesGrid');
+        expect((await boardMusic(page)).definition.tonic).toBe(58);
+        expect(await hook(page, 'getTimings')).toEqual(cues);
+        const flat = geoOfBoard('lanesGrid', 640, 360, B_FLAT);
+        expect(flat.layout.firstBox).toBeGreaterThan(g.layout.firstBox);
+        const inFlat = await frameAt(page, BEFORE, 360);
+        await expectBoardCards(page, inFlat, flat, 'lanesGrid', 0, 'with do on B flat');
+        expect(differ(before, inFlat, areaOf(g, 'notation').rect), 'the stave is another key\'s').toBeGreaterThan(1);
+        expect(differ(before, inFlat, g.about!), 'the fourth square says another do').toBeGreaterThan(0.3);
+        const beat0 = await frameAt(page, beatMiddle(0), 360);
+        expectEdges(boardLit(beat0, flat), boxIn(flat, 0), 'beat 0 in B flat: the box after the two flats');
+    });
+
+    test('a key the stave does not write: the lanes are not to be had and a note says why in musical words; a video in lanes is shown on the conveyor, and says so; a key it writes offers them again', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanes');
+        const note = page.locator('#lanes-not-now');
+        await setAudio(page, { key: 63 });
+        await revealSettings(page);
+        expect(await presentation(page), 'not in lanes').toBe('conveyor');
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes).not.toMatch(/^lanes/);
+        for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), 'still shown, so that the note has something to be about').toBeVisible();
+        expect(await lanesOffered(page)).toEqual([false, false]);
+        await expect(note).toBeVisible();
+        await expect(note).toHaveText('The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.');
+        // A key the stave writes: offered again, and the note gone. The style is the person's to pick again.
+        await setAudio(page, { key: 65 });
+        await revealSettings(page);
+        await expect(note).toBeHidden();
+        expect(await lanesOffered(page)).toEqual([true, true]);
+        expect(await presentation(page)).toBe('conveyor');
+        await chooseLanes(page, 'lanes');
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes).toBe('lanes 2');
+    });
+
+    test('a card taken off the board in See Song: the lanes are not to be had and a note says why, the video is on the conveyor; Undo brings them back', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanes');
+        const saved = await saveAnyway(page);
+        expect(saved.styleConfig.presentationMode).toBe('lanes');
+        const note = page.locator('#lanes-not-now');
+        const shows = async () => (await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes;
+        // Opened in See Song on its board: the second card taken off, then on to the video as a person goes.
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'define-symbols-view' }), { name: 'bells.json' });
+        await settle(page);
+        const tiles = async (): Promise<Rect[]> => (await hook(page, 'getPages'))[0].tiles;
+        expect(await tiles(), 'seven cards').toHaveLength(7);
+        await clickTile(page, 1);
+        await page.keyboard.press('Delete');
+        expect(await tiles(), 'six cards').toHaveLength(6);
+        await page.locator('#btn-goto-order').click();
+        await orderReady(page);
+        await finishOrder(page);
+        await page.locator('#btn-finish-sync').click();
+        await expect(page.locator('#result-view')).toBeVisible();
+        await revealSettings(page);
+        expect(await presentation(page), 'the style chosen is kept').toBe('lanes');
+        await expect(note).toBeVisible();
+        await expect(note).toHaveText('The lanes need the cues as Pitch\'s Create made them, one a card in the order the board is read. Undo the change, or make the video again from the board.');
+        expect(await lanesOffered(page)).toEqual([false, false]);
+        expect(await shows(), 'shown on the conveyor').not.toMatch(/^lanes/);
+        await page.locator('#btn-global-undo').click();
+        await expect(note).toBeHidden();
+        expect(await lanesOffered(page)).toEqual([true, true]);
+        expect(await shows(), 'in lanes again').toBe('lanes 2');
+    });
+
+    test('a project file whose cards are not in the order the board is read opens on the conveyor, the report says why, and the lanes are not to be had; as it was saved, it opens in lanes', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanes');
+        const saved = await saveAnyway(page);
+        expect(saved.globalSequence, 'seven cues, a card each').toHaveLength(7);
+        // The second and third cues changed places: re's card and mi's are where they were, and are played the other way round.
+        const swapped = structuredClone(saved);
+        [swapped.globalSequence[1], swapped.globalSequence[2]] = [swapped.globalSequence[2], swapped.globalSequence[1]];
+        // Opened in See Song, which shows the file as it is. (Pitch's Create would make the video again from the board,
+        // and so put its cues back in the order the board is read.)
+        await openApp(page);
+        const said = await loadAndWait(page, JSON.stringify(swapped), { name: 'swapped.json' });
+        expect(said.at(-1)).toContain('The video was saved in Lanes, which need its cues as Pitch\'s Create made them, one a card in the order the board is read, so it is shown in Conveyor.');
+        expect(await hook(page, 'getTimings'), 'seven cues still').toHaveLength(7);
+        expect(await presentation(page)).toBe('conveyor');
+        await revealSettings(page);
+        await expect(page.locator('#lanes-not-now')).toBeVisible();
+        await expect(page.locator('#lanes-not-now')).toHaveText('The lanes need the cues as Pitch\'s Create made them, one a card in the order the board is read. Undo the change, or make the video again from the board.');
+        expect(await lanesOffered(page)).toEqual([false, false]);
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes, 'shown on the conveyor').not.toMatch(/^lanes/);
+
+        await openApp(page);
+        expect((await loadAndWait(page, JSON.stringify(saved), { name: 'bells.json' })).join(' ')).not.toContain('shown in Conveyor');
+        expect(await presentation(page)).toBe('lanes');
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes).toBe('lanes 2');
+    });
+
+    test('saved and opened again, as its project file and as its package, a board of bells is in lanes as it was: every frame the same', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await setAudio(page, { key: 62 });
+        await chooseLanes(page, 'lanesGrid');
+        const TIMES = [BEFORE, ...ALL_BEATS.map(beatMiddle), beatStart(BOARD_BEATS) + 0.6];
+        const made = await hook(page, 'frameFingerprints', TIMES);
+        const saved = await saveAnyway(page);
+        expect(saved.styleConfig.presentationMode).toBe('lanesGrid');
+        const pkg = await saveAll(page);
+
+        await startCards(page);
+        const said = await loadAndWait(page, JSON.stringify(saved), { name: 'bells.json' });
+        expect(said.join('\n')).not.toMatch(/Lanes/);
+        expect((await hook(page, 'getView')).view).toBe('result-view');
+        expect(await presentation(page)).toBe('lanesGrid');
+        expect(await hook(page, 'frameFingerprints', TIMES), 'its project file').toEqual(made);
+        await expect(page.locator('#btn-global-undo'), 'opened in lanes, not changed to them').toBeDisabled();
+
+        await startCards(page);
+        const told = await openFile(page, { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer });
+        expect(told.join('\n')).not.toMatch(/Lanes/);
+        expect(await presentation(page)).toBe('lanesGrid');
+        expect(await hook(page, 'frameFingerprints', TIMES), 'its package').toEqual(made);
+    });
+
+    test('a stage that hides a card covers every beat of it in all three lanes, and leaves the cards either side as they were', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanes');
+        const saved = await saveAnyway(page);
+        // Stages are given on the Sync view, in See Song: the fourth card, sol, hidden from stage 1, as a blank tile.
+        await openApp(page);
+        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'bells.json' });
+        await stagesSwitch(page).check();
+        await levelButton(page, 1).click();
+        await navItems(page).nth(3).click();
+        await modeButton(page, 'Blank tile').click();
+        expect((await hook(page, 'getStages')).steps).toEqual([0, 0, 0, 1, 0, 0, 0]);
+        expect(await presentation(page), 'still in lanes').toBe('lanes');
+        const g = geoOfBoard('lanes', 640, 360);
+        const t = beatMiddle(0);
+        const full = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, 360, { stage: 0 }));
+        const stage = await pixelsOf(page, await hook(page, 'exportFrameAt', 'stage', t, 360, { stage: 1 }));
+        // Sol is held two beats, 3 and 4: both boxes on the stave are covered, and its card in each card lane.
+        for (const b of [3, 4]) {
+            const box = coveredOf(boxIn(g, b), 1);
+            expect(unlikeMost(stage, box, 12), `the stave's box of beat ${b}: covered, one colour`).toBe(0);
+        }
+        expect(differ(full, stage, boxIn(g, 3)), 'the note in beat 3\'s box is gone').toBeGreaterThan(2);
+        for (const lane of ['rhythm', 'pitch'] as const) {
+            expect(differ(full, stage, pictureIn(g, lane, 3)), `${lane}: sol's card is covered`).toBeGreaterThan(8);
+            expect(unlikeMost(stage, coveredOf(pictureIn(g, lane, 3), 1), 12), `${lane}: its cover is one colour`).toBe(0);
+        }
+        // Every other card and box of the page is as the full video has it.
+        for (const b of [1, 2, 5, 7]) {
+            expect(differ(full, stage, boxIn(g, b)), `box ${b} as it was`).toBeLessThan(0.5);
+            for (const lane of ['rhythm', 'pitch'] as const) expect(differ(full, stage, pictureIn(g, lane, b)), `${lane} at ${b} as it was`).toBeLessThan(0.5);
+        }
+    });
+
+    test('the lanes are for bells: a board of hand signs or of written note cards is not offered them', async ({ page }) => {
+        test.setTimeout(200_000);
+        await makeTheBoard(page, HAND_SIGNS);
+        await revealSettings(page);
+        for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), `hand signs: ${STYLE_NAMES[style]}`).toBeHidden();
+        await expect(page.locator('#lanes-not-now')).toBeHidden();
+        await startCards(page, WRITTEN_NOTES);
+        for (const [name, beats] of [['C', 1], ['E', 2], ['G', 1]] as const) await place(page, name, beats);
+        await makeCardsVideo(page);
+        await revealSettings(page);
+        for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), `written notes: ${STYLE_NAMES[style]}`).toBeHidden();
+        await expect(page.locator('#lanes-not-now')).toBeHidden();
+    });
+
+    test('the Full video of a board of bells exported is the preview, frame for frame: a held beat\'s own frame, and the second page\'s', async ({ page }) => {
+        test.setTimeout(300_000);
+        await makeTheBoard(page);
+        await chooseLanes(page, 'lanes');
+        await setExportSize(page, 720);
+        const frameOf = (beat: number) => Math.round(beatMiddle(beat) * FPS);
+        const shown = new Map<number, string>();
+        for (const beat of [3, 4, 9]) shown.set(beat, await hook(page, 'frameAtSize', frameOf(beat) / FPS, 720));
+        const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 240 });
+        const a = await analyseVideo(page, file.buffer, [
+            { frame: frameOf(3), png: shown.get(3)! }, { frame: frameOf(3), png: shown.get(4)! },
+            { frame: frameOf(4), png: shown.get(4)! }, { frame: frameOf(4), png: shown.get(9)! },
+            { frame: frameOf(9), png: shown.get(9)! }, { frame: frameOf(9), png: shown.get(3)! },
+        ]);
+        expect(a.video).toMatchObject({ width: 1280, height: 720 });
+        for (const [i, beat] of [3, 4, 9].entries()) {
+            expect(a.psnr[2 * i], `beat ${beat}: the video's frame is the preview's (${a.psnr[2 * i]} dB)`).toBeGreaterThanOrEqual(30);
+            expect(a.psnr[2 * i] - a.psnr[2 * i + 1], `beat ${beat}: and clearly not another beat's`).toBeGreaterThan(1.5);
+        }
+    });
+
+    test('the Full video of a board in Lanes grid has a card only the grid says a note with: its picture is asked for before the export\'s first frame', async ({ page }) => {
+        test.setTimeout(300_000);
+        // Do, re, then mi for four beats, then sol and la: the rows say mi ta-a-a-a; the grid's line ends after two of its
+        // beats, so the grid says it ta-a, tied to ta-a. The ta-a card's file (a hashed name, so not ta-a-a-a's) cannot
+        // be had until it is let through.
+        let failing = true;
+        const asked = { failed: 0, loaded: 0 };
+        await page.route(/\/assets\/ta-a-[\w-]{8}\.jpg$/, (route) => {
+            if (failing) { asked.failed++; return route.abort(); }
+            asked.loaded++;
+            return route.fallback();
+        });
+        await startCards(page);
+        for (const [name, beats] of [['Do', 1], ['Re', 1], ['Mi', 4], ['Sol', 1], ['La', 1]] as const) await place(page, name, beats);
+        await makeCardsVideo(page);
+        await chooseLanes(page, 'lanesGrid');
+        await setExportSize(page, 720);
+        // Beat 2: mi struck, its ta-a in the first line and the ta-a tied to it at the start of the second.
+        const at = Math.round(beatMiddle(2) * FPS);
+        const without = await hook(page, 'frameAtSize', at / FPS, 720);
+        expect(asked.failed, 'the ta-a card was asked for and could not be loaded').toBeGreaterThan(0);
+        expect(asked.loaded).toBe(0);
+        // It can be had now, and nothing is drawn before the export: only the export's own wait can load it in time.
+        failing = false;
+        const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 240 });
+        const askedByExport = asked.loaded;
+        const shown = await hook(page, 'frameAtSize', at / FPS, 720);
+        expect(shown, 'the frame with the cards is not the frame without them').not.toBe(without);
+        const a = await analyseVideo(page, file.buffer, [{ frame: at, png: shown }, { frame: at, png: without }]);
+        expect(a.psnr[0], `beat 2: the video's frame has the ta-a cards (${a.psnr[0]} dB)`).toBeGreaterThanOrEqual(30);
+        expect(a.psnr[0] - a.psnr[1], 'and is clearly not the frame drawn without them').toBeGreaterThan(3);
+        expect(askedByExport, 'the export asked for the card again before its first frame').toBeGreaterThan(0);
     });
 });
