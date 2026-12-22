@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { checkAlignment } from '../../src/audio/align';
 import { correctedLength, correctedTrack } from '../../src/audio/align-apply';
 import {
-    MIX_SLIDE_SEC, VERSION_KINDS, VOICE_CHOICE, fileTag, gainOf, mix, mixLength, percent, place, reducedVocal, refusalWords, versionName,
-    voiceWords, type ReducedRefusal, type TrackPair,
+    BY_EAR_WORDS, MIX_SLIDE_SEC, VERSION_KINDS, VOICE_CHOICE, fileTag, gainOf, mix, mixLength, panelWords, percent, place, reducedVocal,
+    refusalWords, versionName, voiceWords, type Reduced, type ReducedRefusal, type TrackPair,
 } from '../../src/audio/versions';
 import { mixRecording } from '../../src/runtime/versions';
 import { SONG30, backingAt, render, rms, seeded, voiceAt } from './align-songs';
@@ -127,6 +127,7 @@ describe('whether two tracks may be mixed', () => {
     };
     const moved = { offsetSec: 0.35, driftPpm: 0, checked: false }, listened = { offsetSec: 0, driftPpm: 0, checked: true };
     const both = { offsetSec: 0, driftPpm: 120, checked: true }, untouched = { offsetSec: 0, driftPpm: 0, checked: false };
+    const faster = { offsetSec: 0, driftPpm: -300, checked: false };
 
     it('two tracks that the check finds lined up, and is at least fairly sure of, may be: the gain is the check\'s level', () => {
         const r = reducedVocal(pair());
@@ -172,6 +173,7 @@ describe('whether two tracks may be mixed', () => {
             expect(why(pair({ check }))).toBe('not-lined-up');
             expect(why(pair({ check, held: untouched }))).toBe('not-lined-up');
             expect(why(pair({ check, held: moved }))).toBe('allowed');
+            expect(why(pair({ check, held: faster })), 'a change of speed alone is a correction too').toBe('allowed');
             expect(why(pair({ check, held: listened }))).toBe('allowed');
             expect(why(pair({ check, held: both }))).toBe('allowed');
         }
@@ -230,6 +232,8 @@ describe('whether two tracks may be mixed', () => {
         const check = { ...sure, status: 'offset' as const, offsetSec: 1.25, driftPpm: 0 };
         // The check took a repeat of the song for the song: the teacher set it back by ear.
         expect(place(check, { offsetSec: 0.012, driftPpm: 0 })).toEqual({ place: { offsetSec: 0.012, driftPpm: 0 }, byEar: true });
+        // More than two thousandths apart at the start, though they have met by the end.
+        expect(place({ ...sure, offsetSec: 0.0025, driftPpm: -10 }, { offsetSec: 0, driftPpm: 0 }).byEar).toBe(true);   // 2.5 ms, then 0.7 ms
         // More than two thousandths apart at the start, or only by the end of the song.
         expect(place({ ...sure, offsetSec: 0.0021 }, { offsetSec: 0, driftPpm: 0 }).byEar).toBe(true);
         expect(place({ ...sure, offsetSec: 0.002 }, { offsetSec: 0, driftPpm: 0 }).byEar).toBe(false);
@@ -278,6 +282,34 @@ describe('what each version is called', () => {
     });
 });
 
+describe('what the panel says', () => {
+    const allowed: Reduced = { ok: true, gain: 1, place: { offsetSec: 0, driftPpm: 0 }, byEar: false };
+    const byEar: Reduced = { ...allowed, byEar: true };
+    const refused: Reduced = { ok: false, why: 'not-lined-up' };
+
+    it('before a Reduced vocal is made: that none is, or why none can be', () => {
+        expect(panelWords(null, allowed)).toEqual({ state: 'No Reduced vocal has been made for this project yet.', caution: '' });
+        expect(panelWords(null, refused)).toEqual({ state: refusalWords('not-lined-up'), caution: '' });
+        expect(panelWords(null, { ok: false, why: 'one-track' }).state).toBe(refusalWords('one-track'));
+    });
+
+    it('once one is made: its level, and a caution where the two tracks were lined up by ear', () => {
+        expect(panelWords(0.35, allowed)).toEqual({ state: 'The singing is at 35% of its level.', caution: '' });
+        expect(panelWords(0.35, byEar)).toEqual({ state: 'The singing is at 35% of its level.', caution: BY_EAR_WORDS });
+        expect(BY_EAR_WORDS).toBe('The backing track was lined up by ear, not where the check measured it. Two tracks a little apart sound hollow when they are mixed, so listen before you rely on it.');
+        // The caution is about a mix: where none is made, there is nothing to be careful of yet.
+        expect(panelWords(null, byEar)).toEqual({ state: 'No Reduced vocal has been made for this project yet.', caution: '' });
+    });
+
+    it('one that was made and cannot be made now says both: that the project has it, and why not now', () => {
+        expect(panelWords(0.35, refused)).toEqual({
+            state: 'This project has a Reduced vocal, with the singing at 35% of its level, but it cannot be made now. '
+                + 'The backing track does not line up with the full track yet. Line it up first, then make the Reduced vocal.',
+            caution: '',
+        });
+    });
+});
+
 describe('the mix as a recording', () => {
     /** A recording as a browser gives one, and one to write into. */
     const recording = (rate: number, ...channels: Float32Array[]) => ({
@@ -302,6 +334,15 @@ describe('the mix as a recording', () => {
         expect(made).toEqual([{ channels: 2, length: 20500, rate }]);
         expect(rests).toBe(2);   // three stretches
         const want = mix([fl, fr], [b], 0.35, 0.8);
+        for (const ch of [0, 1]) expect(worst(out.getChannelData(ch), (i) => want[ch][i]), `channel ${ch}`).toBe(0);
+    });
+
+    it('has as many channels as the track with more, whichever that is', async () => {
+        made.length = 0;
+        const one = noise(25, 50), l = noise(26, 50), r = noise(27, 50);
+        const out = await mixRecording(recording(1000, one), recording(1000, l, r), 0.4, 0.5, make);
+        expect(made).toEqual([{ channels: 2, length: 50, rate: 1000 }]);
+        const want = mix([one], [l, r], 0.4, 0.5);
         for (const ch of [0, 1]) expect(worst(out.getChannelData(ch), (i) => want[ch][i]), `channel ${ch}`).toBe(0);
     });
 

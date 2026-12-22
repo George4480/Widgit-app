@@ -106,6 +106,9 @@ export type ReducedRefusal =
     /** The check is not sure they belong together, and no teacher has listened and said that they do. */
     | 'unsure';
 
+/** Every reason, in the order `reducedVocal` asks them. */
+export const REDUCED_REFUSALS: readonly ReducedRefusal[] = ['one-track', 'checking', 'unchecked', 'incompatible', 'partial', 'not-lined-up', 'unsure'];
+
 /** What is known of the two tracks a project holds. */
 export interface TrackPair {
     /** The project has a full and a backing track of the teacher's own. */
@@ -228,3 +231,23 @@ export function refusalWords(why: ReducedRefusal): string {
 
 /** A Reduced vocal's level in a sentence: "The singing is at 35% of its level." */
 export const voiceWords = (voice: number): string => `The singing is at ${percent(voice)}% of its level.`;
+
+/** Said of a mix whose backing track a teacher put in place by ear. */
+export const BY_EAR_WORDS = 'The backing track was lined up by ear, not where the check measured it. '
+    + 'Two tracks a little apart sound hollow when they are mixed, so listen before you rely on it.';
+
+/**
+ * What the Reduced vocal's panel says: the state of the version in a sentence or two, and a caution where the mix
+ * rests on a teacher's ear. `voice` is the level the project holds, or null where no Reduced vocal has been made.
+ */
+export function panelWords(voice: number | null, reduced: Reduced): { state: string; caution: string } {
+    if (reduced.ok === false) {
+        const why = refusalWords(reduced.why);
+        return {
+            state: voice === null ? why : `This project has a Reduced vocal, with the singing at ${percent(voice)}% of its level, but it cannot be made now. ${why}`,
+            caution: '',
+        };
+    }
+    if (voice === null) return { state: 'No Reduced vocal has been made for this project yet.', caution: '' };
+    return { state: voiceWords(voice), caution: reduced.byEar ? BY_EAR_WORDS : '' };
+}

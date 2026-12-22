@@ -175,6 +175,17 @@ describe('from the running app to the file', () => {
         expect(file.versions).toEqual(reduced(0.6));
     });
 
+    it('the model holds a copy of the draft\'s record, and the file a copy of the model\'s', () => {
+        const draft = draftFromSnapshot(snapshot({ versions: reduced(0.6) }));
+        const { model } = buildModel(draft);
+        expect(model.versions).toEqual(reduced(0.6));
+        draft.versions!.reducedVocal.voice = 0.2;
+        expect(model.versions!.reducedVocal.voice).toBe(0.6);
+        const file = serialize(model, DATE);
+        file.versions!.reducedVocal.voice = 0.9;
+        expect(model.versions!.reducedVocal.voice).toBe(0.6);
+    });
+
     it('the draft holds a copy, not the app\'s own record', () => {
         const versions: ModelVersions = reduced(0.6);
         const draft = draftFromSnapshot(snapshot({ versions }));

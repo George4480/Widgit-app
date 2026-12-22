@@ -19,6 +19,7 @@ import { analyseVideo, exportFile, matchPcm, SOURCE_LAG_MAX } from './support/ex
 import { fixtureFile, ROOT } from './support/fixtures';
 import { loadAndWait, settle } from './migration/helpers';
 import { buildProject, loadSpec, type ProjectSpec } from './support/project';
+import { near, quarterLevels, soundOf } from './support/sound';
 import { ANALYSIS_RATE, fineLag, toAnalysis } from '../../src/audio/align';
 import { fixture, rms } from '../unit/align-songs';
 
@@ -44,32 +45,6 @@ async function reopened(page: Page): Promise<void> {
     await expect.poll(async () => (await hook(page, 'getView')).view).toBe('result-view');
 }
 
-/** `seconds` of an exported video's sound from each of `from`, as one channel at 48 kHz, decoded by the page. */
-async function soundOf(page: Page, video: Buffer, from: number[], seconds = 3): Promise<Float32Array[]> {
-    const url = `/__alignment__/${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    await page.route(`**${url}`, (route) => route.fulfill({ status: 200, contentType: 'application/octet-stream', body: video }));
-    try {
-        const parts = await page.evaluate(async ({ url, from, seconds }) => {
-            const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await (await fetch(url)).arrayBuffer());
-            return from.map((at) => {
-                const start = Math.round(at * audio.sampleRate), count = Math.round(seconds * audio.sampleRate);
-                const mix = new Float32Array(count);
-                for (let c = 0; c < audio.numberOfChannels; c++) {
-                    const d = audio.getChannelData(c);
-                    for (let i = 0; i < count; i++) mix[i] += (d[start + i] ?? 0) / audio.numberOfChannels;
-                }
-                const bytes = new Uint8Array(mix.buffer);
-                let text = '';
-                for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-                return btoa(text);
-            });
-        }, { url, from, seconds });
-        return parts.map((p) => new Float32Array(new Uint8Array(Buffer.from(p, 'base64')).buffer));
-    } finally {
-        await page.unroute(`**${url}`);
-    }
-}
-
 /**
  * How far the Backing video's sound is behind the Full video's at each of `from` seconds, in seconds: the two decoded
  * as a player decodes them, and compared over two seconds as the check compares a window. Both were written by the
@@ -81,13 +56,6 @@ async function lagsBetween(page: Page, full: Buffer, backing: Buffer, from: numb
     return from.map((_, i) => fineLag(heard(a[i]), ANALYSIS_RATE / 2, heard(b[i]), ANALYSIS_RATE / 2).lag / ANALYSIS_RATE);
 }
 
-/** The loudness of each quarter second of four seconds of a fixture track from `from` seconds. */
-function quarterLevels(name: string, from: number): number[] {
-    const { sampleRate, channels } = fixture(name);
-    const block = sampleRate / 4;
-    return Array.from({ length: 16 }, (_, i) => rms(channels[0].subarray(Math.round(from * sampleRate + i * block), Math.round(from * sampleRate + (i + 1) * block))));
-}
-const near = (got: number[], want: number[]): number => Math.max(...want.map((w, i) => Math.abs((got[i] ?? 0) - w) / w));
 
 test.describe('@alignment a project just made', () => {
     test('with a backing track 350 ms late: the check lines it up and says so, and Undo takes it back', async ({ page }) => {

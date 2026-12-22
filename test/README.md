@@ -981,6 +981,12 @@ loads, and that saving loses nothing.
   the committed file's by up to 2 µs: each is within 1 µs of its target, because
   Chromium keeps media time in whole microseconds.
 
+  Formats 0.2.2 and 0.2.3 are written only by a project that holds what they add (a
+  track correction; a Reduced vocal), so no reference project saves as either. Each
+  has one file made for it and committed with the state it loads as: `0.2.2/basic-late`
+  and `0.2.3/basic-late-reduced`. They are opened and saved again like the rest
+  ("canonical round trip" and "loads as recorded"), and are not rewritten by a round trip.
+
   Each round trip compares its save with the committed file of the same version.
   So the commit that first saves a new version writes that version's files, and
   each later commit that changes what a reference project saves rewrites them;
@@ -1659,6 +1665,102 @@ against each break.
 - A comparison of two long runs of samples that fails takes minutes to print, which made a break look like a test that
   never ends. The tests now say where two runs first differ.
 
+## Named versions: Full, Reduced vocal, Backing only
+
+One project, one set of pictures and cue times, three versions of its sound (`docs/delivery-plan.md`, "named versions
+of the same song"; `docs/plan.md`, "Voice blend"). Full is the full track and Backing only the backing track, each
+exactly as before there were versions. The Reduced vocal is the two mixed so that the singing is quieter:
+`level × full + (1 − level) × gain × backing` (`src/audio/versions.ts`), made in the app by `reducedVocalSound`
+(`index.tsx`) and asked for in a panel (`src/ui/versions-panel.ts`). What a project keeps is the level alone
+(`versions.reducedVocal.voice`, format 0.2.3, `src/project/versions.ts`).
+
+| File | What it holds |
+|---|---|
+| `test/unit/versions.test.ts` | The mix, sample by sample: the sum, channels, lengths, a part of the whole, what it refuses. When two tracks may be mixed, and each refusal with its words. Where the backing track is read for the mix. Each version's name on the page and in a file's name. The panel's words. The mix as a recording, made a stretch at a time. And from the check to the mix on a generated song: a backing file 400 ms late and a quarter louder, lined up and mixed, is the band as it was and the singing at a third |
+| `test/unit/project-versions.test.ts` | The saved record: what a file may hold, what is left out and said, that only a project holding a Reduced vocal is written as 0.2.3 (one with a correction alone stays 0.2.2, every other 0.2.1), a board made from cards, and from the running app to the file |
+| `test/unit/export-failure.test.ts` | One more: a Reduced vocal refused at export is told in its panel's own words |
+| `test/e2e/versions.spec.ts` | In the built app: making, setting and removing the version, Undo, save and reopen; the three videos by name with the same pictures; the sound the app hands the encoder against the sum, and the sound in the video files against each other; each refusal on a real pair; the listening loop |
+| `test/e2e/support/sound.ts` | The helpers `soundOf` (a file's sound as the page decodes it), `quarterLevels` and `near`, shared with the alignment tests |
+| `test/fixtures/formats/0.2.3/basic-late-reduced.json` | A committed 0.2.3 file: a correction and a Reduced vocal, for the round-trip tests and for every older build to open |
+
+**The task's "Done when", clause by clause.**
+
+| Clause | Shown by |
+|---|---|
+| Each version exports by name | The three files are `…_full`, `…_reduced_vocal_35` and `…_backing`, of the kind the browser says it can make |
+| With the same frames and cue times as the others | In each of the three: the middle of step 3 is the picture the app draws there (30 dB and over against it), step 3 shows until the frame before the change to step 4 and step 4 from the frame after (each 3 dB clearer than the other); the same number of frames, the same size, the same first and last frame times, the same length of sound |
+| Full's sound is the full track | The Full video's decoded sound has the same hash as the Full video made before the project had a Reduced vocal |
+| Backing's is the aligned backing, unchanged where no correction was accepted | The same, for the Backing video. (That a correction moves it is the alignment tests' row 1b.9.) |
+| Reduced at level v matches the formula within a stated tolerance | **As the app hands it to the encoder:** every sample of three seconds from 0, 10 and 25 s is within one part in a million of full scale of `0.35 × full + 0.65 × gain × backing`, worked out in the test from the two tracks as the browser decodes them. The same for the track 350 ms late, read 350 ms on. **In the video file,** where the encoder is not exact: what is left of the Reduced vocal's sound once 0.35 of the Full video's and 0.65 × gain of the Backing video's are taken away is under 5% of it (1.2% to 1.4% measured, WebM with Opus), and against either of the other two alone over 15% (53% and 28% measured) |
+| Each refused case has a test and its message | On real pairs in the app: a part missing; another song's track; a track 350 ms late, not lined up; a check that is not sure (eight seconds of backing under thirty of song, lined up by ear); a check still running; a check that could not be made (no Worker). One track: no button, and the rule says so. Each with the words the panel shows; all seven again, with their words, in the unit tests. And asked of the app itself (the hook `getReducedSound`), a refused mix is not made |
+| A version survives undo, save and reopen | Made, set to 35%, by the keyboard to 40% and back, removed, made again: each one step, Undo and Redo through all of them. Saved as a project file (0.2.3, `versions`) and as a package, opened: held, shown, and its video can be made. Removed and saved: the file is 0.2.1 again |
+| A file saved here opens in the older builds the compatibility check keeps | `npm run compat-check`: each of the four builds opens `0.2.3/basic-late-reduced`, shows what the file says, and saved again drops `versions` (and `timing`) as listed |
+| The whole Chromium suite passes with A's tests untouched | The suite's count is in the changelog entry |
+
+**Why the mix does not take the Backing video's place for the backing track.** The alignment check calls two tracks
+within 2 ms "lined up" and moves nothing, so that small offsets never change a Backing video. That is right for a
+video and wrong for a mix. A band added to itself a time τ apart is cancelled at 1 ÷ 2τ and its odd multiples: at
+τ = 1 ms, at 500 Hz, 1.5 kHz and on (wholly at a level of one half; by 10 dB at 35%). So `place` reads the backing
+track where the check measured it, to the sample, wherever that is within those 2 ms of where the Backing video plays
+it. Measured here on a generated song at 44.1 kHz: a track 1.2925 ms late (57 samples) is called lined up and measured
+at 1.2967 ms; one in step is measured at 0.0038 ms; a difference of speed of 1, 3 and 10 parts in a million at 1.05,
+3.04 and 10.04. A difference of speed that would move the song's end by under 20 millionths of a second (less than a
+sample) is left out, so that a pair with none is moved by whole samples and every sample of it is as it was. Where a
+teacher's own correction is further than 2 ms from the check's, the mix reads the track where the teacher put it,
+`byEar` is true and the panel says so: an ear sets a track to about a millisecond.
+
+**Known limits.**
+- **Nobody has listened to a Reduced vocal.** Every test is on generated tracks, where the full track is exactly the
+  backing track with a voice added, so the band cancels to a hundredth. A released backing track is not its full
+  track with the voice taken out: the two are finished separately, and how much of the band is then left changed by
+  the mix has not been measured on any real pair.
+- **The check does not tell which of the two tracks has the singing.** With the two chosen the wrong way round, the
+  generated pair is still called lined up, at full confidence, with a level of −4.7 dB, and a Reduced vocal is
+  allowed: it is then the band turned down and the singing at the wrong share, and the level runs the wrong way. The
+  Full and Backing videos show the mistake (each plays the other's track), and the two cards cannot be swapped with a
+  project open. A way to tell is known and not built: where the "backing" track has something the "full" track lacks,
+  the gain over the whole song falls below the gain over its best-matched stretch.
+- **A backing track with something of its own** (a guide tune in place of the voice) is one recording to the check,
+  and is mixed with it: the guide is then heard in the Reduced vocal.
+- **The thresholds are the plan's, unset on real recordings:** 0.3 for "another recording", 0.5 for "fairly sure".
+- **A mix that rests on an ear** (a teacher's correction more than 2 ms from the check's) is as well lined up as the
+  ear set it, to about a millisecond, which can sound hollow. The panel says so; nothing measures it.
+- **Nothing limits the mix's level.** Where the gain is above 1 the sum can pass full scale, and the encoder then
+  clips it. The generated pair's mix peaks under full scale; no other has been measured.
+- **Recorded as it plays** (the path for a browser that cannot encode frame by frame), a Reduced vocal is the same
+  recording handed over the same way as the other two; it has no test of its own.
+- **The practice videos and the one continuous video are Full**, as before. One Reduced vocal a project, at one level.
+- **The listening loop's test reads what is being played:** which eight seconds of each track, read where, at what two
+  gains, and that the player's clock runs and the loop goes round. It does not listen to the loudspeaker.
+- **Memory.** Making the mix holds three decoded recordings at once, some 200 MB for three minutes in stereo at
+  48 kHz; the panel's loop holds the two tracks while it is open. Not measured on a classroom computer.
+- **Checked in Chromium only.** Not in Firefox or Safari, on a phone or tablet, or with a screen reader.
+- **The older-builds check does not yet open the files in the alignment build** (the one that knows 0.2.2 and not
+  0.2.3). It is not on `main`, and it writes 0.2.1 or 0.2.2 by what a project holds, where the check expects one
+  format a build. Its own loader was run on the 0.2.3 file by hand: it opens it, says it is from a newer version and
+  has a section it does not know (`versions`), keeps the track correction, and saves it as 0.2.2 without `versions`.
+  When that build is merged it joins `test/compat-refs.json`, and the check learns that a build can write two formats.
+- **The button is on the line about the two tracks, not beside the Full and Backing videos'.** A fourth tile in the
+  bottom bar sent it to a second row, and in a short window that left the picture a thumbnail.
+
+**Proving the tests.**
+- 101 breaks of the saved record, the mix, its rule, where the track is read, the words and the mix as a recording,
+  against the unit tests: the first run caught 96. Of the five it missed, one was a copy made twice (the file's record
+  was copied from the draft's, which is already a copy of the model's), and the second came out; four were tests that
+  were missing: the model holding its own copy of the draft's record, a change of speed alone counting as a
+  correction, two places more than 2 ms apart at the start that have met by the end, and a mix with more channels in
+  the backing track than the full. The run now catches **101 of 101**.
+- 70 breaks of the page's own code and the panel, each against the browser test that should notice: the first run
+  caught 63. Of the seven it missed, two were rules already kept elsewhere, and came out with their breaks: the panel
+  did not accept a level equal to the one held, which Undo already refuses as a step that changes nothing; and the
+  export was told which button to give the focus back to, which the browser does by itself when the panel shuts. Five
+  were tests that were missing or too weak: the open panel following a check that ends while it is open; the caution
+  being hidden and not merely empty; the level in hand being the project's when the panel opens (the slider was
+  checked, the level a loop would play was not); the level being said while the slider is still held; and the player
+  being closed, not only forgotten, when the panel shuts. The run now catches **68 of 68**.
+- Not broken, because nothing a person can do reaches them: the panel's own refusal to act on a press of a button it
+  has disabled is tested by a scripted press; a view changing under the open panel by a scripted press of Back.
+
 ## Module harness
 
 `test/harness/index.html` is a page in the test-mode build that imports
@@ -1891,7 +1993,10 @@ files of 0.2.1 include such a board, `made-rhythm`, so the loss is seen); for a 
 file a build older than 0.2.2 also drops `timing`, the backing track's place against
 the full track (the one format file of 0.2.2, `basic-late`, is a project that holds a
 correction; a project that holds none is written as 0.2.1, so there is no other kind).
-Its Backing video there plays the backing track as its file has it. A file older
+Its Backing video there plays the backing track as its file has it. For a 0.2.3 file
+(`basic-late-reduced`, a project that holds a correction and a Reduced vocal) every
+build on the list drops `versions` as well: the Full and Backing videos are as they
+were, and the Reduced vocal has to be made again. A file older
 than a build's own format is brought up to it: the fields the build adds and the
 version it writes are its format's, not losses. Nothing else may change, and over a full
 run a listed change that no file shows is an error too, so the list cannot go

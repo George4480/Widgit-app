@@ -19,6 +19,8 @@ import { adviceFor, type AlignmentCheck } from '../audio/align';
 import { alignInWorker, pcmOf } from '../runtime/align';
 import type { AlignPanel, AlignView } from '../ui/align-panel';
 import type { ModelAlignment } from '../project';
+import { ExportFailure, failureKind } from '../runtime/export-failure';
+import type { VersionsPanel, VersionsView } from '../ui/versions-panel';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -76,6 +78,13 @@ export interface TestInternals {
         panel(): AlignPanel | null;
         /** Let go of the check on hand, stopping it if it is running. */
         forget(): void;
+    };
+    /** The song's named versions: what the project holds, and whether its two tracks may be mixed. */
+    versions: {
+        view(): VersionsView;
+        panel(): VersionsPanel | null;
+        /** The Reduced vocal's sound as an export has it, decoded in the given context. Refused where it may not be made. */
+        sound(ctx: BaseAudioContext): Promise<AudioBuffer>;
     };
     resultCanvas(): HTMLCanvasElement;
     /** The preview audio element's position; the preview draws at this time. */
@@ -598,6 +607,46 @@ export function installTestHooks(I: TestInternals) {
         alignRecheck: async () => {
             I.alignment.forget();
             await I.alignment.refresh();
+        },
+        /**
+         * The song's versions: whether the project has any, the Reduced vocal it holds (as its file would), whether
+         * its two tracks may be mixed now (with the gain and the place the mix would use, or why not), and whether
+         * the panel is open. It reads; nothing changes.
+         */
+        getVersions: () => {
+            const v = I.versions.view();
+            return { applies: v.applies, project: S.versions, reduced: v.reduced, open: I.versions.panel()?.isOpen() ?? false };
+        },
+        /** The versions the project holds beyond its two tracks, as its file would: the Reduced vocal's level, or null. */
+        getSongVersions: () => S.versions,
+        /** What the Reduced vocal panel's listening loop is doing. */
+        getVersionsHear: () => I.versions.panel()?.hear() ?? null,
+        /**
+         * The Reduced vocal's sound exactly as an export hands it to the encoder, with the two tracks decoded at `rate`:
+         * its shape, its peak, and `seconds` of its first channel from each of `from` (32-bit samples, base64). Where
+         * the app refuses to make it, what it refused with.
+         */
+        getReducedSound: async (rate: number, from: number[], seconds: number) => {
+            let sound: AudioBuffer;
+            try {
+                sound = await I.versions.sound(new OfflineAudioContext(1, 1, rate));
+            } catch (e) {
+                return { ok: false as const, kind: failureKind(e), cause: e instanceof ExportFailure ? String(e.cause) : String(e) };
+            }
+            const first = sound.getChannelData(0);
+            let peak = 0;
+            for (let ch = 0; ch < sound.numberOfChannels; ch++) {
+                const data = sound.getChannelData(ch);
+                for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+            }
+            const parts = from.map((at) => {
+                const start = Math.round(at * sound.sampleRate);
+                const bytes = new Uint8Array(first.slice(start, start + Math.round(seconds * sound.sampleRate)).buffer);
+                let text = '';
+                for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                return btoa(text);
+            });
+            return { ok: true as const, sampleRate: sound.sampleRate, channels: sound.numberOfChannels, length: sound.length, peak, parts };
         },
         /** Selection, zoom, recording and picker state: what the UI is doing now. */
         getUi: () => {

@@ -1,6 +1,6 @@
 # See Song project format
 
-How a See Song project is stored: the JSON file the app saves today (format 0.2.1, or 0.2.2 for a project that holds a track correction), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
+How a See Song project is stored: the JSON file the app saves today (format 0.2.1; 0.2.2 for a project that holds a track correction; 0.2.3 for one that holds a Reduced vocal version), and the single-file package (`.seesong`) that slice A+ adds. This document is the specification the code follows.
 
 **Status.** Sections 2 to 7 describe what the app does now: the JSON file (slice A) and the package (slice A+, built on 18 December). The decisions behind both are collected in section 9.
 
@@ -24,20 +24,20 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | Derivative | anything built from an original (a resized picture, a page render). Rebuilt on demand and never the only copy of anything a person supplied |
 | Canonical form | a project with the parts that mean nothing removed and the rest put in a fixed order, so two files can be compared as text (section 5) |
 
-## 2. The JSON file (formats 0.2.1 and 0.2.2)
+## 2. The JSON file (formats 0.2.1 to 0.2.3)
 
 ### 2.1 What it is
 
 - UTF-8 JSON, written with two-space indentation, named `<name>_project.json`.
 - Written by one function, `serialize` (`src/project/serialize.ts`). Save, the tests and (from A+) the package all go through it, so a file is the same whichever way it was reached.
-- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The newer fields (ids, `ids`, `assets`, `audio` and `pages[].source` in 0.2.0; `resources` in 0.2.1; `timing` in 0.2.2) are additions an older build ignores. So an older build opens a 0.2.1 or a 0.2.2 file. If that build saves it again, it drops the additions (section 6).
+- **Dual write.** Every field the Release 0 build reads is still written, in the shape it reads it. The newer fields (ids, `ids`, `assets`, `audio` and `pages[].source` in 0.2.0; `resources` in 0.2.1; `timing` in 0.2.2; `versions` in 0.2.3) are additions an older build ignores. So an older build opens a 0.2.1, a 0.2.2 or a 0.2.3 file. If that build saves it again, it drops the additions (section 6).
 
 ### 2.2 Top-level fields
 
 | Field | Type | Meaning |
 |---|---|---|
 | `app` | text | `"See Song"`. The earlier name `"Widget Machine"` is also accepted. Required: any other value is refused |
-| `version` | text | the format: `"0.2.1"`, or `"0.2.2"` for a file that holds `timing` (section 6, rule 5). A file with no version is read as `0.1.0` |
+| `version` | text | the format: `"0.2.1"`; `"0.2.2"` for a file that holds `timing`; `"0.2.3"` for one that holds `versions` (section 6, rule 5). A file with no version is read as `0.1.0` |
 | `date` | text | when the file was written (ISO 8601). Differs between two saves of one project, so it is *volatile* (section 5) |
 | `songTitle` | text | the title |
 | `mode` | text | `"karaoke"` (the default) or `"board"` (a printable board) |
@@ -56,6 +56,7 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | `audio` | object | which assets are the Full and Backing songs (section 2.7) |
 | `resources` | list | 0.2.1, a board made from cards only: the music it was made with (section 2.8) |
 | `timing` | object | 0.2.2, only in a project that holds one: the backing track's place against the full track (section 2.9) |
+| `versions` | object | 0.2.3, only in a project that holds one: the Reduced vocal version of the song, with the level of its singing (section 2.10) |
 
 Keys that start with an underscore are ignored (a person may keep a note under one) and are not kept on save. Any other key the build does not know is reported and not kept.
 
@@ -163,7 +164,32 @@ timing = { alignment: { offsetSec, driftPpm, levelDb, confidence, status, method
 - **Whole, or not at all.** A record that cannot be read whole (a field of the wrong kind, a number out of range, a status or method this build does not know) is left out with a warning, never half used: an offset without its drift is a wrong correction. Keys the build does not know inside the record are not kept.
 - **A board made from cards has none.** Its songs are made by the app and line up by construction.
 
-### 2.10 Example
+### 2.10 The versions of the song (0.2.3)
+
+One project has one set of pictures and cues, and up to three versions of its sound. Each is a video of its own, with the same pictures at the same times:
+
+| Version | Its sound | What the project keeps for it |
+|---|---|---|
+| Full | the Full song, as its file has it | nothing more: `audio.full` says which song it is |
+| Backing only | the Backing song, read where the Full song is once a correction is accepted (section 2.9) | nothing more: `audio.backing`, and `timing` where there is one |
+| Reduced vocal | the two mixed, so that the singing is quieter | `versions.reducedVocal.voice` |
+
+```
+versions = { reducedVocal: { voice } }
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `reducedVocal.voice` | number | the singing's level as a share of its own, from 0.01 to 0.99. The app offers 0.05 to 0.95 by twentieths |
+
+- **What it means.** With the Backing song lined up with the Full song, and *g* the gain that takes it out of the Full song (the alignment check's level), the Reduced vocal's sound is `voice × full + (1 − voice) × g × backing` (`src/audio/versions.ts`). Where the Full song is the Backing song with singing over it, that is the band exactly as loud as it was and the singing at `voice` of its level. 0 would be the Backing only version and 1 the Full version, which are versions of their own, so neither is a level a Reduced vocal may have.
+- **Only once made.** A project has no `versions` until a teacher makes a Reduced vocal. The level it begins at is the app's (one half); it becomes the project's when the teacher makes the version, and each change after that is the teacher's. A level nobody chose is never written into a file.
+- **Whether the two songs may be mixed is not kept.** It is worked out from the two songs themselves each time, with what the teacher has accepted (section 2.9): the check must call them one recording, they must line up, and the check must be at least fairly sure or a teacher must have listened and marked them. So a file cannot say that two recordings belong together, and a project keeps its Reduced vocal's level through a time when it cannot be made (the app then says why).
+- **Where the Backing song is read for the mix is not kept either.** The mix reads it where the check measured it, to the sample, which is not always where the Backing video plays it: the check calls two songs within two thousandths of a second lined up and moves nothing, which no video shows, but two copies of one band a thousandth of a second apart cancel at 500 Hz when they are added. Only where a teacher has put the Backing song somewhere else by ear does the mix read it there.
+- **Whole, or not at all.** A record that cannot be read whole (no `reducedVocal`, a `voice` that is not a number from 0.01 to 0.99) is left out with a warning. Keys the build does not know inside it are not kept.
+- **A board made from cards has none.** Its two songs are made by the app, and its Full and Backing videos are all it has. A `versions` section in such a file is left out with a warning, and the board is written as before.
+
+### 2.11 Example
 
 Trimmed from a committed fixture (`test/fixtures/formats/0.2.0/micro.json`): hashes are shortened, numbers are rounded and `...` stands for what is left out, so this is not valid JSON as shown.
 
@@ -249,6 +275,7 @@ Everything else loads, with a warning. This is the rule that keeps every old fil
 - a page size, a tile measurement or a picture that is not usable is replaced or left out, naming which;
 - an asset record that is not valid is left out; a duplicate is dropped (the first is kept); a source or song that names an asset the file does not list is left out;
 - a track correction (`timing.alignment`, section 2.9) that cannot be read whole is left out, and so is one made for other songs than the file's own: the Backing song then plays as its file has it;
+- a Reduced vocal version (`versions`, section 2.10) that cannot be read whole is left out, and so is one in a board made from cards: the Full and Backing videos are not affected;
 - a file saved by a newer format loads with a warning that what this build does not know will not be kept if it is saved again.
 
 ### 4.4 Limits
@@ -285,7 +312,8 @@ Everything else is part of the project, including the ids and the version. The s
 | 0.2.0 | slice A | adds ids on tiles, steps and timings, `ids`, `assets`, `audio`, `pages[].source` | opens it; if it saves again it drops those additions and rewrites `version`; the names under `sourceFiles` come out empty because it holds no files |
 | 0.2.1 | the owner's live check (boards keep their tune) | adds `resources`: the music a board made from cards was made with (section 2.8) | a 0.2.0 build opens it, says it has a section it does not know, and, if it saves again, drops `resources` and rewrites `version`; a 0.1.0 build as for 0.2.0, and `resources` goes too |
 | 0.2.2 | track alignment (22 December 2026) | adds `timing.alignment`: the Backing song's place against the Full song (section 2.9). Written only by a project that holds one (rule 5) | a 0.2.1 build opens it, says it is from a newer version and has a section it does not know (`timing`), and, if it saves again, drops `timing` and rewrites `version`; its Backing video then plays the Backing song as its file has it. Earlier builds as for 0.2.1, and `timing` goes too |
-| package 1 | slice A+ (18 December 2026) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1, or 0.2.2 for a project that holds a track correction) | shows its ordinary "not a project file" message and changes nothing |
+| 0.2.3 | named versions (22 December 2026) | adds `versions`: the Reduced vocal version of the song, with the level of its singing (section 2.10). Written only by a project that holds one (rule 5) | a 0.2.2 build opens it, says it is from a newer version and has a section it does not know (`versions`), and, if it saves again, drops `versions` and writes its own format; the Full and Backing videos are as they were, and the Reduced vocal has to be made again. Earlier builds as for 0.2.2, and `versions` goes too |
+| package 1 | slice A+ (18 December 2026) | the `.seesong` container (section 7); the project inside it is the JSON of the build that writes it (0.2.1, 0.2.2 or 0.2.3, by what the project holds) | shows its ordinary "not a project file" message and changes nothing |
 
 The rules that keep this safe:
 
@@ -293,7 +321,7 @@ The rules that keep this safe:
 2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
 3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
 4. A new value of a setting the file already has needs no format step where every older build reads it as a value it has, and that value shows the project as it should be seen there. The two lanes styles (section 2.2) are such values: every build listed in `test/compat-refs.json` reads them as the sheet, as its code shows, and saved again there they are the sheet. No committed saved file is in lanes, so `npm run compat-check` does not open one.
-5. **A file says the oldest format that holds everything in it** (`formatOf`, `src/project/model.ts`). 0.2.2 adds one optional section, so a project without it is written as 0.2.1, byte for byte as before, and a build from before 0.2.2 opens it without a word about a newer version. Only a project that holds a track correction is written as 0.2.2. A build reads every format up to the newest it knows (`NEWEST_FORMAT`) without that warning.
+5. **A file says the oldest format that holds everything in it** (`formatOf`, `src/project/model.ts`). 0.2.2 adds one optional section, so a project without it is written as 0.2.1, byte for byte as before, and a build from before 0.2.2 opens it without a word about a newer version. Only a project that holds a track correction is written as 0.2.2, and only one that holds a Reduced vocal as 0.2.3 (with or without a correction: a file's format is the newest thing in it). A build reads every format up to the newest it knows (`NEWEST_FORMAT`) without that warning.
 
 ## 7. The package (`.seesong`), slice A+
 
@@ -464,3 +492,6 @@ Settled on 18 December 2026, when slice A+ was built (the first on 11 December).
 12. **The button is called Save all.** What it writes is a package; "Save all" says what a person gets.
 13. **0.2.2 is written only where it is needed (section 6, rule 5).** Decided 2026-12-22, with track alignment. A project with no track correction has nothing 0.2.2 adds, so writing it as 0.2.2 would only make every older build warn about a newer version for a file it reads completely. It also keeps a board made from cards, which never has a correction, saving as 0.2.1.
 14. **A track correction is saved only once accepted, and whole (2.9).** The check's result is not the project's: it can be found again from the two songs, and a later build may measure better. What a teacher accepted, or the check applied and said, is the project's, and is what a Backing video is made with.
+15. **Of the three versions, only the Reduced vocal's level is kept (2.10).** Decided 2026-12-22, with named versions. Full and Backing only are the project's two songs: a record saying so would be a second place for the same fact, and one a file could have wrong. The Reduced vocal needs one number, and has it only once a teacher has made the version, so that a level the app began at is never read back later as one a teacher chose.
+16. **`versions` is its own format step, 0.2.3, not part of 0.2.2.** Track alignment and named versions are separate pieces of work that may be released apart. A build with the first and not the second would then meet a 0.2.2 file holding a section it does not know, with nothing to tell it the file was newer than itself. If the two are released together, the step can be folded into 0.2.2 before either is in use.
+17. **Whether two songs may be mixed is never kept (2.10).** A saved yes would outlive the songs it was said of. The check runs again on the songs the project holds, and the rule is applied to what it finds.

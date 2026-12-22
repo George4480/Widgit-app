@@ -4,6 +4,67 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Named versions: Full, Reduced vocal and Backing only
+
+**Where this comes from:** `docs/delivery-plan.md`, "The next teaching feature: named versions of the same song": "the
+same pictures and cue times with the vocals changed (a reduced vocal lead, or the backing only), without cloning or
+retiming the project"; `docs/plan.md`, "Voice blend"; the owner, 22 December: "Follow with track alignment, then Full,
+Reduced vocal and Backing only versions. Reduced vocal must use compatible recording material, not a blend of unrelated
+tracks." It rests on the entry below: a mix of two tracks is only "the singing, quieter" where the two are one
+recording, lined up.
+- **A project with a full and a backing track can have a third video, the Reduced vocal:** the same pictures at the
+  same times as the Full and Backing videos, with the singing quieter. "Reduced vocal…" is on the line about the two
+  tracks, under the preview, beside "Check by ear…". Its panel makes the version, sets how loud the singing is (5% to
+  95% of its own level, by fives; it begins at 50%), plays eight seconds of it from where the preview is, and downloads
+  its video.
+- **The sound is the plan's blend:** level × full track + (1 − level) × gain × backing track, where the gain is the
+  level the alignment check measured. Where the full track is the backing track with singing over it, that is the band
+  exactly as loud as it was and the singing at the chosen share of its level.
+- **The Full and Backing videos are exactly as they were.** Neither passes through the mix: each is its one track,
+  and its sound is, sample for sample, what it was before there were versions.
+- **Each file's name says which version it is:** `…_full`, `…_backing`, and `…_reduced_vocal_35` for a Reduced vocal
+  with the singing at 35%.
+- **It is made only of two tracks that may be mixed, and otherwise refused with the reason.** They may when the check
+  of the two tracks held calls them one recording, they line up as the Backing video plays them (the check found them
+  so, or a correction is accepted, or a teacher has listened and ticked that they do), and the check is at least fairly
+  sure or a teacher has ticked. Refused, each in its own words: two tracks still being compared; two that could not be
+  compared; a backing track that is another recording; one with a part missing; one that is late or slow and not yet
+  lined up; and a pair the check is not sure of that nobody has listened to. A teacher's tick never makes one
+  recording of two the check calls different. A project with one track has no such button.
+- **For the mix the backing track is read where the check measured it, to the sample**, which is not always where the
+  Backing video plays it. The check calls two tracks within two thousandths of a second "lined up" and moves nothing,
+  which no video shows. But two copies of one band a thousandth of a second apart, added together, cancel at 500 Hz
+  and at every odd multiple of it: the band sounds hollow. Measured on a generated song, the check places a track to
+  about four millionths of a second. Only where a teacher has put the backing track somewhere else by ear (more than
+  two thousandths of a second from the check's place) does the mix read it there, and the panel then says that the mix
+  rests on an ear.
+- **A version exists only once the teacher makes it**, and nothing about one is kept until then: opening the panel and
+  shutting it changes nothing. Making it, each change of its level, and removing it are each one step of Undo.
+- **Saved format 0.2.3** (`docs/project-format.md`, section 2.10): `versions.reducedVocal.voice`, the level. Only a
+  project that holds a Reduced vocal is written as 0.2.3; one that holds a track correction and no Reduced vocal is
+  still 0.2.2, and every other project is still 0.2.1, exactly as before. Whether the two tracks may be mixed is not
+  kept: it is found again from the tracks each time, so a file cannot say that two recordings belong together.
+- **A build without this opens the file.** It says the file is from a newer version and has a section it does not
+  know, and, if it saves again, leaves `versions` out; the Full and Backing videos are as they were.
+  `test/compat-refs.json` lists that loss, and `test/fixtures/formats/0.2.3/` has a file with a correction and a
+  Reduced vocal for every older build to open.
+- **A board made from cards has none.** Its Full and Backing videos are as they were; it has no line about its tracks
+  and so no button. A `versions` section in such a board's file is left out and said.
+- **Not in this change:** a Reduced vocal of the practice (stage) videos or of the one continuous video, which stay
+  Full; more than one Reduced vocal in a project; the preview itself playing a version (the panel's eight seconds are
+  the way to hear it).
+- Tests: none changed in what it expects. `test/unit/project-alignment.test.ts` names 0.2.2 by its own constant now
+  that the newest format is 0.2.3. New: `test/unit/versions.test.ts` (32: the mix, when two tracks may be
+  mixed and each refusal's words, where the backing track is read, names, the panel's words, the mix as a recording,
+  and from the check to the mix on a generated song); `test/unit/project-versions.test.ts` (15: the saved
+  record); 1 more in `test/unit/export-failure.test.ts` (the refusal as an export tells it); `test/e2e/versions.spec.ts`
+  (12 browser tests); 2 more round trips in `test/e2e/migration.spec.ts` for the 0.2.3 file. Broken on purpose, one
+  line at a time: 101 of 101 breaks of the saved record, the mix, its rule, its words and the recording are caught by
+  the unit tests (96 at first), and 68 of 68 of the page's code and the panel by the browser tests (63 of 70 at first).
+  `test/README.md` has what the first runs missed and what each led to. Test hooks `getVersions`, `getSongVersions`,
+  `getVersionsHear` and `getReducedSound` are new. With this change: the unit suite, 66 files and 1,627 tests; the
+  Chromium suite but for the slow tests, 855; the older-builds check, four builds with 27 tests each.
+
 ## Unreleased — Track alignment in the app: the check, the correction, the panel and the Backing video
 
 **Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)", Release 1b's commits 3 and 4

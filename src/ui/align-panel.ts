@@ -81,7 +81,7 @@ const same = (a: Correction | null, b: Correction | null): boolean =>
 const place = (sec: number): string => (Number.isInteger(sec) ? clock(sec) : `${clock(Math.floor(sec))}.5`);
 
 /** The loudness of each quarter second of some samples. */
-function quarterLevels(samples: Float32Array, rate: number): number[] {
+export function quarterLevels(samples: Float32Array, rate: number): number[] {
     const block = Math.round(rate / 4), out: number[] = [];
     for (let from = 0; from + block <= samples.length; from += block) {
         let sum = 0;

@@ -69,6 +69,6 @@ export function serialize(model: ProjectModel, opts: SerializeOptions): SaveFile
     if (d.audio && (d.audio.full !== undefined || d.audio.backing !== undefined)) file.audio = { ...d.audio };
     if (d.resources && d.resources.length > 0) file.resources = JSON.parse(JSON.stringify(d.resources));
     if (d.alignment) file.timing = { alignment: { ...d.alignment, checkedHashes: { ...d.alignment.checkedHashes } } };
-    if (d.versions) file.versions = { reducedVocal: { voice: d.versions.reducedVocal.voice } };
+    if (d.versions) file.versions = d.versions;   // the draft's record is already a copy of the model's (toDraft)
     return file;
 }

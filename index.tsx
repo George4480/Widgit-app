@@ -51,11 +51,15 @@ import {
     clearedMarksNote, followCanon, followRound, placesAfterInsert, placesAfterMove, placesAfterRemoval, placesByIdentity,
     type ClearedMark, type PlaceMap,
 } from "./src/project/marks";
-import { alignmentHolds, alignmentMoves, alignmentOf, type ModelAlignment } from "./src/project";
+import { alignmentHolds, alignmentMoves, alignmentOf, versionsOf, type ModelAlignment, type ModelVersions } from "./src/project";
 import type { AlignmentCheck } from "./src/audio/align";
 import { sureCorrection } from "./src/audio/align-words";
 import { alignInWorker, correctRecording, pcmOf } from "./src/runtime/align";
 import { setupAlignPanel, type AlignPanel, type AlignView } from "./src/ui/align-panel";
+import { moves as placeMoves } from "./src/audio/align-apply";
+import { fileTag, reducedVocal, type Reduced, type VersionKind } from "./src/audio/versions";
+import { mixRecording } from "./src/runtime/versions";
+import { setupVersionsPanel, type VersionsPanel, type VersionsView } from "./src/ui/versions-panel";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -179,6 +183,7 @@ const appState: AppState = {
     ids: { tile: 1, occurrence: 1 }, // Next ids to hand out (see ensureIds)
     origin: emptyOrigin(),           // What an opened project's file says it was made from
     alignment: null,                 // The backing track's place against the full track, once accepted
+    versions: null,                  // The Reduced vocal version, once a teacher has made one
     round: { start: -1, end: -1 }, // Round loop section, by tile index (set at Sync stage)
     symbols: [] as SymbolTile[], // Flat list for Sync/Result
     isRecordingSync: false,
@@ -414,6 +419,11 @@ if (import.meta.env.MODE === 'test') {
             inForce: alignmentInForce,
             panel: () => alignPanel,
             forget: clearAlignCheck,
+        },
+        versions: {
+            view: versionsView,
+            panel: () => versionsPanel,
+            sound: reducedVocalSound,
         },
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
@@ -1185,6 +1195,15 @@ function setupEventListeners() {
     if (document.getElementById('align-strip')) {
         alignPanel = setupAlignPanel({ view: alignView, accept: (next) => acceptAlignment(next), decode: decodeBothTracks }, document);
     }
+    if (document.getElementById('versions-panel')) {
+        versionsPanel = setupVersionsPanel({
+            view: versionsView,
+            accept: acceptVersions,
+            decode: decodeBothTracks,
+            exportVideo: () => confirmExport(() => renderVideo('reduced'), { video: true }),
+            quiet: pausePreview,
+        }, document);
+    }
 
     // Style Inputs
     const updateStyle = () => {
@@ -1411,7 +1430,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    if (document.querySelector('#rhythm-practice[open], #align-panel[open]')) return true;
+    if (document.querySelector('#rhythm-practice[open], #align-panel[open], #versions-panel[open]')) return true;
     for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
@@ -3152,7 +3171,7 @@ function switchView(viewId: string) {
               viewId === 'sync-view' ? 'sync' : 'result'].style.display = 'block';
     appState.currentView = viewId;
     if (viewId !== 'sync-view' && viewId !== 'result-view') stopShowingSongTiles();
-    if (viewId !== 'result-view') alignPanel?.close();
+    if (viewId !== 'result-view') { alignPanel?.close(); versionsPanel?.close(); }
     
     // Toggle Mode-Specific UI elements
     if (viewId === 'define-symbols-view') {
@@ -9255,6 +9274,9 @@ const alignRun = {
 let alignPanel: AlignPanel | null = null;
 /** What the project about to begin holds: set by the two ways a project begins with something to say, and taken once. */
 let alignmentToBegin: { held: ModelAlignment | null; fresh: boolean } | null = null;
+let versionsPanel: VersionsPanel | null = null;
+/** The Reduced vocal the project about to begin holds: set where a project is opened from a file, and taken once. */
+let versionsToBegin: ModelVersions | null = null;
 
 /** Whether the open project has two tracks of the teacher's own to compare. */
 function alignmentApplies(): boolean {
@@ -9303,6 +9325,8 @@ async function alignedBacking(audioCtx: BaseAudioContext, buffer: AudioBuffer): 
 
 function showAlignment() {
     alignPanel?.show();
+    // What the check finds, and what is accepted, is also what says whether the two tracks may be mixed.
+    versionsPanel?.show();
 }
 
 /** Take up a correction, or none: one step of Undo, and the line and the panel follow. */
@@ -9334,6 +9358,9 @@ function beginAlignment() {
     clearAlignCheck();
     appState.alignment = begin?.held ?? null;
     alignRun.fresh = begin?.fresh ?? false;
+    versionsPanel?.close();
+    appState.versions = versionsToBegin;
+    versionsToBegin = null;
     showAlignment();
 }
 
@@ -9416,11 +9443,79 @@ async function refreshAlignment() {
     showAlignment();
 }
 
-// Decode the one track an export plays and work out how long the video runs.
-// Exactly ONE track per export: the Full video is the complete mix (the 'vocal' /
-// main track), the Backing video is the instrumental. Mixing both plays any
-// shared audio twice, which comes out doubled and echoing.
-async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' | 'backing') {
+// ---- Named versions: Full, Reduced vocal, Backing only -------------------------------------------------------------
+//
+// One project, one set of pictures and cue times, three versions of its sound (src/audio/versions.ts). Full and
+// Backing only are the two tracks, as they always were. The Reduced vocal is the two mixed so that the singing is
+// quieter, at a level the teacher chooses in its panel (src/ui/versions-panel.ts). `appState.versions` is what the
+// project holds: nothing until a teacher makes the version, and then its level. Each change is one step of Undo.
+//
+// Whether the two tracks may be mixed is never held. It is worked out each time it is asked, from the check of the
+// two tracks held and from what the teacher has accepted, and a mix that may not be made is not made: the panel says
+// why, and the export refuses.
+
+/** Whether a Reduced vocal may be made of the two tracks held now, with what gain and from where; or why not. */
+function reducedNow(): Reduced {
+    const v = alignView();
+    return reducedVocal({
+        two: v.applies,
+        phase: v.phase,
+        check: v.check,
+        held: v.held ? { offsetSec: v.held.offsetSec, driftPpm: v.held.driftPpm, checked: v.held.checked } : null,
+    });
+}
+
+/** What the Reduced vocal's button and panel show. */
+function versionsView(): VersionsView {
+    return {
+        // A project with both of the teacher's own tracks: the line the button is on is shown for no other.
+        applies: alignmentApplies(),
+        held: appState.versions,
+        reduced: reducedNow(),
+        songSec: dom.sync.audio.duration || 0,
+        previewSec: dom.sync.audio.currentTime || 0,
+    };
+}
+
+/** Take up the versions the project holds, or none: one step of Undo, and the panel follows. */
+function acceptVersions(next: ModelVersions | null) {
+    appState.versions = next;
+    saveHistoryState();
+    versionsPanel?.show();
+}
+
+/**
+ * The Reduced vocal's sound: the two tracks decoded in the given context, the backing track read where the mix reads
+ * it, and the two added with the singing at the version's level. Refused, with the reason, where the project has no
+ * Reduced vocal or its two tracks may not be mixed: nothing is mixed anyway.
+ */
+async function reducedVocalSound(audioCtx: BaseAudioContext): Promise<AudioBuffer> {
+    const versions = appState.versions;
+    if (!versions) throw new ExportFailure('not-mixed', 'not-made');
+    const allowed = reducedNow();
+    if (allowed.ok === false) throw new ExportFailure('not-mixed', allowed.why);
+    // Each recording is held only as long as it is needed: a three-minute song is some 70 MB a track, decoded.
+    let full: AudioBuffer, backing: AudioBuffer;
+    try {
+        ({ full, backing } = await decodeBothTracks(audioCtx));
+    } catch (e) {
+        throw new ExportFailure('decode', e);
+    }
+    const make = (channels: number, length: number, rate: number) => audioCtx.createBuffer(channels, length, rate);
+    if (placeMoves(allowed.place)) backing = await correctRecording(backing, allowed.place, make);
+    return mixRecording(full, backing, versions.reducedVocal.voice, allowed.gain, make);
+}
+
+// Decode what an export plays and work out how long the video runs.
+// The Full video plays ONE track, the complete mix (the 'vocal' / main track), and the Backing video ONE, the
+// instrumental: each exactly as before there were versions. Only the Reduced vocal adds the two, and only where they
+// are one recording, lined up, with the gains that make the band as loud as it was (reducedVocalSound): two tracks
+// simply played together play what they share twice, which comes out doubled and echoing.
+async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: VersionKind) {
+    if (mode === 'reduced') {
+        const mixed = await reducedVocalSound(audioCtx);
+        return { buffer: mixed, dur: Math.max(mixed.duration, tileTimelineDuration()) };
+    }
     let dur = 0;
     let buffer: AudioBuffer | null = null;
     const track = mode === 'full'
@@ -9466,8 +9561,11 @@ function tileTimelineDuration(): number {
     return dur;
 }
 
-async function renderVideo(mode: 'full' | 'backing') {
+async function renderVideo(mode: VersionKind) {
     if (!appState.files.audioVocal && !appState.files.audioBacking) { showExportMessage(exportMessage(new ExportFailure('no-song'))); return; }
+    // The file's name says which version it is, and a Reduced vocal's level as the export starts. (A Reduced vocal that
+    // may not be made is refused where its sound is made, reducedVocalSound, and told as any export's failure is.)
+    const tag = fileTag(mode, appState.versions?.reducedVocal.voice);
     // A normal export renders the single scaffold stage currently previewed (full support when the stages are off).
     scaffoldRenderLevelOverride = null;
     // The stage previewed as the export starts is the one every frame draws and the name says, whatever happens
@@ -9482,13 +9580,13 @@ async function renderVideo(mode: 'full' | 'backing') {
             mode, stage, dur, audioBuffer: buffer, signal: ctx.signal,
             onProgress: ctx.progress,
         });
-        downloadBlob(job.blob, `${projectFileBase()}${stageTag}${mode === 'backing' ? '_backing' : '_full'}.${job.ext}`);
+        downloadBlob(job.blob, `${projectFileBase()}${stageTag}${tag}.${job.ext}`);
         showSaveNote(savedVideoNote([job.ext]));
     });
 }
 
 /** The song an export plays, and how long its video runs: decoded in a context of its own, closed however it ends. */
-async function decodeForExport(mode: 'full' | 'backing') {
+async function decodeForExport(mode: VersionKind) {
     const probe = new AudioContext();
     try {
         return await exportAudioAndDuration(probe, mode);
@@ -9667,7 +9765,7 @@ function showExportMessage(msg: ExportMessage) {
  * will start, or the sound will not.
  */
 async function renderJobRealtime(opts: {
-    mode: 'full' | 'backing';
+    mode: VersionKind;
     stage: number | null;          // scaffold stage to draw; null = whatever is previewed
     dur: number;
     audioBuffer: AudioBuffer | null;
@@ -10689,6 +10787,7 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         audio: sources.audio,
         ...(appState.origin.resources?.length ? { resources: appState.origin.resources } : {}),
         ...(appState.alignment ? { alignment: appState.alignment } : {}),
+        ...(appState.versions ? { versions: appState.versions } : {}),
     };
 }
 
@@ -11190,6 +11289,8 @@ interface PreparedProject {
     latencyOffset: number;
     /** The backing track's place against the full track, where the file holds one for its two tracks. */
     alignment: ModelAlignment | null;
+    /** The Reduced vocal version, where the file holds one. */
+    versions: ModelVersions | null;
     pages: ProjectPage[];
     globalSequence: SequenceStep[];
     round: { start: number; end: number };
@@ -11383,6 +11484,7 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
         scaffold: draft.settings.scaffold,
         latencyOffset: draft.settings.latencyOffset,
         alignment: draft.alignment ?? null,
+        versions: draft.versions ?? null,
         pages,
         globalSequence,
         round: { start: draft.round.start, end: draft.round.end },
@@ -11461,6 +11563,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
 
         // Re-save history starting state
         alignmentToBegin = { held: c.alignment, fresh: false };   // a project that exists: nothing changes until the teacher applies it
+        versionsToBegin = c.versions;
         beginHistory();
 
         // On a page for making boards it holds its own tracks only. Another track held there was the board before's: it is
@@ -12366,6 +12469,7 @@ function projectSnapshot(): string {
         latencyOffset: appState.interaction.latencyOffset,
         // Only when there is one, so every other snapshot reads as it always did.
         ...(appState.alignment ? { alignment: appState.alignment } : {}),
+        ...(appState.versions ? { versions: appState.versions } : {}),
     });
 }
 
@@ -12463,6 +12567,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         appState.interaction.latencyOffset = data.latencyOffset || 0;
         syncLatencyControl();   // the slider and its number show the correction put back (KD73)
         appState.alignment = alignmentOf(data.alignment);   // the backing track's correction, or none, as the step had it
+        appState.versions = versionsOf(data.versions);      // and the Reduced vocal, or none
         alignRun.auto = false;
         showAlignment();
         appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];

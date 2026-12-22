@@ -45,6 +45,7 @@
       "- resources",
       "- timing",
       "- timings[].id",
+      "- versions",
       "~ version"
     ]
   }
