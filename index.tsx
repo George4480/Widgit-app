@@ -3492,8 +3492,10 @@ function showPlace(place: Place) {
         for (const t of document.querySelectorAll('#guide-cards-title, #guide-stave-title, #stave-title')) t.textContent = place.heading;
     }
     if (place.words !== null) {
-        // The page's own words where See Song's would be wrong: Start Over's hint, and the panel for a picture of one's own.
+        // The page's own words where See Song's would be wrong: Start Over's hint, the rail's Delete, and the panel for a
+        // picture of one's own.
         document.querySelector<HTMLElement>('#reset-button')?.setAttribute('title', place.words.startOver.hint);
+        document.querySelector<HTMLElement>('#btn-delete-symbol')?.setAttribute('title', place.words.remove.hint);
         const panel = document.querySelector('#define-symbols-view .head-details');
         const name = panel?.querySelector('summary')?.lastChild;
         if (name && name.nodeType === Node.TEXT_NODE) name.textContent = place.words.ownPicture.name;
@@ -3524,7 +3526,7 @@ function updatePageLabels() {
     if (dom.order.labelPage) dom.order.labelPage.textContent = text;
 }
 
-/** What the Define view offers for making a board: Add page (also for a printable board), and the tray while one is in use. */
+/** What the Define view offers for making a board: Add page (also for a printable board), the tray while one is in use, and none of the tools that are for an uploaded sheet. */
 function updateMakeUI() {
     const add = document.getElementById('btn-add-page') as HTMLButtonElement | null;
     if (add) add.hidden = !(makeActive || appState.mode === 'board');
@@ -3533,6 +3535,13 @@ function updateMakeUI() {
     const addTile = document.getElementById('btn-add-tile');
     if (boardTools && appState.mode !== 'board') boardTools.style.display = makeActive ? 'flex' : 'none';
     if (addTile) addTile.hidden = makeActive;
+    // Nor See Song's two tools for a sheet that was uploaded. Fill reads the tiles again from the page's picture, and the
+    // page under a board of cards is blank, so it took every card off without a word (KD106); Match picks the tiles of
+    // one colour, and every card stands on the same white page.
+    for (const id of ['btn-autocomplete-grid', 'btn-select-matching-color']) {
+        const tool = document.getElementById(id);
+        if (tool) tool.hidden = makeActive;
+    }
     const tray = document.getElementById('resource-tray');
     const controls = document.getElementById('make-controls');
     if (tray && !makeActive) tray.hidden = true;

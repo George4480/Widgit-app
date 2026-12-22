@@ -64,6 +64,8 @@ export interface CreateWords {
     readonly startOver: { readonly hint: string; readonly title: string; readonly message: string };
     /** Clear, on the board's rail: the question, what is said under it for that many cards, and the button that does it. */
     readonly clear: { readonly title: string; readonly message: (count: number) => string; readonly confirmText: string };
+    /** Delete, on the board's rail: the hint on its button, which on See Song's page speaks of a tile. */
+    readonly remove: { readonly hint: string };
     /** The panel that adds a picture of the person's own: its name, and what it says the picture is and is not. */
     readonly ownPicture: { readonly name: string; readonly about: string };
 }
@@ -81,6 +83,7 @@ function createWords(thing: 'board' | 'tune'): CreateWords {
             message: (count) => (count === 1 ? 'This takes the one card off this page.' : `This takes all ${count} cards off this page.`),
             confirmText: 'Clear cards',
         },
+        remove: { hint: 'Delete selected card' },
         ownPicture: {
             name: 'Add your own picture',
             about: 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. '

@@ -158,6 +158,11 @@ describe('a Create page\'s own words, where See Song\'s speak of songs, tiles an
         }
     });
 
+    it('Delete, on the board\'s rail, speaks of a card', () => {
+        for (const set of RESOURCE_SETS) expect(placeOf(set.id).words!.remove, set.id).toEqual({ hint: 'Delete selected card' });
+        expect(placeOf(null).words, 'See Song keeps its own words').toBeNull();
+    });
+
     it('a picture of one\'s own is called a picture, and is said not to be one of the video\'s cards', () => {
         for (const set of RESOURCE_SETS) {
             const own = placeOf(set.id).words!.ownPicture;

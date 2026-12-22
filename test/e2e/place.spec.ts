@@ -270,12 +270,26 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         await expect(clear, 'Cancel: the focus is back on Clear').toBeFocused();
     });
 
+    test('See Song\'s own rail keeps its word: Delete selected tile', async ({ page }) => {
+        await open(page, SEE_SONG.path);
+        await expect(page.locator('#btn-delete-symbol')).toHaveAttribute('title', 'Delete selected tile');
+    });
+
     // The word list, rows h to j (approved 22 December 2026). A Create page asked in See Song's words: Start Over of
     // "your current song" and its "recorded timings", Clear of "tiles" and "their ordering", and the panel for a picture
     // of one's own of "a tile". A board has cards, and neither a song nor an order of its own.
     test('a board\'s page asks in its own words: Clear of its cards, which Undo brings back; a picture of your own, and what it is not; Start Over of the board', async ({ page }) => {
         await open(page, RHYTHM.path);
         await placeTwo(page);
+
+        // The rail's Delete: a card, not a tile. It takes the selected card off, and keeps its word afterwards.
+        const del = page.locator('#btn-delete-symbol');
+        await expect(del).toHaveAttribute('title', 'Delete selected card');
+        await del.click();
+        expect((await hook(page, 'getPages'))[0].tiles, 'Delete takes the selected card off').toHaveLength(1);
+        await expect(del).toHaveAttribute('title', 'Delete selected card');
+        await page.locator('#btn-global-undo').click();
+        expect((await hook(page, 'getPages'))[0].tiles, 'Undo brings it back').toHaveLength(2);
 
         const panel = page.locator('#define-symbols-view .head-details');
         await expect(panel.locator('summary')).toHaveText('Add your own picture');

@@ -122,16 +122,13 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
         await expect(page.getByRole('navigation', { name: 'Cards' }).locator('[aria-current="page"]')).toHaveText('Syllables');
     });
 
-    // KD106: the rail beside a board of cards offers two of See Song's tools for a sheet that was uploaded. Fill finds
-    // the sheet's tiles again from its picture, and a board of cards has a blank page under it, so Fill takes every
-    // card off and says nothing; Match picks the tiles of one colour, and every card stands on the same white page.
+    // KD106, fixed: the rail beside a board of cards offered two of See Song's tools for a sheet that was uploaded. Fill
+    // finds the sheet's tiles again from its picture, and a board of cards has a blank page under it, so Fill took every
+    // card off and said nothing; Match picks the tiles of one colour, and every card stands on the same white page.
+    // Neither is offered while a board of cards is made, as "Add an empty tile" never was.
     for (const [id, name] of GROUPS.flat()) {
-        test.fail(`on the ${name} screen the rail offers no Fill and no Match, which are for an uploaded sheet`, {
-            tag: ['@known-defect', '@KD106'],
-            annotation: {
-                type: 'known-defect',
-                description: 'On a Create page the rail still shows See Song\'s Fill ("Auto-complete the grid") and Match ("Select tiles of a matching colour"). Fill runs runGridDetection (index.tsx), which clears the page\'s tiles and reads them again from the page\'s picture: a board of cards has a blank page, so its cards are gone, with nothing said (one Undo brings them back). Match selects every card. updateMakeUI hides "Add an empty tile" while a board is made, and not these two.',
-            },
+        test(`on the ${name} screen the rail offers no Fill and no Match, which are for an uploaded sheet`, {
+            tag: ['@KD106'],
         }, async ({ page }) => {
             await openMaker(page, id);
             const tray = page.locator('#resource-tray');
@@ -147,6 +144,16 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
             await expect(page.locator('#btn-add-tile'), 'Add an empty tile').toBeHidden();
         });
     }
+
+    // See Song's own page keeps both tools: its sheet is uploaded, and they are how its tiles are found.
+    test('See Song keeps Fill and Match on its rail', { tag: ['@KD106'] }, async ({ page }) => {
+        await page.goto('/resource-creator/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        for (const id of ['btn-autocomplete-grid', 'btn-select-matching-color']) {
+            expect(await page.locator(`#${id}`).evaluate((b) => (b as HTMLElement).hidden), `${id} is not taken off See Song's rail`).toBe(false);
+        }
+    });
 
     // A name is never broken over two lines or cut off. Before the third kind, Rhythm's two names broke at 360 px and
     // under; with it, Pitch's three would have been cut off at 320 px (249 px of names in a 220 px switch that hides
