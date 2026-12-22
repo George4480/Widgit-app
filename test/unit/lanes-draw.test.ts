@@ -2,7 +2,8 @@
 // every card in the column of its own beat, under or over the box the stave draws for that beat; the beat now lit in its
 // column in every lane; the card a note is struck on ringed for as long as it sounds, and those sung faded; a card that
 // only goes on from another paler, its edge in dashes, never ringed; a held card's length; a tie under the cards that are
-// one note; a bell's whole length on it, once, but not on a rest; the page of whole bars the beat is on; a stage, which
+// one note; a bell's whole length on it, once, but not on a rest; a card's picture cut to round corners nested in the
+// card's own, with its length and its cover; the page of whole bars the beat is on; a stage, which
 // puts a cover on each beat it hides and draws a note only up to its first hidden beat; and nothing left changed on the
 // context.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,8 @@ const PATH_OPS = new Set(['moveTo', 'lineTo', 'rect', 'roundRect', 'arc', 'ellip
 const START: Readonly<Record<string, unknown>> = {
     fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over',
     font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineDash: [],
+    // The clips in force, each the path it was cut to, the last the innermost: lifted by restore, as a context's are.
+    clips: [],
 };
 
 /** How far a word's letters stand above the context's baseline, as a share of its font size, as the recorder measures them. */
@@ -80,6 +83,7 @@ function recorder(canvas: unknown = { name: 'frame' }, from: Readonly<Record<str
                     if (s) state = s;
                     else unmatched++;
                 } else if (name === 'beginPath') path = [];
+                else if (name === 'clip') state.clips = [...(state.clips as PathOp[][]), [...path]];
                 else if (name === 'setLineDash') state.lineDash = [...(args[0] as number[])];
                 else if (PATH_OPS.has(name)) path.push({ op: name, args: args as number[] });
                 calls.push({ name, args, state: { ...state }, path: [...path] });
@@ -808,6 +812,111 @@ describe('a bell says how long it is held; a rest does not', () => {
         const rests: LaneItem[] = Array.from({ length: 4 }, (_, b) => ({ card: REST_CARD, at: b, beats: 1, tied: false }));
         drawn(frame({ tune: tuneFrom([[null, 1], [null, 1], [null, 1], [null, 1]]), lanes: { rhythm: rests, bells: rests, beats: 4 }, beat: 1 }));
         expect(drawNoteBadge).not.toHaveBeenCalled();
+    });
+});
+
+// ---- A card's corners ----
+
+describe('a card\'s picture has round corners, nested in the card\'s own', () => {
+    /** The clips a call was drawn in, innermost last. */
+    const clipsOf = (c: Call) => c.state.clips as readonly (readonly PathOp[])[];
+    /** The clip a card's picture is cut to: a rectangle with round corners, as [x, y, width, height, corner]. */
+    const cornersOf = (c: Call): readonly number[] => {
+        const inner = clipsOf(c).at(-1)!;
+        expect(inner.map((o) => o.op), 'one rectangle with round corners').toEqual(['roundRect']);
+        return inner[0].args;
+    };
+    const pictures = (calls: readonly Call[]) => calls.filter((c) => c.name === 'drawImage' && nameOf(c.args[0]).startsWith('card:'));
+    const BIG = [[640, 360], [1280, 720], [1920, 1080]] as const;
+
+    it.each(LANES_STYLES)('%s: every card\'s picture is cut to its own square with round corners, the white edge as wide round a corner as along a side, at every size', (style) => {
+        for (const name of Object.keys(TUNES)) for (const [w, h] of BIG) for (const beat of beatsOf(TUNES[name])) {
+            const f = frame({ style, tune: TUNES[name], beat });
+            const g = geo(f, w, h);
+            const got = pictures(drawn(f, w, h).calls);
+            expect(got.length, `${name}, beat ${beat}: cards are drawn`).toBeGreaterThan(0);
+            for (const c of got) {
+                const [x, y, dw, dh] = c.args.slice(1) as number[];
+                const [cx, cy, cw, ch, corner] = cornersOf(c);
+                expect([cx, cy, cw, ch].map((v) => Number(v.toFixed(6))), 'the clip is the picture\'s square').toEqual([x, y, dw, dh].map((v) => Number(v.toFixed(6))));
+                // The card is its picture and a white edge each side, INSET of the card wide; its own corner is CARD.corner.
+                const card = dw / (1 - 2 * INSET);
+                expect(corner, 'the card\'s corner less its edge: the two corners are about one middle').toBeCloseTo(CARD.corner * g.k - card * INSET, 9);
+                expect(corner, 'round, at a size a video is drawn at').toBeGreaterThan(1.5 * g.k);
+                expect(corner, 'and less round than the card, which is outside it').toBeLessThan(CARD.corner * g.k);
+            }
+        }
+    });
+
+    it('the corners are cut on the frame for each card and lifted after it: nothing else is cut by them', () => {
+        for (const style of LANES_STYLES) {
+            const f = frame({ style, beat: 3 });
+            const r = drawn(f);
+            const round = (c: Call) => clipsOf(c).some((clip) => clip.some((o) => o.op === 'roundRect'));
+            const cut = r.calls.filter(round);
+            // What is drawn in a card's corners: its picture, and a bell's length. (No cover: no stage.)
+            const drawing = cut.filter((c) => ['drawImage', 'fill', 'stroke', 'fillRect', 'fillText'].includes(c.name));
+            expect(drawing.filter((c) => c.name === 'drawImage').length, 'every picture').toBe(pictures(r.calls).length);
+            for (const c of drawing) {
+                const [x, y, w, h] = cornersOf(c);
+                const at = c.name === 'drawImage' ? (c.args.slice(1, 3) as number[]) : c.path[0]?.args ?? [];
+                expect(within(at[0], at[1], { x: x - 1e-6, y: y - 1e-6, width: w + 2e-6, height: h + 2e-6 }), `${c.name} at ${at[0]}, ${at[1]} is in the card it is cut to`).toBe(true);
+            }
+            // Each card's white back, its ring and its ties are drawn with the lane's clip alone, whichever card came before.
+            const backs = r.calls.filter((c) => c.name === 'fill' && c.state.fillStyle === '#ffffff' && c.path.length === 1 && c.path[0].op === 'roundRect' && c.path[0].args[4] === CARD.corner * 2);
+            expect(backs.length, 'a white back for every card').toBe(pictures(r.calls).length);
+            for (const c of backs) expect(clipsOf(c).map((clip) => clip.map((o) => o.op)), 'a card\'s back').toEqual([['rect']]);
+            const ties = r.calls.filter((c) => c.name === 'fill' && c.path.some((o) => o.op === 'quadraticCurveTo'));
+            expect(ties.length, 'the fixture ties two cards').toBeGreaterThan(0);
+            for (const c of ties) expect(clipsOf(c).map((clip) => clip.map((o) => o.op)), 'a tie').toEqual([['rect']]);
+            expect(r.state().clips, 'and none is left on the context').toEqual([]);
+        }
+    });
+
+    it('a bell\'s length is drawn in its card\'s corners, with its picture', () => {
+        const f = frame({ style: 'lanes', beat: 0 });
+        const { calls } = drawn(f);
+        // The badge's own back: a white rectangle whose corners are 0.22 of its height (src/teach/note-badge.ts).
+        const badges = calls.filter((c) => c.name === 'fill' && c.path.length === 1 && c.path[0].op === 'roundRect' && close(c.path[0].args[4], c.path[0].args[3] * 0.22));
+        expect(badges, 'the fixture\'s four bells').toHaveLength(4);
+        for (const b of badges) {
+            const [x, y, side] = cornersOf(b);
+            const [bx, by, bw] = b.path[0].args;
+            expect([bx, by, bw].map((v) => Number(v.toFixed(6))), 'in the picture\'s top left corner').toEqual([x + side * 0.115, y + side * 0.115, side * 0.2].map((v) => Number(v.toFixed(6))));
+        }
+    });
+
+    it.each(LANES_STYLES)('%s: a cover is drawn in the corners of the card it covers, on the frame and on a layer alike', (style) => {
+        for (const layered of [false, true]) {
+            const layers: ReturnType<typeof recorder>[] = [];
+            const stage: LanesStage = {
+                ...stageOf([0, 1, 2, 3, 4, 5, 6, 7], (b) => (['blank', 'symbol', 'word'] as const)[b % 3]),
+                layer: layered ? () => { const l = recorder({ name: `layer:${layers.length}` }); layers.push(l); return l.ctx; } : () => null,
+            };
+            vi.mocked(drawContentMask).mockClear();
+            const f = frame({ style, beat: 2, stage });
+            const r = drawn(f);
+            const g = geo(f);
+            const all = [...r.calls, ...layers.flatMap((l) => l.calls)];
+            // The masks asked for over cards (the stave's are on its boxes), and where: each on a picture's square.
+            const side = areaOf(g, 'rhythm').cards!.side * (1 - 2 * INSET);
+            const asked = vi.mocked(drawContentMask).mock.calls.filter(([, colour]) => String(colour).startsWith('card-'));
+            expect(asked.length, 'a card is covered').toBeGreaterThan(0);
+            for (const [ctx, , dx, dy, dw, dh] of asked) {
+                expect([dw, dh].map((v) => Number(v.toFixed(6)))).toEqual([side, side].map((v) => Number(v.toFixed(6))));
+                // The mask's own drawing: a fill in its colour, on the context it was given.
+                const fills = all.filter((c) => c.name === 'fill' && String(c.state.fillStyle).startsWith('card-') && within(c.path[0].args[0], c.path[0].args[1], { x: dx, y: dy, width: dw, height: dh }));
+                const own = fills.filter((c) => (layered ? layers.some((l) => l.ctx === ctx && l.calls.includes(c)) : r.calls.includes(c)));
+                expect(own.length, 'the cover is drawn').toBeGreaterThan(0);
+                for (const c of own) {
+                    const [x, y, w, h, corner] = cornersOf(c);
+                    expect([x, y, w, h].map((v) => Number(v.toFixed(6))), 'in the corners of its own card').toEqual([dx, dy, dw, dh].map((v) => Number(v.toFixed(6))));
+                    expect(corner).toBeCloseTo(CARD.corner * g.k - (dw / (1 - 2 * INSET)) * INSET, 9);
+                }
+            }
+            for (const l of layers) expect([l.open(), l.unmatched(), l.state().clips], 'a layer is handed back with nothing cut').toEqual([0, 0, []]);
+            expect(r.state().clips).toEqual([]);
+        }
     });
 });
 

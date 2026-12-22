@@ -39,8 +39,18 @@ const S = STAVE_PAGE.space;
 /** A line of stave, from the top of its clef to below the pitches under its notes, in stave spaces from its top line. */
 export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: 7.9 } as const;
 
-/** A card's share of its beat's column (the rest is the gap between it and the next), and its corners, at k = 1. */
-export const CARD = { share: 0.9, corner: 6 } as const;
+/**
+ * A card's share of its beat's column (the rest is the gap between it and the next); its corners, at k = 1; and its
+ * white edge round its picture, as a share of the card's side.
+ */
+export const CARD = { share: 0.9, corner: 6, edge: 0.06 } as const;
+/**
+ * The corners of a card's picture, for a card `side` wide: round, about the same middle as the card's own, so that the
+ * white edge is as wide round a corner as along a side (the owner, 22 December 2026: every one of the cards "would look
+ * better everywhere with rounded corners"). The picture's file is square, as it was drawn: its corners are cut at the
+ * drawing only. Square only where the edge is as wide as the card's corner is round.
+ */
+export const pictureCorner = (side: number, k: number): number => Math.max(0, CARD.corner * k - side * CARD.edge);
 /** The ring round the card sounding, and how far the lit box reaches past a card, at k = 1. */
 export const RING = 3;
 export const LIT_PAD = 4;

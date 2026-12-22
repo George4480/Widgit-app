@@ -3,8 +3,8 @@
 // at, in each time and key a tune on the stave can be in.
 import { describe, expect, it } from 'vitest';
 import {
-    BARS_PER_PAGE, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
-    isLanesStyle, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
+    BARS_PER_PAGE, CARD, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
+    isLanesStyle, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, pictureCorner, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { STAVE_KEYS, STAVE_PAGE, TIMES, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey } from '../../src/notation/stave-board';
 import { TIE } from '../../src/notation/stave-page';
@@ -262,6 +262,33 @@ describe('the grid', () => {
             const under = a.label.rect.y + a.label.rect.height;
             if (a.paper) expect(a.paper.y).toBeGreaterThan(under);
             for (const line of [0, 1]) if (a.cards) expect(litOf(g, a, line * g.layout.perLine).y).toBeGreaterThan(under);
+        }
+    });
+});
+
+describe('a card\'s picture: its white edge and its corners', () => {
+    it('the corner is the card\'s own less the white edge, so the edge is as wide round a corner as along a side; it grows with the frame', () => {
+        expect(CARD).toMatchObject({ corner: 6, edge: 0.06 });
+        // A card 50 wide in a 360-pixel frame: its corner 6, its edge 3, its picture's corner 3.
+        expect(pictureCorner(50, 1)).toBe(3);
+        // The same card in a 720-pixel frame, twice the size each way: every part twice as large.
+        expect(pictureCorner(100, 2)).toBe(6);
+        expect(pictureCorner(150, 3)).toBe(9);
+    });
+
+    it('is never less than square: a card whose edge is as wide as its corner is round, or wider, has a square picture', () => {
+        expect(pictureCorner(100, 1)).toBe(0);
+        expect(pictureCorner(400, 1)).toBe(0);
+    });
+
+    it('every card of every frame a video is drawn at has round corners on its picture, at least a pixel and a half at 360', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            for (const a of cardAreas(g)) {
+                const corner = pictureCorner(a.cards!.side, g.k);
+                expect(corner, nameOf(c)).toBeGreaterThanOrEqual(1.5 * g.k);
+                expect(corner, nameOf(c)).toBeLessThan(CARD.corner * g.k);
+            }
         }
     });
 });

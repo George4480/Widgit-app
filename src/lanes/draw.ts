@@ -40,7 +40,7 @@ import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
 import {
     CARD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry, lineSpan,
-    nameRectOf, pageOf,
+    nameRectOf, pageOf, pictureCorner,
     type Label, type LaneArea, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from './layout';
 
@@ -430,7 +430,7 @@ function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: Lanes
         ctx.setLineDash([]);
     }
     // The picture inside the card's white edge.
-    const inset = r.width * 0.06;
+    const inset = r.width * CARD.edge;
     const side = r.width - 2 * inset;
     const x = r.x + inset, y = r.y + inset;
     const pic = f.card(card);
@@ -449,6 +449,12 @@ function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: Lanes
         layer.globalCompositeOperation = 'source-over';
         layer.clearRect(0, 0, lw, lh);
     }
+    // The picture's corners are round, as the card's are (pictureCorner): the picture, its length and its cover are cut
+    // to them, so a covered card has the corners of one that is shown.
+    on.save();
+    on.beginPath();
+    on.roundRect(ox, oy, side, side, pictureCorner(r.width, k));
+    on.clip();
     if (pic && pic.width > 0 && pic.height > 0) {
         const fit = Math.min(side / pic.width, side / pic.height);
         const dw = pic.width * fit, dh = pic.height * fit;
@@ -464,6 +470,7 @@ function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: Lanes
     // A bell's length, as Create's video draws it.
     if (look.badge > 0) drawNoteBadge(on, look.badge, ox + side * 0.115, oy + side * 0.115, side * 0.2, side * 0.2);
     if (stage && look.hides) drawContentMask(on, stage.cardColour(look.maskAs), ox, oy, side, side, look.hides, stage.wordBand, k);
+    on.restore();
     if (layer) {
         ctx.drawImage(layer.canvas, 0, 0, lw, lh, lx, ly, lw, lh);
         layer.restore();

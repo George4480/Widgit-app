@@ -14,7 +14,8 @@
 // notes start on beats 0, 1, 3, 5 and 6 of 8, one page of two bars; the F sharp is held over the bar line, so the rhythm
 // lane ties two cards (and in the grid, whose lines are a bar each, the bell is written again at the next line's start).
 // A note is struck once: the card it is struck on is ringed for as long as it sounds, and a card that only goes on from
-// it (the card tied on, the bell written again) is paler, its edge in dashes, never ringed.
+// it (the card tied on, the bell written again) is paler, its edge in dashes, never ringed. A card's picture has round
+// corners, nested in the white card's own: its file is square, and is cut at the drawing.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +32,7 @@ import { BELL_COLOURS, STAVE_KEYS, boxOf, layoutOf } from '../../src/notation/st
 import { LIT_LOOK } from '../../src/notation/stave-page';
 import { compileBoard } from '../../src/teach/compile-board';
 import {
-    LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, TIED, boxRectOf, cardRectOf, lanesGeometry, lineSpan, nameRectOf, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
+    CARD, LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, TIED, boxRectOf, cardRectOf, lanesGeometry, lineSpan, nameRectOf, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
@@ -162,10 +163,15 @@ const areaOf = (g: LanesGeometry, lane: LaneName) => g.areas.find((a) => a.lane 
 const boxIn = (g: LanesGeometry, beat: number): Rect => boxRectOf(g, areaOf(g, 'notation'), beat);
 /** A card: its white back, in its beat's column. */
 const cardIn = (g: LanesGeometry, lane: LaneName, at: number): Rect => cardRectOf(g, areaOf(g, lane), at);
-/** The square a card's picture is fitted in: the card less its white edge, 6% of it each side (src/lanes/draw.ts). */
-function pictureIn(g: LanesGeometry, lane: LaneName, at: number): Rect {
+/** A square a card's picture is fitted in, and how round its corners are cut (0 for square). */
+interface Square extends Rect { readonly corner: number }
+/**
+ * The square a card's picture is fitted in: the card less its white edge, 6% of it each side (src/lanes/draw.ts). Its
+ * corners are round about the same middle as the card's own, 6 pixels of a 360-pixel frame: the card's corner less the edge.
+ */
+function pictureIn(g: LanesGeometry, lane: LaneName, at: number): Square {
     const r = cardIn(g, lane, at), inset = r.width * 0.06;
-    return { x: r.x + inset, y: r.y + inset, width: r.width - 2 * inset, height: r.height - 2 * inset };
+    return { x: r.x + inset, y: r.y + inset, width: r.width - 2 * inset, height: r.height - 2 * inset, corner: 6 * g.k - inset };
 }
 /** How much ink is in the corner of a bell's picture where its length is written (a badge with a note in it). */
 const badgeInk = (f: Pixels, picture: Rect) => inkIn(f, { x: picture.x + picture.width * 0.08, y: picture.y + picture.height * 0.08, width: picture.width * 0.27, height: picture.height * 0.27 });
@@ -176,11 +182,11 @@ const acrossIn = (g: LanesGeometry, lane: LaneName, r: { x: number; width: numbe
 const cardFile = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
 
 /**
- * A card's picture as a frame draws it in a square (fitted in it, smoothed as the lanes smooth it), over white, at a
- * strength: 1, or paler for a card that only goes on from another (TIED.picture).
+ * A card's picture as a frame draws it in a square (fitted in it, smoothed as the lanes smooth it, and cut to the
+ * square's round corners), over white, at a strength: 1, or paler for a card that only goes on from another (TIED.picture).
  */
-async function cardAsDrawn(page: Page, id: string, sq: Rect, strength = 1): Promise<Pixels> {
-    const [x0, y0, n, rgba] = await page.evaluate(async ([src, cx, cy, side, alpha]) => {
+async function cardAsDrawn(page: Page, id: string, sq: Square, strength = 1): Promise<Pixels> {
+    const [x0, y0, n, rgba] = await page.evaluate(async ([src, cx, cy, side, alpha, corner]) => {
         const im = new Image();
         im.src = src;
         await im.decode();
@@ -191,6 +197,9 @@ async function cardAsDrawn(page: Page, id: string, sq: Rect, strength = 1): Prom
         ctx.fillRect(0, 0, n, n);
         const fit = Math.min(side / im.naturalWidth, side / im.naturalHeight);
         const dw = im.naturalWidth * fit, dh = im.naturalHeight * fit;
+        ctx.beginPath();
+        ctx.roundRect(cx - side / 2 - x0, cy - side / 2 - y0, side, side, corner);
+        ctx.clip();
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.globalAlpha = alpha;
@@ -199,7 +208,7 @@ async function cardAsDrawn(page: Page, id: string, sq: Rect, strength = 1): Prom
         let s = '';
         for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
         return [x0, y0, n, btoa(s)] as const;
-    }, [cardFile(id), sq.x + sq.width / 2, sq.y + sq.height / 2, sq.width, strength] as const);
+    }, [cardFile(id), sq.x + sq.width / 2, sq.y + sq.height / 2, sq.width, strength, sq.corner] as const);
     return { x0, y0, w: n, h: n, data: Buffer.from(rgba, 'base64') };
 }
 
@@ -226,7 +235,7 @@ function whichCard(frame: Pixels, sq: Rect, candidates: ReadonlyMap<string, Pixe
 }
 
 /** The cards a lane can show, each as drawn in one square at a strength. */
-async function candidatesFor(page: Page, items: readonly Item[], sq: Rect, strength = 1): Promise<Map<string, Pixels>> {
+async function candidatesFor(page: Page, items: readonly Item[], sq: Square, strength = 1): Promise<Map<string, Pixels>> {
     const out = new Map<string, Pixels>();
     for (const [id] of items) if (!out.has(id)) out.set(id, await cardAsDrawn(page, id, sq, strength));
     return out;
@@ -469,6 +478,61 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         const column4 = pictureIn(g720, 'pitch', 4);
         expect(extentIn(held, column4, litLike).n, 'the bells\' column on beat 4: lit, with no card in it').toBeGreaterThan(0.6 * column4.width * column4.height);
         expect(badgeInk(held, pictureIn(g720, 'pitch', 3)), 'the bell struck says how long its note is').toBeGreaterThan(20);
+    });
+
+    test('a card\'s picture has round corners, nested in the card\'s own: in each corner of its square the card\'s white shows, where the picture\'s file has its own colour', async ({ page }) => {
+        test.setTimeout(150_000);
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        const white = (p: Pixels, r: Rect) => [...pixelsIn(p, r)].filter(({ c }) => c.every((v) => v >= 250)).length;
+        for (const style of ['lanes', 'lanesGrid'] as const) {
+            await chooseLanes(page, style);
+            for (const height of [360, 720] as const) {
+                // Before the first beat: every card unfaded, none lit or ringed.
+                const f = await frameAt(page, BEFORE, height);
+                const g = geoOf(style, (height * 16) / 9, height);
+                expect(CARD.corner, 'the card\'s own corner, which the picture\'s is nested in').toBe(6);
+                for (const lane of ['rhythm', 'pitch'] as const) for (const item of laneItems(style, lane)) {
+                    // A card at full strength: one that only goes on is paler, and is read with the others in the first test.
+                    if (goesOn(item)) continue;
+                    const [id, at] = item;
+                    const sq = pictureIn(g, lane, at);
+                    expect(sq.corner, `${style} at ${height}: round by more than a pixel`).toBeGreaterThan(1.4 * g.k);
+                    const round = await cardAsDrawn(page, id, sq), square = await cardAsDrawn(page, id, { ...sq, corner: 0 });
+                    // Each corner of the picture's square: a patch as wide and as high as the corner is round, and a pixel
+                    // more outwards, into the card's white edge, so that the corner's outermost pixels are whole in it.
+                    const patches = [0, 1].flatMap((right) => [0, 1].map((low): Rect => ({
+                        x: sq.x + (right ? sq.width - sq.corner : -1), y: sq.y + (low ? sq.height - sq.corner : -1), width: sq.corner + 1, height: sq.corner + 1,
+                    })));
+                    // A frame is not its card's file pixel for pixel (the two are smoothed apart), so each corner is read
+                    // against both: the file cut to round corners, and the file square.
+                    const what = `${style} at ${height}, ${lane} ${id} at beat ${at}`;
+                    const asRound = patches.map((patch) => differ(f, round, patch)), asSquare = patches.map((patch) => differ(f, square, patch));
+                    const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+                    // Over its four corners the frame is nearer the round picture than the square one. At 360 a corner is
+                    // under three pixels, most of them shared with the white edge; at 720, six, and it is plainer.
+                    expect(sum(asRound) / sum(asSquare), `${what}: unlike the round picture ${asRound.map((v) => v.toFixed(1))}, the square ${asSquare.map((v) => v.toFixed(1))}`)
+                        .toBeLessThan(height === 720 ? 0.5 : 0.8);
+                    if (height === 720) {
+                        patches.forEach((patch, n) => {
+                            expect(asRound[n], `${what}, corner ${n}: nearer the round picture`).toBeLessThan(asSquare[n]);
+                            expect(white(f, patch), `${what}, corner ${n}: more of the card's white shows in it than round the square picture, whose colour reaches its corner`)
+                                .toBeGreaterThan(white(square, patch));
+                        });
+                    }
+                    // Along its sides, half-way, the picture reaches the square's edge as its file does.
+                    const mids: Rect[] = [
+                        { x: sq.x + sq.width / 2 - 2, y: sq.y, width: 4, height: 2 }, { x: sq.x + sq.width / 2 - 2, y: sq.y + sq.height - 2, width: 4, height: 2 },
+                        { x: sq.x, y: sq.y + sq.height / 2 - 2, width: 2, height: 4 }, { x: sq.x + sq.width - 2, y: sq.y + sq.height / 2 - 2, width: 2, height: 4 },
+                    ];
+                    for (const m of mids) {
+                        expect(white(f, m), `${style} at ${height}, ${lane} ${id}: its sides are whole`).toBe(0);
+                        expect(differ(f, square, m)).toBeLessThan(2);
+                    }
+                }
+            }
+        }
     });
 
     test('each lane\'s label shows its section\'s picture without the picture\'s dark frame', async ({ page }) => {
