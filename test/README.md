@@ -1673,6 +1673,11 @@ against each break.
   the app did. The test now looks for the track where it is expected, 350 ms on, and asserts that it is found there
   within a millisecond at each of the four places. The other uses of the measure are inside its reach (a millisecond
   after the move; 18 ms at one minute of the three-minute pair without its correction).
+- **One read came too soon, and the next run on GitHub's machines found the same fault in named versions.** A browser
+  shuts a dialog first and tells the page that it has shut a moment later, and the panel lets its sound go when it is
+  told. The listening loop's test pressed Escape, saw the panel gone, and read the loop at once: on a quick machine
+  the page had been told by then, on a slower one it had not. The read now waits for the sound to stop. Nothing in the
+  app changed: the sound outlives the panel by the time the browser takes to say so.
 
 ## Named versions: Full, Reduced vocal, Backing only
 
@@ -1769,6 +1774,12 @@ teacher's own correction is further than 2 ms from the check's, the mix reads th
   being closed, not only forgotten, when the panel shuts. The run now catches **68 of 68**.
 - Not broken, because nothing a person can do reaches them: the panel's own refusal to act on a press of a button it
   has disabled is tested by a scripted press; a view changing under the open panel by a scripted press of Back.
+- **Two reads came too soon, and a run on GitHub's machines found one of them.** A browser shuts a dialog first and
+  tells the page that it has shut a moment later, and the panel lets its sound go when it is told. The listening
+  loop's test read the loop as soon as the panel was gone, after Escape and after a scripted Back: here the page had
+  always been told by then; on one of GitHub's machines it had not, and the test failed with the loop still playing.
+  Both reads now wait for the sound to stop. The app is as it was: the sound outlives the panel by the time the
+  browser takes to say that it has shut.
 
 ## Module harness
 

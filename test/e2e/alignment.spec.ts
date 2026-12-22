@@ -465,7 +465,8 @@ test.describe('@alignment a project that exists', () => {
         await expect.poll(async () => (await loop()).playing).toBe(true);
         await page.keyboard.press('Escape');
         await expect(page.locator('#align-panel')).toBeHidden();
-        expect(await loop()).toMatchObject({ playing: false, levels: null });
+        // The browser tells the page that a dialog has shut a moment after shutting it, so the sound is waited for.
+        await expect.poll(loop, 'the sound stops as the panel shuts').toMatchObject({ playing: false, levels: null });
         expect((await alignment(page)).held).toMatchObject({ offsetSec: 0.35, driftPpm: 0, method: 'auto' });
     });
 

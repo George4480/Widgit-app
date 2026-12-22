@@ -630,7 +630,8 @@ test.describe('@versions hearing it before the video is made', () => {
         expect((await hearing()).players).toBe(1);
         await page.keyboard.press('Escape');
         await expect(panel(page)).toBeHidden();
-        expect(await hearing()).toMatchObject({ playing: false, clock: 0, levels: null });
+        // The browser tells the page that a dialog has shut a moment after shutting it, so the sound is waited for.
+        await expect.poll(hearing, 'the sound stops as the panel shuts').toMatchObject({ playing: false, clock: 0, levels: null });
         await expect.poll(async () => (await hearing()).players, { message: 'the player is closed, not only forgotten' }).toBe(0);
 
         // Stopped, too, by removing the version it was the sound of.
@@ -647,6 +648,6 @@ test.describe('@versions hearing it before the video is made', () => {
         await expect.poll(async () => (await hearing()).playedFrom, { timeout: 20_000 }).not.toBeNull();
         await page.evaluate(() => (document.getElementById('back-to-sync-from-result') as HTMLElement).click());
         await expect(panel(page)).toBeHidden();
-        expect(await hearing()).toMatchObject({ playing: false, clock: 0 });
+        await expect.poll(hearing, 'the sound stops as the panel shuts').toMatchObject({ playing: false, clock: 0 });
     });
 });
