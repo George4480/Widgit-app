@@ -1785,11 +1785,15 @@
         .tray-card:hover { background: var(--pt-lav-h); }
         .tray-card:active { box-shadow: var(--pt-press); transform: translate(2px, 2px); }
         .tray-card img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+        /* The place of a card put away (the Pentatonic box): as wide as a card, empty, so the cards left stay where they were. */
+        .tray-gap { display: block; flex: none; width: 76px; box-sizing: border-box; border: 2px dashed var(--border-strong); border-radius: var(--radius-sm); opacity: 0.6; }
         .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 16px; box-sizing: border-box; min-width: 0;
             padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
+        /* The Pentatonic box at the tray's end: the box and its word are one touch target. */
+        .resource-tray > .make-field { align-self: center; min-height: 44px; margin-left: 6px; cursor: pointer; }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
@@ -3383,7 +3387,12 @@
 
                 <!-- A tray of cards along the bottom, for a board made from an area's own cards (Rhythm's, for now): a click
                      drops the card into the next empty slot. Filled by src/workspace/make-board.ts, shown only while one is in use. -->
-                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" data-work-start hidden></div>
+                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" data-work-start hidden>
+                    <!-- Cards that are notes (bells, hand signs, written notes): the pentatonic scale. It stands at the end of
+                         the tray, the cards it changes: fa and ti (F and B of the written notes) are put away, each leaving
+                         its place empty; what is on the board stays. The cards are put in before it (make-board.ts). -->
+                    <label class="make-field" id="make-scale-field" for="make-pentatonic" hidden><input type="checkbox" id="make-pentatonic"><span>Pentatonic</span></label>
+                </div>
                 <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
                 <div id="make-controls" class="make-controls" hidden>
                     <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->

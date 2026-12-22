@@ -20,7 +20,7 @@ import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { drawNoteBadge } from '../teach/note-badge';
 import { madeFromOther } from '../teach/place';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsidePentatonic, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
@@ -115,11 +115,41 @@ const cardFileId = (id: string, set: ResourceSet) => (set.bare && bareWord ? `${
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
-/** Fill the tray with a set's cards, in order. */
+/**
+ * Whether the tray is on the pentatonic scale (the Pentatonic box): the cards the scale leaves out are put away, fa and
+ * ti of the bells and the hand signs, F and B of the written notes. It is what the tray offers, never a rule the board
+ * is held to: a card already on the board stays. Kept on this device, for every Create page whose cards are notes.
+ */
+let pentatonic = false;
+const SCALE_KEPT = 'seesong.make.scale';
+function keptPentatonic(): boolean {
+    try { return localStorage.getItem(SCALE_KEPT) === 'pentatonic'; } catch { return false; }
+}
+function keepPentatonic(on: boolean): void {
+    try { if (on) localStorage.setItem(SCALE_KEPT, 'pentatonic'); else localStorage.removeItem(SCALE_KEPT); } catch { /* private browsing: not kept */ }
+}
+
+/**
+ * Fill the tray with a set's cards, in order. The Pentatonic box stands at the tray's end and is left where it is, so a
+ * tray filled again from the box keeps the focus on it.
+ */
 function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) => void) {
-    tray.replaceChildren();
-    tray.setAttribute('aria-label', `${set.title}: press one to put it in the next empty slot`);
+    const end = tray.querySelector<HTMLElement>('#make-scale-field');
+    for (const child of [...tray.children]) if (child !== end) child.remove();
+    const add = (node: HTMLElement) => { if (end) tray.insertBefore(node, end); else tray.append(node); };
+    const away = new Set(pentatonic ? outsidePentatonic(set).map((card) => card.id) : []);
+    tray.setAttribute('aria-label', `${set.title}${away.size > 0 ? ', pentatonic' : ''}: press one to put it in the next empty slot`);
     for (const card of set.cards) {
+        if (away.has(card.id)) {
+            // A card put away leaves its place empty, as a bar lifted off a xylophone does: the cards left stay where
+            // they were, and the gap is the wider step between the two beside it. Nothing to press, and nothing read out.
+            const gap = document.createElement('span');
+            gap.className = 'tray-gap';
+            gap.dataset.away = card.id;
+            gap.setAttribute('aria-hidden', 'true');
+            add(gap);
+            continue;
+        }
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'tray-card';
@@ -137,7 +167,7 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
         word.textContent = card.name;
         button.append(word);
         button.addEventListener('click', () => place(card.id));
-        tray.append(button);
+        add(button);
     }
 }
 
@@ -154,10 +184,30 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
     return run;
 }
 
-/** The controls under the tray (a card's length, the word on the hands, the other screen) and the button that makes the video; and the audio's own panel on the Result view. */
-function wireControls(door: MakeDoor, set: ResourceSet) {
+/**
+ * The controls under the tray (a card's length, the pentatonic scale, the word on the hands, the other screen) and the
+ * button that makes the video; and the audio's own panel on the Result view. `refill` fills the tray again.
+ */
+function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
     const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
     const beatsField = byId('make-beats-field');
+    const scaleField = byId('make-scale-field'), scaleBox = byId<HTMLInputElement>('make-pentatonic');
+    if (scaleField && scaleBox) {
+        const away = outsidePentatonic(set);
+        scaleField.hidden = away.length === 0;
+        scaleBox.checked = pentatonic;
+        scaleBox.onchange = () => {
+            pentatonic = scaleBox.checked;
+            keepPentatonic(pentatonic);
+            refill();
+            const names = away.map((card) => card.name).join(' and ');
+            // What is on the board stays, and is said: a card put away is still seen there, and can still be taken off.
+            const onBoard = door.snapshot().flatMap((page) => page.tiles).filter((t) => away.some((card) => card.id === cardBySrc.get(t.picture)?.card)).length;
+            door.say(pentatonic
+                ? `Pentatonic: ${names} are put away.${onBoard > 0 ? ` The board keeps the ${onBoard === 1 ? 'one' : onBoard} it already has.` : ''}`
+                : `Whole scale: ${names} are back.`);
+        };
+    }
     const wordField = byId('make-word-field'), wordBox = byId<HTMLInputElement>('make-word');
     if (wordField && wordBox) {
         wordField.hidden = !set.bare;
@@ -495,11 +545,12 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     };
 
     bareWord = false;
+    pentatonic = outsidePentatonic(set).length > 0 && keptPentatonic();
     await door.start();
     // Their pictures are fetched now, so a tile can be told to be a card (by its picture) from the first click.
     await Promise.all(set.cards.flatMap((c) => [cardPicture(c.id).catch(() => undefined), ...(set.bare ? [cardPicture(`${c.id}-bare`).catch(() => undefined)] : [])]));
     fillTray(tray, set, place);
     tray.hidden = false;
-    wireControls(door, set);
+    wireControls(door, set, () => fillTray(tray, set, place));
     return { ok: true };
 }

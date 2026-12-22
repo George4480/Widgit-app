@@ -3544,10 +3544,12 @@ function updateMakeUI() {
     }
     const tray = document.getElementById('resource-tray');
     const controls = document.getElementById('make-controls');
+    // The tray is filled once it holds a card: the Pentatonic box at its end is there from the start, and is not one.
+    const filled = !!tray?.querySelector('.tray-card');
     if (tray && !makeActive) tray.hidden = true;
-    else if (tray && tray.childElementCount > 0) tray.hidden = false;
+    else if (tray && filled) tray.hidden = false;
     // The controls are shown once the maker has filled the tray (it fills the tray, then shows them), and only while a board is being made.
-    if (controls) controls.hidden = !(makeActive && !!tray && tray.childElementCount > 0);
+    if (controls) controls.hidden = !(makeActive && filled);
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */

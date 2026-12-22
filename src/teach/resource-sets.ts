@@ -5,6 +5,7 @@
 // The cards are the ones the rhythm sets are drawn with (src/teach/cards.ts), not a second copy of them; the
 // pictures are files, found by card id (src/workspace/card-art.ts). Pure data, no page.
 
+import { inPentatonic, scalePointOf } from '../music/pitch';
 import type { Fraction } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
 import { BELL_CARDS } from './pitch-cards';
@@ -253,3 +254,21 @@ export const CARD_PITCHES: Readonly<Record<string, number>> = {
     'pitch-b4': 71,
     'pitch-c5': 72,
 };
+
+/**
+ * The degree of the scale a card is (1 do to 7 ti), or undefined where a card is no note (a rhythm card): a bell's or a
+ * hand sign's own scale point, and a written note's with do on C, the one key its eight pitches are the scale of.
+ */
+export function cardDegree(id: string): number | undefined {
+    if (Object.hasOwn(CARD_NOTES, id)) return CARD_NOTES[id].degree;
+    return Object.hasOwn(CARD_PITCHES, id) ? scalePointOf(60, CARD_PITCHES[id])?.degree : undefined;
+}
+
+/**
+ * The cards of a set the pentatonic scale leaves out, in the set's order: fa and ti of the bells and the hand signs, F
+ * and B of the notes written on C. None where the set's cards are not notes, so a set with none has no such scale to
+ * offer.
+ */
+export function outsidePentatonic(set: ResourceSet): readonly Card[] {
+    return set.cards.filter((card) => { const degree = cardDegree(card.id); return degree !== undefined && !inPentatonic(degree); });
+}

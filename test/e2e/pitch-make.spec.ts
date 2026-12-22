@@ -316,4 +316,130 @@ test.describe('make your own Pitch board @pitch-make', () => {
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 8]]);
     });
+
+    // The pentatonic scale (the owner, 22 December 2026): a box at the tray's end puts away the two cards the scale
+    // leaves out. Which cards those are is tested without a browser in test/unit/pentatonic-cards.test.ts.
+    // Each place in the tray, measured from the tray's own corner: the view slides up a few pixels as the page opens,
+    // and a place measured from the window would move with it.
+    const places = (page: Page) => tray(page).locator('.tray-card, .tray-gap').evaluateAll((els) => els.map((e) => {
+        const b = e.getBoundingClientRect(), t = e.parentElement!.getBoundingClientRect();
+        return { id: (e as HTMLElement).dataset.card ?? null, away: (e as HTMLElement).dataset.away ?? null, x: Math.round(b.left - t.left), y: Math.round(b.top - t.top), w: Math.round(b.width), h: Math.round(b.height) };
+    }));
+    const pentatonic = (page: Page) => page.getByRole('checkbox', { name: 'Pentatonic' });
+
+    test('the pentatonic scale: a box at the tray\'s end puts fa and ti away, each leaving its place empty; kept, for the hand signs and the written notes too; Rhythm has none', async ({ page }) => {
+        await startMaking(page);
+        const box = pentatonic(page);
+        await expect(box).toBeVisible();
+        await expect(box).not.toBeChecked();
+        expect(await box.evaluate((b) => !!b.closest('#resource-tray')), 'at the end of the tray it changes').toBe(true);
+        expect((await page.locator('#make-scale-field').boundingBox())!.height, 'the box and its word: one touch target').toBeGreaterThanOrEqual(44);
+        const before = await places(page);
+        expect(before.map((p) => p.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
+        const rowUnder = () => page.evaluate(() => { const c = document.getElementById('make-controls')!.getBoundingClientRect(), t = document.getElementById('resource-tray')!.getBoundingClientRect(); return { below: Math.round(c.top - t.bottom), width: Math.round(c.width), height: Math.round(c.height), tray: Math.round(t.height) }; });
+        const controls = await rowUnder();
+
+        // By the keyboard: the box takes Space, and keeps the focus though the tray is filled again around it.
+        await box.focus();
+        await page.keyboard.press('Space');
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away.');
+        await expect(tray(page)).toHaveAccessibleName('Bell cards, pentatonic: press one to put it in the next empty slot');
+        expect(await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')!.replace(/ \(.*$/, '')))).toEqual(['Do', 'Re', 'Mi', 'Sol', 'La', 'High do'].map((name) => `Place ${name}`));
+        const after = await places(page);
+        expect(after.map((p) => p.id ?? `(${p.away})`)).toEqual(['do', 're', 'mi', '(fa)', 'sol', 'la', '(ti)', 'do-high']);
+        // Every place is where it was and as big: the cards left have not moved, and each gap is a card's size.
+        expect(after.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(before.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        // A gap is not a control and is not read out.
+        expect(await tray(page).locator('.tray-gap').evaluateAll((gaps) => gaps.map((g) => [g.getAttribute('aria-hidden'), g.tagName, (g as HTMLElement).tabIndex]))).toEqual([['true', 'SPAN', -1], ['true', 'SPAN', -1]]);
+        expect(await rowUnder(), 'the tray is as tall, and the row under it is where it was and as big').toEqual(controls);
+        expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
+
+        // Kept on the device, for each of Pitch's kinds: the hand signs open on it, with or without their words.
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Hand signs', exact: true }).click();
+        await page.waitForURL('**/resource-creator-handsigns/');
+        await expect(tray(page)).toBeVisible();
+        await expect(pentatonic(page)).toBeChecked();
+        await expect(tray(page)).toHaveAccessibleName('Hand sign cards, pentatonic: press one to put it in the next empty slot');
+        expect((await places(page)).map((p) => p.id ?? `(${p.away})`)).toEqual(['hand-do', 'hand-re', 'hand-mi', '(hand-fa)', 'hand-sol', 'hand-la', '(hand-ti)', 'hand-do-high']);
+        await page.getByRole('checkbox', { name: 'Show the word' }).uncheck();
+        await expect(page.locator('#resource-live')).toHaveText('Showing the hands without their words.');
+        expect((await places(page)).map((p) => p.id ?? `(${p.away})`), 'the word box leaves the scale alone').toEqual(['hand-do', 'hand-re', 'hand-mi', '(hand-fa)', 'hand-sol', 'hand-la', '(hand-ti)', 'hand-do-high']);
+        await expect(tray(page).locator('img').first()).toHaveAttribute('src', /hand-do-bare/);
+
+        // The written notes are a scale on C, so theirs are F and B. Taken off, every card is back where it was.
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Written note cards', exact: true }).click();
+        await page.waitForURL('**/resource-creator-pitches/');
+        await expect(tray(page)).toBeVisible();
+        await expect(pentatonic(page)).toBeChecked();
+        const written = await places(page);
+        expect(written.map((p) => p.id ?? `(${p.away})`)).toEqual(['pitch-c4', 'pitch-d4', 'pitch-e4', '(pitch-f4)', 'pitch-g4', 'pitch-a4', '(pitch-b4)', 'pitch-c5']);
+        await pentatonic(page).uncheck();
+        await expect(page.locator('#resource-live')).toHaveText('Whole scale: F and B are back.');
+        await expect(tray(page)).toHaveAccessibleName('Written note cards: press one to put it in the next empty slot');
+        const back = await places(page);
+        expect(back.map((p) => p.id)).toEqual(['pitch-c4', 'pitch-d4', 'pitch-e4', 'pitch-f4', 'pitch-g4', 'pitch-a4', 'pitch-b4', 'pitch-c5']);
+        expect(back.map(({ x, y }) => ({ x, y }))).toEqual(written.map(({ x, y }) => ({ x, y })));
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: F and B are put away.');
+        await pentatonic(page).uncheck();
+        // Not kept once it is taken off: the bells open on the whole scale again.
+        await startMaking(page);
+        await expect(pentatonic(page)).not.toBeChecked();
+        await expect(tray(page).getByRole('button')).toHaveCount(8);
+        expect(await page.evaluate(() => localStorage.getItem('seesong.make.scale'))).toBeNull();
+
+        // Rhythm's cards are not notes: no box, on either of its kinds, and the tray as it was.
+        for (const [kind, count] of [['rhythm', 5], ['syllables', 8]] as const) {
+            await page.goto(`/resource-creator-${kind}/`);
+            await page.waitForFunction(() => !!(window as any).__seesongTest);
+            await page.evaluate(() => (window as any).__seesongTest.ready);
+            await expect(tray(page)).toBeVisible();
+            await expect(tray(page).getByRole('button'), kind).toHaveCount(count);
+            await expect(page.getByRole('checkbox', { name: 'Pentatonic' }), kind).toHaveCount(0);
+            await expect(page.locator('#make-scale-field'), kind).toBeHidden();
+            await expect(tray(page).locator('.tray-gap'), kind).toHaveCount(0);
+        }
+    });
+
+    test('the pentatonic box changes the tray and never the board: a fa already placed stays, is said, and is in the video\'s music; a kept choice opens the next board on it', async ({ page }) => {
+        test.setTimeout(90_000);
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await card(page, 'Fa').click();
+        await card(page, 'Ti').click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(3);
+        const undo = await undoInfo(page);
+
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the 2 it already has.');
+        expect((await hook(page, 'getPages'))[0].tiles, 'the three cards are still on the board').toHaveLength(3);
+        expect(await undoInfo(page), 'the box is no step to undo: it changed nothing on the board').toEqual(undo);
+        await expect(card(page, 'Fa')).toHaveCount(0);
+        await expect(card(page, 'Ti')).toHaveCount(0);
+        // One left on the board is said as one.
+        await pentatonic(page).uncheck();
+        await page.locator('#btn-global-undo').click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the one it already has.');
+
+        // The cards left place as they did, after the ones already there.
+        await card(page, 'La').click();
+        await expect(page.locator('#resource-live')).toContainText('La, held for 1 beat, placed in slot 3 of');
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(saved.resources[0].definition.events.map((e: { degree: number }) => e.degree), 'do, fa and la: the fa is in the tune').toEqual([1, 4, 6]);
+        expect(JSON.stringify(saved), 'the scale is the tray\'s, not the board\'s: nothing of it is saved').not.toMatch(/pentatonic/i);
+
+        // Kept: the next board of bells opens on it, with an empty board and nothing said about it.
+        expect(await page.evaluate(() => localStorage.getItem('seesong.make.scale'))).toBe('pentatonic');
+        await startMaking(page);
+        await expect(pentatonic(page)).toBeChecked();
+        await expect(tray(page).getByRole('button')).toHaveCount(6);
+        await expect(tray(page).locator('.tray-gap')).toHaveCount(2);
+        await expect(tray(page)).toHaveAccessibleName('Bell cards, pentatonic: press one to put it in the next empty slot');
+    });
 });
