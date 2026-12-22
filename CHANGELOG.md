@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — What the app asks of the network: a trace of the production build
+
+**Where this comes from:** the owner's review pack, 22 December 2026: "Do not assert that every execution path is
+network-free; verify that imported media and filenames are not transmitted using synthetic fixtures and a network
+trace. Serving the script alone does not prove a page-view record was successfully collected."
+
+Nothing in the app changes. A test and a page of record are added.
+
+- **A test that records every request the production build makes,** on four walks: every page; a board of cards made
+  into a video; a whole See Song job from a PDF board and two recordings to its videos, its project file and its
+  package; and pictures as a board's pages, with the package opened again. 386 requests when it was written.
+- **What it found:** every request is to the site itself, for the site's own files. None carries anything. None names
+  a file brought in or the song's title. The one thing asked of the host is its page-view script.
+- **`docs/network-trace.md`** keeps three things apart: what the test shows on every run; one look at the live site
+  on one day (25 requests, the same answer, and no page view sent, because the host's script stops in an automated
+  browser); and what the code says, which is not an observation.
+- **What it does not show** is listed there: other browsers, the paths not walked, what the host records, and a page
+  view being collected.
+
+Tests: `test/e2e/network-trace.spec.ts` (5, new: four walks and a test of the watch itself). Seven leaks put into the
+app on purpose were each caught.
+
 ## Unreleased — Stage C: a board of cards on the stave, and the lanes for a board of bells
 
 **Where this comes from:** the owner, 22 December 2026: "Stage C next. Implement read-only Practise the pitch from

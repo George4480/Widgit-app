@@ -1714,6 +1714,42 @@ Not tested: an older build opening a board of bells saved in lanes (by its code 
 the compatibility check has no such file); and a board's file with its cues out of order opened on its own Create page
 without its audio, where the page makes the video again from the board (`docs/cohesion.md` says what happens).
 
+## What the app asks of the network
+
+`test/e2e/network-trace.spec.ts` (`@build`, `@trace`) records every request the production build makes and judges it
+(`docs/network-trace.md` says what that shows and what it does not). The build is made as `npm run build` makes it and
+served from disk under an address of its own, as `build.spec.ts` serves it; a request to any other address is refused
+and counted; and the pages are driven through their own controls, the build having no test hook. The files brought in
+are the generated fixtures under names made for the test, with a made-up title for the song.
+
+- every page walked: the start menu and each section (reached by the pages' own links, since a test does not load
+  the root page by hand), Resources' three lists and eight of its activity pages (a round begun where there is one),
+  the six Create pages, See Song and its help;
+- a board of cards: made in Pitch's Create, its video made, the Full video and the project file saved;
+- a whole See Song job: a PDF board and two recordings brought in, the board read, ordered by its own reading order,
+  timed by seventeen taps with the recording's clock put where each falls, and the Full and Backing videos, the project
+  file, the package and the manifest saved;
+- three pictures brought in as a board's pages, and that package opened again with Load.
+
+In each: every request is to the build's own address, a GET with no body; no socket and no service worker; the only
+path asked under `/_vercel/` is the host's page-view script (answered here with nothing); no request names a file, the
+mark the made-up names share or the song's title, as written or as an address writes it; no request's body holds
+sixty-four bytes in a row of a file brought in or made; and no page throws. The project file saved is read for the
+title, so the search for the title is a search for something that exists.
+
+The checks pass when nothing is seen, so a fifth test makes the requests they must catch (a post with a file's name and
+bytes, a request to another address with the title in it, a beacon) and expects each caught by the check meant for it.
+Seven leaks put into the app on purpose, one at a time, each failed the test: a file's name sent to the host; a file's
+bytes posted; the title sent to another address; a picture asked of another address; a second script asked of the
+host; a stylesheet asked of another address; and a file's name in the address of a picture asked of the site itself,
+which only the search for names can catch.
+
+`TRACE_OUT=<a folder>` writes each walk's requests there as a file: host, path, method, kind and bytes.
+
+Not walked: bringing in a video and rebuilding a board from it, rounds and canons, staged videos, a board's PDF, and
+what happens when something fails. Not traced: any browser but Chromium, and the live site (one look at it, on one
+day, is in `docs/network-trace.md`; no test asks anything of the live site).
+
 ## Rhythm: the tapping activities
 
 `test/unit/exercises.test.ts` tests the timing without a browser, in `src/exercises/rhythm-time.ts`:
