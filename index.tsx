@@ -3768,9 +3768,21 @@ function selectSimilarColors() {
     updateToolbarUI();
     drawCanvas();
 }
+/**
+ * How many tiles Delete would take, said in the tool's name and not in sight: the tool stays a picture with its word
+ * under it (KD110). Writing the count as the button's whole content took both away the first time anything was selected,
+ * so the count has an element of its own inside the tool, made the first time there is something to say.
+ */
 function updateToolbarUI() {
     const count = appState.interaction.selectedIndices.size;
-    dom.define.btnDelete.textContent = count > 0 ? `Delete Selected (${count})` : "Delete Selected";
+    const tool: HTMLElement = dom.define.btnDelete;
+    let said = tool.querySelector<HTMLElement>('.rail-count');
+    if (!said) {
+        said = document.createElement('span');
+        said.className = 'rail-count vh';
+        tool.appendChild(said);
+    }
+    said.textContent = count > 0 ? ` ${count} selected` : '';
 }
 // Scale that makes the songboard fit the width it has to live in.
 //

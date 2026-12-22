@@ -922,7 +922,7 @@ test('after Undo puts a tile back in front of the selected one, Delete still tak
     await undoButton(page).click();
     await expect.poll(tiles).toEqual([true, false]);
     expect((await hook(page, 'getUi')).selected, 'the plain tile chosen, now second').toEqual([1]);
-    await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+    await expect(deleteButton(page)).toHaveText('Delete 1 selected');
     await deleteButton(page).click();
     expect(await tiles(), 'Delete took away the tile chosen, not the one Undo put back').toEqual([true]);
 });

@@ -55,7 +55,7 @@ test.describe('@C12 opening a project leaves nothing of the last one selected', 
         await startKaraoke(page, { board: [gradedBoard()] });
         await clickTile(page, 8);
         expect((await hook(page, 'getUi')).selected).toEqual([8]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+        await expect(deleteButton(page)).toHaveText('Delete 1 selected');
 
         // micro has four tiles, so a selected tile 9 means something that is not there.
         await loadAndWait(page, committed('micro'), { name: 'micro.json' });
@@ -65,7 +65,7 @@ test.describe('@C12 opening a project leaves nothing of the last one selected', 
         // On the Define view of the project that opened, the tool bar and a press on the board are as for any new project.
         await stepButton(page, 'define-symbols-view').click();
         await settle(page);
-        await expect(deleteButton(page)).toHaveText('Delete Selected');
+        await expect(deleteButton(page)).toHaveText('Delete');
         await clickCanvas(page, { x: 20, y: 20 });
         expect((await hook(page, 'getUi')).selected).toEqual([]);
     });

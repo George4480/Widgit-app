@@ -4,6 +4,33 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The Delete tool beside the board stays a picture with its word (KD110)
+
+**Where this comes from:** known defect KD110. It was found by the work on the Create pages' layout, where the first
+card placed shows it, and is recorded there: its row in the register and its expected-fail test are in that work's pull
+request, which is not on `main` yet. The fault is in See Song's own drawing, and shows on See Song's Refine Grid view
+as well.
+- **The Delete tool** is a picture of a bin with the word "Delete" under it, like the other tools beside the board.
+  **What was wrong:** the first time a tile was selected the page wrote "Delete Selected (1)" as the tool's whole
+  content. The picture and the word went, the three words did not fit in the card, and the tool stayed so for the rest
+  of the visit, whether anything was selected or not.
+- **Now** the tool is never rewritten. How many tiles it would take is said in its name, out of sight: "Delete 2
+  selected" to a screen reader, and "Delete" with nothing selected. Its hint is unchanged.
+- **What is given up:** no count is in sight. The selected tiles are marked on the page, as they always were. A count
+  on the card itself would be something new on a card, and is left for the sheet of buttons.
+- **Not changed:** what Delete does, its keys, when it can be pressed, and the page's markup.
+- Tests: 12 expectations changed in what they expect, in 4 files (`characterisation/c04-detection.spec.ts`,
+  `characterisation/c05-define.spec.ts`, `known-defects/project-undo-settings.spec.ts`, `open-project.spec.ts`): they
+  read the count from the tool's words, so "Delete Selected (2)" is "Delete 2 selected" and "Delete Selected" is
+  "Delete". New: 1 in `characterisation/c05-define.spec.ts`, which reads the tool's picture, its word and where the
+  word is, its size and its name with one tile selected, with several, with a colour's worth, after the page is
+  turned and after Delete is pressed. 8 of 8 deliberate breaks of the change were caught (6 of 7 at first: the words
+  of the name running together was not read). It carries no `@KD110` tag, because the register on `main` has no such
+  row yet.
+- **When this meets the Create pages' layout:** on a copy of that work's branch with this change, its expected-fail
+  test for KD110 passes, and the other 74 tests of its layout, place and kinds files pass. The mark on that one test
+  comes off then, and its row becomes "fixed (pending release)".
+
 ## Unreleased — Named versions: Full, Reduced vocal and Backing only
 
 **Where this comes from:** `docs/delivery-plan.md`, "The next teaching feature: named versions of the same song": "the
