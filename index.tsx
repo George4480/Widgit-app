@@ -10352,9 +10352,14 @@ function showConfirm(opts: {
     const btnContainer = document.createElement('div');
     btnContainer.className = 'warning-modal-buttons';
 
+    // What had the focus when the question was asked: the button or link that asked it. It has the focus again when the
+    // dialog closes, however it closes, so a keyboard user goes on from where they were and not from the top of the page
+    // (KD105). The action runs after that, and may move the focus itself.
+    const asker = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const close = () => {
         if (overlay.parentNode) document.body.removeChild(overlay);
         document.removeEventListener('keydown', onKey);
+        if (asker && asker.isConnected) asker.focus({ preventScroll: true });
     };
 
     const onKey = (e: KeyboardEvent) => {

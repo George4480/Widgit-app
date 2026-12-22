@@ -221,12 +221,10 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
         expect((await hook(page, 'getPages'))[0].tiles, 'the board is kept').toHaveLength(2);
     });
 
-    test.fail('after a question is answered by staying, the focus is back on what asked it: a place card, by Enter and by Escape, and any other button', {
-        tag: ['@known-defect', '@KD105'],
-        annotation: {
-            type: 'known-defect',
-            description: 'The app\'s own confirmation (showConfirm in index.tsx) takes the focus when it opens and gives it to nothing when it closes: the focus falls to the page, so the next Tab starts again from the top of the page, and what was being done is lost to a keyboard user. Every confirmation is like this (Clear, Start Over, the logo, the ways back). The sync-issues warning and the load report give the focus back (KD51).',
-        },
+    // KD105, fixed: the app's own confirmation took the focus and gave it back to nothing, so a keyboard user's next
+    // Tab started again from the top of the page. It now gives the focus back to what asked.
+    test('after a question is answered by staying, the focus is back on what asked it: a place card, by Enter and by Escape, and any other button', {
+        tag: ['@KD105'],
     }, async ({ page }) => {
         await open(page, RHYTHM.path);
         await placeTwo(page);
