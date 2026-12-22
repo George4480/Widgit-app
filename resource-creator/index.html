@@ -2130,6 +2130,40 @@
         .latency-card input[type="range"] { width: 100%; }
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
+        /* The backing track against the full track: one line under the timing slider, and its panel. */
+        .align-strip {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px;
+            margin: 10px auto 0; max-width: 640px; padding: 8px 14px;
+            background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius);
+        }
+        /* The page's buttons set their own display, which would show a hidden one. */
+        .align-strip[hidden], .align-strip [hidden], .align-panel [hidden] { display: none; }
+        .align-strip p { margin: 0; flex: 1 1 16rem; font-size: 0.9rem; color: var(--text); }
+        .align-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .align-strip .button, .align-panel .button { margin: 0; }
+        .align-panel {
+            width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+            padding: 20px 22px; border: 0; border-radius: var(--radius);
+            background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+        }
+        .align-panel::backdrop { background: rgba(0, 0, 0, 0.55); }
+        .align-panel h2 { margin: 0 0 10px; font-size: 1.2rem; color: var(--primary-text); }
+        .align-panel p { margin: 0 0 8px; }
+        .align-sure, .align-note { font-size: 0.85rem; color: var(--text-muted); }
+        .align-bad { color: var(--danger); }
+        .align-ranges { margin: 0 0 8px; padding-left: 1.2rem; font-size: 0.9rem; }
+        .align-group { margin: 12px 0 0; padding: 10px 12px 12px; border: 2px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+        .align-group legend { padding: 0 6px; font-weight: 700; font-size: 0.95rem; }
+        .align-working { font-size: 1.05rem; font-weight: 700; color: var(--primary-text); }
+        .align-nudges { display: grid; gap: 8px; margin-bottom: 10px; }
+        .align-nudges > div, .align-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .align-way { min-width: 5.5rem; font-size: 0.9rem; }
+        .align-speed label, .align-group > label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 4px; }
+        .align-speed input { max-width: 9rem; margin-bottom: 4px; }
+        .align-speed input[aria-invalid="true"] { border-color: var(--danger); }
+        .align-group input[type="range"] { width: 100%; margin-bottom: 8px; }
+        .align-checked { margin: 14px 0 0; align-items: center; }
+        .align-buttons { margin-top: 14px; justify-content: flex-end; }
         #visual-settings-details { background: var(--surface); }
         #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
         #audio-settings-details > summary { display: none; }
@@ -2444,6 +2478,7 @@
             #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
             #preview-canvas { display: block; width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; max-width: none; }
             .latency-card { flex: none; margin: 0; max-width: none; padding: 8px 14px; }
+            .align-strip { flex: none; margin: 0; max-width: none; padding: 6px 14px; }
             .latency-card .setting-item { gap: 2px; }
 
             /* Upload: compact enough that every action shows at once. */
@@ -3588,6 +3623,17 @@
                     <p class="latency-help">Moves every picture earlier or later against the music, in the preview and in the videos.</p>
                 </div>
               </div>
+
+              <!-- The backing track against the full track (src/ui/align-panel.ts): what the check found, and what the Backing
+                   video does about it. Only a project with both of the teacher's own tracks has it. -->
+              <div id="align-strip" class="align-strip" hidden>
+                <p id="align-strip-text" role="status" aria-live="polite"></p>
+                <div class="align-strip-actions">
+                    <button type="button" id="btn-align-apply" class="button small" hidden>Line it up</button>
+                    <button type="button" id="btn-align-undo" class="button secondary small" hidden>Undo</button>
+                    <button type="button" id="btn-align-open" class="button secondary small" aria-haspopup="dialog">Check by ear…</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3959,6 +4005,67 @@
         </div><!-- /stage-frame -->
     </div>
     
+    <!-- The backing track against the full track, set by ear (src/ui/align-panel.ts). What is changed here is a working
+         copy, which the listening loop plays; the Backing video changes only on "Use this in the Backing video" or the tick. -->
+    <dialog id="align-panel" class="align-panel" aria-labelledby="align-panel-title">
+        <h2 id="align-panel-title">The backing track against the full track</h2>
+        <p id="align-result"></p>
+        <p id="align-sure" class="align-sure"></p>
+        <ul id="align-ranges" class="align-ranges" hidden></ul>
+
+        <fieldset class="align-group">
+            <legend>In the Backing video, the backing track is</legend>
+            <p id="align-working" class="align-working" role="status" aria-live="polite">not moved</p>
+            <div class="align-nudges">
+                <div role="group" aria-label="Move the backing track earlier">
+                    <span class="align-way">Earlier by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="0.1">100 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.001">1 ms</button>
+                </div>
+                <div role="group" aria-label="Move the backing track later">
+                    <span class="align-way">Later by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.001">1 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.1">100 ms</button>
+                </div>
+            </div>
+            <div class="align-speed">
+                <label for="align-drift">Speed, in parts per million</label>
+                <input type="number" id="align-drift" class="text-input" min="-5000" max="5000" step="any" value="0" inputmode="decimal" aria-describedby="align-drift-help align-drift-note">
+                <p id="align-drift-help" class="align-note">0 for most pairs. 300 plays the backing track 0.03% faster; -300, that much slower.</p>
+                <p id="align-drift-note" class="align-note align-bad" hidden>A number from -5000 to 5000 (half a percent either way).</p>
+            </div>
+            <div class="align-row">
+                <button type="button" id="btn-align-reset" class="button secondary small">Back to what the check found</button>
+                <button type="button" id="btn-align-zero" class="button secondary small">Do not move it</button>
+            </div>
+        </fieldset>
+
+        <fieldset class="align-group">
+            <legend>Listen to four seconds of the two together</legend>
+            <label for="align-from">Listen <output id="align-from-value" for="align-from">0:00 to 0:04</output></label>
+            <input type="range" id="align-from" min="0" max="0" step="0.5" value="0">
+            <div class="align-row">
+                <span class="seg-group" role="group" aria-label="What to hear">
+                    <button type="button" class="active" data-align-hear="both" aria-pressed="true">Both together</button>
+                    <button type="button" data-align-hear="full" aria-pressed="false">Full track</button>
+                    <button type="button" data-align-hear="backing" aria-pressed="false">Backing track</button>
+                </span>
+                <button type="button" id="btn-align-play" class="button small" aria-pressed="false">Play</button>
+            </div>
+            <p class="align-note">Lined up, the two sound like one recording. Out of line, the beat doubles or the sound turns hollow.</p>
+            <p id="align-loop-note" class="align-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <label class="round-toggle align-checked"><input type="checkbox" id="align-checked"><span>I have listened, and the two tracks line up</span></label>
+
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-align-accept" class="button">Use this in the Backing video</button>
+            <button type="button" id="btn-align-close" class="button secondary">Close</button>
+        </div>
+    </dialog>
+
     <!-- Rendering Overlay -->
     <!-- While an export runs, the page behind this is inert and the focus is here: the keys reach nothing that could
          change the video or start another (KD29 to KD31). Cancel is its only control. -->

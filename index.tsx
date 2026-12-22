@@ -51,6 +51,11 @@ import {
     clearedMarksNote, followCanon, followRound, placesAfterInsert, placesAfterMove, placesAfterRemoval, placesByIdentity,
     type ClearedMark, type PlaceMap,
 } from "./src/project/marks";
+import { alignmentHolds, alignmentMoves, alignmentOf, type ModelAlignment } from "./src/project";
+import type { AlignmentCheck } from "./src/audio/align";
+import { sureCorrection } from "./src/audio/align-words";
+import { alignInWorker, correctRecording, pcmOf } from "./src/runtime/align";
+import { setupAlignPanel, type AlignPanel, type AlignView } from "./src/ui/align-panel";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -173,6 +178,7 @@ const appState: AppState = {
     globalSequence: [] as SequenceStep[], // Canonical cross-page reading order
     ids: { tile: 1, occurrence: 1 }, // Next ids to hand out (see ensureIds)
     origin: emptyOrigin(),           // What an opened project's file says it was made from
+    alignment: null,                 // The backing track's place against the full track, once accepted
     round: { start: -1, end: -1 }, // Round loop section, by tile index (set at Sync stage)
     symbols: [] as SymbolTile[], // Flat list for Sync/Result
     isRecordingSync: false,
@@ -401,6 +407,13 @@ if (import.meta.env.MODE === 'test') {
                 sharpDrawLog = on ? [] : null;
                 return notes;
             },
+        },
+        alignment: {
+            view: alignView,
+            refresh: refreshAlignment,
+            inForce: alignmentInForce,
+            panel: () => alignPanel,
+            forget: clearAlignCheck,
         },
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
@@ -934,6 +947,10 @@ function setupEventListeners() {
                 // lists were left as they were, so a name stood under the card it had left and its × removed the other).
                 renderUploadedFilesList();
                 cardOther.classList.remove('selected');
+                // A correction was made for the backing track against the full track: with the two swapped it is of nothing.
+                appState.alignment = null;
+                clearAlignCheck();
+                showAlignment();
             } else {
                 cardType.classList.add('selected');
             }
@@ -1165,6 +1182,9 @@ function setupEventListeners() {
         showLatency();
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     });
+    if (document.getElementById('align-strip')) {
+        alignPanel = setupAlignPanel({ view: alignView, accept: (next) => acceptAlignment(next), decode: decodeBothTracks }, document);
+    }
 
     // Style Inputs
     const updateStyle = () => {
@@ -1391,7 +1411,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    if (document.querySelector('#rhythm-practice[open]')) return true;
+    if (document.querySelector('#rhythm-practice[open], #align-panel[open]')) return true;
     for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
@@ -1949,6 +1969,7 @@ async function startProject() {
         // (which re-detects) or edits by hand if the automatic pass is off —
         // faster than starting from a blank page every time.
         for (let i = 0; i < appState.pages.length; i++) runGridDetection(i, false);
+        alignmentToBegin = { held: null, fresh: true };   // made here from its files: a sure result is applied by itself
         beginHistory();
 
         switchView('define-symbols-view');
@@ -3131,6 +3152,7 @@ function switchView(viewId: string) {
               viewId === 'sync-view' ? 'sync' : 'result'].style.display = 'block';
     appState.currentView = viewId;
     if (viewId !== 'sync-view' && viewId !== 'result-view') stopShowingSongTiles();
+    if (viewId !== 'result-view') alignPanel?.close();
     
     // Toggle Mode-Specific UI elements
     if (viewId === 'define-symbols-view') {
@@ -7547,6 +7569,7 @@ async function setupResultView() {
     renderTriggerStrips();
     drawPreviewFrame(0);
     updatePreviewTransport();
+    void refreshAlignment();
     // Duration may not be known until the audio metadata loads; refresh the
     // time readout / scrubber range once it is.
     dom.sync.audio.addEventListener('loadedmetadata', updatePreviewTransport, { once: true });
@@ -9198,6 +9221,201 @@ class RenderCancelled extends Error {
     constructor() { super('Render cancelled'); this.name = 'RenderCancelled'; }
 }
 
+// --- The backing track against the full track (docs/plan.md, "Alignment check") --------------------------------------
+//
+// A project with a full track and a backing track of the teacher's own has the two compared when it reaches the
+// Result view: decoded here, measured in a Worker (src/runtime/align.ts, src/audio/align.ts). What the check finds is
+// shown in one line under the preview. A correction changes what a Backing video plays only once it is accepted:
+// by the teacher (the line's "Line it up", or the panel, src/ui/align-panel.ts), or by the check itself for a project
+// just made here, when it is sure, and then it is said and can be undone. Each acceptance is one step of Undo, and
+// none is made while the teacher is on another view.
+//
+// The correction belongs to two tracks, named by content. `appState.alignment` is what the project holds; it is in
+// force only while the two tracks held are those two. A board made from cards has tracks the app makes itself, which
+// line up by construction: it has no check and no correction.
+
+/** The check of the two tracks held. Not part of the project: it is found again whenever it is needed. */
+const alignRun = {
+    /** The two files the check is of, as held, and their content. */
+    files: null as { full: File; backing: File } | null,
+    hashes: null as { full: string; backing: string } | null,
+    phase: 'none' as AlignView['phase'],
+    check: null as AlignmentCheck | null,
+    /** Stops the Worker of a check still running. */
+    cancel: null as (() => void) | null,
+    /** Counts the checks begun, so one overtaken by another changes nothing when it ends. */
+    run: 0,
+    /** The correction held was applied by the check itself, and has not been said to be anyone's choice since. */
+    auto: false,
+    /** The project was made here from its files, so a sure result is applied by itself. One opened from a file is not. */
+    fresh: false,
+    /** A result to apply by itself that arrived while the teacher was on another view: it waits for the Result view. */
+    waiting: null as ModelAlignment | null,
+};
+let alignPanel: AlignPanel | null = null;
+/** What the project about to begin holds: set by the two ways a project begins with something to say, and taken once. */
+let alignmentToBegin: { held: ModelAlignment | null; fresh: boolean } | null = null;
+
+/** Whether the open project has two tracks of the teacher's own to compare. */
+function alignmentApplies(): boolean {
+    return !!appState.files.audioVocal && !!appState.files.audioBacking && appState.mode !== 'board'
+        && makeVariant === null && !makeActive && !appState.origin.resources?.length;
+}
+
+async function trackHashes(): Promise<{ full: string; backing: string } | null> {
+    const { audioVocal, audioBacking } = appState.files;
+    if (!audioVocal || !audioBacking) return null;
+    const [full, backing] = await Promise.all([assetOfFile(audioVocal, 'audio'), assetOfFile(audioBacking, 'audio')]);
+    return full && backing ? { full: full.id, backing: backing.id } : null;
+}
+
+/** Whether the check on hand is of the two files held now. */
+const alignRunCurrent = (): boolean =>
+    !!alignRun.files && alignRun.files.full === appState.files.audioVocal && alignRun.files.backing === appState.files.audioBacking;
+
+/** What the line and the panel show. */
+function alignView(): AlignView {
+    const applies = alignmentApplies();
+    const current = applies && alignRunCurrent();
+    return {
+        applies,
+        phase: current ? alignRun.phase : 'none',
+        check: current ? alignRun.check : null,
+        hashes: current ? alignRun.hashes : null,
+        held: current && alignmentHolds(appState.alignment, alignRun.hashes) ? appState.alignment : null,
+        auto: current && alignRun.auto,
+    };
+}
+
+/** The correction in force: the one the project holds, if it was made for exactly the two tracks held now. */
+async function alignmentInForce(): Promise<ModelAlignment | null> {
+    const held = appState.alignment;
+    if (!held || !alignmentApplies()) return null;
+    return alignmentHolds(held, await trackHashes()) ? held : null;
+}
+
+/** The backing track as a Backing video plays it: where the full track is, once a correction is in force. */
+async function alignedBacking(audioCtx: BaseAudioContext, buffer: AudioBuffer): Promise<AudioBuffer> {
+    const held = await alignmentInForce();
+    if (!held || !alignmentMoves(held)) return buffer;
+    return correctRecording(buffer, held, (channels, length, rate) => audioCtx.createBuffer(channels, length, rate));
+}
+
+function showAlignment() {
+    alignPanel?.show();
+}
+
+/** Take up a correction, or none: one step of Undo, and the line and the panel follow. */
+function acceptAlignment(next: ModelAlignment | null, auto = false) {
+    appState.alignment = next;
+    alignRun.auto = auto;
+    saveHistoryState();
+    showAlignment();
+}
+
+/** Let go of the check on hand, stopping it if it is still running. */
+function clearAlignCheck() {
+    alignRun.run++;
+    alignRun.cancel?.();
+    alignRun.cancel = null;
+    alignRun.files = null;
+    alignRun.hashes = null;
+    alignRun.phase = 'none';
+    alignRun.check = null;
+    alignRun.auto = false;
+    alignRun.waiting = null;
+}
+
+/** A project begins: the last one's check and correction are not its own. */
+function beginAlignment() {
+    const begin = alignmentToBegin;
+    alignmentToBegin = null;
+    alignPanel?.close();
+    clearAlignCheck();
+    appState.alignment = begin?.held ?? null;
+    alignRun.fresh = begin?.fresh ?? false;
+    showAlignment();
+}
+
+/** One of the two tracks, decoded. */
+const decodeTrack = async (ctx: BaseAudioContext, file: File): Promise<AudioBuffer> => ctx.decodeAudioData(await file.arrayBuffer());
+
+/** Both tracks, decoded for the panel's listening loop. */
+async function decodeBothTracks(ctx: BaseAudioContext): Promise<{ full: AudioBuffer; backing: AudioBuffer }> {
+    const { audioVocal, audioBacking } = appState.files;
+    if (!audioVocal || !audioBacking) throw new Error('The project does not have two tracks.');
+    const [full, backing] = await Promise.all([decodeTrack(ctx, audioVocal), decodeTrack(ctx, audioBacking)]);
+    return { full, backing };
+}
+
+/**
+ * Compare the two tracks held, unless that has been done (or is being done) for these very files. Called when the
+ * Result view opens. The result changes nothing by itself, with one exception the plan sets: in a project just made
+ * here, a result the check is sure of is applied, said in the line, and is one step of Undo.
+ */
+async function refreshAlignment() {
+    if (!alignmentApplies()) {
+        clearAlignCheck();
+        showAlignment();
+        return;
+    }
+    if (alignRunCurrent() && (alignRun.phase === 'checking' || alignRun.phase === 'done')) {
+        const waiting = alignRun.waiting;
+        alignRun.waiting = null;
+        if (waiting && !appState.alignment) acceptAlignment(waiting, true);
+        else showAlignment();
+        return;
+    }
+    clearAlignCheck();
+    const run = alignRun.run;
+    const files = { full: appState.files.audioVocal!, backing: appState.files.audioBacking! };
+    alignRun.files = files;
+    alignRun.phase = 'checking';
+    showAlignment();
+    try {
+        const hashes = await trackHashes();
+        if (run !== alignRun.run) return;
+        if (!hashes) throw new Error('A track could not be read.');
+        alignRun.hashes = hashes;
+        // Any rate will do for measuring: the check works at 22.05 kHz, and this is twice that.
+        const ctx = new OfflineAudioContext(1, 1, 44100);
+        const [full, backing] = await Promise.all([decodeTrack(ctx, files.full), decodeTrack(ctx, files.backing)]);
+        if (run !== alignRun.run) return;
+        const work = alignInWorker(pcmOf(full), pcmOf(backing));
+        alignRun.cancel = work.cancel;
+        const check = await work.result;
+        if (run !== alignRun.run) return;
+        alignRun.cancel = null;
+        alignRun.check = check;
+        alignRun.phase = 'done';
+        const sure = alignRun.fresh && !appState.alignment ? sureCorrection(check) : null;
+        if (sure) {
+            const found: ModelAlignment = {
+                ...sure,
+                levelDb: Math.round(check.levelDb * 100) / 100,
+                confidence: Math.round(check.confidence * 1000) / 1000,
+                status: check.status,
+                method: 'auto',
+                checked: false,
+                checkedHashes: { ...hashes },
+            };
+            // Applied where its line can be read. A teacher who has gone back to another view meanwhile (to tap the
+            // song again, say) is not given a new step of Undo under their hands: it waits for them to come back.
+            if (appState.currentView === 'result-view') {
+                acceptAlignment(found, true);
+                return;
+            }
+            alignRun.waiting = found;
+        }
+    } catch (e) {
+        if (run !== alignRun.run) return;
+        if ((e as Error)?.name !== 'AbortError') console.warn('The backing track could not be checked against the full track:', e);
+        alignRun.cancel = null;
+        alignRun.phase = 'failed';
+    }
+    showAlignment();
+}
+
 // Decode the one track an export plays and work out how long the video runs.
 // Exactly ONE track per export: the Full video is the complete mix (the 'vocal' /
 // main track), the Backing video is the instrumental. Mixing both plays any
@@ -9215,6 +9433,9 @@ async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' |
         } catch (e) {
             throw new ExportFailure('decode', e);
         }
+        // A Backing video plays the backing track where the full track is, once a correction has been accepted. Until
+        // then, and for a pair that lines up, it plays the track exactly as its file has it.
+        if (mode === 'backing') buffer = await alignedBacking(audioCtx, buffer);
         dur = Math.max(dur, buffer.duration);
     }
     // The video must span the whole synced song even for a backing render with no
@@ -10467,6 +10688,7 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         assets: sources.assets,
         audio: sources.audio,
         ...(appState.origin.resources?.length ? { resources: appState.origin.resources } : {}),
+        ...(appState.alignment ? { alignment: appState.alignment } : {}),
     };
 }
 
@@ -10966,6 +11188,8 @@ interface PreparedProject {
     gridConfig: typeof appState.gridConfig;
     scaffold: ScaffoldConfig;
     latencyOffset: number;
+    /** The backing track's place against the full track, where the file holds one for its two tracks. */
+    alignment: ModelAlignment | null;
     pages: ProjectPage[];
     globalSequence: SequenceStep[];
     round: { start: number; end: number };
@@ -11158,6 +11382,7 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
         gridConfig: draft.settings.grid,
         scaffold: draft.settings.scaffold,
         latencyOffset: draft.settings.latencyOffset,
+        alignment: draft.alignment ?? null,
         pages,
         globalSequence,
         round: { start: draft.round.start, end: draft.round.end },
@@ -11235,6 +11460,7 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         (window as any)._originalPageBackgrounds = [...appState.pages];
 
         // Re-save history starting state
+        alignmentToBegin = { held: c.alignment, fresh: false };   // a project that exists: nothing changes until the teacher applies it
         beginHistory();
 
         // On a page for making boards it holds its own tracks only. Another track held there was the board before's: it is
@@ -12138,6 +12364,8 @@ function projectSnapshot(): string {
         gridConfig: appState.gridConfig,
         scaffold: appState.scaffold,
         latencyOffset: appState.interaction.latencyOffset,
+        // Only when there is one, so every other snapshot reads as it always did.
+        ...(appState.alignment ? { alignment: appState.alignment } : {}),
     });
 }
 
@@ -12163,6 +12391,7 @@ function beginHistory() {
     hideMarksNote();         // and so does a note of what an edit of that project cleared
     undoStack.length = 0;
     redoStack.length = 0;
+    beginAlignment();        // and so does the check of that project's two tracks, and any correction it held
     saveHistoryState();
 }
 
@@ -12233,6 +12462,9 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         syncSensitivitySlider();   // the slider moves with the tiles it detected (KD39)
         appState.interaction.latencyOffset = data.latencyOffset || 0;
         syncLatencyControl();   // the slider and its number show the correction put back (KD73)
+        appState.alignment = alignmentOf(data.alignment);   // the backing track's correction, or none, as the step had it
+        alignRun.auto = false;
+        showAlignment();
         appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];
         appState.round = (data.round && typeof data.round.start === 'number') ? data.round : { start: -1, end: -1 };
         appState.scaffold = normalizeScaffold(data.scaffold);

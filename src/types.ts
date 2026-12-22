@@ -1,4 +1,4 @@
-import type { AssetRecord, ModelAudio, PageSource, SourceNames } from './project/model';
+import type { AssetRecord, ModelAlignment, ModelAudio, PageSource, SourceNames } from './project/model';
 import type { BoardResource } from './project/resources';
 
 export interface SymbolTile {
@@ -324,6 +324,8 @@ export interface AppState {
     ids: { tile: number; occurrence: number };
     /** What a project that was opened from a file says it was made from. Empty for one made here. */
     origin: ProjectOrigin;
+    /** The backing track's place against the full track, once one has been accepted (src/project/alignment.ts). */
+    alignment: ModelAlignment | null;
     /** Round loop section defined at the Sync stage, by flat tile index (-1 = unset). */
     round: { start: number; end: number };
     /**

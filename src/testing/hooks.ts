@@ -15,8 +15,10 @@ import { pickExportFormat, pickVideoCodec, renderFast, type SoundShape, type Vid
 import type { SetDoor } from '../workspace/open-made';
 import type { CacheStats } from '../images';
 import type { PackageLimits } from '../project';
-import type { AlignmentCheck } from '../audio/align';
+import { adviceFor, type AlignmentCheck } from '../audio/align';
 import { alignInWorker, pcmOf } from '../runtime/align';
+import type { AlignPanel, AlignView } from '../ui/align-panel';
+import type { ModelAlignment } from '../project';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -64,6 +66,17 @@ export interface TestInternals {
     };
     undoStack: string[];
     redoStack: string[];
+    /** The backing track against the full track: the check of the two tracks held, and the correction the project holds. */
+    alignment: {
+        view(): AlignView;
+        /** Compare the two tracks held, as opening the Result view does. */
+        refresh(): Promise<void>;
+        /** The correction a Backing video would be made with now. */
+        inForce(): Promise<ModelAlignment | null>;
+        panel(): AlignPanel | null;
+        /** Let go of the check on hand, stopping it if it is running. */
+        forget(): void;
+    };
     resultCanvas(): HTMLCanvasElement;
     /** The preview audio element's position; the preview draws at this time. */
     previewTime(): number;
@@ -549,7 +562,43 @@ export function installTestHooks(I: TestInternals) {
                 unisonFinish: c.canonUnisonFinish, countdown: c.canonCountdown, countInBeats: c.canonCountInBeats,
             };
         },
-        getTiming: () => ({ latencyOffset: S.interaction.latencyOffset }),
+        /** The project's own timing: the picture timing, and the backing track's correction where the project holds one (as its file would). */
+        getTiming: () => ({ latencyOffset: S.interaction.latencyOffset, ...(S.alignment ? { alignment: S.alignment } : {}) }),
+        /**
+         * The backing track against the full track: whether the project has the two to compare, where the check is and
+         * what it found, the correction the project holds for the two tracks held (`held`), whether a Backing video would
+         * be made with it now (`inForce`), and what the panel has in hand. It reads; nothing changes.
+         */
+        getAlignment: async () => {
+            const v = I.alignment.view();
+            const panel = I.alignment.panel();
+            const c = v.check;
+            return {
+                applies: v.applies,
+                phase: v.phase,
+                check: c ? {
+                    status: c.status, reason: c.reason ?? null, offsetSec: c.offsetSec, driftPpm: c.driftPpm, confidence: c.confidence,
+                    levelDb: c.levelDb, ranges: c.ranges, fullSec: c.fullSec, advice: adviceFor(c),
+                } : null,
+                held: v.held,
+                project: S.alignment,
+                auto: v.auto,
+                inForce: await I.alignment.inForce(),
+                open: panel?.isOpen() ?? false,
+                working: panel?.working() ?? null,
+            };
+        },
+        /** What the panel's listening loop is doing. */
+        getAlignLoop: () => I.alignment.panel()?.loop() ?? null,
+        /** Compare the two tracks held now, as opening the Result view does, and wait for the answer. */
+        alignRefresh: async () => {
+            await I.alignment.refresh();
+        },
+        /** Let go of the check on hand and compare the two tracks again, as a check that failed is tried again when the view is next opened. */
+        alignRecheck: async () => {
+            I.alignment.forget();
+            await I.alignment.refresh();
+        },
         /** Selection, zoom, recording and picker state: what the UI is doing now. */
         getUi: () => {
             const i = S.interaction;

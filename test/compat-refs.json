@@ -1,5 +1,5 @@
 {
-  "_about": "The builds that must open what this build saves (npm run compat-check). Each is a git commit, built in a temporary worktree and served on its own; `writes` is the save format that build writes itself. Append each release's merge commit once it is merged, with the format it writes. A build must carry the test hook (Release 0 on).",
+  "_about": "The builds that must open what this build saves (npm run compat-check). Each is a git commit, built in a temporary worktree and served on its own; `writes` is the save format that build writes itself. Append each release's merge commit once it is merged, with the format it writes. A build must carry the test hook (Release 0 on). `packages` is true for a build from after the package (`.seesong`): offered one, it must open it, where an earlier build must say it cannot read it and change nothing.",
   "refs": [
     {
       "name": "Release 0",
@@ -18,6 +18,13 @@
       "ref": "6e2b5638f7cb6cf6a6d14b568d306de683ce35b7",
       "writes": "0.2.0",
       "note": "The build in use when format 0.2.1 was introduced: the merge of the export wait for a made board's audio (#86)."
+    },
+    {
+      "name": "before 0.2.2",
+      "ref": "cd007cdad100b4d63111d45941b0139d0c3a3d83",
+      "writes": "0.2.1",
+      "packages": true,
+      "note": "The build in use when format 0.2.2 was introduced: the merge of the first video in three lanes (#113). It is from after the package, so offered one it must open it."
     }
   ],
   "resaveChanges": {
@@ -36,6 +43,7 @@
       "- pages[].source",
       "- pages[].symbols[].id",
       "- resources",
+      "- timing",
       "- timings[].id",
       "~ version"
     ]

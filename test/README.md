@@ -1458,9 +1458,13 @@ hook, because a test machine cannot keep real taps steady:
 ## Track alignment
 
 `src/audio/align.ts` measures a backing track against the full track it belongs with (`docs/plan.md`, "Alignment
-check: F2 extended"). It is a pure module, and nothing in the app calls it yet. Its tests are unit tests on sound made
-by the fixture generator or in the test itself, where every delay, speed and level is known exactly because each track
-is a function of time:
+check: F2 extended"). It is a pure module. The app runs it in a Worker when a project with both tracks reaches the
+Result view, shows what it found in one line there, and plays the backing track where the full track is in a Backing
+video once a correction is accepted (`src/audio/align-apply.ts`, `src/ui/align-panel.ts`, `src/project/alignment.ts`).
+
+The measure's tests are unit tests on sound made by the fixture generator or in the test itself, where every delay,
+speed and level is known exactly because each track is a function of time. The app's are browser tests that build or
+open a project as a teacher would and read the exported video itself:
 
 | File | What it holds |
 |---|---|
@@ -1470,6 +1474,10 @@ is a function of time:
 | `test/unit/align-songs.ts` | The helper: the fixture songs as functions of time (checked against a generated file, sample for sample), music that never repeats (`wandering`), a seeded generator and hiss |
 | `test/unit/align-worker.test.ts` | The check off the page's thread (`src/runtime/align.ts`), with a stand-in for the Worker: the samples are handed over for good, the answer is the engine's, a failure or a stop is said, a late answer is ignored |
 | `test/e2e/align-worker.spec.ts` | The real Worker in the built app, through the test hook `alignSongs`: it gives the answer the engine gives in Node on songs the browser decoded at another rate, and the page goes on answering while it works |
+| `test/unit/align-apply.test.ts` | The corrected track (`src/audio/align-apply.ts`): a move with no change of speed keeps every sample; a change of speed is followed between the samples, from 110 Hz to 16 kHz, at 44.1 and 48 kHz, to half a percent either way; silence before the track's start and after its end; a few seconds at a time gives the same samples as the whole; the fixtures' late and slow backing tracks, corrected, line up |
+| `test/unit/align-words.test.ts` | Every sentence the line and the panel can show (`src/audio/align-words.ts`), against results built by hand, and which result is applied by itself, offered, or neither |
+| `test/unit/project-alignment.test.ts` | The saved correction (`timing.alignment`, format 0.2.2): what a file may hold, each way a record is refused whole and said, the two tracks it holds for, that only a project holding one is written as 0.2.2, and from the running app to the file |
+| `test/e2e/alignment.spec.ts` | Rows 1b.8 to 1b.10 in the built app: projects just made and projects opened from a package, the line, the panel, Undo, save and load, and the sound of the exported Full and Backing videos |
 
 Two kinds of sound are used because they fail differently. The fixture songs repeat exactly, a click every half second
 and the chords every eight, so a beat, a bar or a verse along looks like the right place: they try the engine's defences
@@ -1489,6 +1497,46 @@ does, so a change that loosens it fails a test before it reaches the row's limit
 | 50 of 50 seeded mismatched pairs score a confidence under 0.5 | 50 of 50, none over 0.35 | `align-strangers` |
 | The different-song pair is incompatible and nothing is applied | `incompatible` (`weak`), advice `never`, no ranges | `align` |
 | A missing section is partial, its range within 1 s | within 0.1 s on the fixture, 0.3 s on made pairs, whichever part of the song is found first | `align`, `align-pairs` |
+
+**Rows 1b.8 to 1b.10, clause by clause.** All in `test/e2e/alignment.spec.ts`, in Chromium, unless another file is
+named. "Just made" is a project built in the page from its files; "opened" is that project saved as a package and
+opened in a page of its own.
+
+| The row asks | The tests assert |
+|---|---|
+| 1b.8: on the aligned fixture the Backing export's decoded sound equals its entry in `test/expected/pcm.json` (fast path) | `micro`, just made: the check says `aligned`, nothing is held, Undo has no new step, and the Backing video's sound matches `pcm.json` as the export suite matches it (loudness window by window; the hash too with `GOLDEN_EXACT=1`). `export.spec.ts` goes on matching the Full and Backing videos of all seven reference projects, each of which is now checked on the way |
+| 1b.8: on every existing project, until a correction is accepted | A project with the backing track 350 ms late, opened: the check reports it, nothing is held, and its Backing video's sound sits where the late track's does (within 5 ms of that file, and nowhere within 10 ms of the Full video's). A saved file of a project with no correction is 0.2.1 with no `timing`, and the 0.2.1 round trips of every reference project still give their committed files (`migration.spec.ts`) |
+| 1b.9: after accepting a correction the backing lags the full track by 1 ms at most at 0, 60, 120 and 180 s in the exported audio | The three-minute pair with the backing track 300 parts in a million slow, just made (the check applies its own result): the Full and Backing videos, made frame by frame, decoded as a player decodes them and compared over two seconds at 0, 60, 120 and 177 s (the last three seconds stand for 180 s, where the song ends). Slow. The 30 s pair 350 ms late, lined up by the teacher: the same at 0, 10, 20 and 26.5 s |
+| 1b.9: swapping the tracks clears the correction | The two cards pressed with a correction held: the project holds none, none is in force, and the pair is checked again as it then stands. (See the limits: the cards cannot be reached with a project open.) `project-alignment.test.ts`: a correction does not hold for its two tracks the other way round |
+| 1b.9: one-track projects never show it | `image-board`, which has a full track only: no line, and nothing to check |
+| 1b.10: each nudge changes the offset by exactly its amount | Twelve presses of the six buttons, through nothing and out the other side: the offset in hand is exactly 0.45, 0.46, 0.461 … -0.041 s, and the panel says so |
+| 1b.10: a typed drift is applied as typed | 250, -37.5, 5000 and 120 parts in a million are used as typed; 9000 is refused and said, and the one in use stays |
+| 1b.10: the loop plays 4 s from the placed point as a 50/50 mix, and A/B switches tracks | Placed at 10 s and at 20.5 s: the two loops are four seconds long, each quarter second as loud as the fixture's from that place (within 3%, and unlike the four seconds half a second on), the backing track's moved by the correction in hand; both at a half; the full track alone and the backing track alone at 1 and 0; the player's clock running |
+| 1b.10: reset restores the automatic result | "Back to what the check found" after the teacher's own numbers: 350 ms and no change of speed in hand, and, accepted, the check's own again |
+| 1b.10: "mark as checked" survives save and load | Ticked, saved as a project file (0.2.2, `checked` yes) and as a package, opened: held as checked, the line says so, and the tick is shown |
+| 1b.10: each accepted change is one undo step | The teacher's numbers, the reset and the tick are three steps; nudging and typing are none; Undo takes each back in turn and Redo puts each back |
+
+Beyond the rows: a project just made with a late backing track has the correction applied by itself and said, Undo
+and Redo take it back and put it back, and leaving the view and coming back applies nothing again; a result that
+arrives while the teacher is on another view waits for them, and makes no step of Undo meanwhile; the teacher's own
+numbers are not written over when the pair is checked again; a check still running when the cards are swapped is
+stopped; the panel has the keys while it is open; a backing track with a part missing and another song's are said and
+never applied; a project opened in the same page begins without the last one's correction or check; recorded as it
+plays, a corrected Backing video is moved too (slow).
+
+**Every reference project with two tracks is now checked** as its Result view opens, in a Worker: about a quarter of a
+second for a 30 s pair and two seconds for the three-minute one. `buildProject` waits for that answer before a test
+begins, so the check is never still running under what a test does or times, and a benchmark does not share the
+machine with it. For the reference projects, whose tracks line up, nothing is applied and no step of Undo is made.
+
+**The corrected track** (`src/audio/align-apply.ts`). The plan has Release 1b change the backing track's speed with
+the browser's own player and bring in its own resampler in Release 3a. The resampler is here now, for two reasons that
+tests can show: a move with no change of speed keeps every sample exactly (the late fixture, moved by what the check
+measured, is the backing fixture sample for sample over 1.3 million samples, but for the one where a note starts
+exactly on a sample), and the listening loop plays the very samples the video will hold, in any browser. A tone read
+300 parts in a million slow and 20 ms late comes back as the tone to 2 parts in 10,000 up to 12 kHz and 1 in 1,000 at
+16 kHz; at half a percent either way, at 44.1 and 48 kHz, to 3 in 10,000 at 3 kHz. What the tests do not show is how
+it sounds: nobody has listened to a corrected track.
 
 **Row 1b.7** (a 3-minute stereo track analysed in 3 s in the Worker on the bench machine): **1.93 s**, the median of
 three runs (1.93, 1.86 and 2.31 s), in Chromium, on the three-minute fixture pair decoded at 48 kHz and handed over as
@@ -1554,6 +1602,30 @@ them. The others were set on generated pairs:
   minutes at 2,000 ppm take about 2.8 s in Node, against about 1.3 s for the three-minute fixtures. Row 1b.7's 3 s is
   for the Worker, where it is not yet measured.
 
+**Known limits of the app's part.**
+- **The confident wrong answer above now has a consequence.** A project just made from such a pair would have the
+  wrong lag applied to its Backing video. It is said in the line and taken back by one press; nothing warns that it is
+  wrong. No recording known to behave so has been tried, because no real recording has been tried at all.
+- **Recorded as it plays, the millisecond is not shown.** A recording starts when the recorder does, a few
+  milliseconds off from one recording to the next, so the test places the Full and the Backing recording each against
+  its own source and asks that the two agree within 30 ms: enough to show the backing track was moved by its 350 ms,
+  not that it is within 1 ms. The corrected track is the same one the frame-by-frame video is made with.
+- **The two cards cannot be reached with a project open** (the first view has no way back to it), so the test of
+  "swapping the tracks clears the correction" presses the cards where they are, hidden. It shows the rule holds in the
+  code; no teacher can take that road today. The rule that a correction holds only for its two tracks, by content, is
+  what protects a project whatever road is added later.
+- **The listening loop's test reads what is being played**: which four seconds, moved by which correction, at what
+  share, and that the player's clock is running. It does not listen to the loudspeaker. Whether a 50/50 mix makes a
+  misalignment plain to a teacher's ear, as the plan expects, is not something a test here can say.
+- **Checked in Chromium only.** The panel is a `dialog`, and the check needs `OfflineAudioContext` and a module
+  Worker; none of it has been tried in Firefox or Safari, on a phone or tablet, or with a screen reader.
+- **Memory.** The check holds both tracks decoded at once (about 64 MB each for three minutes in stereo) and a
+  one-channel copy of each for the Worker; the panel decodes both again while it is open. It has not been measured on
+  a classroom computer, and nothing stops a very long pair from being tried.
+- **A correction of more than the track's length** leaves a Backing video with one sample of silence for its sound.
+  The panel allows up to ten minutes either way and does not say when a move leaves nothing to hear.
+- **In a short window the preview is smaller** by the height of the line, for a project with two tracks.
+
 **Proving the tests.** The engine was broken on purpose, one line at a time, 81 ways, and its three test files run
 against each break.
 - The first run, against the first 98 tests, caught 60 of 81. The 21 it missed were of two kinds: tests that were
@@ -1565,10 +1637,27 @@ against each break.
   lags where no window lay on the first. Two that had looked unnecessary stayed, each now with a test that needs it:
   trying the rough lags nearly as strong as the first (a minute of music at 4,800 ppm), and the floor under which a
   window takes no part in the line (a missing section on one seeded piece).
-- The run now, against 112 tests, catches **80 of 81** (79 in the whole run, and the eightieth by a test added for it
-  and run against the breaks it bears on). The one it does not: in how alike two tracks are along a
+- The run of the engine now, against 112 tests, catches **80 of 81** (79 in the whole run, and the eightieth by a test
+  added for it and run against the breaks it bears on). The one it does not: in how alike two tracks are along a
   line, what they share is counted only over the windows on that line, and counting it over every window changes no
   test and none of the scenarios measured. The stricter form is kept.
+- **The app's part was broken the same way.** 85 breaks of the saved field, the corrected track, the words and the
+  corrected recording, against their four unit files: the first run caught 79. Of the six it missed, two were rules
+  written twice (a correction for other tracks was left out by the state and again by the model; a project with one
+  track was ruled out by a line that the comparison of the two tracks already covered), and the second copy came out;
+  two were tests that were missing (a full track not named by content, the draft holding the app's own object); one
+  was a break that could not show, written after the lines it was meant to cut off, and was written again; and one
+  showed a fault: the samples at a track's two ends rang on into what should be silence. Outside the track there is
+  now exactly silence, with tests for both ends. The run now catches **84 of 84** (two breaks went with the lines that
+  came out, and the two for the old way of ending a track gave way to three for the new).
+- 47 breaks of the page's own code and the panel, each against the browser test that should notice: the first run
+  caught 43. The four it missed each needed a test that was not there: the teacher's own numbers kept when the pair is
+  checked again; a check still running when the cards are swapped; the loop going round past its four seconds; and the
+  list of stretches being shown (the test read its words, which a hidden list still has). With five more breaks for
+  two rules added afterwards (a result applied by itself waits for the Result view; the panel has the keys while it is
+  open), each caught at its first run, the run now catches **52 of 52**.
+- A comparison of two long runs of samples that fails takes minutes to print, which made a break look like a test that
+  never ends. The tests now say where two runs first differ.
 
 ## Module harness
 
@@ -1768,8 +1857,9 @@ A saved project has to open in the builds teachers already have: a page left ope
 a copy kept offline, a colleague who has not refreshed. `test/compat-refs.json`
 lists the older builds that must open what this build saves. Each is a git commit
 and the format that build writes itself; today they are the merge of Release 0 and
-the build just before format 0.2.0, both writing 0.1.0, and the build just before
-format 0.2.1, writing 0.2.0. The script builds each in a
+the build just before format 0.2.0, both writing 0.1.0, the build just before
+format 0.2.1, writing 0.2.0, and the build just before format 0.2.2, writing 0.2.1.
+The script builds each in a
 temporary worktree outside the repository, as `npm run bench -- --compare` does
 (a build whose lockfile differs gets its own `npm ci`), serves its test build and
 runs `bench/compat-check.spec.ts` against it. For every committed file of every
@@ -1781,9 +1871,15 @@ format (`test/fixtures/formats/`) and the four-note warm-up, the older build mus
 3. save it again as a file of its own format, changing only what `resaveChanges`
    in `test/compat-refs.json` lists.
 
-And offered a package (`.seesong`, slice A+), which none of them knows, each older build
+And offered a package (`.seesong`, slice A+), each older build from before the package
 must read it as a project file, say it could not parse it, and leave the project it has
-open as it was (criterion A+.7).
+open as it was (criterion A+.7). The build just before 0.2.2 is from after the package
+(`packages` in the list): offered one, it must open it and show the project inside.
+
+The script needs each listed commit in the local copy of the repository. A copy
+fetched without its history (as a hosted session's is) lacks the older ones; fetch
+them by their ids first (`git fetch --depth 1 origin <id> <id>`), or the script stops
+before it builds anything.
 
 What an older build loses is a documented list, not a surprise. Every one of them
 writes empty names under `sourceFiles`, because a project opened from a file holds
@@ -1791,7 +1887,11 @@ no files to name (the names are only hints; this build keeps them). For a 0.2.0
 file a build older than 0.2.0 also drops the ids, the asset list and each page's
 source, and writes its own version number; for a 0.2.1 file a build older than 0.2.1
 also drops `resources`, the music a board made from cards was made with (the format
-files of 0.2.1 include such a board, `made-rhythm`, so the loss is seen). A file older
+files of 0.2.1 include such a board, `made-rhythm`, so the loss is seen); for a 0.2.2
+file a build older than 0.2.2 also drops `timing`, the backing track's place against
+the full track (the one format file of 0.2.2, `basic-late`, is a project that holds a
+correction; a project that holds none is written as 0.2.1, so there is no other kind).
+Its Backing video there plays the backing track as its file has it. A file older
 than a build's own format is brought up to it: the fields the build adds and the
 version it writes are its format's, not losses. Nothing else may change, and over a full
 run a listed change that no file shows is an error too, so the list cannot go

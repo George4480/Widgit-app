@@ -377,5 +377,12 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
         return p.tiles > 0 && p.loadedImages === p.tiles;
     }, { timeout: 30_000 }).toBe(true);
     await page.evaluate(() => (window as any).__seesongTest.imagesReady());
+    // A project with two tracks has them compared as the Result view opens, in a Worker. A test begins once that has
+    // answered, so none of it is still running under what the test does or times. (A build from before the check,
+    // which the benchmarks can be run against, has no such hook.)
+    await expect.poll(() => page.evaluate(async () => {
+        const hooks = (window as any).__seesongTest;
+        return hooks.getAlignment ? (await hooks.getAlignment()).phase : 'none';
+    }), { message: 'the check of the two tracks has answered', timeout: 60_000 }).not.toBe('checking');
     return spec;
 }

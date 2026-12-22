@@ -4,6 +4,87 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Track alignment in the app: the check, the correction, the panel and the Backing video
+
+**Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)", Release 1b's commits 3 and 4
+and its acceptance rows 1b.8 to 1b.10; the owner, 22 December: "Follow with track alignment". The cue times are tapped
+to the Full track, and the Backing video plays the backing track to the same cues, which is right only if the two
+recordings line up. The entry below gave the measure; this puts it in the app.
+- **The Result view has one more line, for a project with a full and a backing track of the teacher's own.** Under the
+  picture-timing slider it says what the check found: the backing track "lines up with the full track", "is 350 ms
+  behind the full track, all the way through", "runs 0.03% slower than the full track: it is in step at the start and
+  54 ms behind at the end", or that part of it does not match, or that it does not sound like the same recording. The
+  two tracks are compared when the view opens, once for each pair: decoded on the page and measured in a Worker, so the
+  page goes on answering (about two seconds for a three-minute pair).
+- **Nothing changes a Backing video until a correction is accepted** (row 1b.8).
+  - *A project opened from a file:* the check reports, and the line offers "Line it up" where the check is sure (a
+    confidence of 0.8 and over) or fairly sure (0.5 and over). Nothing is applied until the teacher presses it.
+  - *A project just made here from its files:* where the check is sure, the correction is applied by itself, as the
+    plan sets. The line says so ("The backing track did not line up with the full track, so in the Backing video it is
+    moved 350 ms earlier."), with an Undo of its own, and the app's Undo takes it back too. A result the check is only
+    fairly sure of is offered, not applied. It is applied while the teacher is on the Result view: one that arrives
+    after they have gone back to another view waits until they return, so no step of Undo is made under a recording.
+  - *Never applied, and never offered:* a result the check is not sure of, a backing track with a part missing (its
+    place in the song is given), and a backing track that is not the same recording.
+  - *No line at all:* a project with one track, and a board made from cards, whose tracks the app makes itself.
+- **"Check by ear…" opens a panel** with the result, how sure the check is, and any stretch that does not line up. In
+  it the teacher can move the backing track earlier or later by 1, 10 or 100 ms a press, type a change of speed in
+  parts per million (from -5000 to 5000, half a percent), go back to what the check found, or to not moved, and listen
+  to four seconds of the two tracks from a place of their choosing: both together, half and half, or either alone.
+  What is changed there is a working copy, which is what the listening plays. The Backing video changes on "Use this
+  in the Backing video", or on the tick "I have listened, and the two tracks line up". **Each of those is one step of
+  Undo**; Undo and Redo put a correction back as they put back any setting. While the panel is open it has the keys,
+  as the page's other dialogs have: Undo's key reaches nothing behind it.
+- **The Backing video, with a correction, plays the backing track where the full track is** (row 1b.9). With no change
+  of speed the track is moved by whole samples, so every sample is as it was. With one, each sample is worked out
+  between the recording's own samples by the app's own arithmetic (`src/audio/align-apply.ts`: a windowed sinc over 32
+  samples), a few seconds at a time so the page is not held up. Both ways a video is made, frame by frame and recorded
+  as it plays, use that one corrected track. The Full video, the pictures and the cue times are not touched.
+- **Where this differs from the plan's wording, and why.** The plan has Release 1b change the speed with the browser's
+  own player (`playbackRate`) and bring in "its own deterministic resampler" in Release 3a. The resampler is here now. A
+  browser's speed change reads between two samples in a straight line, which dulls the top of a recording by an amount
+  that comes and goes as the two tracks slide past each other; and with the app's own arithmetic the corrected track is
+  the same in every browser, and the panel's four seconds are exactly what the video will hold.
+- **Saved: `timing.alignment`, format 0.2.2** (`docs/project-format.md`, section 2.9): the offset, the change of
+  speed, what the check said of the pair, whose numbers they are, whether a teacher has listened, and the two tracks it
+  was made for, by content. **Only a project that holds a correction is written as 0.2.2. Every other project is
+  written as 0.2.1, exactly as before**, so nothing changes for a project without one, or for a board made from cards.
+  A correction holds for the two tracks it names and no others: with either replaced, or the two swapped, it is not
+  used and not saved; swapping the two cards clears it. A record a file holds that cannot be read whole is left out and
+  said, never half used.
+- **Older builds** (`npm run compat-check`): a build from before 0.2.2 opens a 0.2.2 file, says it is from a newer
+  version and has a section it does not know (`timing`), and, saved again there, drops `timing` and rewrites `version`.
+  Its Backing video then plays the backing track as its file has it. `test/compat-refs.json` lists that loss, and the
+  build in use when 0.2.2 was introduced. That build is the first on the list from after the package, so the check's
+  package clause now has two forms (`bench/compat-check.spec.ts`): a build from before the package must say it cannot
+  read one and change nothing, as before; one from after it must open it and show the project inside.
+- **What a teacher will notice that was not asked for by name:** in a short window the preview is smaller by the
+  height of the new line, for a project with two tracks. And a project just made with a backing track the check is
+  sure is out of line now gets a Backing video that differs from before: moved, said, and undone by one press.
+- **Not done, or short of proof** (`test/README.md`, "Track alignment", has each with its numbers):
+  - the measure's known limits stand, and one now has a consequence: the generated pair that is given a confident wrong
+    lag would have that lag applied to a project just made, said in the line and undone by one press;
+  - recorded as it plays, the corrected Backing video is shown to be moved (within 30 ms, the recorder's own start);
+    the millisecond of row 1b.9 is shown on the frame-by-frame path;
+  - the two cards cannot be reached with a project open, so the test of "swapping clears the correction" presses them
+    where they are, which shows the rule and not a road a teacher can take today;
+  - the listening loop's test reads what is being played (which four seconds, at what share, and that the player is
+    running), not the loudspeaker; no person has listened to it, on any device;
+  - the panel has not been tried with a screen reader, on a phone or tablet, or in Safari or Firefox;
+  - equipment latency and the timing clip (Release 1b's commits 1 and 2) are not part of this work.
+- Tests: none changed in what it expects. `test/e2e/support/project.ts`: a project built by a test now waits for the
+  check of its two tracks to answer before the test begins, so none of it runs under what a test does or times. New:
+  `test/unit/project-alignment.test.ts` (39: the saved field, what is left out, the version
+  each project is written as, from the running app to the file), `align-apply.test.ts` (20: the corrected track),
+  `align-words.test.ts` (18: every sentence the line and the panel can show, and which result is applied or offered),
+  4 more in `align-worker.test.ts` (14 now: the corrected recording made a few seconds at a time);
+  `test/e2e/alignment.spec.ts` (11, of which 2 are slow: rows 1b.8 to 1b.10 in the built app); the committed file
+  `test/fixtures/formats/0.2.2/basic-late.json`, which the migration suite opens, saves and compares as it does every
+  other (2 more tests there). Test hooks `getAlignment`, `getAlignLoop`, `alignRefresh` and `alignRecheck` are new, and
+  `getTiming` gives the correction where the project holds one. Deliberate breaks, one line at a time: 84 of 84 of the
+  saved field, the corrected track, the words and the corrected recording are caught, and 52 of 52 of the page's own
+  code and the panel (`test/README.md` has what the first runs missed, 6 and 4, and what each led to).
+
 ## Unreleased — Swapping the two songs' cards moves their names with them (KD02)
 
 **Where this comes from:** known defect KD02, and `docs/plan.md`, Release 1b, commit 4f.
@@ -13,9 +94,9 @@ unchanged; Release 0's regression suite checks that.
   its own card and its × removes that song.
 - Nothing else about the cards changes: which song a name with "backing" or "full" in it goes to, the swap itself, and
   when Create is offered.
-- Tests whose expectations changed: none. `known-defects/upload-define.spec.ts`: KD02's test is a normal test now, and
-  also checks the line on each card, a swap back, and that neither card is left chosen. Three deliberate breaks of
-  the change were all caught.
+- Tests: none changed in what it expects. `known-defects/upload-define.spec.ts`: KD02's test (1) is a normal test now,
+  and also checks the line on each card, a swap back, and that neither card is left chosen. 3 of 3 deliberate breaks of
+  the change were caught.
 
 ## Unreleased — The timing slider says which way it moves the pictures (KD24, KD25)
 
@@ -35,12 +116,11 @@ which way the pictures move, and undo, redo and loading now move the control").
 - **Undo, Redo and opening a project** set the words and what the slider is read as, with the slider and its number
   (which they have set since KD73).
 - **Not done here**: the plan's new name for the saved value (anticipation), and equipment latency.
-- Tests whose expectations changed: `characterisation/c10-result.spec.ts` (the order of the ends; the direction, which
-  was left out as a known defect, is now asserted; the words; a correction of -0.3 s is shown as "0.30 s later", where
-  it was "-0.30"). `known-defects/result-exports.spec.ts`: KD24's and
-  KD25's tests are normal tests now. KD25's steps are rewritten: the slider has had undo steps of its own since KD72
-  and KD73, which the steps recorded did not expect, and that alone had kept the test failing.
-  Eight deliberate breaks of the change were all caught.
+- Tests: 1 changed in what it expects, `characterisation/c10-result.spec.ts` (the order of the ends; the direction,
+  which was left out as a known defect, is now asserted; the words; a correction of -0.3 s is shown as "0.30 s later",
+  where it was "-0.30"). 2 in `known-defects/result-exports.spec.ts`, KD24's and KD25's, are normal tests now. KD25's
+  steps are rewritten: the slider has had undo steps of its own since KD72 and KD73, which the steps recorded did not
+  expect, and that alone had kept the test failing. 8 of 8 deliberate breaks of the change were caught.
 
 ## Unreleased — Track alignment: the engine that measures a backing track against its full track, and its Worker
 
@@ -88,7 +168,7 @@ saves or exports has changed.
   row's 3 s, on a machine of the bench machine's description (a 2.10 GHz Xeon, 4 cores). A timer on the page turned
   172 to 208 times in each run, so the page went on answering. `npm run bench` now records it as `align-check-stereo`.
 - **Not in this change**: the panel, the saved field, applying a correction to a Backing export, and known defects
-  KD02, KD24 and KD25. They follow.
+  KD02, KD24 and KD25. They are the three entries above.
 - **Known limits, each measured** (`test/README.md`, "Track alignment"). The ones that matter most: the 0.3 peak
   threshold has not been set on real recordings; a drift near the 0.5% limit is followed through about a minute of
   song and not through a longer one, which then reads incompatible (nothing is applied, but the plan gives 0.5% as
