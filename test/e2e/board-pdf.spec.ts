@@ -69,7 +69,8 @@ test.describe('the board PDF of an uploaded board @board-pdf', () => {
         expectOwnSheet(one[0], { width: 960, height: 540 }, read, 'the slide');
 
         // Add page makes a blank page the first page's size, and it is printed on the same paper.
-        await page.locator('#btn-add-page').click();
+        // On a Create page of cards, Add page is in the strip of pages under the tray.
+        await page.locator('#make-add-page').click();
         await expect.poll(async () => (await hook(page, 'getPages')).length).toBe(2);
         const two = await readPapers((await captureDownload(page, () => page.locator('#btn-download-pdf').click())).buffer);
         expect(two, 'a PDF page for each of the board\'s pages').toHaveLength(2);

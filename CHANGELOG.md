@@ -4,6 +4,1155 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
+
+**Where this comes from:** two sets of work were made side by side from the same `main`. One is Rhythm, Pitch,
+Notation and the repository's record; the other is See Song. This is where they are put together, so that the two can
+be proved as one before either is on `main`.
+
+Nothing in the app changes here beyond what the two sets of entries below already say.
+
+- **Both records keep every entry.** In this file and in `test/README.md` each side had added at the same place. Both
+  sets are here whole and in their own order: the twelve entries under this one, then See Song's from "The evaluation
+  and device kit" down. The register of known defects runs KD103 to KD111, then KD130 to KD136. No other file needed a
+  hand: the script and the page had been changed in different places.
+- **KD110 is mended, and its test says so.** The Delete tool beside the board lost its picture and its word the first
+  time anything was selected. It was found by the Create pages' layout, where the first card placed showed it, and
+  recorded there with a test marked as expected to fail. See Song's side mended it (its entry is below: "The Delete
+  tool beside the board stays a picture with its word"). With the two together that test passes, so its mark comes off
+  and its row reads "fixed (pending release)".
+- **One measurement is stricter.** The layout's tests count a tool beside the board whose word is cut off. A tool with
+  no word at all was let through, because the defect took the Delete tool's word away. It now counts as a fault.
+- **The media record leaves nothing out, and says so by rule.** See Song's work adds a second example
+  (`examples/evaluation-song/`) with two recordings. Its folder was not in `src/art/PROVENANCE.json`, and nothing
+  noticed: lint asked only that each listed folder be sound, not that every folder be listed. Now it fails any
+  picture, sound or font that has no record of its own and is in no listed folder. The example has its entry: made by
+  this repository's code, its copyright and permission `unverified` and its licence "owner to state", as its own
+  README says ("licence to be confirmed by the owner"). Its two recordings and its board were compared with what the
+  script writes: the same, byte for byte.
+
+Tests: `make-layout.spec.ts` (1 changed: the KD110 test is an ordinary test; 1 guard tightened). `provenance.test.ts`
+(27, 1 new: a file in no listed folder, one line a folder; 5 changed so that each still reports its own fault alone;
+the list of the record's folders has five).
+
+## Unreleased — The OpenSSF reading: each one kept whole, and a baseline that can be repeated
+
+**Where this comes from:** the owner's review pack, 22 December 2026: "Establish a reproducible official criticality
+score baseline with the full raw signal record, scorer version, date, commit and configuration. Preserve the reported
+0.23333 reading; do not replace it with a modified score presented as official."
+
+Nothing in the app changes. The daily workflow keeps more of each reading, and a page holds the baseline. **The
+workflow's change takes effect only when it is on `main`.**
+
+- **Each reading is kept whole,** in a new file beside the widget's on the branch `telemetry`: the score as the tool
+  printed it, every signal it printed, the tool's release and checksum, the Go it was built with, the settings, the
+  commit of `main`, and the run.
+- **The widget's file keeps its form.** The scores alone, added to and never rewritten; the two readings taken so far
+  stay as they were reported (0.23333 and 0.23346).
+- **The job that runs the downloaded tool still passes on only checked values:** a number, and names and values that
+  each fit a fixed pattern. The job that writes checks them again and runs nothing downloaded.
+- **`docs/openssf-baseline.md`** holds the first two readings in full, copied from the runs' logs, and works each score
+  out again from its own signals with the scoring the tool ships (read from the tool's source at that release). Both
+  come out as printed.
+
+Tests: `test/unit/telemetry-workflow.test.ts` (40, new): the workflow's two programs are taken out of the file and run
+on what the tool really printed, and on what it must refuse. Thirty deliberate breaks each failed a test.
+
+## Unreleased — The media record: rights apart from origin, and the folders it did not list
+
+**Where this comes from:** the owner, 22 December 2026: "Audit the media rights separately from the MIT source-code
+licence. Record authorship, copyright, permissions, licences and required attribution. Leave unresolved assets
+explicitly unverified. Do not expand the published licence to cover media without verification."
+
+No picture, sound or font changes, and nothing in the app. The record of them says more, and says what it does not know.
+
+- **Two things are recorded for every file, apart from how it was made:** who holds the copyright, and what lets the
+  file be published here. Each is `unverified` until the person who can state it has. For 111 of the 113 files both
+  are; the other two are the Andika font, whose licence names its holder.
+- **The code's licence is claimed for no picture.** A file's record cannot claim a permission while its licence is
+  still "owner to state", and a test fails if the repository's own record claims MIT for one.
+- **The folders the record did not list now have an entry each,** under `sets`: the golden frames (those of the lanes
+  show the cards and the three menu pictures, so what holds for those holds for them), the fixtures, the test fonts
+  and the example.
+- **An audit note says what a reading of the whole record checked on 22 December, and what it did not:** every file
+  counted (438); every commit this copy held read for pictures, sounds and documents (620 commits); the 40 supplied
+  pictures' credentials read; the 67 pictures a script makes made again, byte for byte. Not checked: who holds the
+  copyright in the supplied pictures and under what terms they were generated, and whether any resembles another
+  party's artwork.
+
+Tests: `test/unit/provenance.test.ts` (26, 14 new). Thirteen deliberate breaks of the new rules each failed a test.
+
+## Unreleased — What the app asks of the network: a trace of the production build
+
+**Where this comes from:** the owner's review pack, 22 December 2026: "Do not assert that every execution path is
+network-free; verify that imported media and filenames are not transmitted using synthetic fixtures and a network
+trace. Serving the script alone does not prove a page-view record was successfully collected."
+
+Nothing in the app changes. A test and a page of record are added.
+
+- **A test that records every request the production build makes,** on four walks: every page; a board of cards made
+  into a video; a whole See Song job from a PDF board and two recordings to its videos, its project file and its
+  package; and pictures as a board's pages, with the package opened again. 386 requests when it was written.
+- **What it found:** every request is to the site itself, for the site's own files. None carries anything. None names
+  a file brought in or the song's title. The one thing asked of the host is its page-view script.
+- **`docs/network-trace.md`** keeps three things apart: what the test shows on every run; one look at the live site
+  on one day (25 requests, the same answer, and no page view sent, because the host's script stops in an automated
+  browser); and what the code says, which is not an observation.
+- **What it does not show** is listed there: other browsers, the paths not walked, what the host records, and a page
+  view being collected.
+
+Tests: `test/e2e/network-trace.spec.ts` (5, new: four walks and a test of the watch itself). Seven leaks put into the
+app on purpose were each caught.
+
+## Unreleased — Stage C: a board of cards on the stave, and the lanes for a board of bells
+
+**Where this comes from:** the owner, 22 December 2026: "Stage C next. Implement read-only Practise the pitch from
+Notation, See it on the stave from compatible bells boards, and Lanes for compatible bells boards. Preserve each
+environment's independent functionality. Do not invent missing musical information or introduce unnecessary schema
+changes." Practise the pitch is the first part, already listed below. These are the other two.
+
+What both rest on: **a board of cards has no bars.** Its music says four beats in a bar because the format wants a
+number and the maker writes 4; nobody chose it. So the stave draws such a board with no time signature and no bar
+lines, and a held note is written whole. It is cut, and tied, only where a line ends. No bar line closes a line
+either: the stave is left open at each line's end, and where the board ends. The brief: "Do not turn unknown durations
+into crotchets, unknown metre into 4/4 or unknown tonic into C major."
+
+- **See it on the stave.** On the video's page of a board made in Pitch's Create, in the Audio panel beside Key. It
+  opens the board's notes on a treble stave over the page:
+  - each note as long as its card is held (a crotchet, a minim, a dotted minim, a semibreve), its pitch written under it;
+  - a board of bells with its heads in the bells' colours; hand signs in ink; written note cards with no key
+    signature and nothing said of do, since a written pitch has none;
+  - a sentence over the stave saying how much there is, where do is, and why there is no time signature and no bar
+    lines, so that their absence is not taken for a fault;
+  - lines of sixteen, eight or four beats, as the room allows, drawn again when the window changes;
+  - the same notes in words, in a list a screen reader has.
+- **It is in the key chosen for the video's sound:** B flat, C, D or F, each note on the line or space of the pitch it
+  sounds. The stave here writes keys of up to two sharps or flats. In B, D flat, E flat or E the button asks "Why not
+  on the stave?", and pressing it writes the reason under the row, in which key the board is and which keys can be
+  shown. Nothing is drawn in a nearer key.
+- **It only looks.** No card, cue, key or style is changed by it, and it leaves no edit to undo.
+- **The lanes for a board of bells.** Lanes and Lanes grid are offered for a board of bells as they are for a tune
+  written on the stave: its rhythm as syllable cards, its stave, and its bells, every card in the column of its own
+  beat. With no bars: no bar line in any lane, eight beats a page, one bell a note with its length on it, and the
+  rhythm of a held note cut and tied only where a line ends. The grid's fourth square says "do is C", and no time.
+  - A cue of such a video is a card. A card held several beats lights each of its beats in turn.
+  - A stage hides a card: every beat of it, in all three lanes.
+  - Where the stave cannot write the key, or a card has been taken off or moved out of order in See Song, the two
+    buttons are not to be had and a note says why.
+  - Not offered for hand signs (whether a card shows its word is not kept with the music, so the lanes could not show
+    the cards as the board does) or written note cards (no do, so no bells).
+- **The stave draws more than Notation's Create writes on,** for these two views only: from the B flat under middle C
+  to the F on the top line. They are the lowest and the highest bell of the four keys, so no bell is refused or moved
+  an octave. Nothing writes into such a tune.
+- **Nothing is saved differently.** No field is added. A board of bells saved in lanes uses a style's name the format
+  already has.
+- **Unchanged:** Notation's Create and its own lanes (their 22 golden frames are byte for byte as they were); every
+  other style of a board of cards; what See Song's own page does; and the board maker's own code is still fetched only
+  on a Create page (the order a board is read in, which the lanes ask about, moved to a file of its own for that).
+
+Tests: `test/unit/stave-free.test.ts` (24: lines with no bars, lines cut to fit a room, a tune's rests and cuts, the
+page's scene, a scene stopped at its tune's end); `test/unit/stave-page.test.ts` (1 more: what the painter strokes for
+a tune with no bars, beside the same notes in 4/4); `test/unit/board-stave.test.ts` (15: the keys, each bell on the
+pitch it sounds, refusals and their words, written note cards, what the view says); `test/unit/lanes-board.test.ts`
+(11: a board's cards lane by lane, the layout for a tune with no bars); `test/unit/lanes-draw.test.ts` (55 more: a
+board's frames in both styles, four keys and two sizes); `test/e2e/pitch-stave.spec.ts` (6, new);
+`test/e2e/notation-lanes.spec.ts` (10 more, and the bar lines of the brief's tune measured in two of its older tests as
+the control for a board's having none); `test/e2e/golden-board-lanes.spec.ts` (new: 24 golden frames, in a commit
+marked [visual]); `test/e2e/pitch-make.spec.ts` (the new button in the list of the panel's controls that stay in view).
+
+## Unreleased — The lanes: every card's picture has round corners
+
+**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: every one of them
+"would look better everywhere with rounded corners". A card in the lanes was a white card with round corners and,
+inside its white edge, its picture square: the coloured back of a syllable card or a bell came to four hard corners.
+
+- **The picture's corners are round, about the same middle as the card's own.** The card's corner less its white edge:
+  6 less 3 pixels of a 360-pixel frame for a card 51 wide, and twice that at 720. So the white edge is as wide round a
+  corner as along a side, and the three shapes sit one inside another: the white card, the picture's coloured back, and
+  the panel the picture's own drawing has.
+- **A bell's length and a stage's cover are drawn inside the same corners,** so a covered card has the corners of one
+  that is shown.
+- **Nothing else of a card changes:** its place, its size, its ring, its fade, its dashes and its tie are as they were.
+- **The cards' files are as they were drawn.** The corners are cut at the drawing, as the labels cut their pictures'
+  frames (the owner, 22 December: "Remove unwanted frames through presentation cropping or masking only. Preserve the
+  originals").
+- **"Everywhere", so far:** in the page itself (the tray, the practice views, Resources) the cards' corners were round
+  already, by the stylesheet. On the board's page, in See Song's six other video styles and in a round's or a canon's
+  lanes, a tile's picture still has square corners. That drawing is See Song's, and is listed for its side.
+- **Golden frames:** the lanes' 22, in a commit marked [visual]. At the comparison's everyday tolerance the old frames
+  still pass: a corner is a few pixels, under the 0.2% of a frame that may differ. Byte for byte they do not, and the
+  corners have a test of their own.
+
+Tests: `test/unit/lanes-layout.test.ts` (the corner's size: the card's less its edge, growing with the frame, never
+less than square, and round on every card of every frame a video is drawn at); `test/unit/lanes-draw.test.ts` (every
+picture cut to its own square with that corner, at three sizes; the length and the cover inside the same corners, on
+the frame and on a layer; the corners lifted after each card, so no back, ring or tie is cut by them);
+`test/e2e/notation-lanes.spec.ts` (in real frames at 360 and 720, in both styles: each corner nearer the picture cut
+round than the picture square, the card's white showing in it, and the sides whole). Fourteen deliberate breaks, each
+caught by a failing assertion.
+
+## Unreleased — Create: a board of cards laid out as the owner drew it, and the page has most of the window
+
+**Where this comes from:** the owner, 22 December 2026. First on a marked-up picture of Pitch's Create: "Could these
+move to above the page so then you can show more of the actual size of the paper". Then a drawing of the whole page,
+which this follows. The page stood between a heading row over it and the cards, their controls and an empty bar under
+it: 269 px of a 720 px window.
+- **The page's name and the kinds of card stand in the bar,** beside the way back. The heading row over the stage is
+  not shown on a board of cards; the name in the bar is the page's heading.
+- **The note's length stands in the bar,** after the logo (Pitch's three screens).
+- **Under the bar: the tray of cards, a strip, then the page.** The strip has the page on show between Prev pg and
+  Next pg, then Add page, and Make my video at its end. Those three page buttons were side tools, and the count was a
+  caption over the page. A page turned from the strip is said to a reader ("Page 1 of 2."), as a page added was.
+- **The page runs to the foot of the stage.** The bar under it is See Song's, for its next step; on a Create page it
+  held nothing, and is not shown there.
+- **Nine side tools, in one column where nine fit at a full touch size:** from a window about 760 px tall. A picture of
+  your own is one of them ("Picture"); it was a panel in the heading row. It opens the file chooser and says what the
+  panel said.
+- **More of the paper.** On Pitch's bells, the page's width by its height:
+
+  | Window | Before | Now |
+  |---|---|---|
+  | 1280 x 720 | 1064 x 269 | 1064 x 384 |
+  | 1366 x 768 | 1142 x 317 | 1217 x 432 |
+  | 1280 x 800 | 1056 x 349 | 1127 x 464 |
+  | 1024 x 768 | 800 x 246 | 875 x 356 |
+  | 1366 x 650 | 1098 x 199 | 1162 x 314 |
+  | 1000 x 600 | 738 x 120 | 800 x 188 |
+  | 1920 x 950 | 1696 x 499 | 1751 x 614 |
+
+- **Where a window has not the drawing's room, each thing has a second place.** The kinds of card and the note's length
+  go to a row over the tray (Pitch's three kinds on a tablet held sideways). The note's length alone goes to the start
+  of the strip (a taller window has bigger tools in the bar). A box the cards leave no room for at the tray's end goes
+  to that row. With nothing in it, the row is not shown.
+- **A window too short for the tray, the strip and the page scrolls its column (KD111).** Before this the stage cut
+  off what did not fit, and that was the cards' controls: at 900 x 600 Make my video could not be reached at all, and
+  at 1000 x 600 it was cut through. It is so in what is live. A short window also has two columns of side tools where
+  See Song has three.
+- **On a phone** the page's name has a row at the foot of the bar, the cards come before the page, and the two ways
+  between pages are their pictures alone, each a full touch target that keeps its name.
+- **The sentence that said what to do** ("Press a card to put it in the next empty slot, then press Make my video.")
+  is not in sight any more. A reader has it from the tray, and Help's guide says it, which now says the cards are over
+  the board.
+- **Not as drawn, and why.** The side tools are in two columns in a window under about 760 px tall, the drawing's own
+  720 px included: nine cards of 44 px with their words need 605 px of stage, and it has 566. "Picture", not "Own
+  picture": two words do not fit on one line under a 44 px card. Zoom out stands before Zoom in, as on See Song's page.
+  The two thin lines beside the logo are left out: the one before the note's length has no room at 1280 px.
+- **Unchanged:** what every control does; See Song's own page; Notation's Create.
+- **Recorded on the way, not mended here (KD110):** the Delete side tool stops being a picture card once a card is
+  selected. It is See Song's code, on its own page too, and in what is live. It was noted for See Song's side in #115;
+  it has its row and its test now.
+
+Tests: new `make-layout.spec.ts` (30 tests: where each thing stands at twelve sizes, the strip, the side tools' columns,
+resizing, the first frame, the keyboard, the video's page and back, a window too short, a phone, See Song's page and
+the stave's; KD110 as an expected failure). Changed: `rhythm-make.spec.ts` (the layout; Add page; the notice under the
+strip), `pitch-make.spec.ts` (the box's second place, at a tablet held upright; what comes with the tray),
+`make-kinds.spec.ts` (what the rail keeps), `place.spec.ts` (the name in the bar; the picture tool; Tab through the
+bar), `board-pdf.spec.ts` (Add page). 937 tests in all (907 before). Faults put in one at a time: 51 in a first round,
+46 caught; the 5 not caught led to two lines taken out as doing nothing, two tests mended, and one left as the same
+answer reached another way. A second round of 8 on the lines changed since: 7 caught, and one that cannot show in a
+test (`docs/cohesion.md` has each).
+
+## Unreleased — A board of cards shows what it says when a press changes nothing in sight (KD109)
+
+**Where this comes from:** found on 22 December 2026 while building stage C, and live until this lands. A Create page
+with a board of cards spoke through a status region hidden from sight, and nowhere else. Make my video pressed on an
+empty board said "Put at least one card on the board first." to a screen reader, and to the eye did nothing at all.
+- **A notice in sight** for what has nothing else to show for it: an empty board asked for its video, a card pressed on
+  a full page, a picture that cannot be read, a board that cannot be timed, and the cards the board keeps when the
+  Pentatonic box is ticked.
+- **Over the foot of the board,** above the tray. It takes no room, so nothing moves when it comes and goes, and a
+  press goes through it to what is under it.
+- **No clock.** It stays until the next thing is said, or the next press or key.
+- **On a phone or a tablet held upright,** where the page is one long column, it holds to the top of the window: the
+  tray may be off the screen when Make my video is pressed.
+- **Said once.** A reader has the words from the status region, as before; the notice is hidden from it.
+- **Unchanged:** what a press can be seen to do is only said, as it was: a card placed, the hands shown without their
+  words. Notation's Create shows what it says under its stave, as it did.
+
+Tests: KD109's expected failure, now an ordinary test in `rhythm-make.spec.ts` (the two refusals in sight, where the
+notice stands, hidden from a reader, readable at 4.5:1, a press through it, no clock, taken away by a key, by a press
+that says nothing and by a card set off with no press at all; a card placed not written out), with two more at 390 x
+800 and 768 x 1024; and the Pentatonic box's notice in `pitch-make.spec.ts`. 3 more browser tests (903 in all). Faults
+put in one at a time: 16, all caught once one check was added (15 before it).
+
+## Unreleased — Pentatonic scales: Pitch's and Notation's levels, and a Pentatonic box on Pitch's Create
+
+**Where this comes from:** the owner, 22 December 2026: "pentatonic scales". Nothing here knew one. The only scale was
+the seven-note one, and Pitch's and Notation's levels brought in fa at level 3 (level 2 of the dictations), before la.
+A class working without fa and ti could use the first two levels of Aural perception and the first dictation, and no
+further (`docs/cohesion.md`, "Pentatonic scales: as built so far").
+- **A Scale choice on an activity's levels,** beside Cards, in Pitch and in Notation: Whole scale or Pentatonic. Rhythm
+  has no notes, so it has no such choice.
+- **The pentatonic levels.** Do, re, mi, sol and la: the scale without fa and ti.
+  - The levels with no fa and no ti are the same levels on both scales, each with its one best score: levels 1 and 2 of
+    Aural perception (do, sol and the high do; then mi too) and level 1 of Melodic dictation.
+  - After them comes "The pentatonic scale: do, re, mi, sol and la", and last the scale with the high do.
+  - As many levels as the whole scale has, each asking more than the one before, with the same lengths of tune and the
+    same widest steps.
+  - Notation's are the same on C: C, D, E, G and A, then with high C. No F and no B.
+- **Said wherever a level stands alone:** "Level 3, pentatonic" in the list, over a round, in the tab's title and on
+  the button to the next level.
+- **In the address.** A pentatonic level says so after the look (`#pitch/perception/bells/pentatonic/3`), so a kept
+  link opens that level. An address that names no scale is the whole scale's: every link kept before opens what it did.
+- **Kept on the device,** as one choice for Pitch and Notation: an activity opened from its section opens on the scale
+  last shown.
+- **Every way on stays on the scale:** Stop, Back, Choose a level, and the next level.
+- **A best score of its own** for a level only the pentatonic scale has. The whole scale's level of the same number
+  keeps its own.
+- **A Pentatonic box on Pitch's Create,** at the end of the tray, for the bells, the hand signs and the written note
+  cards.
+  - Ticked, fa and ti are put away (F and B of the written notes, which are a scale on C). Each leaves its place empty,
+    as a bar lifted off a xylophone does: the cards left stay where they were, and the gap shows the wider step.
+  - It is what the tray offers, never a rule the board is held to. A card already on the board stays, and the page
+    says how many ("The board keeps the one it already has."). Nothing of it is saved with the board.
+  - Kept on the device for each of Pitch's kinds, apart from the activities' Scale choice. Rhythm's cards are not
+    notes, so it has no box.
+  - It never has a row of the tray to itself. Where the cards just fill a row (about 1000 to 1060 px wide, and 720 to
+    899: a tablet held sideways is 1024), the box stands in the row under the tray instead, before Make my video, where
+    there is room for it at those widths. At the tray's end there it dropped under the cards, and the row it made took
+    54 px from the board. The tray is now as tall as it was before the box, at every width measured.
+- **Unchanged:** the whole scale's levels, their addresses and their best scores; Rhythm; the teaching settings; every
+  sound; every board's music. Nothing is saved differently.
+- **Not here:** a pentatonic choice on Notation's Create, where a note is written four ways; a tune that ends on la
+  (the minor pentatonic), which needs the la and the sol below do, and the bells have neither.
+
+Tests: unit, 3 more (1,563 in all), in `exercises.test.ts`: the scale's five degrees, none a semitone from another; the
+levels on it (no fa or ti in any; a level with neither on the whole scale the same level; as many levels, as long and
+with as wide a step; Pitch and Notation alike); and the addresses. Every rule a round keeps is now checked on the
+pentatonic levels too. Browser, 2 more (897 in all), in `resources.spec.ts`: the choice, the address, what is kept and
+what an old link opens; and a pentatonic level played to its end, with its best score and the level after it. The
+three "fits without scrolling" tests also open the new screens. Faults put in one at a time: 40, of which 39 were
+caught; the other changes nothing while the two scales have as many levels. For the box: 4 more unit tests (1,567 in
+all), in `pentatonic-cards.test.ts`, of which cards the scale leaves out; and 3 more browser tests (900 in all), in
+`pitch-make.spec.ts`: the box by the keyboard, every place in the tray kept, the three kinds, what is kept, and Rhythm
+without it; a fa already on the board staying, said, and in the video's music; and the tray shown only once its cards
+are in it. Faults put in one at a time: 22, all caught once that last test was added (21 before it).
+
+## Unreleased — Notation's Create: Practise the pitch
+
+**Where this comes from:** the owner's decision of 22 December 2026 ("Stage C next. Implement read-only Practise the
+pitch from Notation…") and the brief's phase 3: "Notation → Practise the pitch using the same melodic sequence", with
+"written note names and, where a tonic is defined, movable-do". It is the first of stage C's three parts
+(`docs/cohesion.md`, "Stage C: as built").
+- **Practise the pitch.** A new button on Notation's Create, beside Practise the rhythm. It opens a view over the stave
+  with the tune's pitches, without its rhythm: each note that sounds, once, in order.
+  - Each is its bell: the scale point it is in the tune's key, do being scale point 1 in any key. Its pitch is written
+    under it as the stave writes it (G, A, F♯).
+  - Each bell stands higher the higher its note is on the stave, so the row reads as the tune's shape. The row is as
+    tall as the tune is in pitch, and wraps as words do.
+  - A line above says how many notes there are, where do is, and what is left out: each note is played for one beat,
+    and the rests are not played.
+- **Heard at its own pitch.** Play pitches sounds each note at its own pitch, one beat each at the tune's tempo, with
+  no beat under it and no count-in. The sound is the one the tune's video is made with: a bell, unless another is
+  chosen under Audio. Each bell is ringed as it is heard. Play do sounds the key's do by itself. One sound at a time:
+  do takes the place of the pitches if they are playing.
+- **For a reader.** Each bell is named by its picture ("Do", "High do"). Its pitch is said in words ("F sharp"), with
+  how far it is from the pitch before it ("2 steps lower").
+- **Back to the tune,** as in Practise the rhythm. Back to the tune, Escape or the browser's Back closes the view and
+  stops the sound, and the stave, the blue box and Undo are as they were. Nothing plays until Play is pressed, the
+  address does not change, and a file dropped on the open view is refused.
+- **The two practice views share one way out.** One view opened as the other closes keeps its own place in the
+  browser's history: the other's step back does not close it.
+- **The keys are a view's own while it is up.** A key pressed in either practice view goes no further than the view,
+  and a key pressed with the focus nowhere goes nowhere. None reaches the stave, the board or the page's shortcuts.
+- **The two buttons share one row,** read across: Practise, the rhythm, the pitch. Each is still named in full for a
+  reader ("Practise the rhythm"). The panel is no taller than it was, so at 1280 x 720 nothing in it is cut off.
+- **Unchanged:** Practise the rhythm looks and sounds as it did. Nothing is saved differently: no new project field,
+  format or migration.
+- **Not here:** hand signs (the view shows bells); the notes' lengths, hidden by choice as the pitches are in Practise
+  the rhythm.
+
+Tests: unit, 13 more (1,560 in all): `pitch-row.test.ts` (12: the brief's tune as four pitches with their written
+names, scale points and bells; the do each key is heard from; a pitch spelt as its key writes it; rests left out; a note
+held or struck twice; the words for a move) and one in `exercises.test.ts` (the pitches a gap apart, each at its own
+pitch in the voice it is given). Browser, 13 more (895 in all), in `pitch-practice.spec.ts`: the brief's tune by the
+keyboard; each pitch lit as it is heard; one sound at a time; C and B flat; the tune's own sound and tempo; an empty
+stave; no key reaching the tune; a touch phone and tablet; and every way out, the two views together included. With
+them, the panel's layout in `notation-make.spec.ts` and the shared way out in `rhythm-practice.spec.ts`. Faults put in
+one at a time: 56, of which 55 were caught; the other changes nothing on the page.
+
+## Unreleased — The lanes: a note is struck once. One ring a note, a card that goes on in dashes, and a stage that covers what it hides and gives nothing away (KD107)
+
+**Where this comes from:** the owner's answers of 22 December 2026 on the lanes (`docs/cohesion.md`, the decisions
+table and "The lanes' held and tied notes: as built"). Two defects were found on the way: KD107, fixed here, and KD108,
+recorded for See Song's sheet. No saved format changes, and no sound changes.
+- **The ring is on the card a note is struck on, for as long as the note sounds.** The beat's column moves on, lit, and
+  the ring stays where it is, in both card lanes.
+  - Before, on a note's second beat over a bar line, the ring moved to a second card (the ta tied on; in the grid, the
+    bell drawn again on the next line) and the card struck was faded while its note still sounded.
+  - On a held beat within a line the bells already did this, and the owner confirmed it: the bell ringed, the beat's
+    column lit beside it with the bar through it and no second bell.
+  - This replaces the default, kept on 22 December with the other eight, that ringed a tied rhythm card when its beat
+    came: the owner's answer on held beats ("Keep the sounding card ringed while the yellow beat highlight advances…
+    rather than creating a duplicate sounding card") speaks of the same card, and the two lanes now read alike.
+- **A card that only goes on from another does not look like a fresh attack.** It is paler, its edge in dashes, tied to
+  what it goes on from, and never ringed. There are two: a rhythm card tied to the one before it, and a bell written
+  again where its note is held over a line's or a page's end.
+- **One bell a note.** A bell says its note's whole length where it is struck: a minim, though its line holds one beat
+  of it. The bell written again on the next line says no length. Before, in the grid, each half said a crotchet.
+- **A note's cards are faded together,** once the note has ended.
+- **A stage covers what it hides, in every lane, and nothing gives it away (KD107).**
+  - **A cover stands on each beat the stage hides, in all three lanes, and nowhere else.** On the stave it is the
+    beat's box, covered whole. In the card lanes it is a card in that beat's column. The bell of a note held over a bar
+    line is cut there at a stage, as the stave and the rhythm cut it, so the bells have a card to cover where they do.
+  - **A note is drawn up to its first hidden beat, as a note that ends there.** Nothing of it is drawn after: no note
+    written again, no card tied on, no tie, no bar. The ring leaves it there, and its bell says the length left in
+    sight. So with the F sharp's second beat hidden, each lane shows a crotchet F sharp and a cover, and no more.
+  - **Before:** the pitch stayed in sight under a covered box, whatever the look. The bars and the ties stayed. With a
+    note's first beat hidden, its second showed the note in full, three times over. With its second hidden, the bell
+    still said a minim, its bar ran through the hidden beat, and no bell was covered there.
+  - **A beat's word** is the card's word, and on the stave the pitch written under its note. "Picture only" covers
+    those and leaves out nothing. It used to cover the foot of the stave's box, where the low notes are.
+  - **A cover is one colour in a lane.** In its own card's colour, a hidden rest was told from a hidden bell.
+- **The labels' pictures have no dark edge.** Each section's picture is drawn larger than its circle and cut to it, so
+  the picture's own frame falls outside. The pictures' files are unchanged.
+- **Unchanged:** a note sounds once, as it did (the tracks are made from the tune's notes; a test now says so over a
+  bar line); the syllable cards, the Shh a beat, the pages of whole bars, the two styles' names and their order.
+- **Found, not changed (KD108).** On the sheet, the style a tune written on the stave opens in, a stage leaves the same
+  in sight: the pitch under a covered box, and the note written again beside it. The sheet's covers are See Song's own.
+
+Tests: unit, 131 more (1,547 in all): in `lanes-draw.test.ts` every lane of 660 frames at six stages against the
+tests' own reading of the tune, `stagedItems` and `stagedScene` case by case, the ring, the pale card and the badge;
+in `compile-stave.test.ts` a note held over a bar line struck once in the sound; in `stave-page.test.ts` a note written
+three times. Browser, `notation-lanes.spec.ts`: 17, three more (the labels; the beat a note is struck on hidden, in each
+look; KD108's expected failure), and the stage test rewritten. The lanes' 22 golden frames drawn again, the other 270
+unchanged byte for byte. 78 deliberate breaks against the unit tests and 17 of them against the browser tests: all
+caught, after one test was added at each level for the one that was not.
+
+## Unreleased — After stage B: the owner's words, a short way back to the work by the keyboard, keys that reach a tune only from the stave, and a board of cards that Fill could empty
+
+**Where this comes from:** the owner's answers of 22 December 2026 to stage B's open points (`docs/cohesion.md`, "The
+owner's answers of 22 December 2026"), built on top of stage B. One defect was found on the way and is fixed here
+(KD106). No saved format changes: a board saved from any set of cards opens as before.
+- **Words, as the owner approved them.**
+  - The control that sets how long the next card is held is named **Note length**, as the stave's is.
+  - The bells' set is **Bell cards** and the written pitches' set **Written note cards**; Rhythm's characters are
+    **Fruit characters** in Resources too. No two sets share a name. Their ids, addresses and saved boards are
+    unchanged.
+  - **The written note cards are one of Pitch's kinds.** Pitch's switch names three: Bells, Hand signs, Written note
+    cards. Their page is "Pitch: Create" and its way back is Pitch. They were Notation's, and had no way in once
+    Notation's Create became the stave.
+  - The start menu says "Reading music on the stave" and "Ready-made activities, in levels", and under Notation's
+    Create "Write a tune of your own on the stave and turn it into a video".
+  - See Song's guide names its steps as the steps do: 1. Upload, 2. Refine Grid, 3. Set Order, 4. Sync, then Export.
+  - **A Create page asks in its own words.** Clear asks about cards ("Clear all cards on this page?", "This takes all
+    3 cards off this page.", **Clear cards**), and no longer says that it cannot be undone, since Undo brings them
+    back. Start Over asks about a board, or on the stave a tune. The panel for a picture of one's own is "Add your own
+    picture", and says that the picture is not one of the video's cards. The rail's Delete says "Delete selected
+    card". See Song's own questions are as they were.
+  - A board that was made on another kind's page says which page it was made on, and the word "there" in "Open it
+    there to change its audio" is a link to that page. The link asks first, like any that leaves.
+  - Notation's Create shows no heading over the stave; a heading that a screen reader finds names the page "Notation:
+    Create".
+- **After "Stay here", the keyboard has a short way back to the work.** The focus is on the control that asked, in
+  every browser. The next Tab from it goes to the work: the stave on Notation's Create, the first card of the tray on
+  a board's page, Record on See Song's Sync view. It was 8 presses to the stave and 23 to a board's first card. It is
+  that one Tab only: Shift+Tab and every other key do what they did, and once the focus has been anywhere else the
+  page's own order is back.
+- **The stave's keys write only from the stave and its own controls.** With the focus on Make my video, Download PDF,
+  Practise the rhythm or a setting, a letter no longer writes a note and Delete no longer takes one out. With the
+  focus nowhere, Delete and Backspace act only where the stave was the last thing pressed or typed on.
+- **KD106, found on the way and fixed: a board of cards is not offered Fill or Match.** They are See Song's tools for
+  a sheet that was uploaded. Beside a board of cards, Fill emptied the board without a word (one Undo brought the
+  cards back) and Match selected every card. Neither is on a Create page's rail now, and with them gone the rail fits
+  a 1280 by 800 window without scrolling. See Song's own page keeps both.
+- **Kept as they are, and said:** the sound levels, for now (the comparison by ear is still to do); and a melody is
+  always played at its pitches, on the bell, the xylophone or the organ, never on the woodblock, which is for the
+  count-in.
+- **Found in See Song's own code and left for See Song's own work:** See Song's Clear question still says "This can't
+  be undone.", though Undo brings the tiles back; the report after a file is opened speaks of tiles, and of "reload
+  See Song", on every page; See Song's Delete key takes the selected tiles out from any focus that is not a text box,
+  on a board of cards too; and once a tile is selected the rail's Delete button shows the words "Delete Selected (1)"
+  in place of its picture.
+
+Tests: in the unit tests, `place.test.ts` (a Create page's own words; the note for a board made elsewhere, as words
+and as a link; the written note cards in Pitch) and `tune-sounds.test.ts` (a melody at its pitches, never on the wood
+block): 1,416 pass, none fail. In the browser, `place.spec.ts` (the focus after Stay here, by Enter, Escape and a click
+beside the question; the next Tab to the cards, to the stave and to Record, and no further; a browser that does not
+focus a link it is clicked on, for a link and for the logo; no Tab kept for a control that could not take the focus
+back; a page's own questions and hints), `make-kinds.spec.ts` (Pitch's three kinds; KD106 on each of the five screens
+of cards, and See Song's rail as it was), `notation-make.spec.ts` (the stave's keys from the stave alone),
+`rhythm-make.spec.ts` (the note for a board made elsewhere: its words, its link, and read out), `pitches-make.spec.ts`,
+`c08-sync.spec.ts` and `c18-brand.spec.ts`. The whole Chromium suite on the final code: 879 passed, none failed and
+none passed only on a second try (25.5 minutes). Faults put into the new code one at a time, to see whether a test
+notices: 54, of which 49 were caught. Four of the five not caught showed tests that were missing: a click beside the
+question, the logo as the control that asked, a Tab kept for a control that could not take the focus back, and the
+note read out. Those tests are written, and each of the four faults now fails its own. The fifth changes nothing: it
+leaves the stave page's hidden heading unfilled, and the page's markup already holds the same words.
+
+## Unreleased — Joined on the surface: a way back that can be seen, Resources and Create linked, each Create page named as itself
+
+**Where this comes from:** stage B of the route to one app whose sections work towards one thing (`docs/cohesion.md`),
+which the owner approved on 21 December 2026. The audit found that the one way out of See Song or of any Create page was
+a double-click on the logo, that nothing joined a section's Resources to its Create, that every Create page was titled
+and helped as See Song, and that the activities and the videos played the same sounds at different levels. No saved
+format changes.
+- **A way back that can be seen**, on See Song and on every Create page: two picture cards start the app bar, in a
+  navigation landmark named "Where you are".
+  - The first is the way back: **Menu** on See Song, to the start menu; on a Create page its section's name
+    (**Rhythm**, **Pitch**, **Notation**), to that section's page on the start menu.
+  - The second, on a Create page only, is **Resources**: that section's ready-made activities.
+  - From 1000 px wide they lead the bar's left side, parted from See Song's steps by a short line. Under 1000 px they
+    stand in the top corners of the logo's row, and keep their words on a phone, where the tools' words are hidden.
+  - The bar is no taller at any size. From 1000 to 1059 px wide its cards stop growing at the size they have in a
+    window 700 px tall (49 and 60 px; they were up to 54 and 66 in a taller one), which is what lets the way back
+    stand beside the steps there. With that the logo is exactly in the middle at every width of the one-row bar; in a
+    tall window at 1000 px the tools used to push it 17 px off.
+  - Each is a link, so Ctrl+click opens the place in a new tab. With work on the page each asks first (below).
+  - The logo's double-click is as it was, and still goes to the start menu.
+- **Create linked from each section's Resources:** each area's activities have a **Create** link beside "Back to
+  Rhythm", to the page the start menu's Create door opens. On a phone it stands at the end of the title's row and takes
+  no height: every screen is exactly as tall as it was, so what fitted still fits. From 701 to 730 px wide Notation's
+  title sits up to 15 px right of the middle, where the two links beside it need the room.
+- **Each Create page named and helped as itself:**
+  - The tab says "Rhythm: Create — See Song" (Pitch, Notation). The build writes that, and the page's own address,
+    into each version's copy of the page, so the tab and a link's preview are right before any script runs.
+  - A board of cards is headed "Rhythm: Create" with how a board is begun, in place of See Song's "Refine Grid" and its
+    line about boxes.
+  - Help opens the guide of what the page makes: See Song's own, a board of cards', or the stave's.
+- **Every way out of a page asks first where there is work on it** (KD103, KD104):
+  - A tune being written on the stave counts as work. A double-click on the logo left Notation's Create without a word
+    and the tune was lost.
+  - The switch between a section's two kinds of card asks too. It was a plain link.
+  - The rule is the page's, not each link's: any link that leaves the page asks; a new tab, a download and a place on
+    this page are left to the browser. A link to the page's own address that names no place on it would load the page
+    afresh, so it asks too.
+- **A confirmation gives the focus back to what asked** (KD105): after Stay here, Cancel or Escape, the button or link
+  that asked has the focus again. It fell to the page, so a keyboard user's next Tab started from the top. Every
+  confirmation in the app was like this.
+  - Reset Recording, confirmed, puts the focus on Record instead: the recording has started over, and Space or Enter
+    then begins the next one, as Space did when the question left the focus on the page.
+  - What follows from it, as after any control that is pressed: in the Sync view, after Stay here on a way out, Space
+    does not begin a recording until the page is pressed; on Notation's Create the pitch keys write nothing until the
+    stave is pressed.
+- **One table of sound levels** (`src/audio/levels.ts`) for the activities and for the videos Create makes:
+  - In the activities the beat is 0.3, and 0.4 on a bar's first beat (it was 0.35 on every beat), and a clap is 0.5
+    (it was 0.6): the videos' levels, so the beat and a clap over it sound the same in a round as in a video.
+  - The videos are byte for byte what they were.
+  - `compile()` in `src/teach/compile.ts`, which makes a whole rhythm project and which no page calls, had a third
+    clap level (0.45); it takes the table's 0.5.
+  - Still different: a bell is 0.55 by itself in a round and 0.3 over the beat in a video; and a short pattern in the
+    activities is counted in by a woodblock, a video by its clicks.
+- **A board made from another set's cards** is no longer said to be made from "the Stave cards cards" or "the Pitch
+  cards cards".
+
+Tests: `place.spec.ts` (new: the seven versions' names, cards and guides; going straight out with nothing made; asking
+first with work, by mouse, keyboard and touch; the cards at seventeen sizes on three versions, the steps against the
+logo; what is left to the browser, each kind of link by its own rule; the Resources link's round trip, its place at ten
+sizes and that it takes no height), `place.test.ts` and `levels.test.ts` (new; the second builds the Rhythm view's own
+track from numbers written out), `c18-brand.spec.ts` (KD103; the logo's row now holds the two cards at its ends),
+`make-kinds.spec.ts` (KD104), `build.spec.ts` (a version's page differs from the app page in four head lines; it was the
+same bytes), `notation-make.spec.ts` (a Pitch cards board opened on another page), `exercises.test.ts` and
+`rhythm-practice.test.ts` (the click's level is the table's, not 0.35), `rhythm-practice.spec.ts` (the track it expects,
+built from numbers of its own, has the beat at 0.3 and 0.4 and a clap at 0.5; it had 0.35 and 0.6), `c18-brand.spec.ts`
+again (the logo is in the middle at every width of the row, where 45 px off was allowed under 1134 px; six tall windows
+measured), `c08-sync.spec.ts` (two new: where the focus is after Reset Recording is confirmed and cancelled).
+
+## Unreleased — The evaluation and device kit: an example made of generated material, a preparation-time protocol, and the checks that only a device can make
+
+Where this comes from: the owner's refined pack asks for an evaluation on rights-cleared material that compares
+preparation times and successful exports, "without collecting unnecessary pupil information". And the owner,
+22 December: "Preserve Windows/iPad classroom playback as an outstanding verification gate for actual exported Full and
+Backing files." "Keep real phone/tablet, Safari, screen-reader, lone PNG/MP3 import and classroom speaker-delay checks
+explicitly outstanding until verified. Automated Chromium testing is not a substitute for these checks."
+
+- **A second example, `examples/evaluation-song/`.** A board of sixteen tiles, a Full track and a Backing track of
+  thirty seconds, and the project that times the tiles to them. All of it is generated by this repository: the board
+  and the two tracks are the test fixtures, byte for byte, and its README says how each was made. Rights: generated in
+  this repository; licence to be confirmed by the owner. It is chords, clicks and notes, not music, and its pictures
+  are plain shapes that do not picture their words; it says so. The two tracks are 2.6 MB each.
+- **`docs/verification/preparation-time.md`: the protocol for one timed run.** The task in one sentence, seven times
+  taken from the app's own steps, what counts as an export that worked, and the record. It records the device, the
+  browser, whether the person has used See Song before, the times and what went wrong; no name, and nothing about a
+  pupil. It says what it does not measure: the work before See Song, with a real song. Nobody has run it, and it
+  invites nobody.
+- **`docs/verification/checks-by-hand.md`: what is still outstanding.** What to try, and what to look for, on a real
+  phone and tablet, in Safari, with a screen reader, with a lone PNG and a lone MP3, and for a classroom speaker's
+  delay. Each has a row in its record, and each row says "outstanding".
+- **`docs/verification/export-devices.md`: the classroom playback gate, with its sheet.** The evaluation song's Full
+  and Backing videos, played on the classroom Windows computer and on an iPad: what to play, in which players, seven
+  things to look for, and rows in the one record, each "outstanding". Four videos were made here for it on
+  23 December (two as this browser exports them, WebM; two as MP4 with FFmpeg's AAC encoder standing in for the
+  system's) and sent to the owner; the record says what each file is, and that none has been played on a classroom
+  device. They are not in the repository.
+- Nothing in the app is changed. No gate is claimed as passed.
+- Tests: two new tests (`test/e2e/example-evaluation.spec.ts`): the example's board and tracks are the generated
+  fixtures, byte for byte; and its three files with its project open as its README says (sixteen steps from 2 s to
+  18 s, both tracks restored, "Video: 30 s", the two tracks in step). The example broken seven ways: 7 of 7 caught
+  (4 of 7 at first: three of the breaks changed fields the app does not read, and were rewritten).
+
+## Unreleased — Reconstruct from a sheet video looked into, and left open with what was measured (KD09)
+
+Where this comes from: KD09 was the last of the defects open since Release 0 in See Song's own code: "Reconstruct
+recovers 2 of the 8 steps of a sheet-mode video." It was looked into on 23 December, within a set time, to learn
+whether it was one fault or several.
+
+- **The capture is not at fault.** A frame is kept within 0.3 s of each step's tap, on both boards tried.
+- **Three things are.** The tiles found on a frame are the pictures inside the cards, and the glow is sought in a thin
+  ring just outside each picture, which is inside the card and well short of its edge, where the glow is. A region's
+  score is absolute, so a card's own coloured border beats any glow: on the A4 portrait board one region scored 140 on
+  every frame before the scroll, whichever card glowed. And a tall sheet scrolls part-way through the video, which one
+  set of regions in the frame cannot describe.
+- **It is worse where nothing scrolls.** From the same 8 steps on a 16:9 slide board, which fits the frame, Reconstruct
+  makes 1 step: 7 of the 8 tiles are found, one region scores 20 on every frame, and the glow adds about 2 to the
+  glowing card's score of 1.
+- **Left open, on purpose.** The mend is a new way of finding the glowing card (by what changes against the board at
+  rest, not by colour beside a picture) and, for a tall sheet, of following the scroll. It changes what Reconstruct
+  makes, so it is the owner's to order. Nothing in the app is changed by this entry.
+- Tests: KD09's row and its test's note say what was measured, and a second expected failure holds the board that fits
+  the frame (`known-defects/upload-define.spec.ts`). Run once as an ordinary test, it fails for the reason recorded:
+  1 step where 8 are expected.
+
+## Unreleased — Delete and Backspace take tiles out from the editing surface alone (KD136)
+
+Where this comes from: the owner's answer of 22 December on keys: "Scope destructive editing shortcuts to the editing
+surface; unrelated controls must never alter the tune". The review of that day found See Song's own keys outside it.
+
+- With a tile selected on the Refine Grid view, Delete or Backspace took it out wherever the focus was, unless that was
+  a text box, a slider or a switch: from Save, from Open, from the guide's button, from a step of the bar, from the
+  logo's link. On a page that makes a board of cards the same keys took the selected cards out from the same places.
+- The keys now answer when the focus is on the page itself, which is where a click on a tile leaves it, or on one of
+  the Refine Grid view's own controls: its tools, zoom and pan, its pages, a board's tray of cards. From a control
+  anywhere else neither key does anything, and the tile stays selected.
+- Unchanged: a click on a tile and then the key, as it is used; one step of Undo for each tile taken out; the Delete
+  button; a text box, a slider or a switch keeping its own keys; the keys of a tune written on the stave, which are
+  its own.
+- A reading to settle: the view's own buttons still pass the keys on (a tile chosen, the page zoomed with its button,
+  then Delete), as the stave's own buttons do. If the editing surface should be the picture of the board alone, the
+  rule is one line to tighten, and that flow would then need a click on the tile again.
+- Tests: two new tests (`known-defects/upload-define.spec.ts`): on See Song's page, every control shown outside the
+  view, with both keys, then the page itself and a button of the view; and on a page that makes a board of cards, the
+  bar, the tray and the page itself. The keyboard's characterisation test reads a control outside the view as well
+  (`characterisation/c16-keyboard.spec.ts`), and the checklist has a line for the rule. Deliberate breaks caught: 5 of 5.
+
+## Unreleased — Two defects recorded from the review of 22 December (KD134, KD135)
+
+Where this comes from: the review of 22 December read See Song's own code beside the pages that make a board or a tune,
+and listed what it found there. Each finding was looked at in the browser on 23 December. These two are real and wait
+for work that is not on `main` yet; a third, the keys that take tiles out, is mended in an entry of its own (KD136).
+
+- **KD134: the Clear question says "This can't be undone.", and it can.** Clear on the Refine Grid view takes a step of
+  Undo like any other edit: on the reference board one Undo put back all 16 tiles with their places in the order, and
+  Redo cleared them again. The words are in the Clear handler, which is held as it is on `main` until the questions the
+  other pages ask in their own words have landed there; the mend is to those words, and waits for that.
+- **KD135: the report on a project that has opened speaks See Song's words on every page.** On a page that makes a board
+  of cards it said "2 cues, none timed yet." of two cards, and, once the video was made, "The vocal track,
+  "my-board-full.wav"." and "The backing track, "my-board-backing.wav"." of two tracks the page had made by itself. The
+  report's words are written where nothing is known of the page they are shown on. The words wanted belong to each
+  page, and the module that holds a page's own words is not on `main` yet; the mend asks that module, so that a page's
+  words are written once.
+- Nothing in the app is changed by this entry.
+- Tests: two expected failures added (`known-defects/upload-define.spec.ts`,
+  `known-defects/project-undo-settings.spec.ts`). Each was run once as an ordinary test and fails on its last line for
+  the reason recorded: the question's words as quoted, and "2 cues" where "2 cards" is expected.
+
+## Unreleased — The video picker's sensitivity slider changes which tiles are found (KD08)
+
+**Where this comes from:** known defect KD08, found in Release 0.
+- The video picker's sensitivity slider stored its value and searched the frame again, but the search always used one
+  fixed margin for how far a tile must stand out from the frame's background, so the tiles found never changed.
+- The margin now follows the slider: the measured one (57) at the sensitivity a project starts with, lower when more
+  sensitive (48 at the most), higher when less (152 at the least). So a fainter tile is found at a higher setting,
+  and only a strong one at a lower.
+- **Not changed:** what is found at the sensitivity a project starts with.
+- Tests: KD08's expected failure is an ordinary test and reads more: the darkest tile is found at every setting, a
+  more sensitive setting never finds fewer, and each tile found at the lowest is found at the highest
+  (`known-defects/upload-define.spec.ts`). Deliberate breaks caught: 3 of 3 (2 of 3 at first: the test could not tell which way the slider worked, and now can).
+
+## Unreleased — After Create from a video, the sensitivity slider shows the setting in use (KD06)
+
+**Where this comes from:** known defect KD06, found in Release 0.
+- A sensitivity chosen on the video picker's slider becomes the project's own setting, the one Fill uses. After
+  "Create", the Refine Grid view's slider still showed the value it had before, and its word ("Low" to "Very High")
+  with it.
+- Create now sets that slider and its word to the setting in use.
+- Tests: KD06's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
+## Unreleased — Frames unticked in the video picker stay unticked (KD05)
+
+**Where this comes from:** known defect KD05, found in Release 0.
+- In "Import from Video", each captured frame has a tick, and an unticked frame is left out of the project. "Apply to
+  all frames" and "Use whole frames" drew the frames again and ticked every one that was not blank, so frames the
+  teacher had left out went back in without a word.
+- Drawn again for the same frames, each frame now keeps its tick. A new capture still starts with every frame ticked
+  but the blank ones.
+- Tests: KD05's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 4 of 4.
+
+## Unreleased — A destructive confirmation's title can be read (KD69)
+
+**Where this comes from:** known defect KD69, found building the package's dialogs on 18 December.
+- The title of a confirmation that takes something away ("Clear all uploads?", "Clear all tiles on this page?", the
+  export warning) was a fixed red, #c5221f, on the dialog's dark surface: about 1.9 to 1, under the 3 to 1 that large
+  text needs.
+- The title now takes the theme's own danger colour, as an export's message already did: 5.9 to 1 on the
+  dialog.
+- **Not changed:** the dialogs' words, buttons and behaviour; a neutral confirmation's title.
+- Tests: KD69's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
+## Unreleased — A round or a canon that a presentation cannot show says so where it is set up (KD27)
+
+**Where this comes from:** known defect KD27, found in Release 0.
+- Only the Conveyor draws a round or a canon. In any other presentation the video plays one voice, and the round's or
+  canon's own group of settings says so: "The Spotlight presentation plays a single voice — the round is set up but
+  will not be shown. Switch “How the symbols are shown” to Conveyor to see and export it." But every other
+  presentation hid that group, so the warning was never seen.
+- A round or a canon that is switched on now keeps its group, and its row in the settings drop-down, in every
+  presentation: the warning stands under its switch, and it can be switched off there. Switched off, the group is
+  offered in the Conveyor alone, as before, so in another presentation it goes as it is switched off.
+- Tests: KD27's expected failure is an ordinary test and reads more: the canon as well as the round, each group's row
+  in the drop-down, and the group going when its switch is turned off (`known-defects/result-exports.spec.ts`).
+  Deliberate breaks caught: 5 of 5.
+
+## Unreleased — A practice stage chosen on the Result view is read out there (KD26)
+
+**Where this comes from:** known defect KD26, found in Release 0.
+- What a stage control had just done was written into one line, on the Sync view. On the Result view, where a stage is
+  chosen for the preview and the videos and where its look is set, nothing was read out by a screen reader, and
+  nothing was shown.
+- The Result view's practice section now has a line of its own, a polite live region. It says how many tiles are
+  assigned and which stage the preview and the videos show ("2 tile(s) assigned. Previewing stage 1 — stripped tiles
+  show the picture, with the word covered."), and each change made there ("Stage 1 now shows the word, with the
+  picture covered.").
+- **Not changed:** the Sync view's line and its words.
+- Tests: KD26's expected failure is an ordinary test (`known-defects/result-exports.spec.ts`) and reads more: the line's own words, its role, a change of a stage's look, full support again, and the stages switched off. Deliberate
+  breaks caught: 4 of 4.
+
+## Unreleased — A pressed stage, preview or mode button keeps its highlight (KD23)
+
+**Where this comes from:** known defect KD23, found in Release 0.
+- The practice stages' buttons (the stage to assign, the stage to preview, what a stripped-back tile shows) lost their
+  highlight as soon as they were pressed, on the Sync view and on the Result view. A screen reader was told the right
+  button was pressed; the eye was not.
+- Each of those buttons draws its whole group again when pressed, with the pressed one highlighted. The handler every
+  segmented picker shares then took the highlight off the new buttons and put it on the old one, which was no longer
+  on the page. It now leaves the highlight as drawn where the pressed button is no longer in its group.
+- **Not changed:** every other segmented picker, and what a press does (the style it sets, its step of Undo).
+- Tests: KD23's expected failure is an ordinary test (`known-defects/order-sync-stages.spec.ts`). Deliberate breaks
+  caught: 2 of 2.
+
+## Unreleased — The Sync view's loop marks follow the loop (KD17)
+
+**Where this comes from:** known defect KD17, found in Release 0.
+- On the Sync view, the strip of tiles marks a round's loop: its first tile, its last, and those between. The marks
+  were drawn again only when the loop had both its ends. After a new start alone, or after Clear, the old loop stayed
+  marked on the strip while the label beside it said otherwise.
+- The marks are now drawn again whenever the label is written, whatever the loop holds.
+- Tests: KD17's expected failure is an ordinary test (`known-defects/order-sync-stages.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
+## Unreleased — A canon's video keeps the leader's whole ending, and the page says how long a video will be
+
+**Where this comes from:** the owner, 22 December: "Retain the complete leader's ending loop. Make the time and audio
+tail explicit. Do not invent audio or silently truncate the performance."
+- **What was wrong.** A video ran as long as the song, or a second and a half past the last tile in the order, or a
+  second and a half past the last of a canon's *following* voices. The leader was not counted. With "Finish in unison"
+  off and an "Ending loop" that the leader repeats more often than the voices behind it, the leader stops last, and
+  the video stopped part-way through the leader's last pass. In the reference canon with tiles 9 to 16 as the loop,
+  repeated twice, the leader stops at 34 s and the video stopped at 31.5 s.
+- **The video now runs to a second and a half after the last voice to stop, the leader included**: 35.5 s there. Every
+  video takes its length from the same place, so a Reduced vocal's video, each practice video and each run-through of
+  the continuous practice video keep the whole ending too.
+- **Nothing is played to fill the time.** The sound is the song as far as it goes, then silence, as it already was
+  wherever a video's pictures outlasted its song.
+- **The page says it before a video is made.** Under the Quality buttons on the Result view: "Video: 35.5 s", and,
+  only where the pictures go on after the sound, "Sound ends at 30 s, then 5.5 s of pictures only." Where the videos
+  are not one length each is named ("Full video: 30 s · Backing video: 22 s"): a backing track shorter or longer than
+  the full track, one that the check has lined up (its video is as long as the track is once placed), a Reduced
+  vocal's (as long as the longer of the two). The two lines are each video button's description, so a screen reader
+  reads them with the Full video, Backing video and Reduced vocal video buttons. The second line's tooltip says that
+  the preview stops where the sound ends. A video made from a Create page, or from a ready-made activity, is not
+  told there: its tracks are that page's own, and the lines stay empty and take no room.
+- **The lines take no room.** They sit under the Quality buttons, no wider than them; the bar, the preview and the
+  video buttons are where they were, to the pixel, at 1024×768, 1280×720 and 1366×768.
+- **Nothing is decoded for it.** A project with one track is told from the song as the app already decoded it for
+  its waveform; one with two tracks, from the two as the check of the two already decoded them.
+- **Not changed:** any video whose pictures end with its last tile or its following voices (every reference project
+  as it comes: no golden frame and no expected sound changed); saved projects (nothing new is saved); the preview.
+- **Not mended, under new numbers.** KD132: a round's following voices are not counted in the length, so where the
+  song is shorter than the round the video stops before the last voice has finished (the reference round's stops with
+  its third voice on tile 14 of 16). The checklist has recorded it since Release 0; by what the owner said of the
+  canon it is the same fault. Mending it makes such a round's video longer and changes eight of the round's golden
+  frames and its expected sound, so it waits for the owner. KD133: the preview plays the song and stops with it, so
+  the part of a video after the sound cannot be previewed.
+- Tests: 14 new unit tests (`test/unit/video-length.test.ts`). In `export.spec.ts`, "export length": "canon: the
+  leader's ending loop doesn't count, so the video can cut it short" is replaced by "canon: the video keeps the
+  leader's whole ending loop, and the page says first how long it will be and where the sound ends"; "micro: the last
+  tile in the order sets the length…" also reads the two lines; and nine new tests (the length following the canon's
+  settings, Undo and Redo; the lines changing nothing else on the Result view at three sizes of window; a shorter
+  backing track; one that starts late; one that starts early, with a Reduced vocal; nothing decoded to tell a length;
+  two projects opened one after the other; a Create page's video, of which nothing is said; a project with one
+  track). In `known-defects/order-sync-stages.spec.ts`, KD86's test of a leader singing on alone now expects its
+  whole ending in the video. In `alignment.spec.ts`, two tests also read the lines: a correction held for other
+  tracks does not change what is said, and nothing is said once the two tracks have changed places. In `known-defects/result-exports.spec.ts`: two new
+  expected failures, KD132 and KD133. A test's project spec can swap its two tracks (`swapTracks`,
+  `test/e2e/support/project.ts`). No golden frame and no expected sound changed. Deliberate breaks caught: 43 of 43
+  against the unit tests, 35 of 36 against the length tests in the browser; the one not caught, and what the first
+  runs missed, are in `test/README.md`.
+
+## Unreleased — A round's and a canon's lanes: every card one size, and a ring that stands out (KD28)
+
+**Where this comes from:** known defect KD28, and the owner, 22 December: "KD28: consistent card sizing within round
+and canon lanes, proportionate spacing, clear focus emphasis and no image distortion."
+- **What was wrong.** A round or a canon is drawn in lanes, one a voice, each with a row of tiles on cards in the
+  voice's colour. The card being sung was drawn at the style's largest size and the cards either side at smaller
+  sizes, each card the shape of its own picture, the nearest ones partly under the card in the middle. With four
+  voices in the preview the card being sung was 76 pixels tall and the two to come 49 and 44.
+- **Every card in a lane is now one size**, and so in every lane of a frame: as tall as its lane allows (6% clear
+  above and below, as before), and never so wide that a card the style asks for is cut by the frame's right edge or
+  runs under the lane's label. A card is made for the shape most of the song's tiles are, with the same padding all
+  round.
+- **The gap between two cards is a fixed share of a card**, 12% of its width, in every frame size and with any number
+  of lanes. The style's "Gap between tiles" makes it wider or narrower in proportion; "How many to show ahead" and
+  "How many to keep behind" make the cards smaller to fit, not cut off. The three tile sizes (Main, Next and Previous
+  tiles) still shape the part of a round or a canon before its lanes appear, which is the conveyor as it was; in the
+  lanes only the main tile's size can matter, and only where a lane would allow a larger card than that tile (two
+  lanes, with the size below about two thirds).
+- **The card being sung is told by its ring**, its stronger colour and its full strength, the others fading as the
+  style says, and no longer by its size. So the ring has to be seen: measured against its own lane, the green's stood
+  out 2.9 to 1 and the amber's 2.8 to 1, under the 3 to 1 asked of a mark that has to be seen to follow the page
+  (WCAG 2.2, 1.4.11). The ring is now its voice's colour made just dark enough to stand out 3 to 1 from its lane (the
+  green 4% darker, the amber 8%; the indigo and the red as they were), and lighter instead on a dark background, so
+  it holds for any background colour a teacher picks. The voices' colours themselves, their labels and their lanes
+  are not changed.
+- **No picture is stretched.** A tile of another shape (one whose box was made wider or narrower) is drawn in its own
+  shape, as large as the card's inside allows, in the middle of a card the same size as the rest.
+- **Not changed:** which tiles a lane shows and when (KD68's ending included); the lanes, their labels and their
+  count-ins; every other video style; saved projects (nothing new is saved). The Lanes and Lanes grid styles are
+  another piece of work and are not touched.
+- **Changed golden frames:** 36 of the 40 round and canon frames (the four frames before the first tile show no card
+  and are byte for byte as they were). No other golden frame changed. They reproduce byte for byte
+  (`GOLDEN_EXACT=1`, three times over).
+- **Still open, under new numbers.** KD130: outside lanes, the highlighted card still follows its picture's shape (the
+  second half of KD28 as it was written; the owner's decision was for lanes). KD131: a lane's label is white on its
+  voice's colour, 3.9, 3.3 and 3.2 to 1 on the red, the green and the amber, under the 4.5 to 1 that small text needs;
+  found while the rings were measured, and left for the owner, since it changes the look of every round and canon
+  video.
+- Tests: 20 new unit tests (`test/unit/lane-cards.test.ts`). In `known-defects/result-exports.spec.ts`: KD28's lane
+  test is an ordinary test and reads more (56 lanes: one size within a lane and from lane to lane, the gaps, the row
+  whole, the ring against its lane in the frame's own pixels, every picture's shape); two new tests (the style's gap,
+  numbers of cards and tile size; a picture of another shape); KD28's other test is KD130's expected failure; a new
+  expected failure for KD131; KD67's test finds the ring by its lane, not by its colour. A test's project spec can
+  give a tile another shape (`resize`, `test/e2e/support/project.ts`). 36 golden frames changed (`round/`, `canon/`).
+  Deliberate breaks caught: 96 of 96 against the unit tests (96 of 97 at first), 42 of 42 against the lane tests in
+  the browser (41 of 42 at first); what each first run missed is in `test/README.md`.
+
+## Unreleased — Whole PDF pages: artwork a PDF keeps outside its page can be used (KD55)
+
+**Where this comes from:** known defect KD55; `docs/delivery-plan.md`, "Whole PDF pages (KD55)"; the feasibility check
+of 18 December (`docs/verification/whole-page-feasibility.md`), which put three ways to the owner; and the owner,
+22 December: "KD55: choose option 1 using reliable PDF page geometry. Offer recovery beyond the displayed crop where the
+source contains recoverable artwork. Preserve the original and report limitations honestly."
+- **What was wrong.** A PDF page has a page area, the part a viewer shows, and See Song read that and nothing else. A
+  board saved with its edges cut too tightly still holds the outer tiles in the file, but they came into the project
+  cut, with no way to get them back.
+- **Now a PDF chosen as the board is looked round**, page by page, for artwork outside the page it shows. The
+  Songboard card says what was found, every time, in a few words on its own line: "PDF Loaded. Nothing is cut off."
+  or "PDF Loaded. Part is cut off." Nothing on the Upload view moves to make room for it: a longer sentence there
+  took the room of the file's own row, with its name and the button that removes it.
+- **Where part is cut off, Start Project asks** "Which should the project use?", with both pages drawn side by side:
+  "The page as the PDF shows it" and "The whole sheet", which says how much more it takes in on each side, in
+  millimetres, and has the page's own edge marked on it. "Not now" and Escape start nothing. The first is the one a
+  key press gives, and makes exactly the project the app always made.
+- **The whole sheet** is the page read as far as the artwork goes on each side, with 6 points of clear paper. Every
+  tile is then whole, on pages turned a quarter or a half and on pages that do not begin at the sheet's corner. A tile
+  drawn again for a large video is drawn from the wider page.
+- **The choice is kept with the project** (`pages[].source.pageBox`, format 0.2.4; `docs/project-format.md`, section
+  2.11): saved, packaged and opened again, the page is the same picture, and nothing is asked twice. A project with
+  no such page is written exactly as before.
+- **The PDF is only ever read.** A package holds it byte for byte as it was given.
+- **Not changed:** every existing project, and every project made from a PDF with nothing outside its pages or with
+  the page as the PDF shows it. No golden frame changed.
+- **What it cannot do, and says:** it does not know how big the sheet was, so it offers as far as the artwork and no
+  further; it reads whatever the file draws outside the page, a printer's marks or a background that runs off the page
+  as much as a tile, which is why both pages are shown first; it looks as far as the page's longer side, and says
+  when the artwork runs on past that; a sheet that would be more than 16 million pixels is not offered, and Start
+  Project then says "The whole sheet is too large to use" and offers the page as the PDF shows it; one answer is for
+  every page of the PDF; and a project already made keeps the page it has.
+- **Older versions of See Song:** given a whole-sheet project and its PDF, the version in use today says that the
+  pictures could not be drawn because the file's size differs from the project's, and shows none; never a picture from
+  the wrong place. To make sure of that, a wider page is always at least a point wider on each side. If that version
+  saves the project again, the record of how the page was read is lost, and the pictures cannot be put back from the
+  PDF afterwards.
+- Tests: 50 new unit tests (`test/unit/page-box.test.ts` 18, `test/unit/pdf-sheet.test.ts` 27,
+  `test/unit/pdf-reader.test.ts` 5 more). 62 more browser tests: `test/e2e/whole-sheet.spec.ts` 21 new;
+  `test/e2e/pdf-whole-sheet.spec.ts` 25 more (what looking finds on each of sixteen fixtures and three ordinary
+  boards); `test/e2e/pdf-reader.spec.ts` 14 more and the migration tests 2 more, from seven new generated fixtures
+  and the one committed 0.2.4 file. Changed: KD55's own test in `known-defects/upload-define.spec.ts` is an ordinary
+  test and expects the whole sheet; one expectation in `characterisation/c02-upload.spec.ts` (the card's line reads
+  "PDF Loaded. Nothing is cut off." once the PDF has been looked round); two unit tests that counted the page-area
+  fixtures, and one that read one page of each; `test/compat-refs.json` lists the one field an older build drops.
+  Deliberate breaks caught: 114 of 114 against the unit tests (106 of 110 at first), 51 of 53 against the browser
+  tests (43 of 46 at first); the two not caught are named in `test/README.md`, with why.
+
+## Unreleased — The Delete tool beside the board stays a picture with its word (KD110)
+
+**Where this comes from:** known defect KD110. It was found by the work on the Create pages' layout, where the first
+card placed shows it, and is recorded there: its row in the register and its expected-fail test are in that work's pull
+request, which is not on `main` yet. The fault is in See Song's own drawing, and shows on See Song's Refine Grid view
+as well.
+- **The Delete tool** is a picture of a bin with the word "Delete" under it, like the other tools beside the board.
+  **What was wrong:** the first time a tile was selected the page wrote "Delete Selected (1)" as the tool's whole
+  content. The picture and the word went, the three words did not fit in the card, and the tool stayed so for the rest
+  of the visit, whether anything was selected or not.
+- **Now** the tool is never rewritten. How many tiles it would take is said in its name, out of sight: "Delete 2
+  selected" to a screen reader, and "Delete" with nothing selected. Its hint is unchanged.
+- **What is given up:** no count is in sight. The selected tiles are marked on the page, as they always were. A count
+  on the card itself would be something new on a card, and is left for the sheet of buttons.
+- **Not changed:** what Delete does, its keys, when it can be pressed, and the page's markup.
+- Tests: 12 expectations changed in what they expect, in 4 files (`characterisation/c04-detection.spec.ts`,
+  `characterisation/c05-define.spec.ts`, `known-defects/project-undo-settings.spec.ts`, `open-project.spec.ts`): they
+  read the count from the tool's words, so "Delete Selected (2)" is "Delete 2 selected" and "Delete Selected" is
+  "Delete". New: 1 in `characterisation/c05-define.spec.ts`, which reads the tool's picture, its word and where the
+  word is, its size and its name with one tile selected, with several, with a colour's worth, after the page is
+  turned and after Delete is pressed. 8 of 8 deliberate breaks of the change were caught (6 of 7 at first: the words
+  of the name running together was not read). It carries no `@KD110` tag, because the register on `main` has no such
+  row yet.
+- **When this meets the Create pages' layout:** on a copy of that work's branch with this change, its expected-fail
+  test for KD110 passes, and the other 74 tests of its layout, place and kinds files pass. The mark on that one test
+  comes off then, and its row becomes "fixed (pending release)".
+
+## Unreleased — Named versions: Full, Reduced vocal and Backing only
+
+**Where this comes from:** `docs/delivery-plan.md`, "The next teaching feature: named versions of the same song": "the
+same pictures and cue times with the vocals changed (a reduced vocal lead, or the backing only), without cloning or
+retiming the project"; `docs/plan.md`, "Voice blend"; the owner, 22 December: "Follow with track alignment, then Full,
+Reduced vocal and Backing only versions. Reduced vocal must use compatible recording material, not a blend of unrelated
+tracks." It rests on the entry below: a mix of two tracks is only "the singing, quieter" where the two are one
+recording, lined up.
+- **A project with a full and a backing track can have a third video, the Reduced vocal:** the same pictures at the
+  same times as the Full and Backing videos, with the singing quieter. "Reduced vocal…" is on the line about the two
+  tracks, under the preview, beside "Check by ear…". Its panel makes the version, sets how loud the singing is (5% to
+  95% of its own level, by fives; it begins at 50%), plays eight seconds of it from where the preview is, and downloads
+  its video.
+- **The sound is the plan's blend:** level × full track + (1 − level) × gain × backing track, where the gain is the
+  level the alignment check measured. Where the full track is the backing track with singing over it, that is the band
+  exactly as loud as it was and the singing at the chosen share of its level.
+- **The Full and Backing videos are exactly as they were.** Neither passes through the mix: each is its one track,
+  and its sound is, sample for sample, what it was before there were versions.
+- **Each file's name says which version it is:** `…_full`, `…_backing`, and `…_reduced_vocal_35` for a Reduced vocal
+  with the singing at 35%.
+- **It is made only of two tracks that may be mixed, and otherwise refused with the reason.** They may when the check
+  of the two tracks held calls them one recording, they line up as the Backing video plays them (the check found them
+  so, or a correction is accepted, or a teacher has listened and ticked that they do), and the check is at least fairly
+  sure or a teacher has ticked. Refused, each in its own words: two tracks still being compared; two that could not be
+  compared; a backing track that is another recording; one with a part missing; one that is late or slow and not yet
+  lined up; and a pair the check is not sure of that nobody has listened to. A teacher's tick never makes one
+  recording of two the check calls different. A project with one track has no such button.
+- **For the mix the backing track is read where the check measured it, to the sample**, which is not always where the
+  Backing video plays it. The check calls two tracks within two thousandths of a second "lined up" and moves nothing,
+  which no video shows. But two copies of one band a thousandth of a second apart, added together, cancel at 500 Hz
+  and at every odd multiple of it: the band sounds hollow. Measured on a generated song, the check places a track to
+  about four millionths of a second. Only where a teacher has put the backing track somewhere else by ear (more than
+  two thousandths of a second from the check's place) does the mix read it there, and the panel then says that the mix
+  rests on an ear.
+- **A version exists only once the teacher makes it**, and nothing about one is kept until then: opening the panel and
+  shutting it changes nothing. Making it, each change of its level, and removing it are each one step of Undo.
+- **Saved format 0.2.3** (`docs/project-format.md`, section 2.10): `versions.reducedVocal.voice`, the level. Only a
+  project that holds a Reduced vocal is written as 0.2.3; one that holds a track correction and no Reduced vocal is
+  still 0.2.2, and every other project is still 0.2.1, exactly as before. Whether the two tracks may be mixed is not
+  kept: it is found again from the tracks each time, so a file cannot say that two recordings belong together.
+- **A build without this opens the file.** It says the file is from a newer version and has a section it does not
+  know, and, if it saves again, leaves `versions` out; the Full and Backing videos are as they were.
+  `test/compat-refs.json` lists that loss, and `test/fixtures/formats/0.2.3/` has a file with a correction and a
+  Reduced vocal for every older build to open.
+- **A board made from cards has none.** Its Full and Backing videos are as they were; it has no line about its tracks
+  and so no button. A `versions` section in such a board's file is left out and said.
+- **Not in this change:** a Reduced vocal of the practice (stage) videos or of the one continuous video, which stay
+  Full; more than one Reduced vocal in a project; the preview itself playing a version (the panel's eight seconds are
+  the way to hear it).
+- Tests: none changed in what it expects. `test/unit/project-alignment.test.ts` names 0.2.2 by its own constant now
+  that the newest format is 0.2.3. New: `test/unit/versions.test.ts` (32: the mix, when two tracks may be
+  mixed and each refusal's words, where the backing track is read, names, the panel's words, the mix as a recording,
+  and from the check to the mix on a generated song); `test/unit/project-versions.test.ts` (15: the saved
+  record); 1 more in `test/unit/export-failure.test.ts` (the refusal as an export tells it); `test/e2e/versions.spec.ts`
+  (12 browser tests); 2 more round trips in `test/e2e/migration.spec.ts` for the 0.2.3 file. Broken on purpose, one
+  line at a time: 101 of 101 breaks of the saved record, the mix, its rule, its words and the recording are caught by
+  the unit tests (96 at first), and 68 of 68 of the page's code and the panel by the browser tests (63 of 70 at first).
+  `test/README.md` has what the first runs missed and what each led to. Test hooks `getVersions`, `getSongVersions`,
+  `getVersionsHear` and `getReducedSound` are new. With this change: the unit suite, 66 files and 1,627 tests; the
+  Chromium suite but for the slow tests, 855; the older-builds check, four builds with 27 tests each.
+
+## Unreleased — Track alignment in the app: the check, the correction, the panel and the Backing video
+
+**Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)", Release 1b's commits 3 and 4
+and its acceptance rows 1b.8 to 1b.10; the owner, 22 December: "Follow with track alignment". The cue times are tapped
+to the Full track, and the Backing video plays the backing track to the same cues, which is right only if the two
+recordings line up. The entry below gave the measure; this puts it in the app.
+- **The Result view has one more line, for a project with a full and a backing track of the teacher's own.** Under the
+  picture-timing slider it says what the check found: the backing track "lines up with the full track", "is 350 ms
+  behind the full track, all the way through", "runs 0.03% slower than the full track: it is in step at the start and
+  54 ms behind at the end", or that part of it does not match, or that it does not sound like the same recording. The
+  two tracks are compared when the view opens, once for each pair: decoded on the page and measured in a Worker, so the
+  page goes on answering (about two seconds for a three-minute pair).
+- **Nothing changes a Backing video until a correction is accepted** (row 1b.8).
+  - *A project opened from a file:* the check reports, and the line offers "Line it up" where the check is sure (a
+    confidence of 0.8 and over) or fairly sure (0.5 and over). Nothing is applied until the teacher presses it.
+  - *A project just made here from its files:* where the check is sure, the correction is applied by itself, as the
+    plan sets. The line says so ("The backing track did not line up with the full track, so in the Backing video it is
+    moved 350 ms earlier."), with an Undo of its own, and the app's Undo takes it back too. A result the check is only
+    fairly sure of is offered, not applied. It is applied while the teacher is on the Result view: one that arrives
+    after they have gone back to another view waits until they return, so no step of Undo is made under a recording.
+  - *Never applied, and never offered:* a result the check is not sure of, a backing track with a part missing (its
+    place in the song is given), and a backing track that is not the same recording.
+  - *No line at all:* a project with one track, and a board made from cards, whose tracks the app makes itself.
+- **"Check by ear…" opens a panel** with the result, how sure the check is, and any stretch that does not line up. In
+  it the teacher can move the backing track earlier or later by 1, 10 or 100 ms a press, type a change of speed in
+  parts per million (from -5000 to 5000, half a percent), go back to what the check found, or to not moved, and listen
+  to four seconds of the two tracks from a place of their choosing: both together, half and half, or either alone.
+  What is changed there is a working copy, which is what the listening plays. The Backing video changes on "Use this
+  in the Backing video", or on the tick "I have listened, and the two tracks line up". **Each of those is one step of
+  Undo**; Undo and Redo put a correction back as they put back any setting. While the panel is open it has the keys,
+  as the page's other dialogs have: Undo's key reaches nothing behind it.
+- **The Backing video, with a correction, plays the backing track where the full track is** (row 1b.9). With no change
+  of speed the track is moved by whole samples, so every sample is as it was. With one, each sample is worked out
+  between the recording's own samples by the app's own arithmetic (`src/audio/align-apply.ts`: a windowed sinc over 32
+  samples), a few seconds at a time so the page is not held up. Both ways a video is made, frame by frame and recorded
+  as it plays, use that one corrected track. The Full video, the pictures and the cue times are not touched.
+- **Where this differs from the plan's wording, and why.** The plan has Release 1b change the speed with the browser's
+  own player (`playbackRate`) and bring in "its own deterministic resampler" in Release 3a. The resampler is here now. A
+  browser's speed change reads between two samples in a straight line, which dulls the top of a recording by an amount
+  that comes and goes as the two tracks slide past each other; and with the app's own arithmetic the corrected track is
+  the same in every browser, and the panel's four seconds are exactly what the video will hold.
+- **Saved: `timing.alignment`, format 0.2.2** (`docs/project-format.md`, section 2.9): the offset, the change of
+  speed, what the check said of the pair, whose numbers they are, whether a teacher has listened, and the two tracks it
+  was made for, by content. **Only a project that holds a correction is written as 0.2.2. Every other project is
+  written as 0.2.1, exactly as before**, so nothing changes for a project without one, or for a board made from cards.
+  A correction holds for the two tracks it names and no others: with either replaced, or the two swapped, it is not
+  used and not saved; swapping the two cards clears it. A record a file holds that cannot be read whole is left out and
+  said, never half used.
+- **Older builds** (`npm run compat-check`): a build from before 0.2.2 opens a 0.2.2 file, says it is from a newer
+  version and has a section it does not know (`timing`), and, saved again there, drops `timing` and rewrites `version`.
+  Its Backing video then plays the backing track as its file has it. `test/compat-refs.json` lists that loss, and the
+  build in use when 0.2.2 was introduced. That build is the first on the list from after the package, so the check's
+  package clause now has two forms (`bench/compat-check.spec.ts`): a build from before the package must say it cannot
+  read one and change nothing, as before; one from after it must open it and show the project inside.
+- **What a teacher will notice that was not asked for by name:** in a short window the preview is smaller by the
+  height of the new line, for a project with two tracks. And a project just made with a backing track the check is
+  sure is out of line now gets a Backing video that differs from before: moved, said, and undone by one press.
+- **Not done, or short of proof** (`test/README.md`, "Track alignment", has each with its numbers):
+  - the measure's known limits stand, and one now has a consequence: the generated pair that is given a confident wrong
+    lag would have that lag applied to a project just made, said in the line and undone by one press;
+  - recorded as it plays, the corrected Backing video is shown to be moved (within 30 ms, the recorder's own start);
+    the millisecond of row 1b.9 is shown on the frame-by-frame path;
+  - the two cards cannot be reached with a project open, so the test of "swapping clears the correction" presses them
+    where they are, which shows the rule and not a road a teacher can take today;
+  - the listening loop's test reads what is being played (which four seconds, at what share, and that the player is
+    running), not the loudspeaker; no person has listened to it, on any device;
+  - the panel has not been tried with a screen reader, on a phone or tablet, or in Safari or Firefox;
+  - equipment latency and the timing clip (Release 1b's commits 1 and 2) are not part of this work.
+- Tests: none changed in what it expects. `test/e2e/support/project.ts`: a project built by a test now waits for the
+  check of its two tracks to answer before the test begins, so none of it runs under what a test does or times. New:
+  `test/unit/project-alignment.test.ts` (39: the saved field, what is left out, the version
+  each project is written as, from the running app to the file), `align-apply.test.ts` (20: the corrected track),
+  `align-words.test.ts` (18: every sentence the line and the panel can show, and which result is applied or offered),
+  4 more in `align-worker.test.ts` (14 now: the corrected recording made a few seconds at a time);
+  `test/e2e/alignment.spec.ts` (11, of which 2 are slow: rows 1b.8 to 1b.10 in the built app); the committed file
+  `test/fixtures/formats/0.2.2/basic-late.json`, which the migration suite opens, saves and compares as it does every
+  other (2 more tests there). Test hooks `getAlignment`, `getAlignLoop`, `alignRefresh` and `alignRecheck` are new, and
+  `getTiming` gives the correction where the project holds one. Deliberate breaks, one line at a time: 84 of 84 of the
+  saved field, the corrected track, the words and the corrected recording are caught, and 52 of 52 of the page's own
+  code and the panel (`test/README.md` has what the first runs missed, 6 and 4, and what each led to).
+
+## Unreleased — Swapping the two songs' cards moves their names with them (KD02)
+
+**Where this comes from:** known defect KD02, and `docs/plan.md`, Release 1b, commit 4f.
+- **On the first view, with both songs chosen**, choosing the Full card and then the Backing card swaps the two songs.
+  The line on each card changed, but the list of file names under each card did not: each name stayed under the card
+  it had left, and the × beside it removed the other song. A swap now draws both lists again, so each name stands under
+  its own card and its × removes that song.
+- Nothing else about the cards changes: which song a name with "backing" or "full" in it goes to, the swap itself, and
+  when Create is offered.
+- Tests: none changed in what it expects. `known-defects/upload-define.spec.ts`: KD02's test (1) is a normal test now,
+  and also checks the line on each card, a swap back, and that neither card is left chosen. 3 of 3 deliberate breaks of
+  the change were caught.
+
+## Unreleased — The timing slider says which way it moves the pictures (KD24, KD25)
+
+**Where this comes from:** known defects KD24 and KD25, and `docs/plan.md`, Release 1b, commit 1f ("its label says
+which way the pictures move, and undo, redo and loading now move the control").
+- **The Result view's timing slider** was headed "Global Timing Correction (Sync Offset)", with its low end marked
+  Earlier and its high end Later, and did the opposite: towards Later, every picture came earlier than its tap. **What
+  it does is unchanged, and so is the value saved** (`latencyOffset`, positive for earlier), so no project's preview or
+  video changes. What it says is put right:
+  - its ends read Later (the low end) and Earlier (the high end);
+  - it is headed "Picture timing", and says how far and which way: "0.00 s (with the music)", "0.25 s earlier than the
+    music", "0.30 s later than the music". The number shown is how far, without a sign: the words carry the direction.
+    In a short window the ends under the slider are not shown, so these words are all that says which way;
+  - a screen reader reads the slider as those words ("0.25 seconds earlier than the music"), where it read a number of
+    milliseconds;
+  - the note under it says what it moves: every picture, in the preview and in the videos.
+- **Undo, Redo and opening a project** set the words and what the slider is read as, with the slider and its number
+  (which they have set since KD73).
+- **Not done here**: the plan's new name for the saved value (anticipation), and equipment latency.
+- Tests: 1 changed in what it expects, `characterisation/c10-result.spec.ts` (the order of the ends; the direction,
+  which was left out as a known defect, is now asserted; the words; a correction of -0.3 s is shown as "0.30 s later",
+  where it was "-0.30"). 2 in `known-defects/result-exports.spec.ts`, KD24's and KD25's, are normal tests now. KD25's
+  steps are rewritten: the slider has had undo steps of its own since KD72 and KD73, which the steps recorded did not
+  expect, and that alone had kept the test failing. 8 of 8 deliberate breaks of the change were caught.
+
+## Unreleased — Track alignment: the engine that measures a backing track against its full track, and its Worker
+
+**Where this comes from:** `docs/plan.md`, "Alignment check: F2 extended (requirement 3)" and Release 1b's acceptance
+rows 1b.6 to 1b.10. A project's cue times are tapped against the Full track; the Backing video, and any blend of the
+two tracks, plays the backing track at those times, so the two recordings have to line up. This is the first part of
+that work: the engine, and the Worker it runs in. Nothing a teacher sees calls it yet, so nothing a teacher sees,
+saves or exports has changed.
+- **New: `src/audio/align.ts`**, a pure module (samples in, numbers out; no page, no audio context, nothing left to
+  chance). `checkAlignment` takes two decoded recordings and says whether the backing track is lined up (`aligned`),
+  early or late by the same amount throughout (`offset`), slow or fast as well (`drift`), lined up only in part
+  (`partial`, with the stretches that are not: a section the backing track lacks, one it has and the song does not, or
+  a part of the song the backing recording does not reach) or not the same recording as far as can be told
+  (`incompatible`, with why). It gives the offset, the drift in parts per million, the residual, the level between the
+  two, a confidence from 0 to 1 with what it is made of, and every window it read. `adviceFor` turns that into the
+  plan's rule: nothing to apply where the tracks are lined up; applied from a confidence of 0.8; suggested from 0.5;
+  never under that, and never for a partial or an incompatible result.
+- **The plan's numbers are kept exactly**: lined up within 2 ms, 20 ppm and a 2 ms residual; incompatible under a
+  median peak of 0.3 or over a 20 ms residual; drift corrected up to 0.5%; 10 s windows every 5 s, 2 s excerpts read by
+  phase-weighted cross-correlation, a Theil-Sen line through the windows.
+- **Where it goes further than the plan's steps.** The plan's steps alone gave wrong answers on the generated songs,
+  which repeat exactly (a click every half second, the chords every eight), and on a song with a quiet stretch, so:
+  - a window's lag by its envelopes counts for a little less the further it is from where it was expected, so a beat
+    along is not taken for in place;
+  - the line is fitted to the windows that agree with one another, each counted by its peak, so a song with a section
+    missing (two lines) or a few chance matches does not pull it;
+  - a drifting track is read again at the drift found, so its peaks are as sharp as a steady one's;
+  - other rough lags are tried against the first by how alike the waveforms are along each: those nearly as strong,
+    since a drift smears the strongest into several, and every other one where the backing track accounts for little
+    of the full track, since a song whose bars are all alike matches itself a beat, a bar or a verse along;
+  - a second lag is looked for where the first leaves the song bare, which is how a missing or an extra section is
+    found and its place given;
+  - **silence in the backing track is nothing to compare, and is not a mismatch.** Where the voice sings alone before
+    the band comes in, or the band rests while the voice goes on, those windows are left out and the pair is still a
+    pair. Only a part of the song the backing recording does not reach at all is given as unmatched;
+  - the confidence has a fourth part, `accounted`: how much of the full track the backing track accounts for where it
+    accounts for the most. Without it, two different songs over one drum track read as a confident match.
+- **New: `src/runtime/align.ts` and its Worker** (`align-worker.ts`). The check takes a second or two over a whole
+  song, so it is made off the page's thread: each recording is mixed to one channel on the page, a copy is handed to a
+  Worker for good (the recording the page plays from stays whole), and the Worker answers with the result or with why
+  there is none. A check can be given up, which stops the Worker. One Worker serves one check and is then let go. Only
+  the test hook starts it so far (`alignSongs`), so the built app is unchanged.
+- **Row 1b.7 is measured**: the check on the three-minute fixture pair, decoded at 48 kHz and handed over as two
+  channels each, takes 1.93 s in the Worker in Chromium (the median of three runs: 1.93, 1.86 and 2.31 s), against the
+  row's 3 s, on a machine of the bench machine's description (a 2.10 GHz Xeon, 4 cores). A timer on the page turned
+  172 to 208 times in each run, so the page went on answering. `npm run bench` now records it as `align-check-stereo`.
+- **Not in this change**: the panel, the saved field, applying a correction to a Backing export, and known defects
+  KD02, KD24 and KD25. They are the three entries above.
+- **Known limits, each measured** (`test/README.md`, "Track alignment"). The ones that matter most: the 0.3 peak
+  threshold has not been set on real recordings; a drift near the 0.5% limit is followed through about a minute of
+  song and not through a longer one, which then reads incompatible (nothing is applied, but the plan gives 0.5% as
+  correctable); a full track with loud regular hits of its own that the backing track lacks can be given a confident
+  wrong lag; two songs over one drum track are called lined up, and only their low confidence stops a correction.
+- Tests: none changed. New: `test/unit/align.test.ts` (65 tests: the parts, then row 1b.6 on the generated songs),
+  `align-pairs.test.ts` (37: pairs made in the test) and `align-strangers.test.ts` (10: recordings that are not a pair,
+  or too poor to tell), with the helper `align-songs.ts`; `align-worker.test.ts` (10: what is handed to the Worker and
+  what comes back, with a stand-in for it); `test/e2e/align-worker.spec.ts` (3: the real Worker in the built app); and
+  the measure `align-check-stereo` in `bench/bench.spec.ts`. Row 1b.6 passes on every clause, and row 1b.7 as above. Of
+  81 deliberate one-line breaks of the engine, the tests catch 80; the one they do not is named in `test/README.md`
+  with why.
+
 ## Unreleased — See Song: a tune written on the stave in lanes (Lanes, Lanes grid)
 
 **Where this comes from:** the owner asked for the whole app to be audited and a route worked out to one app whose

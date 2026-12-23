@@ -1,5 +1,25 @@
 {
-  "_about": "Where every picture, sound, video and font that ships came from (docs/delivery-plan.md, process rule 4): under src/, docs/, public/ and seesong/, and at the repository root; not test fixtures and goldens (test/) or the examples (examples/). One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
+  "_about": "Where every picture, sound, video and font that ships came from (docs/delivery-plan.md, process rule 4): under src/, docs/, public/ and seesong/, and at the repository root. One record per file: who made it, the day it was added to the repository, how, under which licence, whether it is someone else's work, and its SHA-256, so the record goes stale visibly when the file changes. \"owner to state\" is the licence of the owner's own artwork, and of artwork made for them, until they say which licence it is under. The rights in a file are recorded apart from how it was made: \"copyright\" is who holds it, and \"permission\" is what lets the file be published here. Each is \"unverified\" until the person who can state it has. The code's licence (LICENSE) covers no picture, sound or font unless its record says so, and what a file's own credentials say of how it was made does not say who owns it. The tests' files (test/) and the examples (examples/) are not listed one by one: each such folder has one entry under \"sets\". \"audit\" is the last reading of the whole record: what it checked, and what it did not. Checked by `npm run lint` (scripts/lib/provenance.mjs); to change a file, change its record in the same commit.",
+  "audit": {
+    "date": "2026-12-22",
+    "checked": [
+      "Every picture, sound, video and font in the repository was counted: 438 files. 113 have a record of their own. The other 325 are in the four sets: 316 golden frames, 6 test fonts, 1 reference picture, and an example's recording and video.",
+      "Every commit of every branch this copy held, 620 commits, was read for pictures, sounds, video, fonts, PDFs and packages: 463 paths in 753 versions. Every one is in a folder recorded here, under the name it has now or an earlier one (a logo mark and 24 cards drawn by code were renamed). No PDF, package or recording other than the example's was found in any commit.",
+      "The 40 supplied pictures (docs/brand/rhythm-cards/, pitch-cards/ and start-menu-pictures/): each carries a content credentials box that names Google Generative AI, the action c2pa.created and the digital source type of trained algorithmic media. The boxes were read; their signatures were not validated. Each also carries an EXIF block that names Picasa, with an image id and a thumbnail, and nothing about a person.",
+      "The 67 pictures that a script makes from another file or from code (37 cards, 3 menu pictures, 2 logos, 1 mark, and 24 cards drawn by code) were made again with the versions the scripts name, and each came out byte for byte as committed.",
+      "The logo master carries no credentials and no metadata of any kind: the file itself says nothing of how it was made.",
+      "The golden frames were looked at, a sample of each of their eight folders: those of the lanes show the cards and the three menu pictures; the others show only shapes and words drawn by code.",
+      "The pictures written into tracked files as text were taken out and looked at: 13 different ones, each a shape drawn by code or a placeholder of under 80 bytes.",
+      "The 40 supplied pictures were looked at, three of them enlarged, for another party's logo, name or visible mark: none was seen."
+    ],
+    "notChecked": [
+      "Who holds the copyright in any picture the owner supplied, with which product each was generated and under what terms: only the owner can state these.",
+      "Whether any supplied picture resembles another party's artwork: none was compared with any other set of pictures.",
+      "The signatures of the content credentials, and whether the generator's invisible watermark survives in the scaled copies.",
+      "Where the two Andika font files were downloaded from, which the repository does not record.",
+      "Commits that were never pushed, and branches this copy did not hold."
+    ]
+  },
   "files": [
     {
       "path": "docs/brand/seesong-logo.png",
@@ -8,6 +28,8 @@
       "date": "2026-12-11",
       "method": "cut from the owner's 2048 px JPEG: the \".co.uk\" taken out, \"SeeSong\" centred under the mark, the off-white background made transparent and the edge pixels rebuilt against it (commit cd66de1, docs/brand/README.md)",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "This record says only what docs/brand/README.md and the commit that added the file say. Who made the logo, and which licence it is under, are for the owner to state."
     },
@@ -18,6 +40,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a stave with a treble clef and three notes, on a lavender plate, with the word Notation beneath",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
     },
@@ -28,6 +52,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding three coloured notes, on a lavender plate, with the word Pitch beneath",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
     },
@@ -38,6 +64,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square picture supplied by the owner and added unchanged: the logo's framed square holding a drum with crossed sticks, on a lavender plate, with the word Rhythm beneath",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible SynthID watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-hub-icons.py cuts the picture the start menu shows from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts."
     },
@@ -48,6 +76,8 @@
       "date": "2026-12-14",
       "method": "a screenshot of a page that placed the start menu reference page, at two window sizes, in a drawn browser window and a drawn phone, under a title with labels (that composing page is not in the repository); it shows the logo's mark and the owner's three area pictures (src/hub/icons/)",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -58,6 +88,8 @@
       "date": "2026-12-11",
       "method": "the mark at 140 x 140 px centred on a 180 x 180 px square of the logo's own off-white (docs/brand/README.md)",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -68,6 +100,8 @@
       "date": "2026-12-11",
       "method": "the mark's 974 x 974 px square scaled to 32 x 32 px (docs/brand/README.md)",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -78,6 +112,8 @@
       "date": "2026-12-11",
       "method": "as the light picture, with the wordmark recoloured for a dark bar; the mark unchanged",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -88,6 +124,8 @@
       "date": "2026-12-11",
       "method": "the master cut to its artwork, scaled to 320 x 420 px and held to 256 colours",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -98,6 +136,8 @@
       "date": "2026-12-10",
       "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
       "licence": "SIL OFL 1.1",
+      "copyright": "SIL International, as the licence beside the files says: Copyright (c) 2004-2022 SIL International",
+      "permission": "the SIL Open Font License 1.1, whose text is in src/assets/fonts/LICENSE-Andika-OFL.txt",
       "thirdParty": true,
       "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
       "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
@@ -109,6 +149,8 @@
       "date": "2026-12-10",
       "method": "bundled in the repository so that no font request leaves the page (CHANGELOG, UI overhaul); the Latin subset in WOFF2, as the file name says",
       "licence": "SIL OFL 1.1",
+      "copyright": "SIL International, as the licence beside the files says: Copyright (c) 2004-2022 SIL International",
+      "permission": "the SIL Open Font License 1.1, whose text is in src/assets/fonts/LICENSE-Andika-OFL.txt",
       "thirdParty": true,
       "source": "SIL International's Andika font family, as named in src/assets/fonts/LICENSE-Andika-OFL.txt; where these exact files were downloaded from is not recorded in the repository",
       "attribution": "Copyright (c) 2004-2022 SIL International; the SIL Open Font License 1.1 is in src/assets/fonts/LICENSE-Andika-OFL.txt"
@@ -120,6 +162,8 @@
       "date": "2026-12-12",
       "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/notation.jpg"
     },
@@ -130,6 +174,8 @@
       "date": "2026-12-12",
       "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/pitch.jpg"
     },
@@ -140,6 +186,8 @@
       "date": "2026-12-12",
       "method": "the framed square alone (without the plate and the word beneath it), cut along its outline with the corners made clear, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script. It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible SynthID watermark that may or may not have survived the cut) is written in its source's record and in the design README",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/start-menu-pictures/rhythm.jpg"
     },
@@ -150,6 +198,8 @@
       "date": "2026-12-12",
       "method": "the mark alone (without the wordmark), cut to its artwork, scaled to 560 x 560 px and held to 256 colours; reproducible byte for byte with the script",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/seesong-logo.png"
     },
@@ -160,6 +210,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Beet (a beetroot with a face) under a crotchet, with the syllable ta, in a white frame on a lavender plate, titled Beet",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllable on this card (ta) belongs to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
     },
@@ -170,6 +222,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Cherry (two cherries with faces) under a pair of beamed quavers, with the syllables ta di, in a white frame on a lavender plate, titled Cher-ry",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta di) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
     },
@@ -180,6 +234,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Pineapple (three pineapples with faces on a vine) under a triplet of beamed notes marked 3, with the syllables ta ki da, in a white frame on a lavender plate, titled Pine-ap-ple",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta ki da) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
     },
@@ -190,6 +246,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the fruit character Avocado (four avocados with faces on a vine) under four beamed semiquavers, with the syllables ta ka di mi, in a white frame on a lavender plate, titled A-vo-ca-do",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. The syllables on this card (ta ka di mi) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
     },
@@ -200,6 +258,8 @@
       "date": "2026-12-12",
       "method": "a 2048 px square card supplied by the owner and added unchanged: a grey bell with a face and a finger to its lips, a rest on top of it, and the word Shh, in a white frame on a lavender plate: the card for a beat of silence",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark, a last transcode by Google (digital source type: algorithmically enhanced), and input images, several with no credentials of their own, which the file does not identify. The owner states that no third-party material was an input (stated 2026-12-12, for all nineteen pictures the owner has supplied; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under (it depends on the generator's terms and on where the owner is) is for the owner to state; the owner has said the site needs no credit for how the picture was made, so this record keeps the facts. This card is for a beat of silence and carries no syllable, but the syllables on the other four cards (ta, ta di, ta ki da, ta ka di mi) belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11), and the Rhythm page is not opened to the public before that."
     },
@@ -210,6 +270,8 @@
       "date": "2026-12-12",
       "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/beet.jpg"
     },
@@ -220,6 +282,8 @@
       "date": "2026-12-12",
       "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/cherry.jpg"
     },
@@ -230,6 +294,8 @@
       "date": "2026-12-12",
       "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/pineapple.jpg"
     },
@@ -240,6 +306,8 @@
       "date": "2026-12-12",
       "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/avocado.jpg"
     },
@@ -250,6 +318,8 @@
       "date": "2026-12-12",
       "method": "the whole card (frame, plate, character, note shape and syllables) scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/shh.jpg"
     },
@@ -260,6 +330,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Do (red) with the word do beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -270,6 +342,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Re (orange) with the word re beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -280,6 +354,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Mi (yellow) with the word mi beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -290,6 +366,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Fa (green) with the word fa beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -300,6 +378,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Sol (teal) with the word sol beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -310,6 +390,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character La (violet) with the word la beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -320,6 +402,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character Ti (pink) with the word ti beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -330,6 +414,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square card supplied by the owner and added unchanged: the bell character the high Do (red with a gold crown) with the word do beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12, for all nineteen pictures the owner had supplied by then, these eight bell cards among them; the file does not identify its inputs, so this is the owner's statement and not something that was checked), and \"thirdParty\": false stands on that statement, docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -340,6 +426,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/do.jpg"
     },
@@ -350,6 +438,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/re.jpg"
     },
@@ -360,6 +450,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/mi.jpg"
     },
@@ -370,6 +462,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/fa.jpg"
     },
@@ -380,6 +474,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/sol.jpg"
     },
@@ -390,6 +486,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/la.jpg"
     },
@@ -400,6 +498,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/ti.jpg"
     },
@@ -410,6 +510,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/do-high.jpg"
     },
@@ -420,6 +522,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: a crotchet, the syllable ta, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -430,6 +534,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: two quavers, ta di, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -440,6 +546,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: four semiquavers, ta ka di mi, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -450,6 +558,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: three semiquavers, ta ka di, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -460,6 +570,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: a quaver and two semiquavers, ta di mi, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -470,6 +582,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: a dotted quaver and a semiquaver, ta mi, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -480,6 +594,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: a minim, ta-a, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -490,6 +606,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square syllable card supplied by the owner and added unchanged: a semibreve, ta-a-a-a, in a white frame on a lavender plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts. The syllables belong to a system the owner's own materials credit to a named author; whether and how the site credits it is for the owner to state (docs/delivery-plan.md, decision 11)."
     },
@@ -500,6 +618,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a red fist (the hand sign for do), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -510,6 +630,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: an orange sloping hand (re), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -520,6 +642,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a yellow flat hand (mi), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -530,6 +654,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a green thumb pointing down (fa), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -540,6 +666,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a teal open palm (sol), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -550,6 +678,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a pink pointing finger (ti), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -560,6 +690,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a red fist with a gold crown (the high do), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -570,6 +702,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta.jpg"
     },
@@ -580,6 +714,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-di.jpg"
     },
@@ -590,6 +726,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-ka-di-mi.jpg"
     },
@@ -600,6 +738,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-ka-di.jpg"
     },
@@ -610,6 +750,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-di-mi.jpg"
     },
@@ -620,6 +762,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-mi.jpg"
     },
@@ -630,6 +774,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-a.jpg"
     },
@@ -640,6 +786,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/rhythm-cards/ta-a-a-a.jpg"
     },
@@ -650,6 +798,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-do.jpg"
     },
@@ -660,6 +810,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-re.jpg"
     },
@@ -670,6 +822,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-mi.jpg"
     },
@@ -680,6 +834,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-fa.jpg"
     },
@@ -690,6 +846,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-sol.jpg"
     },
@@ -700,6 +858,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-ti.jpg"
     },
@@ -710,6 +870,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-do-high.jpg"
     },
@@ -720,6 +882,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: a violet curved hand (la), with its solfege word beneath, in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -730,6 +894,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-la.jpg"
     },
@@ -740,6 +906,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for do with no word beneath it (the same hand as hand-do.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -750,6 +918,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for re with no word beneath it (the same hand as hand-re.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -760,6 +930,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for mi with no word beneath it (the same hand as hand-mi.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -770,6 +942,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for fa with no word beneath it (the same hand as hand-fa.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -780,6 +954,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for sol with no word beneath it (the same hand as hand-sol.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -790,6 +966,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for la with no word beneath it (the same hand as hand-la.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -800,6 +978,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for ti with no word beneath it (the same hand as hand-ti.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -810,6 +990,8 @@
       "date": "2026-12-16",
       "method": "a 2048 px square hand-sign card supplied by the owner and added unchanged: the hand sign for do-high with no word beneath it (the same hand as hand-do-high.jpg), in a white frame on a peach plate",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Kept exactly as supplied, so the content credentials in the file can still be verified. The credentials also record an imperceptible watermark and a last transcode by Google, and input images the file does not identify. The owner states that no third-party material was an input to the pictures they supply (stated 2026-12-12 for the nineteen supplied by then; these are a later batch, supplied 2026-12-16, and the statement is not yet repeated for them: the owner is asked to confirm it), and \"thirdParty\": false stands on that statement, which was not checked. docs/brand/make-card-art.py makes the picture the app draws from this file. Which licence the owner holds it under is for the owner to state; the owner has said the site needs no credit for how the pictures were made, so this record keeps the facts."
     },
@@ -820,6 +1002,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-do-bare.jpg"
     },
@@ -830,6 +1014,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-re-bare.jpg"
     },
@@ -840,6 +1026,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-mi-bare.jpg"
     },
@@ -850,6 +1038,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-fa-bare.jpg"
     },
@@ -860,6 +1050,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-sol-bare.jpg"
     },
@@ -870,6 +1062,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-la-bare.jpg"
     },
@@ -880,6 +1074,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-ti-bare.jpg"
     },
@@ -890,6 +1086,8 @@
       "date": "2026-12-16",
       "method": "the whole card scaled to 1024 x 1024 px and saved as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script (Pillow 13.0.0). It carries no metadata, so what the supplied file's credentials say (generated by Google Generative AI, with an imperceptible watermark that may or may not have survived the scaling) is written in its source's record",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "derivedFrom": "docs/brand/pitch-cards/hand-do-high-bare.jpg"
     },
@@ -900,6 +1098,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and middle C on its ledger line below the stave, the note black, with its pitch (C) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -910,6 +1110,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and middle C on its ledger line below the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -920,6 +1122,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and D on the stave, the note black, with its pitch (D) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -930,6 +1134,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and D on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -940,6 +1146,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and E on the stave, the note black, with its pitch (E) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -950,6 +1158,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and E on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -960,6 +1170,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and F on the stave, the note black, with its pitch (F) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -970,6 +1182,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and F on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -980,6 +1194,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and G on the stave, the note black, with its pitch (G) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -990,6 +1206,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and G on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1000,6 +1218,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and A on the stave, the note black, with its pitch (A) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1010,6 +1230,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and A on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1020,6 +1242,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and B on the stave, the note black, with its pitch (B) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1030,6 +1254,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and B on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1040,6 +1266,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and the C above middle C on the stave, the note black, with its pitch (C) written beneath in Andika bold; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1050,6 +1278,8 @@
       "date": "2026-12-16",
       "method": "a stave card drawn by the app's own drawing code, from no picture file: a white panel on a sky-blue plate, five lines, a treble clef drawn as one curve of varying width, and the C above middle C on the stave, the note black, with no pitch written; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1060,6 +1290,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch C (middle C) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1070,6 +1302,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch D (D) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1080,6 +1314,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch E (E) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1090,6 +1326,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch F (F) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1100,6 +1338,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch G (G) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1110,6 +1350,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch A (A) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1120,6 +1362,8 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch B (B) written large in Andika bold below the band kept for a card's length; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
     },
@@ -1130,8 +1374,59 @@
       "date": "2026-12-17",
       "method": "a pitch card drawn by the app's own drawing code, from no picture file: a white panel on a mint plate and the pitch C (the C above middle C) written large in Andika bold below the band kept for a card's length, with the word high over it; rendered at 1024 x 1024 px in Chromium (Playwright 1.63.0) and saved by Pillow 13.0.0 as a JPEG at quality 88 with full-resolution colour; reproducible byte for byte with the script and those versions",
       "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
       "thirdParty": false,
       "note": "The pitch is set in Andika (SIL Open Font License, src/assets/fonts/LICENSE-Andika-OFL.txt), the app's own font; the licence lets text set in it be used in pictures. Which licence the owner holds the app's drawings under is for the owner to state."
+    }
+  ],
+  "sets": [
+    {
+      "where": "test/e2e/__goldens__/",
+      "what": "Golden frames: pictures of the app's own output, made by the browser tests and compared with on every run. Those of the lanes show the cards of src/teach/cards/ and the three pictures of src/hub/icons/, at reduced size. The others show only shapes and words drawn by test/fixtures/generate.mjs.",
+      "creator": "made by the tests (Chromium, driven by Playwright) from the app's own drawing code",
+      "copyright": "unverified",
+      "permission": "unverified",
+      "licence": "owner to state",
+      "shows": [
+        "src/teach/cards/",
+        "src/hub/icons/"
+      ],
+      "note": "A frame that shows a card is a copy of that card, so what holds for the card holds for the frame. Taking a card out of the app would take it out of neither these frames nor the repository's history."
+    },
+    {
+      "where": "test/fixtures/",
+      "what": "Saved projects for the tests, with small pictures written into them as text (shapes drawn by test/fixtures/generate.mjs, and placeholders of a few bytes), and one reference picture of the app's output that shows such shapes.",
+      "creator": "drawn in this repository by code: test/fixtures/generate.mjs",
+      "copyright": "unverified",
+      "permission": "unverified",
+      "licence": "owner to state"
+    },
+    {
+      "where": "test/fonts/",
+      "what": "The fonts the tests draw text with, so that a frame is the same on every machine: DejaVu Sans, and Liberation Sans and Serif. They are not part of the app.",
+      "creator": "the DejaVu fonts project (DejaVu Sans, version 2.37, unmodified); Red Hat, Inc. (Liberation)",
+      "copyright": "as the licence texts beside the files say: Bitstream, Inc. (2003) and Tavmjong Bah (2006) for DejaVu, whose own changes are in the public domain; Google Corporation (2010) and Red Hat, Inc. (2012) for Liberation",
+      "permission": "each font's own licence, whose text is beside the files: test/fonts/LICENSE-DejaVu.txt, and test/fonts/LICENSE-Liberation.txt (the SIL Open Font License 1.1)",
+      "licence": "DejaVu: the Bitstream Vera and Arev font licences; Liberation: SIL OFL 1.1"
+    },
+    {
+      "where": "examples/four-note-warmup/",
+      "what": "A ten-second recording, a video of it, and a project with four pictures written into it as text: bar charts, each with a word and a note's name.",
+      "creator": "the repository owner, as the commits that add the files show (3b30a63 and 682fda2, 9 December 2026)",
+      "copyright": "the holder LICENSE names, by the example's own statement that the repository's licence covers these files",
+      "permission": "the MIT licence, as the example's own README states: \"The drawings and synthesized recording were created for this example and are distributed under the repository's MIT license.\"",
+      "licence": "MIT",
+      "note": "The statement is the owner's own, made in the commit that added the files. Nothing here checks it further."
+    },
+    {
+      "where": "examples/evaluation-song/",
+      "what": "Two thirty-second recordings (a click on every beat and chords; in one of them a short note every second as well), a board of sixteen drawn shapes on one page, as a PDF, and a project that times the board to the recording. The project holds no picture.",
+      "creator": "made in this repository by code: test/fixtures/generate.mjs writes the two recordings and the board, and the project was saved from the app",
+      "copyright": "unverified",
+      "permission": "unverified",
+      "licence": "owner to state",
+      "note": "The example's own README: \"Rights: generated in this repository; licence to be confirmed by the owner.\" Added on 23 December 2026, when See Song's work met this record. The two recordings and the board were compared that day with what the script writes: the same, byte for byte."
     }
   ]
 }

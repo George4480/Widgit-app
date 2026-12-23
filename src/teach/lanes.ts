@@ -9,10 +9,15 @@
 // then ta. A bell is one card a note, however long it is held: it shows which note of the scale is sung, in the tune's
 // own key, wherever the note lies. A silent beat is one Shh in each lane.
 //
+// A board of bells is shown in the same lanes (lanesOfBoard), read from the board's own music: its bells are the cards
+// the teacher laid down, each for the beats chosen for it, and its rhythm is said as those beats are. It has no bars, so
+// a held note is cut only where a line of the lanes ends, as the stave cuts it there.
+//
 // Pure: no page, and the tune is only read.
 
+import type { PitchEvent } from '../music/pitch';
 import { LOWEST_STEP, barEndOf, keyOfTune, partsOf, scalePointOfStep, type StaveKey, type StaveTune } from '../notation/stave-board';
-import { BELL_CARDS } from './pitch-cards';
+import { BELL_CARDS, noteKey } from './pitch-cards';
 import { CARD_LENGTH } from './resource-sets';
 
 /** A card in a lane: the beat it starts on (the stave's first box is beat 0), the beats it lasts, and which card it is. */
@@ -62,6 +67,22 @@ export function bellOf(step: number, key: StaveKey): string {
     return BELL_CARDS.cards[`${degree}:0`].id;
 }
 
+/**
+ * The syllable cards of a note struck on beat `at` and held `beats`, cut every `cut` beats of the tune as the stave cuts
+ * it (partsOf): each part the longest cards that fit, every card after the first tied on.
+ */
+function saidCards(note: { readonly at: number; readonly beats: number }, cut: number): LaneItem[] {
+    const out: LaneItem[] = [];
+    let at = note.at;
+    for (const part of partsOf(note, cut)) {
+        for (const c of saidAs(part.beats)) {
+            out.push({ at, beats: c.beats, card: c.card, tied: at > note.at });
+            at += c.beats;
+        }
+    }
+    return out;
+}
+
 /** The cards a tune is shown with, lane by lane, from its first box to the end of its last bar. */
 export function lanesOf(tune: StaveTune): Lanes {
     const key = keyOfTune(tune);
@@ -77,13 +98,7 @@ export function lanesOf(tune: StaveTune): Lanes {
         if (n.step === null) {
             for (let j = 0; j < n.beats; j++) rest(n.at + j);
         } else {
-            let at = n.at;
-            for (const part of partsOf(n, tune.time)) {
-                for (const c of saidAs(part.beats)) {
-                    rhythm.push({ at, beats: c.beats, card: c.card, tied: at > n.at });
-                    at += c.beats;
-                }
-            }
+            rhythm.push(...saidCards(n, tune.time));
             bells.push({ at: n.at, beats: n.beats, card: bellOf(n.step, key), tied: false });
         }
         b = n.at + n.beats;
@@ -91,6 +106,34 @@ export function lanesOf(tune: StaveTune): Lanes {
     const beats = barEndOf(tune);
     for (; b < beats; b++) rest(b);
     return { rhythm, bells, beats };
+}
+
+/**
+ * The cards a board of bells is shown with, lane by lane, from its music (a board's events, in order): each bell the
+ * card it is on the board, do and the high do as the teacher laid them, for all the beats it is held; its rhythm said
+ * as those beats are. A board has no bars: `perLine`, the beats a line of the lanes holds, is where a held note's rhythm
+ * is cut and tied, as the stave cuts the note there. It ends with its last card: there is no bar to fill with rests.
+ * Null where a note of the music is no bell (a scale point no card is made for), so nothing is shown in its place.
+ */
+export function lanesOfBoard(events: readonly Pick<PitchEvent, 'degree' | 'octave' | 'beats'>[], perLine: number): Lanes | null {
+    const rhythm: LaneItem[] = [];
+    const bells: LaneItem[] = [];
+    let at = 0;
+    for (const e of events) {
+        if (e.degree === null) {
+            for (let j = 0; j < e.beats; j++) {
+                rhythm.push({ at: at + j, beats: 1, card: REST_CARD, tied: false });
+                bells.push({ at: at + j, beats: 1, card: REST_CARD, tied: false });
+            }
+        } else {
+            const key = noteKey(e);
+            if (!Object.hasOwn(BELL_CARDS.cards, key)) return null;
+            rhythm.push(...saidCards({ at, beats: e.beats }, perLine));
+            bells.push({ at, beats: e.beats, card: BELL_CARDS.cards[key].id, tied: false });
+        }
+        at += e.beats;
+    }
+    return { rhythm, bells, beats: at };
 }
 
 /**

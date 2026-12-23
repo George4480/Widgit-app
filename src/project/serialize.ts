@@ -4,7 +4,7 @@
 
 import { effectiveOrder, toDraft } from './draft';
 import type { SaveFile, SaveFilePage, SaveFileStep, SaveFileTiming } from './file';
-import { APP_NAME, FORMAT_VERSION, type ProjectModel } from './model';
+import { APP_NAME, formatOf, type ProjectModel } from './model';
 
 export interface SerializeOptions {
     /** When the file is written (an ISO date). It is the one field of a file that differs between two saves of the same project. */
@@ -49,7 +49,7 @@ export function serialize(model: ProjectModel, opts: SerializeOptions): SaveFile
 
     const file: SaveFile = {
         app: APP_NAME,
-        version: FORMAT_VERSION,
+        version: formatOf(d),
         date: opts.date,
         songTitle: d.title,
         mode: d.mode,
@@ -68,5 +68,7 @@ export function serialize(model: ProjectModel, opts: SerializeOptions): SaveFile
     if (d.assets && d.assets.length > 0) file.assets = d.assets.map((a) => ({ ...a }));
     if (d.audio && (d.audio.full !== undefined || d.audio.backing !== undefined)) file.audio = { ...d.audio };
     if (d.resources && d.resources.length > 0) file.resources = JSON.parse(JSON.stringify(d.resources));
+    if (d.alignment) file.timing = { alignment: { ...d.alignment, checkedHashes: { ...d.alignment.checkedHashes } } };
+    if (d.versions) file.versions = d.versions;   // the draft's record is already a copy of the model's (toDraft)
     return file;
 }

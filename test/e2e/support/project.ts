@@ -26,9 +26,16 @@ export interface ProjectSpec {
     mode: 'karaoke' | 'board';
     /** A board in the fixture manifest (karaoke mode). */
     board?: string;
-    /** Private runs: board files under test/private, instead of `board`. */
+    /** Board files by name, instead of `board`: a generated fixture, or (private runs) a file under test/private. */
     boardFiles?: string[];
+    /** For a PDF that keeps artwork outside its pages: the answer to give when the app asks which to use (KD55). */
+    sheet?: 'page' | 'whole';
     audio?: { full?: string; backing?: string };
+    /**
+     * Swap the two tracks on the Upload view, by pressing one track's card and then the other's. A file is taken for
+     * the backing track by its name, so this is how a file named as one is made the other.
+     */
+    swapTracks?: boolean;
     /** The song whose word onsets give the tap times. */
     song?: string;
     /** Explicit tap times instead of `song` (N + 1 values for N steps): private runs. */
@@ -36,6 +43,11 @@ export interface ProjectSpec {
     /** The reading order. Empty: none is drawn and the song plays every tile, page by page. */
     order?: string[];
     customPictures?: { tile: string; file: string }[];
+    /**
+     * Tiles whose boxes are made another shape in the Define view, before the order is drawn: the bottom right corner
+     * dragged until the box is this share of its width, or of its height (0.5 is half).
+     */
+    resize?: { tile: string; width?: number; height?: number }[];
     /** Board mode: tiles added to the blank page, in order. */
     boardTiles?: ({ picture: string } | { empty: true })[];
     stages?: {
@@ -171,6 +183,30 @@ async function addCustomPictures(page: Page, spec: ProjectSpec): Promise<void> {
         await expect.poll(async () => (await hook(page, 'getPages'))[ref.page].tiles[ref.tile].custom).toBe(true);
     }
     await goToPage(page, 0, '#btn-prev-page', '#btn-next-page');
+}
+
+/** Give the tiles a spec names another shape, by dragging each one's bottom right corner. */
+async function resizeTiles(page: Page, spec: ProjectSpec): Promise<void> {
+    for (const { tile, width = 1, height = 1 } of spec.resize ?? []) {
+        const ref = tileRef(tile);
+        await goToPage(page, ref.page, '#btn-prev-page', '#btn-next-page');
+        const shown = (await hook(page, 'getPages'))[ref.page];
+        const t = shown.tiles[ref.tile];
+        const canvas = page.locator('#define-canvas');
+        await clickTile(page, '#define-canvas', ref.page, ref.tile);
+        const k = (await canvas.boundingBox())!.width / shown.width;
+        await canvas.hover({ position: { x: (t.x + t.width) * k, y: (t.y + t.height) * k } });
+        // The canvas may have been scrolled into view by the hover: where it is now.
+        const box = (await canvas.boundingBox())!;
+        await page.mouse.down();
+        await page.mouse.move(box.x + (t.x + t.width * width) * k, box.y + (t.y + t.height * height) * k, { steps: 4 });
+        await page.mouse.up();
+        await expect.poll(async () => {
+            const now = (await hook(page, 'getPages'))[ref.page].tiles[ref.tile];
+            return [now.width / t.width, now.height / t.height].map((share) => +share.toFixed(1));
+        }, { message: `tile ${tile} is ${width} of its width and ${height} of its height` }).toEqual([+width.toFixed(1), +height.toFixed(1)]);
+    }
+    if (spec.resize?.length) await goToPage(page, 0, '#btn-prev-page', '#btn-next-page');
 }
 
 async function setOrder(page: Page, spec: ProjectSpec): Promise<void> {
@@ -358,8 +394,16 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     const audio = [spec.audio?.full, spec.audio?.backing].filter((f): f is string => !!f).map(specFile);
     const board = spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
     await uploadFiles(page, [...board, ...audio]);
-    await createProject(page);
+    if (spec.swapTracks) {
+        const before = await hook(page, 'getFiles');
+        await page.locator('#card-vocal').click();
+        await page.locator('#card-backing').click();
+        await expect.poll(async () => { const f = await hook(page, 'getFiles'); return [f.vocal, f.backing]; }, { message: 'the two tracks have changed places' })
+            .toEqual([before.backing, before.vocal]);
+    }
+    await createProject(page, spec.sheet);
     await addCustomPictures(page, spec);
+    await resizeTiles(page, spec);
     await setOrder(page, spec);
     await recordTaps(page, spec);
     await setStages(page, spec);
@@ -377,5 +421,12 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
         return p.tiles > 0 && p.loadedImages === p.tiles;
     }, { timeout: 30_000 }).toBe(true);
     await page.evaluate(() => (window as any).__seesongTest.imagesReady());
+    // A project with two tracks has them compared as the Result view opens, in a Worker. A test begins once that has
+    // answered, so none of it is still running under what the test does or times. (A build from before the check,
+    // which the benchmarks can be run against, has no such hook.)
+    await expect.poll(() => page.evaluate(async () => {
+        const hooks = (window as any).__seesongTest;
+        return hooks.getAlignment ? (await hooks.getAlignment()).phase : 'none';
+    }), { message: 'the check of the two tracks has answered', timeout: 60_000 }).not.toBe('checking');
     return spec;
 }

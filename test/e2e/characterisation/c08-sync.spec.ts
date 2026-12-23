@@ -415,5 +415,70 @@ test.describe('@C08 Sync: warnings and clearing', () => {
         expect(await timings(page)).toEqual(UNTIMED);
     });
 
+    // Where the keyboard is after the question. Cancelled, it is back on Reset, which asked (KD105). Confirmed, the
+    // recording starts over, so it is on what starts it: in this view a focused control keeps Space and Enter (KD18), so
+    // with the focus given back to Reset the next Space pressed Reset again, to no effect, where it used to begin the
+    // next recording. On Record it begins it, and Tab goes on from there.
+    test('after Reset Recording is confirmed the focus is on Record, so Space begins the next recording; cancelled, it is back on Reset', async ({ page }) => {
+        await timedProject(page);
+        const modal = confirmModal(page);
+        const reset = page.locator('#reset-sync-button');
+        const record = page.locator('#record-tap-button');
+
+        await reset.click();
+        await modal.button('Cancel').click();
+        await expect(modal.overlay).toHaveCount(0);
+        await expect(reset, 'cancelled: the focus is back on Reset').toBeFocused();
+        expect(await timings(page)).toEqual(BASE);
+
+        // By the mouse, as a teacher at the board does it, then Space.
+        await reset.click();
+        await modal.button('Reset recording').click();
+        await expect(modal.overlay).toHaveCount(0);
+        expect(await timings(page)).toEqual(UNTIMED);
+        await expect(record, 'confirmed: the focus is on Record').toBeFocused();
+        expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false });
+        await page.keyboard.press('Space');
+        expect(await hook(page, 'getUi'), 'Space begins the next recording').toMatchObject({ isRecordingSync: true });
+    });
+
+    test('Reset Recording by the keyboard alone: Enter asks, Tab and Enter confirm, and Enter then begins the next recording', async ({ page }) => {
+        await timedProject(page);
+        const modal = confirmModal(page);
+        await page.locator('#reset-sync-button').focus();
+        await page.keyboard.press('Enter');
+        await expect(modal.button('Cancel')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(modal.button('Reset recording')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(modal.overlay).toHaveCount(0);
+        expect(await timings(page)).toEqual(UNTIMED);
+        await expect(page.locator('#record-tap-button')).toBeFocused();
+        await page.keyboard.press('Enter');
+        expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: true });
+    });
+
+    // A way out of the page asks first, and after Stay here the focus is on the card that asked, in the bar. In this view
+    // a focused control keeps Space and Enter (KD18), so Space there asked the same question again and began nothing.
+    // The next Tab from the card goes to the work, which in this view is Record (the owner, 22 December 2026: "The
+    // next Tab should provide a predictable, accessible route back to the active editor").
+    test('after Stay here on the way back, the next Tab is on Record and Space begins the recording', async ({ page }) => {
+        await untimedSync(page);
+        const modal = confirmModal(page);
+        const wayBack = page.locator('#place-back'), record = page.locator('#record-tap-button');
+        await wayBack.focus();
+        await page.keyboard.press('Enter');
+        await expect(modal.title).toHaveText('Go to the start menu?');
+        await expect(modal.button('Stay here')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(modal.overlay).toHaveCount(0);
+        await expect(wayBack, 'Stay here: the focus is back on the way back').toBeFocused();
+        expect(await hook(page, 'getUi')).toMatchObject({ isRecordingSync: false });
+        await page.keyboard.press('Tab');
+        await expect(record, 'Tab goes to Record').toBeFocused();
+        await page.keyboard.press('Space');
+        expect(await hook(page, 'getUi'), 'Space begins the recording').toMatchObject({ isRecordingSync: true });
+    });
+
     // Known defect, see known-defects/order-sync-stages.spec.ts: "Enter and Space in the Reset Recording confirmation leave the timings untouched".
 });

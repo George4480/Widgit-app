@@ -15,7 +15,7 @@
 // See Song frame is (frameScale). The stave's own drawing is in its page's pixels (src/notation/stave-board.ts), drawn
 // `scale` frame pixels to one.
 
-import { STAVE_PAGE, barLinesOf, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey, type StaveLayout } from '../notation/stave-board';
+import { FREE, STAVE_PAGE, barLinesOf, boxOf, freeLayoutOf, layoutOf, staveTop, type BeatsPerBar, type Free, type StaveKey, type StaveLayout } from '../notation/stave-board';
 
 export type LanesStyle = 'lanes' | 'lanesGrid';
 export const LANES_STYLES: readonly LanesStyle[] = ['lanes', 'lanesGrid'];
@@ -32,15 +32,30 @@ export interface Rect { readonly x: number; readonly y: number; readonly width: 
  * big enough to read across a room. A tune of two bars of 4/4 is one page.
  */
 export const BARS_PER_PAGE: Readonly<Record<BeatsPerBar, number>> = { 4: 2, 3: 2, 2: 4 };
+/**
+ * The beats a page holds of a tune with no bars (a board of cards): eight, so its cards are as big as those of a tune in
+ * bars. It is a page's length and nothing more: a page of such a tune ends where its room does, not at a bar line.
+ */
+export const FREE_BEATS_PER_PAGE = 8;
 /** The lines a page is drawn in: one in the rows; two in each square of the grid, so its cards are as big as the rows'. */
 export const LINES_PER_PAGE: Readonly<Record<LanesStyle, number>> = { lanes: 1, lanesGrid: 2 };
 
 const S = STAVE_PAGE.space;
 /** A line of stave, from the top of its clef to below the pitches under its notes, in stave spaces from its top line. */
-export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: 7.9 } as const;
+export const STAVE_REACH = { above: STAVE_PAGE.band.above, below: STAVE_PAGE.band.below } as const;
 
-/** A card's share of its beat's column (the rest is the gap between it and the next), and its corners, at k = 1. */
-export const CARD = { share: 0.9, corner: 6 } as const;
+/**
+ * A card's share of its beat's column (the rest is the gap between it and the next); its corners, at k = 1; and its
+ * white edge round its picture, as a share of the card's side.
+ */
+export const CARD = { share: 0.9, corner: 6, edge: 0.06 } as const;
+/**
+ * The corners of a card's picture, for a card `side` wide: round, about the same middle as the card's own, so that the
+ * white edge is as wide round a corner as along a side (the owner, 22 December 2026: every one of the cards "would look
+ * better everywhere with rounded corners"). The picture's file is square, as it was drawn: its corners are cut at the
+ * drawing only. Square only where the edge is as wide as the card's corner is round.
+ */
+export const pictureCorner = (side: number, k: number): number => Math.max(0, CARD.corner * k - side * CARD.edge);
 /** The ring round the card sounding, and how far the lit box reaches past a card, at k = 1. */
 export const RING = 3;
 export const LIT_PAD = 4;
@@ -48,6 +63,12 @@ export const LIT_PAD = 4;
 export const TIE_ROOM = 10;
 /** How the past cards are faded. */
 export const PAST_OPACITY = 0.4;
+/**
+ * A card that goes on sounding a note struck before it (a card tied to the one before, or a bell written again where its
+ * line or page ends): how strong its picture is drawn, and the width and the dashes of its edge, at k = 1. It is not a
+ * fresh attack, and must not look like one.
+ */
+export const TIED = { picture: 0.45, edge: 1.5, dash: [5, 3.5] } as const;
 
 /**
  * A lane's label, the same in both styles: a dark pill with the section's picture in a white circle and then its name,
@@ -65,6 +86,15 @@ export interface Label {
 
 /** A label at k = 1: the pill's height, its picture's circle and how far in from the round end, the gap before the name, and the round end after it. */
 export const PILL = { height: 20, icon: 16, inset: 2, gap: 6, end: 9, font: 10 } as const;
+/**
+ * How much of a section's picture a label cuts off each side, as a share of the picture's width, to lose its dark frame.
+ * The frame reaches 21 of the picture's 560 pixels in at its deepest; the picture is drawn some 35 times smaller in a
+ * 360-pixel frame, so a pixel at the circle's edge takes in the picture 17 pixels either side of it, and 40 keeps the
+ * frame out of that. A label draws the picture this much larger than its circle each way. The picture's file is as it
+ * was drawn: the frame is cut at the drawing only (the owner, 22 December 2026: "Remove unwanted frames through
+ * presentation cropping or masking only. Preserve the originals").
+ */
+export const ICON_FRAME = 40 / 560;
 /**
  * The rows' column of labels at k = 1: as wide as the widest pill, Notation's, in the app's font, Andika (75.85). A name
  * that would not fit, in another font, is drawn smaller to fit it. Every pixel here is taken from the lanes' columns.
@@ -107,14 +137,19 @@ const reachTop = staveTop(0) - STAVE_REACH.above * S;
  * The stave's lines for `lines` lines across `width` frame pixels at `scale`: the paper is that wide, and the stave's
  * lines stop half a space inside it, as a board's page draws them.
  */
-function staveLayout(time: BeatsPerBar, key: StaveKey, style: LanesStyle, width: number, scale: number): StaveLayout {
+function staveLayout(time: BeatsPerBar | Free, key: StaveKey, style: LanesStyle, width: number, scale: number): StaveLayout {
     const lines = LINES_PER_PAGE[style];
     const side = STAVE_PAGE.band.side * S;
-    return layoutOf(time, key, { bars: BARS_PER_PAGE[time] / lines, lines, right: STAVE_PAGE.left + width / scale - 2 * side });
+    const right = STAVE_PAGE.left + width / scale - 2 * side;
+    return time === FREE ? freeLayoutOf(key, { beats: FREE_BEATS_PER_PAGE / lines, lines, right }) : layoutOf(time, key, { bars: BARS_PER_PAGE[time] / lines, lines, right });
 }
 
-/** Where everything goes in a frame `w` by `h` pixels, for a tune in `time` and `key`. */
-export function lanesGeometry(style: LanesStyle, w: number, h: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+/** The beats a line of the lanes holds, in a style: where a held note of a tune with no bars is cut and tied. */
+export const beatsPerLine = (style: LanesStyle, time: BeatsPerBar | Free): number =>
+    (time === FREE ? FREE_BEATS_PER_PAGE : BARS_PER_PAGE[time] * time) / LINES_PER_PAGE[style];
+
+/** Where everything goes in a frame `w` by `h` pixels, for a tune in `time` (FREE for one with no bars) and `key`. */
+export function lanesGeometry(style: LanesStyle, w: number, h: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const k = h / 360;
     return style === 'lanes' ? rows(w, h, k, time, key) : grid(w, h, k, time, key);
 }
@@ -122,7 +157,7 @@ export function lanesGeometry(style: LanesStyle, w: number, h: number, time: Bea
 /** The card side for a column `column` wide in a row `room` high: the card's share of the column, no taller than the row lets it be. */
 const cardSide = (column: number, room: number): number => Math.max(0, Math.min(column * CARD.share, room));
 
-function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+function rows(w: number, h: number, k: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const bandH = h / ORDER.length;
     const margin = 6 * k;
     // The labels in a column at the left; the lanes' columns start after them, where the stave starts, as far from the
@@ -153,7 +188,7 @@ function rows(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey)
     return { k, style: 'lanes', layout, scale, areas, dividers };
 }
 
-function grid(w: number, h: number, k: number, time: BeatsPerBar, key: StaveKey): LanesGeometry {
+function grid(w: number, h: number, k: number, time: BeatsPerBar | Free, key: StaveKey): LanesGeometry {
     const cw = w / 2, ch = h / 2;
     const cell = (i: number): Rect => ({ x: (i % 2) * cw, y: Math.floor(i / 2) * ch, width: cw, height: ch });
     const head = 30 * k, margin = 6 * k;
@@ -220,6 +255,16 @@ export function cardRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect
     const side = area.cards?.side ?? 0;
     const cy = area.cards?.rows[c.line] ?? area.rect.y + area.rect.height / 2;
     return { x: c.x + (c.width - side) / 2, y: cy - side / 2, width: side, height: side };
+}
+
+/**
+ * Where the pitch under a beat's note is written on the stave, in the frame: under its box and as wide, down to the end
+ * of the stave's reach.
+ */
+export function nameRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+    const b = boxOf(g.layout, beat);
+    const top = b.rect.y + b.rect.height, bottom = staveTop(b.line) + STAVE_REACH.below * S;
+    return { x: area.origin.x + b.rect.x * g.scale, y: area.origin.y + top * g.scale, width: b.rect.width * g.scale, height: (bottom - top) * g.scale };
 }
 
 /** The bar lines between the bars of a line, across the frame in an area. */

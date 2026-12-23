@@ -16,7 +16,8 @@
 // everything the list names was seen.
 //
 // And offered a package (`.seesong`, slice A+), which it does not know, the older build must read it as a project
-// file, say it could not parse it, and change nothing in the project it has open (criterion A+.7).
+// file, say it could not parse it, and change nothing in the project it has open (criterion A+.7). A build from after
+// the package (`packages: true` in test/compat-refs.json) must open it, and show the project inside.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -139,7 +140,20 @@ async function offer(page: Page, buffer: Buffer, name: string): Promise<string[]
     return messages;
 }
 
-if (ref) {
+if (ref && ref.packages) {
+    test(`${ref.name}, offered a package, opens it and shows the project inside`, async ({ page }) => {
+        const text = fs.readFileSync(warmup, 'utf8');
+        const pkg = await writePackage({ project: new TextEncoder().encode(text), assets: [], extras: [] }, { created: '2026-12-18T00:00:00.000Z' });
+        await openApp(page);
+        expect((await offer(page, Buffer.from(pkg), 'warm-up.seesong')).join('\n'), 'the build said it opened the project').toMatch(OPENED);
+        await settle(page);
+        const want = stateOf(JSON.parse(text));
+        const state = await readState(page, ['getView', 'getOrder', 'getTimings', 'getPages']);
+        expect(jsonDiff(want, pickLike(state, want)), 'what the build shows, against what the project in the package says').toEqual([]);
+    });
+}
+
+if (ref && !ref.packages) {
     test(`${ref.name}, offered a package, says it is not a project file it can read and changes nothing`, async ({ page }) => {
         const text = fs.readFileSync(warmup, 'utf8');
         const pkg = await writePackage({ project: new TextEncoder().encode(text), assets: [], extras: [] }, { created: '2026-12-18T00:00:00.000Z' });

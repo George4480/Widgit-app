@@ -115,6 +115,139 @@ test.describe('ready-made activities @resources', () => {
         await expect(page).toHaveURL(/#pitch\/perception\/hands$/);
     });
 
+    test('the pentatonic scale: a Scale choice beside the cards, said in the address and kept for Pitch and Notation alike; no level of it has fa or ti', async ({ page }) => {
+        await open(page, '#pitch');
+        await page.locator('.kinds [data-kind="perception"]').click();
+        await expect(page).toHaveURL(/#pitch\/perception\/bells$/);
+        // The whole scale until the teacher chooses: every level as it was.
+        const scale = page.getByRole('radiogroup', { name: 'Scale' });
+        await expect(scale.getByRole('radio')).toHaveText(['Whole scale', 'Pentatonic']);
+        await expect(scale.getByRole('radio', { name: 'Whole scale' })).toHaveAttribute('aria-checked', 'true');
+        await expect(scale.getByRole('radio', { name: 'Pentatonic' })).toHaveAttribute('aria-checked', 'false');
+        // Each choice is a full touch target, as the cards' choices beside it are.
+        for (const radio of await page.getByRole('radio').all()) expect((await radio.boundingBox())!.height, await radio.textContent() ?? '').toBeGreaterThanOrEqual(44);
+        await expect(page.locator('.levels .level .word')).toHaveText(['Level 1', 'Level 2', 'Level 3', 'Level 4']);
+        const whole = levelsOf('pitch', 'perception', 'bells'), five = levelsOf('pitch', 'perception', 'bells', 'pentatonic');
+        await expect(page.locator('.levels .level .desc')).toHaveText(whole.map((l) => l.about));
+        const pictures = (level: number) => page.locator(`.levels [data-level="${level}"] .cards img`).evaluateAll((imgs) => imgs.map((img) => new URL((img as HTMLImageElement).src).pathname));
+        expect((await pictures(3)).some((src) => /\/fa[.-]/.test(src)), 'the whole scale\'s level 3 has fa').toBe(true);
+
+        await scale.getByRole('radio', { name: 'Pentatonic' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/bells\/pentatonic$/);
+        await expect(page.getByRole('radio', { name: 'Pentatonic' })).toHaveAttribute('aria-checked', 'true');
+        await expect(page.getByRole('radio', { name: 'Whole scale' })).toHaveAttribute('aria-checked', 'false');
+        await expect(page.locator('.levels .level .word')).toHaveText(['Level 1', 'Level 2', 'Level 3, pentatonic', 'Level 4, pentatonic']);
+        await expect(page.locator('.levels .level .desc')).toHaveText(five.map((l) => l.about));
+        expect(five.map((l) => l.cards)).toEqual([['do', 'sol', 'do-high'], ['do', 'mi', 'sol', 'do-high'], ['do', 're', 'mi', 'sol', 'la'], ['do', 're', 'mi', 'sol', 'la', 'do-high']]);
+        // Each level's cards, by their pictures: the five bells and the high do, never fa or ti.
+        for (let i = 0; i < five.length; i++) {
+            const srcs = await pictures(i + 1);
+            expect(srcs.length, five[i].name).toBe(five[i].cards.length);
+            five[i].cards.forEach((id, k) => expect(srcs[k], `${five[i].name}: ${id}`).toMatch(new RegExp(`/${id}[.-]`)));
+            for (const src of srcs) expect(src, five[i].name).not.toMatch(/\/(fa|ti)[.-]/);
+        }
+
+        // A look is still a choice, on the same scale.
+        await page.getByRole('radio', { name: 'Hand signs' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/hands\/pentatonic$/);
+        await expect(page.getByRole('radio', { name: 'Pentatonic' })).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.levels [data-level="3"] .cards img').first()).toHaveAttribute('src', /hand-do/);
+
+        // A level of it says so wherever it stands alone, and offers the five notes to choose from.
+        await page.locator('.levels [data-level="3"]').click();
+        await expect(page).toHaveURL(/#pitch\/perception\/hands\/pentatonic\/3$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aural perception · Level 3, pentatonic');
+        await expect(page).toHaveTitle('Aural perception, Level 3, pentatonic — See Song');
+        expect((await round(page))!.choices).toEqual(['do', 're', 'mi', 'sol', 'la']);
+        // Stop goes back to the pentatonic levels, not to the whole scale's.
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/hands\/pentatonic$/);
+        // A level the two scales share is the one level: named plainly, with the whole scale's own cards.
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page).toHaveURL(/#pitch\/perception\/hands\/pentatonic\/1$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aural perception · Level 1');
+        expect((await round(page))!.choices).toEqual(['do', 'sol', 'do-high']);
+
+        // The scale is kept, for Pitch and Notation alike: another activity, and the other area, open on it.
+        await open(page, '#pitch');
+        await page.locator('.kinds [data-kind="dictation"]').click();
+        await expect(page).toHaveURL(/#pitch\/dictation\/bells\/pentatonic$/);
+        await expect(page.locator('.levels .level .word')).toHaveText(['Level 1', 'Level 2, pentatonic', 'Level 3, pentatonic']);
+        await open(page, '#notation');
+        await page.locator('.kinds [data-kind="reading"]').click();
+        await expect(page).toHaveURL(/#notation\/reading\/pitches\/pentatonic$/);
+        await expect(page.locator('.looks'), 'one look: only the scale to choose').toHaveCount(0);
+        await expect(page.getByRole('radiogroup', { name: 'Scale' }).getByRole('radio', { name: 'Pentatonic' })).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.levels .level .desc')).toHaveText(levelsOf('notation', 'reading', 'pitches', 'pentatonic').map((l) => l.about));
+        await page.locator('.levels [data-level="4"]').click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Read the note · Level 4, pentatonic');
+        expect((await round(page))!.choices, 'C, D, E, G, A and high C: no F and no B').toEqual(['c4', 'd4', 'e4', 'g4', 'a4', 'c5']);
+
+        // An address that names no scale is the whole scale's, as every kept link is. It is then the scale kept.
+        await enter(page, 'pitch', 'perception', 'bells', 3);
+        await expect(page).toHaveURL(/#pitch\/perception\/bells\/3$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aural perception · Level 3');
+        expect((await round(page))!.choices).toEqual(['do', 're', 'mi', 'fa', 'sol']);
+        await open(page, '#pitch');
+        await page.locator('.kinds [data-kind="dictation"]').click();
+        await expect(page).toHaveURL(/#pitch\/dictation\/bells$/);
+
+        // Rhythm has no notes, so no scale to choose; the word in its address is a level it cannot use.
+        await open(page, '#rhythm/tap/syllables');
+        await expect(page.getByRole('radiogroup', { name: 'Scale' })).toHaveCount(0);
+        await expect(page.getByRole('radiogroup', { name: 'Cards' })).toHaveCount(1);
+        await open(page, '#rhythm/tap/syllables/pentatonic/2');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tap the rhythm');
+        await expect(page.locator('.levels .level')).toHaveCount(levelsOf('rhythm', 'tap', 'syllables').length);
+    });
+
+    test('a pentatonic level played to its end: its best score is its own, the next level is the pentatonic one, and a level the scales share keeps one best', async ({ page }) => {
+        // Bests kept before: the whole scale's level 3, and level 1, which the two scales share.
+        await open(page, '#pitch');
+        await page.evaluate(() => {
+            localStorage.setItem('seesong.exercise.best.pitch.perception.bells.3', '111');
+            localStorage.setItem('seesong.exercise.best.pitch.perception.bells.1', '333');
+        });
+        await open(page, '#pitch/perception/bells/pentatonic');
+        await expect(page.locator('.levels [data-level="1"] .best'), 'the shared level\'s one best').toHaveText('Best: 333');
+        await expect(page.locator('.levels [data-level="3"] .best'), 'not the whole scale\'s level 3').toHaveText('');
+
+        await page.locator('.levels [data-level="3"]').click();
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+        await page.locator('button.play').click();
+        for (let i = 0; i < 8; i++) {
+            await expect.poll(async () => (await round(page))?.index).toBe(i);
+            const r = await heardAll(page);
+            expect(r.choices, `round ${i + 1}`).toEqual(['do', 're', 'mi', 'sol', 'la']);
+            await choice(page, r.sequence[1]).click();
+            await expect(page.locator('.status')).toHaveText(/^Yes!/);
+            if (i < 7) await page.locator('button.next').click();
+        }
+        const final = (await round(page))!.points;
+        await page.locator('button.next').click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Well done!');
+        await expect(page.locator('.lead')).toHaveText('8 of 8 right · a new best!');
+        expect(await page.evaluate(() => [localStorage.getItem('seesong.exercise.best.pitch.perception.bells.3.pentatonic'), localStorage.getItem('seesong.exercise.best.pitch.perception.bells.3')]))
+            .toEqual([String(final), '111']);
+        // Every way on from the score stays on the pentatonic scale: the levels, the way back, and the next level.
+        await expect(page.getByRole('link', { name: 'Choose a level' })).toHaveAttribute('href', '#pitch/perception/bells/pentatonic');
+        await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '#pitch/perception/bells/pentatonic');
+        await expect(page.getByRole('button', { name: 'Try Level 4, pentatonic' })).toBeFocused();
+        await page.getByRole('button', { name: 'Try Level 4, pentatonic' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/bells\/pentatonic\/4$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aural perception · Level 4, pentatonic');
+        await expect.poll(async () => (await round(page))?.choices).toEqual(['do', 're', 'mi', 'sol', 'la', 'do-high']);
+        // Back among the levels: the level's best is on the pentatonic scale's level 3, and the whole scale's is its own.
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/bells\/pentatonic$/);
+        await expect(page.locator('.levels [data-level="3"] .best')).toHaveText(`Best: ${final}`);
+        await expect(page.locator('.levels [data-level="4"] .best')).toHaveText('');
+        await page.getByRole('radio', { name: 'Whole scale' }).click();
+        await expect(page).toHaveURL(/#pitch\/perception\/bells$/);
+        await expect(page.locator('.levels [data-level="3"] .best'), 'the whole scale\'s level 3 keeps its own').toHaveText('Best: 111');
+        await expect(page.locator('.levels [data-level="1"] .best')).toHaveText('Best: 333');
+    });
+
     test('aural perception: the first card appears as it sounds; right scores by speed, a replay makes it prompted, wrong shows and plays the right card; the score says which', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 2);
         await expect(page.locator('.slot.given.waiting')).toHaveCount(1);
@@ -607,8 +740,11 @@ test.describe('ready-made activities @resources', () => {
             };
             for (const area of ['rhythm', 'pitch', 'notation']) { await open(page, `#${area}`); await fits(`${area} activities`); }
             await open(page, '#pitch/perception/bells'); await fits('levels');
+            await open(page, '#pitch/perception/bells/pentatonic'); await fits('pentatonic levels');
+            await open(page, '#notation/reading/pitches/pentatonic'); await fits('Notation\'s pentatonic levels');
             await page.getByRole('button', { name: 'Teaching settings' }).click(); await fits('settings');
-            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'pitches', 4], ['notation', 'dictation', 'stave', 3]] as const) {
+            for (const [area, kind, look, level] of [['pitch', 'perception', 'bells', 4], ['pitch', 'dictation', 'hands', 3], ['rhythm', 'dictation', 'syllables', 3], ['notation', 'reading', 'pitches', 4], ['notation', 'dictation', 'stave', 3],
+                ['pitch', 'perception', 'bells/pentatonic', 4], ['pitch', 'dictation', 'hands/pentatonic', 3], ['notation', 'dictation', 'stave/pentatonic', 3]] as const) {
                 await enter(page, area, kind, look, level);
                 await fits(`${area} ${kind} level ${level}`);
             }

@@ -99,12 +99,11 @@ test('Clear (page) clears a round loop whose steps it removed', {
     expect(await loopBounds(page)).toEqual([-1, -1]);
 });
 
-test.fail('the Sync nav-strip loop marks follow a start-only mark and Clear', {
-    tag: ['@known-defect', '@KD17', '@C07'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In the Sync view the nav strip\'s loop marks are not redrawn when only a loop start is set, or when Clear removes the loop, so the old marks stay. updateRoundUI (index.tsx 4925) returns before its call to updateNavStripRoundMarks (index.tsx 4934) while the start or the end is unset; setRoundMarker (index.tsx 4903) and the Clear handler (index.tsx 918) rely on it. Found in Release 0.',
-    },
+// KD17, fixed (pending release): the Sync view's label for the loop was written by updateRoundUI, which redrew the nav
+// strip's marks only once the loop had both its ends. With a start alone, or after Clear, it returned first and the old
+// marks stayed. It now redraws the marks before it writes the label, whatever the loop holds.
+test('the Sync nav-strip loop marks follow a start-only mark and Clear', {
+    tag: ['@KD17', '@C07'],
 }, async ({ page }) => {
     await timedProject(page);
     // Tile 1 is selected: loop from tile 1 to tile 3.
@@ -578,8 +577,9 @@ test('a voice with no entry changes nothing in the canon\'s timings: the ending 
 });
 
 // Fixed (pending release): with no following voice in, the preview draws the leader's own lane through its ending, so
-// the loop is seen rather than the last tile held. The video's length is as Release 0 recorded it (C11): the leader's
-// ending does not count towards it.
+// the loop is seen rather than the last tile held. A video now keeps that ending too: it runs a second and a half past
+// it (the owner, 22 December 2026: "Retain the complete leader's ending loop"). As Release 0 recorded it (C11), the
+// leader's ending did not count, and a video stopped a second and a half past the line, before the ending was sung.
 test('with no voice left to come in, the leader still sings its ending loop, and the preview shows it', {
     tag: ['@KD86', '@C10'],
 }, async ({ page }) => {
@@ -597,9 +597,9 @@ test('with no voice left to come in, the leader still sings its ending loop, and
     const ending = async (what: string, expected: { lead: number; leader: number }) => {
         const got = { lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) };
         expect(got, `${what}: the leader's line, then its ending`).toEqual(expected);
-        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the line, as
-        // recorded (C11): the leader's ending does not count towards it.
-        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.lead + 1.5);
+        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the leader's
+        // ending (C11): the whole of it is in the video.
+        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.leader + 1.5);
         // Before the ending, the conveyor; through it, the leader's lane, on the tile of the ending loop it is singing.
         expect((await bandsAt(page, expected.lead - 1)).voices, `${what}: the frame before the ending`).toEqual([]);
         for (const t of [expected.lead + 1, expected.leader - 1]) {
@@ -617,6 +617,7 @@ test('with no voice left to come in, the leader still sings its ending loop, and
     // after it, the conveyor holds its last tile, as it always did.
     await segButton(page, 'canonLoopRepeats', 0).click();
     expect({ lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) }, 'no ending').toEqual({ lead: 18, leader: 18 });
+    expect(await probe(page, 'timelineDuration'), 'no ending: the timeline runs 1.5 s past the line').toBe(19.5);
     expect((await bandsAt(page, 18.5)).voices, 'no ending: the frame after the line').toEqual([]);
 });
 
@@ -731,12 +732,12 @@ test('Enter or Space on a focused nav-strip tile only does the tile\'s own actio
     expect({ enter, space }).toEqual({ enter: { ...kept, asked: 0 }, space: { ...kept, asked: 0 } });
 });
 
-test.fail('the pressed stage, preview and mode buttons keep their highlight', {
-    tag: ['@known-defect', '@KD23', '@C09'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The pressed stage, preview or mode button loses its highlight (the "active" class); only aria-pressed is right. The button\'s handler (armScaffoldLevel index.tsx 4392, setScaffoldPreviewLevel 4460, setScaffoldLevelMode 4438) rebuilds the group with renderScaffoldControls (index.tsx 4525), then the shared .seg-group click handler (index.tsx 1062-1068) removes "active" from the new buttons and puts it on the old, detached one. Found in Release 0.',
-    },
+// KD23, fixed (pending release): a stage, preview or mode button draws its whole group again when it is pressed, with the
+// pressed one highlighted. The click then reached the handler every segmented picker shares, which took the highlight
+// off every button in the group and put it on the button that had been pressed, which was no longer on the page. That
+// handler now leaves the highlight alone where the pressed button is no longer in its group.
+test('the pressed stage, preview and mode buttons keep their highlight', {
+    tag: ['@KD23', '@C09'],
 }, async ({ page }) => {
     await untimedSync(page);
     await stagesSwitch(page).check();

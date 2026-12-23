@@ -899,7 +899,8 @@
         /* A dialog still scrolls its own contents, but a drag past either end stops there. */
         .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
-            color: #c5221f;
+            /* The theme's own danger colour, which is made to be read on the dialog. A fixed red was 1.9:1 there (KD69). */
+            color: var(--danger);
             margin-top: 0;
             display: flex;
             align-items: center;
@@ -1774,38 +1775,164 @@
         .trigger-tile.picked { border-color: var(--primary); }
         .trigger-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
-        /* ---- Make your own board: the tray of cards along the bottom of the Define view, and the Upload view's start panel ---- */
+        /* ---- Make your own board: the tray of cards and its controls over the page of the Define view, and the Upload view's start panel ---- */
         .resource-tray { display: flex; flex: none; gap: 10px; align-items: stretch; justify-content: center; flex-wrap: wrap;
             box-sizing: border-box; min-width: 0; padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border);
             border-radius: var(--radius-sm); }
         .resource-tray[hidden], #btn-add-page[hidden] { display: none; }
+        /* The page's notice: under the strip of pages, over the head of the board, in the middle of the strip's width. It
+           takes no room, so nothing moves when it comes and goes; it is dark with a light edge on any background. */
+        .make-notice { position: absolute; left: 50%; top: calc(100% + 10px); z-index: 6; transform: translateX(-50%); box-sizing: border-box;
+            width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 8px 14px; font-weight: 700; line-height: 1.3; text-align: center;
+            color: #fff; background: #1b1740; border: 2px solid #fff; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            pointer-events: none; }
+        .make-notice[hidden] { display: none; }
+        /* Where the page is one long column (under 900 px) the strip may be off the screen when the page under it is
+           being looked at. There the notice holds to the top of the window instead, so it is in view wherever the page is. */
+        @media (max-width: 899px) {
+            .make-notice { position: fixed; left: 12px; right: 12px; top: 12px; transform: none; width: auto; max-width: none; }
+        }
+
+        /* ---- A board of cards on show (body.make-cards, set by index.tsx): the page laid out as the owner drew it on
+           22 December 2026, so that the paper has the most of the window. These rules are the makers' own and reach
+           no other page: See Song's own Refine Grid is as it was. ----
+           What is See Song's and is not shown here: the heading over the stage (the page's name is in the bar, or in
+           the row over the tray; a picture of one's own is a side tool), the page's caption and the side tools' three
+           page buttons (the strip has them), and the bar under the stage (its one button is See Song's next step). */
+        body.make-cards #define-symbols-view .stage-head,
+        body.make-cards #define-symbols-view .page-caption,
+        body.make-cards #define-symbols-view .stage-bottom,
+        body.make-cards #btn-prev-page,
+        body.make-cards #btn-next-page,
+        body.make-cards #btn-add-page { display: none !important; }
+
+        /* The page's name, in the bar: over the kinds of card, or alone where they have no room under it. */
+        .make-title { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; color: var(--text); white-space: nowrap; }
+        /* The bar's two places: nothing where nothing is put in them. */
+        .make-bar-slot { display: none; }
+        body.make-cards .make-bar-slot:not(:empty) { display: flex; flex: none; min-width: 0; align-self: center; }
+        /* The name over the kinds, after the way back and a short line, as one parts Undo and Redo from Save. */
+        #make-bar-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-left: 12px; border-left: 2px solid var(--border); }
+        /* Under 1000 px the bar is not one row: the name has a row of its own at the bar's foot, in the middle. */
+        @media (max-width: 999px) {
+            #make-bar-head { grid-column: 1 / -1; justify-self: center; align-items: center; padding-left: 0; border-left: 0; }
+        }
+        /* The note's length, at the start of the tools' side of the bar, with the same line before the tools. */
+        #make-bar-length { grid-area: tools; justify-self: start; padding-right: 10px; border-right: 2px solid var(--border); }
+        #make-bar-length .make-field { flex-direction: column; align-items: flex-start; gap: 2px; }
+        #make-bar-length .make-field > span { font-size: 0.9rem; line-height: 1.2; }
+        /* The row over the tray holds only what the bar has no room for: with nothing in it, it is not shown. */
+        .make-controls[data-empty] { display: none; }
+
+        /* The strip of pages: the page on show between the ways to the one before and the one after, a new page, and
+           Make my video at its end. */
+        .make-pages { position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 14px; box-sizing: border-box;
+            min-width: 0; padding: 2px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
+        .make-pages[hidden] { display: none; }
+        .make-pages-turn { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; min-width: 0; }
+        /* The page on show between its two ways: the three are kept on one line. */
+        .make-pages-pager { display: inline-flex; flex: none; align-items: center; gap: 10px; }
+        .make-pages-line { flex: none; align-self: center; width: 2px; height: 26px; background: var(--border); border-radius: 2px; }
+        /* Under 1000 px Add page can take a line of its own: the line that parted it from the pages would be left at a line's end. */
+        @media (max-width: 999px) { .make-pages-line { display: none; } }
+        /* On a phone the two ways are their pictures alone (48 px wide with the button's own padding), so the three still
+           fit on one line: each keeps its name for a reader (aria-label) and under the pointer (title). */
+        @media (max-width: 479px) {
+            .make-pages-pager .make-pages-word { display: none; }
+        }
+        .make-page-count { min-width: 6.2em; text-align: center; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+        /* Each of its buttons: a small picture card and its word beside it, a full touch target. */
+        .make-pages-btn { display: inline-flex; flex: none; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin: 0;
+            padding: 0 10px 0 4px; font: inherit; font-weight: 700; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm);
+            cursor: pointer; touch-action: manipulation; }
+        /* A way that leads nowhere (the first page has none before it) stays in reach of Tab and looks out of use. */
+        .make-pages-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+        .make-pages-btn:hover:not([aria-disabled="true"]) { background: var(--surface-3); }
+        .make-pages-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px;
+            background: var(--pt-lav); border-radius: 9px; box-shadow: var(--pt-shadow); }
+        .make-pages-ico .pi { width: 24px; height: 24px; }
+        .make-pages > #btn-make-video { flex: none; margin-left: auto; min-height: 44px; }
+        /* The note's length at the strip's start, where the bar has no room for it. */
+        .make-pages > .make-field { flex: none; }
+        /* From 900 px the ways between pages stand in the strip's middle, under the tray's cards, as drawn: the part
+           before them is as wide as the part after them, which holds Make my video (the first holds the note's length,
+           where it stands here). Where the two cannot be as wide as each other, each has what it needs, and where the
+           three do not fit, the ways between pages take a second line. */
+        @media (min-width: 900px) {
+            .make-pages { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+            .make-pages > .make-field { grid-column: 1; justify-self: start; }
+            .make-pages > .make-pages-turn { grid-column: 2; }
+            .make-pages > #btn-make-video { grid-column: 3; justify-self: end; margin-left: 0; }
+        }
+
+        /* The side tools in one column, as drawn, where the nine of them fit in it at a full touch size (44 px) with
+           their words: a stage 605 px tall, which is a window of about 760 px. In a shorter window they keep their two
+           columns, where a card stays its size. The stage is a size container (See Song's rule), so the room is asked
+           of it: nine cards, each with 4 px and a line of word under it, 4 px between them, and the rail's own 8 px. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            /* A window too short for the tray, the strip and the page together: the column scrolls to what is under it.
+               (See Song's rule hides what does not fit: its own page has only the board in this column.) */
+            body.make-cards #define-symbols-view .stage-main { overflow-y: auto; }
+            /* In a short stage Refine Grid's ten or more tools take three columns (See Song's rule, to 470 px). A board
+               of cards has nine: from 406 px they fit in two, five rows of 54 px cards with the rail's own 8 px counted,
+               and the tray, the strip and the page have the third column's width. (A smaller card is narrower than the
+               word "Zoom out" by more than the rail has beside its first column.) */
+            @container (min-height: 406px) and (max-height: 470px) {
+                body.make-cards #define-symbols-view .stage-rail {
+                    --rt: clamp(54px, min(var(--card-m), (100cqh - 6px * 4 - 8px) / 5 - var(--cap-h)), 66px);
+                    grid-template-columns: repeat(2, var(--rt));
+                }
+            }
+            @container (min-height: 605px) {
+                /* The column is wider than a card by what its widest word needs ("Pan down"), so no word is cut off at the
+                   column's edge. */
+                body.make-cards #define-symbols-view .stage-rail {
+                    --cap-gap: 4px; --cap-spill: 20px; --rt: clamp(44px, min(var(--card-m), (100cqh - 4px * 8 - 8px) / 9 - 4px - 1.15 * var(--cap-fs)), 66px);
+                    grid-template-columns: calc(var(--rt) + 20px); justify-items: center; grid-auto-rows: calc(var(--rt) + 4px + 1.15 * var(--cap-fs)); row-gap: 4px;
+                }
+            }
+        }
         .tray-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 76px; min-height: 44px;
             padding: 6px 8px; font: inherit; font-weight: 700; font-size: 0.85rem; color: var(--pt-ink, #1b1740); background: var(--pt-lav);
             border: 0; border-radius: var(--radius-sm); box-shadow: var(--pt-shadow); cursor: pointer; }
         .tray-card:hover { background: var(--pt-lav-h); }
         .tray-card:active { box-shadow: var(--pt-press); transform: translate(2px, 2px); }
         .tray-card img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+        /* The place of a card put away (the Pentatonic box): as wide as a card, empty, so the cards left stay where they were. */
+        .tray-gap { display: block; flex: none; width: 76px; box-sizing: border-box; border: 2px dashed var(--border-strong); border-radius: var(--radius-sm); opacity: 0.6; }
         .make-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 12px 16px; box-sizing: border-box; min-width: 0;
             padding: 8px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-controls[hidden] { display: none; }
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
+        /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row over
+           the tray where it would have a row of the tray to itself (keepScaleBoxOffARowOfItsOwn in make-board.ts). */
+        #make-scale-field { min-height: 44px; cursor: pointer; }
+        .resource-tray > .make-field { align-self: center; }
+        /* A line parts the cards from the boxes at the tray's end, as drawn. */
+        .resource-tray > :is(.tray-card, .tray-gap) + .make-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
-        /* Which cards: the area's two kinds, both named, the one on show marked, the other a link to its screen. */
-        .make-kinds { display: inline-flex; flex: none; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+        /* Which cards: the section's kinds (two for Rhythm, three for Pitch), all named, the one on show marked, each
+           other a link to its screen. The lines between them are gaps the switch's own colour shows through, so two
+           kinds that are not on show are told apart, and a kind on a second row has a line over it. */
+        .make-kinds { display: inline-flex; flex: none; gap: 2px; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 24px; overflow: hidden;
+            background: var(--border-strong); }
         .make-kinds[hidden] { display: none; }
-        .make-kinds > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 700; color: var(--text); text-decoration: none; }
+        .make-kinds > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 700; color: var(--text); background: var(--surface-2);
+            text-decoration: none; white-space: nowrap; }
         .make-kinds [aria-current] { background: var(--btn-primary); color: var(--on-primary); }
         .make-kinds a:hover { background: var(--surface-3); }
         .make-kinds a:focus-visible { outline-offset: -5px !important; }
-        /* On a phone the switch spans the row, as Make my video below it does, each name on one line. */
+        /* On a phone the switch spans the row, as Make my video below it does. A name is never broken or cut off: where
+           the names do not fit in one row (Pitch's three, or Rhythm's two under about 370 px), the last takes a row
+           of its own. */
         @media (max-width: 600px) {
-            .make-kinds { width: 100%; }
+            .make-kinds { width: 100%; flex-wrap: wrap; }
             .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
         }
-        #btn-make-video { margin-left: auto; min-height: 44px; }
+        #btn-make-video { min-height: 44px; }
 
         /* ---- Notation's Create: the board written on the stave (src/workspace/stave-maker.ts) ----
            The Define view shows the stave and its panel instead of the grid of cards and its tools. */
@@ -1882,15 +2009,19 @@
         .stave-go:disabled { opacity: 0.6; cursor: progress; }
         .stave-pdf { min-height: 44px; font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 2px solid #8f89ee; border-radius: 12px; cursor: pointer; }
         .stave-pdf:disabled { opacity: 0.6; cursor: progress; }
-        /* Practise the rhythm: the tune's rhythm over the stave, in the app's own colours. Each beat is named in words
-           (Strike, Hold, Rest) as well as drawn: a held beat dashed, a rest on the darker ground, the beat heard ringed. */
-        #rhythm-practice { box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
+        .stave-practise { flex-wrap: nowrap; gap: 8px; }
+        .stave-practise .stave-pdf { flex: 1 1 0; min-width: 0; padding: 0 .3rem; white-space: nowrap; }
+        /* Practise the rhythm and Practise the pitch: the tune over the stave, in the app's own colours. In the rhythm
+           each beat is named in words (Strike, Hold, Rest) as well as drawn: a held beat dashed, a rest on the darker
+           ground, the beat heard ringed. In the pitch each note is its bell, named by the bell's own word, with its pitch
+           written under it, higher on the view the higher it is on the stave; the pitch heard is ringed. */
+        #rhythm-practice, #pitch-practice, #stave-view { box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
             padding: clamp(1rem, 4vw, 1.75rem); font-family: var(--font-ui); color: var(--text); background: var(--surface);
             border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
-        #rhythm-practice::backdrop { background: rgb(15 12 35 / 68%); }
-        #rhythm-practice h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
+        #rhythm-practice::backdrop, #pitch-practice::backdrop, #stave-view::backdrop { background: rgb(15 12 35 / 68%); }
+        #rhythm-practice h2, #pitch-practice h2, #stave-view h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
         #rhythm-practice h3 { margin: 0 0 .35rem; font-size: 1rem; }
-        #rhythm-practice-summary { margin: 0 0 .75rem; color: var(--text-muted); }
+        #rhythm-practice-summary, #pitch-practice-summary, #stave-view-summary { margin: 0 0 .75rem; color: var(--text-muted); }
         .practice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
         .practice-controls .stave-go, .practice-controls .stave-pdf { padding: 0 1rem; }
         .practice-bar { margin-block: .85rem; }
@@ -1902,7 +2033,28 @@
         .practice-bar li[aria-current] { outline: 4px solid var(--warn); outline-offset: 1px; }
         .practice-bar li span, .practice-bar li strong { display: block; font-size: .9rem; }
         .practice-bar li .practice-from { font-size: .78rem; color: var(--text-muted); }
-        #rhythm-practice-status { min-height: 1.5em; margin: .6rem 0 0; font-weight: 700; }
+        #rhythm-practice-status, #pitch-practice-status { min-height: 1.5em; margin: .6rem 0 0; font-weight: 700; }
+        /* The pitches in a row that wraps as words do. Every note stands in a column of one height, and sits in it as
+           high as its line or space is on the stave (--step: middle C -2, the C above 5) between the tune's lowest and
+           its highest (--low, --top), so a row reads as the tune's shape whichever line of the view it is on. */
+        .practice-pitches { --rise: .45rem; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem .4rem; padding: 0; margin: .85rem 0 0; list-style: none; }
+        .practice-pitches li { box-sizing: border-box; width: 4.4rem; margin-top: calc((var(--top, 5) - var(--step, 0)) * var(--rise)); margin-bottom: calc((var(--step, 0) - var(--low, -2)) * var(--rise));
+            padding: .2rem; text-align: center; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: .5rem; }
+        .practice-pitches li[aria-current] { outline: 4px solid var(--warn); outline-offset: 1px; }
+        .practice-pitches img { display: block; width: 100%; aspect-ratio: 1; border-radius: .3rem; font-size: .9rem; font-weight: 700; }
+        .practice-pitches .practice-pitch { display: block; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+        /* See it on the stave: the board's notes on white paper, as wide as the view lets the stave be drawn (the lines
+           are cut to fit it, src/notation/stave-board.ts freeLinesOf), in the middle when the stave is narrower. The
+           way to it, in the Audio panel: a button in Key's row, taking the room Key leaves (its words on two lines
+           where that is little), so the row is one row at any width; and under the row, once asked for, why the stave
+           cannot write the board. */
+        .stave-view-paper { margin-top: .85rem; padding: .5rem; text-align: center; background: #ffffff; border: 2px solid var(--border-strong); border-radius: .5rem; }
+        .stave-view-paper canvas { display: block; margin: 0 auto; max-width: 100%; }
+        .stave-view-row { display: flex; align-items: center; gap: 10px; }
+        .stave-view-row:not(:has(> :not([hidden]))) { display: none; }
+        .stave-view-row > .make-field { flex: none; }
+        .stave-view-row > .stave-pdf { flex: 1 1 0; min-width: 0; padding: 0 .6rem; line-height: 1.15; }
+        #stave-view-why { margin: 0; }
         /* A window that fits the view: the board on the left, scrolling inside its frame, and the panel on the right. */
         @media (min-width: 900px) and (min-height: 540px) {
             #define-symbols-view.is-stave .stave-maker:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; flex: 1 1 0; min-height: 0; }
@@ -1999,6 +2151,20 @@
         .brand-home { display: block; border-radius: 14px; outline-offset: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
         .brand-home:hover .brand-logo, .brand-home:focus-visible .brand-logo { filter: brightness(1.1); }
         .app-bar .progress-stepper { grid-area: steps; justify-self: stretch; }
+        /* Where the page is: the way back, and across to Resources. Two picture cards like the tools, each a link. Under
+           1000 px they stand at the two ends of the logo's row, which the logo has to itself in the middle, so they cost
+           the bar no height and the way back is in the top corner; from 1000 px they lead the bar's left side, before the
+           steps (see the bar's layouts, below). The wrapper only groups them with the steps for that one-row layout. */
+        .app-left { display: contents; }
+        .app-place {
+            grid-area: logo; justify-self: stretch; align-self: start;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 18px;
+            pointer-events: none;   /* the row is the logo's: only the cards themselves take a click */
+        }
+        .app-place > * { pointer-events: auto; }
+        /* "Resources" is wider than the smallest card (46 px on a short window) and its usual spill, so these two may
+           spill as the steps do; the gap between them keeps their words apart at that size. */
+        .app-bar .place-btn { text-decoration: none; --cap-spill: 22px; }
         .global-control-bar {
             grid-area: tools;
             justify-self: stretch;
@@ -2098,6 +2264,13 @@
         .stage-bottom .bottom-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
         .stage-bottom .button { margin: 0; width: auto; }
         .bottom-label { font-weight: 700; font-size: 0.85rem; color: var(--text-muted); }
+        /* The video's quality and, under it, its length and where its sound ends. The lines take no room of their own:
+           they are as wide as the Quality buttons above them (a width of nothing that grows to fill), and the bar is
+           taller than the three lines they come to. */
+        .stage-bottom .bottom-video { flex-direction: column; align-items: flex-start; gap: 2px; flex-wrap: nowrap; }
+        .stage-bottom .bottom-row { display: flex; gap: 12px; align-items: center; }
+        .length-note { margin: 0; width: 0; min-width: 100%; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); line-height: 1.2; }
+        .length-note:empty { display: none; }
 
         /* ---- Sync view pieces ---- */
         .sync-area { position: sticky; top: 8px; z-index: 30; background: var(--surface); padding: 4px 0; }
@@ -2125,9 +2298,47 @@
         }
         .latency-card { margin: 14px auto 0; max-width: 640px; }
         .latency-card label { font-weight: 700; color: var(--primary-text); }
+        /* As wide as its longest words, so the slider beside it in a short window does not move as they change. */
+        #latency-way { display: inline-block; min-width: 21ch; }
         .latency-card input[type="range"] { width: 100%; }
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
+        /* The backing track against the full track: one line under the timing slider, and its panel. */
+        .align-strip {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px;
+            margin: 10px auto 0; max-width: 640px; padding: 8px 14px;
+            background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius);
+        }
+        /* The page's buttons set their own display, which would show a hidden one. */
+        .align-strip[hidden], .align-strip [hidden], .align-panel [hidden] { display: none; }
+        .align-strip p { margin: 0; flex: 1 1 16rem; font-size: 0.9rem; color: var(--text); }
+        .align-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .align-strip .button, .align-panel .button { margin: 0; }
+        .align-panel {
+            width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+            padding: 20px 22px; border: 0; border-radius: var(--radius);
+            background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+        }
+        .align-panel::backdrop { background: rgba(0, 0, 0, 0.55); }
+        .align-panel h2 { margin: 0 0 10px; font-size: 1.2rem; color: var(--primary-text); }
+        .align-panel p { margin: 0 0 8px; }
+        .align-sure, .align-note { font-size: 0.85rem; color: var(--text-muted); }
+        .align-bad { color: var(--danger); }
+        .align-ranges { margin: 0 0 8px; padding-left: 1.2rem; font-size: 0.9rem; }
+        .align-group { margin: 12px 0 0; padding: 10px 12px 12px; border: 2px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+        .align-group legend { padding: 0 6px; font-weight: 700; font-size: 0.95rem; }
+        .align-working { font-size: 1.05rem; font-weight: 700; color: var(--primary-text); }
+        .align-nudges { display: grid; gap: 8px; margin-bottom: 10px; }
+        .align-nudges > div, .align-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .align-way { min-width: 5.5rem; font-size: 0.9rem; }
+        .align-speed label, .align-group > label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 4px; }
+        .align-speed input { max-width: 9rem; margin-bottom: 4px; }
+        .align-speed input[aria-invalid="true"] { border-color: var(--danger); }
+        .align-group input[type="range"] { width: 100%; margin-bottom: 8px; }
+        .align-checked { margin: 14px 0 0; align-items: center; }
+        .align-buttons { margin-top: 14px; justify-content: flex-end; }
+        /* The Reduced vocal's panel is the alignment panel's kind. Its slider's ends are its own: the timing slider's are not shown in a short window. */
+        .versions-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         #visual-settings-details { background: var(--surface); }
         #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
         #audio-settings-details > summary { display: none; }
@@ -2442,6 +2653,7 @@
             #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
             #preview-canvas { display: block; width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; max-width: none; }
             .latency-card { flex: none; margin: 0; max-width: none; padding: 8px 14px; }
+            .align-strip { flex: none; margin: 0; max-width: none; padding: 6px 14px; }
             .latency-card .setting-item { gap: 2px; }
 
             /* Upload: compact enough that every action shows at once. */
@@ -2910,6 +3122,24 @@
             #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; align-items: flex-start; }
         }
 
+        /* ---- Upload: what was found outside a PDF's own pages, and the question of the whole sheet (KD55) ---- */
+        /* What was found is said on the Songboard card's own line, after "PDF Loaded": no new row, so nothing on the view moves. */
+        .sheet-panel { width: min(680px, calc(100vw - 24px)); }
+        .sheet-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+        @media (max-width: 520px) { .sheet-options { grid-template-columns: minmax(0, 1fr); } }
+        /* Where the whole sheet cannot be used there is one way on, in the middle. */
+        .sheet-panel.sheet-notice .sheet-options { grid-template-columns: minmax(0, 320px); justify-content: center; }
+        .sheet-option[hidden], .sheet-option-note:empty { display: none; }
+        .sheet-option {
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            margin: 0; padding: 12px; min-width: 0;
+            border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text);
+            font: inherit; font-weight: 700; line-height: 1.3; text-align: center; cursor: pointer;
+        }
+        .sheet-option:hover { border-color: var(--primary); }
+        .sheet-option .sheet-preview { max-width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 4px; }
+        .sheet-option .sheet-option-note { font-weight: 400; font-size: 0.9rem; }
+
         /* ---- The round buttons, the nudge buttons: small word-only buttons in panels ---- */
         #sync-view .round-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: stretch; justify-content: stretch; }
         #sync-view .round-panel > span:first-child, #sync-view .round-panel #round-range-label { grid-column: 1 / -1; }
@@ -2942,6 +3172,9 @@
             .stepper-step, .app-bar .ctl-btn { --cap-room: 0px; }
             .stepper-step > .step-label, .app-bar .ctl-btn > .ctl-label { display: none; }
             .ctl-divider { margin-bottom: 0; }
+            /* The two place cards keep their words: where a card goes is its word, and the logo's row has the room. */
+            .app-bar .ctl-btn.place-btn { --cap-room: initial; }
+            .app-bar .ctl-btn.place-btn > .ctl-label { display: inline; }
         }
         /* Below a wide desktop the tools and the steps sit closer, so the one-row bar still fits at 1000 px. */
         @media (max-width: 1099px) {
@@ -2962,14 +3195,32 @@
         }
         /* From 1000 px: one row, the logo in the middle. It is the height of the row, so the bar is no
            taller than it was with the mark, and the window-fit page keeps all its room. The logo is
-           exactly in the middle once the window is about 1134 px wide, which is as much room as twice
-           the tools needs. Under that the middle gives way, by 39 px at the most (at 1000 px), rather
-           than overlapping the steps or the tools. */
+           exactly in the middle at every width of this layout: each side has half of what the logo
+           leaves, and from 1000 to 1059 px, where that is least, the bar's cards are held to a size
+           both sides fit at (the rule after this one). */
         @media (min-width: 1000px) {
             .app-bar { grid-template-columns: 1fr auto 1fr; grid-template-areas: "steps logo tools"; }
             .app-bar .header { --logo-h: 76px; }
             .app-bar .progress-stepper { justify-self: start; }
             .global-control-bar { justify-self: end; }
+            /* The place cards and the steps share the left side: the cards first, as the way back is where a row starts.
+               A short line parts them, as one parts Undo and Redo from Save, so that the way back is not read as a step;
+               it is the steps' own, so a Create page, which has no steps, has no line. */
+            .app-left { display: flex; grid-area: steps; justify-self: start; align-items: flex-end; gap: 10px; min-width: 0; }
+            .app-place { align-self: auto; justify-content: flex-start; align-items: flex-end; pointer-events: auto; }
+            .app-left > .progress-stepper::before {
+                content: ""; flex: none; align-self: center; width: 2px; height: 26px; margin-bottom: var(--cap-h);
+                background: var(--border); border-radius: 2px;
+            }
+        }
+        /* The row at its tightest. The bar's cards grow with the window's height, and at their full size (54 and 66 px)
+           the way back, the line and the five steps need 470 px: half of what the logo leaves only from 1054 px wide.
+           Under that the last step ran into the logo in a tall window (by 30 px at 1000 x 800, by 4 px on a tablet held
+           sideways, 1024 x 768). So from 1000 to 1059 px the bar's cards stop growing at the size they have in a window
+           700 px tall (49 and 60 px), where both sides fit with 21 px to spare at the least. Only the bar's: the cards
+           below it keep their sizes. */
+        @media (min-width: 1000px) and (max-width: 1059.98px) {
+            .app-bar { --card-s: clamp(46px, 7vh, 49px); --card-m: clamp(54px, 8.6vh, 60px); }
         }
 
         /* Phones: the tools take a full row and wrap as two groups of four, never sideways;
@@ -3051,6 +3302,8 @@
 <symbol id="pi-canon" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="32" height="12" rx="6" fill="#56b4e9"/><rect x="17" y="26" width="32" height="12" rx="6" fill="#e69f00"/><rect x="27" y="43" width="32" height="12" rx="6" fill="#009e73"/></g></symbol>
 <symbol id="pi-warning" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6L60 55H4z" fill="#f0e442"/><path d="M32 23v15" stroke-width="5"/><circle cx="32" cy="46" r="3.2" fill="#1b1740" stroke="none"/></g></symbol>
 <symbol id="pi-check" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 33l14 14 26-30" stroke="#1b1740" stroke-width="13"/><path d="M12 33l14 14 26-30" stroke="#009e73" stroke-width="6.6"/></g></symbol>
+<symbol id="pi-out" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M36 8h16a5 5 0 0 1 5 5v38a5 5 0 0 1-5 5H36z" fill="#c7c3ff"/><path d="M46 25H26V14L6 32l20 18V39h20z" fill="#56b4e9"/></g></symbol>
+<symbol id="pi-resources" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 37V31a19 19 0 0 1 38 0v6" stroke-width="4.4"/><rect x="7" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><rect x="44" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><path d="M26 45l5 5 9-12" stroke="#1b1740" stroke-width="7.4"/><path d="M26 45l5 5 9-12" stroke="#009e73" stroke-width="3.8"/></g></symbol>
 <symbol id="pi-shape-locked" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#009e73"/><path d="M40 34v-5a6 6 0 0 1 12 0v5"/></g></symbol>
 <symbol id="pi-shape-free" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#e69f00"/><path d="M40 34v-5a6 6 0 0 1 11-3"/></g></symbol>
 </svg>
@@ -3069,6 +3322,20 @@
             </h1>
             <p>Turn symbol songboards into audio-synced karaoke videos</p>
         </div>
+
+        <!-- Where this page is in the site: the way back that can be seen (to the start menu; from a Create page, to its
+             section's page), and on a Create page the way across to its section's ready-made activities. As written they
+             are See Song's own; index.tsx fills them for the version of the app this address is (src/teach/place.ts).
+             Each is a link, so it opens in a new tab like any other; with work on the page it asks first (index.tsx). -->
+        <div class="app-left">
+        <nav id="app-place" class="app-place" aria-label="Where you are">
+            <a id="place-back" class="button secondary small ctl-btn place-btn" href="/" data-leave="the start menu" title="Back to the start menu" aria-label="Back to the start menu"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-out"/></svg><span class="ctl-label">Menu</span></a>
+            <a id="place-across" class="button secondary small ctl-btn place-btn" href="/resources/" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-resources"/></svg><span class="ctl-label">Resources</span></a>
+        </nav>
+        <!-- A board of cards: the page's name stands here, beside the way back, and is its heading (See Song's own over
+             the stage is not shown then). Its kinds of card stand under it on a window wide enough
+             (src/workspace/make-board.ts puts them here and takes them out). Not shown at any other time. -->
+        <div id="make-bar-head" class="make-bar-slot"><h2 id="make-title" class="make-title"></h2></div>
 
         <!-- Workflow Progress Stepper -->
     <nav id="progress-stepper" class="progress-stepper" aria-label="Workflow progress">
@@ -3092,6 +3359,11 @@
             <span class="step-dot">5</span><svg class="pi step-pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="step-label">Export</span>
         </button>
     </nav>
+        </div>
+
+        <!-- A board of bells, hand signs or written notes, on a window wide enough: how long the next card is held stands
+             here, beside the logo (put here and taken out as the page's name is). -->
+        <div id="make-bar-length" class="make-bar-slot"></div>
 
         <!-- Global Control & Accessibility Bar -->
         <div class="global-control-bar">
@@ -3121,11 +3393,14 @@
 
     <!-- Global Help Overlay Panel -->
     <div id="global-help-panel" style="display: none;">
+        <!-- One guide for each kind of page: See Song's own, a board made from a section's cards, and a tune written on
+             the stave. index.tsx shows the one for this version of the app (src/teach/place.ts). -->
+        <div class="guide" data-guide="seesong">
         <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> See Song Guide</h3>
         <p style="margin-bottom: 15px; color: var(--text);">Convert communication symbol charts into beautifully timed karaoke animations and boards:</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Upload Media</strong>
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Upload</strong>
                 Drag and drop your symbol chart PDF/images, and the song vocal/backing track. Set your song title!
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -3133,16 +3408,67 @@
                 Draw, delete, and resize the boxes around each symbol. You can also add your own image as a tile.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Sequence Path</strong>
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Set Order</strong>
                 Click the symbol boxes in the exact order they should be read (1, 2, 3...) to establish the vocal timing order.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Sync & Export</strong>
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Sync, then Export</strong>
                 Play the audio and press the <code>Spacebar</code>/<code>Enter</code> or tap-button as each word is sung. Review and export!
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
             <span><strong>Keyboard shortcuts:</strong> <code>Spacebar</code>/<code>Enter</code> to tap while recording. On the fine-tune timeline: <code>↑</code>/<code>↓</code> select a tile, <code>←</code>/<code>→</code> nudge its timing (hold <code>Shift</code> for bigger steps). <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
+        </div>
+        <div class="guide" data-guide="cards" hidden>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span><span id="guide-cards-title">Create</span> Guide</span></h3>
+        <p style="margin-bottom: 15px; color: var(--text);">Make a board from this section's cards and turn it into a video with its sound:</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Choose your cards</strong>
+                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Change the board</strong>
+                Press a card on the board to choose it; Delete takes it off. Add page starts another page.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
+                Makes the video with its sound. On the video, Audio changes the sound, the tempo, the count-in and the steady beat (and the key, for bells and hand signs); Style changes how it looks; Back returns to the board.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Keep it</strong>
+                Full Video and Backing Video download the video. Save all keeps the board with its sound, to open again with Load. PDF saves the board as a file to print.
+            </div>
+        </div>
+        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
+            <span><strong>Keyboard shortcuts:</strong> <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
+        </div>
+        <div class="guide" data-guide="stave" hidden>
+        <h3 style="margin-top: 0; color: var(--primary-text); display: flex; align-items: center; gap: 8px; font-size: 1.15rem;"><svg class="pi pi-h" aria-hidden="true" focusable="false"><use href="#pi-book"/></svg> <span><span id="guide-stave-title">Create</span> Guide</span></h3>
+        <p style="margin-bottom: 15px; color: var(--text);">Write a tune on the stave and turn it into a video with its sound:</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Write your tune</strong>
+                Choose a note's length, then press a pitch: the note is written in the blue box, and the box moves on. Rest writes a rest. ◀ ▶ move the blue box, to change a note.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Time and key</strong>
+                Time sets how many beats are in a bar. Key sets the tune's key, which is where do is. With Bell colours on, each note takes the colour of its place in that key. Show the pitch writes each note's pitch under it.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
+                Makes the video with its sound: the tune as its sheet, each beat's box lit in turn. On the video, Style can show it in lanes instead; Audio changes the sound, the tempo, the count-in and the steady beat; Back returns to the stave.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Use it</strong>
+                Practise the rhythm shows the tune's rhythm beat by beat and plays it. Practise the pitch shows its pitches in order, as bells, and plays them. Download PDF saves the tune as a file to print. Full Video and Backing Video download the video. Save all keeps the tune, to open again with Load.
+            </div>
+        </div>
+        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
+            <span><strong>Keyboard shortcuts:</strong> the keys for writing are listed beside the stave. <code>Ctrl+Z</code> / <code>Ctrl+Y</code> for Undo/Redo.</span>
+        </div>
         </div>
     </div>
 
@@ -3235,6 +3561,9 @@
                 <button id="btn-pan-down" class="rail-btn" title="Pan down"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-down"/></svg></span><span class="rail-lbl">Pan down</span></button>
                 <button id="btn-zoom-out" class="rail-btn" title="Zoom out"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-out"/></svg></span><span class="rail-lbl">Zoom out</span></button>
                 <button id="btn-zoom-in" class="rail-btn" title="Zoom in"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-zoom-in"/></svg></span><span class="rail-lbl">Zoom in</span></button>
+                <!-- A board of cards: a picture of one's own, in the place of the panel in the heading, which is not shown
+                     there (index.tsx presses that panel's own button). -->
+                <button id="make-own-picture" class="rail-btn" type="button" title="Add a picture of your own as a tile" hidden><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg></span><span class="rail-lbl">Picture</span></button>
                 <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Delete</span></button>
                 <!-- Karaoke-mode tools (hidden in board mode) -->
                 <div id="karaoke-tools" style="display:flex; flex-direction:column; gap:8px;">
@@ -3251,6 +3580,50 @@
             </div>
 
             <div class="stage-main">
+                <!-- A board made from cards, laid out as the owner drew it (22 December 2026), so that the page has the most
+                     of the window: the page's name, the kinds of card and the note's length in the bar where the window is
+                     wide enough for them; then the tray of cards; then a strip with the page's own buttons and Make my
+                     video; then the page, down to the foot of the stage. Where the bar has no room, what does not fit
+                     stands in this row over the tray instead (make-board.ts measures which). -->
+                <div id="make-controls" class="make-controls" hidden>
+                    <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->
+                    <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
+                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it. The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Note length</span>
+                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
+                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time.
+                         It stands at the tray's end, after the Pentatonic box, where it fits there. -->
+                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
+                </div>
+                <!-- A tray of cards over the page, for a board made from an area's own cards: a click drops the card into
+                     the next empty slot of the page under it. Filled by src/workspace/make-board.ts, shown only while one is
+                     in use. What to do with it is said to a reader from #make-helper (the sentence See Song's heading had). -->
+                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" aria-describedby="make-helper" data-work-start hidden>
+                    <!-- Cards that are notes (bells, hand signs, written notes): the pentatonic scale. It stands at the end of
+                         the tray, the cards it changes: fa and ti (F and B of the written notes) are put away, each leaving
+                         its place empty; what is on the board stays. The cards are put in before it (make-board.ts). -->
+                    <label class="make-field" id="make-scale-field" for="make-pentatonic" hidden><input type="checkbox" id="make-pentatonic"><span>Pentatonic</span></label>
+                </div>
+                <p id="make-helper" class="vh"></p>
+                <!-- The page's own strip: the page on show and the ways to another, a new page, and the button that makes
+                     the video. Its three page buttons do what the side tools' own do (index.tsx), which are not shown while
+                     a board of cards is on show; the count is the page's own count. -->
+                <div id="make-pages" class="make-pages" hidden>
+                    <div class="make-pages-turn" role="group" aria-label="Pages">
+                        <span class="make-pages-pager">
+                            <button id="make-prev" class="make-pages-btn" type="button" title="Previous page" aria-label="Previous page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="make-pages-word">Prev pg</span></button>
+                            <span id="make-page-count" class="make-page-count">Page 1 / 1</span>
+                            <button id="make-next" class="make-pages-btn" type="button" title="Next page" aria-label="Next page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="make-pages-word">Next pg</span></button>
+                        </span>
+                        <span class="make-pages-line" aria-hidden="true"></span>
+                        <button id="make-add-page" class="make-pages-btn" type="button" title="Add a blank page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span>Add page</span></button>
+                    </div>
+                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
+                    <!-- What the page says that has nothing else to show for it (a refusal, a fault), in sight under the
+                         strip, over the head of the board, until the next press or key (tellMake in index.tsx). It is read
+                         out from #resource-live, so it is hidden from a reader here; a press goes through it. -->
+                    <p id="make-notice" class="make-notice" aria-hidden="true" hidden></p>
+                </div>
                 <div class="page-caption"><span id="page-indicator">Page 1 / 1</span></div>
 
                 <div id="define-canvas-container" class="canvas-container">
@@ -3260,26 +3633,14 @@
                     <button id="btn-keep-shape" class="keep-shape-btn" type="button" aria-pressed="true" aria-label="Keep picture shape" title="Keep picture shape: on" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-shape-locked"/></svg></button>
                 </div>
 
-                <!-- A tray of cards along the bottom, for a board made from an area's own cards (Rhythm's, for now): a click
-                     drops the card into the next empty slot. Filled by src/workspace/make-board.ts, shown only while one is in use. -->
-                <div id="resource-tray" class="resource-tray" role="group" aria-label="Cards" hidden></div>
-                <!-- The timing of a board made from cards: a tempo and a choice of percussion instead of tapping to a song. -->
-                <div id="make-controls" class="make-controls" hidden>
-                    <!-- Which cards: this area's two kinds, each its own screen; a board never mixes the two. -->
-                    <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
-                    <!-- Pitch boards only: how long the next card you place is held. The length is written on the tile. -->
-                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Hold each new card for</span>
-                        <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
-                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time. -->
-                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
-                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
-                </div>
                 <!-- Notation's Create: the board written on the stave, one small box a beat, with the pitch keys and the board's
                      settings beside it (under it on a phone). Built by src/workspace/stave-maker.ts, shown only on that page. -->
                 <section id="stave-maker" class="stave-maker" hidden aria-labelledby="stave-title">
-                    <h2 id="stave-title" class="vh">Write your tune</h2>
+                    <!-- The page's heading, for a screen reader: no heading is in sight over the stave, which has the page
+                         to itself (the owner, 22 December 2026). It names the page as the tab and the bar do. -->
+                    <h2 id="stave-title" class="vh">Notation: Create</h2>
                     <div class="stave-side">
-                        <div id="stave-board" class="stave-board" tabindex="0" role="application" aria-roledescription="stave" aria-describedby="stave-hint stave-kbd">
+                        <div id="stave-board" class="stave-board" tabindex="0" role="application" aria-roledescription="stave" aria-describedby="stave-hint stave-kbd" data-work-start>
                             <canvas id="stave-canvas"></canvas>
                             <span id="stave-tip" class="stave-tip" hidden aria-hidden="true"></span>
                         </div>
@@ -3309,7 +3670,12 @@
                         <label class="stave-row stave-check" for="stave-names"><input type="checkbox" id="stave-names" checked><span>Show the pitch</span></label>
                         <button id="btn-stave-video" type="button" class="stave-go">➜ Make my video</button>
                         <button id="btn-stave-pdf" type="button" class="stave-pdf">Download PDF</button>
-                        <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog">Practise the rhythm</button>
+                        <!-- One row for the two practice views, read across as a sentence, so the panel is no taller for the second. -->
+                        <div class="stave-row stave-practise" role="group" aria-labelledby="stave-practise-word">
+                            <span id="stave-practise-word">Practise</span>
+                            <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog" aria-label="Practise the rhythm">the rhythm</button>
+                            <button id="btn-stave-pitch" type="button" class="stave-pdf" aria-haspopup="dialog" aria-label="Practise the pitch">the pitch</button>
+                        </div>
                         <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> <b>1 2 3 4</b> choose a note's length in beats · C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
                     </div>
                 </section>
@@ -3463,7 +3829,7 @@
 
         <div class="sync-col-side">
         <div class="sync-area">
-             <button id="record-tap-button" class="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-record"/></svg><span class="tile-label">Start Recording / Tap</span></button>
+             <button id="record-tap-button" class="button" data-work-start><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-record"/></svg><span class="tile-label">Start Recording / Tap</span></button>
         </div>
 
         <!-- Playback speed: slow the song down to place taps / the round loop accurately -->
@@ -3577,12 +3943,28 @@
 
               <div class="latency-card">
                 <div class="setting-item">
-                    <label for="latency-slider">Global Timing Correction (Sync Offset): <span id="latency-val">0.00</span>s</label>
+                    <!-- How far the pictures are moved, and in words which way (KD24). In a short window the ends under the slider are not shown, and these words are all that says it. -->
+                    <label for="latency-slider">Picture timing: <span id="latency-val">0.00</span> s <span id="latency-way">(with the music)</span></label>
                     <div class="latency-ends">
-                        <span>Earlier</span><span>Later</span>
+                        <span>Later</span><span>Earlier</span>
                     </div>
-                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10">
-                    <p class="latency-help">Use this to nudge the entire video if audio is out of sync.</p>
+                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10" aria-valuetext="with the music">
+                    <p class="latency-help">Moves every picture earlier or later against the music, in the preview and in the videos.</p>
+                </div>
+              </div>
+
+              <!-- The backing track against the full track (src/ui/align-panel.ts): what the check found, and what the Backing
+                   video does about it; and the way to the Reduced vocal, the two tracks mixed. Only a project with both of the
+                   teacher's own tracks has it. -->
+              <div id="align-strip" class="align-strip" hidden>
+                <p id="align-strip-text" role="status" aria-live="polite"></p>
+                <div class="align-strip-actions">
+                    <button type="button" id="btn-align-apply" class="button small" hidden>Line it up</button>
+                    <button type="button" id="btn-align-undo" class="button secondary small" hidden>Undo</button>
+                    <button type="button" id="btn-align-open" class="button secondary small" aria-haspopup="dialog">Check by ear…</button>
+                    <!-- The third version of the song (src/ui/versions-panel.ts): the two tracks mixed, so the singing is quieter.
+                         It is made of the two tracks this line is about, so it is asked for here. -->
+                    <button type="button" id="btn-versions-open" class="button secondary small" aria-haspopup="dialog" title="The same video with the singing quieter: choose how quiet, hear it, and download it">Reduced vocal…</button>
                 </div>
               </div>
             </div>
@@ -3601,7 +3983,15 @@
             <div class="audio-panel">
                 <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
                 <label class="make-field" for="audio-sound"><span id="audio-sound-label">Sound</span><select id="audio-sound"></select></label>
-                <label class="make-field" id="audio-key-field" for="audio-key" hidden><span>Key</span><select id="audio-key"></select></label>
+                <!-- Key, and beside it the way to see the board as the stave writes it (src/workspace/stave-view.ts): a board of
+                     bells, hand signs or written note cards. They share a row, so the panel is no taller for it and each of its
+                     controls stays in view. Where the stave cannot write the board in its key, the button asks why not, and
+                     pressing it writes the reason under the row. -->
+                <div class="stave-view-row">
+                    <label class="make-field" id="audio-key-field" for="audio-key" hidden><span>Key</span><select id="audio-key"></select></label>
+                    <button id="stave-view-open" type="button" class="stave-pdf" aria-haspopup="dialog" hidden>See it on the stave</button>
+                </div>
+                <p id="stave-view-why" class="section-note" role="status" hidden></p>
                 <label class="make-field" for="audio-tempo"><span>Tempo</span>
                     <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
                     <output id="audio-tempo-value" for="audio-tempo">80 beats a minute</output></label>
@@ -3668,6 +4058,9 @@
                         <input type="range" id="scaffold-result-word-band" min="15" max="50" step="1" value="30" style="width:100%;"
                                aria-label="Height of the word strip at the bottom of a tile">
                     </div>
+                    <!-- What the stage controls above have just done, said where it can be heard: the Sync view has a line
+                         of its own, which is not on show here (KD26). -->
+                    <p id="scaffold-result-status" class="scaffold-status" role="status" aria-live="polite"></p>
                     <!-- One video per stage. A single long video means hunting for
                          the right timestamp mid-lesson; a file per stage is one you
                          just press play on. -->
@@ -3936,16 +4329,22 @@
             <div class="bottom-group">
                 <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back (to the synchronization step, or in the Rhythm version to the board of cards)"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button>
             </div>
-            <div class="bottom-group">
-                <span class="bottom-label">Quality</span>
-                <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
-                    <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
-                    <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+            <div class="bottom-group bottom-video">
+                <span class="bottom-row">
+                    <span class="bottom-label">Quality</span>
+                    <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
+                        <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
+                        <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+                    </span>
                 </span>
+                <!-- How long the video will be, and where the song's sound ends when its pictures go on after it
+                     (src/runtime/video-length.ts): said before a video is made. -->
+                <p id="length-note" class="length-note"></p>
+                <p id="length-tail" class="length-note" hidden></p>
             </div>
             <div class="bottom-group">
-                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
-                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
+                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
+                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
                 <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg><span class="tile-label">Export Manifest</span></button>
             </div>
             <div class="bottom-group">
@@ -3956,6 +4355,120 @@
         </div><!-- /stage-frame -->
     </div>
     
+    <!-- The backing track against the full track, set by ear (src/ui/align-panel.ts). What is changed here is a working
+         copy, which the listening loop plays; the Backing video changes only on "Use this in the Backing video" or the tick. -->
+    <dialog id="align-panel" class="align-panel" aria-labelledby="align-panel-title">
+        <h2 id="align-panel-title">The backing track against the full track</h2>
+        <p id="align-result"></p>
+        <p id="align-sure" class="align-sure"></p>
+        <ul id="align-ranges" class="align-ranges" hidden></ul>
+
+        <fieldset class="align-group">
+            <legend>In the Backing video, the backing track is</legend>
+            <p id="align-working" class="align-working" role="status" aria-live="polite">not moved</p>
+            <div class="align-nudges">
+                <div role="group" aria-label="Move the backing track earlier">
+                    <span class="align-way">Earlier by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="0.1">100 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.001">1 ms</button>
+                </div>
+                <div role="group" aria-label="Move the backing track later">
+                    <span class="align-way">Later by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.001">1 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.1">100 ms</button>
+                </div>
+            </div>
+            <div class="align-speed">
+                <label for="align-drift">Speed, in parts per million</label>
+                <input type="number" id="align-drift" class="text-input" min="-5000" max="5000" step="any" value="0" inputmode="decimal" aria-describedby="align-drift-help align-drift-note">
+                <p id="align-drift-help" class="align-note">0 for most pairs. 300 plays the backing track 0.03% faster; -300, that much slower.</p>
+                <p id="align-drift-note" class="align-note align-bad" hidden>A number from -5000 to 5000 (half a percent either way).</p>
+            </div>
+            <div class="align-row">
+                <button type="button" id="btn-align-reset" class="button secondary small">Back to what the check found</button>
+                <button type="button" id="btn-align-zero" class="button secondary small">Do not move it</button>
+            </div>
+        </fieldset>
+
+        <fieldset class="align-group">
+            <legend>Listen to four seconds of the two together</legend>
+            <label for="align-from">Listen <output id="align-from-value" for="align-from">0:00 to 0:04</output></label>
+            <input type="range" id="align-from" min="0" max="0" step="0.5" value="0">
+            <div class="align-row">
+                <span class="seg-group" role="group" aria-label="What to hear">
+                    <button type="button" class="active" data-align-hear="both" aria-pressed="true">Both together</button>
+                    <button type="button" data-align-hear="full" aria-pressed="false">Full track</button>
+                    <button type="button" data-align-hear="backing" aria-pressed="false">Backing track</button>
+                </span>
+                <button type="button" id="btn-align-play" class="button small" aria-pressed="false">Play</button>
+            </div>
+            <p class="align-note">Lined up, the two sound like one recording. Out of line, the beat doubles or the sound turns hollow.</p>
+            <p id="align-loop-note" class="align-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <label class="round-toggle align-checked"><input type="checkbox" id="align-checked"><span>I have listened, and the two tracks line up</span></label>
+
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-align-accept" class="button">Use this in the Backing video</button>
+            <button type="button" id="btn-align-close" class="button secondary">Close</button>
+        </div>
+    </dialog>
+
+    <!-- The Reduced vocal version (src/ui/versions-panel.ts): the same pictures and timings as the Full and Backing videos, with
+         the full track and the backing track mixed so that the singing is quieter. It is made only of two tracks the check
+         calls one recording (src/audio/versions.ts); otherwise this says why not. -->
+    <!-- The question of a PDF's whole sheet: asked when a project is started from a PDF that keeps artwork outside its page (src/ui/sheet-offer.ts). -->
+    <dialog id="sheet-panel" class="sheet-panel align-panel" aria-labelledby="sheet-panel-title" aria-describedby="sheet-panel-found">
+        <h2 id="sheet-panel-title">Which should the project use?</h2>
+        <p id="sheet-panel-found"></p>
+        <div class="sheet-options">
+            <button type="button" id="btn-sheet-page" class="sheet-option">
+                <canvas id="sheet-preview-page" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The page as the PDF shows it</span>
+                <span id="sheet-page-words" class="sheet-option-note"></span>
+            </button>
+            <button type="button" id="btn-sheet-whole" class="sheet-option">
+                <canvas id="sheet-preview-whole" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The whole sheet</span>
+                <span id="sheet-whole-words" class="sheet-option-note"></span>
+            </button>
+        </div>
+        <p id="sheet-panel-kept" class="align-note"></p>
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-sheet-cancel" class="button secondary">Not now</button>
+        </div>
+    </dialog>
+
+    <dialog id="versions-panel" class="versions-panel align-panel" aria-labelledby="versions-panel-title">
+        <h2 id="versions-panel-title">Reduced vocal</h2>
+        <p>The same video as the Full and Backing videos, with the singing quieter: the full track and the backing track, mixed.</p>
+        <p id="versions-state" class="align-working" role="status" aria-live="polite"></p>
+        <p id="versions-caution" class="align-note" hidden></p>
+
+        <fieldset id="versions-level" class="align-group" hidden>
+            <legend>How loud the singing is</legend>
+            <label for="versions-voice">Singing at <output id="versions-voice-value" for="versions-voice">50%</output> of its level</label>
+            <div class="versions-ends"><span>Quieter</span><span>Louder</span></div>
+            <input type="range" id="versions-voice" min="5" max="95" step="5" value="50">
+            <label for="versions-from">Listen <output id="versions-from-value" for="versions-from">0:00 to 0:08</output></label>
+            <input type="range" id="versions-from" min="0" max="0" step="1" value="0">
+            <div class="align-row">
+                <button type="button" id="btn-versions-hear" class="button small" aria-pressed="false">Hear it</button>
+                <span class="align-note">Eight seconds, round and round, at the level above. Move the level while it plays.</span>
+            </div>
+            <p id="versions-hear-note" class="align-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-versions-make" class="button" hidden>Make a Reduced vocal</button>
+            <button type="button" id="btn-versions-remove" class="button secondary" hidden>Remove it</button>
+            <button type="button" id="download-reduced" class="button" aria-describedby="length-note length-tail" hidden>Reduced vocal Video</button>
+            <button type="button" id="btn-versions-close" class="button secondary">Close</button>
+        </div>
+    </dialog>
+
     <!-- Rendering Overlay -->
     <!-- While an export runs, the page behind this is inert and the focus is here: the keys reach nothing that could
          change the video or start another (KD29 to KD31). Cancel is its only control. -->
@@ -4064,6 +4577,35 @@
         </div>
         <p id="rhythm-practice-status" role="status"></p>
         <div id="rhythm-practice-bars"></div>
+    </dialog>
+
+    <!-- Practise the pitch (Notation's Create): the tune's pitches in order, as bells, opened by the stave panel's button.
+         Outside every stage, as the rhythm's view is and for the same reason. -->
+    <dialog id="pitch-practice" aria-labelledby="pitch-practice-title" aria-describedby="pitch-practice-summary">
+        <h2 id="pitch-practice-title" tabindex="-1" autofocus>Practise the pitch</h2>
+        <p id="pitch-practice-summary"></p>
+        <div class="practice-controls">
+            <button id="pitch-practice-play" type="button" class="stave-go">Play pitches</button>
+            <button id="pitch-practice-do" type="button" class="stave-pdf">Play do</button>
+            <button id="pitch-practice-back" type="button" class="stave-pdf">Back to the tune</button>
+        </div>
+        <p id="pitch-practice-status" role="status"></p>
+        <ol id="pitch-practice-notes" class="practice-pitches" aria-label="The tune's pitches, in order"></ol>
+    </dialog>
+
+    <!-- See it on the stave (Pitch's Create): the board's notes as the stave writes them, opened from the Audio panel on the
+         video's page. Outside every stage, as the practice views are and for the same reason. The stave is a picture;
+         the list after it says the same notes in words, for a reader who does not see it. -->
+    <dialog id="stave-view" aria-labelledby="stave-view-title" aria-describedby="stave-view-summary">
+        <h2 id="stave-view-title" tabindex="-1" autofocus>Your board on the stave</h2>
+        <p id="stave-view-summary"></p>
+        <div class="practice-controls">
+            <button id="stave-view-back" type="button" class="stave-pdf">Back to the video</button>
+        </div>
+        <div id="stave-view-paper" class="stave-view-paper">
+            <canvas id="stave-view-canvas" role="img" aria-label="The board's notes on a treble stave" aria-describedby="stave-view-notes"></canvas>
+        </div>
+        <ol id="stave-view-notes" class="vh" aria-label="The board's notes, in order"></ol>
     </dialog>
 
     <!-- Footer with Version Number & Branding -->

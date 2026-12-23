@@ -3,8 +3,8 @@
 // at, in each time and key a tune on the stave can be in.
 import { describe, expect, it } from 'vitest';
 import {
-    BARS_PER_PAGE, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
-    isLanesStyle, labelWidth, lanesGeometry, lineSpan, pageOf, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
+    BARS_PER_PAGE, CARD, LABEL_COLUMN, LANES_STYLES, LANE_NAMES, LINES_PER_PAGE, LIT_PAD, PILL, RING, STAVE_REACH, TIE_ROOM, barLinesIn, boxRectOf, cardRectOf, columnOf,
+    isLanesStyle, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, pictureCorner, staveReach, type LaneArea, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
 import { STAVE_KEYS, STAVE_PAGE, TIMES, boxOf, layoutOf, staveTop, type BeatsPerBar, type StaveKey } from '../../src/notation/stave-board';
 import { TIE } from '../../src/notation/stave-page';
@@ -266,6 +266,33 @@ describe('the grid', () => {
     });
 });
 
+describe('a card\'s picture: its white edge and its corners', () => {
+    it('the corner is the card\'s own less the white edge, so the edge is as wide round a corner as along a side; it grows with the frame', () => {
+        expect(CARD).toMatchObject({ corner: 6, edge: 0.06 });
+        // A card 50 wide in a 360-pixel frame: its corner 6, its edge 3, its picture's corner 3.
+        expect(pictureCorner(50, 1)).toBe(3);
+        // The same card in a 720-pixel frame, twice the size each way: every part twice as large.
+        expect(pictureCorner(100, 2)).toBe(6);
+        expect(pictureCorner(150, 3)).toBe(9);
+    });
+
+    it('is never less than square: a card whose edge is as wide as its corner is round, or wider, has a square picture', () => {
+        expect(pictureCorner(100, 1)).toBe(0);
+        expect(pictureCorner(400, 1)).toBe(0);
+    });
+
+    it('every card of every frame a video is drawn at has round corners on its picture, at least a pixel and a half at 360', () => {
+        for (const c of CASES) {
+            const g = geometryOf(c);
+            for (const a of cardAreas(g)) {
+                const corner = pictureCorner(a.cards!.side, g.k);
+                expect(corner, nameOf(c)).toBeGreaterThanOrEqual(1.5 * g.k);
+                expect(corner, nameOf(c)).toBeLessThan(CARD.corner * g.k);
+            }
+        }
+    });
+});
+
 describe('pages, columns and lines', () => {
     const g = lanesGeometry('lanesGrid', 1280, 720, 3, G);
     const rhythm = g.areas[0];
@@ -290,6 +317,27 @@ describe('pages, columns and lines', () => {
                         expect(x).toBeGreaterThan(before.x + before.width);
                     });
                 }
+            }
+        }
+    });
+
+    it('the pitch under a beat\'s note is written under its box: as wide, from the box\'s foot to the end of the stave\'s reach, on the paper', () => {
+        for (const c of CASES) {
+            const gg = geometryOf(c);
+            const notation = gg.areas.find((a) => a.lane === 'notation')!;
+            for (let b = 0; b < gg.layout.perPage; b++) {
+                const box = boxRectOf(gg, notation, b), name = nameRectOf(gg, notation, b), what = `${nameOf(c)}, beat ${b}`;
+                expect([name.x, name.width], what).toEqual([box.x, box.width]);
+                expect(name.y, what).toBeCloseTo(box.y + box.height, 9);
+                // Where the pitch is written: its baseline, and the height of its letters above that, are inside it.
+                const line = boxOf(gg.layout, b).line;
+                const baseline = notation.origin.y + (staveTop(line) + STAVE_PAGE.name.y * S) * gg.scale;
+                expect(baseline - STAVE_PAGE.name.size * S * gg.scale * 0.75, what).toBeGreaterThan(name.y);
+                expect(baseline, what).toBeLessThan(name.y + name.height);
+                expect(name.y + name.height, what).toBeCloseTo(notation.origin.y + (staveTop(line) + STAVE_REACH.below * S) * gg.scale, 9);
+                expect(inside(name, notation.paper!), what).toBe(true);
+                // Clear of the next line's boxes, in the grid.
+                if (b + gg.layout.perLine < gg.layout.perPage) expect(name.y + name.height, what).toBeLessThan(boxRectOf(gg, notation, b + gg.layout.perLine).y);
             }
         }
     });

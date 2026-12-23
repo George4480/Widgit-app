@@ -8,11 +8,13 @@
 //
 // What a page is. A PDF page has a MediaBox (the sheet) and may have a CropBox
 // (the page area a viewer shows). pdf.js draws the CropBox clipped to the MediaBox,
-// which it calls the view, and that is the only page area offered today: 'view'.
-// Anything the file keeps outside it is never drawn (KD55). A later slice adds a
-// second box that reads the whole sheet; every function here already takes the
-// box as an argument, and a source id already names it, so nothing that holds a
-// page's id changes when it arrives.
+// which it calls the view, and tells no one how big the sheet itself is. So the
+// one box a page can be named by is 'view', and artwork a file keeps outside it
+// (KD55) is reached another way: a page may be read wider than its view by a page
+// box, so many points more on each side of the page as it is shown
+// (src/project/page-box.ts). Where the artwork lies is found by looking
+// (src/runtime/pdf-sheet.ts); here the page is only drawn as wide as it is asked
+// for. A page with no page box is drawn by exactly the calls it always was.
 //
 // What it promises:
 //   - It never alters or consumes the bytes it is given. pdf.js hands a typed array
@@ -22,7 +24,8 @@
 //     no other way), and may be called more than once.
 
 import { isAssetId } from '../project/ids';
-import type { AssetId } from '../project/model';
+import type { AssetId, PageBox } from '../project/model';
+import { pageBoxOf } from '../project/page-box';
 
 /**
  * Pages are read at twice their size in PDF points (144 dpi), as the app always
@@ -84,7 +87,7 @@ export interface CanvasLike {
 // --- Source ids: how a page is named wherever it is remembered (a project's page
 // --- record, the image cache). One scheme for every reader.
 
-const SOURCE_ID = new RegExp(`^pdf:([0-9a-f]{64}):([1-9][0-9]{0,5}):(${PDF_BOXES.join('|')})$`);
+const SOURCE_ID = new RegExp(`^pdf:([0-9a-f]{64}):([1-9][0-9]{0,5}):(${PDF_BOXES.join('|')})(?:\\+(0|[1-9][0-9]{0,4}),(0|[1-9][0-9]{0,4}),(0|[1-9][0-9]{0,4}),(0|[1-9][0-9]{0,4}))?$`);
 const ASSET_PREFIX = 'sha256:';
 
 function assertBox(box: unknown): asserts box is PdfBox {
@@ -93,19 +96,34 @@ function assertBox(box: unknown): asserts box is PdfBox {
     }
 }
 
-/** "pdf:<hash>:<page>:<box>" for page number `page` (from 1) of the PDF with this asset id. */
-export function pdfSourceId(asset: AssetId, page: number, box: PdfBox = 'view'): string {
+/**
+ * "pdf:<hash>:<page>:<box>" for page number `page` (from 1) of the PDF with this asset id; a page read wider than its
+ * box says by how much on each side, "…:view+<left>,<top>,<right>,<bottom>", so the two are never taken for each other.
+ */
+export function pdfSourceId(asset: AssetId, page: number, box: PdfBox = 'view', pageBox?: PageBox | null): string {
     if (!isAssetId(asset)) throw new TypeError('A PDF page is named by its PDF\'s asset id (sha256:…).');
     if (!Number.isInteger(page) || page < 1 || page > 999999) throw new RangeError(`Page number ${page} is not a PDF page.`);
     assertBox(box);
-    return `pdf:${asset.slice(ASSET_PREFIX.length)}:${page}:${box}`;
+    const wider = pageBox ? assertPageBox(pageBox) : null;
+    return `pdf:${asset.slice(ASSET_PREFIX.length)}:${page}:${box}${wider ? `+${wider.left},${wider.top},${wider.right},${wider.bottom}` : ''}`;
 }
 
-/** The parts of a source id, or null if the text is not one. */
-export function parsePdfSourceId(id: unknown): { asset: AssetId; page: number; box: PdfBox } | null {
+/** The parts of a source id, or null if the text is not one. `pageBox` is there only for a page read wider than its box. */
+export function parsePdfSourceId(id: unknown): { asset: AssetId; page: number; box: PdfBox; pageBox?: PageBox } | null {
     if (typeof id !== 'string') return null;
     const m = SOURCE_ID.exec(id);
-    return m ? { asset: `${ASSET_PREFIX}${m[1]}` as AssetId, page: Number(m[2]), box: m[3] as PdfBox } : null;
+    if (!m) return null;
+    const named = { asset: `${ASSET_PREFIX}${m[1]}` as AssetId, page: Number(m[2]), box: m[3] as PdfBox };
+    if (m[4] === undefined) return named;
+    const pageBox = pageBoxOf({ left: Number(m[4]), top: Number(m[5]), right: Number(m[6]), bottom: Number(m[7]) });
+    return pageBox ? { ...named, pageBox } : null;
+}
+
+/** A page box that can be drawn to, as given; anything else is the caller's mistake. */
+function assertPageBox(pageBox: unknown): PageBox {
+    const box = pageBoxOf(pageBox);
+    if (!box) throw new RangeError(`A page box is four whole numbers of points, none below 0 and not all 0, not ${JSON.stringify(pageBox)}.`);
+    return box;
 }
 
 // --- The reader
@@ -128,6 +146,8 @@ export interface PdfRenderOptions<C extends CanvasLike> {
     scale: number;
     /** Which part of the page to draw. Default 'view'. */
     box?: PdfBox;
+    /** Draw the page this much wider than its box on each side. Default: the box itself. */
+    pageBox?: PageBox | null;
     /**
      * Make a canvas for the page. It is given the page's size in pixels exactly as
      * pdf.js reports it, fractions included; the canvas keeps the whole number it
@@ -151,6 +171,8 @@ export interface PdfAreaOptions<C extends CanvasLike> {
     area: PdfArea;
     /** Which part of the page the area is in. Default 'view'. */
     box?: PdfBox;
+    /** The page the area is measured on is this much wider than its box on each side: the area's corner is that page's. */
+    pageBox?: PageBox | null;
     /** Make a canvas for the area: it is given the area's size in whole pixels. */
     createCanvas(width: number, height: number): C;
 }
@@ -211,16 +233,22 @@ export class PdfReader {
         if (!(options.scale > 0) || !Number.isFinite(options.scale)) {
             throw new RangeError(`PDF render scale ${options.scale} is not a positive number.`);
         }
+        const wider = options.pageBox ? assertPageBox(options.pageBox) : null;
         const page = await doc.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: options.scale });
+        // The page's own area keeps its place: it is drawn so far in from the canvas's corner, and nowhere else changes.
+        const viewport = wider
+            ? page.getViewport({ scale: options.scale, offsetX: wider.left * options.scale, offsetY: wider.top * options.scale })
+            : page.getViewport({ scale: options.scale });
         if (!(viewport.width >= 1) || !(viewport.height >= 1)) {
             throw new Error(`PDF page ${pageNumber} has no size (${viewport.width} x ${viewport.height} pixels).`);
         }
-        const canvas = options.createCanvas(viewport.width, viewport.height);
+        const width = viewport.width + (wider ? (wider.left + wider.right) * options.scale : 0);
+        const height = viewport.height + (wider ? (wider.top + wider.bottom) * options.scale : 0);
+        const canvas = options.createCanvas(width, height);
         const context = canvas.getContext('2d');
         if (!context) throw new Error('The browser could not make a canvas to draw this PDF page on.');
         await page.render({ canvas: null, canvasContext: context, viewport }).promise;
-        return { canvas, viewport: { width: viewport.width, height: viewport.height } };
+        return { canvas, viewport: { width, height } };
     }
 
     /**
@@ -237,8 +265,13 @@ export class PdfReader {
         if (![x, y, width, height].every(Number.isFinite) || !(width >= 1) || !(height >= 1)) {
             throw new RangeError(`A part of a page must be a box at least a pixel across, not ${JSON.stringify(options.area)}.`);
         }
+        const wider = options.pageBox ? assertPageBox(options.pageBox) : null;
         const page = await doc.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: options.scale, offsetX: -x, offsetY: -y });
+        const viewport = page.getViewport({
+            scale: options.scale,
+            offsetX: -x + (wider ? wider.left * options.scale : 0),
+            offsetY: -y + (wider ? wider.top * options.scale : 0),
+        });
         const canvas = options.createCanvas(Math.round(width), Math.round(height));
         const context = canvas.getContext('2d');
         if (!context) throw new Error('The browser could not make a canvas to draw this PDF page on.');

@@ -28,12 +28,12 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
 
         await clickTile(page, 1);
         expect(await selected(page)).toEqual([1]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+        await expect(deleteButton(page)).toHaveText('Delete 1 selected');
         expect(await hook(page, 'getUi')).toMatchObject({ dragAction: 'none', isDragging: false });
 
         await clickTile(page, 2, ['Shift']);
         expect(await selected(page)).toEqual([1, 2]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (2)');
+        await expect(deleteButton(page)).toHaveText('Delete 2 selected');
         await clickTile(page, 1, ['Shift']);
         expect(await selected(page)).toEqual([2]);
         await clickTile(page, 1, ['Shift']);
@@ -46,7 +46,7 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
 
         await clickCanvas(page, EMPTY);
         expect(await selected(page)).toEqual([]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected');
+        await expect(deleteButton(page)).toHaveText('Delete');
         expect(await depth(page)).toBe(d0);
     });
 
@@ -115,7 +115,7 @@ test.describe('@C05 Define view: select, move, resize, marquee', () => {
             },
         });
         expect(await hook(page, 'getUi')).toMatchObject({ dragAction: 'none', isDragging: false, selected: [0, 1] });
-        await expect(deleteButton(page)).toHaveText('Delete Selected (2)');
+        await expect(deleteButton(page)).toHaveText('Delete 2 selected');
 
         await dragCanvas(page, { x: 1160, y: 100 }, { x: 850, y: 250 }, { shift: true });
         expect(await selected(page)).toEqual([0, 1, 2, 3]);
@@ -142,7 +142,7 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         await deleteButton(page).click();
         expect(await tiles(page)).toEqual([before[0], ...before.slice(3)]);
         expect(await selected(page)).toEqual([]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected');
+        await expect(deleteButton(page)).toHaveText('Delete');
 
         await clickTile(page, 0);
         await page.keyboard.press('Delete');
@@ -171,7 +171,7 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         await clickTile(page, 1);
         await page.locator('#btn-select-matching-color').click();
         expect(await selected(page)).toEqual([1, 3, 9]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (3)');
+        await expect(deleteButton(page)).toHaveText('Delete 3 selected');
 
         // It only adds, and it matches the tile selected first.
         await clickTile(page, 4);
@@ -179,6 +179,68 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         await page.locator('#btn-select-matching-color').click();
         expect(await selected(page)).toEqual([0, 4, 12]);
         expect(await depth(page)).toBe(d0);
+    });
+
+    // KD110 (found on a board of cards, where the first card placed is selected): the count used to be written as the
+    // tool's whole content, "Delete Selected (1)", which took out its picture and its word and did not fit the card.
+    test('the Delete tool stays a picture with its word under it whatever is selected; its name says how many', async ({ page }) => {
+        await startKaraoke(page, { board: 'two-page' });
+        const del = deleteButton(page);
+        /** The tool as it is seen: its picture, its word and where the word is, its size, and anything wider than it. */
+        const card = () => del.evaluate((b: HTMLElement) => {
+            const box = b.getBoundingClientRect();
+            const pic = b.querySelector<SVGElement>('.rail-ico svg');
+            const word = b.querySelector<HTMLElement>('.rail-lbl');
+            const count = b.querySelector<HTMLElement>('.rail-count')?.getBoundingClientRect();   // made when first needed
+            const shown = (r: DOMRect) => r.width > 0 && r.height > 0;
+            return {
+                picture: pic ? pic.querySelector('use')!.getAttribute('href') : null,
+                pictureInCard: !!pic && shown(pic.getBoundingClientRect()) && pic.getBoundingClientRect().top >= box.top && pic.getBoundingClientRect().bottom <= box.bottom,
+                word: word ? word.textContent : null,
+                wordUnderCard: !!word && shown(word.getBoundingClientRect()) && word.getBoundingClientRect().top >= box.bottom,
+                wordCut: !!word && word.scrollWidth > word.clientWidth,
+                size: [box.width, box.height],
+                wider: b.scrollWidth > b.clientWidth,   // across only: the word hangs under the card by design
+                countInSight: !!count && (count.width > 1 || count.height > 1),
+                hint: b.title,
+            };
+        });
+        const asDrawn = await card();
+        expect(asDrawn).toEqual({
+            picture: '#pi-bin', pictureInCard: true, word: 'Delete', wordUnderCard: true, wordCut: false,
+            size: [asDrawn.size[0], asDrawn.size[0]], wider: false, countInSight: false, hint: 'Delete selected tile',
+        });
+        await expect(del).toHaveAccessibleName('Delete');
+
+        // One tile, several, a colour's worth, none: the card is the same card each time.
+        await clickTile(page, 1);
+        expect(await card()).toEqual(asDrawn);
+        await expect(del).toHaveAccessibleName('Delete 1 selected');
+        await expect(del).toHaveText('Delete 1 selected');   // the tool's own text, read without its layout: the words do not run together
+        await clickTile(page, 2, ['Shift']);
+        expect(await card()).toEqual(asDrawn);
+        await expect(del).toHaveAccessibleName('Delete 2 selected');
+        await page.locator('#btn-select-matching-color').click();
+        const matched = (await selected(page)).length;
+        expect(matched).toBeGreaterThan(2);
+        expect(await card()).toEqual(asDrawn);
+        await expect(del).toHaveAccessibleName(`Delete ${matched} selected`);
+
+        // Turning the page lets go of the selection, and the name says so.
+        await page.locator('#btn-next-page').click();
+        await defineReady(page);
+        expect(await selected(page)).toEqual([]);
+        expect(await card()).toEqual(asDrawn);
+        await expect(del).toHaveAccessibleName('Delete');
+
+        // Pressing it takes what was selected, and leaves the card as it was.
+        await clickTile(page, 4);
+        await clickTile(page, 5, ['Shift']);
+        await expect(del).toHaveAccessibleName('Delete 2 selected');
+        await del.click();
+        expect((await hook(page, 'getPages'))[1].tiles).toHaveLength(7);
+        expect(await card()).toEqual(asDrawn);
+        await expect(del).toHaveAccessibleName('Delete');
     });
 
     test('clear page: asks first; Cancel, Escape and the backdrop keep the tiles; an empty page clears without asking', async ({ page }) => {
@@ -209,7 +271,7 @@ test.describe('@C05 Define view: delete, match colour, clear page', () => {
         // Only the page on show is cleared.
         expect((await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([0, 9]);
         expect(await selected(page)).toEqual([]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected');
+        await expect(deleteButton(page)).toHaveText('Delete');
 
         await clear.click();
         await expect(modal).toHaveCount(0);
@@ -338,7 +400,7 @@ test.describe('@C05 Define view: add tile and custom pictures', () => {
         await page.locator('#btn-add-tile').click();
         expect(await tiles(page)).toEqual([{ x: 322, y: 486.5, width: 150, height: 150, direction: '', custom: false }]);
         expect(await selected(page)).toEqual([0]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+        await expect(deleteButton(page)).toHaveText('Delete 1 selected');
 
         await page.locator('#btn-add-tile').click();
         expect((await tiles(page)).map((t) => [t.x, t.y])).toEqual([[322, 486.5], [322, 486.5]]);

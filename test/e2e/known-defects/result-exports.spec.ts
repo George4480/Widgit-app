@@ -6,21 +6,23 @@
 
 import { deflateSync } from 'node:zlib';
 import type { Locator, Page } from '@playwright/test';
+import type { PictureDraw } from '../../../src/testing/hooks';
+import { LANE_GAP, LANE_PAD, LANE_RING, RING_CONTRAST } from '../../../src/runtime/lane-cards';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
-import { analyseVideo, exportOutcome, FPS, readExportMessage } from '../support/exports';
-import { buildProject } from '../support/project';
+import { analyseVideo, exportOutcome, FPS, readExportMessage, songSec } from '../support/exports';
+import { buildProject, loadSpec } from '../support/project';
 import { armFault, exportFaults, faultsFired, hidePage } from '../support/export-faults';
 import { revealSettings } from '../support/settings';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
-    openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
+    modeButton, openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
     syncReady, tapTiles, timedProject, timings,
 } from '../characterisation/c06-09-helpers';
 import {
-    ACCENT, collectDownloads, colourBox, colourBoxes, drawnRects, encoderCounts, encoderProbe, FAST_PATH_MUXER, frame, muxingApp,
-    pixelAt, recorderRefusals, recordingLeft, recordingMark, recordingProbe, renderUnderWay, resultReady, rgb, segButton, setMode,
-    toResult, VOICE_COLOURS, type DrawnRect, type PresentationMode,
+    ACCENT, collectDownloads, colourBox, colourBoxes, contrastOf, drawnRects, encoderCounts, encoderProbe, FAST_PATH_MUXER, frame,
+    muxingApp, pixelAt, pixelsAt, recorderRefusals, recordingLeft, recordingMark, recordingProbe, renderUnderWay, resultReady, rgb,
+    segButton, setMode, toResult, VOICE_COLOURS, type DrawnRect, type PresentationMode,
 } from '../characterisation/c10-11-helpers';
 
 const fmt = (n: number) => n.toFixed(1);
@@ -492,12 +494,11 @@ test('a recording that stops partway lets go of its sound once, with no error', 
 
 // ---- Row 10: the Result view ---------------------------------------------
 
-test.fail('towards "Later" on the latency slider, a tile\'s picture appears later than its tap', {
-    tag: ['@known-defect', '@KD24', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'drawPreviewFrame adds the offset to the time it draws (index.tsx 6120: time = rawTime + latencyOffset), so the slider\'s "Later" end (+1 s, index.html 2401-2406) shows every picture earlier than its tap, and "Earlier" later. Plan: known defect.',
-    },
+// KD24, fixed (pending release): the slider's ends were marked the wrong way round. Its high end, marked "Later", drew
+// every picture earlier than its tap. The value kept and what it does are as they were, so no project's video changes:
+// the ends now say what they do (the high end Earlier), and the words beside the slider say how far and which way.
+test('the timing slider\'s Earlier end shows every picture earlier than its tap, and its words say which way', {
+    tag: ['@KD24', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -505,46 +506,73 @@ test.fail('towards "Later" on the latency slider, a tile\'s picture appears late
     await setMode(page, 'spotlight');
     const tile1 = await frame(page, 1.75);
     const tile2 = await frame(page, 3.25);
-    await page.locator('#latency-slider').fill('500');
+    const slider = page.locator('#latency-slider');
+    const words = page.locator('#latency-way');
+    /** Which tile shows just before and after 2.0 s and 3.0 s: tile 2 is tapped at 2.5 s. */
+    const around = async (): Promise<string> => {
+        let out = '';
+        for (const t of [1.95, 2.05, 2.95, 3.05]) {
+            const f = await frame(page, t);
+            out += f === tile1 ? '1' : f === tile2 ? '2' : '-';
+        }
+        return out;
+    };
+    await expect(page.locator('#result-view .latency-ends span'), 'the low end and the high end').toHaveText(['Later', 'Earlier']);
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.00 s (with the music)');
+    expect(await around(), 'no correction: the change at 2.5 s').toBe('1122');
+
+    await slider.fill('500');
     expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
-    const shown: Record<string, string> = {};
-    for (const t of [2.05, 2.95, 3.05]) {
-        const f = await frame(page, t);
-        shown[t.toFixed(2)] = f === tile1 ? 'tile 1' : f === tile2 ? 'tile 2' : 'neither';
-    }
-    expect(shown, 'tile 2 is tapped at 2.5 s; the slider is 0.5 s towards Later')
-        .toEqual({ '2.05': 'tile 1', '2.95': 'tile 1', '3.05': 'tile 2' });
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.50 s earlier than the music');
+    await expect(slider).toHaveAttribute('aria-valuetext', '0.50 seconds earlier than the music');
+    expect(await around(), 'half a second towards Earlier: the change at 2.0 s').toBe('1222');
+
+    await slider.fill('-500');
+    await expect(page.locator('#result-view label[for="latency-slider"]')).toHaveText('Picture timing: 0.50 s later than the music');
+    await expect(slider).toHaveAttribute('aria-valuetext', '0.50 seconds later than the music');
+    expect(await around(), 'half a second towards Later: the change at 3.0 s').toBe('1112');
+
+    await slider.fill('0');
+    await expect(words).toHaveText('(with the music)');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'with the music');
 });
 
-test.fail('after Undo restores the latency, the slider shows it', {
-    tag: ['@known-defect', '@KD25', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Undo restores latencyOffset from the snapshot (applyHistorySnapshot, index.tsx 8241) but leaves #latency-slider and #latency-val as they were, so the slider shows a value the video no longer uses. Plan: known defect.',
-    },
+// KD25, fixed (pending release) by KD73's change: Undo put the timing correction back and left the slider and its number
+// showing the value undone. Undo now sets all of the control. (When this was recorded the slider took no undo step of
+// its own; it has since, so each move of it is undone by itself.)
+test('after Undo restores the timing correction, the slider, its number and its words show it', {
+    tag: ['@KD25', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
     const slider = page.locator('#latency-slider');
+    const shown = async () => ({
+        correction: (await hook(page, 'getTiming')).latencyOffset,
+        slider: await slider.inputValue(),
+        number: ((await page.locator('#latency-val').textContent()) ?? '').trim(),
+        words: ((await page.locator('#latency-way').textContent()) ?? '').trim(),
+        read: await slider.getAttribute('aria-valuetext'),
+    });
     const stagesOn = page.locator('#scaffold-result-enabled');
-    // The slider takes no undo step itself: the stages switch takes the snapshots.
     await slider.fill('250');
     await stagesOn.check();
-    await slider.fill('500');
-    await stagesOn.uncheck();
-    expect(await hook(page, 'getTiming')).toEqual({ latencyOffset: 0.5 });
+    await slider.fill('-500');
+    expect(await shown()).toEqual({ correction: -0.5, slider: '-500', number: '0.50', words: 'later than the music', read: '0.50 seconds later than the music' });
     await page.locator('#btn-global-undo').click();
-    await expect.poll(async () => (await hook(page, 'getTiming')).latencyOffset).toBe(0.25);
-    expect([await slider.inputValue(), await page.locator('#latency-val').textContent()], 'slider and read-out')
-        .toEqual(['250', '0.25']);
+    await expect.poll(shown, 'the move to -0.5 s undone').toEqual({ correction: 0.25, slider: '250', number: '0.25', words: 'earlier than the music', read: '0.25 seconds earlier than the music' });
+    await page.locator('#btn-global-undo').click();
+    await expect(stagesOn, 'the stages switch undone; the correction is as it was').not.toBeChecked();
+    expect(await shown()).toMatchObject({ correction: 0.25, slider: '250', number: '0.25' });
+    await page.locator('#btn-global-undo').click();
+    await expect.poll(shown, 'the first move undone').toEqual({ correction: 0, slider: '0', number: '0.00', words: '(with the music)', read: 'with the music' });
 });
 
-test.fail('a stage chosen on the Result view is announced in a polite live region there', {
-    tag: ['@known-defect', '@KD26', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Previewing a stage (setScaffoldPreviewLevel, index.tsx 4460) announces nothing, and the stage-look buttons announce through announceScaffold (index.tsx 4300) into #scaffold-status, which is in the Sync view, so nothing is read out on the Result view. Plan: known defect.',
-    },
+// KD26, fixed (pending release): what a stage control had just done was written into one line, #scaffold-status, which is
+// in the Sync view, so on the Result view nothing was read out. The Result view's practice section now has a line of
+// its own (#scaffold-result-status), a polite live region: it says which stage the preview and the videos show, and each
+// change made there.
+test('a stage chosen on the Result view is announced in a polite live region there', {
+    tag: ['@KD26', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -553,14 +581,28 @@ test.fail('a stage chosen on the Result view is announced in a polite live regio
     expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
     const live = page.locator('#result-view').locator('[aria-live="polite"], [role="status"]').filter({ hasText: /stage 1/i });
     await expect(live.first(), 'a visible polite live region in the Result view that names stage 1').toBeVisible({ timeout: 2_000 });
+    // It is the practice section's own line, and it says which stage the preview and the videos show.
+    const said = page.locator('#scaffold-result-status');
+    await expect(said).toHaveAttribute('role', 'status');
+    await expect(said).toHaveAttribute('aria-live', 'polite');
+    const assigned = (await hook(page, 'getStages')).tiles.filter(Boolean).length;
+    await expect(said).toHaveText(`${assigned} tile(s) assigned. Previewing stage 1 — stripped tiles show the picture, with the word covered.`);
+    // A change to the stage's look is said there too, and full support again.
+    await modeButton(page, 'Word only', '#scaffold-result-mode-buttons').click();
+    await expect(said).toHaveText('Stage 1 now shows the word, with the picture covered.');
+    await previewButton(page, 'Full support', '#scaffold-result-preview-buttons').click();
+    await expect(said).toHaveText(`${assigned} tile(s) assigned. Previewing full support.`);
+    // With the stages switched off there is nothing to say.
+    await page.locator('#scaffold-result-enabled').uncheck();
+    await expect(said).toHaveText('');
 });
 
-test.fail('with a round on, a presentation mode that cannot show it says so where the round is set up', {
-    tag: ['@known-defect', '@KD27', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In any mode but Conveyor, updateRoundCanonStatus (index.tsx 5859) writes a warning into #round-status (and #canon-status) that the round or canon will not be shown (roundCanonModeWarning, index.tsx 5853), but the Round and Canon sections carry data-hide-in-sheet (index.html 2572, 2622) and are hidden in every mode but Conveyor (index.html 1709), so the warning is never seen. Found in Release 0.',
-    },
+// KD27, fixed (pending release): only the Conveyor draws a round or a canon, and a round or a canon set up in another
+// presentation is warned of in its own group (roundCanonModeWarning), but every other presentation hid that group, so
+// the warning was never seen. A round or a canon that is switched on now keeps its group, and its row in the drop-down,
+// in every presentation (applyModeOptions); switched off, it is offered in the Conveyor alone, as before.
+test('with a round on, a presentation mode that cannot show it says so where the round is set up', {
+    tag: ['@KD27', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -569,6 +611,23 @@ test.fail('with a round on, a presentation mode that cannot show it says so wher
     const status = page.locator('#round-status');
     await expect(status).toContainText('The Spotlight presentation plays a single voice');
     await expect(status, 'the warning').toBeVisible({ timeout: 2_000 });
+    // A group's row in the drop-down: the list item that holds the button naming the group, and carries its mark.
+    const row = (group: string) => page.locator('#style-picker-list li').filter({ has: page.locator(`.style-picker-opt[data-drawer="drawer-${group}"]`) });
+    await expect(row('round'), 'the round\'s row in the drop-down is kept with its group').not.toHaveAttribute('data-mode-off');
+    // The canon is off, and the Spotlight has no use for its group: it is not offered, as before.
+    await expect(page.locator('#drawer-canon'), 'the canon\'s group, with the canon off').toBeHidden();
+    await expect(row('canon')).toHaveAttribute('data-mode-off');
+    // Switched off where the warning stands, the round's group goes too.
+    await page.locator('#style-round-enabled').uncheck();
+    await expect(page.locator('#drawer-round'), 'the round\'s group, with the round off').toBeHidden();
+    await expect(row('round')).toHaveAttribute('data-mode-off');
+    // The same for a canon: set up in the Conveyor, then shown where it cannot be drawn.
+    await setMode(page, 'conveyor');
+    await page.locator('#style-canon-enabled').check();
+    await setMode(page, 'spotlight');
+    await expect(page.locator('#canon-status')).toContainText('The Spotlight presentation plays a single voice');
+    await expect(page.locator('#canon-status'), 'the canon\'s warning').toBeVisible({ timeout: 2_000 });
+    await expect(page.locator('#drawer-round'), 'the round\'s group, with the canon on').toBeHidden();
 });
 
 // KD14, fixed in slice B1: Finish keeps the song's list when it still matches the order (so its times survive), and the
@@ -742,23 +801,58 @@ test('a custom picture keeps its own shape where it is drawn', {
 // ring is checked against the ring's colour in the frame's pixels, so the
 // measuring itself is tested.
 
-interface CardReport { missing: string[]; measuring: string[]; problems: string[]; sizes: string[] }
+interface CardReport {
+    missing: string[]; measuring: string[]; problems: string[]; sizes: string[];
+    /** A lane's row: a card cut by the frame or under the label, a ring that is not round the card in focus, a picture out of shape or outside its card. */
+    rows: string[];
+    /** The card in focus: a ring that does not stand out from its lane, or is not the voice's colour. */
+    focus: string[];
+    /** How far each lane's ring stands out from its lane, in the frame's own pixels (1 to 21). */
+    rings: number[];
+    /** The clear space between each two neighbouring cards, as a share of a card's width. */
+    gaps: number[];
+    /** Each lane's card, width over height. */
+    shapes: number[];
+    /** How many cards each lane shows. */
+    counts: number[];
+}
+const cardReport = (): CardReport => ({ missing: [], measuring: [], problems: [], sizes: [], rows: [], focus: [], rings: [], gaps: [], shapes: [], counts: [] });
 
 /** A rectangle with a stroke of `lw` around it, as pixels cover it. */
 const outer = (r: DrawnRect) => ({ x0: r.x - r.lineWidth / 2, y0: r.y - r.lineWidth / 2, x1: r.x + r.w + r.lineWidth / 2, y1: r.y + r.h + r.lineWidth / 2 });
 
-/** Check every lane of one round or canon frame; `what` names the project and active size. */
-async function checkLanes(page: Page, report: CardReport, what: string, voices: number, t: number, height: number) {
+/** One lane as a frame drew it: its cards, the highlighted one, the ring and the label. */
+interface LaneDrawn { v: number; lane: string; tint: string; cards: DrawnRect[]; ring: DrawnRect; pill: DrawnRect; hi: DrawnRect }
+
+/**
+ * Check every lane of one round or canon frame; `what` names the project and active size. Gives back the lanes it
+ * found and every picture the frame drew.
+ */
+async function checkLanes(
+    page: Page, report: CardReport, what: string, voices: number, t: number, height: number,
+): Promise<{ lanes: LaneDrawn[]; pictures: PictureDraw[] }> {
     const width = Math.round((height * 16) / 9);
-    const { png, rects } = await drawnRects(page, t, height);
+    // Every picture drawn in the same frame is noted too: where, how large, and the size of what it was drawn from.
+    await hook(page, 'logTileDraws', true);
+    let pictures: PictureDraw[] = [];
+    let drawn: Awaited<ReturnType<typeof drawnRects>>;
+    try {
+        drawn = await drawnRects(page, t, height);
+    } finally {
+        pictures = (await hook(page, 'logTileDraws', false)).filter((d) => d.frame[0] === width && d.frame[1] === height);
+    }
+    const { png, rects } = drawn;
     const bandH = height / voices;
     const label = `${what}, ${voices} voices, ${width}x${height}, ${t} s`;
-    const lanes = [];
+    const lanes: LaneDrawn[] = [];
     for (let v = 0; v < voices; v++) {
         const tint = VOICE_COLOURS[v];
-        const mine = (r: DrawnRect) => r.style === tint && Math.floor((r.y + r.h / 2) / bandH) === v;
+        const here = (r: DrawnRect) => Math.floor((r.y + r.h / 2) / bandH) === v;
+        const mine = (r: DrawnRect) => r.style === tint && here(r);
         const cards = rects.filter((r) => r.op === 'fill' && r.alpha < 0.5 && mine(r));
-        const rings = rects.filter((r) => r.op === 'stroke' && mine(r));
+        // The ring is the voice's colour or a shade of it (KD28: made to stand out from its lane), so it is found by
+        // its lane, not by its colour.
+        const rings = rects.filter((r) => r.op === 'stroke' && here(r));
         const pill = rects.find((r) => r.op === 'fill' && r.alpha >= 0.5 && mine(r));
         const hi = cards.find((r) => Math.abs(r.alpha - 0.22) < 0.005);
         const lane = `${label}: lane ${v + 1}`;
@@ -774,13 +868,14 @@ async function checkLanes(page: Page, report: CardReport, what: string, voices: 
     // from the lane's middle to just past the edge (pictures can hold the
     // tint). An edge outside the frame isn't checked, and lanes drawn later can
     // cover a ring's bottom, so the bottom is checked on the last lane only.
-    const queries = lanes.flatMap(({ tint, ring, pill }) => {
+    const queries = lanes.flatMap(({ ring, pill }) => {
         const o = outer(ring), m = ring.lineWidth + 1;
         const cy = ring.y + ring.h / 2, cx = ring.x + ring.w / 2;
+        const colour = rgb(ring.style);
         return [
-            { colour: rgb(tint), tolerance: 24, region: { x0: pill.x + pill.w + 2, y0: cy - 1, x1: width, y1: cy + 2 } },
-            { colour: rgb(tint), tolerance: 24, region: { x0: cx - 1, y0: Math.max(0, o.y0 - m), x1: cx + 2, y1: cy } },
-            { colour: rgb(tint), tolerance: 24, region: { x0: cx - 1, y0: cy, x1: cx + 2, y1: Math.min(height, o.y1 + m) } },
+            { colour, tolerance: 24, region: { x0: pill.x + pill.w + 2, y0: cy - 1, x1: width, y1: cy + 2 } },
+            { colour, tolerance: 24, region: { x0: cx - 1, y0: Math.max(0, o.y0 - m), x1: cx + 2, y1: cy } },
+            { colour, tolerance: 24, region: { x0: cx - 1, y0: cy, x1: cx + 2, y1: Math.min(height, o.y1 + m) } },
         ];
     });
     const boxes = await colourBoxes(page, png, queries);
@@ -798,7 +893,71 @@ async function checkLanes(page: Page, report: CardReport, what: string, voices: 
         }
     });
 
-    for (const { v, lane, cards, ring, hi } of lanes) {
+    // The card in focus is plain to see: its ring stands out from its lane, measured in the frame's own pixels. The
+    // lane's colour is read beside the frame's right edge, which every row keeps clear, in the middle of the lane; the
+    // ring's is read on its left side, in the middle of its width.
+    const seen = await pixelsAt(page, png, lanes.flatMap(({ v, ring }) => [
+        { x: width - 2, y: Math.round(bandH * (v + 0.5)) },
+        { x: Math.round(ring.x), y: Math.round(ring.y + ring.h / 2) },
+    ]));
+    lanes.forEach(({ lane, tint, ring }, i) => {
+        const [laneColour, ringColour] = [seen[2 * i], seen[2 * i + 1]];
+        const stands = contrastOf(ringColour, laneColour);
+        report.rings.push(stands);
+        if (stands < RING_CONTRAST) report.focus.push(`${lane}: its ring (${ringColour}) stands out ${stands.toFixed(2)} to 1 from its lane (${laneColour})`);
+        if (Math.max(...ringColour.map((c, j) => Math.abs(c - rgb(ring.style)[j]))) > 2) {
+            report.focus.push(`${lane}: the ring is drawn in ${ring.style}; the pixel on it is ${ringColour}`);
+        }
+        // As wide as the frame's scale makes it: 3 pixels in a frame 360 tall.
+        if (Math.abs(ring.lineWidth - LANE_RING * height / 360) > 0.01) {
+            report.focus.push(`${lane}: the ring is ${ring.lineWidth} px wide, not ${LANE_RING * height / 360}`);
+        }
+        // The voice's own colour, or a shade of it: no channel stronger than the voice's, each the same share of it.
+        const [own, drawn] = [rgb(tint), rgb(ring.style)];
+        const share = drawn[own.indexOf(Math.max(...own))] / Math.max(...own);
+        if (share > 1 || share < 0.8 || own.some((c, j) => Math.abs(drawn[j] - c * share) > 1.5)) {
+            report.focus.push(`${lane}: the ring is ${ring.style}, which is not the voice's ${tint} or a darker shade of it`);
+        }
+    });
+
+    // One size of card in every lane of the frame, not only within each.
+    for (const { lane, hi } of lanes.slice(1)) {
+        const first = lanes[0].hi;
+        if (Math.abs(hi.w - first.w) > 1 || Math.abs(hi.h - first.h) > 1) {
+            report.rows.push(`${lane}: its cards are ${fmt(hi.w)} x ${fmt(hi.h)}, lane 1's ${fmt(first.w)} x ${fmt(first.h)}`);
+        }
+    }
+    // No picture is stretched, and each is inside a card: drawn in the shape of what it was drawn from, to 1%.
+    const allCards = lanes.flatMap((l) => l.cards);
+    if (pictures.length < allCards.length) report.rows.push(`${label}: ${pictures.length} pictures drawn for ${allCards.length} cards`);
+    for (const d of pictures) {
+        const [x, y] = d.at, [w, h] = d.drawn;
+        const own = d.source[0] / d.source[1], shown = w / h;
+        if (Math.abs(shown / own - 1) > 0.01) {
+            report.rows.push(`${label}: tile ${d.tile + 1} is drawn ${fmt(w)} x ${fmt(h)} (${shown.toFixed(3)}) from a picture ${d.source.join(' x ')} (${own.toFixed(3)})`);
+        }
+        const holds = (c: DrawnRect) => x >= c.x - 0.5 && y >= c.y - 0.5 && x + w <= c.x + c.w + 0.5 && y + h <= c.y + c.h + 0.5;
+        if (!allCards.some(holds)) report.rows.push(`${label}: tile ${d.tile + 1}'s picture at ${fmt(x)}, ${fmt(y)}, ${fmt(w)} x ${fmt(h)}, is inside no card`);
+    }
+
+    for (const { v, lane, cards, ring, hi, pill } of lanes) {
+        // The row: every card whole in the frame and clear of the lane's label, no two overlapping, and the clear space
+        // between two a share of a card.
+        const row = [...cards].sort((a, b) => a.x - b.x);
+        for (const c of row) {
+            if (c.x < pill.x + pill.w || c.x + c.w > width) {
+                report.rows.push(`${lane}: a card spans x ${fmt(c.x)}-${fmt(c.x + c.w)}; the label ends at ${fmt(pill.x + pill.w)} and the frame at ${width}`);
+            }
+        }
+        for (let i = 1; i < row.length; i++) report.gaps.push((row[i].x - row[i - 1].x - row[i - 1].w) / hi.w);
+        report.shapes.push(hi.w / hi.h);
+        report.counts.push(row.length);
+        // The card in focus: the ring is round it and no other, and no other card is drawn as strongly.
+        if ([ring.x - hi.x, ring.y - hi.y, ring.w - hi.w, ring.h - hi.h].some((d) => Math.abs(d) > 0.5)) {
+            report.rows.push(`${lane}: the ring is at ${fmt(ring.x)}, ${fmt(ring.y)}, ${fmt(ring.w)} x ${fmt(ring.h)}, the highlighted card at ${fmt(hi.x)}, ${fmt(hi.y)}, ${fmt(hi.w)} x ${fmt(hi.h)}`);
+        }
+        // (0.14 at the style's own strength of 0.7 for a card after and 0.4 for one before: half the highlighted card's 0.22 at most.)
+        if (cards.some((c) => c !== hi && c.alpha > 0.14 * 0.7 + 0.005)) report.focus.push(`${lane}: a card that is not in focus is drawn too strongly`);
         const top = bandH * v, bottom = bandH * (v + 1), clear = bandH * 0.04;
         const hx = hi.x + hi.w / 2;
         // Name each card by its place: the highlighted one, or the n-th next / previous.
@@ -825,11 +984,12 @@ async function checkLanes(page: Page, report: CardReport, what: string, voices: 
             report.problems.push(`${lane}: the ring (${ring.lineWidth} px) spans y ${fmt(o.y0)}-${fmt(o.y1)}; ${within}`);
         }
     }
+    return { lanes, pictures };
 }
 
 /** Every lane of rounds and canons of 2, 3 and 4 voices, at two active sizes, at 360p and 720p. */
 async function laneReport(page: Page): Promise<CardReport> {
-    const report: CardReport = { missing: [], measuring: [], problems: [], sizes: [] };
+    const report = cardReport();
     const activeSize = page.locator('#style-active-scale');
     // Times when every lane shows a highlighted tile and a neighbour.
     for (const [project, t, counts] of [['round', 16.5, [3, 2]], ['canon', 12.5, [3, 4, 2]]] as const) {
@@ -861,24 +1021,259 @@ test('in round and canon lanes every card stays inside its own lane', {
     expect(report.problems, 'cards that leave their lane').toEqual([]);
 });
 
-test.fail('in round and canon lanes every card is one size', {
-    tag: ['@known-defect', '@KD28', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'drawVoiceConveyor draws the highlighted tile at the active size and its neighbours at the next and previous sizes (0.7 and smaller), as the conveyor does. Whether a lane\'s cards should be one size is the owner\'s decision, asked on 18 December; until then this stays open.',
-    },
+// KD28, fixed (pending release): a lane's cards were drawn at three sizes, the highlighted tile at the style's active
+// size and its neighbours at the next and previous sizes, each card the shape of its own picture, the nearest ones
+// partly under the highlighted card. The owner, 22 December: "consistent card sizing within round and canon lanes,
+// proportionate spacing, clear focus emphasis and no image distortion." Every card in a lane is now one size
+// (src/runtime/lane-cards.ts), and so in every lane of the frame.
+test('in round and canon lanes every card is one size', {
+    tag: ['@KD28', '@C10'],
 }, async ({ page }) => {
     test.setTimeout(120_000);
     const report = await laneReport(page);
     expect(report.missing, 'lanes without a highlighted card, a neighbour, a ring and a label').toEqual([]);
     expect(report.sizes, 'cards that differ in size').toEqual([]);
+    // And the rest of the decision, on the same 100 lanes (rounds of two and three, canons of two, three and four, at
+    // two of the style's sizes and two frame sizes): no card is cut by the frame or under the lane's label, one size
+    // from lane to lane, the ring round the card in focus alone, and every picture in its own shape inside its card.
+    expect(report.rows, 'rows that are not whole, rings that are not round the card in focus, pictures out of shape').toEqual([]);
+    // Rounds of three and two groups, canons of three, four and two voices, each at two sizes and two frames.
+    expect(report.shapes.length, 'lanes measured').toBe((3 + 2 + 3 + 4 + 2) * 2 * 2);
+    // The card in focus is plain to see: every lane's ring stands out 3 to 1 or more from its lane in the frame's
+    // pixels (the green's and the amber's own colours measure 2.9 and 2.8), and is the voice's colour or a shade of it.
+    expect(report.focus, 'rings that do not stand out, or cards beside them drawn as strongly').toEqual([]);
+    expect(report.rings.length, 'rings measured').toBe(report.shapes.length);
+    expect(Math.min(...report.rings), 'the weakest ring against its lane').toBeGreaterThanOrEqual(RING_CONTRAST);
+    // The clear space between two cards is one share of a card everywhere: the style's own gap, 12%.
+    expect(report.gaps.length, 'gaps measured: two or more a lane, taken together').toBeGreaterThanOrEqual(2 * report.shapes.length);
+    expect(Math.min(...report.gaps), 'the smallest gap, as a share of a card').toBeGreaterThan(LANE_GAP - 0.005);
+    expect(Math.max(...report.gaps), 'the largest gap, as a share of a card').toBeLessThan(LANE_GAP + 0.005);
+    // One shape of card throughout: the tiles' own, with the padding all round.
+    expect(Math.max(...report.shapes) / Math.min(...report.shapes), 'the widest card\'s shape over the narrowest\'s').toBeLessThan(1.01);
 });
 
-test.fail('the highlighted card is one size whatever the shape of the tile\'s picture, in every presentation mode', {
-    tag: ['@known-defect', '@KD28', '@C10'],
+test('in round and canon lanes the style\'s gap, its numbers of cards and its tile size change the row, and every card stays one size and whole', {
+    tag: ['@KD28', '@C10'],
+}, async ({ page }) => {
+    test.setTimeout(180_000);
+    const style = () => hook(page, 'getStyle');
+    for (const [project, t, counts] of [['canon', 12.5, [3, 2, 4]], ['round', 16.5, [3, 2]]] as const) {
+        await buildProject(page, project);
+        await resultReady(page);
+        const sizeAt = async (voices: number, height = 720) => {
+            await segButton(page, `${project}Voices`, voices).click();
+            await expect.poll(async () => (await style())[project === 'round' ? 'roundVoices' : 'canonVoices']).toBe(voices);
+            const report = cardReport();
+            const { lanes } = await checkLanes(page, report, `${project}, ${voices} voices`, voices, t, height);
+            expect(report.missing, `${project}, ${voices} voices`).toEqual([]);
+            expect([report.sizes, report.rows, report.problems, report.focus], `${project}, ${voices} voices: sizes, rows, lanes and focus`).toEqual([[], [], [], []]);
+            return { ...report, card: lanes[0].hi };
+        };
+        // As the project comes: one card before and two after.
+        const first = await sizeAt(3);
+        expect(Math.max(...first.counts), `${project}: cards in the fullest lane`).toBe(4);
+
+        // "Gap between tiles" at twice the style's own: the gaps are twice the share of a card, and the cards still fit.
+        await page.locator('#style-spacing').fill('300');
+        await expect.poll(async () => (await style()).spacing).toBe(300);
+        const wide = await sizeAt(3);
+        expect(Math.min(...wide.gaps), `${project}: the smallest gap at twice the spacing`).toBeGreaterThan(2 * LANE_GAP - 0.005);
+        expect(Math.max(...wide.gaps), `${project}: the largest gap at twice the spacing`).toBeLessThan(2 * LANE_GAP + 0.005);
+        await page.locator('#style-spacing').fill('150');
+        await expect.poll(async () => (await style()).spacing).toBe(150);
+
+        // The main tile's size ("Main tile", Size) at its smallest: with two lanes, where a lane allows more, every
+        // card is the size of the conveyor's own main tile at that size (100 units and 12 of padding each side: 248
+        // pixels at 720). With three lanes or more the lane is shorter than that, and decides.
+        const two = await sizeAt(2);
+        await page.locator('#style-active-scale').fill('0.5');
+        await expect.poll(async () => (await style()).activeScale).toBe(0.5);
+        const small = await sizeAt(2);
+        expect(small.card.h, `${project}: a card's height at the smallest tile size`).toBeCloseTo(248, 0);
+        expect(two.card.h, `${project}: and at the style's own`).toBeGreaterThan(260);
+        await page.locator('#style-active-scale').fill('1.1');
+        await expect.poll(async () => (await style()).activeScale).toBe(1.1);
+
+        // More cards in the row, each smaller, none cut by the frame or under the label, at both frame sizes. Four
+        // after and three before: the frame's right edge is the limit. One after and four before: the label is, in a
+        // canon as in a round (with four after, a canon's shorter label never was, and its cards could have run
+        // under it unseen).
+        for (const [next, prev] of [[4, 3], [1, 4]]) {
+            await segButton(page, 'nextCount', next).click();
+            await segButton(page, 'prevCount', prev).click();
+            await expect.poll(async () => { const c = await style(); return [c.nextCount, c.prevCount]; }).toEqual([next, prev]);
+            for (const voices of counts) {
+                for (const height of [720, 360]) {
+                    const many = await sizeAt(voices, height);
+                    const where = `${project}, ${voices} voices at ${height}, ${next} after and ${prev} before`;
+                    expect(Math.max(...many.counts), `${where}: cards in the fullest lane`).toBeGreaterThanOrEqual(Math.min(next, prev) + 2);
+                    expect(Math.max(...many.gaps), `${where}: the largest gap`).toBeLessThan(LANE_GAP + 0.005);
+                    expect(Math.min(...many.gaps), `${where}: the smallest gap`).toBeGreaterThan(LANE_GAP - 0.005);
+                }
+            }
+        }
+        // None after and none before: the card in focus alone in each lane, as tall as the lane allows.
+        await segButton(page, 'nextCount', 0).click();
+        await segButton(page, 'prevCount', 0).click();
+        await expect.poll(async () => { const c = await style(); return [c.nextCount, c.prevCount]; }).toEqual([0, 0]);
+        const voices = counts[counts.length - 1];
+        const { rects } = await drawnRects(page, t, 720);
+        const alone = rects.filter((r) => r.op === 'fill' && Math.abs(r.alpha - 0.22) < 0.005);
+        expect(alone.length, `${project}: highlighted cards, one a lane`).toBe(voices);
+        // A lane less 6% above and below, less the ring (6 pixels at 720), unless the frame's width decides first.
+        for (const c of alone) expect(c.h, `${project}: a card alone fills its lane but for its margins`).toBeCloseTo((720 / voices) * 0.88 - 6, 0);
+        expect(rects.filter((r) => r.op === 'fill' && r.alpha < 0.2).length, `${project}: other cards`).toBe(0);
+    }
+});
+
+test('in a lane a picture of another shape is drawn in its own shape inside a card the same size as the rest', {
+    tag: ['@KD28', '@C10'],
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    // The round, on a board whose tiles are all taller than wide, with tile 2's box made half as tall (so its picture
+    // is wider than tall) and tile 3's half as wide (so it is very narrow).
+    await buildProject(page, { ...loadSpec('round'), resize: [{ tile: '1:2', height: 0.5 }, { tile: '1:3', width: 0.5 }] });
+    await resultReady(page);
+    const tiles = (await hook(page, 'getPages'))[0].tiles;
+    const shapeOf = (i: number) => tiles[i].width / tiles[i].height;
+    expect(shapeOf(1) / shapeOf(0), 'tile 2 is twice as wide for its height as tile 1').toBeCloseTo(2, 1);
+    expect(shapeOf(2) / shapeOf(0), 'tile 3 is half as wide for its height').toBeCloseTo(0.5, 1);
+
+    // At 16.5 s group 3 is on tile 1 with tiles 2 and 3 after it; one tile later it is on tile 2.
+    const times = await timings(page);
+    const second = 16.5 + (times[1][0] - times[0][0]);
+    let inFocus = 0;
+    for (const t of [16.5, second]) {
+        for (const height of [360, 720]) {
+            const report = cardReport();
+            const { lanes, pictures } = await checkLanes(page, report, 'round with two tiles of other shapes', 3, t, height);
+            const where = `at ${t.toFixed(2)} s, ${height}`;
+            // Every card is still one size, and every picture is in the shape of what it was drawn from, inside a card.
+            expect([report.missing, report.sizes, report.rows, report.problems, report.focus], `${where}: sizes, rows, lanes and focus`).toEqual([[], [], [], [], []]);
+            const card = lanes[2].hi;
+            const inside = { w: card.w - 2 * card.h * LANE_PAD, h: card.h - 2 * card.h * LANE_PAD };
+            // The card is made for the board's other tiles, not for these two.
+            expect(inside.w / inside.h, `${where}: the shape a card is made for`).toBeCloseTo(shapeOf(0), 2);
+            for (const [i, shape, name] of [[1, shapeOf(1), 'tile 2 (wide)'], [2, shapeOf(2), 'tile 3 (narrow)']] as const) {
+                const draws = pictures.filter((d) => d.tile === i);
+                expect(draws.length, `${where}: draws of ${name}`).toBeGreaterThan(0);
+                for (const d of draws) {
+                    const [w, h] = d.drawn;
+                    expect(w / h, `${where}: ${name} keeps its shape`).toBeCloseTo(shape, 2);
+                    // As large as the card's inside allows: the wide one as wide as it, the narrow one as tall.
+                    if (shape > shapeOf(0)) expect(w, `${where}: ${name} is as wide as a card's inside`).toBeCloseTo(inside.w, 0);
+                    else expect(h, `${where}: ${name} is as tall as a card's inside`).toBeCloseTo(inside.h, 0);
+                    // In the middle of its card.
+                    const own = lanes.flatMap((l) => l.cards).find((c) => d.at[0] >= c.x && d.at[0] + w <= c.x + c.w && d.at[1] >= c.y && d.at[1] + h <= c.y + c.h);
+                    expect(own, `${where}: ${name} is inside a card`).toBeTruthy();
+                    expect(d.at[0] + w / 2, `${where}: ${name} is in the middle of its card, across`).toBeCloseTo(own!.x + own!.w / 2, 0);
+                    expect(d.at[1] + h / 2, `${where}: ${name} is in the middle of its card, down`).toBeCloseTo(own!.y + own!.h / 2, 0);
+                    if (lanes.some((l) => l.hi === own) && i === 1) inFocus++;
+                }
+            }
+        }
+    }
+    // And one of those was the card in focus: at the second moment, at both frame sizes, in group 3's lane.
+    expect(inFocus, 'frames where the wide picture is the card in focus').toBeGreaterThanOrEqual(2);
+});
+
+// KD131, found on 23 December while the lanes' rings were measured (KD28): a lane's label is white on its voice's colour.
+test.fail('in a round\'s or a canon\'s video every lane\'s label reads on its colour at 4.5 to 1', {
+    tag: ['@known-defect', '@KD131', '@C10'],
     annotation: {
         type: 'known-defect',
-        description: 'drawSym (index.tsx 6214-6256) and drawModeTile (index.tsx 6415) fit the picture into a box and draw the card around the fitted picture, not around the box, so the card follows the picture\'s shape: a tile whose detection box was resized to half its height gets a wide, short card in every mode. (A custom picture is stretched to its own tile\'s box by buildFlatSymbolFor, index.tsx 4020, so here it keeps the board\'s shape.) Plan: known defect.',
+        description: 'drawRoundFrame and drawCanonFrame (index.tsx) write a lane\'s label in white on the voice\'s colour (VOICE_COLORS): 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold, 13 pixels in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3, and all four pass. The app\'s own voice badges were given colours that read (KD54, src/ui/voice-colours.ts); the video\'s labels were left. A fix changes the look of every round and canon video, so it waits for the owner.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildProject(page, 'canon');
+    await resultReady(page);
+    await segButton(page, 'canonVoices', 4).click();
+    await expect.poll(async () => (await hook(page, 'getStyle')).canonVoices).toBe(4);
+    // At 12.5 s all four lanes are drawn. The labels are the four fills at full strength, one in each voice's colour.
+    const { png, rects } = await drawnRects(page, 12.5, 720);
+    const labels = VOICE_COLOURS.map((tint) => rects.find((r) => r.op === 'fill' && r.alpha > 0.5 && r.style === tint));
+    expect(labels.filter(Boolean).length, 'labels drawn, one a voice').toBe(4);
+    // The text's own colour, read from the frame: inside each label, the pixel that stands out most from the label.
+    const reads = await page.evaluate(async ({ png, boxes }) => {
+        const im = new Image();
+        im.src = png;
+        await im.decode();
+        const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(im, 0, 0);
+        const lum = (r: number, g: number, b: number) => {
+            const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        return boxes.map(({ x, y, w, h, colour }) => {
+            const d = ctx.getImageData(Math.round(x), Math.round(y), Math.round(w), Math.round(h)).data;
+            const own = lum(colour[0], colour[1], colour[2]);
+            let best = 1;
+            for (let i = 0; i < d.length; i += 4) {
+                const l = lum(d[i], d[i + 1], d[i + 2]);
+                best = Math.max(best, (Math.max(l, own) + 0.05) / (Math.min(l, own) + 0.05));
+            }
+            return best;
+        });
+    }, { png, boxes: labels.map((r, v) => ({ x: r!.x, y: r!.y, w: r!.w, h: r!.h, colour: rgb(VOICE_COLOURS[v]) })) });
+    // Voice 1's does read: white on the indigo.
+    expect(reads[0], 'voice 1\'s label').toBeGreaterThanOrEqual(4.5);
+    // What a fix must achieve: all four.
+    expect(reads.map((r) => +r.toFixed(1)), 'each label\'s text against its colour').toEqual(reads.map((r) => Math.max(4.5, +r.toFixed(1))));
+});
+
+// KD132, numbered on 23 December with the canon's ending: a canon's voices are counted in a video's length, a round's
+// are not. The characterisation checklist has recorded it since Release 0 (C10: "the following voices are cut off at
+// the song's end").
+test.fail('a round\'s video runs until its last voice has sung its line', {
+    tag: ['@known-defect', '@KD132', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'tileTimelineDuration (index.tsx) runs a video to 1.5 s past the leader\'s last tile, or past the last of a canon\'s voices, or to the song\'s end, whichever is latest. A round\'s following voices sing the leader\'s line later, each by the round\'s gap (drawRoundFrame), and are not counted: the last of three ends two gaps after the leader. In the reference round that is 32 s, and the video stops with the 30 s song. The canon\'s rule would mend it (the owner, 22 December, of the canon: "Do not invent audio or silently truncate the performance"); it makes the reference round\'s video longer and changes eight of its golden frames and its expected sound, so it waits for the owner.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildProject(page, 'round');
+    await resultReady(page);
+    const round = await hook(page, 'getRound');
+    expect(round, 'three voices, with tiles 1 to 8 marked as the phrase').toMatchObject({ enabled: true, voices: 3, start: 0, end: 7 });
+    const steps = await timings(page);
+    // The gap between two voices is the marked phrase's length (roundGapSeconds), and each voice sings the leader's
+    // line that much later than the one before.
+    const gap = steps[round.end][0] - steps[round.start][0];
+    const lastVoiceEnds = steps[steps.length - 1][1] + (round.voices - 1) * gap;
+    expect(gap, 'the gap').toBeGreaterThan(1);
+    expect(await songSec(page), 'the video, against when the last voice ends its line').toBeGreaterThanOrEqual(lastVoiceEnds);
+});
+
+// KD133, found on 23 December with the canon's ending: the preview is the song's player, and ends with the song.
+test.fail('the preview can show the whole of a video whose pictures go on after the song', {
+    tag: ['@known-defect', '@KD133', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The preview draws the frame at the song player\'s time (animatePreviewFrame, index.tsx), and its slider runs to the song\'s end (updatePreviewTransport). Where a video\'s pictures go on after the song (a canon\'s last voices, the leader\'s ending loop, the second and a half after the last tile) that part is in the video and cannot be seen in the preview. The page says under the Quality buttons that the sound ends before the video does, and in those words\' tooltip that the preview stops there. A preview that plays on needs a clock of its own once the song has ended.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildProject(page, 'canon');
+    await resultReady(page);
+    // The reference canon's voices end together with its 30 s song, and the video runs a second and a half longer.
+    const length = await songSec(page);
+    expect(length, 'the video is longer than the song').toBeGreaterThan(30.5);
+    // The preview taken as far as it goes.
+    const scrubber = page.locator('#preview-scrubber');
+    await scrubber.fill((await scrubber.getAttribute('max')) ?? '1000');
+    await expect.poll(async () => (await hook(page, 'getPreview')).time, { message: 'the preview has moved' }).toBeGreaterThan(29);
+    expect((await hook(page, 'getPreview')).time, 'the preview at its far end, against the video\'s length').toBeGreaterThanOrEqual(length - 0.1);
+});
+
+// KD130, split from KD28 when its lanes were fixed: outside lanes the highlighted card still follows its picture's shape.
+test.fail('the highlighted card is one size whatever the shape of the tile\'s picture, in every presentation mode', {
+    tag: ['@known-defect', '@KD130', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'drawSym and drawModeTile (index.tsx) fit the picture into a box and draw the card around the fitted picture, not around the box, so the card follows the picture\'s shape: a tile with a picture of its own, or whose box was resized, has a card of another size. A round\'s and a canon\'s lanes were given one size of card on 22 December (KD28), by the owner\'s decision for lanes; the highlighted card in the other styles was not part of it and waits for the owner.',
     },
 }, async ({ page }) => {
     test.setTimeout(90_000);
@@ -907,7 +1302,7 @@ test.fail('the highlighted card is one size whatever the shape of the tile\'s pi
         ['conveyor', 'Conveyor with the active card'], ['spotlight', 'Spotlight'], ['phraseLine', 'Phrase line'],
         ['nowNext', 'Now / Next'], ['vertical', 'Vertical'],
     ];
-    const report: CardReport = { missing: [], measuring: [], problems: [], sizes: [] };
+    const report = cardReport();
     for (const [mode, modeName] of MODES) {
         await setMode(page, mode);
         for (const height of [360, 720]) {

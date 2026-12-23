@@ -11,6 +11,10 @@
 //    steady beat as the click or the light, then both, fall away); tap the rhythm (see the cards and hear the rhythm,
 //    then tap it, holding the long notes); echo it back (hear a rhythm with no cards, then tap it back). Four rounds a
 //    level.
+//  - Pitch and Notation offer their levels on the whole scale or on the pentatonic scale (`Scale`): do, re, mi, sol and
+//    la, with no fa and no ti. The first levels have neither note, so they are the same levels on both scales; where
+//    the whole scale goes on to do to sol and then to every note, the pentatonic levels go on to the pentatonic scale
+//    and then to it with the high do.
 // Every answer needs listening (or, for reading, reading): every level has at least three cards, so whatever card is
 // shown at least two other answers are possible; the same card again (unison) is an answer too, in one or two rounds of
 // each eight, never two rounds running; and over a level each card in play is asked for about as often as any other,
@@ -30,6 +34,15 @@ export type Kind = 'perception' | 'dictation' | 'reading' | 'pulse' | 'tap' | 'e
  * the stave or its pitch (Notation). Keep the beat has no cards: its one look is the beat itself.
  */
 export type Look = 'characters' | 'syllables' | 'bells' | 'hands' | 'stave' | 'pitches' | 'beat';
+
+/**
+ * The notes Pitch's and Notation's levels are drawn from: every note from do to the high do, or the pentatonic scale,
+ * which leaves out fa and ti (src/music/pitch.ts). Rhythm has no notes, so no scale to choose.
+ */
+export type Scale = 'whole' | 'pentatonic';
+export const SCALES: readonly Scale[] = ['whole', 'pentatonic'];
+/** The scales an area's levels are offered on, the first being the one an address means when it names none. */
+export const scalesOf = (area: Area): readonly Scale[] => (area === 'rhythm' ? ['whole'] : SCALES);
 
 /** Where a support is given in a Keep the beat take: all the way, for the first four beats, or not at all. */
 export type Support = 'all' | 'start' | 'none';
@@ -52,6 +65,12 @@ export interface Level {
     readonly support?: { readonly click: Support; readonly lamp: Support };
     /** Dictation of a tune: the widest step between two notes in a row, in steps of the scale, so the tune can be sung. */
     readonly leap?: number;
+    /**
+     * A level only the pentatonic scale has: it is named as one, and its best score is kept apart from the level of the
+     * same number on the whole scale. A level with no fa and no ti on the whole scale is the same level on both, and
+     * has none.
+     */
+    readonly scale?: 'pentatonic';
 }
 
 export interface Activity {
@@ -100,7 +119,11 @@ export const REST = 'shh';
 const lv = (name: string, about: string, cards: readonly string[], length = 2, leap?: number): Level => ({ name, about, cards, length, ...(leap === undefined ? {} : { leap }) });
 /** A rhythm level whose patterns are `beats` long. */
 const rb = (name: string, about: string, cards: readonly string[], beats: number): Level => ({ name, about, cards, length: beats, beats });
+/** A level only the pentatonic scale has. */
+const pv = (name: string, about: string, cards: readonly string[], length = 2, leap?: number): Level => ({ ...lv(name, about, cards, length, leap), scale: 'pentatonic' });
 const SCALE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high'] as const;
+/** The pentatonic scale with the high do: the scale without fa and ti. */
+const PENTA = ['do', 're', 'mi', 'sol', 'la', 'do-high'] as const;
 
 /** The notes' levels in Pitch: the same for the bells and the hand signs, so a pupil meets the same steps in either look. */
 const FAR = ['do', 'sol', 'do-high'];
@@ -115,6 +138,26 @@ const NOTE_LEVELS: Record<'perception' | 'dictation', readonly Level[]> = {
         lv('Level 1', 'Three notes from do, mi and sol', ['do', 'mi', 'sol'], 3, 4),
         lv('Level 2', 'Four notes from do to sol, by steps and skips', SCALE.slice(0, 5), 4, 2),
         lv('Level 3', 'Five notes from the whole scale', SCALE, 5, 4),
+    ],
+};
+
+/**
+ * Pitch's levels on the pentatonic scale. NOTE_LEVELS' first levels have no fa and no ti, so they are the same levels
+ * here (the same objects, so a best score is one record whichever scale it was reached on). Where the whole scale goes on
+ * to do to sol and then to every note, these go on to the pentatonic scale, do to la, and then to it with the high do:
+ * as many levels, each asking more than the one before, as the whole scale's do.
+ */
+const NOTE_LEVELS_PENTATONIC: Record<'perception' | 'dictation', readonly Level[]> = {
+    perception: [
+        NOTE_LEVELS.perception[0],
+        NOTE_LEVELS.perception[1],
+        pv('Level 3', 'The pentatonic scale: do, re, mi, sol and la', PENTA.slice(0, 5)),
+        pv('Level 4', 'The pentatonic scale with the high do', PENTA),
+    ],
+    dictation: [
+        NOTE_LEVELS.dictation[0],
+        pv('Level 2', 'Four notes from the pentatonic scale, by steps and skips', PENTA.slice(0, 5), 4, 2),
+        pv('Level 3', 'Five notes from the pentatonic scale and the high do', PENTA, 5, 4),
     ],
 };
 
@@ -141,6 +184,31 @@ const NOTATION_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly L
         lv('Level 2', 'Add E, on the bottom line', ['c4', 'e4', 'g4', 'c5']),
         lv('Level 3', 'C to G: lines and spaces', STAVE.slice(0, 5)),
         lv('Level 4', 'Every note from C to high C', STAVE),
+    ],
+};
+
+/**
+ * Notation's levels on the pentatonic scale, as Pitch's are: the stave's notes are fixed pitches heard with do on C, so
+ * the scale is C, D, E, G and A with the high C, and F and B are the two left out.
+ */
+const STAVE_PENTA = ['c4', 'd4', 'e4', 'g4', 'a4', 'c5'];
+const NOTATION_LEVELS_PENTATONIC: Record<'perception' | 'dictation' | 'reading', readonly Level[]> = {
+    perception: [
+        NOTATION_LEVELS.perception[0],
+        NOTATION_LEVELS.perception[1],
+        pv('Level 3', 'The pentatonic scale on C: C, D, E, G and A', STAVE_PENTA.slice(0, 5)),
+        pv('Level 4', 'The pentatonic scale on C, with high C', STAVE_PENTA),
+    ],
+    dictation: [
+        NOTATION_LEVELS.dictation[0],
+        pv('Level 2', 'Four notes from C, D, E, G and A, by steps and skips', STAVE_PENTA.slice(0, 5), 4, 2),
+        pv('Level 3', 'Five notes from C, D, E, G, A and high C', STAVE_PENTA, 5, 4),
+    ],
+    reading: [
+        NOTATION_LEVELS.reading[0],
+        NOTATION_LEVELS.reading[1],
+        pv('Level 3', 'The pentatonic scale on C: C, D, E, G and A', STAVE_PENTA.slice(0, 5)),
+        pv('Level 4', 'The pentatonic scale on C, with high C', STAVE_PENTA),
     ],
 };
 
@@ -209,17 +277,24 @@ const PULSE_LEVELS: readonly Level[] = [
     pulse('Level 4', 'Four beats with the click and the light, then on your own', 'start', 'start'),
 ];
 
-/** The levels of an activity in a look, easiest first (empty where the area has no such activity or look). */
-export function levelsOf(area: Area, kind: Kind, look: Look): readonly Level[] {
+/**
+ * The levels of an activity in a look, easiest first, on the whole scale unless the pentatonic one is asked for (empty
+ * where the area has no such activity, look or scale).
+ */
+export function levelsOf(area: Area, kind: Kind, look: Look, scale: Scale = 'whole'): readonly Level[] {
     const activity = activityOf(area, kind);
-    if (!activity || !activity.looks.includes(look)) return [];
+    if (!activity || !activity.looks.includes(look) || !scalesOf(area).includes(scale)) return [];
+    const five = scale === 'pentatonic';
     if (area === 'rhythm') {
         if (kind === 'pulse') return PULSE_LEVELS;
         return look === 'characters' || look === 'syllables' ? RHYTHM_LEVELS[look][kind as 'perception' | 'dictation' | 'tap' | 'echo'] ?? [] : [];
     }
-    if (area === 'notation') return kind === 'perception' || kind === 'dictation' || kind === 'reading' ? NOTATION_LEVELS[kind] : [];
-    return kind === 'perception' || kind === 'dictation' ? NOTE_LEVELS[kind] : [];
+    if (area === 'notation') return kind === 'perception' || kind === 'dictation' || kind === 'reading' ? (five ? NOTATION_LEVELS_PENTATONIC : NOTATION_LEVELS)[kind] : [];
+    return kind === 'perception' || kind === 'dictation' ? (five ? NOTE_LEVELS_PENTATONIC : NOTE_LEVELS)[kind] : [];
 }
+
+/** A level's name wherever it has to stand by itself (a heading, a page's title, a button): a pentatonic level says so. */
+export const levelNameOf = (level: Level): string => (level.scale === 'pentatonic' ? `${level.name}, pentatonic` : level.name);
 
 /**
  * The card picture that shows a level's card in a look: a note's hand sign is hand-<note>, its stave card staff-<note>

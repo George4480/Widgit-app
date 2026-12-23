@@ -1,13 +1,21 @@
 # Telemetry for the See Song Development Intelligence widget.
-# Once a day it scores this repository with the OpenSSF criticality_score tool and adds the reading to
-# dev-telemetry.json on the branch "telemetry", which the widget reads. It changes nothing on main.
+# Once a day it scores this repository with the OpenSSF criticality_score tool and adds the reading to the branch
+# "telemetry": the score to dev-telemetry.json, which the widget reads, and the whole reading to
+# openssf-readings.json beside it. It changes nothing on main.
 #
 # What the score measures: how widely a project is used and kept up (its age, contributors and their
 # organisations, commits, releases, issue activity, mentions). It does not measure the quality or the security
 # of the code, and a young project with one author scores low however well it is made.
 #
-# Why two jobs: "score" runs the downloaded tool with a token that can only read, and passes on nothing but a
-# checked number; "record" writes that number to the telemetry branch and runs no downloaded code.
+# What a reading keeps: the score as the tool printed it; every signal the tool printed with it; the tool's
+# version and checksum and the Go it was built with; the settings it was run with; the commit of the default
+# branch; and the run. With those a score can be worked out again from its own signals
+# (docs/openssf-baseline.md shows how), and a change in the score can be told from a change in the tool.
+# A reading is added and never rewritten, and the score kept is the tool's own, never one worked out here.
+#
+# Why two jobs: "score" runs the downloaded tool with a token that can only read, and passes on nothing but
+# checked values (a number, and names and values that each fit a fixed pattern); "record" checks them again,
+# writes them to the telemetry branch and runs no downloaded code.
 name: Telemetry
 
 on:
@@ -21,6 +29,13 @@ concurrency:
   group: telemetry
   cancel-in-progress: false
 
+# The scorer, at a fixed release, and how it is run. These are a reading's settings: each reading records them
+# as they were when it was taken, so changing one here shows in the record from that day on.
+env:
+  TOOL: github.com/ossf/criticality_score/v2/cmd/criticality_score
+  TOOL_VERSION: v2.0.4
+  TOOL_FLAGS: -depsdev-disable
+
 jobs:
   score:
     runs-on: ubuntu-24.04
@@ -29,6 +44,8 @@ jobs:
       contents: read
     outputs:
       score: ${{ steps.read.outputs.score }}
+      signals: ${{ steps.read.outputs.signals }}
+      build: ${{ steps.read.outputs.build }}
     steps:
       - name: Set up Go
         uses: actions/setup-go@v6   # v6 like the other actions in ci.yml
@@ -37,31 +54,74 @@ jobs:
           cache: false
 
       - name: Install the OpenSSF criticality_score tool
-        # A fixed release: Go's checksum database makes sure it is exactly the code published as v2.0.4.
-        run: go install github.com/ossf/criticality_score/v2/cmd/criticality_score@v2.0.4
+        # A fixed release: Go's checksum database makes sure it is exactly the code published under that version.
+        run: go install "${TOOL}@${TOOL_VERSION}"
 
       - name: Score this repository
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          "$(go env GOPATH)/bin/criticality_score" -depsdev-disable "https://github.com/${GITHUB_REPOSITORY}" > score.out
+          tool="$(go env GOPATH)/bin/criticality_score"
+          # What the program itself says it was built from: the Go version, and the module with its checksum.
+          go version -m "$tool" > build.out
+          # TOOL_FLAGS is split into words on purpose: it is this file's own list of flags.
+          "$tool" ${TOOL_FLAGS} "https://github.com/${GITHUB_REPOSITORY}" > score.out
           cat score.out
 
       - name: Read the score
         id: read
         run: |
           python3 - <<'PY'
-          import os, re, sys
-          text = open("score.out", encoding="utf-8").read()
-          found = re.search(r'default_score"?\s*:\s*([0-9]*\.?[0-9]+)', text)
-          if not found:
-              sys.exit("The tool printed no default_score, so nothing is recorded.")
-          score = round(float(found.group(1)), 5)
+          import json, os, re, sys
+
+          def stop(why):
+              sys.exit(f"{why}, so nothing is recorded.")
+
+          # Every line the tool prints is "name: value". A name is a signal's (repo., legacy. or depsdev.) or the
+          # score's; a value is a number, a time, or a few plain words (a language, a licence, an address).
+          NAME = re.compile(r"(?:repo|legacy|depsdev)\.[a-z_]{1,40}|default_score")
+          NUMBER = re.compile(r"-?[0-9]{1,15}(?:\.[0-9]{1,15})?(?:[eE][+-]?[0-9]{1,3})?")
+          TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z")
+          WORDS = re.compile(r"[A-Za-z0-9 .,:/#+_()'-]{0,120}")
+
+          signals = {}
+          lines = [line for line in open("score.out", encoding="utf-8").read().splitlines() if line.strip()]
+          if len(lines) > 60:
+              stop(f"The tool printed {len(lines)} lines, more than this workflow expects")
+          for line in lines:
+              name, colon, value = line.partition(":")
+              value = value.strip()
+              if not colon or not NAME.fullmatch(name):
+                  stop(f"The tool printed a line that is not a signal ({line[:80]!r})")
+              if name in signals:
+                  stop(f"The tool printed {name} twice")
+              if NUMBER.fullmatch(value):
+                  signals[name] = float(value) if re.search(r"[.eE]", value) else int(value)
+              elif TIME.fullmatch(value) or WORDS.fullmatch(value):
+                  signals[name] = value
+              else:
+                  stop(f"The tool printed a value this workflow does not know for {name} ({value[:80]!r})")
+          if not isinstance(signals.get("default_score"), (int, float)):
+              stop("The tool printed no default_score")
+          score = round(float(signals["default_score"]), 5)
           if not 0 <= score <= 1:
-              sys.exit(f"The score {score} is outside 0 to 1, so nothing is recorded.")
+              stop(f"The score {score} is outside 0 to 1")
+
+          # What the program says it was built from. It must be the release this file asks for.
+          built = open("build.out", encoding="utf-8").read()
+          go = re.search(r"^\S.*: (go[0-9][0-9A-Za-z.+-]{0,30})$", built, re.M)
+          mod = re.search(r"^\tmod\t(\S{1,120})\t(v[0-9][0-9A-Za-z.+-]{0,40})\t(h1:[A-Za-z0-9+/]{43}=)$", built, re.M)
+          if not go or not mod:
+              stop("The program does not say which Go and which release it was built from")
+          if mod.group(2) != os.environ["TOOL_VERSION"] or not os.environ["TOOL"].startswith(mod.group(1) + "/"):
+              stop(f"The program was built from {mod.group(1)} {mod.group(2)}, not the release this workflow asks for")
+          build = {"go": go.group(1), "module": mod.group(1), "version": mod.group(2), "sum": mod.group(3)}
+
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"score={score:.5f}\n")
+              out.write("signals=" + json.dumps(signals, separators=(",", ":")) + "\n")
+              out.write("build=" + json.dumps(build, separators=(",", ":")) + "\n")
           print(f"{score:.5f}")
           PY
 
@@ -96,24 +156,90 @@ jobs:
       - name: Add the reading
         env:
           SCORE: ${{ needs.score.outputs.score }}
+          SIGNALS: ${{ needs.score.outputs.signals }}
+          BUILD: ${{ needs.score.outputs.build }}
         run: |
           python3 - <<'PY'
           import datetime, json, os, pathlib, re, sys
+
+          def stop(why):
+              sys.exit(f"{why}, so nothing is recorded.")
+
           text = os.environ.get("SCORE", "")
           if not re.fullmatch(r"[01]\.[0-9]{5}", text) or float(text) > 1:
-              sys.exit(f"The score {text!r} is not a number from 0 to 1, so nothing is recorded.")
+              stop(f"The score {text!r} is not a number from 0 to 1")
           score = float(text)
+
+          # The other job's values are checked again here: this job trusts nothing it is handed.
+          NAME = re.compile(r"(?:repo|legacy|depsdev)\.[a-z_]{1,40}|default_score")
+          WORDS = re.compile(r"[A-Za-z0-9 .,:/#+_()'-]{0,120}")
+          try:
+              signals = json.loads(os.environ.get("SIGNALS", ""))
+              build = json.loads(os.environ.get("BUILD", ""))
+          except ValueError:
+              stop("The signals or the build are not JSON")
+          if not isinstance(signals, dict) or not 1 <= len(signals) <= 60:
+              stop("The signals are not a short list of names and values")
+          for name, value in signals.items():
+              number = isinstance(value, (int, float)) and not isinstance(value, bool)
+              if not NAME.fullmatch(name) or not (number or (isinstance(value, str) and WORDS.fullmatch(value))):
+                  stop(f"The signal {name[:60]!r} is not one this workflow knows")
+          printed = signals.get("default_score")
+          if not isinstance(printed, (int, float)) or isinstance(printed, bool) or round(float(printed), 5) != score:
+              stop("The score and the signals do not agree")
+          shapes = {
+              "go": r"go[0-9][0-9A-Za-z.+-]{0,30}", "module": r"[A-Za-z0-9._/-]{1,120}",
+              "version": r"v[0-9][0-9A-Za-z.+-]{0,40}", "sum": r"h1:[A-Za-z0-9+/]{43}=",
+          }
+          if not isinstance(build, dict) or set(build) != set(shapes) or not all(
+                  isinstance(build[k], str) and re.fullmatch(shape, build[k]) for k, shape in shapes.items()):
+              stop("The build is not a Go version, a module, a release and a checksum")
+          if build["version"] != os.environ["TOOL_VERSION"]:
+              stop("The build is not the release this workflow asks for")
+
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          flags = os.environ["TOOL_FLAGS"].split()
+
+          # The widget's file: the scores alone, in the form it has always had.
           path = pathlib.Path("telemetry/dev-telemetry.json")
           data = json.loads(path.read_text()) if path.exists() else {}
           history = data.get("openssf", {}).get("history", [])
           history.append([now, score])
           data["generated_at"] = now
-          data["openssf"] = {"history": history[-400:], "tool": "ossf/criticality_score v2.0.4, deps.dev disabled"}
+          data["openssf"] = {
+              "history": history[-400:],
+              "tool": f"ossf/criticality_score {build['version']}" + (", deps.dev disabled" if "-depsdev-disable" in flags else ""),
+          }
+
+          # The record: each reading whole, added and never rewritten.
+          record_path = pathlib.Path("telemetry/openssf-readings.json")
+          record = json.loads(record_path.read_text()) if record_path.exists() else {}
+          readings = record.get("readings", [])
+          if not isinstance(readings, list):
+              stop("openssf-readings.json does not hold a list of readings")
+          readings.append({
+              "at": now,
+              "score": score,
+              "signals": signals,
+              "tool": {"name": os.environ["TOOL"], **build},
+              "settings": {"flags": flags, "scoring": "the tool's own default (default_score)", "output": "text"},
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit": os.environ["GITHUB_SHA"],
+              "run": {"id": int(os.environ["GITHUB_RUN_ID"]), "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "event": os.environ["GITHUB_EVENT_NAME"]},
+          })
+          record = {
+              "about": "Every OpenSSF criticality_score reading of this repository since readings were kept whole: the score as the tool "
+                       "printed it, the signals it was worked out from, and the tool, settings, commit and run that produced it. "
+                       "dev-telemetry.json holds the scores alone, for the widget, and goes back further.",
+              "readings": readings,
+          }
+
+          # Both files are written only now, when nothing can stop the reading any more.
           path.write_text(json.dumps(data, indent=1) + "\n")
+          record_path.write_text(json.dumps(record, indent=1) + "\n")
           # Keeps Vercel from building this branch, which holds no app.
           pathlib.Path("telemetry/vercel.json").write_text('{"git": {"deploymentEnabled": false}}\n')
-          print(now, score)
+          print(now, score, len(readings), "readings kept whole")
           PY
 
       - name: Push the telemetry branch
@@ -121,6 +247,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dev-telemetry.json vercel.json
+          git add dev-telemetry.json openssf-readings.json vercel.json
           git commit -q -m "Telemetry: OpenSSF reading"
           git push -q origin telemetry

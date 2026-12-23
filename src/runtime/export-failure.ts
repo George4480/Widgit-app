@@ -1,6 +1,7 @@
 // What the person is told when a video cannot be made, or stops partway (slice B3, criterion B3.5).
 //
-// A video export can fail in a handful of ways, each at its own place: the song cannot be read, the browser has no
+// A video export can fail in a handful of ways, each at its own place: the song cannot be read, a Reduced vocal is
+// asked of two tracks that may not be mixed, the browser has no
 // way to make the video, the encoder or the recorder stops partway, See Song is hidden while the video records (a
 // recording stands still while its page is hidden), the videos cannot be packed into one ZIP file, or the browser
 // does not take the finished file. Each place names its failure (ExportFailure), so the message comes from what
@@ -14,6 +15,7 @@
 // more slowly, and says nothing, since the teacher still gets the video (index.tsx, renderJob). Only a failure with
 // no way left is told.
 
+import { REDUCED_REFUSALS, refusalWords, type ReducedRefusal } from '../audio/versions';
 import { NO_SOUND, RecorderUnavailable } from './recorder';
 
 /** The ways an export can fail that the person is told about. */
@@ -26,6 +28,11 @@ export type ExportFailureKind =
     | 'nothing'
     /** The song's file could not be read. */
     | 'decode'
+    /**
+     * A Reduced vocal was asked for and the two tracks may not be mixed, or the project has none. Its `cause` is why:
+     * a `ReducedRefusal`, or `not-made`.
+     */
+    | 'not-mixed'
     /** The sound would not start, so the video could not be recorded as it plays. */
     | 'no-sound'
     /** This browser has no way left to make the video. */
@@ -114,6 +121,16 @@ export function exportMessage(e: unknown, asked: ExportAsked = {}): ExportMessag
                 happened: "The song's file could not be read, so no video was saved.",
                 tryThis: 'Add the song again on the Upload step, then make the video again. If it still cannot be read, save it as an MP3 or WAV file first.',
             };
+        case 'not-mixed': {
+            const why = e instanceof ExportFailure ? e.cause : undefined;
+            return {
+                title: 'The Reduced vocal video cannot be made',
+                happened: REDUCED_REFUSALS.includes(why as ReducedRefusal)
+                    ? refusalWords(why as ReducedRefusal)
+                    : 'No Reduced vocal has been made for this project.',
+                tryThis: 'The Full video and the Backing video can still be made as they are.',
+            };
+        }
         case 'no-sound':
             return {
                 title: 'The sound would not start',

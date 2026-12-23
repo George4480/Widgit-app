@@ -14,6 +14,10 @@
 // The tune is kept as music (src/music/pitch.ts, the format's 0.2.1 `resources`), so a saved board opens again on the
 // stave as it was written: the key is the music's tonic, the time its bar length, and each note its scale point.
 //
+// The stave also draws a tune that has no bars (FreeTune): a board of cards, whose notes are whole beats and whose metre
+// nobody chose. It has no time signature and no bar lines, and a note is written whole, cut and tied only where a line
+// of the stave ends. Nothing writes into such a tune: it is drawn from a board's music (src/teach/board-stave.ts).
+//
 // Pure: the page's geometry, the tune and how it is written, its music and back. Nothing here draws.
 
 import { BOARD_GRID } from '../geometry/grid-slots';
@@ -24,6 +28,12 @@ export type BeatsPerBar = 2 | 3 | 4;
 /** The times the Time menu offers, in its order. */
 export const TIMES: readonly BeatsPerBar[] = [4, 3, 2];
 export const isBeatsPerBar = (v: unknown): v is BeatsPerBar => v === 2 || v === 3 || v === 4;
+/**
+ * The time of a tune with no bars (FreeTune), and of the lines it is drawn in: a word, never a number, so that nothing
+ * can count in bars of it by mistake.
+ */
+export const FREE = 'free';
+export type Free = typeof FREE;
 
 /** A sharp or a flat of a key signature, on the line or space of the treble stave it is drawn on. */
 export interface KeySign {
@@ -60,6 +70,14 @@ export const staveKeyOf = (tonic: number): StaveKey | undefined => STAVE_KEYS.fi
 export const LOWEST_STEP = -2;
 export const HIGHEST_STEP = 5;
 export const STEPS: readonly number[] = Array.from({ length: HIGHEST_STEP - LOWEST_STEP + 1 }, (_, i) => LOWEST_STEP + i);
+/**
+ * The lines and spaces the stave can draw, which is more than a board maker writes on: from the B under middle C's
+ * ledger line (-3) to the F on the top line (8). They are the lowest and the highest bell of the keys the app offers
+ * (KEY_RANGE, src/music/pitch.ts: B flat below middle C to the F above it, and the high do an octave above), so a
+ * board of bells in a key the stave writes is drawn whole. One ledger line below, none above.
+ */
+export const DRAWN_LOWEST = -3;
+export const DRAWN_HIGHEST = 8;
 
 /** The pitches in order up from C, and the semitone each is above C. */
 const PITCHES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
@@ -130,7 +148,9 @@ export const STAVE_PAGE = {
     sign: 1.1,
     signPad: 0.3,
     time: 2.7,
-    /** After the last box of a line, before its closing bar line. */
+    /** Where a line has no time signature (a tune with no bars): between its clef, or its key signature, and its first box. */
+    lead: 0.6,
+    /** After the last box of a line, before the line's end (its closing bar line, where the tune has bars). */
     endPad: 0.5,
     /** Between two boxes, and between two bars (where the bar line is, in the middle). */
     gap: 0.25,
@@ -142,9 +162,10 @@ export const STAVE_PAGE = {
     /**
      * The band a line is drawn in, for the video (a line's picture): from this far above its top line (its clef reaches
      * 1.6 spaces up) to a line's height further down, so the bands of a page meet without overlapping; and this far
-     * either side of the stave (a tie held over the line's end reaches past its closing bar line).
+     * either side of the stave (a tie held over the line's end reaches past its closing bar line). A line drawn with
+     * nothing under it ends `below` its top line: under the pitches written under its notes.
      */
-    band: { above: 2.35, side: 0.5 },
+    band: { above: 2.35, side: 0.5, below: 7.9 },
 } as const;
 
 /** Bars a line holds, so a line is about as long in each time and the beats of one line sit under the next's. */
@@ -167,7 +188,8 @@ export const boardLines = (time: BeatsPerBar): LineShape => ({ bars: BARS_PER_LI
 
 /** The geometry of a board's pages in one time and key. */
 export interface StaveLayout {
-    readonly time: BeatsPerBar;
+    /** Beats in a bar, or FREE for lines with no bars (freeLayoutOf): every gap between two boxes is then the same, and there are no bar lines. */
+    readonly time: BeatsPerBar | Free;
     readonly key: StaveKey;
     /** Beats (boxes) a line holds, and a page; and the lines a page holds. */
     readonly perLine: number;
@@ -180,22 +202,93 @@ export interface StaveLayout {
     readonly lineEnd: number;
 }
 
+/** The room a key signature takes on a line, in spaces: none for a key with no sharps or flats. */
+export const signsRoomOf = (key: StaveKey): number => (key.signs.length === 0 ? 0 : STAVE_PAGE.signPad + STAVE_PAGE.sign * key.signs.length);
+
+/** The geometry of lines of whole bars. */
+export interface BarLayout extends StaveLayout {
+    readonly time: BeatsPerBar;
+}
+
 /** The geometry of pages cut into lines as `shape` says (a board's own page unless said), every line's boxes the same. */
-export function layoutOf(time: BeatsPerBar, key: StaveKey, shape: LineShape = boardLines(time)): StaveLayout {
+export function layoutOf(time: BeatsPerBar, key: StaveKey, shape: LineShape = boardLines(time)): BarLayout {
     const P = STAVE_PAGE, s = P.space;
     const bars = shape.bars;
     const perLine = time * bars;
-    const signs = key.signs.length === 0 ? 0 : P.signPad + P.sign * key.signs.length;
-    const firstBox = P.left + (P.clef + signs + P.time) * s;
+    const firstBox = P.left + (P.clef + signsRoomOf(key) + P.time) * s;
     const room = shape.right - P.endPad * s - firstBox;
     const boxWidth = (room - (perLine - bars) * P.gap * s - (bars - 1) * P.barGap * s) / perLine;
     return { time, key, perLine, perPage: perLine * shape.lines, lines: shape.lines, firstBox, boxWidth, lineEnd: shape.right };
 }
 
+/** How the lines of a tune with no bars are cut: the beats a line holds, the lines a page holds, and where a line ends. */
+export interface FreeShape {
+    readonly beats: number;
+    readonly lines: number;
+    readonly right: number;
+}
+
+/**
+ * The geometry of lines with no bars, in a key: no room is kept for a time signature, so the first box follows the clef
+ * or the key signature (STAVE_PAGE.lead), and the boxes of a line are evenly apart, with no bar's gap among them.
+ */
+export function freeLayoutOf(key: StaveKey, shape: FreeShape): StaveLayout {
+    const P = STAVE_PAGE, s = P.space;
+    const firstBox = P.left + (P.clef + signsRoomOf(key) + P.lead) * s;
+    const room = shape.right - P.endPad * s - firstBox;
+    const boxWidth = (room - (shape.beats - 1) * P.gap * s) / shape.beats;
+    return { time: FREE, key, perLine: shape.beats, perPage: shape.beats * shape.lines, lines: shape.lines, firstBox, boxWidth, lineEnd: shape.right };
+}
+
+/** Where a line with no bars ends when it holds `beats` boxes each `boxWidth` wide: the `right` of its FreeShape. */
+export function freeRightOf(key: StaveKey, beats: number, boxWidth: number): number {
+    const P = STAVE_PAGE, s = P.space;
+    return P.left + (P.clef + signsRoomOf(key) + P.lead) * s + beats * boxWidth + (beats - 1) * P.gap * s + P.endPad * s;
+}
+
+/**
+ * How a tune with no bars is drawn to fit a room, for the view of a board on the stave: a box's width, in spaces, a
+ * little roomier than a board's own page gives; the beats a line may hold, longest first; the smallest the stave is
+ * drawn (page pixels to the room's), below which a shorter line is taken; and the largest.
+ */
+export const FREE_VIEW = { box: 2.2, lines: [16, 8, 4], least: 0.75, most: 1.25 } as const;
+
+/** Lines of a tune with no bars, cut to fit a room. */
+export interface FreeLines {
+    readonly layout: StaveLayout;
+    /** The part of the page the lines are drawn in, in the page's pixels: from the first line's clef to under the last line's pitches. */
+    readonly frame: Rect;
+    /** Page pixels to the room's. */
+    readonly scale: number;
+}
+
+/**
+ * The lines a tune of `beats` beats with no bars is drawn in, in a room `room` wide (in the room's own pixels): as few
+ * lines as the room allows at a size that can be read (FREE_VIEW.least), and then as large as it allows, up to
+ * FREE_VIEW.most. A room too narrow for the shortest line at that size has the shortest line, smaller. Nothing but the
+ * room decides how long a line is: there are no bars for it to keep whole.
+ */
+export function freeLinesOf(key: StaveKey, beats: number, room: number): FreeLines {
+    const P = STAVE_PAGE, s = P.space;
+    const widthOf = (perLine: number) => freeRightOf(key, perLine, FREE_VIEW.box * s) - P.left + 2 * P.band.side * s;
+    const fits = FREE_VIEW.lines.filter((n) => room / widthOf(n) >= FREE_VIEW.least);
+    // The fewest lines; of those, the shortest line, which is drawn the largest.
+    const linesOf = (n: number) => Math.max(1, Math.ceil(beats / n));
+    const fewest = Math.min(...fits.map(linesOf));
+    const perLine = fits.length === 0 ? FREE_VIEW.lines[FREE_VIEW.lines.length - 1] : Math.min(...fits.filter((n) => linesOf(n) === fewest));
+    const lines = linesOf(perLine);
+    const width = widthOf(perLine);
+    return {
+        layout: freeLayoutOf(key, { beats: perLine, lines, right: freeRightOf(key, perLine, FREE_VIEW.box * s) }),
+        frame: { x: P.left - P.band.side * s, y: staveTop(0) - P.band.above * s, width, height: (lines - 1) * P.lineHeight + (P.band.above + P.band.below) * s },
+        scale: Math.min(FREE_VIEW.most, room / width),
+    };
+}
+
 /** Where beat `k` of a line (0 first) starts on the page. */
 export function boxLeft(layout: StaveLayout, k: number): number {
     const s = STAVE_PAGE.space;
-    const bars = Math.floor(k / layout.time);
+    const bars = layout.time === FREE ? 0 : Math.floor(k / layout.time);
     return layout.firstBox + k * layout.boxWidth + (k - bars) * STAVE_PAGE.gap * s + bars * STAVE_PAGE.barGap * s;
 }
 
@@ -211,9 +304,10 @@ export function lineBandOf(line: number): Rect {
 /** Where a line or space of a stave is, its top line at `top`. */
 export const stepY = (top: number, step: number): number => top + 4 * STAVE_PAGE.space - (step * STAVE_PAGE.space) / 2;
 
-/** Where the bar lines inside a line are (between its bars), across the page. */
+/** Where the bar lines inside a line are (between its bars), across the page: none in lines with no bars. */
 export function barLinesOf(layout: StaveLayout): number[] {
     const out: number[] = [];
+    if (layout.time === FREE) return out;
     for (let k = layout.time; k < layout.perLine; k += layout.time) out.push(boxLeft(layout, k) - (STAVE_PAGE.barGap * STAVE_PAGE.space) / 2);
     return out;
 }
@@ -277,6 +371,23 @@ export interface StaveTune {
 
 export const NEW_TUNE: StaveTune = { time: 4, tonic: 60, colours: false, names: true, notes: [] };
 
+/**
+ * A tune with no bars, as the stave draws a board of cards: its notes are whole beats and nobody chose its metre, so it
+ * has no time (no time signature, no bar lines, no rests to fill a bar) and a note is cut only where a line ends. Its
+ * key is the one its notes are written in: the signature drawn, and the scale point of each line and space. Its notes
+ * may lie anywhere the stave draws (DRAWN_LOWEST to DRAWN_HIGHEST). It is only drawn: nothing here writes into it.
+ */
+export interface FreeTune {
+    readonly time: Free;
+    readonly key: StaveKey;
+    readonly colours: boolean;
+    readonly names: boolean;
+    /** In order of `at`, none overlapping. */
+    readonly notes: readonly TuneNote[];
+}
+/** A tune the stave draws: one written on it, in bars, or one with none. */
+export type DrawnTune = StaveTune | FreeTune;
+
 /** The music a tune can be: at most this many notes and rests (as a board can be this many cards long), each held 1 to 4 beats. */
 export const MAX_EVENTS = PITCH_LIMITS.events.max;
 export const MAX_BEATS_A_NOTE = PITCH_LIMITS.eventBeats.max;
@@ -297,20 +408,21 @@ export const MAX_TUNE_BEATS = Math.floor((PITCH_LIMITS.seconds * PITCH_LIMITS.te
 /** The furthest box the next note can go in. */
 export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS);
 
-export const keyOfTune = (tune: StaveTune): StaveKey => staveKeyOf(tune.tonic) ?? STAVE_KEYS[0];
+export const keyOfTune = (tune: DrawnTune): StaveKey => (tune.time === FREE ? tune.key : staveKeyOf(tune.tonic) ?? STAVE_KEYS[0]);
 
 /** Where the tune's writing ends: the end of its last note or rest written. Its music goes on to the end of the bar (barEndOf). */
-export const lengthOf = (tune: StaveTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
+export const lengthOf = (tune: DrawnTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
 
 /**
  * Where the tune's last bar ends, and its music with it. A bar is whole once a note or a rest is written in it, as written
  * music is: each beat after the tune's end in its bar is a rest, drawn and heard, and there are fewer of them as notes
- * fill the bar. The boxes after it are empty, not rests: no note is written in their bars yet.
+ * fill the bar. The boxes after it are empty, not rests: no note is written in their bars yet. A tune with no bars ends
+ * where its writing does: there is no bar to fill.
  */
-export const barEndOf = (tune: StaveTune): number => Math.ceil(lengthOf(tune) / tune.time) * tune.time;
+export const barEndOf = (tune: DrawnTune): number => (tune.time === FREE ? lengthOf(tune) : Math.ceil(lengthOf(tune) / tune.time) * tune.time);
 
 /** The note (or rest) sounding in box `at`: one that starts there or is held through it. */
-export const noteAt = (tune: StaveTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
+export const noteAt = (tune: DrawnTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
 
 /**
  * Write a note (`step`) in box `at`, filling `beats` boxes, or a rest (`step` null), which fills one box whatever
@@ -413,14 +525,21 @@ export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'eve
 }
 
 /**
- * The parts a note is drawn in: split at each bar line it is held over (a line ends at a bar line too), each part tied
- * to the next. A note held three beats from the last beat of a bar of 4/4 is a crotchet tied to a minim.
+ * The beats from one place the stave cuts a held note to the next: a bar of a tune in bars (a line ends at a bar line
+ * too), and a line (`perLine` beats) of a tune with none, where a note is cut only at a line's end.
  */
-export function partsOf(note: Pick<TuneNote, 'at' | 'beats'>, time: BeatsPerBar): { at: number; beats: number }[] {
+export const cutOf = (time: BeatsPerBar | Free, perLine: number): number => (time === FREE ? perLine : time);
+
+/**
+ * The parts a note is drawn in: split every `cut` beats of the tune (cutOf: at each bar line it is held over, or, in a
+ * tune with no bars, at each line's end), each part tied to the next. A note held three beats from the last beat of a
+ * bar of 4/4 is a crotchet tied to a minim.
+ */
+export function partsOf(note: Pick<TuneNote, 'at' | 'beats'>, cut: number): { at: number; beats: number }[] {
     const parts: { at: number; beats: number }[] = [];
     let at = note.at, left = note.beats;
     while (left > 0) {
-        const n = Math.min(time - (at % time), left);
+        const n = Math.min(cut - (at % cut), left);
         parts.push({ at, beats: n });
         at += n;
         left -= n;
@@ -444,11 +563,18 @@ export interface TuneRest {
  * bar's first beat (its strong beat) or 4/4's third (its medium beat), so no minim rest crosses the middle of a bar of
  * 4/4, and the last two beats of 3/4 are two crotchet rests. Any other silent beat is a crotchet rest. How a rest is
  * written changes nothing heard: each silent box is still a rest of a beat in the tune's music (eventsOf).
+ *
+ * A tune with no bars has no strong beats to group by and no bar to fill: each silent beat before its end is a crotchet
+ * rest, and there is none after it.
  */
-export function restsOf(tune: StaveTune): TuneRest[] {
+export function restsOf(tune: DrawnTune): TuneRest[] {
     const time = tune.time;
     const silent = (i: number) => noteAt(tune, i)?.step == null;
     const out: TuneRest[] = [];
+    if (time === FREE) {
+        for (let b = 0, end = lengthOf(tune); b < end; b++) if (silent(b)) out.push({ at: b, beats: 1, kind: 'crotchet' });
+        return out;
+    }
     for (let bar = 0, end = barEndOf(tune); bar < end; bar += time) {
         let whole = true;
         for (let b = 0; b < time; b++) whole &&= silent(bar + b);

@@ -13,6 +13,7 @@
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
+import { LEVELS } from '../audio/levels';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
@@ -23,6 +24,7 @@ import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
 import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
+import { readingOrder } from './reading-order';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from './resource-sets';
 
 export interface BoardTile {
@@ -102,16 +104,9 @@ export interface CompiledBoard {
     readonly cleared: readonly ClearedMark[];
 }
 
-/** Where the tiles of a page fall in reading order: rows from the top (tiles whose middles are within 0.6 of a tile's height share a row), each row left to right. Returns indexes into `tiles`. */
-export function readingOrder(tiles: readonly Pick<BoardTile, 'x' | 'y' | 'width' | 'height'>[]): number[] {
-    const byMiddle = tiles.map((t, i) => ({ i, cy: t.y + t.height / 2, x: t.x, h: t.height })).sort((a, b) => a.cy - b.cy || a.x - b.x);
-    const rows: { cy: number; h: number; items: typeof byMiddle }[] = [];
-    for (const t of byMiddle) {
-        const row = rows.find((r) => Math.abs(r.cy - t.cy) <= 0.6 * Math.max(r.h, t.h));
-        if (row) row.items.push(t); else rows.push({ cy: t.cy, h: t.h, items: [t] });
-    }
-    return rows.flatMap((r) => r.items.sort((a, b) => a.x - b.x).map((t) => t.i));
-}
+// The order a page's tiles are read in (rows from the top, each from the left) is a file of its own, so that the
+// app's page can ask it without fetching this one.
+export { readingOrder };
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
 
@@ -158,7 +153,8 @@ export function marksFollowing(marks: BoardMarks | undefined, steps: readonly Ti
 }
 /** Middle C as a MIDI note: do of C major. */
 const C_MAJOR = 60;
-const HIT_GAIN = 0.5;
+/** How loud an instrument's sound is on a rhythm board: a clap's level in the app's one table (src/audio/levels.ts). */
+const HIT_GAIN = LEVELS.clap;
 
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
 export function compileBoard(input: BoardInput): CompiledBoard {

@@ -1,7 +1,7 @@
 // Making a board of your own from an area's cards (Rhythm's and Pitch's).
 //
 // There is one production line and every area uses it; what differs is only the material it draws on. This file is
-// the part that is about that material: it offers an area's cards as a tray along the bottom of the Define view, a
+// the part that is about that material: it offers an area's cards as a tray over the page of the Define view, a
 // click on a card drops it into the next empty slot of the page's grid, and, because each card says how long it
 // lasts (a Rhythm card one beat; a Pitch card, a note, as many beats as the teacher chose when placing it, which the
 // tile shows), the timing comes from a tempo (and, for Rhythm, a choice of percussion) instead of from tapping along to a song: "Make my
@@ -13,16 +13,19 @@
 
 import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
-import { KEYS, isKey, keyName, scalePointOf, type PitchEvent } from '../music/pitch';
+import { KEYS, isKey, keyName, scalePointOf, type PitchDefinition, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
+import { boardOnStave, type BoardOnStave } from '../teach/board-stave';
 import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { drawNoteBadge } from '../teach/note-badge';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
+import { madeFromOther } from '../teach/place';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsidePentatonic, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import { staveView } from './stave-view';
 
 /** A blob as a data URL. A picture held that way is saved into undo snapshots as it is; one loaded from a file address would be drawn out and re-encoded each time. */
 const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
@@ -114,11 +117,42 @@ const cardFileId = (id: string, set: ResourceSet) => (set.bare && bareWord ? `${
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
-/** Fill the tray with a set's cards, in order. */
+/**
+ * Whether the tray is on the pentatonic scale (the Pentatonic box): the cards the scale leaves out are put away, fa and
+ * ti of the bells and the hand signs, F and B of the written notes. It is what the tray offers, never a rule the board
+ * is held to: a card already on the board stays. Kept on this device, for every Create page whose cards are notes.
+ */
+let pentatonic = false;
+const SCALE_KEPT = 'seesong.make.scale';
+function keptPentatonic(): boolean {
+    try { return localStorage.getItem(SCALE_KEPT) === 'pentatonic'; } catch { return false; }
+}
+function keepPentatonic(on: boolean): void {
+    try { if (on) localStorage.setItem(SCALE_KEPT, 'pentatonic'); else localStorage.removeItem(SCALE_KEPT); } catch { /* private browsing: not kept */ }
+}
+
+/**
+ * Fill the tray with a set's cards, in order. What is in the tray and is not a card is left where it is (the Pentatonic
+ * box, where it stands at the tray's end, and the page's notice), and the cards go in before it, so a tray filled again
+ * from the box keeps the focus on it.
+ */
 function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) => void) {
-    tray.replaceChildren();
-    tray.setAttribute('aria-label', `${set.title}: press one to put it in the next empty slot`);
+    const end = tray.querySelector<HTMLElement>(':scope > :not(.tray-card):not(.tray-gap)');
+    for (const child of tray.querySelectorAll(':scope > .tray-card, :scope > .tray-gap')) child.remove();
+    const add = (node: HTMLElement) => { if (end) tray.insertBefore(node, end); else tray.append(node); };
+    const away = new Set(pentatonic ? outsidePentatonic(set).map((card) => card.id) : []);
+    tray.setAttribute('aria-label', `${set.title}${away.size > 0 ? ', pentatonic' : ''}: press one to put it in the next empty slot`);
     for (const card of set.cards) {
+        if (away.has(card.id)) {
+            // A card put away leaves its place empty, as a bar lifted off a xylophone does: the cards left stay where
+            // they were, and the gap is the wider step between the two beside it. Nothing to press, and nothing read out.
+            const gap = document.createElement('span');
+            gap.className = 'tray-gap';
+            gap.dataset.away = card.id;
+            gap.setAttribute('aria-hidden', 'true');
+            add(gap);
+            continue;
+        }
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'tray-card';
@@ -136,8 +170,96 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
         word.textContent = card.name;
         button.append(word);
         button.addEventListener('click', () => place(card.id));
-        tray.append(button);
+        add(button);
     }
+}
+
+/**
+ * Where the card maker's controls stand, measured on the page (the owner's drawing, 22 December 2026). The kinds of card
+ * stand under the page's name in the bar, beside the way back, and the note's length beside the logo, so that no row of
+ * the page is spent on them and the paper has that room. The two boxes (Pentatonic, Show the word) stand at the tray's
+ * end, with the cards they change.
+ *
+ * Where one of them has no room there, it stands where it costs the paper least:
+ * - the kinds of card, in a row over the tray, where they would run into the logo, or the bar is not one row (under
+ *   1000 px, where the page's name has a row at the bar's foot: the page's own rules);
+ * - a box that would drop under the cards, where they just fill a row, in that row too: alone on a row of the tray it
+ *   took 54 px from the board. Show the word leaves first;
+ * - the note's length, where it would run into the bar's tools (they grow with the window's height) or the bar is not
+ *   one row: in the row over the tray if there is one anyway, and otherwise at the start of the strip of pages, which
+ *   has room for it.
+ * With nothing in it, the row over the tray is not shown.
+ *
+ * Each is tried in its first place when the cards come to the tray (in the frame that first draws them, so nothing is
+ * seen on its way), and again a frame after the window or the tray changes size, which the tray does when its view
+ * comes back: nothing is moved while the browser is still reporting sizes. What had the focus keeps it.
+ */
+function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
+    const kinds = byId('make-kinds'), length = byId('make-beats-field'), word = byId('make-word-field'), scale = byId('make-scale-field');
+    const barHead = byId('make-bar-head'), barLength = byId('make-bar-length');
+    if (!kinds || !length || !word || !scale || !barHead || !barLength) return;
+    const barLeft = document.querySelector<HTMLElement>('.app-left'), logo = document.querySelector<HTMLElement>('.app-bar .header');
+    const tools = document.querySelector<HTMLElement>('.global-control-bar'), strip = byId('make-pages');
+    /** The room kept between a thing in the bar and what follows it: the logo; and the tools, which the length's own line parts it from. */
+    const ROOM = 10, LINE_ROOM = 6;
+    /** `nodes`, in this order, as the last things in `parent`: only what is out of place is moved. */
+    const last = (parent: HTMLElement, nodes: readonly HTMLElement[]) => {
+        let after: ChildNode | null = null;
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            if (nodes[i].parentElement !== parent || nodes[i].nextSibling !== after) parent.insertBefore(nodes[i], after);
+            after = nodes[i];
+        }
+    };
+    const edges = (el: HTMLElement) => el.getBoundingClientRect();
+    const place = () => {
+        // Only a board of cards on show has these places (index.tsx, showMakeLayout): at any other time nothing is measured.
+        if (!document.body.classList.contains('make-cards')) return;
+        const focused = document.activeElement instanceof HTMLElement && [kinds, length, word, scale].some((n) => n.contains(document.activeElement)) ? document.activeElement : null;
+        // The bar in one row (from 1000 px) has the two places beside the logo. A thing that is not offered on this
+        // screen is left where it is.
+        const oneRow = !!barLeft && !!logo && !!tools && getComputedStyle(barLeft).display !== 'contents';
+        const at = { kinds: oneRow, length: oneRow, scale: true, word: true };
+        const shown = (...fields: HTMLElement[]) => fields.filter((f) => !f.hidden);
+        const arrange = () => {
+            // Under the page's name, which is the bar's own.
+            last(barHead, at.kinds ? shown(kinds) : []);
+            // The row over the tray: what the bar and the tray's end have no room for.
+            const row = [...(at.kinds ? [] : shown(kinds)), ...(at.scale ? [] : shown(scale)), ...(at.word ? [] : shown(word))];
+            // The note's length: in the bar; or in that row after the kinds, where there is one anyway; or at the start of the strip.
+            if (!length.hidden) {
+                if (at.length) last(barLength, [length]);
+                else if (row.length > 0 || !strip) row.splice(at.kinds ? 0 : shown(kinds).length, 0, length);
+                else if (strip.firstElementChild !== length) strip.prepend(length);
+            }
+            last(controls, row);
+            last(tray, [...(at.scale ? shown(scale) : []), ...(at.word ? shown(word) : [])]);
+            controls.toggleAttribute('data-empty', controls.querySelector(':scope > :not([hidden])') === null);
+        };
+        arrange();
+        if (oneRow) {
+            if (at.kinds && !kinds.hidden && edges(barHead).right + ROOM > edges(logo!).left) { at.kinds = false; arrange(); }
+            if (at.length && !length.hidden && edges(barLength).right + LINE_ROOM > edges(tools!).left) { at.length = false; arrange(); }
+        }
+        const cards = tray.querySelectorAll<HTMLElement>(':scope > .tray-card, :scope > .tray-gap');
+        const lastCard = cards[cards.length - 1];
+        const under = (field: HTMLElement) => !!lastCard && !field.hidden && field.parentElement === tray && field.offsetTop >= lastCard.offsetTop + lastCard.offsetHeight;
+        if (under(word)) { at.word = false; arrange(); }
+        if (under(scale)) { at.scale = false; arrange(); }
+        // Moving it took the focus off it.
+        if (focused && document.activeElement !== focused) focused.focus();
+    };
+    let waiting = 0;
+    const soon = () => {
+        cancelAnimationFrame(waiting);
+        waiting = requestAnimationFrame(place);
+    };
+    // The tray changes size with the window, and without it (a scrollbar beside it comes or goes); the bar's room is the
+    // window's, whatever the tray does.
+    new ResizeObserver(soon).observe(tray);
+    window.addEventListener('resize', soon);
+    // The words' widths are the font's, which can arrive after them.
+    void document.fonts?.ready.then(soon);
+    soon();
 }
 
 /**
@@ -153,10 +275,31 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
     return run;
 }
 
-/** The controls under the tray (a card's length, the word on the hands, the other screen) and the button that makes the video; and the audio's own panel on the Result view. */
-function wireControls(door: MakeDoor, set: ResourceSet) {
+/**
+ * The card maker's controls (a card's length, the pentatonic scale, the word on the hands, the other screens) and the
+ * button that makes the video; and the audio's own panel on the Result view. Where each stands is layOutControls's.
+ * `refill` fills the tray again.
+ */
+function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
     const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
     const beatsField = byId('make-beats-field');
+    const scaleField = byId('make-scale-field'), scaleBox = byId<HTMLInputElement>('make-pentatonic');
+    if (scaleField && scaleBox) {
+        const away = outsidePentatonic(set);
+        scaleField.hidden = away.length === 0;
+        scaleBox.checked = pentatonic;
+        scaleBox.onchange = () => {
+            pentatonic = scaleBox.checked;
+            keepPentatonic(pentatonic);
+            refill();
+            const names = away.map((card) => card.name).join(' and ');
+            // What is on the board stays, and is said: a card put away is still seen there, and can still be taken off.
+            const onBoard = door.snapshot().flatMap((page) => page.tiles).filter((t) => away.some((card) => card.id === cardBySrc.get(t.picture)?.card)).length;
+            door.tell(pentatonic
+                ? `Pentatonic: ${names} are put away.${onBoard > 0 ? ` The board keeps the ${onBoard === 1 ? 'one' : onBoard} it already has.` : ''}`
+                : `Whole scale: ${names} are back.`);
+        };
+    }
     const wordField = byId('make-word-field'), wordBox = byId<HTMLInputElement>('make-word');
     if (wordField && wordBox) {
         wordField.hidden = !set.bare;
@@ -179,7 +322,7 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
                     for (const t of page.tiles) {
                         const known = cardBySrc.get(t.picture);
                         if (known?.beats === undefined || (known.bare ?? false) === bare || !set.cards.some((c) => c.id === known.card)) continue;
-                        try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bare, known.note ?? false)); } catch (e) { door.say((e as Error).message); return; }
+                        try { swaps.set(t.picture, await heldPicture(known.card, known.beats, bare, known.note ?? false)); } catch (e) { door.tell((e as Error).message); return; }
                     }
                 }
                 if (swaps.size > 0) door.repicture(swaps);
@@ -189,13 +332,13 @@ function wireControls(door: MakeDoor, set: ResourceSet) {
     }
     if (!controls || !go) return;
     if (beatsField) beatsField.hidden = set.timing !== 'held';
-    // The other cards of the area are another screen, not a group on this one: a board never mixes the two. The switch
-    // names both kinds, in the same order on both screens; the one on show is marked, the other is a link to its screen.
+    // The section's other cards are other screens, not groups on this one: a board never mixes them. The switch names
+    // every kind, in the same order on each screen; the one on show is marked, each other is a link to its screen.
     const kinds = byId<HTMLElement>('make-kinds');
-    const other = set.other ? resourceSetFor(set.other.id) : undefined;
-    if (kinds && other) {
-        const pair = [set, other].sort((a, b) => RESOURCE_SETS.indexOf(a) - RESOURCE_SETS.indexOf(b));
-        kinds.replaceChildren(...pair.map((s) => {
+    const others = (set.others ?? []).map((id) => resourceSetFor(id)).filter((s): s is ResourceSet => s !== undefined);
+    if (kinds && others.length > 0) {
+        const all = [set, ...others].sort((a, b) => RESOURCE_SETS.indexOf(a) - RESOURCE_SETS.indexOf(b));
+        kinds.replaceChildren(...all.map((s) => {
             if (s === set) {
                 const here = document.createElement('span');
                 here.setAttribute('aria-current', 'page');
@@ -293,7 +436,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
             })),
         })));
     } catch (e) {
-        door.say((e as Error).message);
+        door.tell((e as Error).message);
         return false;
     }
     const settings = again ? await door.settings() : undefined;
@@ -305,14 +448,14 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
             ...(settings ? { settings } : {}), ...(settings && marks ? { marks } : {}),
         });
     } catch (e) {
-        door.say(e instanceof BoardError ? e.message : 'The board could not be timed.');
+        door.tell(e instanceof BoardError ? e.message : 'The board could not be timed.');
         if (!(e instanceof BoardError)) console.error(e);
         return false;
     }
     if (!again) openDoor.busy('Making your video...');
     const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
     const result: SetOpenResult = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
-    if (result.ok === false) { openDoor.busy(null); if (result.message) door.say(result.message); return false; }
+    if (result.ok === false) { openDoor.busy(null); if (result.message) door.tell(result.message); return false; }
     if (made.cleared.length) door.marksCleared(made.cleared);
     return true;
 }
@@ -345,6 +488,7 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     const showTempo = () => { tempoOut.textContent = `${tempo.value} beats a minute`; };
     showTempo();
     tempo.oninput = showTempo;
+    const stave = wireStaveView(set, !!own);
 
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
     // Whether the board on show is the own maker's (the stave's), made again by it rather than from the board's cards.
@@ -401,6 +545,8 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     // came back at the first choices, 80 beats a minute and Clap, before), and, where its tracks did not come with it,
     // the tracks made again from them. A video this panel makes again opens the same way and is left alone.
     door.onOpened(({ music, songs, view, again }) => {
+        // The way to the stave is for the video on show, made again or not: its music is what the stave would write.
+        stave(music);
         // Every other project is heard, even one that opens while the video is made again (which then does not open over
         // it), so the panel, and the stave, hold nothing of the board before for it.
         if (again) return;
@@ -410,9 +556,20 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
             own?.opened(null);
-            const other = RESOURCE_SETS.find((s) => s.id === music.set);
-            status.textContent = `This board was made from ${other ? `the ${other.kind} cards` : 'other cards'}. Open it from those cards in Create to change its audio.`;
-            door.say(status.textContent);
+            // The page the board can be changed on, by name, with a link to it. The link leaves this page as any other
+            // does: where there is work here, the page asks first (index.tsx, leavingLink).
+            const note = madeFromOther(music.set);
+            if (note.link) {
+                const there = document.createElement('a');
+                there.href = note.link.href;
+                there.textContent = note.link.word;
+                there.setAttribute('aria-label', `Open ${note.link.goesTo}`);
+                there.dataset.leave = note.link.goesTo;
+                status.replaceChildren(note.before, there, note.after);
+            } else {
+                status.textContent = note.says;
+            }
+            door.say(note.says);
             return;
         }
         const def = music.definition;
@@ -449,6 +606,64 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     return showAudio;
 }
 
+/** What the button beside Key says: the way to the stave, or, where the stave cannot write the board, the question that answers why. */
+const STAVE_WORDS = { see: 'See it on the stave', why: 'Why not on the stave?' } as const;
+
+/**
+ * "See it on the stave", beside Key in the Audio panel: the board of the video on show as the stave writes it
+ * (stave-view.ts), for a board of held cards. Returns what to call with the music of each project that opens: the button
+ * is there while that is a board of this page's own cards. Where the stave cannot write it (a key of more than two
+ * sharps or flats) nothing is put in its place: the button asks "Why not on the stave?", and pressing it writes the
+ * reason under the row, and takes it away again. `written`: the board is written on the stave already (Notation's),
+ * so there is nothing to offer.
+ */
+function wireStaveView(set: ResourceSet, written: boolean): (music: BoardResource | undefined) => void {
+    const open = byId<HTMLButtonElement>('stave-view-open'), why = byId('stave-view-why');
+    const dialog = byId<HTMLDialogElement>('stave-view'), result = byId('result-view');
+    if (!open || !why || !dialog || written || set.timing !== 'held') return () => {};
+    const view = staveView(dialog);
+    // Bells are scale points, drawn in their own colours; hand signs are scale points with no colours of their own; a
+    // written note card is a pitch with no do, so the stave says nothing of one.
+    const look = { keyed: inAKey(set), colours: set.id === 'pitch' };
+    let read: BoardOnStave | null = null;
+    /**
+     * The reason, written under the row or taken away; and the button said as what it is: a way to a view, or a question
+     * whose answer is written under the row, open or shut.
+     */
+    const answer = (shown: boolean) => {
+        const asks = read?.ok === false;
+        why.textContent = shown && read?.ok === false ? read.why : '';
+        why.hidden = !shown;
+        if (asks) {
+            open.setAttribute('aria-expanded', String(shown));
+            open.setAttribute('aria-controls', why.id);
+            open.removeAttribute('aria-haspopup');
+        } else {
+            open.removeAttribute('aria-expanded');
+            open.removeAttribute('aria-controls');
+            open.setAttribute('aria-haspopup', 'dialog');
+        }
+    };
+    open.onclick = () => {
+        if (!read) return;
+        if (read.ok === false) answer(why.hidden); else view.open(read);
+    };
+    // The view is over the video's page: leaving that page any other way closes it.
+    if (result) {
+        new MutationObserver(() => {
+            if (result.style.display === 'none' && dialog.open) view.close();
+        }).observe(result, { attributes: true, attributeFilter: ['style'] });
+    }
+    return (music) => {
+        const board = music && music.set === set.id && music.kind === 'pitch' && !music.stave ? music : null;
+        read = board ? boardOnStave(board.definition as PitchDefinition, look) : null;
+        open.hidden = !read;
+        open.textContent = read?.ok === false ? STAVE_WORDS.why : STAVE_WORDS.see;
+        // A reason is for the key it was asked of: a video made again starts with none written.
+        answer(false);
+    };
+}
+
 /**
  * Open the board maker for an area: starts a blank board straight away, with the area's cards as a tray along the
  * bottom and the tempo and instrument beside it. Returns what went wrong if the area has no cards.
@@ -472,22 +687,25 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
         const bare = set.bare === true && bareWord;
         return inTurn(async () => {
             let picture: HTMLImageElement;
-            try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.say((e as Error).message); return; }
+            try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.tell((e as Error).message); return; }
             // Everything from here is synchronous, so two quick presses cannot take the same slot.
             const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
             const card = set.cards.find((c) => c.id === cardId)!;
-            if (!slot) { door.say('Every slot is full. Add a page to keep going.'); return; }
+            if (!slot) { door.tell('Every slot is full. Add a page to keep going.'); return; }
             door.placeTile(slot.page, cells[slot.cell], picture);
             door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
         });
     };
 
     bareWord = false;
+    pentatonic = outsidePentatonic(set).length > 0 && keptPentatonic();
     await door.start();
     // Their pictures are fetched now, so a tile can be told to be a card (by its picture) from the first click.
     await Promise.all(set.cards.flatMap((c) => [cardPicture(c.id).catch(() => undefined), ...(set.bare ? [cardPicture(`${c.id}-bare`).catch(() => undefined)] : [])]));
     fillTray(tray, set, place);
     tray.hidden = false;
-    wireControls(door, set);
+    wireControls(door, set, () => fillTray(tray, set, place));
+    const controls = byId('make-controls');
+    if (controls) layOutControls(tray, controls);
     return { ok: true };
 }

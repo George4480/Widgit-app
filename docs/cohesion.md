@@ -64,6 +64,8 @@ The audit was made on `128dc65` (main `2c0d939` with the note-length and rest wo
 - **S1. Two sound paths** that share only the voices: practice (`src/exercises/sound.ts`) and Create's tracks
   (`src/teach/compile*.ts`). The click is 0.35 in one and 0.3 in the other. Practice accents every fourth beat whatever
   the time (`src/exercises/sound.ts:63`, `:105`); Create accents the first beat of each bar.
+  *Stage B: one table of levels, read by both (`src/audio/levels.ts`). What is still different is in "Stage B: as
+  built".*
 
 ### Video
 
@@ -85,14 +87,19 @@ The audit was made on `128dc65` (main `2c0d939` with the note-length and rest wo
 
 - **N1. No control joins Resources and Create** in any section, or one section to another, except Notation's read-only
   Practise the rhythm.
+  *Stage B: each joins the other in its own section. Nothing yet joins one section to another.*
 - **N2. The only way out of See Song or a Create page is a double-click on the logo**
   (`resource-creator/index.html:3063`), and it goes to the start menu, not the section.
+  *Stage B: a way back that can be seen, to the section's page; the logo is as it was.*
 - **N3. Every Create page is titled "See Song — symbol karaoke maker"** and carries See Song's help. The pitch-name
   cards' Create page has no link from anywhere.
+  *Stage B: each is named and helped as itself. The pitch-name cards' page still has no link: the owner's to say.*
 - **N4. One thing, several names:** board, tune and songboard; card, tile, symbol, cue and note; "Hold each new card
   for" and "Note length"; two sets both titled "Pitch cards" (`src/teach/resource-sets.ts:91`, `:165`); Rhythm's tapping
   activities described as "listening activities" (`index.html:90`); "the Stave cards cards" can be shown
   (`src/workspace/make-board.ts:456`).
+  *Stage B: "cards cards" is fixed. The rest is the word list, which waits for the owner's sign-off; nothing in it is
+  changed.*
 
 ### Saving
 
@@ -129,8 +136,9 @@ now, and every new control is an offer, never a step.
 editors can handle it (Phases 6 and 7). So lengths inside a beat arrive with F, and words with G, each in its own
 versioned step, rather than ahead of an editor that can write them.
 
-**The old queue:** track alignment now comes before G's recording part. Named versions, Buttons and whole PDF pages
-(KD55) are not affected and can go in any order.
+**The order, as the owner set it on 22 December:** stage C, then track alignment, then the named versions. Track
+alignment still comes before G's recording part. Buttons, whole PDF pages (KD55), the lanes' card sizes (KD28) and the
+canon's ending (C11) follow from the queue; none of them depends on a stage.
 
 ## Decisions, and who made them
 
@@ -141,21 +149,65 @@ versioned step, rather than ahead of an editor that can write them.
 | A bell shows the note's scale point in the tune's key, in any octave ("do is just scale point 1, never only C") | the owner, 21 December |
 | Three beats is a minim tied to a crotchet; no 3-beat card | the owner, 21 December |
 | Every card stands in its own beat's column, over or under its note, as syllables and solfa are written under a stave | the owner, 21 December: the first drawing, which spaced the cards by their own width so that only the card sounding stood over its note, was "incorrect" |
-| The rhythm lane uses the syllable cards, since the fruit characters have no long notes | a default, the owner to confirm |
-| A rest shows the Shh card, one a beat. It is the fruit cards' rest, since the syllables have none, so the lane mixes the two sets for rests only | a default, the owner to confirm |
-| A bell held 3 beats keeps the dotted-minim badge Create's video already draws | a default, the owner to confirm |
-| Lanes are offered for tunes written on the stave; bells boards wait for stage C | a default, the owner to confirm |
-| The two styles are named "Lanes" and "Lanes grid" | a default, the owner to confirm |
-| In the style panel, the styles a video can be shown in come first, and those it cannot come after them | a default, the owner to confirm |
-| A tied card is ringed when its beat comes, as a new card is, though nothing new is sounded; the tie under it is the only sign it is held | a default, the owner to confirm |
-| A stage that hides a tied card leaves the tie under it in sight | a default, the owner to confirm |
-| A page holds whole bars (two of 4/4 or 3/4, four of 2/4) and turns at a bar line; nothing slides | a default, the owner to confirm |
 | Each lane is named in a dark pill, its picture and then its name, the same in both styles; in the rows the pills stand in a column at the left as wide as Notation's, so the cards there are about 5% smaller than beside the square chips first drawn | the owner, 21 December: the square chips crossed out, the grid's pills ticked ("the tube like shape ones") |
 | A lane's name is centred on its pill by the height of its own letters | the owner, 21 December: the Pitch name was marked as sitting low in its chip |
-| Whether the section pictures are drawn in their labels' circles without their own dark frame, of which a thin edge shows at the circle's sides | open, the owner's |
-| A bell held over a bar line is one bell in the rows, its whole length in its badge, but two tied bells in the grid, whose lines are a bar long | open, the owner's (storyboard, point 1) |
-| On a held beat, the lit column holds only the soft bar of the card held; the card stays ringed in its own column | open, the owner's (storyboard, point 2) |
-| Whether a tune holds a word on each note | open, the owner's |
+| The rhythm lane uses the syllable cards; a rest is the Shh card, one a beat; a held bell keeps its length badge; a page holds whole bars and turns at a bar line; the styles are named "Lanes" and "Lanes grid"; and the styles a video can be shown in come first in the panel | the owner, 22 December: the shipped defaults kept ("Preserve bar-aligned pages, syllable cards, Shh rests, musical duration badges, the two style names and usable styles first") |
+| One bell for each sounding note. The rhythm lane may split a length at a bar line; the bells may not. A tied bell is drawn again only where a line or a page wraps, and nothing sounds a second time | the owner, 22 December ("One bell per sounding note… Show its continuation as tied where a line or page wraps, without any second audible attack"; "Rhythm notation may split a duration at a barline, but Pitch represents one sounding event") |
+| The card sounding stays ringed while the lit beat moves on; on a held beat the lit column shows the continuation, not a second sounding card | the owner, 22 December: the storyboard's second point, confirmed |
+| A tied continuation looks different from a fresh attack | the owner, 22 December. It replaces the default that ringed a tied card as a new one |
+| A stage that hides a beat also hides the ties and the parts of a held card that would give it away | the owner, 22 December. It replaces the default that left a hidden card's tie in sight |
+| A frame that is not wanted round a picture is cropped or masked where the picture is drawn; the picture's file is never changed | the owner, 22 December |
+| Lanes are for tunes written on the stave in stages A and B, and from stage C for the bells boards that can be shown so | the owner, 22 December |
+| A tune's words are an optional fourth lane, later. Syllables belong to musical events, so a melisma, a rest and several verses can be written; a word a note is never the rule. The saved format changes, in a versioned step, only when its editor and its migration are ready | the owner, 22 December |
+| **Stage B.** The way back from a Create page goes to its section's page; the logo goes to the four-section menu | the owner, 22 December |
+| The way back and the way across stay on the logo's row under 1000 px, each at least 44 × 44 px to touch, with nothing overflowing awkwardly | the owner, 22 December |
+| A Create page is called "Rhythm: Create", "Pitch: Create" or "Notation: Create", everywhere | the owner, 22 December |
+| Every way out of a page asks first where there is work on it, and "work" includes a tune being written on the stave (KD103, KD104) | a fix; said here because it adds a question where there was none |
+| After "Stay here" the focus is back on the control that asked, and Tab from there leads predictably to the editor. A key that changes the tune works only on the editing surface, so no other control can alter it | the owner, 22 December |
+| The activities take the videos' beat and clap levels, so a round's beat is accented in level as well as in sound; the videos are unchanged | the owner, 22 December: kept for now. Listening to both at one volume, for clipping and for the accent being heard, is still to be done by a person |
+| Notation's Create has no heading in sight over the stave, and keeps a page heading a screen reader can find | the owner, 22 December |
+| The pitch-name cards' Create page stays. Pitch links to it as "Written note cards", apart from "Bell cards", and what is saved keeps opening | the owner, 22 December |
+| The woodblock is an unpitched sound for rhythm: a rhythmic cue or a count-in, never a tune. Pitch and Notation play a melody's own pitches | the owner, 22 December |
+| The word list: all eleven changes | the owner, 22 December |
+
+## The owner's answers of 22 December 2026
+
+The owner answered every open point on 22 December. The table above holds the answers that are decisions about the app.
+The rest set the order of work, what a person must still check, and what may leave this computer.
+
+**The order**
+- **Stage C next:** Practise the pitch from Notation, See it on the stave from the bells boards that can be shown so,
+  and lanes for those boards. Each is read-only, each section goes on working alone, no music is invented, and the
+  saved format is not changed without need.
+- **Then track alignment, then the named versions:** Full, Reduced vocal and Backing only. A reduced vocal is made from
+  recordings that belong together, never from a blend of unrelated tracks.
+- **Then, from the queue:**
+  - whole PDF pages (KD55), found by the PDF's own page geometry. Where the file holds artwork beyond the crop that is
+    shown, the app offers it; the original is kept, and what could not be recovered is said plainly;
+  - cards of one size within a round's or a canon's lanes, spaced in proportion, the focus plain and no picture
+    stretched (KD28);
+  - a canon's video keeps the leader's whole ending loop, with its time and the sound's tail made plain. No sound is
+    invented and nothing is cut short without a word (C11).
+- **Stage F:** quavers and dotted crotchets when exact timing supports them; an optional sound as a note is written,
+  and a separate Play tune control. A correctly sized, legible A4 PDF counts as print.
+- **Stage E:** Adapt is the default, an editable copy that keeps where it came from; Detach makes an independent copy;
+  neither writes back to its source. It follows stages C and D.
+
+**Still to be checked by a person.** Automated tests in Chromium stand in for none of these:
+- the sound levels, by ear at one volume;
+- an exported Full and Backing pair on a classroom Windows computer and on an iPad;
+- a real phone and a real tablet, Safari, a screen reader, a lone PNG or MP3 brought in, and a classroom speaker's
+  delay.
+
+**What may leave this computer**
+- Stage B went up as a draft (PR #114) on the owner's word. It is not merged: a merge to `main` goes live.
+- Each of these needs its own yes: going live, a public release, publishing a licence, renaming the repository,
+  deleting a branch, writing to anyone outside the project, and any application made in its name.
+- Prepared for the owner's review, and not in the repository: new wording for the README and the About box; an audit of
+  the pictures' rights, kept apart from the code's MIT licence, with what is unresolved left marked so; a plan to rename
+  the repository to SeeSong; and the list of branches that could go.
+- The site's counting of visits stays for now. Nothing the project publishes may say that it does no tracking.
+- The credit for the rhythm syllables waits for the owner's wording.
 
 ## Stage A: what the lanes show
 
@@ -171,11 +223,22 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
   the stave shows in that key, so only in C. A rest is Shh.
 - **Together:** every card in the column of its own beat, over or under its note, as syllables and solfa are written
   under a stave: the columns run straight down the three rows, and are in the same place in each square of the grid.
-  The beat now is lit in its column in every lane; the card sounding is ringed and the cards sung are faded. A held
-  card's length is a soft bar along its beats, and a card held over a line's end is drawn again at the next line's
-  start, tied. A stage of the scaffold hides a beat's box and the card in its column, as the sheet does.
+  The beat now is lit in its column in every lane. A held card's length is a soft bar along its beats.
+- **A note is struck once** (since the owner's answers of 22 December; "The lanes' held and tied notes: as built",
+  below):
+  - the ring is on the card the note is struck on, for as long as it sounds, while the lit column moves on;
+  - a card that only goes on from another (a rhythm card tied to the one before; a bell written again where its note
+    is held over a line's or a page's end) is paler, its edge in dashes, tied, and never ringed;
+  - a bell says its note's whole length, once, where it is struck;
+  - a note's cards are faded together, once it has ended.
+- **A stage** of the scaffold, by one rule in every lane:
+  - a cover stands on each beat whose picture the stage hides, and nowhere else: the beat's box on the stave, a card
+    in its column in each card lane (the bell is cut at a bar line, as the stave cuts its note, to have one);
+  - a note is drawn up to its first such beat, as a note that ends there: nothing of it after, the ring leaving it
+    there, its bell saying the length left in sight;
+  - a beat's word is the card's word, and on the stave the pitch under its note: covered where the look covers it.
 
-## Stage A: as built (21 December 2026; not merged)
+## Stage A: as built (21 December 2026; merged as #113)
 
 **The code**
 - `src/teach/lanes.ts`: the rules above, from the board's music to each lane's cards.
@@ -225,14 +288,17 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 
 **Open: found while building, not changed**
 - A stage's "Picture only" hides a card's word band. A box of stave has almost none, so the box hardly changes, on the
-  sheet as in the lanes ("Blank tile" hides it). It was so before the lanes.
-- A tied card is ringed as a new one, and a stage that hides it leaves its tie in sight (decisions above).
+  sheet as in the lanes ("Blank tile" hides it). It was so before the lanes. *In the lanes: closed with KD107. The
+  word of a beat on the stave is the pitch under its note. On the sheet: KD108.*
+- A tied card is ringed as a new one, and a stage that hides it leaves its tie in sight (decisions above). *Closed:
+  "The lanes' held and tied notes: as built".*
 - The rhythm lane's Shh is the fruit cards' rest.
 - The grid draws the stave smaller than the rows do (about two thirds: each square holds two lines).
 - A box's picture replaced on the Define view is not shown in the lanes, which draw the stave from the tune.
 - A bell's octave cannot be seen, except high do's crown.
 - A card or bell held into a hidden beat is not hidden with it, and its soft bar stays in sight in that beat's column,
   where the stave's box is covered. Only a card drawn again in that column, after a line's end, is hidden there.
+  *Closed with KD107: the card ends at the hidden beat, and a cover stands on it in every lane.*
 - Moving a box on the Define view makes Order ask to make the cues again and lose their recorded times, so a cue off its
   box with its times kept comes only from a project file. That route is tested: the file opens as its sheet, and the
   load report says why.
@@ -240,3 +306,908 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
   was not measured.
 - That an older build opens a tune saved in lanes as its sheet was checked by reading each build's code, and by running
   main's own reading of a style; `npm run compat-check` has no project saved in lanes to open.
+
+## Stage B: as built (22 December 2026; draft PR #114)
+
+**What a teacher gains**
+- **A way back that can be seen.** See Song and every Create page start their bar with a picture card: Menu on See
+  Song, and on a Create page its section's name, which goes to that section's page on the start menu. The logo's
+  double-click is as it was.
+- **Resources and Create joined in each section.** A Create page's second card is Resources, its section's ready-made
+  activities. Each section's activities have a Create link beside their way back, to the page the start menu's Create
+  door opens.
+- **Each Create page named and helped as itself.** Its tab says "Rhythm: Create — See Song" (the build writes that, and
+  the page's own address, into each version's copy of the page, so it is right before any script runs and in a link's
+  preview). A board of cards is headed "Rhythm: Create" with how a board is begun. Help opens the guide of what the
+  page makes: See Song's own, a board of cards', or the stave's.
+- **One set of sounds, as far as it goes.** The beat and a clap over it are the same in a round as in a video.
+
+**The code**
+- `src/teach/place.ts`: where each version of the page is, in words and addresses: its title, the way back, the way
+  across, its heading and helper, and which guide; the way across from Resources (`createOf`); and what is said of a
+  board made from another set's cards (`madeFromOther`).
+- `index.tsx`: `showPlace` fills the page from that table once, as it starts. `leaveFor` asks before leaving where
+  there is work on the page (`workOnPage`, which now counts a tune being written), and one listener gives that to every
+  link that leaves the page, leaving a new tab, a download and a place on this page to the browser. `showConfirm`
+  gives the focus back to what asked.
+- `resource-creator/index.html`: the two cards and their two pictograms, their place in the bar at each width, and
+  the three guides.
+- `src/exercises/page.ts` and `exercises.css`: the Create link in the activities' bar.
+- `vite.config.ts`: each version's copy of the page named in its head.
+- `src/audio/levels.ts`: the one table of levels, read by `src/exercises/sound.ts` and `src/teach/compile*.ts`.
+
+**Found on the way, recorded and fixed**
+- **KD103:** a double-click on the logo left Notation's Create without a word and lost a tune being written: what
+  counted as work was tiles or files, and a tune on the stave is neither until its video is made.
+- **KD104:** the switch between a section's two kinds of card was a plain link, and left a board the same way.
+- **KD105:** the app's own confirmation took the focus and gave it back to nothing, so a keyboard user's next Tab
+  started from the top of the page. Every confirmation was like this.
+- "The Stave cards cards" and "the Pitch cards cards" in the message for a board made from another set.
+
+**Found in proving it, and put right before it left this computer**
+
+An independent review read the branch, and the whole-suite run and the mutation run were made. Between them:
+- **See Song's last step ran into the logo** in a tall window just above 1000 px wide: by 30 px at 1000 x 800, by 4 px
+  at 1024 x 768 (a tablet held sideways). The way back and its line add about 78 px to the steps' side, the bar's cards
+  grow with the window's height, and every size the tests measured in that band was 700 px tall. From 1000 to 1059 px
+  the bar's cards now stop growing at their 700 px size. Measured against a build of main at every width from 320 to
+  1920 px at four heights on three pages (6,404 sizes each): nothing touches that did not on main, the bar is never
+  taller, and the logo is never further from the middle; it is now exactly in the middle at every width of the row.
+- **After Reset Recording was confirmed, Space no longer began the next recording.** KD105's fix gave the focus back
+  to Reset, and a focused control keeps Space in the Sync view (KD18). A confirmed reset now puts the focus on Record.
+- **A link to the page's own address** with no place on it named was let through as "a place on this page"; the
+  browser would load the page afresh. It asks now. No link on the page did this.
+- **The Rhythm view's sample-by-sample check** named the activities' old levels (0.35 and 0.6) in numbers of its own;
+  the whole-suite run failed there, and it now has the table's.
+- **On a phone, Create made the activities' bar 6 px taller than main's**, and the rule's own note said it did not: a
+  list with less than 6 px to spare no longer fitted. Create's margins now take the difference back. Against main at
+  2,667 phone sizes on each section's home: the bar is main's height and every control under it is where main has it.
+- **Weaknesses in the new tests.** The links test stopped each test link before the page's rule heard it, so its
+  same-page and other-tab cases were passed by the wrong rule, and its download was let through for not being a page
+  at all; and its Ctrl+click check opened a real tab, which the headless browser the suite runs in does not reliably
+  report (a probe lost 11 of 48; the full browser opened 96 of 96). Each link is now let through by its own rule, and
+  the Ctrl+click check reads the page's part. No unit test noticed the Rhythm view's own levels; one does now.
+- `compile()`, which no page calls, had a third clap level (0.45); it takes the table's, and that is now said.
+
+**The sounds: what is the same now, and what is not**
+
+| Sound | In an activity | In a video | |
+|---|---|---|---|
+| The beat | 0.3, and 0.4 on a bar's first beat (it was 0.35 on every beat) | 0.3, and 0.4 on a bar's first beat | the same now |
+| A clap | 0.5 (it was 0.6) | 0.5 | the same now |
+| A bell | 0.55, by itself | 0.3, over the beat | the same bell at two levels: in a video the beat is under it and the bell before still rings, and twice 0.3 with the accent is 1 |
+| The count-in | a woodblock where the pattern is shorter than the count-in, its last beats numbered; clicks otherwise | clicks | different: the owner's to say |
+| A hum, for held notes | 0.45 | none: a video's held note is a bell, or an instrument that can be held | only one has it |
+
+The videos are byte for byte what they were (a rhythm board with claps and with a drum, and a pitch board, Full and
+Backing, hashed before and after). A bell in a video with its beat turned off is still 0.3, with nothing under it: it
+could be louder there, and is not changed.
+
+**What was tested**
+- Unit (1,400 tests pass): `place.test.ts` (every address checked against the start menu's views and the Resources
+  page's routes) and `levels.test.ts` (the table, what can sound at once, each level found in the activities' samples,
+  the Rhythm view's own track built from numbers written out, and a made board's two tracks read as files).
+- Browser: `place.spec.ts` (the seven versions; straight out with nothing made; asking first with work, by mouse,
+  keyboard and touch; what is left to the browser, each kind of link by its own rule; the cards at seventeen sizes on
+  three versions, the steps against the logo and the logo against the middle; the Resources link's round trip, its
+  place at ten sizes and that it takes no height), KD103's and KD104's tests, `build.spec.ts` (a version's page differs
+  from the app page in four head lines and nothing else), `c18-brand.spec.ts` and `c08-sync.spec.ts` (the review's
+  two fixes), and one more case in `notation-make.spec.ts`.
+- The whole Chromium suite on the final code: 862 passed, none failed and none passed only on a second try (26 minutes).
+  Its first full run, before the fixes above, failed three (the Rhythm view's own reference track).
+- Faults put into the code one at a time, to see whether a test notices: 65, of which 63 are caught. The two that are
+  not change nothing a person could see (the page's rule and the function it calls both ask whether there is work; the
+  logo's own handler already answers a single click). On the first run four more went unnoticed; each showed a test
+  that was weaker than it looked, and those tests are the ones rewritten above.
+- Against a build of main, by measurement: the app bar at every width from 320 to 1920 px at four heights on three
+  pages (6,404 sizes each); the activities' bar at every width from 320 to 1440 px at three heights on eight screens
+  (3,363 each); the three home screens at phone widths at seven heights (2,667 each).
+- A walkthrough on a production-like build in the full browser, by keyboard, mouse and touch: 35 checks, a real new
+  tab among them. And the Sync fix by itself, by the route a teacher has (a board made on Rhythm's Create, saved whole,
+  opened in See Song, step 4, Reset Recording cancelled and then confirmed, Space): 9 checks.
+- An independent review of the branch by a reader with no part in it, which found the bar's overlap, the Sync
+  regression, the own-address link and the third clap level, and that the links test stopped its links too early.
+- Where: this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser, screen reader or
+  production check has been made, and nobody has listened to the new levels.
+
+**Open: found while building, not changed**
+- Notation's Create has no heading over its stave. Decided on 22 December: none in sight, and a page heading a screen
+  reader can find.
+- The pitch-name cards' Create page has no link from anywhere. Decided on 22 December: Pitch links to it as "Written
+  note cards".
+- On a Create page, See Song's words remain where the page is See Song's: Start Over's question speaks of "your
+  current song" and "recorded timings", Clear's of "tiles", and the board's own-picture panel of "a tile". They are in
+  the word list, which the owner approved whole on 22 December.
+- The message for a board made from another set's cards still has no link to where it can be changed (F1).
+- A link's preview of a Create page has its own title and address, but See Song's description.
+- At 701 to 705 px wide, Rhythm's five activities are in two columns and the last row is below an 800 px window. The
+  list's own rules do it, and they are as they were; the bar is the height it was.
+- On See Song under about 327 px wide the steps stick out of the bar, and from 320 x 768 the page scrolls sideways. Main
+  does the same at the same sizes.
+- After Stay here on a way out, the focus is on that link (KD105). In the Sync view Space then does not begin a
+  recording, and on Notation's Create the pitch keys write nothing, until the page or the stave is pressed: the same
+  as after any control in the bar is pressed, but not what happened when the question dropped the focus. Decided on
+  22 December: the focus stays with the control that asked, Tab from it must lead predictably to the editor, and a key
+  that changes the tune works only on the editing surface.
+- Until the page's script has started, a Create page shows See Song's bar and its Upload view, the way back reading
+  Menu. It was so for the steps and the view; the way back follows the same rule, and is put right first.
+
+
+## Stage B follow-ups: as built (22 December 2026; draft PR #115)
+
+Built on top of stage B from the owner's answers of 22 December (above). No saved format changes.
+
+**What a teacher gains**
+- **The words the owner approved.** "Note length" names the control that sets how long the next card is held. The
+  bells' set is "Bell cards", the written pitches' set "Written note cards", Rhythm's characters "Fruit characters" in
+  Resources too. The start menu says "Reading music on the stave", "Ready-made activities, in levels" and, for
+  Notation's Create, "Write a tune of your own on the stave and turn it into a video". See Song's guide names its steps
+  as the steps do.
+- **The written note cards have a way in again.** They are one of Pitch's three kinds, beside the bells and the hand
+  signs, and their page is "Pitch: Create".
+- **A Create page asks in its own words:** Clear of its cards, Start Over of a board or a tune, Delete of the selected
+  card, and the panel for a picture of one's own says what the picture is not.
+- **A board made on another kind's page** names that page and links to it.
+- **By the keyboard, a short way back to the work.** After "Stay here" the focus is on the control that asked, and the
+  next Tab from it is the work: the stave, a board's first card, or Record on See Song's Sync view.
+- **Nothing but the stave alters a tune.** The stave's keys write from the stave and its own controls, and Delete and
+  Backspace with the focus nowhere act only where the stave was last used.
+- **Fill can no longer empty a board of cards** (KD106, below).
+
+**The code**
+- `src/teach/place.ts`: `CreateWords`, a Create page's own questions and hints; `madeFromOther`, the note for a board
+  made on another page, as the words before a link, the link and the words after it; the written note cards in Pitch
+  (`SECTION_OF`); what Create is, by section (`CREATE_ABOUT`).
+- `src/teach/resource-sets.ts`: each set names its section's other kinds (`others`); the switch is built from that
+  (`src/workspace/make-board.ts`).
+- `index.tsx`: `showConfirm` takes the control that asked (`from`) and tells whoever asked that the question was
+  refused (`onCancel`); `leaveFor` passes both; `workStart` finds where the work on show begins, by a view's
+  `data-work-start` mark; `nextTabGoesToWork` gives that one Tab; `showPlace` sets the page's own hints;
+  `updateMakeUI` takes See Song's two sheet tools off the rail while a board of cards is made.
+- `src/workspace/stave-maker.ts`: the editing surface (the stave, the note lengths, the pitch keys, Rest and the
+  arrows), and whether the last press or key was on it.
+- The Clear and Start Over handlers, the Record button's mark and See Song's guide are in See Song's part of the page:
+  they were changed before the work was divided between two sessions, and are listed in the pull request.
+
+**Found on the way, recorded and fixed**
+- **KD106:** on a Create page the rail beside a board of cards offered See Song's Fill and Match, which are for a sheet
+  that was uploaded. Fill reads a sheet's tiles again from its picture; a board of cards has a blank page under it, so
+  Fill took every card off, and said nothing. One Undo brought them back. Match selected every card. Found while the
+  rail's words were being read; it is the same on the main branch. Neither is offered now while a board of cards is
+  made, as "Add an empty tile" never was. See Song's page keeps both.
+- **Two of this work's own notes were wrong and are corrected:** "Add an empty tile" was already hidden on a Create
+  page, so only Delete's word needed changing there; and the written note cards' test still expected no switch.
+
+**What was tested**
+- Unit (1,416 tests pass): `place.test.ts` (a Create page's own words; the note for a board made elsewhere, as words
+  and as a link; the written note cards in Pitch) and `tune-sounds.test.ts` (a melody at its pitches, never on the
+  wood block).
+- Browser: `place.spec.ts` (the focus after Stay here, by Enter, Escape and a click beside the question; the next Tab
+  to the cards, the stave and Record, and no further; a browser that does not focus a link it is clicked on, for a
+  link and for the logo; a page's own questions and hints), `make-kinds.spec.ts` (Pitch's three kinds; KD106 on each
+  of the five screens of cards), `notation-make.spec.ts` (the stave's keys from the stave alone), and
+  `rhythm-make.spec.ts` (the note for a board made elsewhere: its words, its link, and read out).
+- The whole Chromium suite on the final code: 879 passed, none failed and none passed only on a second try (25.5
+  minutes).
+- Faults put into the new code one at a time, to see whether a test notices: 54, of which 49 were caught.
+  - Four of the five not caught showed tests that were missing: a click beside the question; the logo as the control
+    that asked; a Tab kept for a control that could not take the focus back; the note read out. Those tests are
+    written, and each of the four faults now fails its own.
+  - The fifth changes nothing: it leaves the stave page's hidden heading unfilled, and the page's markup already holds
+    the same words.
+- Not tested here, and still a person's to check: a screen reader, Safari, a real phone and a real tablet.
+
+**Kept as they are, by the owner's word**
+- The sound levels, for now. The comparison by ear (equal loudness, no clipping, the accent on the bar's first beat)
+  is still to do, and is the owner's.
+- A melody is played at its pitches and never on the woodblock, which is for the count-in.
+
+**Open: found in See Song's own code, not changed**
+- See Song's Clear question says "This can't be undone.", though Undo brings the tiles back.
+- The report after a file is opened speaks of tiles, and of "reload See Song", on every page; it cannot tell that it
+  is shown on a Create page.
+- See Song's Delete key takes the selected tiles out from any focus that is not a text box. On a board of cards it is
+  the same key, so the owner's answer 6 is met on the stave and not yet on a board of cards.
+- Once a tile is selected the rail's Delete button shows the words "Delete Selected (1)" in place of its picture and
+  its label, on every page.
+- The page's footer says "your files never leave your device". What can be claimed is to be settled by a trace of
+  the network, which has not been run.
+
+## The lanes' held and tied notes: as built (22 December 2026; draft PR #116, stacked on #115)
+
+Built from the owner's answers of 22 December on the lanes (the decisions table above). No saved format changes, and
+the sound is as it was.
+
+**What a teacher sees**
+- **The ring stays with the note.** The card a note is struck on is ringed for as long as the note sounds; the beat's
+  column moves on, lit. In the rows, on the second beat of a note held over the bar line, the rhythm and the bells now
+  read alike: the ring on the card struck, the lit column beside it.
+- **A card that only goes on is plainly not a new note:** paler, its edge in dashes, tied, never ringed. The ta tied
+  over a bar line is one; the bell written again where a line or a page ends is the other.
+- **One bell a note.** It says its whole length where it is struck. Written again on the next line, it says none.
+- **A stage covers what it hides, in every lane, and nothing gives it away.**
+  - Hide a beat, and a cover stands on it in all three lanes: the stave's box, and a card in each card lane. No cover
+    stands anywhere else.
+  - The note is drawn only up to there, as a note that ends there. Hide the F sharp's second beat, and each lane shows
+    a crotchet F sharp and then a cover. Hide its first, and each lane shows one cover and nothing after it.
+  - "Picture only" covers the words: each card's, and the pitch under the stave. Nothing is left out for a word.
+- **The lanes' labels** show each section's picture without the picture's dark frame.
+
+**The stage's rule, in full**
+- A look covers a beat's picture, its word, or both. A card's picture is over its word. On the stave a beat's picture
+  is its box and its word is the pitch under its note.
+- **Covers.** One on each beat whose picture is hidden, in every lane, and nowhere else.
+  - On the stave: the box, whole.
+  - In a card lane: the card that starts on that beat, in the beat's look. On a beat a card is only held through, a
+    blank cover whatever the look: no word is written there.
+  - A bell is one card a note. At a stage it is cut where the stave cuts its note, at a bar line, so that it has a card
+    where the stave has a note and the rhythm a card. This is the one place a bell is written twice within a line.
+  - One colour in a lane, the colour of the lane's first note's card.
+- **A note is drawn up to its first hidden beat.** No note, card, tie or bar of it from there on, except the covers.
+  - Its cards end there: the bar along a held card stops before the cover, the ring leaves at that beat, and the cards
+    fade as a note sung.
+  - A bell says, on its badge, the length of the notes left in sight on the stave.
+  - A cover keeps the ring for as long as what it hides sounds: to the next cover, or to the note's end.
+- **Words.** Where a beat's word alone is hidden, the card that starts there has its word covered, and the pitch under
+  a note struck there is covered. Nothing else changes.
+
+**The code**
+- `src/lanes/draw.ts`:
+  - `stateOf` (which card is the one sounding), `goesOn`, `noteEndOf`; the pale card with its edge in dashes; the
+    label's picture drawn larger than its circle;
+  - `stagedItems` (a lane's cards as a stage shows them) and `stagedScene` (a page's stave as a stage shows it), with
+    `lookAt` and `cutBeats`. The drawing below them draws what they give it: no rule about hiding is anywhere else.
+- `src/lanes/layout.ts`: `TIED` (the pale card's strength and dashes), `ICON_FRAME` (how much of a section's picture a
+  label cuts off), `nameRectOf` (where the pitch under a note is written).
+- `src/notation/stave-page.ts`: a scene's ties, held bars and pitches each say the box they belong to, and a bar how
+  many boxes it fills, so the lanes can leave out or shorten the ones a stage hides. Notation's own drawing is
+  unchanged.
+- Nothing in `index.tsx`, and nothing in See Song's own code.
+
+**Choices made here, for the owner to confirm**
+- **The ring.** The nine defaults kept on 22 December include "a tied card is ringed when its beat comes". The owner's
+  answer on held beats, the same day, says the sounding card keeps the ring and a held beat lights its column "rather
+  than creating a duplicate sounding card". On the ta tied over a bar line the two pull apart. This build follows the
+  answer on held beats, so the rhythm and the bells read alike. Ringing the tied card again is one line (`stateOf`).
+- **A bell written twice at a stage.** "One bell per sounding note" has one exception here: where a stage hides the
+  half of a note after a bar line, a covered bell stands on that beat. Without it the bells would have nothing to
+  cover there, and the one bell's length would say what the cover hides.
+- **A cut note looks like a shorter note.** With its tied half hidden, the F sharp is drawn as a crotchet, on the
+  stave, in the rhythm and on the bell. That is what suppressing the tie leaves; the cover beside it says there is
+  more.
+
+**Found on the way**
+- **KD107, fixed here.** In the lanes a stage covered a hidden beat's box and the card in its column, and no more. The
+  pitch under a hidden note was read under its covered box. With only a note's first beat hidden, its second showed
+  the note in full, three times over. The bar along a hidden note's held beats stayed, on the stave at the note's own
+  height. A hidden rest's cover was not a hidden bell's colour.
+- **A first form of the fix was dropped before it left the branch.** It covered every later part of a hidden note in
+  the struck beat's look. That put covers on beats the stage had not hidden; and with a note's tied half hidden, the
+  bell's badge, its bar and the ring on the card struck still said what was under the cover. The rule above replaced
+  it: it is shorter, and it is the owner's own word, "suppress".
+- **KD108, recorded, not changed.** On the sheet, the style a tune written on the stave opens in, a stage leaves the
+  same in sight. The sheet's covers are See Song's own, over the board's page, which is Notation's: it needs both.
+
+**What was tested**
+- `npm run lint`: passes (18 checklist rows and 108 known defects, across 882 tests).
+- **Unit:** 1,547 passed (131 more than the follow-ups' 1,416).
+  - `lanes-draw.test.ts`, 288. Every lane of 660 frames, at six stages on five tunes in both styles, against the
+    tests' own reading of the tune note by note: the stave's page, each card's place and strength, the rings, the bars,
+    the edges in dashes, the ties, the bells' badges and every mask. `stagedItems` and `stagedScene` case by case. The
+    ring, the pale card and the badge with no stage.
+  - `compile-stave.test.ts`: a note held over a bar line is struck once in the sound. The bell is weaker just after the
+    bar line than just before it; the same two beats written as two notes are not.
+  - `stave-page.test.ts`: a note held over two bar lines is written three times, each tie between the two heads
+    beside it.
+- **Browser:** `notation-lanes.spec.ts`, 17 (three more), one of them KD108's expected failure. The whole Chromium
+  suite: 882 passed, none failed and none on a second try (27.2 minutes).
+- **Golden frames:** the lanes' 22 drawn again; the other 270 compared byte for byte, unchanged.
+- **Deliberate breaks,** one at a time, each catch read to be a failing check and not a crash:
+  - 78 against the unit tests: 77 caught. The one not caught showed a missing test (a tune that starts with a rest:
+    its covers took the rest's colour). The test is added and catches it.
+  - 17 of them against the browser tests alone: 16 caught. The one not caught (the bells cut as the rhythm is cut)
+    showed that no browser test looked at a cover's word. A "Word only" check is added and catches it.
+  - Before the rule was rewritten, 54 against its first form: 48 caught. Two of the six not caught were in
+    `stave-page.ts` (which box a later part's bar says, and a third part's tie); the test of a note written three
+    times closes both. Of the other four, three were in code the rewrite removed, and one changes nothing that is
+    drawn.
+- **Where:** this container (Linux), Playwright's Chromium, local builds. No phone, tablet, other browser or production
+  check has been made, and no person has yet looked at how pale a card that goes on is.
+
+**Open**
+- KD108, above.
+- A cover keeps the ring for as long as the note under it sounds, which tells how long the hidden note is. So does
+  the sound. A cover ringed for one beat would say a hidden minim is a crotchet.
+- A grouped rest on the stave (a minim's or a whole bar's) is left out whole where a stage hides one of its beats, so
+  its other beats' boxes are empty while the card lanes show their Shh. Nothing false is shown; it is not pretty.
+- "Word only" leaves in sight whatever of a card's picture reaches into the strip its word is in: the foot of a note
+  on a syllable card, the rim of a bell. The strip is the stage's own setting, as on the sheet.
+- How pale a card that goes on is (45% of its picture), and its dashes, are this build's choice.
+
+## Stage C: as built so far (22 December 2026; draft PR #118, stacked on #116)
+
+The owner, 22 December: "Stage C next. Implement read-only Practise the pitch from Notation, See it on the stave from
+compatible bells boards, and Lanes for compatible bells boards. Preserve each environment's independent functionality.
+Do not invent missing musical information or introduce unnecessary schema changes."
+
+It has three parts. The first is built here. What was found on the way to the other two is written under it, since
+it shaped them; they are built since, and are the next section.
+
+### Part 1: Practise the pitch, from Notation
+
+**What a teacher sees**
+- **A second practice button,** beside the first. The two share a row, read across: Practise, the rhythm, the pitch.
+- **The tune's pitches in a row, without its rhythm.** Each note that sounds, once, in order:
+  - its bell, which is the scale point it is in the tune's key;
+  - its pitch under the bell, as the stave writes it;
+  - its place: higher on the view the higher it is on the stave, so the row is the tune's shape.
+- **A line that says what is hidden.** How many notes, where do is, that each is played for one beat and the rests are
+  not played.
+- **Play pitches** sounds each note at its own pitch, in the sound the tune's video is made with, one beat each at the
+  tune's tempo. Each bell is ringed as it is heard.
+- **Play do** sounds the key's do by itself.
+- **Back to the tune,** Escape or the browser's Back closes it. The tune, the blue box and Undo are as they were.
+
+**The brief's phase 3, point by point**
+
+| The brief | Here |
+|---|---|
+| "Notation → Practise the pitch using the same melodic sequence." | Each note that sounds, once, in the tune's order (`pitchRowOf`). A note held over a bar line is one note. |
+| "Provide written note names and, where a tonic is defined, movable-do." | The pitch under each bell, as the stave writes it. The bell is the scale point in the tune's own key. A tune on the stave always has a key. |
+| "Retain octave, pitch spelling and interval relationships." | A note keeps its line or space: that is its place on the view, and the note it sounds. It is spelt as its key spells it (F♯ in G, B♭ in F). The row's shape shows the steps between notes; a reader is told them ("2 steps lower"). |
+| "Hide rhythm only as a presentation choice." | The lengths and the rests are hidden, and the view says so. The tune is only read, so nothing is lost. |
+| "Keep hand signs and bells; label unsupported chromatic or transposition cases rather than approximating." | Bells. Hand signs are not in the view yet. The stave writes only its key's notes, so no chromatic case arises, and nothing is transposed. |
+| The gate: "One known-key phrase gives correct written names and scale degrees; no-tonic input does not silently become C major." | The first half is met: the release fixture gives G, A, F♯, G and do, re, ti, do, in a unit test and in the page. The second half does not arise here. It arises in part 2, for a bells board. |
+
+**The code**
+- `src/teach/pitch-row.ts`, pure: a tune's notes in order, each with its line or space, the note it sounds, its written
+  and its spoken pitch, its scale point, its bell (the lanes' `bellOf`) and its move from the note before; and the do
+  the row is heard from, the lowest do the stave shows in the key.
+- `pitchRow` in `src/exercises/sound.ts`: the notes one after another, a gap apart, each at its own pitch in the voice
+  it is given, at the level of a bell heard by itself. No beat and no count-in.
+- `src/workspace/pitch-practice.ts`: the view. It takes the tune's music as its board keeps it, checks it, and reads it
+  through the stave's own reading (`tuneOf`).
+- `src/workspace/practice-view.ts`: what the two practice views share.
+  - **One history entry between them.** Each view used to keep its own. A view opened while the other's step back was
+    still to land would have been closed by it.
+  - **The keys.** A key pressed in a view goes no further than its dialog. A key pressed with the focus nowhere is
+    stopped before any listener of the page's.
+- **No line of the page's script changed.** Its `dialogOpen()` still names the rhythm's dialog alone. The views now
+  keep their own keys, so the pitch's dialog needs no line there.
+
+**Choices that are the owner's**
+- **One beat each, not the tune's rhythm.** Practise the rhythm leaves the pitches out; this leaves the rhythm out.
+  The tune played as it is written, pitches in rhythm, is the Play tune control the owner put in stage F.
+- **Bells only.** Pitch has hand signs too. They can be a second look of the same row.
+- **The two buttons on one row.** Practise the rhythm's button now reads "the rhythm" after the word Practise. As two
+  buttons one under the other, the second was cut off at the foot of the panel at 1280 x 720.
+- **Play do.** Not asked for. A pitch is sung from do, so the view can sound it.
+- **A note under do keeps its bell's name.** In G the F sharp under do is ti, lower on the view, as the lanes show it.
+  The bells have one ti; tonic sol-fa would mark this one as the ti below.
+
+**Found on the way, for parts 2 and 3**
+- **A bells board has no metre.** Its music says 4 beats in a bar because the code writes 4; nobody chose it (M4). Its
+  beat is accented in fours all the same.
+  - So on the stave a bells board has no time signature and no bar lines, and a note is not cut at a bar line.
+  - Writing it in 4/4 would break the brief: "Do not turn unknown durations into crotchets, unknown metre into 4/4 or
+    unknown tonic into C major."
+  - The stave's page and the lanes are drawn in bars throughout, so both need a way to be drawn without them.
+- **A bells board has no music until its video is made, and no key until one is chosen.**
+  - Before the video, the page knows the board's cards, not a tune.
+  - The key is chosen on the video's Audio panel, and is C until then (M5). The view has to say which do it shows, and
+    never pass C off as chosen.
+- **Which boards fit the stave,** by the note each bell sounds, against what Notation's Create writes on. (As built,
+  the two views draw a little more than that, so every bell of these four keys fits: the next section.)
+  - in C, every card;
+  - in B flat, every card but low do, which is below middle C;
+  - in D, every card but high do, which is above the stave's top C;
+  - in F, do to sol;
+  - B, D flat, E flat and E have no key signature the stave here writes.
+- **Pitch's D and F are an octave above the stave's.** The stave counts do from the D and the F below middle C. The
+  notes that sound are the same, so the view can read one as the other. Nothing is saved, so nothing is converted.
+
+**What was tested**
+- Unit (1,560 tests pass, 13 of them new): `pitch-row.test.ts` (12 tests: the brief's tune as four pitches with their
+  written names, scale points and bells; the do each key is heard from; a pitch spelt as its key writes it; rests left
+  out; a note held, and a pitch struck twice; the words for a move) and one in `exercises.test.ts` (the pitches a gap
+  apart, each at its own pitch in the voice it is given).
+- Browser (13 new tests, 895 in the suite): `pitch-practice.spec.ts`, with the panel's layout in
+  `notation-make.spec.ts` (no control cut off by the panel's frame on any side; the two practice buttons on one row,
+  each a full touch target) and the shared way out in `rhythm-practice.spec.ts`. The three files together: 56 passed.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+- Faults put into the new code one at a time, to see whether a test notices: 56, of which 55 were caught.
+  - Two were not caught at first. One showed a real gap: nothing checked that Practise the rhythm empties its view as
+    it closes. A test now does, and catches it. The other showed the layout test only compared a control with the
+    window; it now compares it with the panel's frame on three sides and checks the two buttons' row and size.
+  - The one still not caught changes nothing on the page: the row's two buttons laid out as a column that wraps are
+    still side by side.
+- Not reached from the page, so not tested: the view's own refusal of a tune with no notes (the maker refuses first),
+  and the shared way out's guard for a view that is not the one on show.
+
+**Open**
+- Parts 2 and 3: built since (the next section).
+- Hand signs in the view.
+- A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
+- A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
+
+## Stage C, parts 2 and 3: as built (22 December 2026; a draft PR stacked on #122)
+
+The owner, 22 December: "See it on the stave from compatible bells boards, and Lanes for compatible bells boards.
+Preserve each environment's independent functionality. Do not invent missing musical information or introduce
+unnecessary schema changes."
+
+**The one thing under both: a board of cards has no bars.** Its music says four beats in a bar because the format
+wants a number and the maker writes 4 (M4). Nobody chose it. So a board is read as a tune with no time
+(`FreeTune`, `src/notation/stave-board.ts`):
+- no time signature and no bar lines;
+- a held note written whole, as the one note it is: a minim, a dotted minim, a semibreve;
+- cut, and tied, only where a line ends, since a line has to end somewhere;
+- no bar line closing a line either: the stave is left open at each line's end, and where the board ends;
+- no rest written to fill a bar, because there is no bar.
+
+Its time is the word `free`, not a number and not nothing. Anything that counted in bars of it would be stopped by the
+type checker, where a 4 left in by mistake would have drawn bar lines.
+
+### Part 2: See it on the stave
+
+**What a teacher sees**
+- **A button beside Key,** in the Audio panel of the video's page: "See it on the stave". It is in Key's own row, so
+  the panel is no taller and each of its controls is still in view at 1280 x 720.
+- **The board's notes on a treble stave,** in a view over the page. Each note is as long as its card is held, with its
+  pitch written under it. Over the stave, a sentence: how many notes and beats, where do is ("with do on B flat: the
+  Key in Audio"), and why there is no time signature and no bar lines.
+- **Bells in their colours,** hand signs in ink, written note cards in ink with no key signature and nothing said of
+  do. A written pitch has no do; its music is filed under C only because the format needs a key.
+- **Lines of sixteen, eight or four beats,** as few as the room allows at a size that can be read. Drawn again when
+  the window changes.
+- **The same notes in words,** in a list a screen reader has: "B flat, Do: a minim, 2 beats".
+- **Back to the video,** Escape, or the browser's Back closes it. The focus returns to the button.
+
+**The keys**
+- The stave here writes keys of up to two sharps or flats. Of the eight keys a board can be made in, those are B
+  flat, C, D and F.
+- In B, D flat, E flat or E the button reads "Why not on the stave?". Pressing it writes the reason under the row and
+  takes it away again: "Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or
+  flats, so it cannot write this board: choose B flat, C, D or F for Key."
+- Nothing is drawn in a nearer key. A board in E flat shown in D or in F would be wrong notes.
+
+**It only looks.** No card, cue, key or style is changed, and no edit is left to undo.
+
+### Part 3: the lanes for a board of bells
+
+**What a teacher sees**
+- **Lanes and Lanes grid among a bells board's styles.** The three lanes a tune written on the stave has: its rhythm as
+  syllable cards, its stave, and its bells, every card in the column of its own beat.
+- **With no bars.** No bar line in any lane. A page is eight beats: one line of eight in the rows, two of four in the
+  grid. It is a page's length and no more.
+- **One bell a note,** with its length on it. A held note's rhythm is cut and tied only where a line ends: in the rows
+  a minim over the middle of the line is one ta-a; in the grid, where the line ends between its beats, ta tied to ta.
+- **The grid's fourth square** says the board's name and "do is C". No time, and not "C major": do is scale point 1,
+  and the board says no more than where it is.
+- **A cue is a card.** A card held several beats lights each of its beats in turn, for an even share of the card's
+  time. A stage hides a card, so every beat of it, in all three lanes.
+
+**Where the lanes are not to be had, and what is said**
+- A key the stave cannot write: the two buttons are shown, not to be had, and a note says why. A video already in
+  lanes is shown on the conveyor.
+- A card taken off the board or played out of the order the board is read, in See Song: the same, with its own note.
+- Hand signs and written note cards are not offered the lanes at all. A hand sign's card may show its word or not, and
+  that is not kept with the music, so the lanes could not show the cards as the board does. A written note has no do,
+  so it has no bell.
+
+### What changed from what part 1 found
+
+- **Every bell of the four keys fits.** Part 1 measured boards against what Notation's Create writes on, middle C to
+  the C above, and found that B flat's do, D's high do and half of F's bells lay outside it. These two views only
+  draw, so they draw a little more: from the B flat under middle C to the F on the top line (`DRAWN_LOWEST`,
+  `DRAWN_HIGHEST`). One ledger line below, none above. No bell is refused or moved an octave.
+- **A key is found by the pitch do is on, in any octave.** Pitch's D and F are an octave above the stave's own, and
+  the same key.
+
+### How it is built
+
+- **Pure, tested without a browser:** `src/teach/board-stave.ts` (a board's music as a tune the stave draws, or why
+  not); the stave's rules for a tune with no bars in `src/notation/stave-board.ts` and `stave-page.ts`; `lanesOfBoard`
+  in `src/teach/lanes.ts`; the lanes' layout for such a tune in `src/lanes/layout.ts`.
+- **The view:** `src/workspace/stave-view.ts`, a dialog on the practice views' own way of opening and closing.
+- **The page's script,** in the lanes' part alone: what the lanes show is now asked of one function (`lanesWay`), which
+  answers with the board or with why not, for a tune on the stave and for a board of bells.
+- **The order a board is read in** is a file of its own (`src/teach/reading-order.ts`). The lanes ask it whether a
+  board's cues are still in that order, and the app's page must not load the board maker's own code to ask: that code
+  is fetched only on a Create page.
+- **Nothing saved differently.** No field is added. Lanes and Lanes grid are names the format already has.
+
+### Choices here that are the owner's
+
+- **The stave draws beyond what Notation's Create writes on.** The other course is to refuse a board with a note
+  outside that range, which is most boards in B flat, D and F.
+- **Four keys of eight.** The stave could learn more key signatures. That is a change to the stave itself, and to what
+  Notation's Key menu offers or does not.
+- **Bells in colour with their pitches' names, and no switches in the view.**
+- **The lanes for bells only.** For hand signs the Pitch lane would have to show hand-sign cards, and to know whether
+  each shows its word.
+- **"do is C",** where a tune written on the stave says "4/4 · C major". The second is still the open question from the
+  pentatonic work.
+- **Where the button is.** Beside Key, because the key decides what the stave writes. It is not in sight until the
+  Audio panel is opened.
+- **Nothing marks the board's end.** Written music ends with a double bar line. That is no bar's line, and it would
+  say only that the board ends there. It is not drawn until it is asked for.
+- **A board opened where other cards are made** is not offered the view: the Audio panel there already says where the
+  board was made, and its music is shown on that page, in the look of its own cards.
+
+### Not as tidy as it could be
+
+- **A board's file with its cues out of order, opened on its own Create page without its audio.** The page makes the
+  video again from the board, which puts the cues back in reading order. The lanes are then to be had, but the style
+  was changed to Conveyor as the file opened and the report says why. Picking Lanes again shows them. Opened in See
+  Song, the same file is shown as it is.
+- **One line of See Song's is now incomplete:** the Style panel's sentence for a screen reader says the lanes are
+  "offered for a tune written on the stave". It is not this work's to edit.
+- **On a board of bells the two lanes are the third row of style cards.** At 1280 x 720 that row is cut by the bottom
+  of the Style panel: the pictures show, and their names and the note under them need the panel scrolled. A tune
+  written on the stave has three styles, so its lanes are in the first row. The panel is See Song's.
+- **No way from the view into Notation's Create.** Taking a tune into another section is stage E.
+
+### What was tested
+
+- **Unit tests:** 1,682 pass, 106 of them new: the stave's rules for a tune with no bars, the reading of a board as
+  one, the lanes' cards and layout for it, a board's frames drawn in both styles, four keys and two sizes, and what the
+  painter strokes.
+- **Browser tests, Chromium:** 955 pass, 17 of them new: the view (6), a board of bells in the lanes (10) and its 24
+  golden frames (1). The 22 older lanes frames are byte for byte as they were.
+- **Deliberate breaks:** 78 single faults put into the new code, one at a time, each run against the tests that should
+  catch it. 76 were caught by a failing check. The other two change nothing that can be seen: each takes away a guard
+  that another rule already makes.
+- **Three of the 78 were not caught at first:** hand signs drawn in the bells' colours, the view offered for a board of
+  another page's cards, and a line of the stave drawn on past the board's end. The tests were strengthened until each
+  was.
+- **Found by the whole suite, not by the new tests:** the first whole run failed one test of the production build. One
+  new import had made the app's page load the board maker's own code at once. The function it needed is now in a file
+  of its own, and the second whole run is the one counted above.
+- **Found by looking, not by a test:** every line of a board's stave ended in a line down the stave, a bar line in all
+  but name, while the page said there were none. The scene's list of bar lines was empty and the tests read the list;
+  the painter drew the line all the same. It is gone, and the tests now read the painter's strokes and the page's
+  pixels. At 640 x 360 it was 23 pixels, which the golden comparison lets pass on an everyday run.
+
+### Open
+
+- A person's checks: a real phone and tablet, Safari, a screen reader, and how the stave reads on a classroom's screen.
+- The choices above.
+
+## Pentatonic scales: as built so far (22 December 2026; draft PR #119, stacked on #118)
+
+**What was asked.** The owner, 22 December, in two words: "pentatonic scales". A question put back (where, and in what
+order the notes should come) was closed unanswered when the session restarted, so what follows is this build's reading.
+Each choice is named below and is the owner's to change.
+
+**What the app had**
+- **No scale but the seven-note one.** A tune's note is a degree of the major scale, 1 to 7, and nothing named any
+  other set of notes.
+- **Levels that leave a pentatonic class early.** Pitch's and Notation's levels bring in fa at level 3 (level 2 of the
+  dictations), before la. Without fa and ti a class could use two levels of Aural perception and one dictation.
+- **Create pages that always offer all eight notes.**
+- **One label that says more than was chosen.** The lanes' title square calls a tune with do on G "G major". For a
+  pentatonic tune that is the wrong word. Not changed yet.
+
+**The scale**
+- Do, re, mi, sol and la: degrees 1, 2, 3, 5 and 6 (`PENTATONIC` in `src/music/pitch.ts`). Fa and ti are the two
+  degrees a semitone from a neighbour, so no two notes of it are a semitone apart.
+- Movable do, as everything else here: the same five degrees whatever note do is on. A tune's notes are kept as they
+  were, so no saved file changes and a pentatonic tune is a tune that uses these degrees.
+
+**Part 1: the activities' levels** (`src/exercises/`)
+- **A Scale choice** on an activity's levels in Pitch and Notation, beside Cards: Whole scale or Pentatonic.
+- **The levels.** The whole scale's levels with no fa and no ti are the same levels, as the same objects, so a best
+  score is one record on both scales. After them: the pentatonic scale, then the scale with the high do.
+
+  | | Whole scale | Pentatonic |
+  |---|---|---|
+  | Aural perception 1 | do, sol, high do | the same level |
+  | Aural perception 2 | do, mi, sol, high do | the same level |
+  | Aural perception 3 | do to sol, by step | do, re, mi, sol, la |
+  | Aural perception 4 | every note | do, re, mi, sol, la, high do |
+  | Melodic dictation 1 | three notes from do, mi, sol | the same level |
+  | Melodic dictation 2 | four notes from do to sol | four notes from do, re, mi, sol, la |
+  | Melodic dictation 3 | five notes from every note | five notes from the scale and the high do |
+
+  Notation's three activities are the same on C: C, D, E, G and A, then with high C.
+- **The address** says the scale after the look (`#pitch/perception/bells/pentatonic/3`). One that names no scale is
+  the whole scale's, so every link kept before opens what it did. The scale last shown is kept on the device, once for
+  Pitch and Notation.
+- **A level only the pentatonic scale has** is named as one wherever it stands alone ("Level 3, pentatonic"), and
+  keeps a best score of its own.
+
+**Part 2: Pitch's Create** (`src/workspace/make-board.ts`)
+- **A Pentatonic box at the end of the tray,** for the cards that are notes: the bells, the hand signs and the written
+  note cards. Rhythm's cards are not notes.
+- **Ticked, the cards the scale leaves out are put away:** fa and ti; F and B of the written notes, which are a scale
+  on C (`outsidePentatonic` in `src/teach/resource-sets.ts`).
+- **Each leaves its place empty.** The cards left stay where they were, and the gap shows the wider step from mi to
+  sol and from la to the high do, as a xylophone's does with two bars lifted off.
+- **The tray's, not the board's.** A card already on the board stays and can still be taken off; the page says how
+  many the board keeps. The box is no step to undo, and nothing of it is saved with the board.
+- **Kept on the device** for each of Pitch's kinds.
+- **One line of the page's script** (the makers' host) changed with it. The tray was "filled" once it had a child; the
+  box is now a child from the start, so it is filled once it holds a card.
+
+**Choices that are the owner's**
+- **Where.** The activities first, because that is where a pentatonic class was stopped. Then Pitch's Create.
+- **Gaps, not a shorter row.** The tray could close up to six cards. The gaps keep each card in its place and show
+  the two wider steps.
+- **A box, and at the tray's end.** In the row under the tray it pushed Make my video to a second line on the hand
+  signs' screen, and took 55 px from the board.
+  - **Not at every width, though.** As first pushed, the box at the tray's end did the same harm at other widths: where
+    the eight cards just fill a row, it dropped under them and its row took 54 px from the board. That is from about
+    1000 to 1060 px and from 720 to 899; a tablet held sideways is 1024. It was found by measuring the tray before and
+    after the box at twenty widths, and put right before any merge.
+  - **So the box stands where it costs nothing.** At the tray's end where it fits on the row of the last card; in the
+    row under the tray, before Make my video, where it does not. That row already has a second line at those widths.
+    The page measures which, whenever the tray's width changes (`keepScaleBoxOffARowOfItsOwn`). Between about 1055 and
+    1060 px neither has room, and a row is added either way.
+- **A card put away is still on the board if it was there.** The other way is to refuse the box, or to take the
+  cards off; both change a tune because of a setting.
+- **The order of the notes.** The levels grow as the whole scale's do, wide apart first: do and sol, then mi, then the
+  whole pentatonic scale, then the high do. Pentatonic singing is more often taught from sol and mi outwards: sol and
+  mi, then la, then do, then re. That order is a change of the lists in `model.ts`, and of nothing else.
+  - A level of two notes cannot be a perception level as the rounds are made: the note shown would give the answer
+    away in six rounds of eight. A route from sol and mi would begin with mi, sol and la, or the rounds would have to
+    hear the same note again far more often.
+- **Level 3 brings in re and la together.** The whole scale's level 3 brings in two notes as well (re and fa). A level
+  between, with re alone or la alone, would make five levels.
+- **One choice for Pitch and Notation, kept apart from the Create pages.** A class is on one scale, so Notation opens
+  on the scale last shown in Pitch. The Create pages will keep their own.
+- **"Whole scale" and "Pentatonic"** are the two names. The whole scale's last level already called itself "The whole
+  scale".
+
+**What was tested**
+- Unit (1,563 tests pass, 3 of them new, in `exercises.test.ts`): the scale's five degrees; the levels on it; the
+  addresses. The tests that walk every level and check every rule of a round now walk the pentatonic levels too.
+- Browser (2 new tests, 897 in the suite, in `resources.spec.ts`): the choice, the address, what is kept, what an old
+  link opens, Rhythm without the choice; and a pentatonic level played to its end. The three tests that every screen
+  fits without scrolling also open the new screens. The four files that use the Resources page: 101 passed.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+- Faults put into the new code one at a time: 40, of which 39 were caught, each by a failing check. The one not caught
+  counts a pentatonic address's levels against the whole scale's list: the two lists are as long, which a test pins,
+  so it changes nothing.
+- A mistake of this build's own, caught by a count: an edit to `resources.spec.ts` cut out the existing test of a whole
+  perception level. The suite's count came to one fewer than it should; the test was put back unchanged.
+- Part 2. Unit: 4 new tests (1,567 pass), in `pentatonic-cards.test.ts`. Browser: 3 new tests (900 in the suite), in
+  `pitch-make.spec.ts`; the nine files that use a Create page, 154 passed.
+  - Faults put in one at a time: 22, all caught, each by a failing check. One was not at first: the page counting the
+    box as a card in the tray. A test with the cards' pictures held back now catches it.
+  - The box's place by width: 4 more browser tests (904 in the suite). One at a tablet's width: under the tray, before
+    Make my video, a full touch target; it works there and keeps the focus; back to the tray's end when the window is
+    wide, and under the tray again when it is narrow; and the browser never told of sizes changed while it reported
+    them. Three more, one for each kind of card, at eleven widths from 390 to 1280: in sight, and never alone on a row
+    of the tray. Faults put in one at a time: 9, all caught. One was not at first: the box moved in the same moment
+    the browser reports a size. The test now listens for the browser's own complaint, and catches it.
+  - Two things found by the tests, both put right before the push. A rule for the box's height also reached the Audio
+    panel's own box and pushed it out of view. And a test that measured the cards' places from the window passed alone
+    and failed beside other files: the view slides up a few pixels as the page opens. The places are now measured
+    from the tray's own corner.
+
+**Open**
+- **Notation's Create.** A note is written there four ways (a pitch key, a typed pitch, a click on a line or space, and
+  an arrow that moves a note a step), so a pentatonic choice has to settle each: refuse fa and ti, or step over them.
+  Not started.
+- **The written note cards are a scale on C alone.** The pentatonic scales on F and G also need no sharp or flat (F, G,
+  A, C, D and G, A, B, D, E), and the box does not offer them.
+- **The box's words were spoken, not shown.** What a card maker says was read out and not written on the page. It is
+  recorded as KD109 and fixed in the pull request stacked on this one (below).
+- **The lanes' title square** still says "G major".
+- **The minor pentatonic** (a tune that ends on la) needs the la and the sol below do. The bells have neither; the
+  stave has them in G and F.
+- A person's checks: how the two choosers read on a real phone, and with a screen reader.
+
+## What a board of cards says, in sight: as built (22 December 2026; a draft PR stacked on #119; KD109)
+
+**The defect.** A Create page with a board of cards spoke through a status region hidden from sight, and nowhere else.
+Where a press changes nothing a person can see, a sighted teacher was told nothing. Make my video on an empty board
+did, to the eye, nothing at all. It is live until this lands, on every screen of cards. Found while mapping stage C's
+second part, which has to say why a board of bells cannot be shown on the stave.
+
+**The fix**
+- **Two ways to speak** (`MakeDoor` in `src/workspace/make-door.ts`). `say` is read out, as before. `tell` is read out
+  and shown. A maker tells what has nothing else to show for it: an empty board asked for its video, a full page, a
+  picture that cannot be read, a board that cannot be timed, the cards the board keeps under the Pentatonic box. It
+  says what a press can be seen to do: a card placed, the hands shown without their words.
+- **The notice** stands over the foot of the board, in the middle of the tray's width. It takes no room, lets a press
+  through, and is hidden from a reader, who has the words from the status region.
+- **No clock.** It goes at the next thing said, or the next press or key. The press that brought it comes before it,
+  so it is not taken away by its own press.
+- **On a long page** (under 900 px wide, where the page is one column) it holds to the top of the window.
+
+**Choices that are the owner's**
+- **A notice, and not a line that is always there.** Notation's Create keeps a line under its stave for whatever it
+  last said. A line like it here costs the board about 25 px of height at 1280 x 720, where the first row of cards is
+  already cut off at the foot, and it would say "Beet placed in slot 1 of 24." under a card everyone can see land.
+- **Only what has nothing else to show for it.** The other way is to show everything said.
+- **Where it stands.** Over the foot of the board it covers a strip of the board until the next press. It could hold
+  to the top of the window at every size, as it does on a long page.
+
+**What was tested**
+- Browser: 3 new tests (903 in the suite), in `rhythm-make.spec.ts`, and the Pentatonic box's notice in
+  `pitch-make.spec.ts`. The eleven files that use a Create page: 182 passed.
+- KD109's test was first written as an expected failure, and run once as an ordinary test to see that it fails at the
+  check that the words are in sight, and nowhere before it.
+- Faults put in one at a time: 16, all caught, each by a failing check. One was not at first: the notice emptied and
+  left standing. A check that it is gone now catches it.
+- The whole Chromium suite was not run on this tree by hand. It is left to the repository's checks on the pushed
+  commit, and their result is in the pull request.
+
+**Open**
+- A person's checks: whether the notice is noticed on a classroom's screen, and on a real phone; a screen reader
+  hearing the words once and not twice.
+- The note for a board made on another page, and the Audio panel's own status, are shown where they always were.
+
+## The lanes: every card's picture has round corners: as built (22 December 2026; a draft PR stacked on #121)
+
+**What was asked.** The owner, on a lanes frame with three cards ringed (two syllable cards and a bell): every one of
+these "would look better everywhere with rounded corners".
+
+**What was there.** A card in the lanes was a white card with round corners. Inside its white edge its picture was
+drawn square, so the coloured back of a syllable card or a bell came to four hard corners inside a round frame.
+
+**What is built.**
+
+- The picture is cut to round corners about the same middle as the card's own: the card's corner less its white edge
+  (`pictureCorner`, `src/lanes/layout.ts`). At 360 that is 6 less 3 pixels for a card 51 wide; it grows with the frame.
+  The white edge is then as wide round a corner as along a side.
+- A bell's length and a stage's cover are drawn inside the same corners.
+- The cut is made at the drawing (`drawCard`, `src/lanes/draw.ts`). No card's file is changed.
+- It holds for every card the lanes draw: of a tune written on the stave now, and of a board of bells once the lanes
+  show one (stage C).
+
+**"Everywhere": where the cards are shown, and what each place does.**
+
+| Place | Before | Now |
+|---|---|---|
+| The lanes (both styles, every size, the preview and the exports) | square picture in a round card | round, nested |
+| The tray on a Create page, Practise the pitch, Resources' activities and levels | round already, by the stylesheet | as it was |
+| The board's own page (the Define view, and its PDF) | square | square: See Song's drawing |
+| See Song's six other video styles (conveyor, sheet, spotlight, phrase line, now and next, vertical), and a round's or a canon's lanes | the picture drawn with square corners | square: See Song's drawing |
+
+The last two rows are the other half of "everywhere". They are See Song's code, which this work does not edit; they are
+listed for its side, with the rule used here.
+
+**What was tested.** The corner's size as a rule, and on every card of every frame a video is drawn at; every picture
+cut to its own square with that corner, the length and the cover inside it, on the frame and on a layer, and the cut
+lifted after each card; real frames at 360 and 720 in both styles. Fourteen deliberate breaks, each caught by a failing
+assertion: no cut, the wrong corner (the card's own, one worked out from the picture, one that does not grow with the
+frame, one far too round), the wrong square, the cut left on, the length or the cover outside it, a corner let go
+below square.
+
+**One thing learnt about the golden frames.** At the comparison's everyday tolerance the 22 old lanes frames still
+passed with the corners round: a corner is a few pixels, and up to 0.2% of a frame may differ. So that comparison
+would not have caught the corners going square again. The frames are compared byte for byte in the commit that
+changes them, and the corners have a test that reads them.
+
+**Open, for the owner.**
+
+- How round. The corners are nested exactly, which is modest: about 6 pixels on a card 100 wide. Rounder is one number.
+- Whether "everywhere" means every tile on See Song's side, or only the app's own cards there. A teacher's own symbol
+  sheet has tiles with frames of their own.
+
+## Create: the page laid out as the owner drew it: as built (22 December 2026; a draft PR stacked on #120)
+
+**What was asked.** The owner, on a marked-up picture of Pitch's Create, the tray of cards and the row of controls
+ringed and an arrow to the top of the page: "Could these move to above the page so then you can show more of the
+actual size of the paper". Then a drawing of the whole page, which is what was built:
+- in the bar: the ways out, the page's name over the kinds of card, the logo, the note's length, the tools;
+- no heading row;
+- the side tools in one column: Pan up, Pan down, the two zooms, a picture of one's own, Delete, Clear, PDF, ZIP;
+- the tray of cards, with the Pentatonic box at its end;
+- a thin strip: the page on show between Prev pg and Next pg, Add page, and Make my video at its end;
+- the page, down to the foot.
+
+**What was there.** A heading row (the name, a sentence saying what to do, a panel for a picture of one's own); then
+the page; then the tray; then the row of controls with Make my video; then a bar with nothing in it. Eleven side tools
+in two columns. The page had what was left: 269 px of a 720 px window.
+
+**What was built**
+- **The bar holds the page's name, the kinds of card and the note's length** while a board of cards is on show, and
+  none of them on the video's page or on any other page. The name is the page's heading there.
+- **See Song's heading row, its page caption, its three page buttons and the bar under its stage are not shown** on a
+  board of cards. Each is hidden by one rule of the makers' own, under a class the makers' host puts on the page
+  (`make-cards`) only while a board of cards is on show. See Song's page never has it.
+- **The strip is the makers' own.** Its buttons call what See Song's own page buttons call; its count is the page's
+  own count, copied. A way that leads nowhere (Prev pg on the first page) is marked so, stays in reach of Tab and does
+  nothing, as the side tools' own did. A page turned is said to a reader ("Page 1 of 2."), since the count changes in
+  sight only; a page added was said already.
+- **A picture of one's own is a side tool** on a board of cards, since the panel it was in went with the heading row.
+  It presses that panel's own button, and what the panel said is told in the notice.
+- **The notice** (KD109) hangs under the strip, over the head of the board.
+- **What is read and reached by Tab is in the order seen:** in the bar, and down the page.
+- **Earlier sections of this document describe the page as it was when they were written:** the row of controls under
+  the tray, the notice over the foot of the board, the Pentatonic box's second place in that row.
+
+**Where each thing stands, by the room there is.** The page measures itself and tries each thing in its first place
+again when the layout comes on and when the window or the tray changes size.
+
+| | First place | Second place, and when |
+|---|---|---|
+| The page's name | The bar, after the ways out | A row at the bar's foot, under 1000 px, where the bar is not one row |
+| The kinds of card | The bar, under the name | A row over the tray, where they would run into the logo (Pitch's three, under about 1200 px), or the bar is not one row |
+| The note's length | The bar, after the logo | That row, if there is one; otherwise the start of the strip. Where it would run into the bar's tools, which grow with the window's height: from about 1350 px wide it stands in the bar at any height; at 1280 px wide it does at 720 px tall, with a pixel to spare, and not at 740 |
+| The Pentatonic box, Show the word | The tray's end | That row, where the cards fill the tray. Show the word leaves first |
+| The side tools | One column, from a stage 605 px tall (a window of about 760 px) | Two columns below that; See Song's three below a stage of 406 px (a window of about 560 px) |
+
+**What it gives, measured.** On Pitch's bells, the page's width by its height:
+
+| Window | Before | Now |
+|---|---|---|
+| 1280 x 720 | 1064 x 269 | 1064 x 384 |
+| 1366 x 768 | 1142 x 317 | 1217 x 432 |
+| 1280 x 800 | 1056 x 349 | 1127 x 464 |
+| 1024 x 768 | 800 x 246 | 875 x 356 |
+| 1366 x 650 | 1098 x 199 | 1162 x 314 |
+| 1000 x 600 | 738 x 120 | 800 x 188 |
+| 1920 x 950 | 1696 x 499 | 1751 x 614 |
+
+- At 1280 x 720 the 115 px of height come from four places, each with its gap: the heading row (66 px), the page's
+  caption (11 px), the row of controls, where the bar holds what was in it (76 px), and the empty bar under the stage
+  (22 px). The strip takes 60 px back.
+- The width comes from the side tools: one column where they stood in two.
+- The page is still drawn to its frame's width, so a wider frame shows the sheet larger and a taller one shows more of
+  it. At 1280 x 720 the first row of slots is whole and the second has begun.
+
+**A fault that was there, and is mended by this (KD111).** In a window too short for the cards and the page together, the
+stage cut off what did not fit, and with the cards under the page that was the row with Make my video: out of reach
+at 900 x 600 and at 940 x 700, cut through at 1000 x 600. The stage's rule is See Song's, whose own page has only the
+board in that column. On a board of cards the column now scrolls: at 900 x 600 the tray, the strip and the page are
+all reached, and from 1000 x 600 everything is in sight without scrolling.
+
+**Not as drawn, and why**
+- **Two columns of side tools at the drawing's own size.** Nine cards of 44 px, each with its word, need 605 px of
+  stage; a 720 px window has 566. One column there would mean cards of 40 px. The owner's rule for touch targets is
+  44 px, so the column waits for a window of about 760 px.
+- **"Picture", not "Own picture".** A side tool's word is one line under its card, and two words do not fit under a
+  card of 44 px. Its name for a reader and under the pointer is "Add your own picture".
+- **Zoom out before Zoom in.** The drawing has them the other way round. The order is the one See Song's page has,
+  and a different order on this page alone would be read and reached in an order other than the one seen.
+- **No thin lines beside the logo.** The one before the note's length has no room at 1280 px: with it the note's
+  length would leave the bar at the drawing's own size.
+
+**Choices that are the owner's**
+- **One column at 720 px, with smaller cards.** Cards of 40 px would do it, and each has its word under it, which is
+  pressed with it. It breaks the 44 px rule as the rule is tested here.
+- **The sentence that said what to do** is out of sight: Help's guide has it, and a reader has it from the tray. It
+  could stand in the strip on a first visit.
+- **The whole sheet, with the window scrolling.** The page at its full height under the cards. It changes how every
+  step of See Song fits the window, so it is a change to plan with See Song's side.
+
+**What reaches into See Song's part of the page.** All of it is in force only under `make-cards`.
+- Two places in the bar, empty and not shown at any other time.
+- One side tool added to the rail, hidden at any other time. The rail's own rules count its children, and it had ten
+  before: no rule of See Song's changes its answer at eleven.
+- Rules that hide the heading row, the caption, the three page buttons and the bar under the stage.
+- Rules for the rail: one column in a tall stage, two in a short one.
+- One rule that lets the stage's column scroll.
+- The host calls `changePage`, `resizeCanvas` and `addBlankPage`, and presses the panel's own button for a picture.
+  It draws the page again when its frame changes size, since nothing else does unless the window changes.
+
+**Recorded on the way: KD110, See Song's.** It was noted for See Song's side in pull request #115, and has a row in
+the register and a test since this layout, which puts it in plain sight. Once a card is selected, the Delete side tool is no longer a picture card:
+its picture and its word are replaced by the text "Delete Selected (1)", which does not fit in the card. A card
+placed is selected, so on a board of cards the first card placed does it. It is in what is live, on See Song's own
+page too. Recorded with an expected-failure test; not mended here.
+
+**Since mended, on See Song's side.** The tool is never rewritten: how many tiles it would take is said in its name,
+out of sight. Where the two pieces of work met, the test's mark came off and the register's row reads "fixed (pending
+release)".
+
+**What was tested**
+- Browser: the twelve files that use a Create page, 216 passed, 30 of them new (`make-layout.spec.ts`). Unit tests:
+  1,567 passed, none of them changed.
+- Faults put in one at a time: 51 in a first round, 46 caught, each by a failing check. Of the 5 not caught, two showed lines that did nothing, which were taken out (an observer of the page's class; a rule for the size of a phone's two page buttons); two showed tests that looked in the wrong place, which were mended and then caught them (the layout following the view, on Rhythm, which has no box that moves; a size changed while the browser reports sizes, with the tray changing alone); and one is the same answer reached another way: whether the bar is one row is asked outright, and under the bar's present rules the measuring that follows gives the same answer when it is not. A second round of 8, on the lines changed since: 7 caught. The one not caught takes away the first placing of its own, and cannot show: the cards' pictures wait for the page's font, so the font is there before the tray is, and the placing asked for when the font arrives comes in the same frame.
+- The whole Chromium suite, run by hand on this tree: 936 of 937 passed. The one that failed was one of the new
+  tests, on the first frame: it read the page between two frames, where nothing of it is drawn yet. It now reads each
+  frame as the frame is drawn. Repeated 40 times under load it passed 40 times, and the twelve Create-page files were
+  run again after it.
+
+**Open**
+- A person's checks: a tablet in the hand, both ways up; a phone; a classroom's screen; Safari; a screen reader on the
+  bar's new heading and on the strip.
+- Whether the note's length should move between the bar and the strip as a window is resized, or keep one place.

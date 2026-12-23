@@ -8,9 +8,10 @@
 import { describe, expect, it } from 'vitest';
 import { ExportFailure, exportMessage, failureKind, type ExportFailureKind } from '../../src/runtime/export-failure';
 import { NO_RECORDER, NO_SOUND, RecorderUnavailable } from '../../src/runtime/recorder';
+import { REDUCED_REFUSALS, refusalWords } from '../../src/audio/versions';
 
 const KINDS: ExportFailureKind[] = [
-    'no-song', 'no-stage', 'nothing', 'decode', 'no-sound', 'unsupported', 'stopped', 'hidden', 'storage', 'handover', 'unknown',
+    'no-song', 'no-stage', 'nothing', 'decode', 'not-mixed', 'no-sound', 'unsupported', 'stopped', 'hidden', 'storage', 'handover', 'unknown',
 ];
 
 describe('failureKind', () => {
@@ -68,6 +69,22 @@ describe('exportMessage', () => {
                 expect(exportMessage(new ExportFailure(kind), asked).happened, `${kind} ${JSON.stringify(asked)}`)
                     .toMatch(/no video was saved|none was saved|it was not saved/);
             }
+        }
+    });
+
+    it('says why a Reduced vocal is not made, in the words its panel uses, and that the other two videos still can be', () => {
+        expect(REDUCED_REFUSALS).toEqual(['one-track', 'checking', 'unchecked', 'incompatible', 'partial', 'not-lined-up', 'unsure']);
+        expect(new Set(REDUCED_REFUSALS.map(refusalWords)).size, 'each has its own words').toBe(7);
+        for (const why of REDUCED_REFUSALS) {
+            expect(exportMessage(new ExportFailure('not-mixed', why))).toEqual({
+                title: 'The Reduced vocal video cannot be made',
+                happened: refusalWords(why),
+                tryThis: 'The Full video and the Backing video can still be made as they are.',
+            });
+        }
+        // A project that has none, and a failure that does not say why.
+        for (const e of [new ExportFailure('not-mixed', 'not-made'), new ExportFailure('not-mixed'), new ExportFailure('not-mixed', new Error('x')), new ExportFailure('not-mixed', 'something else')]) {
+            expect(exportMessage(e).happened).toBe('No Reduced vocal has been made for this project.');
         }
     });
 

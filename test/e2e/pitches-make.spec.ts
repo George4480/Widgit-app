@@ -48,14 +48,20 @@ async function regionDiffs(page: Page, a: string, b: string, regions: Record<str
 test.describe('make your own pitch-card board @notation-make', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('opens on Define with the eight pitch cards from C to high C and a length for each, with no switch to another kind of card', async ({ page }) => {
+    test('opens on Define with the eight pitch cards from C to high C and a length for each; the switch names Pitch\'s three kinds, and the stave cards are not one', async ({ page }) => {
         await startMaking(page);
         expect(await tray(page).locator('[data-card]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-card')))).toEqual(PITCH_CARD_RESOURCES.cards.map((c) => c.id));
         await expect(tray(page).getByRole('button', { name: /^Place C\b/ })).toBeVisible();
         await expect(tray(page).getByRole('button', { name: /^Place High C\b/ })).toBeVisible();
         await expect(page.locator('#make-beats-field')).toBeVisible();
         await expect(page.locator('#make-word-field'), 'a pitch card is its pitch: nothing to hide').toBeHidden();
-        await expect(page.getByRole('navigation', { name: 'Cards' }), 'no switch: the stave cards are not a board maker now').toHaveCount(0);
+        // These cards are one of Pitch's kinds since the owner's answer of 22 December 2026: the switch names all three,
+        // this one marked, the others links to their screens. The stave cards are not a board maker, so are not among them.
+        const kinds = page.getByRole('navigation', { name: 'Cards' });
+        await expect(kinds.locator('> *')).toHaveText(['Bells', 'Hand signs', 'Written note cards']);
+        await expect(kinds.locator('[aria-current="page"]')).toHaveText('Written note cards');
+        await expect(kinds.getByRole('link', { name: 'Bells', exact: true })).toHaveAttribute('href', '/resource-creator-pitch/');
+        await expect(kinds.getByRole('link', { name: 'Hand signs', exact: true })).toHaveAttribute('href', '/resource-creator-handsigns/');
         await expect(page.getByRole('link', { name: 'Stave cards' })).toHaveCount(0);
     });
 

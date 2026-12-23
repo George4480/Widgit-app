@@ -12,9 +12,11 @@
 import { isAssetId, isCounter, newCounters, resolveIds } from './ids';
 import { issueWarning, type Issue } from './issues';
 import type {
-    AssetKind, AssetRecord, IdCounters, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings,
+    AssetKind, AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelOccurrence, ModelPage, ModelRound, ModelSettings, ModelVersions,
     ModelTiming, PageSource, ProjectModel, SourceNames, TileId,
 } from './model';
+import { alignmentHolds } from './alignment';
+import { copySource, pageBoxOf } from './page-box';
 import { isFiniteNumber, isInteger, isRecord } from './guards';
 import type { BoardResource } from './resources';
 
@@ -58,6 +60,10 @@ export interface ProjectDraft {
     ids?: IdCounters;
     /** The music a board made from cards was made with, already checked (src/project/resources.ts). */
     resources?: BoardResource[];
+    /** The backing track's place against the full track, already read whole (src/project/alignment.ts). */
+    alignment?: ModelAlignment;
+    /** The versions a teacher has made of the song, already read whole (src/project/versions.ts). */
+    versions?: ModelVersions;
 }
 
 export interface BuildResult {
@@ -115,7 +121,7 @@ export function buildModel(draft: ProjectDraft): BuildResult {
     counters.tile = tileRes.next;
     let at = 0;
     const tileIds: TileId[][] = [];
-    const pages: ModelPage[] = draft.pages.map((p) => {
+    const pages: ModelPage[] = draft.pages.map((p, pi) => {
         const ids: TileId[] = [];
         const tiles = p.tiles.map((t) => {
             const id = tileRes.ids[at++];
@@ -126,7 +132,12 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         });
         tileIds.push(ids);
         const page: ModelPage = { width: p.width, height: p.height, legacySequence: [...(p.legacySequence ?? [])], tiles };
-        if (p.source) page.source = { asset: p.source.asset, page: p.source.page };
+        if (p.source) {
+            // A page box that is not one whole is not half kept: the page's tiles are placed on the wider page.
+            const pageBox = p.source.pageBox === undefined ? undefined : pageBoxOf(p.source.pageBox);
+            if (pageBox !== null) page.source = { asset: p.source.asset, page: p.source.page, ...(pageBox ? { pageBox } : {}) };
+            else issues.push(issueWarning('source.invalid', `pages[${pi}].source`, 'The record of where this page came from is not valid and was left out.'));
+        }
         return page;
     });
 
@@ -178,6 +189,12 @@ export function buildModel(draft: ProjectDraft): BuildResult {
             issues.push(issueWarning('source.unknown-asset', `pages[${pi}].source`, `Page ${pi + 1} names an asset the file does not list, and it was left out.`));
             delete p.source;
         }
+        // Only a PDF has a page area to be read wider than: a picture is its own whole.
+        if (p.source?.pageBox && byId.get(p.source.asset)?.kind !== 'pdf') {
+            issues.push(issueWarning('source.page-box.not-pdf', `pages[${pi}].source`,
+                `Page ${pi + 1} is recorded as read wider than its board's page, which only a page of a PDF can be, so the record of where it came from was left out.`));
+            delete p.source;
+        }
     });
     const audio: ModelAudio = {};
     for (const key of ['full', 'backing'] as const) {
@@ -200,6 +217,22 @@ export function buildModel(draft: ProjectDraft): BuildResult {
         ids: counters,
     };
     if (draft.resources && draft.resources.length > 0) model.resources = clone(draft.resources);
+    // A correction holds for the two tracks it was made for and no others.
+    if (draft.alignment) {
+        if (alignmentHolds(draft.alignment, audio)) model.alignment = clone(draft.alignment);
+        else {
+            issues.push(issueWarning('alignment.other-tracks', 'timing.alignment',
+                "The backing track's timing correction was made for other tracks than the project's, so it was left out."));
+        }
+    }
+    // A board made from cards has the two tracks the app made for it, and no Reduced vocal version.
+    if (draft.versions) {
+        if (!model.resources) model.versions = clone(draft.versions);
+        else {
+            issues.push(issueWarning('versions.made-board', 'versions',
+                'A board made from cards has no Reduced vocal version, so the one in this file was left out.'));
+        }
+    }
     return { model, issues };
 }
 
@@ -223,7 +256,7 @@ export function toDraft(model: ProjectModel): ProjectDraft {
         pages: model.pages.map((p) => ({
             width: p.width,
             height: p.height,
-            ...(p.source ? { source: { ...p.source } } : {}),
+            ...(p.source ? { source: copySource(p.source) } : {}),
             legacySequence: [...p.legacySequence],
             tiles: p.tiles.map((t) => ({ id: t.id, x: t.x, y: t.y, width: t.width, height: t.height, ...(t.picture ? { picture: t.picture } : {}) })),
         })),
@@ -236,5 +269,7 @@ export function toDraft(model: ProjectModel): ProjectDraft {
         ids: { ...model.ids },
     };
     if (model.resources && model.resources.length > 0) draft.resources = clone(model.resources);
+    if (model.alignment) draft.alignment = clone(model.alignment);
+    if (model.versions) draft.versions = clone(model.versions);
     return draft;
 }

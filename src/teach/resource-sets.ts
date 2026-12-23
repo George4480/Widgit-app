@@ -5,6 +5,7 @@
 // The cards are the ones the rhythm sets are drawn with (src/teach/cards.ts), not a second copy of them; the
 // pictures are files, found by card id (src/workspace/card-art.ts). Pure data, no page.
 
+import { inPentatonic, scalePointOf } from '../music/pitch';
 import type { Fraction } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
 import { BELL_CARDS } from './pitch-cards';
@@ -25,13 +26,13 @@ export interface ResourceSet {
     readonly bareLabel?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
     readonly badge?: 'top-left' | 'top-right';
-    /** What the switch at the foot of the board calls these cards beside the area's other kind: "Fruit characters", "Bells", … */
+    /** What the switch at the foot of the board calls these cards beside the section's other kinds: "Fruit characters", "Bells", … */
     readonly kind: string;
     /**
-     * Another version of the same area that has other cards. It is a screen of its own (a board never mixes the two),
-     * reached by the switch, which names both kinds in the order RESOURCE_SETS lists them, on both screens.
+     * The section's other kinds of card. Each is a screen of its own (a board never mixes them), reached by the switch,
+     * which names every kind in the order RESOURCE_SETS lists them, the same on each of their screens.
      */
-    readonly other?: { readonly id: ResourceSet['id'] };
+    readonly others?: readonly ResourceSet['id'][];
 }
 
 /** The fruit cards in the order the rhythm teaches them: one sound a beat, two, three, four, then the rest. */
@@ -69,7 +70,7 @@ export const RHYTHM_RESOURCES: ResourceSet = {
     timing: 'division',
     cards: Object.values(FRUIT_CARDS.cards),
     kind: 'Fruit characters',
-    other: { id: 'syllables' },
+    others: ['syllables'],
 };
 
 /** The syllable cards, on a screen of their own: the fruit characters and the syllables are different ways of showing a rhythm, so a board never has both. */
@@ -80,20 +81,24 @@ export const SYLLABLE_RESOURCES: ResourceSet = {
     timing: 'division',
     cards: SYLLABLE_CARDS,
     kind: 'Syllables',
-    other: { id: 'rhythm' },
+    others: ['rhythm'],
 };
 
 const BELLS: readonly Card[] = ['1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '1:1'].map((key) => BELL_CARDS.cards[key]);
 
-/** The bell cards and the hand signs from do up to the high do: each is one pitch, held for as long as the teacher chooses. A rest is not offered (there is no card for one among them). */
+/**
+ * The bell cards and the hand signs from do up to the high do: each is one pitch, held for as long as the teacher chooses.
+ * A rest is not offered (there is no card for one among them). The set was titled "Pitch cards", as the written note
+ * cards were; it is "Bell cards" since the owner's word list of 22 December 2026, so no two sets share a name.
+ */
 export const PITCH_RESOURCES: ResourceSet = {
     id: 'pitch',
-    title: 'Pitch cards',
+    title: 'Bell cards',
     boardTitle: 'My Pitch board',
     timing: 'held',
     cards: BELLS,
     kind: 'Bells',
-    other: { id: 'handsigns' },
+    others: ['handsigns', 'pitches'],
 };
 
 /** The hand signs, on a screen of their own like the syllables: each is a pitch held for the length chosen, as a bell is. */
@@ -105,7 +110,7 @@ export const HAND_RESOURCES: ResourceSet = {
     bare: true,
     cards: HAND_CARDS,
     kind: 'Hand signs',
-    other: { id: 'pitch' },
+    others: ['pitch', 'pitches'],
 };
 
 /**
@@ -143,7 +148,7 @@ export const NOTATION_RESOURCES: ResourceSet = {
     kind: 'Stave cards',
 };
 
-/** The pitch cards, middle C to the C above: the pitch alone, drawn by the app (src/notation/stave.ts, drawPitchCard). */
+/** The written note cards, middle C to the C above: the pitch's name alone, drawn by the app (src/notation/stave.ts, drawPitchCard). */
 const PITCH_CARDS: readonly Card[] = [
     { id: 'pitch-c4', name: 'C', says: 'the pitch C' },
     { id: 'pitch-d4', name: 'D', says: 'the pitch D' },
@@ -156,17 +161,20 @@ const PITCH_CARDS: readonly Card[] = [
 ];
 
 /**
- * The pitch cards, on a screen of their own (/resource-creator-pitches/): each held for the length chosen, which is said
- * in the top-left corner, in the band each card keeps free above its pitch. Their switch to the stave cards went with
- * the stave cards' tray, when Notation's board moved onto the stave.
+ * The written note cards, on a screen of their own (/resource-creator-pitches/): each held for the length chosen, which
+ * is said in the top-left corner, in the band each card keeps free above its pitch. They were Notation's, paired with
+ * the stave cards, and had no way in once Notation's board moved onto the stave. Since the owner's answer of 22 December
+ * 2026 they are one of Pitch's kinds, called "Written note cards" apart from the bells' "Bell cards". The set's id, its
+ * address, its cards' ids and its board's title are as they were, so a board saved from them opens as before.
  */
 export const PITCH_CARD_RESOURCES: ResourceSet = {
     id: 'pitches',
-    title: 'Pitch cards',
+    title: 'Written note cards',
     boardTitle: 'My Pitch card board',
     timing: 'held',
     cards: PITCH_CARDS,
-    kind: 'Pitch cards',
+    kind: 'Written note cards',
+    others: ['pitch', 'handsigns'],
 };
 
 export const RESOURCE_SETS: readonly ResourceSet[] = [RHYTHM_RESOURCES, SYLLABLE_RESOURCES, PITCH_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_CARD_RESOURCES];
@@ -246,3 +254,21 @@ export const CARD_PITCHES: Readonly<Record<string, number>> = {
     'pitch-b4': 71,
     'pitch-c5': 72,
 };
+
+/**
+ * The degree of the scale a card is (1 do to 7 ti), or undefined where a card is no note (a rhythm card): a bell's or a
+ * hand sign's own scale point, and a written note's with do on C, the one key its eight pitches are the scale of.
+ */
+export function cardDegree(id: string): number | undefined {
+    if (Object.hasOwn(CARD_NOTES, id)) return CARD_NOTES[id].degree;
+    return Object.hasOwn(CARD_PITCHES, id) ? scalePointOf(60, CARD_PITCHES[id])?.degree : undefined;
+}
+
+/**
+ * The cards of a set the pentatonic scale leaves out, in the set's order: fa and ti of the bells and the hand signs, F
+ * and B of the notes written on C. None where the set's cards are not notes, so a set with none has no such scale to
+ * offer.
+ */
+export function outsidePentatonic(set: ResourceSet): readonly Card[] {
+    return set.cards.filter((card) => { const degree = cardDegree(card.id); return degree !== undefined && !inPentatonic(degree); });
+}

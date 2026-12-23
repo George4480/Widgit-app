@@ -20,8 +20,8 @@
 
 import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
 import {
-    STAVE_PAGE, barLinesOf, bellColourOf, boxOf, headKindOf, keyOfTune, layoutOf, partsOf, pitchNameOf, restsOf, staveTop, stepY,
-    type HeadKind, type Rect, type RestKind, type StaveLayout, type StaveTune,
+    FREE, STAVE_PAGE, barLinesOf, bellColourOf, boxLeft, boxOf, cutOf, headKindOf, keyOfTune, layoutOf, partsOf, pitchNameOf, restsOf, signsRoomOf, staveTop, stepY,
+    type DrawnTune, type HeadKind, type Rect, type RestKind, type StaveLayout, type StaveTune,
 } from './stave-board';
 
 const S = STAVE_PAGE.space;
@@ -52,7 +52,7 @@ export const HOLD = { from: 0.85, fromDotted: 1.35, end: 0.25, height: 0.34, alp
 /**
  * A tie: from just right of one head to just left of the next, a crescent on the side away from the stems (flatter
  * under the lowest notes, to keep clear of their pitches). Over a line's end it is drawn in two halves: out to just
- * past the line's closing bar line, and in from before the next line's first box.
+ * past the line's end (its closing bar line, where the tune has bars), and in from before the next line's first box.
  */
 export const TIE = { inset: 0.45, offset: 0.7, depth: 1.25, lowDepth: 0.9, inner: 0.76, out: 0.25, in: 1.2 } as const;
 
@@ -120,7 +120,7 @@ export function noteIcon(beats: number): NoteIcon {
 
 export interface SceneStave {
     readonly line: number;
-    /** Its top line, and where its lines start and end (the closing bar line). */
+    /** Its top line, and where its lines start and end. */
     readonly top: number;
     readonly left: number;
     readonly right: number;
@@ -131,6 +131,11 @@ export interface SceneStave {
     readonly time: { readonly x: number; readonly digits: readonly [string, string]; readonly baselines: readonly [number, number] } | null;
     /** The bar lines between its bars. */
     readonly bars: readonly number[];
+    /**
+     * Whether a bar line closes it, at `right`. A tune in bars ends every line at a bar line. A tune with no bars has
+     * none anywhere: a line of it ends because a line has to, and its lines are left open, the last one too.
+     */
+    readonly closed: boolean;
 }
 
 export interface SceneBox { readonly index: number; readonly rect: Rect; readonly look: BoxLook }
@@ -151,12 +156,17 @@ export interface SceneHead {
     readonly ghost: boolean;
 }
 
-export interface SceneHold { readonly from: number; readonly to: number; readonly y: number }
-/** A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. */
-export interface SceneTie { readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
+/** A held note's length, from beside its head along the boxes it is held through; `at` is the box its head is in, `beats` the boxes it fills, its head's included. */
+export interface SceneHold { readonly at: number; readonly beats: number; readonly from: number; readonly to: number; readonly y: number }
+/**
+ * A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. `joins` is the
+ * two heads it ties, each by the box it is in: both for a half of a tie over a line's end too, whichever page holds the other.
+ */
+export interface SceneTie { readonly joins: readonly [number, number]; readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
 /** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. */
 export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number }
-export interface SceneName { readonly x: number; readonly y: number; readonly text: string }
+/** The pitch written under a note; `at` is the box its head is in. */
+export interface SceneName { readonly at: number; readonly x: number; readonly y: number; readonly text: string }
 
 export interface Scene {
     readonly layout: StaveLayout;
@@ -198,11 +208,21 @@ function headOf(at: number, x: number, y: number, top: number, step: number, bea
  * What a page of a board shows, in the page's pixels: its staves, its boxes, and the tune's notes, rests, ties and
  * pitches that fall on it. `marks` adds the editor's next box and ghost note. The page is a board's own unless `layout`
  * cuts it into other lines (as See Song's lanes do), in the tune's time and key.
+ *
+ * A tune with no bars (FreeTune) is drawn in lines with none (freeLayoutOf), which the caller gives, since nothing but
+ * the room says how long such a line is: no time signature, no bar lines, and a held note whole but where a line ends,
+ * where it is drawn again on the next line and tied.
  */
-export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}, layout: StaveLayout = layoutOf(tune.time, keyOfTune(tune))): Scene {
+export function staveScene(tune: StaveTune, page: number, marks?: SceneMarks, layout?: StaveLayout): Scene;
+export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks, layout: StaveLayout): Scene;
+export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks = {}, given?: StaveLayout): Scene {
     const key = keyOfTune(tune);
     const P = STAVE_PAGE;
-    const signsRoom = key.signs.length ? P.signPad + P.sign * key.signs.length : 0;
+    const layout = given ?? (tune.time === FREE ? undefined : layoutOf(tune.time, key));
+    if (!layout) throw new Error('A tune with no bars is drawn in lines the caller gives.');
+    const signsRoom = signsRoomOf(key);
+    // Where the stave cuts a held note: at each bar line, or, with no bars, at each line's end.
+    const cut = cutOf(tune.time, layout.perLine);
     const first = page * layout.perPage;
     const centre = (r: Rect) => r.x + r.width / 2;
 
@@ -214,7 +234,7 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
             line, top, left: P.left, right: layout.lineEnd,
             clefX: P.left + 0.35 * S,
             signs: key.signs.map((sign, j) => ({ x: P.left + (P.clef + 0.55 + j * P.sign) * S, y: stepY(top, sign.step), sharp: sign.sharp })),
-            time: page === 0 && line === 0
+            time: tune.time !== FREE && page === 0 && line === 0
                 ? {
                     x: P.left + (P.clef + signsRoom + P.time / 2 - TIME_DIGITS.nudge) * S,
                     digits: [String(tune.time), '4'],
@@ -222,6 +242,7 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
                 }
                 : null,
             bars: barLinesOf(layout),
+            closed: layout.time !== FREE,
         });
         for (let k = 0; k < layout.perLine; k++) {
             const index = first + line * layout.perLine + k;
@@ -249,26 +270,27 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
         const below = step <= 3;
         const depth = (step <= -1 ? TIE.lowDepth : TIE.depth) * S;
         const tieY = (y: number) => y + (below ? 1 : -1) * TIE.offset * S;
-        let prev: { x: number; y: number; line: number; page: number } | null = null;
-        partsOf(note, tune.time).forEach((part, j) => {
+        let prev: { at: number; x: number; y: number; line: number; page: number } | null = null;
+        partsOf(note, cut).forEach((part, j) => {
             const start = boxOf(layout, part.at), end = boxOf(layout, part.at + part.beats - 1);
             const top = staveTop(start.line);
             const x = centre(start.rect), y = stepY(top, step);
             const here = start.page === page;
             if (here) {
-                if (part.beats > 1) holds.push({ from: x + (part.beats === 3 ? HOLD.fromDotted : HOLD.from) * S, to: end.rect.x + end.rect.width - HOLD.end * S, y });
+                if (part.beats > 1) holds.push({ at: part.at, beats: part.beats, from: x + (part.beats === 3 ? HOLD.fromDotted : HOLD.from) * S, to: end.rect.x + end.rect.width - HOLD.end * S, y });
                 heads.push(headOf(part.at, x, y, top, step, part.beats, colour, false));
-                if (j === 0 && tune.names) names.push({ x, y: top + P.name.y * S, text: pitchNameOf(step, key) });
+                if (j === 0 && tune.names) names.push({ at: part.at, x, y: top + P.name.y * S, text: pitchNameOf(step, key) });
             }
             if (prev) {
+                const joins = [prev.at, part.at] as const;
                 if (prev.page === start.page && prev.line === start.line) {
-                    if (here) ties.push({ from: prev.x + TIE.inset * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                    if (here) ties.push({ joins, from: prev.x + TIE.inset * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
                 } else {
-                    if (prev.page === page) ties.push({ from: prev.x + TIE.inset * S, to: layout.lineEnd + TIE.out * S, y: tieY(prev.y), below, depth });
-                    if (here) ties.push({ from: layout.firstBox - TIE.in * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
+                    if (prev.page === page) ties.push({ joins, from: prev.x + TIE.inset * S, to: layout.lineEnd + TIE.out * S, y: tieY(prev.y), below, depth });
+                    if (here) ties.push({ joins, from: layout.firstBox - TIE.in * S, to: x - TIE.inset * S, y: tieY(y), below, depth });
                 }
             }
-            prev = { x, y, line: start.line, page: start.page };
+            prev = { at: part.at, x, y, line: start.line, page: start.page };
         });
     }
 
@@ -277,11 +299,33 @@ export function staveScene(tune: StaveTune, page: number, marks: SceneMarks = {}
         const b = boxOf(layout, g.index);
         if (b.page === page) {
             const top = staveTop(b.line);
-            const beats = partsOf({ at: g.index, beats: g.beats ?? 1 }, tune.time)[0].beats;
+            const beats = partsOf({ at: g.index, beats: g.beats ?? 1 }, cut)[0].beats;
             heads.push(headOf(g.index, centre(b.rect), stepY(top, g.step), top, g.step, beats, tune.colours ? bellColourOf(g.step, key) : null, true));
         }
     }
     return { layout, page, staves, boxes, holds, heads, ties, rests, names };
+}
+
+/**
+ * A scene up to the end of its tune, `beats` boxes from the tune's first: a line after the end is not drawn, and the line
+ * the tune ends on stops just past its last box, with the bar lines between the bars it keeps (and closed there by one,
+ * if the tune has bars). See Song's lanes and the view of a board on the stave draw it so; a board's own page is drawn
+ * whole, its empty boxes there to be written in.
+ */
+export function sceneUpTo(scene: Scene, beats: number): Scene {
+    const layout = scene.layout;
+    const first = scene.page * layout.perPage;
+    const staves = scene.staves.flatMap((st) => {
+        const start = first + st.line * layout.perLine;
+        if (start >= beats) return [];
+        const left = beats - start;
+        if (left >= layout.perLine) return [st];
+        const right = boxLeft(layout, left - 1) + layout.boxWidth + STAVE_PAGE.endPad * S;
+        const time = layout.time;
+        // The bar lines between the bars it keeps (the i-th is before bar i + 1); the line's own end closes the last.
+        return [{ ...st, right, bars: time === FREE ? [] : st.bars.filter((_, i) => (i + 1) * time < left) }];
+    });
+    return { ...scene, staves, boxes: scene.boxes.filter((b) => b.index < beats) };
 }
 
 // ---- Drawing ----
@@ -428,7 +472,7 @@ export function paintScene(ctx: Context, scene: Scene): void {
     ctx.lineCap = 'butt';
     for (const st of scene.staves) {
         for (let i = 0; i < 5; i++) line(ctx, st.left, st.top + i * S, st.right, st.top + i * S, NOTE.line * S);
-        for (const x of [...st.bars, st.right]) line(ctx, x, st.top, x, st.top + 4 * S, NOTE.bar * S);
+        for (const x of st.closed ? [...st.bars, st.right] : st.bars) line(ctx, x, st.top, x, st.top + 4 * S, NOTE.bar * S);
         ctx.save();
         ctx.translate(st.clefX, st.top);
         ctx.scale(S, S);

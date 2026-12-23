@@ -43,12 +43,35 @@ test.describe('production build @build', () => {
     test('the Rhythm version is the same page and the same script as the app, not a second copy', () => {
         const app = fs.readFileSync(path.join(outDir, 'resource-creator', 'index.html'), 'utf8');
         const rhythm = fs.readFileSync(path.join(outDir, 'resource-creator-rhythm', 'index.html'), 'utf8');
-        expect(rhythm, 'the version page is the app page').toBe(app);
+        // The same page but for its own name and address in its head (the next test): four lines, and nothing else.
+        const differing = (a: string, b: string) => { const x = a.split('\n'), y = b.split('\n'); return x.length === y.length ? x.flatMap((line, i) => (line === y[i] ? [] : [y[i].trim()])) : null; };
+        expect(differing(app, rhythm), 'the version page is the app page, named as itself').toEqual([
+            '<title>Rhythm: Create — See Song</title>',
+            '<meta property="og:title" content="Rhythm: Create — See Song">',
+            '<meta property="og:url" content="https://www.seesong.co.uk/resource-creator-rhythm/">',
+            '<meta name="twitter:title" content="Rhythm: Create — See Song">',
+        ]);
         const chunks = filesUnder(path.join(outDir, 'assets')).filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
         expect(chunks, 'one app script, not two').toHaveLength(1);
         expect(app).not.toContain('__seesongTest');
         expect(fs.readFileSync(chunks[0], 'utf8')).not.toContain('__seesongTest');
         expect(fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')).toMatch(/<link rel="stylesheet"[^>]*href="\/assets\/[\w.-]+\.css"/);
+    });
+
+    test('every version\'s page is named as itself before any script runs: its section\'s Create in the tab and in a link\'s preview, at its own address', () => {
+        const head = (file: string) => {
+            const html = fs.readFileSync(path.join(outDir, file, 'index.html'), 'utf8');
+            const one = (re: RegExp) => { const all = [...html.matchAll(re)]; expect(all, `${file}: ${re}`).toHaveLength(1); return all[0][1]; };
+            return {
+                title: one(/<title>([^<]*)<\/title>/g), og: one(/<meta property="og:title" content="([^"]*)">/g),
+                twitter: one(/<meta name="twitter:title" content="([^"]*)">/g), url: one(/<meta property="og:url" content="([^"]*)">/g),
+            };
+        };
+        const named = (title: string, file: string) => ({ title, og: title, twitter: title, url: `https://www.seesong.co.uk/${file}/` });
+        expect(head('resource-creator')).toEqual(named('See Song — symbol karaoke maker', 'resource-creator'));
+        for (const [id, section] of [['rhythm', 'Rhythm'], ['syllables', 'Rhythm'], ['pitch', 'Pitch'], ['handsigns', 'Pitch'], ['notation', 'Notation'], ['pitches', 'Pitch']]) {
+            expect(head(`resource-creator-${id}`), id).toEqual(named(`${section}: Create — See Song`, `resource-creator-${id}`));
+        }
     });
 
     test('the start menu is light: none of the app\'s code, and under 30 KB of script in all', () => {
@@ -71,14 +94,31 @@ test.describe('production build @build', () => {
         const assets = filesUnder(path.join(outDir, 'assets'));
         const maker = assets.filter((f) => /make-board-[\w-]+\.js$/.test(f));
         expect(maker, 'the board maker is a chunk of its own').toHaveLength(1);
-        // What makes a board (the cards' names, the instruments, the tempo limits) is in chunks fetched only for it, never in the entry.
-        const lazyText = assets.filter((f) => /\.js$/.test(f) && !/resource-creator-[\w-]+\.js$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-        for (const marker of ['ta ka di mi', 'Wood block', 'Pitch cards']) expect(lazyText.includes(marker), `${marker} in a chunk fetched only for ?make`).toBe(true);
         const entries = assets.filter((f) => /resource-creator-[\w-]+\.js$/.test(f));
         expect(entries.length, 'the app\'s entry').toBeGreaterThan(0);
+        // Every script the app's page loads at once: its entry, and each file one of them imports by a plain import,
+        // followed through. A file fetched by import() is not among them.
+        const atOnce = new Set<string>();
+        const follow = [...entries];
+        while (follow.length > 0) {
+            const file = follow.shift()!;
+            if (atOnce.has(file)) continue;
+            atOnce.add(file);
+            for (const m of fs.readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*"\.\/([\w.-]+\.js)"/g)) follow.push(path.join(path.dirname(file), m[1]));
+        }
+        const read = (files: Iterable<string>) => [...files].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+        const firstText = read(atOnce), laterText = read(assets.filter((f) => /\.js$/.test(f) && !atOnce.has(f)));
+        // What makes a board (the instruments, the tracks' names) is fetched only for it, with the maker.
+        for (const marker of ['Wood block', 'my-board-full']) {
+            expect(laterText.includes(marker), `${marker} in a file fetched later`).toBe(true);
+            expect(firstText.includes(marker), `${marker} in a file the page loads at once`).toBe(false);
+        }
+        // The cards' own table is loaded at once, and has been since the lanes (#113): the app draws a tune's cards
+        // in its video, on any page. This test said it was fetched only for the maker, and passed because it looked
+        // in the entry's own file and not in the files the entry imports.
+        for (const marker of ['ta ka di mi', 'Written note cards']) expect(firstText.includes(marker), `${marker} in a file the page loads at once`).toBe(true);
         for (const file of entries) {
             const text = fs.readFileSync(file, 'utf8');
-            for (const marker of ['ta ka di mi', 'Wood block', 'Pitch cards', 'my-board-full']) expect(text.includes(marker), `${marker} in ${path.basename(file)}`).toBe(false);
             expect(text, 'the entry imports the board maker only dynamically').not.toMatch(/(?:from|import)\s*["']\.\/make-board/);
             expect(text, 'and it does import it').toMatch(/import\(\s*["']\.\/make-board-/);
         }

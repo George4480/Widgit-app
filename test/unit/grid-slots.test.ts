@@ -89,15 +89,28 @@ describe('resource sets', () => {
         for (const card of [...PITCH_RESOURCES.cards, ...HAND_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, card.id), `a picture file for ${card.id}`).toBe(true);
         const all = RESOURCE_SETS.flatMap((s) => s.cards.map((c) => c.id));
         expect(new Set(all).size, 'no card id is in two sets').toBe(all.length);
-        for (const set of RESOURCE_SETS.filter((s) => s.other)) {
-            // the other version is a real set of the same kind of timing, and it points back: a board never has both
-            const other = RESOURCE_SETS.find((s) => s.id === set.other?.id);
-            expect(other, `${set.id}'s other version`).toBeDefined();
-            expect(other!.timing, `${set.id} and ${other!.id} time cards the same way`).toBe(set.timing);
-            expect(other!.other?.id, `${other!.id} points back`).toBe(set.id);
+        for (const set of RESOURCE_SETS.filter((s) => s.others)) {
+            // each other kind is a real set of the same kind of timing, and it points back: a board never mixes them
+            expect(set.others, `${set.id} does not list itself`).not.toContain(set.id);
+            for (const id of set.others!) {
+                const other = RESOURCE_SETS.find((s) => s.id === id);
+                expect(other, `${set.id}'s other kind ${id}`).toBeDefined();
+                expect(other!.timing, `${set.id} and ${other!.id} time cards the same way`).toBe(set.timing);
+                expect(other!.others, `${other!.id} points back to ${set.id}`).toContain(set.id);
+                // every screen of a section offers the same kinds: this one's, and the others it lists
+                expect([other!.id, ...other!.others!].sort(), `${other!.id} offers what ${set.id} offers`).toEqual([set.id, ...set.others!].sort());
+            }
         }
-        // The switch between an area's two kinds names each in a word or two, and every name is its own.
-        expect(RESOURCE_SETS.map((s) => s.kind)).toEqual(['Fruit characters', 'Syllables', 'Bells', 'Hand signs', 'Stave cards', 'Pitch cards']);
+        // Rhythm has two kinds and Pitch three (the written note cards since 22 December 2026); Notation's Create is the stave.
+        expect(Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, s.others ?? null]))).toEqual({
+            rhythm: ['syllables'], syllables: ['rhythm'],
+            pitch: ['handsigns', 'pitches'], handsigns: ['pitch', 'pitches'], pitches: ['pitch', 'handsigns'],
+            notation: null,
+        });
+        // The switch between a section's kinds names each in a few words, and every name is its own.
+        expect(RESOURCE_SETS.map((s) => s.kind)).toEqual(['Fruit characters', 'Syllables', 'Bells', 'Hand signs', 'Stave cards', 'Written note cards']);
+        // No two sets share a title either: the bells' and the written note cards' were both "Pitch cards".
+        expect(RESOURCE_SETS.map((s) => s.title)).toEqual(['Rhythm cards', 'Syllable cards', 'Bell cards', 'Hand sign cards', 'Stave cards', 'Written note cards']);
     });
     it('a set with a wordless picture for each card has a file for each of them', () => {
         expect(HAND_RESOURCES.bare).toBe(true);

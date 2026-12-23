@@ -17,8 +17,11 @@ import { isFiniteNumber, isInteger, isRecord } from './guards';
 import { idsUsable, isAssetId, readCounters } from './ids';
 import { issueError, issueWarning, type Issue } from './issues';
 import { FALLBACK_PAGE, LIMITS } from './limits';
+import { readAlignment } from './alignment';
+import { readVersions } from './versions';
 import { readResources } from './resources';
-import { ACCEPTED_APP_NAMES, FORMAT_VERSION, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
+import { pageBoxOf } from './page-box';
+import { ACCEPTED_APP_NAMES, NEWEST_FORMAT, type AssetRecord, type ModelAudio, type ModelTiming, type PageSource, type SourceNames } from './model';
 
 export interface ParseResult {
     /** Null when the file cannot be a project; `issues` then holds the errors. */
@@ -31,7 +34,7 @@ export interface ParseResult {
 /** Top-level keys this build reads. Others are reported, and not kept. */
 const KNOWN_KEYS = new Set([
     'app', 'version', 'date', 'songTitle', 'mode', 'sourceFiles', 'styleConfig', 'gridConfig', 'scaffold',
-    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio', 'resources',
+    'latencyOffset', 'currentView', 'globalSequence', 'timings', 'round', 'pages', 'ids', 'assets', 'audio', 'resources', 'timing', 'versions',
 ]);
 
 /** -1, 0 or 1 as the first version is before, equal to or after the second. Parts that are not numbers count as 0. */
@@ -97,7 +100,13 @@ const directionUnreadable = (raw: unknown): boolean => isRecord(raw) && raw.dir 
 
 function readSource(raw: unknown, path: string, issues: Issue[]): PageSource | undefined {
     if (raw === undefined) return undefined;
-    if (isRecord(raw) && isAssetId(raw.asset) && isInteger(raw.page) && raw.page >= 1) return { asset: raw.asset, page: raw.page };
+    if (isRecord(raw) && isAssetId(raw.asset) && isInteger(raw.page) && raw.page >= 1) {
+        if (raw.pageBox === undefined) return { asset: raw.asset, page: raw.page };
+        // A page read wider than its own area has its tiles placed on the wider page. Without knowing how much wider,
+        // the board's picture would go in the wrong place under them, so the whole record is left out, not half kept.
+        const pageBox = pageBoxOf(raw.pageBox);
+        if (pageBox) return { asset: raw.asset, page: raw.page, pageBox };
+    }
     issues.push(issueWarning('source.invalid', path, 'The record of where this page came from is not valid and was left out.'));
     return undefined;
 }
@@ -138,7 +147,7 @@ export function parseSave(raw: unknown): ParseResult {
         return fail('file.wrong-app', 'app', 'Invalid project file. Must be a See Song project.');
     }
     const from = typeof raw.version === 'string' ? raw.version : '0.1.0';
-    if (compareVersions(from, FORMAT_VERSION) > 0) {
+    if (compareVersions(from, NEWEST_FORMAT) > 0) {
         issues.push(issueWarning('version.newer', 'version',
             `This project was saved by a newer version of See Song (format ${from}). Parts of it this version does not know will not be kept if you save.`));
     }
@@ -416,5 +425,9 @@ export function parseSave(raw: unknown): ParseResult {
     if (isRecord(raw.ids)) draft.ids = readCounters(raw.ids);
     const resources = readResources(raw.resources, issues);
     if (resources && resources.length > 0) draft.resources = resources;
+    const alignment = readAlignment(raw.timing, issues);
+    if (alignment) draft.alignment = alignment;
+    const versions = readVersions(raw.versions, issues);
+    if (versions) draft.versions = versions;
     return { draft, issues, from };
 }

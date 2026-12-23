@@ -165,7 +165,7 @@ test.describe('make your own Pitch board @pitch-make', () => {
     }, async ({ page }) => {
         await startMaking(page);
         await card(page, 'Do').click();
-        await page.locator('#btn-add-page').click();
+        await page.locator('#make-add-page').click();
         await page.locator('#make-beats').selectOption('2');
         await card(page, 'Sol').click();
         await expect.poll(async () => (await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([1, 1]);
@@ -195,11 +195,12 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await openAudio(page);
         const key = page.getByRole('combobox', { name: 'Key' });
         await expect(key, 'C at first').toHaveValue('60');
-        // With the Key added, every control of the panel is still in view at 1280 x 720 without scrolling (its note and
-        // status, below them, may need the panel scrolled, as they did before).
+        // With the Key added, and See it on the stave beside it in Key's own row, every control of the panel is still in
+        // view at 1280 x 720 without scrolling (its note and status, below them, may need the panel scrolled, as they
+        // did before).
         const inView = await page.evaluate(() => {
             const panel = document.querySelector('#audio-settings-details')!.getBoundingClientRect();
-            return ['#audio-sound', '#audio-key', '#audio-tempo', '#audio-countin', '#audio-beat'].map((sel) => {
+            return ['#audio-sound', '#audio-key', '#stave-view-open', '#audio-tempo', '#audio-countin', '#audio-beat'].map((sel) => {
                 const b = document.querySelector(sel)!.getBoundingClientRect();
                 return { sel, shown: b.height > 0 && b.top >= panel.top && b.bottom <= Math.min(panel.bottom, innerHeight) };
             });
@@ -315,5 +316,250 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await setAudio(page, { tempo: 60 });
         const timings = await hook(page, 'getTimings');
         expect(timings.map((t: { start: number; end: number }) => [t.start, t.end])).toEqual([[4, 8]]);
+    });
+
+    // The pentatonic scale (the owner, 22 December 2026): a box at the tray's end puts away the two cards the scale
+    // leaves out. Which cards those are is tested without a browser in test/unit/pentatonic-cards.test.ts.
+    // Each place in the tray, measured from the tray's own corner: the view slides up a few pixels as the page opens,
+    // and a place measured from the window would move with it.
+    const places = (page: Page) => tray(page).locator('.tray-card, .tray-gap').evaluateAll((els) => els.map((e) => {
+        const b = e.getBoundingClientRect(), t = e.parentElement!.getBoundingClientRect();
+        return { id: (e as HTMLElement).dataset.card ?? null, away: (e as HTMLElement).dataset.away ?? null, x: Math.round(b.left - t.left), y: Math.round(b.top - t.top), w: Math.round(b.width), h: Math.round(b.height) };
+    }));
+    const pentatonic = (page: Page) => page.getByRole('checkbox', { name: 'Pentatonic' });
+
+    test('the pentatonic scale: a box at the tray\'s end puts fa and ti away, each leaving its place empty; kept, for the hand signs and the written notes too; Rhythm has none', async ({ page }) => {
+        await startMaking(page);
+        const box = pentatonic(page);
+        await expect(box).toBeVisible();
+        await expect(box).not.toBeChecked();
+        expect(await box.evaluate((b) => !!b.closest('#resource-tray')), 'at the end of the tray it changes').toBe(true);
+        expect((await page.locator('#make-scale-field').boundingBox())!.height, 'the box and its word: one touch target').toBeGreaterThanOrEqual(44);
+        const before = await places(page);
+        expect(before.map((p) => p.id)).toEqual(['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do-high']);
+        const rowUnder = () => page.evaluate(() => { const c = document.getElementById('make-pages')!.getBoundingClientRect(), t = document.getElementById('resource-tray')!.getBoundingClientRect(); return { below: Math.round(c.top - t.bottom), width: Math.round(c.width), height: Math.round(c.height), tray: Math.round(t.height) }; });
+        const controls = await rowUnder();
+
+        // By the keyboard: the box takes Space, and keeps the focus though the tray is filled again around it.
+        await box.focus();
+        await page.keyboard.press('Space');
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away.');
+        await expect(tray(page)).toHaveAccessibleName('Bell cards, pentatonic: press one to put it in the next empty slot');
+        expect(await tray(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')!.replace(/ \(.*$/, '')))).toEqual(['Do', 'Re', 'Mi', 'Sol', 'La', 'High do'].map((name) => `Place ${name}`));
+        const after = await places(page);
+        expect(after.map((p) => p.id ?? `(${p.away})`)).toEqual(['do', 're', 'mi', '(fa)', 'sol', 'la', '(ti)', 'do-high']);
+        // Every place is where it was and as big: the cards left have not moved, and each gap is a card's size.
+        expect(after.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(before.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        // A gap is not a control and is not read out.
+        expect(await tray(page).locator('.tray-gap').evaluateAll((gaps) => gaps.map((g) => [g.getAttribute('aria-hidden'), g.tagName, (g as HTMLElement).tabIndex]))).toEqual([['true', 'SPAN', -1], ['true', 'SPAN', -1]]);
+        expect(controls.height, 'the strip of pages is in sight under the tray').toBeGreaterThanOrEqual(44);
+        expect(await rowUnder(), 'the tray is as tall, and the strip under it is where it was and as big').toEqual(controls);
+        expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
+
+        // Kept on the device, for each of Pitch's kinds: the hand signs open on it, with or without their words.
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Hand signs', exact: true }).click();
+        await page.waitForURL('**/resource-creator-handsigns/');
+        await expect(tray(page)).toBeVisible();
+        await expect(pentatonic(page)).toBeChecked();
+        await expect(tray(page)).toHaveAccessibleName('Hand sign cards, pentatonic: press one to put it in the next empty slot');
+        expect((await places(page)).map((p) => p.id ?? `(${p.away})`)).toEqual(['hand-do', 'hand-re', 'hand-mi', '(hand-fa)', 'hand-sol', 'hand-la', '(hand-ti)', 'hand-do-high']);
+        await page.getByRole('checkbox', { name: 'Show the word' }).uncheck();
+        await expect(page.locator('#resource-live')).toHaveText('Showing the hands without their words.');
+        expect((await places(page)).map((p) => p.id ?? `(${p.away})`), 'the word box leaves the scale alone').toEqual(['hand-do', 'hand-re', 'hand-mi', '(hand-fa)', 'hand-sol', 'hand-la', '(hand-ti)', 'hand-do-high']);
+        await expect(tray(page).locator('img').first()).toHaveAttribute('src', /hand-do-bare/);
+
+        // The written notes are a scale on C, so theirs are F and B. Taken off, every card is back where it was.
+        await page.getByRole('navigation', { name: 'Cards' }).getByRole('link', { name: 'Written note cards', exact: true }).click();
+        await page.waitForURL('**/resource-creator-pitches/');
+        await expect(tray(page)).toBeVisible();
+        await expect(pentatonic(page)).toBeChecked();
+        const written = await places(page);
+        expect(written.map((p) => p.id ?? `(${p.away})`)).toEqual(['pitch-c4', 'pitch-d4', 'pitch-e4', '(pitch-f4)', 'pitch-g4', 'pitch-a4', '(pitch-b4)', 'pitch-c5']);
+        await pentatonic(page).uncheck();
+        await expect(page.locator('#resource-live')).toHaveText('Whole scale: F and B are back.');
+        await expect(tray(page)).toHaveAccessibleName('Written note cards: press one to put it in the next empty slot');
+        const back = await places(page);
+        expect(back.map((p) => p.id)).toEqual(['pitch-c4', 'pitch-d4', 'pitch-e4', 'pitch-f4', 'pitch-g4', 'pitch-a4', 'pitch-b4', 'pitch-c5']);
+        expect(back.map(({ x, y }) => ({ x, y }))).toEqual(written.map(({ x, y }) => ({ x, y })));
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: F and B are put away.');
+        await pentatonic(page).uncheck();
+        // Not kept once it is taken off: the bells open on the whole scale again.
+        await startMaking(page);
+        await expect(pentatonic(page)).not.toBeChecked();
+        await expect(tray(page).getByRole('button')).toHaveCount(8);
+        expect(await page.evaluate(() => localStorage.getItem('seesong.make.scale'))).toBeNull();
+
+        // Rhythm's cards are not notes: no box, on either of its kinds, and the tray as it was.
+        for (const [kind, count] of [['rhythm', 5], ['syllables', 8]] as const) {
+            await page.goto(`/resource-creator-${kind}/`);
+            await page.waitForFunction(() => !!(window as any).__seesongTest);
+            await page.evaluate(() => (window as any).__seesongTest.ready);
+            await expect(tray(page)).toBeVisible();
+            await expect(tray(page).getByRole('button'), kind).toHaveCount(count);
+            await expect(page.getByRole('checkbox', { name: 'Pentatonic' }), kind).toHaveCount(0);
+            await expect(page.locator('#make-scale-field'), kind).toBeHidden();
+            await expect(tray(page).locator('.tray-gap'), kind).toHaveCount(0);
+        }
+    });
+
+    test('the tray, the strip under it and the page\'s name in the bar come together, once the cards are in the tray: not while their pictures are still on the way', async ({ page }) => {
+        // The Pentatonic box is in the tray from the start and is not a card, so the tray is filled once it holds a card,
+        // not once it holds anything: a slow device would have shown an empty tray, and what goes with it, at once.
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        let asked = 0;
+        await page.route(/\/(do|re|mi|fa|sol|la|ti|do-high)[.-][^/]*$/, async (route) => { asked++; await held; await route.continue(); });
+        await page.goto(PITCH);
+        await expect(page.locator('#define-symbols-view')).toBeVisible();
+        await expect.poll(() => asked, 'the cards\' pictures are asked for').toBeGreaterThan(0);
+        await page.waitForTimeout(300);
+        await expect(tray(page), 'no tray yet').toBeHidden();
+        for (const with_ of ['#make-pages', '#make-controls', '#make-title', '#make-own-picture']) await expect(page.locator(with_), `nor ${with_}`).toBeHidden();
+        expect(await page.evaluate(() => document.body.classList.contains('make-cards')), 'nor the layout of a board of cards').toBe(false);
+        release();
+        await expect(tray(page)).toBeVisible();
+        for (const with_ of ['#make-pages', '#make-title', '#make-own-picture']) await expect(page.locator(with_), with_).toBeVisible();
+        await expect(tray(page).getByRole('button')).toHaveCount(8);
+        await expect(pentatonic(page)).toBeVisible();
+    });
+
+    /** Where the Pentatonic box stands, and how the tray and the row over it are laid out, as measured on the page. */
+    const boxPlace = (page: Page) => page.evaluate(() => {
+        const trayEl = document.getElementById('resource-tray')!, field = document.getElementById('make-scale-field')!;
+        const cards = [...trayEl.querySelectorAll<HTMLElement>(':scope > .tray-card, :scope > .tray-gap')].map((c) => c.getBoundingClientRect());
+        const f = field.getBoundingClientRect(), middle = f.top + f.height / 2;
+        return {
+            parent: field.parentElement!.id,
+            /** The rows of cards in the tray, and whether the box is level with a card of one of them. */
+            cardRows: new Set(cards.map((c) => Math.round(c.top))).size,
+            besideACard: cards.some((c) => middle > c.top && middle < c.bottom),
+            /** How far the tray reaches below its lowest card: its own padding, and no row more. */
+            under: Math.round(trayEl.getBoundingClientRect().bottom - Math.max(...cards.map((c) => c.bottom))),
+            height: Math.round(f.height),
+        };
+    });
+
+    // The box never has a row of the tray to itself. Where the cards just fill a row, the box dropped under them, and
+    // the row it made came off the board: 54 px. A row over the tray has room for it at those widths, so it stands
+    // there. With the side tools in one column the tray is wider, and a tablet held sideways (1024 px) has room for
+    // the box at the tray's end; a tablet held upright (820 px) has not.
+    test('the Pentatonic box never has a row of the tray to itself: on a tablet held upright it stands in the row over the tray, works there, and goes back to the tray\'s end when there is room', async ({ page }) => {
+        // The browser says so on the window when sizes are changed while it is still reporting them (a "ResizeObserver
+        // loop"): the box is moved a frame later, so it never does.
+        await page.addInitScript(() => {
+            (window as any).__sizeLoops = [];
+            window.addEventListener('error', (e) => { if (/ResizeObserver/.test(String(e.message))) (window as any).__sizeLoops.push(e.message); });
+        });
+        // A tablet held upright (820 px wide): the eight cards just fill a row of the tray.
+        const UPRIGHT = { width: 820, height: 1180 };
+        await page.setViewportSize(UPRIGHT);
+        await startMaking(page);
+        const box = pentatonic(page), field = page.locator('#make-scale-field');
+        await expect(box).toBeVisible();
+        await expect.poll(async () => (await boxPlace(page)).parent, 'in the row over the tray').toBe('make-controls');
+        let place = await boxPlace(page);
+        expect(place.cardRows, 'the eight cards in one row').toBe(1);
+        expect(place.under, 'the tray ends under its cards: no row for the box').toBeLessThan(20);
+        expect(place.height, 'the box and its word: one touch target').toBeGreaterThanOrEqual(44);
+        // It is inside the row, after the kinds of card and the note's length, and the row is over the tray.
+        expect(await page.evaluate(() => {
+            const f = document.getElementById('make-scale-field')!, length = document.getElementById('make-beats-field')!;
+            const row = document.getElementById('make-controls')!.getBoundingClientRect(), b = f.getBoundingClientRect(), t = document.getElementById('resource-tray')!.getBoundingClientRect();
+            return !!(length.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) && b.left >= row.left && b.right <= row.right && b.top >= row.top && b.bottom <= row.bottom && row.bottom <= t.top;
+        }), 'after the note\'s length, inside the row, over the tray').toBe(true);
+
+        // It works there as it does at the tray's end, and keeps the focus.
+        await box.focus();
+        await page.keyboard.press('Space');
+        await expect(box).toBeChecked();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away.');
+        await expect(card(page, 'Fa')).toHaveCount(0);
+        await expect(tray(page).locator('.tray-gap')).toHaveCount(2);
+        await expect(box).toBeFocused();
+        expect((await boxPlace(page)).parent, 'the tray filled again leaves it where it is').toBe('make-controls');
+
+        // With room for it, it is at the tray's end again, after the last card: still ticked, still with the focus.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(async () => (await boxPlace(page)).parent).toBe('resource-tray');
+        place = await boxPlace(page);
+        expect(place.besideACard, 'level with the cards').toBe(true);
+        expect(await field.evaluate((f) => f.previousElementSibling?.classList.contains('tray-card')), 'after the last card').toBe(true);
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await expect(card(page, 'Fa')).toHaveCount(0);
+
+        // And back in the row over the tray when the window is narrow again.
+        await page.setViewportSize(UPRIGHT);
+        await expect.poll(async () => (await boxPlace(page)).parent).toBe('make-controls');
+        await expect(box).toBeChecked();
+        await expect(box).toBeFocused();
+        await box.uncheck();
+        await expect(card(page, 'Fa')).toBeVisible();
+        expect(await page.evaluate(() => (window as any).__sizeLoops), 'no sizes changed while they were being reported').toEqual([]);
+    });
+
+    for (const [kind, path] of [['bells', PITCH], ['hand signs', '/resource-creator-handsigns/'], ['written note cards', '/resource-creator-pitches/']] as const) {
+        test(`the Pentatonic box is in sight at every width and never alone on a row of the tray: the ${kind}`, async ({ page }) => {
+            for (const width of [390, 700, 820, 899, 900, 999, 1000, 1024, 1046, 1080, 1280]) {
+                await page.setViewportSize({ width, height: 768 });
+                await page.goto(path);
+                await page.waitForFunction(() => !!(window as any).__seesongTest);
+                await page.evaluate(() => (window as any).__seesongTest.ready);
+                await expect(tray(page).locator('.tray-card').first(), `${width}`).toBeVisible();
+                await expect(pentatonic(page), `${width}`).toBeVisible();
+                // In the tray it is level with a card; where it would not be, it is in the row of controls instead.
+                await expect.poll(async () => { const p = await boxPlace(page); return p.parent === 'make-controls' || p.besideACard; }, `${width}: level with a card, or in the row of controls`).toBe(true);
+                const place = await boxPlace(page);
+                expect(place.under, `${width}: the tray ends under its cards`).toBeLessThan(20);
+                expect(place.height, `${width}: a touch target`).toBeGreaterThanOrEqual(44);
+            }
+        });
+    }
+
+    test('the pentatonic box changes the tray and never the board: a fa already placed stays, is said, and is in the video\'s music; a kept choice opens the next board on it', async ({ page }) => {
+        test.setTimeout(90_000);
+        await startMaking(page);
+        await card(page, 'Do').click();
+        await card(page, 'Fa').click();
+        await card(page, 'Ti').click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(3);
+        const undo = await undoInfo(page);
+
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the 2 it already has.');
+        // In sight as well as said (KD109): that the board keeps a card is not something the tray shows.
+        await expect(page.locator('#make-notice')).toBeVisible();
+        await expect(page.locator('#make-notice')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the 2 it already has.');
+        expect((await hook(page, 'getPages'))[0].tiles, 'the three cards are still on the board').toHaveLength(3);
+        expect(await undoInfo(page), 'the box is no step to undo: it changed nothing on the board').toEqual(undo);
+        await expect(card(page, 'Fa')).toHaveCount(0);
+        await expect(card(page, 'Ti')).toHaveCount(0);
+        // One left on the board is said as one.
+        await pentatonic(page).uncheck();
+        await page.locator('#btn-global-undo').click();
+        expect((await hook(page, 'getPages'))[0].tiles).toHaveLength(2);
+        await pentatonic(page).check();
+        await expect(page.locator('#resource-live')).toHaveText('Pentatonic: Fa and Ti are put away. The board keeps the one it already has.');
+
+        // The cards left place as they did, after the ones already there.
+        await card(page, 'La').click();
+        await expect(page.locator('#resource-live')).toContainText('La, held for 1 beat, placed in slot 3 of');
+        await expect(page.locator('#make-notice'), 'the next press takes the notice away').toBeHidden();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        expect(saved.resources[0].definition.events.map((e: { degree: number }) => e.degree), 'do, fa and la: the fa is in the tune').toEqual([1, 4, 6]);
+        expect(JSON.stringify(saved), 'the scale is the tray\'s, not the board\'s: nothing of it is saved').not.toMatch(/pentatonic/i);
+
+        // Kept: the next board of bells opens on it, with an empty board and nothing said about it.
+        expect(await page.evaluate(() => localStorage.getItem('seesong.make.scale'))).toBe('pentatonic');
+        await startMaking(page);
+        await expect(pentatonic(page)).toBeChecked();
+        await expect(tray(page).getByRole('button')).toHaveCount(6);
+        await expect(tray(page).locator('.tray-gap')).toHaveCount(2);
+        await expect(tray(page)).toHaveAccessibleName('Bell cards, pentatonic: press one to put it in the next empty slot');
     });
 });

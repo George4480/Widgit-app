@@ -1,7 +1,9 @@
 // Row 18: the logo. The eyes-and-quavers mark over "SeeSong" is the picture at the top
 // of the app: in the middle of the app bar's one row on a desktop, with the five steps
-// on its left and the tools on its right, and on a row of its own above everything on a
-// tablet or a phone. It is also the browser's tab and touch icon (seesong/index.html's head).
+// on its left and the tools on its right, and in the middle of a row above everything on a
+// tablet or a phone. The only other things in that row are the two place cards at its ends
+// (the way back, and on a Create page the way across to Resources), which place.spec.ts
+// measures clear of it. It is also the browser's tab and touch icon (seesong/index.html's head).
 // The master picture is docs/brand/seesong-logo.png; the app shows two copies of it at
 // app size, one for the light bar and one for the dark and high-contrast bars, whose
 // "SeeSong" is in the app's own text colours. The artwork is the owner's own: ".co.uk"
@@ -16,6 +18,7 @@ import { hook, openApp } from '../support/app';
 import { buildProject } from '../support/project';
 import { contrastRatio, parseColour } from '../support/colour';
 import { ROOT } from '../support/fixtures';
+import { NOTATION, pitchKey, startMaking } from '../support/stave';
 
 const LOGOS = '.app-bar .brand-logo';
 const shown = (page: Page) => page.locator(LOGOS).filter({ visible: true });
@@ -129,17 +132,20 @@ test.describe('@C18 the logo in the app bar', () => {
     const LAYOUTS: [number, number, 'row' | 'above' | 'column', number][] = [
         [1920, 950, 'row', 76], [1366, 650, 'row', 76], [1280, 720, 'row', 76], [1134, 700, 'row', 76], [1100, 700, 'row', 76],
         [1024, 700, 'row', 76], [1000, 700, 'row', 76],
+        // The same widths in a tall window, where the bar's cards are at their largest and the row at its tightest.
+        [1100, 900, 'row', 76], [1060, 900, 'row', 76], [1059, 900, 'row', 76], [1024, 1366, 'row', 76], [1024, 768, 'row', 76],
+        [1000, 800, 'row', 76],
         [999, 700, 'above', 84], [900, 700, 'above', 84],
         [899, 800, 'column', 120], [768, 1000, 'column', 120], [601, 800, 'column', 120], [600, 800, 'column', 120],
         [390, 800, 'column', 120], [320, 640, 'column', 120],
     ];
-    // The logo is exactly in the middle of a one-row bar once the window is as wide as twice the tools (496 px each at
-    // this width), the steps' room, the logo and the gaps need: 1134 px. Under that it gives way (38.9 px at 1000, 16.9 at
-    // 1100) rather than overlap the steps or the tools. Measured, so a change to the controls' widths shows up here.
-    const CENTRED_FROM = 1134;
-    const GIVES_WAY_BY = 45;
+    // The logo is exactly in the middle of a one-row bar at every width. Each side has half of what the logo leaves; with
+    // the way back beside them the steps need 470 px at their full size, which half is only from 1054 px, so from 1000 to
+    // 1059 px the bar's cards are held to the size they have in a window 700 px tall. Before that rule the tools pushed
+    // the logo 17 px off the middle in a tall window at 1000 px, and with the way back added the last step ran into it.
+    // Measured, so a change to the controls' widths shows up here.
 
-    test('it is in the middle at the top by itself, at every width from a desktop to a small phone', async ({ page }) => {
+    test('it is in the middle at the top, at every width from a desktop to a small phone', async ({ page }) => {
         await openApp(page);
         for (const [width, height, where, drawnAt] of LAYOUTS) {
             await page.setViewportSize({ width, height });
@@ -163,9 +169,9 @@ test.describe('@C18 the logo in the app bar', () => {
                 // The logo adds no height: the bar is the steps plus its own padding and border (16 px, measured at every size here).
                 expect(bar!.h - steps!.h, `the bar is no taller than the steps need ${at}`).toBeLessThanOrEqual(17);
                 expect(Math.abs((logo!.y + logo!.b) / 2 - (bar!.y + bar!.b) / 2), `centred in the bar's height ${at}`).toBeLessThanOrEqual(3);
-                expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(width >= CENTRED_FROM ? 1.5 : GIVES_WAY_BY);
+                expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(1.5);
             } else {
-                // Its own row: in the middle to a pixel and a half, and the steps and the tools are all below it.
+                // The top row: in the middle to a pixel and a half, and the steps and the tools are all below it.
                 expect(Math.abs(offset), `how far from the middle ${at}`).toBeLessThanOrEqual(1.5);
                 expect(logo!.y - bar!.y, `how far down from the top of the bar ${at}`).toBeLessThanOrEqual(12);
                 expect(steps!.y, `the steps are below it ${at}`).toBeGreaterThanOrEqual(logo!.b);
@@ -285,6 +291,33 @@ test.describe('@C18 a double-click on the logo goes back to the start menu', () 
         await logoLink(page).dblclick();
         await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
         await dialog(page).getByRole('button', { name: 'Go to the start menu' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
+    });
+
+    // KD103, fixed with the ways back that can be seen: what counted as work was a board with tiles on it or files chosen on
+    // the Upload view, and a tune on the stave is neither until its video is made, so the logo left it without a word.
+    test('in Notation\'s Create, with a tune being written on the stave a double-click asks first, and Stay here keeps the tune', {
+        tag: ['@KD103'],
+    }, async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'G').click();
+        await pitchKey(page, 'A').click();
+        await logoLink(page).dblclick();
+        await expect(dialog(page).locator('.warning-modal-title')).toHaveText('Go back to the start menu?');
+        expect(new URL(page.url()).pathname, 'still on Notation\'s Create').toBe(NOTATION);
+        await dialog(page).getByRole('button', { name: 'Stay here' }).click();
+        await expect(dialog(page)).toHaveCount(0);
+        // The tune is as it was written: the box before the blue one holds the A.
+        const back = page.getByRole('button', { name: 'Move the blue box back a beat' });
+        await back.click();
+        await expect(page.locator('#stave-board')).toHaveAttribute('aria-label', 'Stave. The blue box: bar 1, beat 2: A.');
+        // With its notes taken out again there is nothing to lose, and the logo goes straight back, as it does from an empty stave.
+        await page.locator('#stave-board').focus();
+        await page.keyboard.press('Delete');
+        await back.click();
+        await page.keyboard.press('Delete');
+        await expect(page.locator('#stave-board')).toHaveAttribute('aria-label', 'Stave. The blue box: bar 1, beat 1: empty.');
+        await logoLink(page).dblclick();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(MENU_HEADING);
     });
 });

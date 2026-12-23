@@ -40,6 +40,32 @@ file: a browser that cannot play its own file back is not an export that failed.
 
 ## Results
 
+### The evaluation song's videos, made for the playback gate: 23 December 2026
+
+Made on the machine the tests run on (Chromium 153.0.8010.12 on Linux), from `examples/evaluation-song/`, at 720p.
+**Made and measured here; played on no classroom device.** The files were sent to the owner and are not in the
+repository. What each is, read from the file with FFmpeg's tools:
+
+| File | Made | Pictures | Sound | Length | Bytes |
+|---|---|---|---|---|---|
+| `Evaluation_song_full.webm` | as that browser exports it | VP9, 1280 × 720, 900 frames at 30 a second | Opus, 48 kHz, one channel | 30.02 s | 1,382,203 |
+| `Evaluation_song_backing.webm` | the same | the same | the same | 30.02 s | 1,382,295 |
+| `Evaluation_song_full.mp4` | with FFmpeg's AAC encoder standing in for the system's, as the tests do | H.264 High, 1280 × 720, 900 frames at 30 a second | AAC-LC, 44.1 kHz, one channel, 1,293 packets | 30.00 s | 1,227,270 |
+| `Evaluation_song_backing.mp4` | the same | the same | the same | 30.00 s | 1,215,278 |
+
+The note after each of the first two said: "Saved as a WebM video, because this browser can't make this video as MP4.
+WebM plays in Chrome, Edge, Firefox and VLC. For a player that needs MP4, make the video in Chrome or Edge on Windows
+or a Mac." After each of the other two: "Saved as an MP4 video: the format most video players open." Before each was
+made the page said "Video: 30 s", and nothing of the sound ending first, as the song lasts as long as the video.
+
+Each file's sound, decoded by FFmpeg and matched against the track it was made from: the WebM files' sound lies 0.7 ms
+after its source (32 samples, as measured for Opus before), the MP4 files' at its source's own samples, each with a
+correlation of 0.9999; against the other track each scores 0.78, so the Full videos carry the notes and the Backing
+videos do not. A frame taken from each at 1 s, 2.5 s, 9.5 s and 17.5 s shows the same picture in all four: the song's
+name, then "sun", "rain" and "duck" in the middle.
+
+That is what the files are. Whether a classroom's players open them, and play them in time, is the gate below.
+
 ### The fix on CI, and where the sound ended: 19 December 2026
 
 On CI's run of the fix (the second push to PR #93), the smoke tests passed in both browsers. Playwright's WebKit made
@@ -155,15 +181,54 @@ From each browser's file in the report; both took the frame-by-frame way:
     so the video is recorded as it plays instead. Tested with a stand-in for such an encoder in Chromium, not in
     Safari.
 
+## The classroom playback gate: outstanding
+
+The owner, 22 December 2026: "Preserve Windows/iPad classroom playback as an outstanding verification gate for actual
+exported Full and Backing files." **Nothing in this section is recorded as done.** This file holds no record of an
+exported file played on a Windows computer or on an iPad, and a run on any other machine does not count for either.
+
+**What is played.** The Full and Backing videos of the evaluation song (`examples/evaluation-song/`), at 720p. Each is
+30 s long: under the Quality buttons the page says "Video: 30 s" before either is made. Two sets:
+
+- **Set A: made where a teacher will make them.** On the Windows computer, in Chrome or Edge, open the example as its
+  README says and make both videos. These are the files the gate is about. Write down what the note says once each is
+  saved; "Saved as an MP4 video" is expected there.
+- **Set B: made on 23 December 2026 on the machine the tests run on** (Chromium 153.0.8010.12 on Linux), and sent to
+  the owner with this sheet, so that the players can be tried before a video is made on Windows. Four files, described
+  under "Results":
+  - `Evaluation_song_full.webm` and `Evaluation_song_backing.webm`: as that browser exports them. It has no AAC
+    encoder, so they are WebM files (VP9 pictures, Opus sound). A teacher gets a WebM wherever the browser cannot
+    encode both H.264 and AAC, Firefox among them.
+  - `Evaluation_song_full.mp4` and `Evaluation_song_backing.mp4`: the same videos as MP4 files (H.264 pictures, AAC
+    sound), with FFmpeg's AAC encoder standing in for the one Windows provides, as the tests do. The pictures, the
+    file's layout and the sound's timing are the app's own; the sound's encoder is not the one a Windows computer will
+    use. They show whether a player opens the app's MP4, and not whether Windows' own encoder makes a good one. That
+    is what set A is for.
+
+**The players.** On the classroom Windows computer: the player that opens when the file is double-clicked (write its
+name down), and the browser if a teacher would play it there. On the iPad: Files (tap the file), Photos (after "Save
+Video"), and Safari if the file would be opened from a link.
+
+**The sheet.** For each file, in each player:
+
+| | Look for | Yes, no, or what happened |
+|---|---|---|
+| 1 | It opens in the player, with nothing else installed | |
+| 2 | It plays from start to end and stops at 30 s | |
+| 3 | The sound is there from the start: a click on every beat | |
+| 4 | Full video: the song's name is shown until the first note; then each picture comes to the middle as its note sounds, one a second, sixteen in all. Watch the first ("sun", 2 s), one in the middle ("rain", 9 s) and the last ("duck", 17 s) | |
+| 5 | Backing video: the same pictures come to the middle at the same times, over the clicks and chords, with no notes | |
+| 6 | The slider can be moved, and the sound follows it | |
+| 7 | Through the classroom's own screen and speakers: the sound is neither early nor late against the pictures. If it is, see part 5 of `checks-by-hand.md` | |
+
+**The record.** One row for each set in each player, in the table at the end of this file: the device, its system,
+the player and its version, the date, and what was seen for each video. A row is filled in from the device itself.
+Until then the gate is outstanding, and it stays outstanding for a player nobody has tried.
+
 ## If a device becomes available
 
-**The classroom pair (the owner's check, first):** on the Windows computer a video will be made on, in Chrome or Edge:
-1. Make the four-note warm-up's 720p Full and Backing videos (steps 1 and 2 below).
-2. Pass if each note says "Saved as an MP4 video", or record what it says instead.
-3. Play both in the player the teacher will use: on the classroom Windows computer, and on an iPad (copied to Files or
-   Photos). Pass if each plays from start to end, the Full video's sound starts with its first picture and stays with
-   the cue pictures, and the Backing video's pictures match the Full video's.
-4. Add a row to the table at the end, one for each player.
+**The classroom pair (the owner's check, first)** is the gate above: the evaluation song's Full and Backing videos,
+made on the Windows computer and played there and on an iPad, with its sheet and its rows in the table at the end.
 
 **Firefox, on a computer with sound:** make the four-note warm-up's progressive video (as below, steps 1 and 3, with
 the progressive video in place of the Full video). It is recorded as it plays, so this checks the way CI cannot.
@@ -179,4 +244,11 @@ The check by hand, the same for each device:
 
 | Device | OS | Browser and version | Date | Full video | Backing video | Notes |
 |---|---|---|---|---|---|---|
-| (none yet) | | | | | | |
+| Classroom Windows computer: set A, made there | | | | outstanding | outstanding | the playback gate |
+| iPad: set A, made on the Windows computer | | | | outstanding | outstanding | the playback gate |
+| Classroom Windows computer: set B, the WebM files | | | | outstanding | outstanding | |
+| Classroom Windows computer: set B, the MP4 files (stand-in sound encoder) | | | | outstanding | outstanding | |
+| iPad: set B, the WebM files | | | | outstanding | outstanding | |
+| iPad: set B, the MP4 files (stand-in sound encoder) | | | | outstanding | outstanding | |
+
+No row has been filled in from a device. For the gate's rows, "Browser and version" is the player and its version.
