@@ -99,12 +99,11 @@ test('Clear (page) clears a round loop whose steps it removed', {
     expect(await loopBounds(page)).toEqual([-1, -1]);
 });
 
-test.fail('the Sync nav-strip loop marks follow a start-only mark and Clear', {
-    tag: ['@known-defect', '@KD17', '@C07'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In the Sync view the nav strip\'s loop marks are not redrawn when only a loop start is set, or when Clear removes the loop, so the old marks stay. updateRoundUI (index.tsx 4925) returns before its call to updateNavStripRoundMarks (index.tsx 4934) while the start or the end is unset; setRoundMarker (index.tsx 4903) and the Clear handler (index.tsx 918) rely on it. Found in Release 0.',
-    },
+// KD17, fixed (pending release): the Sync view's label for the loop was written by updateRoundUI, which redrew the nav
+// strip's marks only once the loop had both its ends. With a start alone, or after Clear, it returned first and the old
+// marks stayed. It now redraws the marks before it writes the label, whatever the loop holds.
+test('the Sync nav-strip loop marks follow a start-only mark and Clear', {
+    tag: ['@KD17', '@C07'],
 }, async ({ page }) => {
     await timedProject(page);
     // Tile 1 is selected: loop from tile 1 to tile 3.

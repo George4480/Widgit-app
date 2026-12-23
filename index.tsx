@@ -6494,12 +6494,13 @@ function updateRoundUI() {
     const label = dom.sync.roundRangeLabel;
     if (!label) return;
     const r = appState.round;
+    // The strip's marks follow the loop in every state: whole, a start alone, and none (KD17).
+    updateNavStripRoundMarks();
     if (r.start === -1) { label.textContent = 'No loop set — tap a tile, then "Set loop start".'; return; }
     const startTile = `Tile ${r.start + 1}`;
     if (r.end === -1) { label.textContent = `Loop start: ${startTile} — now set the loop end.`; return; }
     const gap = roundGapSeconds();
     label.textContent = `Loop: Tile ${r.start + 1} → ${r.end + 1} (2nd voice enters ${gap.toFixed(1)}s later) — turn on “Round” at the Preview step to use it.`;
-    updateNavStripRoundMarks();
 }
 
 // --- Canon geometry -------------------------------------------------------

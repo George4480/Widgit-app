@@ -4,6 +4,16 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The Sync view's loop marks follow the loop (KD17)
+
+**Where this comes from:** known defect KD17, found in Release 0.
+- On the Sync view, the strip of tiles marks a round's loop: its first tile, its last, and those between. The marks
+  were drawn again only when the loop had both its ends. After a new start alone, or after Clear, the old loop stayed
+  marked on the strip while the label beside it said otherwise.
+- The marks are now drawn again whenever the label is written, whatever the loop holds.
+- Tests: KD17's expected failure is an ordinary test (`known-defects/order-sync-stages.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
 ## Unreleased — A canon's video keeps the leader's whole ending, and the page says how long a video will be
 
 **Where this comes from:** the owner, 22 December: "Retain the complete leader's ending loop. Make the time and audio
