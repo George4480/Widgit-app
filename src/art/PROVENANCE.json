@@ -1418,6 +1418,15 @@
       "permission": "the MIT licence, as the example's own README states: \"The drawings and synthesized recording were created for this example and are distributed under the repository's MIT license.\"",
       "licence": "MIT",
       "note": "The statement is the owner's own, made in the commit that added the files. Nothing here checks it further."
+    },
+    {
+      "where": "examples/evaluation-song/",
+      "what": "Two thirty-second recordings (a click on every beat and chords; in one of them a short note every second as well), a board of sixteen drawn shapes on one page, as a PDF, and a project that times the board to the recording. The project holds no picture.",
+      "creator": "made in this repository by code: test/fixtures/generate.mjs writes the two recordings and the board, and the project was saved from the app",
+      "copyright": "unverified",
+      "permission": "unverified",
+      "licence": "owner to state",
+      "note": "The example's own README: \"Rights: generated in this repository; licence to be confirmed by the owner.\" Added on 23 December 2026, when See Song's work met this record. The two recordings and the board were compared that day with what the script writes: the same, byte for byte."
     }
   ]
 }

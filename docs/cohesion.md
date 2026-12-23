@@ -1194,6 +1194,10 @@ its picture and its word are replaced by the text "Delete Selected (1)", which d
 placed is selected, so on a board of cards the first card placed does it. It is in what is live, on See Song's own
 page too. Recorded with an expected-failure test; not mended here.
 
+**Since mended, on See Song's side.** The tool is never rewritten: how many tiles it would take is said in its name,
+out of sight. Where the two pieces of work met, the test's mark came off and the register's row reads "fixed (pending
+release)".
+
 **What was tested**
 - Browser: the twelve files that use a Create page, 216 passed, 30 of them new (`make-layout.spec.ts`). Unit tests:
   1,567 passed, none of them changed.

@@ -113,6 +113,7 @@ export function provenanceProblems(records, files, read) {
  * What is wrong with the sets: one entry for each folder whose files have no records of their own (the tests'
  * pictures, the examples), saying what the files are, who made them and what is known of the rights in them.
  * A set is not a way round a record: a folder with a file that needs its own cannot be a set.
+ * And the sets leave nothing out: once a record has sets, every other picture, sound or font must be in one of them.
  */
 function setProblems(records, files, recorded) {
     if (records?.sets === undefined) return [];
@@ -139,6 +140,17 @@ function setProblems(records, files, recorded) {
                 if (!known) problems.push(`${where}: "shows" names ${shown}, which has no record.`);
             }
         }
+    }
+    // Nothing is left out: a picture, sound or font that needs no record of its own is still in a folder a set names.
+    // Said once for each folder, with how many of its files and the first of them.
+    const loose = new Map();
+    for (const f of files) {
+        if (!MEDIA.test(f) || isCovered(f) || [...seen].some((folder) => f.startsWith(folder))) continue;
+        const folder = f.slice(0, f.lastIndexOf('/') + 1);
+        loose.set(folder, [...(loose.get(folder) ?? []), f]);
+    }
+    for (const [folder, inside] of loose) {
+        problems.push(`${RECORDS}: ${inside[0]}${inside.length > 1 ? ` and ${inside.length - 1} more` : ''} in ${folder} ${inside.length > 1 ? 'are' : 'is'} in no set: add a set for the folder, saying what the files are, who made them and what is known of the rights in them.`);
     }
     return problems;
 }

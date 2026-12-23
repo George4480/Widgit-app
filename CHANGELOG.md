@@ -4,6 +4,37 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
+
+**Where this comes from:** two sets of work were made side by side from the same `main`. One is Rhythm, Pitch,
+Notation and the repository's record; the other is See Song. This is where they are put together, so that the two can
+be proved as one before either is on `main`.
+
+Nothing in the app changes here beyond what the two sets of entries below already say.
+
+- **Both records keep every entry.** In this file and in `test/README.md` each side had added at the same place. Both
+  sets are here whole and in their own order: the twelve entries under this one, then See Song's from "The evaluation
+  and device kit" down. The register of known defects runs KD103 to KD111, then KD130 to KD136. No other file needed a
+  hand: the script and the page had been changed in different places.
+- **KD110 is mended, and its test says so.** The Delete tool beside the board lost its picture and its word the first
+  time anything was selected. It was found by the Create pages' layout, where the first card placed showed it, and
+  recorded there with a test marked as expected to fail. See Song's side mended it (its entry is below: "The Delete
+  tool beside the board stays a picture with its word"). With the two together that test passes, so its mark comes off
+  and its row reads "fixed (pending release)".
+- **One measurement is stricter.** The layout's tests count a tool beside the board whose word is cut off. A tool with
+  no word at all was let through, because the defect took the Delete tool's word away. It now counts as a fault.
+- **The media record leaves nothing out, and says so by rule.** See Song's work adds a second example
+  (`examples/evaluation-song/`) with two recordings. Its folder was not in `src/art/PROVENANCE.json`, and nothing
+  noticed: lint asked only that each listed folder be sound, not that every folder be listed. Now it fails any
+  picture, sound or font that has no record of its own and is in no listed folder. The example has its entry: made by
+  this repository's code, its copyright and permission `unverified` and its licence "owner to state", as its own
+  README says ("licence to be confirmed by the owner"). Its two recordings and its board were compared with what the
+  script writes: the same, byte for byte.
+
+Tests: `make-layout.spec.ts` (1 changed: the KD110 test is an ordinary test; 1 guard tightened). `provenance.test.ts`
+(27, 1 new: a file in no listed folder, one line a folder; 5 changed so that each still reports its own fault alone;
+the list of the record's folders has five).
+
 ## Unreleased — The OpenSSF reading: each one kept whole, and a baseline that can be repeated
 
 **Where this comes from:** the owner's review pack, 22 December 2026: "Establish a reproducible official criticality

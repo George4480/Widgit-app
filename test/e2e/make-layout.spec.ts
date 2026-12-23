@@ -99,9 +99,10 @@ function measured(page: Page) {
                 tools: tools.map((t) => ({ id: t.id, width: t.getBoundingClientRect().width, height: t.getBoundingClientRect().height })),
                 // A word cut off at its own edge, or hanging out of the rail.
                 cut: tools.filter((t) => {
-                    // (KD110: once a card is selected the Delete tool has no word of its own to measure.)
+                    // A tool with no word at all counts too: since KD110 was mended, every tool beside a board of cards keeps
+                    // its word whatever is selected.
                     const word = t.querySelector<HTMLElement>('.rail-lbl');
-                    if (!word) return false;
+                    if (!word) return true;
                     const b = word.getBoundingClientRect();
                     return word.scrollWidth > word.clientWidth + 0.5 || b.bottom > railBox.bottom + 0.5 || b.left < railBox.left - 0.5 || b.right > railBox.right + 0.5;
                 }).map((t) => t.id),
@@ -510,17 +511,12 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         await expect(page.locator('#make-next .make-pages-word')).toBeVisible();
     });
 
-    // KD110, See Song's: the Delete tool is a picture card with its word under it until anything is selected. Then
-    // updateToolbarUI (index.tsx) writes "Delete Selected (1)" as the button's whole content: the bin and the word are
-    // gone, and the words do not fit in the card. A card placed from the tray is selected, so on a board of cards the
-    // first card placed does it.
-    test.fail('the Delete tool stays a picture card with its word under it once a card is on the board', {
-        tag: ['@known-defect', '@KD110', '@C17'],
-        annotation: {
-            type: 'known-defect',
-            description: 'updateToolbarUI (index.tsx) sets the Delete tool\'s textContent to "Delete Selected" or "Delete Selected (n)" whenever the selection changes or a page is turned. That takes out the tool\'s picture (.rail-ico) and the word under it (.rail-lbl), and the text is wider than the card. It is so on See Song\'s own page and on every Create page of cards, where a card placed is selected. See Song\'s code: recorded here, where it was found, for that side to mend.',
-        },
-    }, async ({ page }) => {
+    // KD110: the Delete tool is a picture card with its word under it, and stays one. Until it was mended,
+    // updateToolbarUI (index.tsx) wrote "Delete Selected (1)" as the button's whole content the first time anything was
+    // selected: the bin and the word went, and the words did not fit in the card. A card placed from the tray is
+    // selected, so on a board of cards the first card placed did it. The count is now said in the tool's name, out of
+    // sight, in an element of its own.
+    test('the Delete tool stays a picture card with its word under it once a card is on the board', { tag: ['@KD110', '@C17'] }, async ({ page }) => {
         await open(page, 'pitch', { width: 1366, height: 768 });
         const del = page.locator('#btn-delete-symbol');
         await expect(del.locator('.rail-ico svg'), 'at the start: its picture').toBeVisible();

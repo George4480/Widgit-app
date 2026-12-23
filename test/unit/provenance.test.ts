@@ -147,16 +147,18 @@ describe('sets: the folders whose files have no records of their own', () => {
         where: 'test/e2e/__goldens__/', what: 'pictures of the output', creator: 'made by the tests', copyright: UNVERIFIED,
         permission: UNVERIFIED, licence: 'owner to state', ...extra,
     });
-    const withSets = (...sets: unknown[]) => problems({ ...all(), sets });
+    const SONG = set({ where: 'examples/song/', copyright: 'Someone', permission: 'MIT, as its README says', licence: 'MIT' });
+    // Each case's record names the example's folder too, so that what a case reports is its own fault and no other:
+    // a folder of such files that no set names is a fault itself, and has its own cases below.
+    const withSets = (...sets: unknown[]) => problems({ ...all(), sets: [...sets, SONG] });
 
     it('finds nothing wrong with a set that says what its files are and what is known of the rights in them', () => {
-        expect(withSets(set(), set({ where: 'examples/song/', copyright: 'Someone', permission: 'MIT, as its README says', licence: 'MIT' }))).toEqual([]);
+        expect(withSets(set())).toEqual([]);
         expect(withSets(set({ shows: ['src/hub/a.png', 'src/hub/'], note: 'a frame that shows a card is a copy of it' }))).toEqual([]);
-        expect(problems({ ...all(), sets: [] })).toEqual([]);
     });
 
     it('fails a set that is not a folder, is there twice, or has a field missing or unknown', () => {
-        expect(withSets(set({ where: 'test/e2e/__goldens__' }))).toEqual([`${AT}: the set test/e2e/__goldens__: "where" must be a folder, ending in "/".`]);
+        expect(withSets(set(), set({ where: 'test/e2e/__goldens__' }))).toEqual([`${AT}: the set test/e2e/__goldens__: "where" must be a folder, ending in "/".`]);
         expect(withSets(set(), set())).toEqual([`${AT}: the set test/e2e/__goldens__/: recorded twice.`]);
         expect(withSets(set({ what: '' }))).toEqual([`${AT}: the set test/e2e/__goldens__/: "what" is missing.`]);
         expect(withSets({ ...set(), copyright: undefined, permission: undefined })).toEqual([
@@ -167,11 +169,28 @@ describe('sets: the folders whose files have no records of their own', () => {
     });
 
     it('fails a set for a folder with no files, so that a set cannot outlive what it describes', () => {
-        expect(withSets(set({ where: 'test/gone/' }))).toEqual([`${AT}: the set test/gone/: there are no files in that folder.`]);
+        expect(withSets(set(), set({ where: 'test/gone/' }))).toEqual([`${AT}: the set test/gone/: there are no files in that folder.`]);
+    });
+
+    it('leaves nothing out: a picture, sound or font with no record of its own must be in a folder a set names', () => {
+        const NO_SET = 'add a set for the folder, saying what the files are, who made them and what is known of the rights in them.';
+        // One line for each folder, with how many of its files and the first of them.
+        expect(problems({ ...all(), sets: [set()] })).toEqual([`${AT}: examples/song/song.wav in examples/song/ is in no set: ${NO_SET}`]);
+        expect(problems({ ...all(), sets: [SONG] })).toEqual([`${AT}: test/e2e/__goldens__/a/frame-1.png and 1 more in test/e2e/__goldens__/a/ are in no set: ${NO_SET}`]);
+        expect(problems({ ...all(), sets: [] })).toHaveLength(2);
+        // A set that is not a folder names none, so what it meant to cover is still left out.
+        expect(problems({ ...all(), sets: [set({ where: 'test/e2e/__goldens__' }), SONG] })).toEqual([
+            `${AT}: the set test/e2e/__goldens__: "where" must be a folder, ending in "/".`,
+            `${AT}: test/e2e/__goldens__/a/frame-1.png and 1 more in test/e2e/__goldens__/a/ are in no set: ${NO_SET}`,
+        ]);
+        // A set for a folder covers the folders inside it; a file that is none of these, or has its own record, is not asked.
+        expect(provenanceProblems({ ...all(), sets: [set(), SONG] } as ProvenanceRecords, [...files, 'test/e2e/__goldens__/a/b/c/deep.png', 'examples/song/notes.md', 'test/unit/a.test.ts'], read)).toEqual([]);
+        // A record that has no sets at all is one from before there were any: it is not asked.
+        expect(problems(all())).toEqual([]);
     });
 
     it('is not a way round a record: a folder with a file that needs its own cannot be a set', () => {
-        expect(withSets(set({ where: 'src/hub/' }))).toEqual([`${AT}: the set src/hub/: src/hub/a.png needs a record of its own, so its folder cannot be a set.`]);
+        expect(withSets(set(), set({ where: 'src/hub/' }))).toEqual([`${AT}: the set src/hub/: src/hub/a.png needs a record of its own, so its folder cannot be a set.`]);
     });
 
     it('needs what a set shows to be recorded', () => {
@@ -210,8 +229,8 @@ describe("the repository's own record", () => {
         expect((own.files ?? []).filter((r) => r.licence === 'MIT').map((r) => r.path)).toEqual([]);
     });
 
-    it('has a set for the golden frames, the fixtures, the test fonts and the example, and an audit that says what it did not check', () => {
-        expect((own.sets ?? []).map((s) => s.where)).toEqual(['test/e2e/__goldens__/', 'test/fixtures/', 'test/fonts/', 'examples/four-note-warmup/']);
+    it('has a set for the golden frames, the fixtures, the test fonts and the two examples, and an audit that says what it did not check', () => {
+        expect((own.sets ?? []).map((s) => s.where)).toEqual(['test/e2e/__goldens__/', 'test/fixtures/', 'test/fonts/', 'examples/four-note-warmup/', 'examples/evaluation-song/']);
         expect(own.audit?.notChecked.length).toBeGreaterThan(0);
     });
 });
