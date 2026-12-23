@@ -597,12 +597,12 @@ test('a stage chosen on the Result view is announced in a polite live region the
     await expect(said).toHaveText('');
 });
 
-test.fail('with a round on, a presentation mode that cannot show it says so where the round is set up', {
-    tag: ['@known-defect', '@KD27', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'In any mode but Conveyor, updateRoundCanonStatus (index.tsx 5859) writes a warning into #round-status (and #canon-status) that the round or canon will not be shown (roundCanonModeWarning, index.tsx 5853), but the Round and Canon sections carry data-hide-in-sheet (index.html 2572, 2622) and are hidden in every mode but Conveyor (index.html 1709), so the warning is never seen. Found in Release 0.',
-    },
+// KD27, fixed (pending release): only the Conveyor draws a round or a canon, and a round or a canon set up in another
+// presentation is warned of in its own group (roundCanonModeWarning), but every other presentation hid that group, so
+// the warning was never seen. A round or a canon that is switched on now keeps its group, and its row in the drop-down,
+// in every presentation (applyModeOptions); switched off, it is offered in the Conveyor alone, as before.
+test('with a round on, a presentation mode that cannot show it says so where the round is set up', {
+    tag: ['@KD27', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -611,6 +611,23 @@ test.fail('with a round on, a presentation mode that cannot show it says so wher
     const status = page.locator('#round-status');
     await expect(status).toContainText('The Spotlight presentation plays a single voice');
     await expect(status, 'the warning').toBeVisible({ timeout: 2_000 });
+    // A group's row in the drop-down: the list item that holds the button naming the group, and carries its mark.
+    const row = (group: string) => page.locator('#style-picker-list li').filter({ has: page.locator(`.style-picker-opt[data-drawer="drawer-${group}"]`) });
+    await expect(row('round'), 'the round\'s row in the drop-down is kept with its group').not.toHaveAttribute('data-mode-off');
+    // The canon is off, and the Spotlight has no use for its group: it is not offered, as before.
+    await expect(page.locator('#drawer-canon'), 'the canon\'s group, with the canon off').toBeHidden();
+    await expect(row('canon')).toHaveAttribute('data-mode-off');
+    // Switched off where the warning stands, the round's group goes too.
+    await page.locator('#style-round-enabled').uncheck();
+    await expect(page.locator('#drawer-round'), 'the round\'s group, with the round off').toBeHidden();
+    await expect(row('round')).toHaveAttribute('data-mode-off');
+    // The same for a canon: set up in the Conveyor, then shown where it cannot be drawn.
+    await setMode(page, 'conveyor');
+    await page.locator('#style-canon-enabled').check();
+    await setMode(page, 'spotlight');
+    await expect(page.locator('#canon-status')).toContainText('The Spotlight presentation plays a single voice');
+    await expect(page.locator('#canon-status'), 'the canon\'s warning').toBeVisible({ timeout: 2_000 });
+    await expect(page.locator('#drawer-round'), 'the round\'s group, with the canon on').toBeHidden();
 });
 
 // KD14, fixed in slice B1: Finish keeps the song's list when it still matches the order (so its times survive), and the

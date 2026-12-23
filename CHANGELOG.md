@@ -4,6 +4,20 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A round or a canon that a presentation cannot show says so where it is set up (KD27)
+
+**Where this comes from:** known defect KD27, found in Release 0.
+- Only the Conveyor draws a round or a canon. In any other presentation the video plays one voice, and the round's or
+  canon's own group of settings says so: "The Spotlight presentation plays a single voice — the round is set up but
+  will not be shown. Switch “How the symbols are shown” to Conveyor to see and export it." But every other
+  presentation hid that group, so the warning was never seen.
+- A round or a canon that is switched on now keeps its group, and its row in the settings drop-down, in every
+  presentation: the warning stands under its switch, and it can be switched off there. Switched off, the group is
+  offered in the Conveyor alone, as before, so in another presentation it goes as it is switched off.
+- Tests: KD27's expected failure is an ordinary test and reads more: the canon as well as the round, each group's row
+  in the drop-down, and the group going when its switch is turned off (`known-defects/result-exports.spec.ts`).
+  Deliberate breaks caught: 5 of 5.
+
 ## Unreleased — A practice stage chosen on the Result view is read out there (KD26)
 
 **Where this comes from:** known defect KD26, found in Release 0.

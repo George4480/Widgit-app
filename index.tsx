@@ -7670,12 +7670,19 @@ async function setupResultView() {
  * Show only the settings the presentation mode uses: a group, or a single control, with `data-modes` is shown only in the
  * modes it lists (Round and Canon need the conveyor's lanes; the counts of tiles ahead and behind mean something only
  * where tiles ahead and behind are drawn). The drop-down's rows carry the same mark as their groups.
+ *
+ * A round or a canon that is switched on keeps its group, and its row, in every presentation. The others cannot draw
+ * it, and its group is where that is said and where it is switched off: hidden, the warning was never seen (KD27).
  */
 function applyModeOptions(mode: string) {
     const panel = dom.result.settingsPanel as HTMLElement | null;
     if (!panel) return;
+    const c = appState.styleConfig;
+    const inUse = [c.roundEnabled && 'drawer-round', c.canonEnabled && 'drawer-canon'];
     panel.querySelectorAll<HTMLElement>('[data-modes]').forEach((el) => {
-        const on = (el.getAttribute('data-modes') || '').split(/\s+/).includes(mode);
+        // The group this is: the drawer itself, or its row in the drop-down, an item holding the button that names it.
+        const group = el.id || el.querySelector<HTMLElement>(':scope > .style-picker-opt')?.dataset.drawer || '';
+        const on = (el.getAttribute('data-modes') || '').split(/\s+/).includes(mode) || inUse.includes(group);
         el.toggleAttribute('data-mode-off', !on);
     });
 }
