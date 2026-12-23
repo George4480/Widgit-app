@@ -10,6 +10,7 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
 import { printedPage, type PageOrigin } from "./src/runtime/paper";
+import { LANE_WASH, laneCardShape, laneCards, pictureInCard, ringColour } from "./src/runtime/lane-cards";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { ExportFailure, exportMessage, type ExportAsked, type ExportMessage } from "./src/runtime/export-failure";
 import { AssetStore, type StoredAsset } from "./src/assets";
@@ -8883,11 +8884,24 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 // Colours used to distinguish the voices/groups of a round or canon.
 const VOICE_NAMES = ['Group 1', 'Group 2', 'Group 3', 'Group 4'];
 
+/**
+ * Where the lanes' labels end, from the frame's left edge: the widest of them, so that every lane's row has the same
+ * room and its cards are one size from lane to lane. A label is drawn 12 units in, with 9 units of padding each side.
+ */
+function laneLabelsEnd(ctx: CanvasRenderingContext2D, labels: readonly string[], k: number): number {
+    ctx.save();
+    ctx.font = `bold ${13 * k}px sans-serif`;
+    const widest = Math.max(0, ...labels.map((label) => ctx.measureText(label).width));
+    ctx.restore();
+    return 12 * k + widest + 18 * k;
+}
+
 // Render the round: each voice is the same sequence shifted later by roundGap,
 // drawn in its own horizontal band, colour-coded, separated by divider lines.
 function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, voices: number, gap: number, loopStartTime: number) {
     const bandH = h / voices;
     const k = frameScale(ctx);
+    const labelsEnd = laneLabelsEnd(ctx, Array.from({ length: voices }, (_, v) => VOICE_NAMES[v % VOICE_NAMES.length]), k);
 
     for (let v = 0; v < voices; v++) {
         const tint = VOICE_COLORS[v % VOICE_COLORS.length];
@@ -8899,7 +8913,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 
         // Subtle band wash in the voice colour.
         ctx.save();
-        ctx.globalAlpha = 0.06;
+        ctx.globalAlpha = LANE_WASH;
         ctx.fillStyle = tint;
         ctx.fillRect(0, bandH * v, w, bandH);
         ctx.restore();
@@ -8971,7 +8985,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             const activeIdx = activeIndexAt(sampleTime);
             if (activeIdx !== -1) {
                 note(`voice ${v} ${activeIdx}`);
-                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint);
+                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, 0, Number.MAX_SAFE_INTEGER, labelsEnd);
             }
         }
 
@@ -8998,6 +9012,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, lanes: readonly number[], preroll: number) {
     const bandH = h / lanes.length;
     const k = frameScale(ctx);
+    const labelsEnd = laneLabelsEnd(ctx, lanes.map((v) => 'Voice ' + (v + 1)), k);
     const beats = Math.max(1, Math.min(8, appState.styleConfig.canonCountInBeats || 4));
 
     const syms = appState.symbols;
@@ -9027,7 +9042,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 
         // Subtle band wash in the voice colour.
         ctx.save();
-        ctx.globalAlpha = 0.06;
+        ctx.globalAlpha = LANE_WASH;
         ctx.fillStyle = tint;
         ctx.fillRect(0, bandH * lane, w, bandH);
         ctx.restore();
@@ -9088,7 +9103,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             if (activeIdx >= 0 && activeIdx < syms.length) {
                 // Bound the context tiles to the same tiles, not just the active one.
                 note(`voice ${v} ${activeIdx}`);
-                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd);
+                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd, labelsEnd);
             }
         }
 
@@ -9107,77 +9122,67 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     }
 }
 
-/** What a round's or canon's lane leaves clear above and below its tallest card, as a share of the lane's height. */
-const LANE_CLEAR = 0.06;
-
-// One voice's conveyor (prev / active / next) in a band centred at cy, with the
-// tiles sat on colour-coded cards so each group can follow its own colour.
+// One voice's row (the cards before, the card in focus, the cards after) in a band centred at cy, each tile sat on
+// a colour-coded card so that each group can follow its own colour. Every card in the row is one size (KD28;
+// src/runtime/lane-cards.ts), with its picture fitted inside it in the picture's own shape. The card in focus is
+// told from the others by its ring, its stronger colour and its full strength; the others fade as the style says.
 // `minIndex`/`maxIndex` bound the tiles this voice may show at all. A canon
 // follower sings only its own phrase (and, in its ending, the loop), so the faded
 // prev/next context tiles must stay inside it — otherwise a voice whose phrase starts at tile 10 shows tile 9
-// beside it, a tile that voice never sings. Defaults span the whole line, which
-// is what the round (every voice sings everything) wants.
-function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w: number, cy: number, bandH: number, tint: string, minIndex: number = 0, maxIndex: number = Number.MAX_SAFE_INTEGER) {
+// beside it, a tile that voice never sings. A round gives the whole line, since every voice sings everything.
+// `clearLeft` is where the lanes' labels end (laneLabelsEnd): no card is drawn under one.
+function drawVoiceConveyor(
+    ctx: CanvasRenderingContext2D, activeIndex: number, w: number, cy: number, bandH: number, tint: string,
+    minIndex: number, maxIndex: number, clearLeft: number,
+) {
     const cfg = appState.styleConfig;
     const scaffoldLevel = currentScaffoldLevel();
-    const k = frameScale(ctx);
-    // A lane's row is sized to the lane: its tallest card (a tile at the largest of the three sizes, its padding, which
-    // grows with the row, and the highlighted card's ring, which grows with the frame) fits inside the lane with a clear
-    // margin above and below, whatever the sizes chosen and however many voices (KD67: at the first sizes the
-    // highlighted card was taller than its lane and crossed the dividers: at 360p, about 10 px into each lane beside a
-    // four-voice canon's lane of 90 px).
-    // Capped at k, so the row grows with the frame and is never larger than the conveyor's own.
-    const ring = 3 * k;
-    const tallest = 200 * Math.max(cfg.activeScale, cfg.nextScale, cfg.prevScale) + 2 * 12;
-    const rowScale = Math.max(0, Math.min(k, (bandH * (1 - 2 * LANE_CLEAR) - ring) / tallest));
-    const baseSize = 200 * rowScale;
-    const spacing = cfg.spacing * rowScale;
+    const card = laneCards({
+        frameWidth: w, laneHeight: bandH, scale: frameScale(ctx), labelEnd: clearLeft,
+        shape: laneCardShape(appState.symbols.map((s) => s.width / s.height)),
+        nextCount: cfg.nextCount, prevCount: cfg.prevCount, spacing: cfg.spacing,
+        tileScale: cfg.activeScale,
+    });
     const cx = w / 2;
+    // With one size of card the ring says which is in focus: the voice's colour, made to stand out from its lane.
+    const ring = ringColour(tint, cfg.backgroundColor);
 
-    const drawTile = (idx: number, x: number, scale: number, opacity: number, active: boolean) => {
+    const drawTile = (idx: number, x: number, opacity: number, active: boolean) => {
         const img = tileImage(idx);
         if (!img) return;
-        const size = baseSize * scale;
-        const ratio = Math.min(size / img.width, size / img.height);
-        const dw = img.width * ratio, dh = img.height * ratio;
-        const pad = (active ? 12 : 8) * rowScale;
-        const corner = 12 * rowScale;
+        const left = x - card.width / 2, top = cy - card.height / 2;
         ctx.save();
-        ctx.globalAlpha = opacity;
         // Colour-coded card behind the tile.
         ctx.fillStyle = tint;
         ctx.globalAlpha = opacity * (active ? 0.22 : 0.14);
-        roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
+        roundRect(ctx, left, top, card.width, card.height, card.pad);
         ctx.fill();
         if (active) {
             ctx.globalAlpha = opacity;
-            ctx.strokeStyle = tint;
-            ctx.lineWidth = ring;
-            roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
+            ctx.strokeStyle = ring;
+            ctx.lineWidth = card.ring;
+            roundRect(ctx, left, top, card.width, card.height, card.pad);
             ctx.stroke();
         }
         ctx.globalAlpha = opacity;
-        const dx = x - dw / 2, dy = cy - dh / 2;
+        // The picture in its own shape, as large as the card's inside allows, in the card's middle.
+        const drawn = pictureInCard(card, img.width, img.height);
         // Staged scaffold removal (rounds/canons share the assignment per voice).
-        drawTilePicture(ctx, idx, img, dx, dy, dw, dh, scaffoldLevel);
+        drawTilePicture(ctx, idx, img, x - drawn.width / 2, cy - drawn.height / 2, drawn.width, drawn.height, scaffoldLevel);
         ctx.restore();
     };
 
     // Next — never past this voice's own last sung tile.
     const lastIdx = Math.min(maxIndex, appState.symbols.length - 1);
     for (let i = cfg.nextCount; i >= 1; i--) {
-        if (activeIndex + i <= lastIdx) {
-            drawTile(activeIndex + i, cx + i * spacing, cfg.nextScale * Math.pow(0.9, i - 1), cfg.nextOpacity * Math.pow(0.8, i - 1), false);
-        }
+        if (activeIndex + i <= lastIdx) drawTile(activeIndex + i, cx + i * card.step, cfg.nextOpacity * Math.pow(0.8, i - 1), false);
     }
     // Prev — never before this voice's own first sung tile.
     for (let i = 1; i <= cfg.prevCount; i++) {
-        if (activeIndex - i >= minIndex) {
-            drawTile(activeIndex - i, cx - i * spacing, cfg.prevScale * Math.pow(0.9, i - 1), cfg.prevOpacity * Math.pow(0.8, i - 1), false);
-        }
+        if (activeIndex - i >= minIndex) drawTile(activeIndex - i, cx - i * card.step, cfg.prevOpacity * Math.pow(0.8, i - 1), false);
     }
     // Active
-    drawTile(activeIndex, cx, cfg.activeScale, 1.0, true);
+    drawTile(activeIndex, cx, 1.0, true);
 }
 
 // --- Video Rendering ---

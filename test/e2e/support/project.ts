@@ -38,6 +38,11 @@ export interface ProjectSpec {
     /** The reading order. Empty: none is drawn and the song plays every tile, page by page. */
     order?: string[];
     customPictures?: { tile: string; file: string }[];
+    /**
+     * Tiles whose boxes are made another shape in the Define view, before the order is drawn: the bottom right corner
+     * dragged until the box is this share of its width, or of its height (0.5 is half).
+     */
+    resize?: { tile: string; width?: number; height?: number }[];
     /** Board mode: tiles added to the blank page, in order. */
     boardTiles?: ({ picture: string } | { empty: true })[];
     stages?: {
@@ -173,6 +178,30 @@ async function addCustomPictures(page: Page, spec: ProjectSpec): Promise<void> {
         await expect.poll(async () => (await hook(page, 'getPages'))[ref.page].tiles[ref.tile].custom).toBe(true);
     }
     await goToPage(page, 0, '#btn-prev-page', '#btn-next-page');
+}
+
+/** Give the tiles a spec names another shape, by dragging each one's bottom right corner. */
+async function resizeTiles(page: Page, spec: ProjectSpec): Promise<void> {
+    for (const { tile, width = 1, height = 1 } of spec.resize ?? []) {
+        const ref = tileRef(tile);
+        await goToPage(page, ref.page, '#btn-prev-page', '#btn-next-page');
+        const shown = (await hook(page, 'getPages'))[ref.page];
+        const t = shown.tiles[ref.tile];
+        const canvas = page.locator('#define-canvas');
+        await clickTile(page, '#define-canvas', ref.page, ref.tile);
+        const k = (await canvas.boundingBox())!.width / shown.width;
+        await canvas.hover({ position: { x: (t.x + t.width) * k, y: (t.y + t.height) * k } });
+        // The canvas may have been scrolled into view by the hover: where it is now.
+        const box = (await canvas.boundingBox())!;
+        await page.mouse.down();
+        await page.mouse.move(box.x + (t.x + t.width * width) * k, box.y + (t.y + t.height * height) * k, { steps: 4 });
+        await page.mouse.up();
+        await expect.poll(async () => {
+            const now = (await hook(page, 'getPages'))[ref.page].tiles[ref.tile];
+            return [now.width / t.width, now.height / t.height].map((share) => +share.toFixed(1));
+        }, { message: `tile ${tile} is ${width} of its width and ${height} of its height` }).toEqual([+width.toFixed(1), +height.toFixed(1)]);
+    }
+    if (spec.resize?.length) await goToPage(page, 0, '#btn-prev-page', '#btn-next-page');
 }
 
 async function setOrder(page: Page, spec: ProjectSpec): Promise<void> {
@@ -362,6 +391,7 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     await uploadFiles(page, [...board, ...audio]);
     await createProject(page, spec.sheet);
     await addCustomPictures(page, spec);
+    await resizeTiles(page, spec);
     await setOrder(page, spec);
     await recordTaps(page, spec);
     await setStages(page, spec);

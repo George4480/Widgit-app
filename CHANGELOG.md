@@ -4,6 +4,53 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A round's and a canon's lanes: every card one size, and a ring that stands out (KD28)
+
+**Where this comes from:** known defect KD28, and the owner, 22 December: "KD28: consistent card sizing within round
+and canon lanes, proportionate spacing, clear focus emphasis and no image distortion."
+- **What was wrong.** A round or a canon is drawn in lanes, one a voice, each with a row of tiles on cards in the
+  voice's colour. The card being sung was drawn at the style's largest size and the cards either side at smaller
+  sizes, each card the shape of its own picture, the nearest ones partly under the card in the middle. With four
+  voices in the preview the card being sung was 76 pixels tall and the two to come 49 and 44.
+- **Every card in a lane is now one size**, and so in every lane of a frame: as tall as its lane allows (6% clear
+  above and below, as before), and never so wide that a card the style asks for is cut by the frame's right edge or
+  runs under the lane's label. A card is made for the shape most of the song's tiles are, with the same padding all
+  round.
+- **The gap between two cards is a fixed share of a card**, 12% of its width, in every frame size and with any number
+  of lanes. The style's "Gap between tiles" makes it wider or narrower in proportion; "How many to show ahead" and
+  "How many to keep behind" make the cards smaller to fit, not cut off. The three tile sizes (Main, Next and Previous
+  tiles) still shape the part of a round or a canon before its lanes appear, which is the conveyor as it was; in the
+  lanes only the main tile's size can matter, and only where a lane would allow a larger card than that tile (two
+  lanes, with the size below about two thirds).
+- **The card being sung is told by its ring**, its stronger colour and its full strength, the others fading as the
+  style says, and no longer by its size. So the ring has to be seen: measured against its own lane, the green's stood
+  out 2.9 to 1 and the amber's 2.8 to 1, under the 3 to 1 asked of a mark that has to be seen to follow the page
+  (WCAG 2.2, 1.4.11). The ring is now its voice's colour made just dark enough to stand out 3 to 1 from its lane (the
+  green 4% darker, the amber 8%; the indigo and the red as they were), and lighter instead on a dark background, so
+  it holds for any background colour a teacher picks. The voices' colours themselves, their labels and their lanes
+  are not changed.
+- **No picture is stretched.** A tile of another shape (one whose box was made wider or narrower) is drawn in its own
+  shape, as large as the card's inside allows, in the middle of a card the same size as the rest.
+- **Not changed:** which tiles a lane shows and when (KD68's ending included); the lanes, their labels and their
+  count-ins; every other video style; saved projects (nothing new is saved). The Lanes and Lanes grid styles are
+  another piece of work and are not touched.
+- **Changed golden frames:** 36 of the 40 round and canon frames (the four frames before the first tile show no card
+  and are byte for byte as they were). No other golden frame changed. They reproduce byte for byte
+  (`GOLDEN_EXACT=1`, three times over).
+- **Still open, under new numbers.** KD130: outside lanes, the highlighted card still follows its picture's shape (the
+  second half of KD28 as it was written; the owner's decision was for lanes). KD131: a lane's label is white on its
+  voice's colour, 3.9, 3.3 and 3.2 to 1 on the red, the green and the amber, under the 4.5 to 1 that small text needs;
+  found while the rings were measured, and left for the owner, since it changes the look of every round and canon
+  video.
+- Tests: 20 new unit tests (`test/unit/lane-cards.test.ts`). In `known-defects/result-exports.spec.ts`: KD28's lane
+  test is an ordinary test and reads more (56 lanes: one size within a lane and from lane to lane, the gaps, the row
+  whole, the ring against its lane in the frame's own pixels, every picture's shape); two new tests (the style's gap,
+  numbers of cards and tile size; a picture of another shape); KD28's other test is KD130's expected failure; a new
+  expected failure for KD131; KD67's test finds the ring by its lane, not by its colour. A test's project spec can
+  give a tile another shape (`resize`, `test/e2e/support/project.ts`). 36 golden frames changed (`round/`, `canon/`).
+  Deliberate breaks caught: 96 of 96 against the unit tests (96 of 97 at first), 42 of 42 against the lane tests in
+  the browser (41 of 42 at first); what each first run missed is in `test/README.md`.
+
 ## Unreleased — Whole PDF pages: artwork a PDF keeps outside its page can be used (KD55)
 
 **Where this comes from:** known defect KD55; `docs/delivery-plan.md`, "Whole PDF pages (KD55)"; the feasibility check

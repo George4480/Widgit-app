@@ -120,6 +120,9 @@ in `test/e2e/support/project.ts` builds one through the UI, as a teacher would:
 the file picker, Create, a custom picture in the Define view, clicks on the Order
 canvas, tap recording, the stage buttons, and the round and canon controls. It
 checks each step through the test hook and never writes app state directly.
+A test can give a spec two more things than the files hold: `sheet`, the answer to
+give where a PDF keeps artwork outside its pages (KD55), and `resize`, tiles whose
+boxes are made another shape by dragging a corner in the Define view (KD28).
 
 - Pages, tiles and steps count from 1: `"2:5"` is page 2, tile 5 in detected
   reading order; `"1:1-9"` is tiles 1–9 of page 1; steps are positions in the
@@ -255,7 +258,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD25 | fixed (pending release) | C10 | Undo restores the latency but leaves the slider and its read-out at the undone value. KD73's change had already put this right, by setting the slider and its number wherever the correction is put back; the test recorded here went on failing only because the slider has since had undo steps of its own, which its steps did not expect. It is a normal test now, checking each Undo, with the slider's words and what it is read out as. | `known-defects/result-exports.spec.ts` |
 | KD26 | open | C10 | Stage changes made on the Result view aren't announced to screen readers: the only live region is in the Sync view. | `known-defects/result-exports.spec.ts` |
 | KD27 | open | C10 | The warning that a mode can't show the round or canon is written into a section that mode hides, so it is never seen. | `known-defects/result-exports.spec.ts` |
-| KD28 | open | C10 | Tile cards change size with their pictures, and in rounds and canons the cards differ in size within a lane: the neighbours are drawn at the next and previous sizes, as on the conveyor. Whether a lane's cards should be one size is the owner's decision (asked 18 December). Its third part, cards spilling out of their lanes, is KD67. | `known-defects/result-exports.spec.ts` |
+| KD28 | fixed (pending release) | C10 | In rounds and canons the cards differed in size within a lane: the highlighted tile was drawn at the style's active size and its neighbours at the next and previous sizes, as on the conveyor, each card the shape of its own picture, the nearest partly under the highlighted card. The owner, 22 December: "consistent card sizing within round and canon lanes, proportionate spacing, clear focus emphasis and no image distortion." Every card in a lane is now one size, and so in every lane of a frame: as tall as the lane allows, never cut by the frame's edge or under the lane's label, the gap between cards a fixed share of a card, each picture in its own shape inside its card, and the card in focus told by its ring, its stronger colour and its full strength. Its second part, the highlighted card following its picture's shape in the other styles, is KD130. Its third part, cards spilling out of their lanes, is KD67. | `known-defects/result-exports.spec.ts`, `test/unit/lane-cards.test.ts` |
 | KD29 | fixed (pending release) | C11 | Keys still reached the app during an export: Ctrl+Z undid into the video being drawn, and Enter started another render. While an export runs, or waits to start, the page behind its overlay is now inert and the focus is on the overlay, so Enter and Space press nothing and the app takes no key; the focus goes back to the export button when it ends. | `known-defects/result-exports.spec.ts` |
 | KD30 | fixed (pending release) | C11 | A second export started during the first shared its canvas: when the first ended, the second went on at preview size, with no overlay and no working Cancel. Only one export now runs at a time: the keyboard and the mouse cannot reach another export button while one runs, and an export asked for some other way, as a script's click, does not start. | `known-defects/result-exports.spec.ts` |
 | KD31 | fixed (pending release) | C11 | A video's stage tag was read after the render, so a stage chosen during an export renamed the file (and the frames after it drew that stage). The stage previewed as an export starts is now fixed then, for the file's name and for every frame. | `known-defects/result-exports.spec.ts` |
@@ -330,6 +333,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD100 | fixed (pending release) | C12 | A board opened from its project file on its maker page took the tracks the page held for the board made before it. Opened over another board made on the same page, it came back with its own pictures, cues and tempo, but the player played the other board's song, and its Full and Backing videos had the other board's tracks, at that board's length; the load report said to add its songs at the Upload step, which a maker page does not have, and its audio was not made again. A board saved before its video was made, opened the same way, held the other board's tracks, the report said they were restored, and saved again its file named them as its songs. Opening a project decoded whatever song was held, and on a maker page that is the last board's. A package, which brings its own tracks, opened right. On a maker page a song held is now kept only where it is the opened project's own recording (the same content id): any other is let go as the project opens, and the players are emptied, so the board's tracks are made again, on the Result view as it opens, or when its video is made. A package's own tracks are used, and a song held only where it is the package's own. | `rhythm-make.spec.ts` |
 | KD101 | fixed (pending release) | C11 | The board PDF of a board made in the app was not A4: a Rhythm or Pitch board, a board begun with Create Symbol Board, and a score saved with Notation's Download PDF. Each page was 1058.67 x 1497.33 pt (373 x 528 mm), since the sheet is 794 x 1123 pixels (A4 at 96 to the inch) and jsPDF's 'px' unit is 4/3 of a point. It looks like A4 on screen, but the file tells the printer the paper is 16/9 of A4's width and height (larger than A3), so printed at Actual size a sheet of A4 holds only part of the board, 56% of its width and height. Found by measuring fresh boards and a one- and a two-page score. A page the app made is now printed on A4, the page's way up, with the whole board on it at the pixels it was drawn with, as large as the paper allows and in the middle: printed at Actual size, a sheet of A4 is the board as drawn. | `rhythm-make.spec.ts`, `pitch-make.spec.ts`, `notation-make.spec.ts`, `characterisation/c11-exports-ui.spec.ts`, `test/unit/paper.test.ts` |
 | KD102 | fixed (pending release) | C11 | The board PDF of an uploaded board was not the board's own size, and a wide one was cut off. Each page was 4/3 of its pixels in points, so a page from a PDF (read at 2 pixels to the point) came out at 8/3 of its size, an A4 board at 560 x 792 mm, and a picture at 54 pixels to the inch where a browser shows it at 96. And every page was made portrait: jsPDF turns the paper, not the picture, so a wide page (a 16:9 slide, 960 x 540 pt) came out on a portrait page 1440 x 2560 pt, its picture running off the paper's right edge and the paper's lower part blank. An uploaded board reaches the board PDF where the board tools show: on a Create page, by opening a project made from it. Found checking that the fix for KD101 leaves uploaded boards their own paper. Which paper a page gets now follows where it came from, never its size in pixels: a page from an uploaded PDF is printed on that page's own paper (its pixels at 2 to the point: within half a point of the original), a page from an uploaded picture at 96 pixels to the inch, and a page added to the board on the first page's paper, each the way up it is, its picture covering the paper. | `board-pdf.spec.ts`, `test/unit/paper.test.ts` |
+| KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
+| KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
 
 ## Golden frames
 
@@ -1876,6 +1881,82 @@ the saved record is in `docs/project-format.md`, section 2.11.
   sliver, and by the longest sentence, nothing. The card now says at most 31 letters, the too-large case is told at
   Start, and the test holds the view still at 1,024, 1,280 and 1,366 pixels wide for every outcome. A test at one
   window size had proved one window size.
+
+## A round's and a canon's lanes: one size of card (KD28)
+
+A round or a canon is drawn in lanes, one a voice: the voice's label at the left, then a row of tiles on cards in the
+voice's colour, the tile being sung in the middle of the frame, those just sung before it and those to come after. The
+cards in a row were three sizes, each the shape of its own picture, the nearest partly under the largest. The owner's
+decision, 22 December 2026: "KD28: consistent card sizing within round and canon lanes, proportionate spacing, clear
+focus emphasis and no image distortion." The arithmetic is `src/runtime/lane-cards.ts`, which names no canvas, so it is
+tested without a browser; `drawVoiceConveyor` in `index.tsx` draws with it.
+
+The rules, each a number a test holds:
+
+- **One size.** Every card in a row is one size, and so in every lane of a frame.
+- **Its shape.** A card is made for the shape most of the song's tiles are (the middle one of their shapes, never
+  narrower than 2:3 or wider than 3:2), with a twentieth of its height as padding all round.
+- **Its size.** As tall as its lane less 6% above and below and the ring (KD67); never larger than the conveyor's own
+  main tile at the style's size for it ("Main tile", Size); and no wider than lets every card the style asks for
+  stand whole between the lanes' labels and the frame's right edge, with 8 units clear (a unit is a pixel in a frame
+  360 tall). The sizes of the tiles before and after ("Next tiles" and "Previous tiles", Size) do not apply in lanes;
+  they still shape the part of a round or a canon before its lanes appear, which is the conveyor as it was.
+- **The gap** between two cards is 12% of a card's width at the style's own "Gap between tiles" (150), and more or
+  less in proportion to that setting.
+- **The card in focus** has a ring 3 units wide and a card at 0.22 where the others' are 0.14 at most, and is at full
+  strength while the others fade as the style says. The ring is the voice's colour where that stands out 3 to 1 from
+  the lane (WCAG 2.2, 1.4.11), and otherwise the same colour a twenty-fifth darker at a time until it does, or
+  lighter on a dark frame. On the style's own background the indigo and the red are their own colours (5.4 and 3.4 to
+  1); the green and the amber are one and two steps darker (3.1 and 3.3 to 1, from 2.9 and 2.8).
+- **A picture** is drawn in its own shape, as large as the card's inside allows, in the card's middle.
+
+| Done when | What holds it |
+|---|---|
+| KD28's test is a normal test and its row is changed | `known-defects/result-exports.spec.ts`: "in round and canon lanes every card is one size" is an ordinary test. The half of KD28 that was never about lanes (the highlighted card following its picture's shape in the other styles) is KD130, open, with its own expected failure |
+| Within a lane every card is one size, at two, three and four voices | The same test: rounds of three and two groups and canons of three, four and two voices (every number the app offers: a round has no fourth group), each at two tile sizes and at 640×360 and 1280×720: 56 lanes, every card within a pixel of its lane's highlighted card, and every lane's cards within a pixel of the first lane's |
+| The spacing keeps its proportion | The same 56 lanes: every gap between two neighbouring cards is within half a hundredth of 12% of a card. "…the style's gap, its numbers of cards and its tile size change the row…": at twice the "Gap between tiles" every gap is 24%; with four cards after and three before, at both frame sizes and every number of voices, in a round and in a canon, the gaps are still 12%, every card is whole in the frame and none is under a label; with none either side each lane's one card is as tall as the lane allows. `test/unit/lane-cards.test.ts`: the share is the same in fifteen sizes of frame and lane |
+| The card in focus is plain to see | Read from each frame's own pixels in the same 56 lanes: the ring's colour against its lane's is 3 to 1 or more; the ring is round the highlighted card and no other, 3 units wide, and is the voice's colour or a darker shade of it; no other card is drawn more than half as strongly. `test/unit/lane-cards.test.ts`: 3 to 1 or more for each of the four voices on each of 216 backgrounds, measured with the stave module's contrast, not this module's own; the voice's own colour kept wherever it already stands out; never plain black or white |
+| No picture is stretched | "in a lane a picture of another shape is drawn in its own shape inside a card the same size as the rest": a round with one tile's box made half as tall and another's half as wide, at two moments and two frame sizes: each is drawn in its own shape (to a hundredth), as wide or as tall as a card's inside, in the middle of a card the size of the rest, once as the card in focus. In all 56 lanes above, every picture is drawn in the shape of what it was drawn from, to 1%, inside a card |
+| KD67 and KD68 stay fixed | Their tests are unchanged and pass: "in round and canon lanes every card stays inside its own lane", and the two "canon: every lane draws the tile its voice is singing, through the loop and a unison finish" in `export.spec.ts` |
+| The changed golden frames are in a commit marked `[visual]` | 36 of the 40 round and canon frames (the four before the first tile draw no card, and are byte for byte as they were). No other golden frame changed. `GOLDEN_EXACT=1 npm run test:e2e -- golden --repeat-each=3` passes |
+
+**A spec can now give a tile another shape**: `resize` (`test/e2e/support/project.ts`) drags a tile's bottom right
+corner in the Refine Grid view before the order is drawn, as a teacher would. No fixture board has tiles of two shapes,
+and a picture put in a tile's place is fitted into that tile's box before a video draws it, so it was the only way to
+put a picture of another shape into a lane.
+
+**What is not proved, and what is left as it was.**
+
+- "Plain to see" is measured (contrast, the ring's place and width, the others' strength); nobody has watched it. The
+  before-and-after sheet is for the owner's eye, and no pupil has sung from it.
+- The frames are drawn through the test hook, as an export draws them, at 640×360 and 1280×720. No video was exported
+  and decoded for this, and 1920×1080 is in neither the lane tests nor the lanes' golden frames; the arithmetic has
+  no size of its own (a unit test: twice the frame, twice the card).
+- No lane test turns the practice stages on. A hidden tile's mask is drawn in the picture's own rectangle, as before.
+- On a background of middling strength the ring is a deep or a pale shade, far from the voice's colour (on mid grey
+  the indigo's ring is half as bright): 3 to 1 against such a lane leaves no other choice. The style's own background
+  is pale, and there two rings change by 4% and 8%.
+- The voices' colours, the lanes' wash and the labels are as they were. The labels' white text is 3.9, 3.3 and 3.2 to 1 on the red, the
+  green and the amber: KD131, open, found while the rings were measured.
+
+**Proving the tests.** Each break is one line of the new code changed, and the tests run against it
+(scripts kept outside the repository).
+
+- 96 breaks of the arithmetic in `src/runtime/lane-cards.ts`, against its 20 unit tests: **96 of 96** caught. The
+  first run caught 96 of 97; the one miss was a rounding step that changed no answer, and it was taken out.
+- 42 breaks of the drawing in `index.tsx` (what the row is made from, the card in focus, the cards, the pictures, the
+  labels, the lanes' wash), against the four lane tests in the browser, with the golden frames left out on purpose:
+  the golden comparison passes a change of a few pixels a card, so the lane tests have to read the drawing
+  themselves. The first run caught 41. The miss was a canon whose cards were not kept clear of its label: with four
+  cards after, the frame's right edge was always the limit, a canon's label is shorter than a round's, and the cards
+  stopped short of it by chance. The test now also asks for one card after and four before, where the label is the
+  limit; the missed break and the three other label breaks were run again and caught: **42 of 42**.
+- **What no break found, and a measurement did.** The ring's contrast: nothing in the old tests or the new ones asked
+  for it until the first new frames were measured, and two of the four voices' rings were under 3 to 1 against their
+  own lanes. They always had been; a larger card had been doing the work. And two of the new tests' own expectations
+  were wrong before the code was: a picture put in a tile's place is drawn into the tile's box, so the first test of
+  "a picture of another shape" had no picture of another shape in it and would have passed on a drawing that
+  stretched every picture.
 
 ## Module harness
 

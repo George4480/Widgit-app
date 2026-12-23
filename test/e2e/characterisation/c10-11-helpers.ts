@@ -224,6 +224,29 @@ export async function pixelAt(page: Page, png: string, x: number, y: number): Pr
     }, { png, x, y });
 }
 
+/** The colours of several pixels of a PNG data URL, decoded once. */
+export async function pixelsAt(page: Page, png: string, points: { x: number; y: number }[]): Promise<number[][]> {
+    return page.evaluate(async ({ png, points }) => {
+        const im = new Image();
+        im.src = png;
+        await im.decode();
+        const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight);
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(im, 0, 0);
+        return points.map(({ x, y }) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    }, { png, points });
+}
+
+/** The contrast of two colours ([r, g, b]) as WCAG 2 measures it. */
+export function contrastOf(a: number[], b: number[]): number {
+    const lum = (c: number[]) => {
+        const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+    const [la, lb] = [lum(a), lum(b)];
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 // ---- Exports ----------------------------------------------------------------
 
 /** The overlay's percentage (#rendering-progress-text), or -1 before the first one. */
