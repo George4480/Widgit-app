@@ -4,6 +4,67 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Pictures of your own: several at once, and on a board of cards a picture takes no card's place (KD112)
+
+**Where this comes from:** the owner, 23 December 2026: "when adding own image, allow bulk upload".
+
+Two tools add a picture of the person's own, and each took one file at a time. See Song's is Upload Image, in the panel
+over its page ("Add your own image as a tile"). A Create page's is the Picture tool beside its board of cards, which
+pressed See Song's. Both choosers now take as many pictures as are chosen.
+
+- **On a board of cards, Picture is the board's own tool now, and it only adds (KD112).** Building on See Song's tool
+  showed what it did there. It changes the picture of a tile that is selected, and the card last placed on a board is
+  always selected. So:
+  - a picture "added" took that card's place without a word (the notice over the board said "Add");
+  - a second picture took the first one's place, so several could not be added one at a time either;
+  - on an empty board the picture stood off the page's slots, 220 px against a card's 153.
+
+  Now every picture is a new tile in the next empty slot, as a card from the tray is, fitted inside it in its own
+  shape. It is so for one picture and for several, whatever is selected.
+- **What the board has no room for goes on new pages.** Thirty pictures on a page of 24 slots make a second page. A
+  card pressed on a full board is still refused ("Every slot is full. Add a page to keep going."): one card is one
+  press, and thirty pictures would have to be chosen again.
+- **What is shown and said afterwards.** The page the first picture went to is on show, with the pictures put on it
+  selected. One picture is said as a card is ("Picture placed in slot 3 of 24."), several are counted ("4 pictures
+  placed."). Where some went to another page, or a page was added, it is said in sight as well as read out ("5
+  pictures placed: 2 on page 1 and 3 on new page 2."), since the page on show does not show it. While several are
+  read the notice says "Adding 4 pictures…".
+- **On See Song's own page one picture with one tile selected still replaces that tile's picture.** That is what the
+  tool is for there, and nothing about it changes. Several chosen at once are always added and replace nothing.
+- **Several at once stand in even rows.** The next slot is found from the slot before it and not from the picture in
+  it, so a tall or a wide picture does not push the ones after it out of line. A second lot lines up with the first
+  for the same reason: a tile with a picture of its own is read as the slot it stands in the middle of.
+- **A row of them is as long as the page allows.** It holds as many as fit across the page, between margins as wide
+  as the one on the left, and never fewer than the longest row already there: a sheet four across takes four, a blank
+  board of 794 px takes three. One at a time a lone tile still counts as a full row and the next goes under it;
+  several at once would have stood in one column, down a page grown to hold them.
+- **The page is grown once**, to hold the lowest of them, and not once for each.
+- **The whole of it is one Undo**, on both pages: every picture, and on a board of cards any page added for them.
+- **A file that is not a picture is left out and named.** On a board of cards in the notice ("2 pictures placed.
+  notes.txt could not be read as a picture."), on See Song's page in a note under the bar. Until now such a file did
+  nothing at all, and the chooser went on holding it, so choosing it again did not even try.
+- **On See Song's page a reader is told of several added** ("5 pictures added as tiles."). One picture added says
+  nothing, as before.
+- **The words.** What a Create page's tool says of itself gains a sentence at its end: "You can choose several
+  pictures at once." See Song's panel gains the same one.
+
+**Not changed, and worth the owner's eye:**
+
+- On See Song's page a picture added by itself is still left selected, so a second picture chosen straight after
+  still takes its place (`c05-define.spec.ts` records it). Several at once is the way round it. Whether Upload Image
+  should replace only a tile the person picked is a choice for the owner.
+- A picture is kept whole, and a saved project holds each one as a PNG of its full size. Measured here on 23
+  December 2026: six pictures of 4000 x 3000, 2.3 MB each as chosen, were added in 2.2 s, and the project saved with
+  them was 133.7 MB (22 MB a picture). One such picture always made a file of that size; several at once make it easy
+  to reach. Nothing here makes a picture smaller or saves it another way: that changes the saved format, and what a
+  saved picture carries with it, and is a choice for the owner.
+- The order is the order the chooser gives. Nothing here sorts by name.
+
+**Tests.** `own-pictures-many.spec.ts` is new: 16 browser tests, on each of the five Create pages of cards and on See
+Song's page with a blank board and with a sheet and a song. `test/unit/own-pictures.test.ts` is new (what is said), and
+`test/unit/grid-slots.test.ts` gains the slots for several at once and the length of a row. One expectation changed:
+`place.spec.ts` reads the tool's words, which have the new sentence.
+
 ## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
 
 **Where this comes from:** two sets of work were made side by side from the same `main`. One is Rhythm, Pitch,

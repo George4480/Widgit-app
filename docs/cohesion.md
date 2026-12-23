@@ -1165,6 +1165,9 @@ all reached, and from 1000 x 600 everything is in sight without scrolling.
   44 px, so the column waits for a window of about 760 px.
 - **"Picture", not "Own picture".** A side tool's word is one line under its card, and two words do not fit under a
   card of 44 px. Its name for a reader and under the pointer is "Add your own picture".
+  Since 23 December 2026 the tool has a chooser of its own, which takes several pictures at once, and it only adds:
+  each picture goes in the next empty slot, as a card does, and on a new page when the board is full. Until then it
+  pressed See Song's tool, which took the place of the card last placed (KD112).
 - **Zoom out before Zoom in.** The drawing has them the other way round. The order is the one See Song's page has,
   and a different order on this page alone would be read and reached in an order other than the one seen.
 - **No thin lines beside the logo.** The one before the note's length has no room at 1280 px: with it the note's

@@ -28,7 +28,8 @@ import {
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
-import { BOARD_GRID, firstFreeCell, gridCells } from "./src/geometry/grid-slots";
+import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlots, rowAcross } from "./src/geometry/grid-slots";
+import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
 import { paintLitBox } from "./src/notation/stave-page";
@@ -3326,37 +3327,77 @@ function updateStepper(viewId: string) {
 
 // --- Add a custom image as a tile ---
 
-async function handleSymbolUpload(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
-    const file = fileList[0];
-    const page = appState.pages[appState.currentPageIndex];
-    if (!page) return;
+/**
+ * Each chosen file read as a picture, in the order given, one after another (so a great many do not all open at once).
+ * One that is not a picture is left out, and named.
+ */
+async function readPictures(files: readonly File[]): Promise<{ pictures: HTMLImageElement[]; unread: string[] }> {
+    const pictures: HTMLImageElement[] = [], unread: string[] = [];
+    for (const file of files) {
+        const img = new Image();
+        const read = await new Promise<boolean>((done) => {
+            img.onload = () => done(true);
+            img.onerror = () => done(false);
+            img.src = createLocalUrl(file);
+        });
+        if (read) pictures.push(img);
+        else unread.push(file.name);
+    }
+    return { pictures, unread };
+}
 
-    const img = new Image();
-    img.onload = async () => {
+/**
+ * The pictures chosen with Upload Image, one or several at once (the chooser took one until 23 December 2026). One
+ * picture with one tile selected replaces that tile's picture, as it always did. Otherwise each picture is a new tile,
+ * in the order the chooser gives them, and all of them are selected afterwards: several at once never replace
+ * anything. The whole of it is one undo step. A file that is not a picture is left out, and a note names it.
+ */
+async function handleSymbolUpload(fileList: FileList | null) {
+    const files = [...(fileList ?? [])];
+    if (files.length === 0) return;
+    const generation = projectGeneration;
+    const { pictures, unread } = await readPictures(files);
+    // The page on show once the pictures are read, in the project they were chosen for.
+    const page = appState.pages[appState.currentPageIndex];
+    if (generation !== projectGeneration || !page) return;
+
+    const chosen = appState.interaction.selectedIndices;
+    if (pictures.length === 1 && files.length === 1 && chosen.size === 1) {
         saveHistoryState();
-        if (appState.interaction.selectedIndices.size === 1) {
-            // Replace the selected tile's picture, keeping its box (already grid-uniform).
-            const idx = appState.interaction.selectedIndices.values().next().value;
-            page.symbols[idx].customImage = img;
-        } else {
-            // Add a new tile that matches the existing tiles' size and drops into
-            // the next slot of the grid, growing the page downward if needed.
-            // The picture keeps its own shape inside the slot (a wide photo is a wide, short box), instead of being
-            // stretched to the slot's shape.
-            const slot = computeGridSlot(page);
-            await ensurePageCanvasFits(page, slot.y + slot.height);
-            page.symbols.push({ ...fitInside(slot, pictureShape(img)), customImage: img });
-            appState.interaction.selectedIndices.clear();
-            appState.interaction.selectedIndices.add(page.symbols.length - 1);
-        }
+        // Replace the selected tile's picture, keeping its box (already grid-uniform).
+        page.symbols[chosen.values().next().value].customImage = pictures[0];
+    } else if (pictures.length > 0) {
+        // Each is a new tile that matches the existing tiles' size and drops into the next slot of the grid, growing
+        // the page downward if needed. The picture keeps its own shape inside the slot (a wide photo is a wide, short
+        // box), instead of being stretched to the slot's shape. Where several go is worked out on a copy of the page
+        // that holds each one's whole slot: the next slot is then found from the slot before it and not from the
+        // picture in it, so pictures of different shapes stand in even rows, and the page is grown once, to hold the
+        // lowest of them, before any of them is on it.
+        const draft = { ...page, symbols: [...page.symbols] };
+        const boxes = pictures.map((img) => {
+            const slot = computeGridSlot(draft, pictures.length > 1);
+            draft.symbols.push({ ...slot });
+            return { box: fitInside(slot, pictureShape(img)), bottom: slot.y + slot.height };
+        });
+        saveHistoryState();
+        await ensurePageCanvasFits(page, Math.max(...boxes.map((b) => b.bottom)));
+        chosen.clear();
+        boxes.forEach(({ box }, i) => {
+            page.symbols.push({ ...box, customImage: pictures[i] });
+            chosen.add(page.symbols.length - 1);
+        });
+    }
+    if (pictures.length > 0) {
         resizeCanvas();
         drawCanvas();
         updateToolbarUI();
         saveHistoryState();
-        dom.define.inputUploadSymbol.value = '';
-    };
-    img.src = createLocalUrl(file);
+    }
+    // Several added are said to a reader, who cannot see them arrive; a file left out is said in a note as well.
+    const said = [...(pictures.length > 1 ? [`${pictures.length} pictures added as tiles.`] : []), ...(unread.length > 0 ? [unreadSaid(unread)] : [])].join(' ');
+    if (unread.length > 0) showSaveNote(said);
+    else if (said) sayDone(said);
+    dom.define.inputUploadSymbol.value = '';
 }
 
 // --- Keep picture shape ---
@@ -3472,7 +3513,12 @@ function toggleKeepShape() {
 // same size as the typical existing tile, and in the next reading-order slot
 // (continue the current row, or start a new one). Falls back to a sensible box
 // when the page has no tiles yet.
-function computeGridSlot(page: ProjectPage): { x: number; y: number; width: number; height: number } {
+// `together` is for several pictures added at once (handleSymbolUpload). One at a time, a row is as long as the longest
+// row so far, so a lone tile is a full row and the next goes under it. Several at once on such a page would stand in
+// one column, down a page grown to hold them: together, a row holds as many as fit across the page as well
+// (rowAcross, src/geometry/grid-slots.ts), and never fewer than the longest row there; and the tiles there are read as
+// slots (below).
+function computeGridSlot(page: Pick<ProjectPage, 'symbols' | 'width' | 'height'>, together = false): { x: number; y: number; width: number; height: number } {
     const syms = page.symbols;
     const med = (arr: number[]) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
@@ -3484,10 +3530,16 @@ function computeGridSlot(page: ProjectPage): { x: number; y: number; width: numb
     const w = Math.round(med(syms.map(s => s.width)));
     const h = Math.round(med(syms.map(s => s.height)));
     const rowThresh = Math.max(20, h * 0.6);
+    // Together, a tile with a picture of its own counts as the slot it stands in the middle of, and not as its own box:
+    // such a picture is centred in its slot and may be narrower or shorter than it, so pictures added in a second lot
+    // line up with those of the first. A tile cut from the sheet is its own box, as it is one at a time.
+    const tiles: { x: number; y: number; width: number; height: number }[] = together
+        ? syms.map(s => (s.customImage ? { x: s.x + (s.width - w) / 2, y: s.y + (s.height - h) / 2, width: w, height: h } : s))
+        : syms;
 
     // Cluster tiles into rows by vertical centre.
-    const rows: { cy: number; items: typeof syms }[] = [];
-    [...syms].sort((a, b) => (a.y + a.height / 2) - (b.y + b.height / 2)).forEach(s => {
+    const rows: { cy: number; items: typeof tiles }[] = [];
+    [...tiles].sort((a, b) => (a.y + a.height / 2) - (b.y + b.height / 2)).forEach(s => {
         const cy = s.y + s.height / 2;
         let row = rows.find(r => Math.abs(r.cy - cy) <= rowThresh);
         if (!row) { row = { cy, items: [] }; rows.push(row); }
@@ -3496,11 +3548,12 @@ function computeGridSlot(page: ProjectPage): { x: number; y: number; width: numb
     });
     rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
 
-    const gridLeft = Math.min(...syms.map(s => s.x));
+    const gridLeft = Math.min(...tiles.map(s => s.x));
     const gapsX: number[] = [];
     rows.forEach(r => { for (let i = 1; i < r.items.length; i++) gapsX.push(r.items[i].x - (r.items[i - 1].x + r.items[i - 1].width)); });
     const gapX = gapsX.length ? Math.max(0, med(gapsX)) : Math.round(w * 0.12);
-    const maxCols = Math.max(...rows.map(r => r.items.length));
+    const longest = Math.max(...rows.map(r => r.items.length));
+    const maxCols = together ? rowAcross(page.width, gridLeft, w, gapX, longest) : longest;
 
     let gapY = Math.round(h * 0.15);
     if (rows.length >= 2) {
@@ -3742,12 +3795,67 @@ function showMakePages() {
     document.getElementById('make-prev')?.addEventListener('click', () => turnPage(-1));
     document.getElementById('make-next')?.addEventListener('click', () => turnPage(1));
     document.getElementById('make-add-page')?.addEventListener('click', () => { addBlankPage(); });
-    // A picture of one's own: what the heading's panel said of it is told as the picture is chosen (it stays in sight
-    // until the next press), and the panel's own button is pressed.
+    // A picture of one's own: what the heading's panel said of it is told as the pictures are chosen (it stays in sight
+    // until the next press), in a chooser of the board's own, which takes several at once.
+    const files = document.getElementById('make-own-picture-files') as HTMLInputElement | null;
     document.getElementById('make-own-picture')?.addEventListener('click', () => {
         if (ownPictureAbout) tellMake(ownPictureAbout);
-        document.getElementById('btn-upload-symbol')?.click();
+        files?.click();
     });
+    files?.addEventListener('change', () => {
+        const chosen = [...(files.files ?? [])];
+        files.value = '';   // so the same pictures can be chosen again
+        void addOwnPictures(chosen);
+    });
+}
+
+/**
+ * Pictures of the person's own on a board of cards, one or several chosen at once. Each is a new tile in the next empty
+ * slot, as a card from the tray is, fitted inside it in its own shape; when every slot is taken the rest go on new
+ * pages, so none is left out for want of room. Nothing is replaced. Until 23 December 2026 this tool pressed See Song's
+ * own, which changes the picture of a tile that is selected, and the card last placed is always selected: a picture
+ * "added" took that card's place without a word, a second picture took the first one's, and on an empty board the
+ * picture stood off the page's slots (KD112). The whole of it is one undo step. A file that is not a picture is left
+ * out and named.
+ */
+async function addOwnPictures(files: readonly File[]) {
+    if (files.length === 0 || !makeActive) return;
+    const generation = projectGeneration;
+    if (files.length > 1) tellMake(`Adding ${files.length} pictures…`);
+    const { pictures, unread } = await readPictures(files);
+    const cells = gridCells(BOARD_GRID);
+    // A page for every picture that may not fit is made before any is placed. From here on nothing waits, so a card
+    // pressed meanwhile cannot be given the same slot.
+    const size = appState.pages[0];
+    const spare: HTMLImageElement[] = [];
+    if (size) for (let i = 0; i < Math.ceil(pictures.length / cells.length); i++) spare.push(await blankPageImage(size.width, size.height));
+    const first = appState.pages[0];
+    if (generation !== projectGeneration || !makeActive || !first) return;
+
+    const pagesBefore = appState.pages.length;
+    const slots = nextFreeSlots(cells, appState.pages.map((p) => p.symbols.map(boxOf)), appState.currentPageIndex, pictures.length);
+    if (slots.length > 0) {
+        saveHistoryState();
+        slots.forEach((slot, i) => {
+            while (appState.pages.length <= slot.page) appState.pages.push({ image: spare.shift()!, width: first.width, height: first.height, symbols: [], sequence: [] });
+            appState.pages[slot.page].symbols.push({ ...fitInside(cells[slot.cell], pictureShape(pictures[i])), customImage: pictures[i] });
+        });
+        // The page the first of them went to is shown, with the pictures put on it selected.
+        const shown = appState.pages[slots[0].page].symbols.length, here = slots.filter((slot) => slot.page === slots[0].page).length;
+        appState.currentPageIndex = slots[0].page;
+        appState.interaction.selectedIndices.clear();
+        for (let i = shown - here; i < shown; i++) appState.interaction.selectedIndices.add(i);
+        updatePageLabels();
+        updateToolbarUI();
+        resizeCanvas(); drawCanvas();
+        saveHistoryState();
+    }
+    const said = ownPicturesSaid({
+        placed: slots.map((slot) => ({ page: slot.page + 1, slot: slot.cell + 1 })), slots: cells.length,
+        pagesBefore, pagesNow: appState.pages.length, shown: appState.currentPageIndex + 1, unread,
+    });
+    if (said.inSight) tellMake(said.text);
+    else announceMake(said.text);
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */

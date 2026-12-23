@@ -1,7 +1,7 @@
 // The grid a "make your own" board is laid out on (src/geometry/grid-slots.ts) and the cards a tray offers
 // (src/teach/resource-sets.ts).
 import { describe, expect, it } from 'vitest';
-import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlot } from '../../src/geometry/grid-slots';
+import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlot, nextFreeSlots, rowAcross } from '../../src/geometry/grid-slots';
 import { HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
@@ -70,6 +70,71 @@ describe('nextFreeSlot', () => {
     it('is null when every page is full', () => {
         expect(nextFreeSlot(cells, [full, full], 1)).toBeNull();
         expect(nextFreeSlot(cells, [], 0)).toBeNull();
+    });
+});
+
+// Several pictures chosen at once (index.tsx, addOwnPictures): where each goes, as if they were pressed one after another,
+// and on new pages when the board is full.
+describe('nextFreeSlots', () => {
+    const full = cells.map((_, i) => tileIn(i));
+    const upTo = (n: number) => cells.slice(0, n).map((_, i) => tileIn(i));
+    it('is one slot where nextFreeSlot puts it, and none for none', () => {
+        for (const [pages, current] of [[[[tileIn(0)], []], 0], [[full, [tileIn(0)]], 0], [[[tileIn(0)], full], 1], [[[tileIn(0)], [tileIn(0), tileIn(1)]], 1]] as const) {
+            expect(nextFreeSlots(cells, pages, current, 1)).toEqual([nextFreeSlot(cells, pages, current)]);
+        }
+        expect(nextFreeSlots(cells, [[tileIn(0)]], 0, 0)).toEqual([]);
+    });
+    it('gives each the next empty cell in reading order, an empty cell among the tiles before the ones after them', () => {
+        // Cells 1 and 3 are taken: 2 is the first empty one, then 4, 5 and 6.
+        expect(nextFreeSlots(cells, [[tileIn(0), tileIn(2)]], 0, 4)).toEqual([{ page: 0, cell: 1 }, { page: 0, cell: 3 }, { page: 0, cell: 4 }, { page: 0, cell: 5 }]);
+    });
+    it('gives no cell twice, and none that a tile holds', () => {
+        const slots = nextFreeSlots(cells, [[tileIn(0), tileIn(5, 3, -4), tileIn(23)]], 0, 21);
+        expect(new Set(slots.map((s) => s.cell)).size).toBe(21);
+        expect(slots.every((s) => s.page === 0 && ![0, 5, 23].includes(s.cell))).toBe(true);
+    });
+    it('fills the page on show first, then the pages after it, then the ones before, as cards pressed in a row do', () => {
+        const slots = nextFreeSlots(cells, [upTo(23), upTo(22), upTo(23)], 1, 5);
+        expect(slots).toEqual([{ page: 1, cell: 22 }, { page: 1, cell: 23 }, { page: 2, cell: 23 }, { page: 0, cell: 23 }, { page: 3, cell: 0 }]);
+    });
+    it('puts what the board has no room for on new pages after the last, a page of cells at a time', () => {
+        const slots = nextFreeSlots(cells, [upTo(22)], 0, 2 + 24 + 3);
+        expect(slots.slice(0, 2)).toEqual([{ page: 0, cell: 22 }, { page: 0, cell: 23 }]);
+        expect(slots.slice(2, 26)).toEqual(cells.map((_, cell) => ({ page: 1, cell })));
+        expect(slots.slice(26)).toEqual([{ page: 2, cell: 0 }, { page: 2, cell: 1 }, { page: 2, cell: 2 }]);
+        // A board that is full takes them all on new pages, and the pages it was given are not changed.
+        const pages = [full, full];
+        expect(nextFreeSlots(cells, pages, 0, 2)).toEqual([{ page: 2, cell: 0 }, { page: 2, cell: 1 }]);
+        expect(pages.map((p) => p.length)).toEqual([24, 24]);
+    });
+    it('begins a first page where there is none, and gives nothing where a page has no cells', () => {
+        expect(nextFreeSlots(cells, [], 0, 2)).toEqual([{ page: 0, cell: 0 }, { page: 0, cell: 1 }]);
+        expect(nextFreeSlots([], [[]], 0, 3)).toEqual([]);
+    });
+});
+
+// How long a row is when pictures are added together on See Song's own page (computeGridSlot in index.tsx).
+describe('rowAcross', () => {
+    it('holds as many as fit across the page between margins as wide as the left one', () => {
+        // A blank board 794 wide: tiles of 220 from 40, 26 apart. Three end at 752, inside 794 - 40; a fourth would not.
+        expect(rowAcross(794, 40, 220, 26, 1)).toBe(3);
+        // To the pixel: four of 150 with 20 between, from 77, end at 77 + 660 = 737 = 814 - 77.
+        expect(rowAcross(814, 77, 150, 20, 0)).toBe(4);
+        expect(rowAcross(813, 77, 150, 20, 0)).toBe(3);
+    });
+    it('is never shorter than the longest row there: a sheet set to one side keeps its own length', () => {
+        // Four across from 100 on a page of 794 end at 760: only three fit between margins of 100.
+        expect(rowAcross(794, 100, 150, 20, 4)).toBe(4);
+        // And a sheet that fills its page takes what it has, which is what fits.
+        expect(rowAcross(1190, 69, 246, 22, 4)).toBe(4);
+    });
+    it('is longer than the longest row there where more fit: two side by side on a blank board do not make every row two', () => {
+        expect(rowAcross(794, 40, 220, 26, 2)).toBe(3);
+    });
+    it('is one at the least: a tile wider than the page, a margin wider than half of it, a tile of no width', () => {
+        expect(rowAcross(200, 10, 400, 20, 0)).toBe(1);
+        expect(rowAcross(794, 500, 220, 26, 1)).toBe(1);
+        expect(rowAcross(794, 40, 0, 0, 0)).toBe(1);
     });
 });
 
