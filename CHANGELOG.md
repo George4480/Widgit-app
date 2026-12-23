@@ -4,6 +4,143 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The three lanes are where a video starts
+
+**Where this comes from:** the owner, 23 December 2026: the three lanes are to be "the reason and start option". They
+are the one view in which a tune's rhythm cards, its stave and its bells play together. Until now a tune written on the
+stave opened as its sheet and a board of bells on the conveyor. The lanes were under Style and then Presentation style,
+and nothing on the video's screen said they were there. For a board of bells they were the seventh and eighth of eight
+styles, in the third row, partly out of sight at 1280 x 720.
+
+This is the start option. "The reason" (what the start menu says the three sections make together) is a picture for the
+owner to say yes or no to. Nothing of it is built here.
+
+- **A new video opens in the lanes where they can show it.** A tune from Notation's Create, always. A board of bells
+  from Pitch's Create, in the four keys the stave writes (B flat, C, D and F). Nothing is pressed, nothing is put on the
+  Undo list, and the video is saved as it is shown.
+- **Every other board starts on the conveyor, as it did.** Hand signs, written note cards, stave cards and rhythm cards:
+  the lanes are not for them. Bells in B, D flat, E flat or E: the lanes show the board on the stave, and the stave
+  here does not write those keys.
+- **The two lanes are the first two styles where they are offered.** In the page's own order, so for a screen reader
+  and the Tab key as for the eye. Where they are greyed (bells in a key the stave does not write) or not shown (any
+  other board) they are where the page has them, after the six.
+- **A key that takes the lanes away says so where the key is chosen.** A new line under the Key in the Audio panel
+  says what the change did to the video's style: "The video is on the conveyor now. The lanes show the board on the
+  stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot
+  write this board: choose B flat, C, D or F for Key." Before, the video went on the conveyor with the reason only in
+  the Style panel, which is shut while Audio is open. With the lanes as the start, every board of bells moved to such
+  a key comes this way.
+- **A key the stave writes brings them back.** "The video is in lanes now." Before, the video stayed on the conveyor
+  and the lanes were the person's to find and pick again. A board first made in a key the stave does not write goes
+  into the lanes the same way, the first time its key allows them.
+- **The line says what the last change did, and no longer than that.** It is put away at the next change of the audio
+  and when the panel is shut, because a style may be picked in the Style panel before Audio is opened again, and the
+  line would then be untrue. A tempo changed while the key's change is still being made does not take it away: the
+  second making would have replaced it within a moment of its being shown.
+- **Why under the Key and not with "The audio is ready.":** at 1280 x 720 the foot of the Audio panel, where that line
+  is, is out of sight until the panel is scrolled. That is a defect in what is live, found here and recorded as KD113;
+  it is not mended here.
+- **Only what the app took away is put back.** A conveyor the person chose stays, in any key and through any key. So
+  does any other style. A video opened from a file is as it was saved, and is never moved into the lanes: one saved
+  before this change opens as its sheet or on the conveyor, as it was.
+- **A style picked is kept when the audio is changed, as before. Made afresh from the board or the stave, a video
+  starts in the lanes.** A style picked was never remembered from one new video to the next: it went back to the sheet
+  or the conveyor, and now goes back to the lanes. A teacher who wants the conveyor for a class picks it for each new
+  video. It is listed below as a choice.
+- **The note under a tune's styles names the lanes first:** "A tune written on the stave is shown in lanes, its rhythm
+  cards, its stave and its bells together, or as its sheet, with each beat's box lit in turn. The other styles show one
+  box at a time, and a box on its own has no clef, so its note could not be read."
+- **Nothing is saved differently.** No field is added, and Lanes is a name the format already has. What is new is how
+  often a file holds it: a new video saved with nothing picked says Lanes, where it said the sheet or the conveyor. A
+  build from before the lanes was never tried with such a file (`test/README.md`), and is not here.
+
+**Found by a review before this was merged, and mended (23 December 2026).** The repository's automated reviewer had
+reached its usage limit, so the change was read through independently instead. Its verdict was to merge, with five
+lesser faults. All five are mended.
+
+- **A round or a canon set up on the conveyor was taken out of the video.** A video the key had put on the conveyor
+  went back into the lanes when the key allowed them, whatever had been set up on the conveyor since, and the lanes
+  draw no round and no canon. A conveyor with a round or a canon on it is the person's now: it stays, nothing is said
+  of the lanes, and it is owed them no longer. (Left owed, it would jump into them at some later change, once the
+  round was switched off.) The lanes are offered, first of its styles, one pick away.
+- **Lanes grid came back as Lanes.** The video goes back into the lanes style the key took it out of.
+- **A change made in the last quarter second of a video's making took the line away as it appeared.** A change waits
+  a quarter of a second before its video is made. One made while the key's video was being made, whose wait ended
+  just after that video was made, cleared the line that had only then been written. It keeps it now, as a change made
+  earlier in the making always did.
+- **The line could be untrue when the Audio panel was opened again.** Shutting the panel puts the line away; but a
+  video still being made as the panel was shut wrote it afterwards, and a style picked before the panel was opened
+  again made it untrue ("The video is on the conveyor now." over a video in Spotlight). As the panel opens, the line
+  is kept only where it is still so.
+- **A change to the audio followed at once by Back made a video over the board.** Inside the quarter second: the
+  person was at the board, and a moment later was put back in front of a video in the styles a first video has, with
+  the wrong note of what it was owed (the review's point). Nothing is made now once the person has gone back. The
+  change is kept, and the next video made from the board has it; and what waits for the audio to be made (a save, an
+  export) does not wait for a video that is not being made.
+
+**How it is built.** `src/teach/board-lanes.ts` is new and has no page in it. `boardLanes` is the one answer to "can the
+lanes show this board of bells, and if not, why": the page and the compiler now ask the same function, where the page
+alone knew. `lanesStart` is the style a video starts in. `styleAgain` is the rule for a video made again, and
+`lanesBook` is what a video is owed once it is made and what its making did, with every case in a unit test. The
+compiler (`compileBoard`) says what it found, and the board's page keeps what it asks the book with: the lanes style
+the video on show is owed, if any. A video is owed the lanes only while they cannot show its board.
+
+**Tests whose expectations changed**
+
+| Test | Before | Now |
+|---|---|---|
+| `notation-lanes.spec.ts`, "written by its keys, the brief's tune in Lanes" | a new video opens as its sheet; picking Lanes is the first edit | it opens in the lanes with nothing to undo; the sheet is one pick away, and back |
+| `notation-lanes.spec.ts`, "the eight styles a tune written on the stave has" | offered, in order: Follow the sheet, Lanes, Lanes grid | Lanes, Lanes grid, Follow the sheet; the page's order with the lanes first; the first is the one the video is in |
+| `notation-lanes.spec.ts`, "made in Pitch's Create and shown in Lanes" | a new board's video opens on the conveyor; picking Lanes is an edit | it opens in the lanes, drawn in them, nothing to undo; the lanes first of eight, all offered; Lanes pressed again is no pick |
+| `notation-lanes.spec.ts`, "a key the stave does not write" | back in a key the stave writes the lanes are offered and the video stays on the conveyor | the Audio panel's new line says the lanes went and why; they come back and that is said; the line is put away at the next change; Spotlight chosen, or the conveyor chosen, is kept through E flat and out again |
+| `notation-make.spec.ts`, "the video: on the sheet" | the video is the sheet as it opens; made afresh after Back it is the sheet | it opens in the lanes and the sheet is picked; made afresh it starts in the lanes and the sheet is picked again |
+| `notation-make.spec.ts`, "a tune written on the stave is shown in lanes, where it starts, or as its sheet" | made from the stave it is the sheet, the second button active; styles found by position | it is in the lanes, the Lanes button active; styles found by name, since their order is not the same for every board; the note's new words |
+| `notation-make.spec.ts`, "stays … when a stage of the scaffold is chosen on the Sync view" | one test: opened as its sheet, it stays a sheet | two: saved in the lanes it stays in them; saved as its sheet it stays a sheet |
+
+**New tests.** `test/e2e/notation-lanes-start.spec.ts` (15: five of them for what the review found, and three
+expected to fail, one for KD113 and two for KD114) and one in `notation-lanes.spec.ts` (a board first made in a key the
+stave does not write); `test/unit/board-lanes.test.ts`, and additions to the three compilers' unit tests. They are
+listed in `test/README.md`, "The three lanes are where a video starts".
+
+**Recorded on the way: KD113, open.** At 1280 x 720 the Audio panel of a video made from cards does not show the line
+that says how the making went: the panel shows about 345 px of itself and holds about 495, and the line is the last
+thing in it. A screen reader is told; a person looking is not, until the panel is scrolled. It has a row in the
+register and a test expected to fail. The fix is the panel's own layout, and is not part of this change.
+
+**Recorded on the way: KD114, open.** What is done while the audio is being made again is undone when its video opens,
+about a second after a change in the Audio panel. Back to the board is answered by the video opening again, and a card
+placed on the board in between is gone; a style picked in between is put back to the one before. The video made again
+is built from the board and the style as they were when its making began, and takes the project's place when it is
+made. It is in what is live, and has been since the Audio panel first made a video again; the review's last point led
+to it. The half of it that this change could mend is mended above (a change that has not yet begun to be made). The
+rest is where the video lands, in the page's loader, or the Result view held still while a video is made again: its
+own piece of work. It has a row in the register and two tests expected to fail.
+
+**Choices that are the owner's**
+
+1. **Lanes, not Lanes grid.** The rows across, one page of eight beats. The grid (lines of four) is the second button.
+2. **A style picked is not remembered for the next new video.** The key is remembered on the device; the style could be
+   in the same way, so that a teacher who picks the conveyor keeps it. Not built: it was not asked for, and it would
+   mean a new video does not always start in the lanes.
+3. **Bells in B, D flat, E flat or E start on the conveyor.** The other answer is for the stave to write keys of three
+   to five sharps or flats, which it does not: the lanes are for the boards the stave can show.
+4. **Videos saved before this are left as they were saved.**
+5. **The words** of the two sentences in the Audio panel's new line and of the note under a tune's styles.
+6. **Whether three lanes at once is the right first view for the pupils the app is for.** It is the fullest style: a
+   frame can hold a stave and up to sixteen cards. The sheet and the conveyor are one pick away. Only a person watching
+   pupils use it can say.
+
+**Not done here**
+
+- A picture of the person's own on a board of bells is not in the board's music, so it is in no lane. It is not on the
+  conveyor either, and never was: it shows in Follow the sheet, and on the board and its PDF. Nothing says so when the
+  video is made. Pictures can now be added several at once, so more boards will have them.
+- The start menu and the section pages do not yet say what the three sections make together.
+- A board of rhythm cards cannot be shown in the lanes: it has no pitches. That is a later stage of the plan (a tune
+  taken into another section).
+- Nothing was checked by a person: a screen reader on the Audio panel's new line, a phone or tablet in the hand,
+  Safari.
+
 ## Unreleased — Pictures of your own: several at once, and on a board of cards a picture takes no card's place (KD112)
 
 **Where this comes from:** the owner, 23 December 2026: "when adding own image, allow bulk upload".

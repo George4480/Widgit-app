@@ -5,6 +5,8 @@ import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
 import { KEYS, frequencyOf, frequencyOfMidi, isKey, keyName, midiOf, scalePointOf } from '../../src/music/pitch';
 import { defaultGrid, defaultScaffold, defaultStyle } from '../../src/project';
+import { lanesStart } from '../../src/teach/board-lanes';
+import { staveKeyFor } from '../../src/teach/board-stave';
 import { BoardError, compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { BELL_CARDS, noteKey } from '../../src/teach/pitch-cards';
 import { CARD_NOTES, CARD_PITCHES, HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, PITCH_CARD_RESOURCES } from '../../src/teach/resource-sets';
@@ -147,6 +149,68 @@ describe('the audio choices of a Pitch board', () => {
         const again = one({ settings });
         expect(JSON.stringify(again.project)).toContain('0.25');
         expect(JSON.stringify(one({}).project)).not.toContain('0.25');
+    });
+});
+
+// The owner, 23 December 2026: the three lanes are the style a video starts in. They can show a board of bells the
+// stave can write (src/teach/board-lanes.ts); any other board starts on the conveyor, as every board did.
+describe('the style a board\'s video starts in', () => {
+    const bells = [page(T(0, 'do', 1), T(160, 're', 2), T(320, 'do-high', 1))];
+    it('a board of bells starts in the three lanes, in every key the stave writes', () => {
+        for (const tonic of KEYS.filter((k) => staveKeyFor(k) !== undefined)) {
+            const made = board(bells, { set: PITCH_RESOURCES.id, tonic });
+            expect(made.project.styleConfig, keyName(tonic)).toEqual(lanesStart());
+        }
+        // The set left out is the bells, as it is recorded with the board's music.
+        expect(board(bells).project.styleConfig.presentationMode).toBe('lanes');
+        expect(board(bells).project.resources?.[0]).toMatchObject({ kind: 'pitch', set: 'pitch' });
+    });
+    it('a board of bells in a key the stave does not write starts on the conveyor', () => {
+        const others = KEYS.filter((k) => staveKeyFor(k) === undefined);
+        expect(others.length).toBeGreaterThan(0);
+        for (const tonic of others) expect(board(bells, { set: PITCH_RESOURCES.id, tonic }).project.styleConfig, keyName(tonic)).toEqual(defaultStyle());
+    });
+    it('hand signs and written note cards start on the conveyor: the lanes are not for them', () => {
+        const hands = [page(...HAND_RESOURCES.cards.slice(0, 3).map((c, i) => T(i * 160, c.id, 1)))];
+        expect(board(hands, { set: HAND_RESOURCES.id }).project.styleConfig).toEqual(defaultStyle());
+        const written = [page(...PITCH_CARD_RESOURCES.cards.slice(0, 3).map((c, i) => T(i * 160, c.id, 1)))];
+        expect(board(written, { set: PITCH_CARD_RESOURCES.id }).project.styleConfig).toEqual(defaultStyle());
+    });
+    const carrying = (presentationMode: 'conveyor' | 'spotlight' | 'lanes' | 'lanesGrid') =>
+        ({ style: { ...defaultStyle(), presentationMode, sheetMode: presentationMode.startsWith('lanes') }, grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' });
+    const E_FLAT = 63, F = 65;
+    it('made again, a board of bells keeps the style it was given and is not put back in the lanes', () => {
+        for (const mode of ['spotlight', 'conveyor', 'lanesGrid'] as const)
+            expect(board(bells, { set: PITCH_RESOURCES.id, settings: carrying(mode) }).project.styleConfig.presentationMode, mode).toBe(mode);
+        // Nor where the video was owed the lanes: Spotlight was chosen since.
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('spotlight'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('spotlight');
+    });
+    it('made again in a key the stave writes, a video on the conveyor that is owed the lanes goes into them; one that is owed nothing stays', () => {
+        const back = board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanes' });
+        expect(back.project.styleConfig).toEqual({ ...carrying('conveyor').style, presentationMode: 'lanes', sheetMode: true });
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: false }).project.styleConfig.presentationMode).toBe('conveyor');
+        // Owed Lanes grid, it goes back into Lanes grid.
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanesGrid' }).project.styleConfig).toEqual({ ...carrying('conveyor').style, presentationMode: 'lanesGrid', sheetMode: true });
+        // With a round set up on the conveyor it stays there: the lanes draw no round.
+        const round = { ...carrying('conveyor'), style: { ...carrying('conveyor').style, roundEnabled: true } };
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: round, lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
+        // Left out, nothing is owed: a caller that says nothing of the video before changes nothing.
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor') }).project.styleConfig.presentationMode).toBe('conveyor');
+        // Still in a key the stave does not write: nothing to go into.
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: E_FLAT, settings: carrying('conveyor'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
+        // Hand signs are never the lanes', so their conveyor is theirs whatever is said to be owed.
+        const hands = [page(...HAND_RESOURCES.cards.slice(0, 3).map((c, i) => T(i * 160, c.id, 1)))];
+        expect(board(hands, { set: HAND_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
+    });
+    it('says whether the lanes can show the board, and why not for a board of bells, as the page asks it', () => {
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F }).lanes).toEqual({ ok: true, why: '' });
+        const not = board(bells, { set: PITCH_RESOURCES.id, tonic: E_FLAT }).lanes;
+        expect(not.ok).toBe(false);
+        expect(not.why).toBe('The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.');
+        // Carried into such a key, the lanes are kept in what is made: the page shows what it can and says so (index.tsx, shownMode).
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: E_FLAT, settings: carrying('lanes') }).project.styleConfig.presentationMode).toBe('lanes');
+        const hands = [page(...HAND_RESOURCES.cards.slice(0, 3).map((c, i) => T(i * 160, c.id, 1)))];
+        expect(board(hands, { set: HAND_RESOURCES.id }).lanes).toEqual({ ok: false, why: '' });
     });
 });
 

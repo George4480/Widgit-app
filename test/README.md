@@ -344,6 +344,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD110 | fixed (pending release) | C17 | The Delete tool beside the board stopped being a picture card once anything was selected. `updateToolbarUI` (`index.tsx`) wrote "Delete Selected" or "Delete Selected (2)" as the button's whole content whenever the selection changed or a page was turned. That took out its bin picture and the word under it, and the words were wider than the card: at a card of 45 px they were cut off at both its edges. They were also not what the tool is called anywhere else ("Delete"; on a board of cards its hint is "Delete selected card"). It stayed so until the page was loaded again. It was so on See Song's own page and on every Create page of cards, where the first card placed did it, since a card placed is selected. Noted for See Song's side on 22 December 2026, in the pull request for stage B's follow-ups (#115); its row and its test came with the Create page's new layout, which put it in plain sight. See Song's side mended it: the tool is never rewritten, and how many tiles it would take is said in its name, out of sight ("Delete 2 selected" to a screen reader, "Delete" with nothing selected), in an element of its own. No count is in sight. The mark came off the layout's test where the two pieces of work met. | `make-layout.spec.ts`, `characterisation/c05-define.spec.ts` |
 | KD111 | fixed (pending release) | C17 | In a window too short for a board of cards, what did not fit was cut off out of reach. The stage hides what its column cannot show: See Song's rule, whose own page has only the board in that column. A board of cards has its tray and its controls there too. With the cards under the page, as they were until 22 December 2026 and are in what is live, the part cut off was the row with Make my video: on Pitch's bells out of reach at 900 x 600 and at 940 x 700, and cut through at 1000 x 600. With the cards over the page it would be the page. Found 22 December 2026, measuring the new layout in small windows. On a board of cards the column now scrolls, so each part is reached; See Song's own column is as it was. | `make-layout.spec.ts` |
 | KD112 | fixed (pending release) | C05 | On a Create page's board of cards, "Add your own picture" took a card's place. The Picture tool beside the board pressed See Song's Upload Image, which changes the picture of a tile that is selected, and the card last placed on a board is always selected. So a picture chosen after a card took that card's place without a word, while the notice over the board said "Add"; a second picture took the first one's place, so several could not be added one at a time; and on an empty board the picture stood off the page's slots, 220 px at 40, 56 against a card's 153 px in its slot. It was so on all five Create pages of cards, and Undo brought the card back. Found 23 December 2026, trying the tool before building several-at-once on it. The tool is the board's own now (`addOwnPictures`): every picture is a new tile in the next empty slot, as a card from the tray is, whatever is selected. On See Song's own page one picture with one tile selected still replaces that tile's picture: that is what the tool is for there. | `own-pictures-many.spec.ts` |
+| KD113 | open | C17 | At 1280 x 720 the Audio panel of a video made from cards does not show the line that says how the making went. The panel shows about 345 px of itself there and holds about 495, so it scrolls, and its status line ("Making the audio again...", "The audio is ready.", or that the audio could not be made) is the last thing in it: some 90 px below what is in sight when the Key or the Tempo has just been changed. A screen reader is told, since the line is a status; a person looking is not, until the panel is scrolled. In what is live. Found 23 December 2026, placing the line that says what a key did to the three lanes: it stands under the Key for this reason, and its test fails if it is moved to the panel's foot. Not mended here: the fix is the panel's own layout (the status beside the panel's heading, kept in sight as the panel scrolls). | `notation-lanes-start.spec.ts` |
+| KD114 | open | C10 | What is done while the audio of a video made from cards is being made again is undone when the new video opens, about a second after a change in the Audio panel. Back to the board is answered by the video opening again, and a card placed on the board in between is gone; a style picked in between is put back to the one before. The video made again is built from the board, the settings and the marks read as its making begins (`src/workspace/make-board.ts`, `build`), and it replaces the open project when it lands: `setDoor` (`index.tsx`) opens a video made again whatever view is on show, and the loader then shows the view the project names. In what is live, and so since the Audio panel first made a video again. Found 23 December 2026 by a review of the lanes' start, which mended the other half: a change still waiting its quarter second when the person goes back now makes nothing. Not mended here: the mend is where the video lands (dropped where the Result view is no longer on show, and given the style on show rather than the one read a second before), or the Result view held still while it is made, as it is for a video first made. | `notation-lanes-start.spec.ts` (two tests) |
 | KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD132 | open | C11 | A round's video does not wait for its last voice. A round's following voices sing the leader's line later, each by the round's gap, and a voice that has finished repeats the marked phrase with the others until the last has finished, so that the round ends in unison. A video runs as long as the song, or 1.5 s past the leader's last tile, or past the last of a canon's voices; a round's voices are not counted, so where the song is shorter than the round the video stops before that. In the reference round (a 30 s song, the leader's line ending at 18 s, a gap of 7 s) the third voice ends its line at 32 s, and the video stops at 30 s with that voice on tile 14 of 16. Not a new finding: the checklist above has said it since Release 0 (C10, "the following voices are cut off at the song's end"). It is given a number on 23 December because of what the owner said of the canon's ending on 22 December: "Do not invent audio or silently truncate the performance." The canon's rule would mend it; that makes the reference round's video 3.5 s longer and changes eight of its golden frames and its expected sound, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
@@ -1410,10 +1412,13 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   Show the pitch (on the stave and in the video);
 - the video: on the sheet, a picture of each line and of each box over it where `stavePlaces` puts them, a box lit a
   beat (yellow, or pale in a gold frame with Bell colours), timed from the tempo; Back and made again; the Audio panel
-  making it again with the style kept (its quality, undone and redone); shown as its sheet or in lanes, the other five
-  styles not offered and looking it, a click inside one no pick, the note saying why, a board saved in Spotlight opening
-  and saving as its sheet, a stage of the scaffold chosen on the Sync view leaving it its sheet, and a stave-card board
-  keeping every style but the two lanes, which it is not shown (the lanes are tested in `notation-lanes.spec.ts`, below);
+  making it again with the style kept (its quality, undone and redone); opening in the lanes, its sheet one pick away,
+  and made afresh after Back starting in the lanes again; shown in lanes or as its sheet, the other five styles not
+  offered and looking it (each found by its name, since the styles' order is not the same for every board), a click
+  inside one no pick, the note saying why, a board saved in Spotlight opening and saving as its sheet, a stage of the
+  scaffold chosen on the Sync view leaving it in its lanes, or as its sheet where it was saved so, and a stave-card
+  board keeping every style but the two lanes, which it is not shown (the lanes are tested in
+  `notation-lanes.spec.ts`, below);
   a project opened while the panel makes the video again (each order, as KD98's test, chosen as
   packages) the one open, its tune on the stave and its audio on the panel; a tune of 48 notes of 4 beats at 40 a minute with a count-in of 8 made
   into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
@@ -1681,7 +1686,8 @@ in each beat's column (against each card's picture drawn the same way, paler for
 another), the beat's box lit on the stave and its column lit in the card lanes and nothing else, the ring on the card
 its note was struck on, through every beat of the note, and on no other, the cards sung faded, a note's together, and
 only those, and a card that goes on with its edge in dashes:
-- written by its keys and shown in Lanes: a new video opening as its sheet, the pick an edit, one cue a beat; each beat
+- written by its keys and shown in Lanes: a new video opening in the lanes with nothing to undo, its sheet one pick
+  away and back (a pick is an edit), one cue a beat; each beat
   as above; in the rows, each card straight over or under its box; the tie under the F sharp's two cards and under no
   others; and on the F sharp's second beat the bell struck still ringed and saying a minim, the beat's column lit
   beside it with no bell in it, and the ta tied on in dashes, not ringed;
@@ -1729,7 +1735,8 @@ only those, and a card that goes on with its edge in dashes:
   why, and the lanes are not offered; the same file unmoved opens in lanes;
 - a board of stave cards saved in lanes: opened on the conveyor, the report saying what the lanes show (a tune written
   on the stave, or a board of bells), and the lanes not shown;
-- the eight styles a tune on the stave has: the three offered (the sheet and the two lanes) in sight, card and name, as
+- the eight styles a tune on the stave has: the three offered (the two lanes, then the sheet; the lanes first in the
+  page, the first of them the one the video is in) in sight, card and name, as
   the group opens at the four window sizes C17 walks; each at least 24 px each way, its name not covered, and each
   offered one's name readable at 4.5:1; each its own picture;
 - on a phone (390 x 800, touch): the tune written by taps, the lanes chosen with a tap, each style button at least
@@ -1824,7 +1831,9 @@ it is struck and blank where it is only held through; and the grid's fourth squa
   made (the same file opened on its own page is offered it), or See Song's own page.
 
 `test/e2e/notation-lanes.spec.ts`, in its last group, is a board of bells in the lanes:
-- in Lanes: the board's music as made; the two styles offered; a cue a card; each beat of a held card its own frame;
+- in Lanes: the board's music as made; the video opening in the lanes, drawn in them, with nothing to undo; the two
+  lanes the first of eight styles, all offered; Lanes pressed again no pick; a cue a card; each beat of a held card
+  its own frame;
   every card in its beat's column on both pages, a card that only goes on paler and in dashes; each beat's box lit
   where a stave with no time signature puts it; no bar line on the stave, between two beats, at the first page's end
   or where the board ends (measured as its first test measures the brief's tune's bar lines, the one between its bars
@@ -1834,7 +1843,8 @@ it is struck and blank where it is only held through; and the grid's fourth squa
   a line, has one closing each: the control); the fourth square's second line short, as "do is C" is and a time
   before it would not be; with do on B flat, the same cards and cues, another stave and another do said;
 - a key the stave does not write: the lanes shown and not to be had, the note word for word, a video in lanes shown on
-  the conveyor; a key it writes offers them again;
+  the conveyor, and the Audio panel saying so under the Key; a key it writes brings them back ("The three lanes are
+  where a video starts", below, says the rest); a board first made in such a key;
 - a card taken off the board in See Song: the note, the conveyor, and Undo bringing the lanes back; a file with two
   cues the other way round: the report's sentence, the note, and the same file as saved opening in lanes;
 - saved and opened again as its file and as its package: every frame the same;
@@ -1855,6 +1865,123 @@ written for this work.
 Not tested: an older build opening a board of bells saved in lanes (by its code it shows the conveyor and says why;
 the compatibility check has no such file); and a board's file with its cues out of order opened on its own Create page
 without its audio, where the page makes the video again from the board (`docs/cohesion.md` says what happens).
+
+## The three lanes are where a video starts
+
+A video made from Notation's Create, or from a board of bells in Pitch's Create, opens in the Lanes style with nothing
+pressed (`docs/cohesion.md`, "The three lanes are where a video starts"). The rule has three parts, each with its own
+tests.
+
+**The rule itself** is five functions with no page in them (`src/teach/board-lanes.ts`), tested in
+`test/unit/board-lanes.test.ts`:
+- `boardLanes`: a board of bells as the stave writes it and as the lanes card it, in either style; why not, in the
+  stave's own words, for a key the stave does not write and for a note that lies off it; why not for a note with no
+  bell;
+- `lanesStart`: the app's own style in the lanes, nothing else of it changed, a new one each time;
+- `boardInLanes`: yes for bells the stave can write, with nothing to say; no, with the Style panel's reason, for bells
+  it cannot; no, with nothing to say, for hand signs, written note cards and a board with no pitches;
+- `styleAgain`: a video on the conveyor that is owed the lanes goes into them once they can show its board, and
+  nothing else of its style changes; owed Lanes grid, it goes into Lanes grid; a conveyor owed nothing is kept; one
+  owed them stays where they still cannot show it; one with a round or a canon set up on it is kept though it is owed
+  them (and the marks a round or a canon would use, with neither switched on, change nothing); any other style is kept
+  whatever is owed (twenty-four cases);
+- `lanesBook`: what a video is owed once it is made, and what its making did. First made, it is owed Lanes where there
+  is a reason they cannot show its board and nothing otherwise, whatever the video before was owed. In a lanes style
+  they can no longer show, it went, and is owed the style it was in. On the conveyor and owed them: it came, where the
+  page shows it in them; it is owed what it was, where they still cannot show it; and where they could and it is on
+  the conveyor still, it is owed nothing more and "came" is not said. Any other style, and a conveyor owed nothing:
+  nothing owed, nothing said. And over every combination it can be asked with (243), a video is owed the lanes only
+  while they cannot show its board.
+
+**What the compilers make** (`test/unit/compile-stave.test.ts`, `compile-pitch-board.test.ts`, `compile-board.test.ts`):
+- a tune's video starts in the lanes, and the compiler says the lanes can show it;
+- a board of bells starts in the lanes in every key the stave writes and on the conveyor in every other; hand signs
+  and written note cards on the conveyor; a rhythm board on the conveyor, with nothing to say of the lanes;
+- made again, a board keeps the style given (Spotlight, the conveyor, the grid), also where it was owed the lanes and
+  another style was chosen since; a conveyor owed the lanes goes into them in a key the stave writes, and stays in one
+  it does not; left unsaid, nothing is owed; hand signs are never moved;
+- the compiler's own answer: yes; no with the reason, word for word, for bells in E flat; no with nothing to say for
+  hand signs; and a video in lanes carried into E flat keeps "lanes" in what is made (the page shows what it can).
+
+**The page** is `test/e2e/notation-lanes-start.spec.ts` (`@lanes`, 15 tests, at 1280 x 720):
+- a tune and a board of bells open in the lanes: the style, a frame drawn in them before anything is pressed, Undo
+  with nothing to take back, the two lanes the first of the styles (for a tune, then the sheet, the other five not
+  offered; for bells, all eight offered), the Lanes button the active one, and the file saved saying Lanes;
+- hand signs, written note cards and rhythm cards open on the conveyor: the style, a frame not drawn in the lanes,
+  nothing to undo, the styles in the page's own order with the lanes not shown, and no note about them;
+- for a board of bells, with the styles opened as a person opens them: Lanes and Lanes grid first in the page, side by
+  side at the top left, in sight with nothing scrolled, no other style above them or before them in their row; and
+  Lanes grid picked by the keyboard and undone by the keyboard leaves the focus on its button (Undo brings the buttons
+  in step with the style, and they are moved only when they are out of place, since a button moved in the page loses
+  the focus);
+- bells in E flat: the lanes greyed and last, where the page has them, with the note; in F, first again and offered;
+- a tempo changed while the key's change is still being made (the first making held part of the way through, as
+  KD98's tests hold one), out of the lanes and then into them: once both are made the Audio panel's line still says
+  what the key did; a later change puts the line away; the panel shut and opened again has put it away too, and the
+  video is owed the lanes all the same; and the conveyor picked straight after the lanes come back is kept;
+- a video opened from a file over the one it was saved from, which was owed the lanes and had its line showing: it
+  opens on the conveyor with the line put away and nothing said of the lanes, stays there in F, and has the lanes
+  first among its styles and one pick away;
+- a style picked is kept when the audio is changed (a tune as its sheet at a new tempo; bells in Spotlight at a new
+  tempo and key); back at the board and made afresh, the video starts in the lanes; made afresh in E flat with the
+  line of the video before still showing, it is on the conveyor with the line put away, and F brings the lanes.
+
+In `notation-lanes.spec.ts` the tests of a board of bells say the rest: a new board opens in the lanes and Lanes
+pressed again is no pick; a key the stave does not write takes the lanes and the Audio panel's line (a status, so read
+out as it changes) says so with the reason, word for word, the whole line in sight under the Key with nothing
+scrolled; a key it writes brings them and that is said; the next change puts the line away, hidden and empty; and
+Spotlight chosen, or the conveyor chosen, is kept through such a key and out of it with nothing said. A board first
+made in a key the stave does not write (the key kept on the device) opens on the conveyor with nothing to undo and
+nothing said, and goes into the lanes in F.
+
+Five more are for what a review found before the work was merged (23 December 2026):
+- Lanes grid, then E flat, then a new tempo, then F: the video is in Lanes grid again, its button the active one, and
+  the file saved says Lanes grid;
+- E flat, then a round switched on, on the conveyor, then F: the video is on the conveyor still with its round, a
+  frame of it is not drawn in the lanes, nothing is said of the lanes, and they are first among its styles and
+  offered; with the round switched off again, a new tempo leaves it on the conveyor;
+- the panel shut while a key's change is still being made, so the line is written with the panel shut: opened with
+  nothing picked, the line is there, for a video gone out of the lanes and for one come into them; with the conveyor
+  picked after it came, or Spotlight picked after it went, the line is put away, hidden and empty;
+- the quarter of a second a change waits is held by the test (it is the only wait of that length the app has), so the
+  order is exact: the key's video is being made, the tempo is changed, the key's video is made and its line shown,
+  the tempo is moved again, and only then does its wait end. The line is still there once the tempo is made; a change
+  of its own after that puts it away;
+- a tempo changed and Back pressed, and the change's wait ended with the board on show: no video is begun (no song is
+  decoded), the board is still on show a second later, the video left behind is as it was, a save does not wait, and
+  the next video made from the board has the tempo, on the panel too.
+
+The last three tests of the file are expected to fail. KD113's: after a change of key at 1280 x 720, "The audio is
+ready." is in sight with nothing scrolled. It is not: the panel shows about 345 px of itself and the line is some 90 px
+below that. KD114's two hold a video part of the way through being made again: Back pressed and a card placed meanwhile
+(the board should stay on show with the card: the video opens again and the card is gone), and Spotlight picked
+meanwhile (it should be the video's style once made: the video is in lanes again). Each was run once as a plain test
+to see it fail on the check that states the defect, and not on a wait.
+
+The first run of every one of these tests passed, which proves nothing, so the code was then broken on purpose, one
+line at a time, to see each test fail:
+- 15 breaks of the rule and the compilers, all caught by the unit tests;
+- 30 breaks of the page, 25 caught, each by a failing check and none by a failed build or a timeout. Of the five not
+  caught: one showed lines that did nothing, which were taken out (a new video already puts the line away, as any
+  project opening does); one showed two flags that could contradict each other, which are now one value; one showed
+  that the tests could not tell a hidden line from an empty one, and they now read the line's own `hidden`; and two
+  change nothing a person can see (hand signs started in the lanes by the compiler are put on the conveyor by the
+  page, which asks again; and the page hands over a video's settings only from the video's own screen);
+- 10 more after those changes, all caught; and one that moves the lanes' line to the foot of the panel, caught by the
+  check that the whole line is in sight;
+- 22 of what was changed after the review, 20 caught: 19 by a failing check, and one by a save that waited for ever
+  (the wait a video not being made was left holding), which is a test that runs out of time. Of the two not caught:
+  one showed a line that did nothing, which was taken out (the mark of a change made during a making is worked out
+  afresh at each change, so it need not be cleared); and one changes nothing a test can see ("came" is read from the
+  style the page shows and not from the project made, and for every board made again the two are the same).
+
+An earlier round of six, before the line had a place of its own, caught five; the sixth showed that the test of the
+focus pressed a button where nothing brings the buttons in step. It now undoes the pick by the keyboard, which does.
+
+Not tested: a person's judgement of three lanes as a first view; a screen reader on the Audio panel's new line;
+a person who, in a key the stave does not write, picks another style and then the conveyor again between two changes
+to the audio (the page sees the style only when the video is made again, so it reads that conveyor as owed the lanes);
+and a canon on the conveyor in a browser (a round is; the canon is in the rule's unit tests).
 
 ## The telemetry workflow
 

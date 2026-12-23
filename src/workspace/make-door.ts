@@ -21,6 +21,8 @@ export interface MakeDoor {
     repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
     /** The project's own settings now (its style, grid, timing correction), for a board made again from the Result view; undefined where the Result view is not showing. */
     settings(): Promise<BoardInput['settings'] | undefined>;
+    /** The style (presentation) the video on show is in, where the Result view is showing; undefined elsewhere. A look: none of the work `settings` does. */
+    shownStyle(): string | undefined;
     /** The board as it is: each page and each tile's box and picture (a data URL). */
     snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
     /**

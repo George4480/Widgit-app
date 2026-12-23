@@ -1,6 +1,7 @@
 // A tune written on the stave made into a video (src/teach/compile-stave.ts): one cue a beat, each a box of the board,
 // over a picture of each line of stave the tune reaches, timed from the tempo; its music kept in its key and time.
 import { describe, expect, it } from 'vitest';
+import { lanesStart } from '../../src/teach/board-lanes';
 import { sha256Bytes, toHex } from '../../src/assets/sha256';
 import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
@@ -111,9 +112,12 @@ describe('the video of a tune written on the stave', () => {
         expect(made.timed).toBe(100);
     });
 
-    it('is seen whole: it opens on the sheet', () => {
+    it('is seen three ways at once: it opens in the lanes (as its sheet, until 23 December 2026)', () => {
         const made = make(tuneFrom([[C, 1]]));
-        expect(made.project.styleConfig).toMatchObject({ presentationMode: 'sheet', sheetMode: true });
+        expect(made.project.styleConfig).toMatchObject({ presentationMode: 'lanes', sheetMode: true });
+        expect(made.project.styleConfig).toEqual(lanesStart());
+        // The lanes can always show a tune as the stave makes it, and say so to the page.
+        expect(made.lanes).toEqual({ ok: true, why: '' });
         expect(made.project.currentView).toBe('result-view');
     });
 

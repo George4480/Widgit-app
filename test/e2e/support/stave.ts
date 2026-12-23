@@ -51,11 +51,22 @@ export async function writeTheFixture(page: Page, how: 'click' | 'tap' = 'click'
     }
 }
 
-/** Make my video: See Song's Result view, with the tune as its sheet. */
+/** Make my video: See Song's Result view, with the tune in the three lanes (as its sheet, until 23 December 2026). */
 export async function makeVideo(page: Page, how: 'click' | 'tap' = 'click'): Promise<void> {
     const go = page.locator('#btn-stave-video');
     await (how === 'tap' ? go.tap() : go.click());
     await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+}
+
+/** Choose Follow the sheet with its button: the tune as its sheet, which a new video was until 23 December 2026 and is one pick from. */
+export async function chooseSheet(page: Page): Promise<void> {
+    await revealSettings(page);
+    const b = page.locator('.seg-group[data-style="displayMode"] button[data-value="1"]');
+    await expect(b.locator('.tile-label')).toHaveText('Follow the sheet');
+    await expect(b, 'Follow the sheet is offered').toBeEnabled({ timeout: 5_000 });
+    await b.click();
+    await expect.poll(() => presentation(page)).toBe('sheet');
+    await expect(b).toHaveClass(/\bactive\b/);
 }
 
 /** Choose a lanes style with its button, as a person does once the settings are open. */

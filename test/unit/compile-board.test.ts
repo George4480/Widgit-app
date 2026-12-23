@@ -5,7 +5,7 @@ import { AssetStore } from '../../src/assets';
 import { SAMPLE_RATE } from '../../src/audio/synth';
 import { WAV_HEADER_BYTES } from '../../src/audio/wav.mjs';
 import { shapeOf } from '../../src/music/rhythm';
-import { loadProject, migrate, type ProjectModel } from '../../src/project';
+import { defaultStyle, loadProject, migrate, type ProjectModel } from '../../src/project';
 import { FRUIT_CARDS } from '../../src/teach/cards';
 import { BoardError, compileBoard, readingOrder, type BoardPage } from '../../src/teach/compile-board';
 import { INSTRUMENTS } from '../../src/teach/instruments';
@@ -15,6 +15,17 @@ const PIC = 'data:image/jpeg;base64,/9j/4AAQ';
 const T = (x: number, y: number, card?: string) => ({ x, y, width: 150, height: 150, picture: `${PIC}${card ?? 'own'}`, ...(card ? { card } : {}) });
 const page = (...tiles: ReturnType<typeof T>[]): BoardPage => ({ width: 794, height: 1123, tiles });
 const board = (pages: BoardPage[], over: Partial<Parameters<typeof compileBoard>[0]> = {}) => compileBoard({ title: 'My board', pages, tempo: 60, instrument: 'clap', ...over });
+
+// The three lanes are the style a video starts in where they can show its board (the owner, 23 December 2026). A rhythm
+// board has no pitches for the stave and the bells, so it starts as it always did (src/teach/board-lanes.ts).
+describe('the style a rhythm board\'s video starts in', () => {
+    it('is the conveyor, and the lanes cannot show it, with nothing to say of them', () => {
+        const made = board([page(T(0, 0, Object.values(FRUIT_CARDS.cards)[0].id))]);
+        expect(made.project.styleConfig).toEqual(defaultStyle());
+        expect(made.lanes).toEqual({ ok: false, why: '' });
+        expect(made.project.resources?.[0]).toMatchObject({ kind: 'rhythm' });
+    });
+});
 
 describe('what a card means in time', () => {
     it('the table agrees with the card set: each card is one beat of the shape it is keyed by', () => {

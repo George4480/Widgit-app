@@ -33,12 +33,12 @@ import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
 import { paintLitBox } from "./src/notation/stave-page";
-import { FREE, boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from "./src/notation/stave-board";
+import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
-import { cardsOf, lanesOf, lanesOfBoard, type Lanes } from "./src/teach/lanes";
-import { boardOnStave } from "./src/teach/board-stave";
+import { cardsOf, lanesOf, type Lanes } from "./src/teach/lanes";
+import { boardLanes } from "./src/teach/board-lanes";
 import { readingOrder } from "./src/teach/reading-order";
-import { LANES_STYLES, beatsPerLine, isLanesStyle, type LanesStyle } from "./src/lanes/layout";
+import { LANES_STYLES, isLanesStyle, type LanesStyle } from "./src/lanes/layout";
 import { drawLanes } from "./src/lanes/draw";
 import { cardPicture, lanePicture, loadLanePictures } from "./src/lanes/pictures";
 import { installOverlayLock } from "./src/ui/overlay-lock";
@@ -3981,6 +3981,9 @@ const makeDoor: MakeDoor = {
         if (appState.currentView !== 'result-view') return undefined;
         return { ...modelOfApp(await collectSources()).settings, view: 'result-view' };
     },
+    shownStyle() {
+        return appState.currentView === 'result-view' ? appState.styleConfig.presentationMode : undefined;
+    },
     repicture(map) {
         saveHistoryState();
         appState.pages.forEach((page, i) => {
@@ -7432,6 +7435,21 @@ function syncStyleControls(canonPicker = true) {
         b.hidden = isLanesStyle(mode) && !way;
         b.disabled = isLanesStyle(mode) ? !!way && !lanesOk : stave && mode !== 'sheet';
     });
+    // Where the lanes can show the board they are its first two styles, as they are the one its video starts in: seen
+    // first, read first and reached first. Where they cannot (another kind of board, which is not shown them, or bells
+    // in a key the stave does not write, which sees them greyed) they are where the page has them, after the six. They
+    // are moved only when they are not already in place, since a button moved loses the focus.
+    const styles = document.querySelector<HTMLElement>('.seg-group[data-style="displayMode"]');
+    if (styles) {
+        const lanes = LANES_STYLES.map((m) => styles.querySelector<HTMLButtonElement>(`button[data-value="${PRESENTATION_MODES.indexOf(m)}"]`))
+            .filter((b): b is HTMLButtonElement => b !== null);
+        const all = [...styles.children];
+        const at = lanesOk ? all.slice(0, lanes.length) : all.slice(all.length - lanes.length);
+        if (!lanes.every((b, i) => at[i] === b)) {
+            if (lanesOk) styles.prepend(...lanes);
+            else styles.append(...lanes);
+        }
+    }
     const sheetNote = document.getElementById('stave-sheet-only');
     if (sheetNote) sheetNote.hidden = !stave;
     const lanesNote = document.getElementById('lanes-not-now');
@@ -9066,10 +9084,11 @@ function staveLanes(music: BoardMusic): LanesWay {
  */
 function bellsLanes(music: BoardMusic, style: LanesStyle): LanesWay {
     const def = music.definition as PitchDefinition;
-    const read = boardOnStave(def, { keyed: true, colours: true });
-    if (read.ok === false) return { board: null, why: `The lanes show the board on the stave. ${read.why}`, clause: 'which show it on the stave, and the stave here does not write its key' };
-    const lanes = lanesOfBoard(def.events, beatsPerLine(style, FREE));
-    if (!lanes) return { board: null, why: 'A note of this board has no bell card, so the lanes cannot show it.', clause: 'which have no bell for one of its notes' };
+    // Whether the stave can write it and each note has a bell is worked out without the page (boardLanes), so that a
+    // board's video starts in the lanes exactly where they are offered here.
+    const fits = boardLanes(def, style);
+    if (fits.ok === false) return { board: null, why: fits.why, clause: fits.clause };
+    const { read, lanes } = fits;
     const changed: LanesWay = {
         board: null,
         why: 'The lanes need the cues as Pitch\'s Create made them, one a card in the order the board is read. Undo the change, or make the video again from the board.',

@@ -3994,6 +3994,11 @@
                     <button id="stave-view-open" type="button" class="stave-pdf" aria-haspopup="dialog" hidden>See it on the stave</button>
                 </div>
                 <p id="stave-view-why" class="section-note" role="status" hidden></p>
+                <!-- What the last change did to the three lanes, for a board of bells: that its key has put the video on the
+                     conveyor, and why, or that the video has gone into them. Under the Key, which is what did it and where
+                     the person is looking: the line that says how the making went is at the foot of the panel, and may be
+                     out of sight there. Put away at the next change, and when the panel is shut. -->
+                <p id="audio-lanes" class="section-note" role="status" aria-live="polite" hidden></p>
                 <label class="make-field" for="audio-tempo"><span>Tempo</span>
                     <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
                     <output id="audio-tempo-value" for="audio-tempo">80 beats a minute</output></label>
@@ -4032,7 +4037,7 @@
                         <button type="button" data-value="7" hidden><svg class="pi pm-pi" aria-hidden="true" focusable="false"><use href="#pi-pm-lanes-grid"/></svg><span class="tile-label">Lanes grid</span><span class="vh"> — rhythm, stave and bells in four squares</span></button>
                     </div>
                     <p class="section-note vh">Conveyor pans tiles one-by-one; Follow-the-sheet shows the whole songsheet and scrolls down as it plays. Spotlight, Phrase line, Now/Next and Vertical are full-frame alternatives — each shows the tiles a different way, but only one at a time. Lanes and Lanes grid, offered for a tune written on the stave, show its rhythm cards, its stave and its bells together.</p>
-                    <p class="section-note" id="stave-sheet-only" hidden>A tune written on the stave is shown as its sheet, with each beat's box lit in turn, or in lanes: its rhythm cards, its stave and its bells together. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.</p>
+                    <p class="section-note" id="stave-sheet-only" hidden>A tune written on the stave is shown in lanes, its rhythm cards, its stave and its bells together, or as its sheet, with each beat's box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.</p>
                     <p class="section-note" id="lanes-not-now" hidden>The lanes need the cues as Notation made them, one a beat in order. Undo the change, or make the video again in Notation's Create.</p>
                 </div>
             </details>

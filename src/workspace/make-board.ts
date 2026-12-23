@@ -15,6 +15,8 @@ import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
 import { KEYS, isKey, keyName, scalePointOf, type PitchDefinition, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
+import { isLanesStyle, type LanesStyle } from '../lanes/layout';
+import { lanesBook } from '../teach/board-lanes';
 import { boardOnStave, type BoardOnStave } from '../teach/board-stave';
 import { BoardError, compileBoard, readingOrder, type BoardPage } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
@@ -415,6 +417,50 @@ function learnCards(door: MakeDoor, set: ResourceSet, music: BoardResource): boo
  * in place, each time the audio is changed on the Result view (`again`), which keeps what the person chose for
  * the video's look.
  */
+/**
+ * See Song's lanes and the video on show. The lanes are the style a board of bells starts in where they can show it.
+ * A key the stave does not write takes them away: the video is put on the conveyor, and is owed the lanes, which a
+ * key the stave writes brings back (styleAgain). Only what the app took away is put back: a conveyor the person chose
+ * is theirs, in any key, and a video opened from a file is as it was saved, so neither is owed them. The rule is
+ * lanesBook's (src/teach/board-lanes.ts): what is kept here is what it is asked with and what it answered.
+ *
+ * `lanesOwed`: the lanes style the video is owed, being on the conveyor only because the lanes cannot show its board:
+ * the one it was in when they went, or Lanes for a video that could not start in them (false: it is owed none).
+ * `lanesWhy`: why they cannot, in the Style panel's words (empty where they can, or are not for the board). `lanesDid`:
+ * what the last change to the audio did to the video's style, which took it out of the lanes ("went"), put it into
+ * them ("came"), or did neither.
+ */
+let lanesOwed: LanesStyle | false = false;
+let lanesWhy = '';
+let lanesDid: 'went' | 'came' | '' = '';
+
+/**
+ * The Audio panel's line about the lanes: what the last change of the audio did to the video's style, which the person
+ * did not ask for. It is said where the key is chosen, since the Style panel, which says why the lanes are not to be
+ * had, is shut while Audio is open. It stays until the next change, or until the panel is shut: after that the style
+ * may be another, picked in the Style panel, and the line would no longer be true.
+ */
+function sayLanes(): void {
+    const note = byId('audio-lanes');
+    if (!note) return;
+    const says = lanesDid === 'went' ? `The video is on the conveyor now. ${lanesWhy}` : lanesDid === 'came' ? 'The video is in lanes now.' : '';
+    if (note.textContent !== says) note.textContent = says;
+    note.hidden = says === '';
+}
+/** Nothing more to say of the last change: the next one begins, the panel is shut, or another project opens. */
+function lanesSaid(): void {
+    lanesDid = '';
+    sayLanes();
+}
+/**
+ * The line is kept only while it is still so. It can be written while the panel is shut (a change's making ends after
+ * the panel was shut), and a style picked before the panel is opened again makes it untrue: asked as the panel opens.
+ */
+function lanesStill(door: MakeDoor): void {
+    const style = door.shownStyle();
+    if (lanesDid === 'went' ? style !== 'conveyor' : lanesDid === 'came' && !isLanesStyle(style)) lanesSaid();
+}
+
 async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<boolean> {
     // The door is taken as the making begins: a video made again then opens only while this board is still the one open.
     const openDoor = door.openDoor(again);
@@ -445,7 +491,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
         made = compileBoard({
             title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, pages, tempo: audio.tempo,
             instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
-            ...(settings ? { settings } : {}), ...(settings && marks ? { marks } : {}),
+            ...(settings ? { settings, lanesOwed } : {}), ...(settings && marks ? { marks } : {}),
         });
     } catch (e) {
         door.tell(e instanceof BoardError ? e.message : 'The board could not be timed.');
@@ -457,6 +503,14 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
     const result: SetOpenResult = await openMade(openDoor, made.project, { full: wav(made.full, made.fileNames.full), backing: wav(made.backing, made.fileNames.backing) });
     if (result.ok === false) { openDoor.busy(null); if (result.message) door.tell(result.message); return false; }
     if (made.cleared.length) door.marksCleared(made.cleared);
+    // What is so of the lanes now (lanesBook has the rule). "Came" is said of what the page shows, not of what was
+    // asked of it. (A video first made has nothing said of the one before: it opens as any other project does, which
+    // puts the line away.)
+    const book = lanesBook(lanesOwed, settings?.style, made.lanes, door.shownStyle() ?? made.project.styleConfig?.presentationMode);
+    lanesWhy = made.lanes.why;
+    lanesOwed = book.owed;
+    if (book.did) lanesDid = book.did;
+    sayLanes();
     return true;
 }
 
@@ -491,6 +545,9 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
     const stave = wireStaveView(set, !!own);
 
     let timer: ReturnType<typeof setTimeout> | undefined, running = false, queued = false;
+    // Whether the change waiting for its quarter second was made while a video was being made (worked out afresh at
+    // each change): see `run`.
+    let midMake = false;
     // Whether the board on show is the own maker's (the stave's), made again by it rather than from the board's cards.
     let ownBoard = false;
     // How many other projects have opened: one that opens while a video is made again says what it is itself.
@@ -502,17 +559,28 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (settled) return;
         door.holdExports(new Promise<void>((resolve) => { settled = resolve; }));
     };
-    const run = async () => {
+    /** What waited for the audio to be made waits no longer, unless a change is still to come. */
+    const settle = () => { if (timer === undefined && settled) { const done = settled; settled = null; done(); } };
+    const run = async (after = false) => {
         if (running) { queued = true; return; }
+        // A video is made again only for the Result view. A change waits a quarter of a second, and the person may have
+        // gone back to the board by then: the video made would open over the board, at the styles a first video has.
+        // Nothing is made; the change is kept, and the next video made from the board has it.
+        if (door.shownStyle() === undefined) { settle(); return; }
         running = true;
         const before = opens;
+        // What the last change did to the lanes is said until the next change of its own. One made while that change
+        // was still being made (a tempo, straight after the key) does not take the sentence away, whether it waited
+        // for the making to end or its own quarter second ended just after it: the sentence would be gone within a
+        // moment of being shown.
+        if (!after) lanesSaid();
         status.textContent = 'Making the audio again...';
         let made = false;
         try { made = own && ownBoard ? await own.again() : await build(door, set, true); } catch (e) { console.error('The audio could not be made again:', e); } finally { running = false; }
         if (opens === before) status.textContent = made ? 'The audio is ready.' : 'The audio could not be made; the video is as it was.';
-        if (queued) { queued = false; void run(); return; }
+        if (queued) { queued = false; void run(true); return; }
         // A change made meanwhile is still to come: what waits, waits for that one too.
-        if (timer === undefined && settled) { const done = settled; settled = null; done(); }
+        settle();
     };
     const changed = () => {
         audio.tempo = Number(tempo.value);
@@ -521,8 +589,9 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (pitch) audio.sound = sound.value; else audio.instrument = sound.value;
         if (keyed && isKey(Number(key.value))) { audio.tonic = Number(key.value); keepKey(audio.tonic); }
         hold();
+        midMake = running || (timer !== undefined && midMake);
         clearTimeout(timer);
-        timer = setTimeout(() => { timer = undefined; void run(); }, 250);
+        timer = setTimeout(() => { timer = undefined; void run(midMake); }, 250);
     };
     for (const el of [sound, tempo, countIn, beat, key]) el.onchange = changed;
 
@@ -552,6 +621,10 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         if (again) return;
         opens++;
         ownBoard = false;
+        // A video opened from a file is as it was saved: its style is its own, and it is owed nothing.
+        lanesOwed = false;
+        lanesWhy = '';
+        lanesSaid();
         status.textContent = '';
         if (!music) { own?.opened(null); return; }
         if (music.set !== set.id) {
@@ -603,6 +676,8 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker): () => void
         show();
     };
     panel.addEventListener('toggle', show);
+    // Shut, the panel forgets what the last change did to the lanes: a style may be picked before it is opened again.
+    panel.addEventListener('toggle', () => { if (panel.open) lanesStill(door); else lanesSaid(); });
     return showAudio;
 }
 
