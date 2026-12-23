@@ -4,6 +4,26 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The records after the landing of 23 December 2026
+
+**Where this comes from:** on 23 December 2026 the owner had everything built to that day put onto `main`: one merge,
+`41015b7`, of pull requests #114 to #127, with every commit as it was tested and no branch deleted.
+
+Nothing in the app changes. Two records still spoke of that work as drafts that were not merged, and now say what is
+so:
+
+- **`docs/delivery-plan.md`** opens "Where things stand" with the landing: what went onto `main`, that it is live and
+  is not a release, and what is still outstanding and the owner's. Each line that said "as a draft, not merged" or
+  "built in draft" says "on `main` since 23 December" with its pull request's number. One older line is put right with
+  them: a note's length chosen by the note itself, and rests that fill the bar, have been on `main` since 21 December.
+- **`docs/cohesion.md`**: the heading of each "as built" section names its pull request and says it is on `main`, and
+  the line about stage B's draft says when it was merged.
+
+Not changed here, because they are See Song's to change: the row for KD135 and the note on the older-builds check in
+`test/README.md`, which still say that work is not on `main`.
+
+Tests: none changed. Lint passes.
+
 ## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
 
 **Where this comes from:** two sets of work were made side by side from the same `main`. One is Rhythm, Pitch,
