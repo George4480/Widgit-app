@@ -24,7 +24,10 @@ button:disabled { cursor: default; }
     min-height: 48px; padding: 0 20px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
     border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
 }
-.open-settings, .to-create { min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
+.open-settings, .to-create { min-height: 44px; padding: 0 14px; font-size: 0.95rem; gap: 8px; }
+/* Each carries the picture of where it leads, before its words: Create's is the start menu's Create door, and the
+   settings' is the one on their dialog. */
+.open-settings svg, .to-create svg { flex: none; width: 28px; height: 28px; }
 .to-create { color: inherit; white-space: nowrap; }
 .to-create:hover { background: var(--surface-3); }
 .actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
@@ -271,6 +274,12 @@ main[data-result="right"] .status { color: var(--success); }
        6 px into the gap above it (6 px is left under Teaching settings) and 6 px into the room under the bar. */
     .to-create { grid-column: 4; grid-row: 2; justify-self: end; margin-block: -6px; }
     .open-settings { grid-column: 3 / 5; grid-row: 1; }
+    /* Create's picture stands over its word here, so the button is as wide as its word alone was and the title has the
+       room it had. The settings' picture is left off: with it the first row is wider than a phone and both its ends
+       wrap. */
+    .to-create { flex-direction: column; gap: 0; line-height: 1.15; }
+    .to-create svg { width: 20px; height: 20px; }
+    .open-settings svg { display: none; }
     .kinds { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .door { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; text-align: left; gap: 4px 12px; }
     .preview { width: 112px; padding: 8px; border-width: 2px; }

@@ -543,8 +543,14 @@ test.describe('ready-made activities @resources', () => {
         expect(SETTINGS_ON, 'sol\'s teal').toBe(BELL_COLOURS[4]);
         const INK = 'rgb(20, 18, 46)';
         await open(page, '#pitch/perception/bells');
-        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        // The button that opens them carries the picture that is on their dialog: one picture for one place.
+        const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
+        const onButton = await opener.locator('svg').evaluateAll((all) => all.map((svg) => ({ markup: svg.outerHTML, unread: svg.getAttribute('aria-hidden'), size: svg.getBoundingClientRect().width,
+            beforeItsWords: svg.getBoundingClientRect().right <= svg.parentElement!.querySelector('span')!.getBoundingClientRect().left })));
+        await expect(opener).toHaveText('Teaching settings');
+        await opener.click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
+        expect(onButton, 'the button\'s picture').toEqual([{ markup: await dialog.locator('h2 .pic svg').evaluate((svg) => svg.outerHTML), unread: 'true', size: 28, beforeItsWords: true }]);
 
         // The four groups, in the order they are read: the first column from its top, then the second. Each has its
         // own colour, one of the bells', on its top edge and behind its drawing, which is not read out.

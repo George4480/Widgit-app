@@ -6,6 +6,7 @@
 // activities. Each is a link. With work on the page it asks first, as the logo does (KD103, KD104).
 
 import type { Locator, Page } from '@playwright/test';
+import { DOOR_PICTURES } from '../../src/hub/doors';
 import { hook } from './support/app';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { buildProject } from './support/project';
@@ -742,6 +743,18 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 : 'Make a board of your own and turn it into a video');
             expect(await create.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(`/resource-creator-${area}/`);
             await expect(page.locator('main .bar').getByRole('link')).toHaveText([`Back to ${name}`, 'Create']);
+            // It carries the picture of where it leads: the one on the start menu's Create door, the door beside the one
+            // that was pressed to come here (the owner, 23 December 2026: "the icons need to be the same"). Before its
+            // word, 28 px, and not read out: the link's name is as it was.
+            const drawn = await create.locator('svg').evaluateAll((all, held) => all.map((svg) => {
+                // The drawing the code holds, as the browser writes a drawing out.
+                const asRead = document.createElement('template');
+                asRead.innerHTML = held;
+                const b = svg.getBoundingClientRect(), word = svg.parentElement!.querySelector('span')!.getBoundingClientRect();
+                return { markup: svg.outerHTML, asHeld: svg.outerHTML === asRead.innerHTML, unread: svg.getAttribute('aria-hidden'), size: [b.width, b.height], beforeItsWord: b.right <= word.left, colour: getComputedStyle(svg).color === getComputedStyle(svg.parentElement!).color };
+            }), DOOR_PICTURES.create);
+            expect(drawn, 'one picture').toHaveLength(1);
+            expect({ ...drawn[0], markup: '' }).toEqual({ markup: '', asHeld: true, unread: 'true', size: [28, 28], beforeItsWord: true, colour: true });
 
             const box = (await create.boundingBox())!;
             expect(box.height, 'a target 44 px tall').toBeGreaterThanOrEqual(44);
@@ -753,12 +766,19 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
             await expect(page).toHaveTitle(`${name}: Create — See Song`);
             await page.waitForFunction(() => !!(window as any).__seesongTest);
             await page.evaluate(() => (window as any).__seesongTest.ready);
+            // That page's way across has Resources' own picture, the headphones and tick, as a pictogram of the app page.
+            await expect(across(page).locator('use')).toHaveAttribute('href', '#pi-resources');
             await across(page).click();
             await page.waitForURL(`**/resources/#${area}`);
             await expect(page.locator('main .bar h1')).toHaveText(`${name} resources`);
             await page.locator('main .bar').getByRole('link', { name: `Back to ${name}` }).click();
             await page.waitForURL(`**/#${area}`);
             await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+            // And here are the two doors themselves, with the drawings the ways across carry.
+            const doors = await page.locator(`#view-${area} a.door`).evaluateAll((as) => Object.fromEntries(as.map((a) => [a.getAttribute('href')!, a.querySelector('svg')!.outerHTML])));
+            expect(Object.keys(doors).sort(), 'the start menu\'s two doors').toEqual([`/resource-creator-${area}/`, `/resources/#${area}`]);
+            expect(doors[`/resource-creator-${area}/`], 'Create: the same drawing on its door and on the way across to it').toBe(drawn[0].markup);
+            expect(doors[`/resources/#${area}`], 'and Resources\' door has another').not.toBe(drawn[0].markup);
         });
     }
 
@@ -786,6 +806,14 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                     const tall = (sel: string) => bar.querySelector(sel)!.getBoundingClientRect().height;
                     return {
                         back: r(document.querySelector('.back')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(bar),
+                        // Create's picture, against its word; and whether the settings' picture is shown.
+                        picture: (() => {
+                            const svg = create.querySelector('svg')!, b = svg.getBoundingClientRect(), w = create.querySelector('span')!.getBoundingClientRect();
+                            return { size: b.width, inside: b.left >= create.getBoundingClientRect().left && b.right <= create.getBoundingClientRect().right && b.top >= create.getBoundingClientRect().top && b.bottom <= create.getBoundingClientRect().bottom,
+                                wordInside: w.top >= create.getBoundingClientRect().top && w.bottom <= create.getBoundingClientRect().bottom,
+                                where: b.right <= w.left + 0.5 ? 'before its word' : b.bottom <= w.top + 0.5 ? 'over its word' : 'on its word' };
+                        })(),
+                        settingsPicture: document.querySelector('.open-settings svg')!.getBoundingClientRect().width,
                         oneLine: create.getClientRects().length === 1 && create.scrollWidth <= create.clientWidth + 1,
                         sideways: document.documentElement.scrollWidth - innerWidth,
                         firstActivity: Math.min(...[...document.querySelectorAll('main a, main button')].filter((e) => !e.closest('.bar')).map((e) => e.getBoundingClientRect().top)),
@@ -796,6 +824,11 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 });
                 expect(m.sideways, `no sideways scroll, ${at}`).toBeLessThanOrEqual(0);
                 expect(m.oneLine, `"Create" on one line, ${at}`).toBe(true);
+                // Its picture: before its word where the bar is one row; over its word on a phone, where the button is
+                // then no wider than its word alone was, so the title has the room it had. The settings' picture is on
+                // their button where the bar is one row, and left off on a phone, whose first row it would not fit.
+                expect(m.picture, `Create's picture, ${at}`).toEqual(width > 700 ? { size: 28, inside: true, wordInside: true, where: 'before its word' } : { size: 20, inside: true, wordInside: true, where: 'over its word' });
+                expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 700 ? 28 : 0);
                 expect(m.create.b - m.create.y, `a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);
                 expect(m.create.x, `inside the bar, ${at}`).toBeGreaterThanOrEqual(m.bar.x - 0.5);
                 expect(m.create.r, `inside the bar, ${at}`).toBeLessThanOrEqual(m.bar.r + 0.5);

@@ -12,6 +12,7 @@
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { KEYS, keyName } from '../music/pitch';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
+import { DOOR_PICTURES } from '../hub/doors';
 import { CREATE_ABOUT, createOf } from '../teach/place';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
@@ -131,19 +132,27 @@ function screen(head: HTMLElement, ...body: (Node | null)[]): void {
     root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
     head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 }
+/** A drawing given as SVG markup, as an element: decoration beside the words that say the same. */
+function drawing(markup: string): Element {
+    const holder = document.createElement('template');
+    holder.innerHTML = markup;
+    return holder.content.firstElementChild!;
+}
 /**
  * A screen's bar: the way back, its title, and the teaching settings where they apply. An area's activities also have
  * the way across to that area's Create (`create`), beside the way back, as a Create page has its way across to here.
+ * Each of the two carries the picture of where it leads: Create's is the one on the start menu's Create door (the door
+ * beside the one that was pressed to come here), and the settings' is the one on their own dialog.
  */
 function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
     const ways = el('div', { class: 'ways' }, el('a', { class: 'back', href: back.href }, back.label));
     if (create) {
         const link = createOf(create);
-        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, link.word));
+        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, drawing(DOOR_PICTURES.create), el('span', {}, link.word)));
     }
     const bar = el('header', { class: create ? 'bar with-create' : 'bar' }, ways, el('h1', { tabindex: '-1' }, title));
     if (withSettings) {
-        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, 'Teaching settings');
+        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, drawing(SETTINGS_PICTURES.title), el('span', {}, 'Teaching settings'));
         open.addEventListener('click', openSettings);
         bar.append(open);
     }

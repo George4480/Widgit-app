@@ -4,6 +4,41 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — One picture for one place: the way across to Create carries Create's own
+
+**Where this comes from:** the owner, 23 December 2026, with two pictures of the live site (a section's page with its
+two doors, and that section's Resources page): "the icons need to be the same when you are on the resources to then
+link to the creative section, it makes it harder to navigate and understand".
+
+A section's page has two doors, each with a picture: Resources (headphones and a tick) and Create (cards in their rows,
+the next slot empty, and a plus). From a Create page the way across to Resources had Resources' picture. From a
+Resources page the way across to Create had the word alone, so nothing tied it to the door beside the one just pressed.
+
+- **The way across to Create carries Create's picture**, on Rhythm's, Pitch's and Notation's Resources pages: the same
+  drawing as the door, before the word, in the words' colour. It is decoration, and the link's name is as it was
+  ("Rhythm: Create").
+- **The Teaching settings button carries the picture that is on its dialog** (three sliders), where the bar is one row.
+- **On a phone** Create's picture stands over its word, so the button is as wide as its word alone was. Measured at
+  320, 360, 390 and 412 px wide, in each section: every part of the bar is the size it was. The settings' picture is
+  left off there: with it the bar's first row is wider than a phone and both its ends wrap.
+- **One drawing, held once.** `src/hub/doors.ts` is new: the two doors' drawings as strings, with no page in it. The
+  start menu's page writes them out on its doors, since it is read before any script runs, and a test holds the two
+  the same.
+
+**Not changed, and the next place the two pages differ:** the way back. On a Resources page it is words ("Back to
+Rhythm"); on a Create page it is a picture of a way out over the section's name. For the owner to say.
+
+**Tests whose expectations changed**
+
+- `test/e2e/place.spec.ts`, "Create is beside the way back, goes to the section's Create, and that page's Resources
+  comes back" (one for each section): the link has one picture, the door's, 28 px, before its word; the Create page's
+  way across has Resources' pictogram; and the start menu's two doors have the drawings the ways across carry.
+- `test/e2e/place.spec.ts`, "in the bar at every width": where the picture is at each of the ten sizes, and whether the
+  settings' picture is shown.
+- `test/e2e/resources.spec.ts`, the settings' look: the button's picture is the dialog's.
+
+**New tests.** `test/unit/doors.test.ts`, three.
+
 ## Unreleased — Teaching settings: where do is, as a plain choice; and the dialog in the app's own look
 
 **Where this comes from:** the owner, 23 December 2026, four times over one afternoon.
