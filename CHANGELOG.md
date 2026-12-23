@@ -4,6 +4,18 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A destructive confirmation's title can be read (KD69)
+
+**Where this comes from:** known defect KD69, found building the package's dialogs on 18 December.
+- The title of a confirmation that takes something away ("Clear all uploads?", "Clear all tiles on this page?", the
+  export warning) was a fixed red, #c5221f, on the dialog's dark surface: about 1.9 to 1, under the 3 to 1 that large
+  text needs.
+- The title now takes the theme's own danger colour, as an export's message already did: 5.9 to 1 on the
+  dialog.
+- **Not changed:** the dialogs' words, buttons and behaviour; a neutral confirmation's title.
+- Tests: KD69's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
 ## Unreleased — A round or a canon that a presentation cannot show says so where it is set up (KD27)
 
 **Where this comes from:** known defect KD27, found in Release 0.

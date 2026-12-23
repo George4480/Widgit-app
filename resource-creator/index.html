@@ -899,7 +899,8 @@
         /* A dialog still scrolls its own contents, but a drag past either end stops there. */
         .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
-            color: #c5221f;
+            /* The theme's own danger colour, which is made to be read on the dialog. A fixed red was 1.9:1 there (KD69). */
+            color: var(--danger);
             margin-top: 0;
             display: flex;
             align-items: center;

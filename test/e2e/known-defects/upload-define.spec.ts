@@ -352,15 +352,12 @@ test('a PDF whose page area cuts the artwork can be read whole', {
     }
 });
 
-// KD69, found building the package's dialogs (18 December): a destructive confirmation's title is the stylesheet's red,
-// #c5221f, on the themed dialog (#363280): about 1.9:1, below even the 3:1 that large text needs. A neutral
-// confirmation's title, dark blue and 1.4:1 before, now takes the theme's title colour (package.spec.ts checks it).
-test.fail('a destructive confirmation\'s title can be read on the dialog: at least 3:1, as large text needs', {
-    tag: ['@known-defect', '@KD69', '@C02'],
-    annotation: {
-        type: 'known-defect',
-        description: 'showConfirm (index.tsx) gives a destructive confirmation the stylesheet\'s .warning-modal-title colour, #c5221f, which the theme never re-tints: 1.9:1 on the dialog\'s surface. To be fixed with the buttons and dialogs the owner is to see on one sheet first.',
-    },
+// KD69, found building the package's dialogs (18 December) and fixed (pending release): a destructive confirmation's
+// title was the stylesheet's red, #c5221f, on the themed dialog (#363280): about 1.9:1, below even the 3:1 that large
+// text needs. The stylesheet's rule now takes the theme's own danger colour, as the export's message already did. (A
+// neutral confirmation's title, dark blue and 1.4:1 before, takes the theme's title colour: package.spec.ts checks it.)
+test('a destructive confirmation\'s title can be read on the dialog: at least 3:1, as large text needs', {
+    tag: ['@KD69', '@C02'],
 }, async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, [fixtureFile('boards/a4p-4x4.pdf')]);
