@@ -16,7 +16,7 @@ import { armFault, exportFaults, faultsFired, hidePage } from '../support/export
 import { revealSettings } from '../support/settings';
 import {
     backToDefine, colourDistance, CUSTOM1_PINK, defineClick, defineDrag, finishOrder, freshProject, levelButton, navItems,
-    openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
+    modeButton, openOrder, orderReady, previewButton, recordTaps, replacePicture, SONG8_TAPS, SONG8_TIMINGS, stagesOf, stagesSwitch,
     syncReady, tapTiles, timedProject, timings,
 } from '../characterisation/c06-09-helpers';
 import {
@@ -567,12 +567,12 @@ test('after Undo restores the timing correction, the slider, its number and its 
     await expect.poll(shown, 'the first move undone').toEqual({ correction: 0, slider: '0', number: '0.00', words: '(with the music)', read: 'with the music' });
 });
 
-test.fail('a stage chosen on the Result view is announced in a polite live region there', {
-    tag: ['@known-defect', '@KD26', '@C10'],
-    annotation: {
-        type: 'known-defect',
-        description: 'Previewing a stage (setScaffoldPreviewLevel, index.tsx 4460) announces nothing, and the stage-look buttons announce through announceScaffold (index.tsx 4300) into #scaffold-status, which is in the Sync view, so nothing is read out on the Result view. Plan: known defect.',
-    },
+// KD26, fixed (pending release): what a stage control had just done was written into one line, #scaffold-status, which is
+// in the Sync view, so on the Result view nothing was read out. The Result view's practice section now has a line of
+// its own (#scaffold-result-status), a polite live region: it says which stage the preview and the videos show, and each
+// change made there.
+test('a stage chosen on the Result view is announced in a polite live region there', {
+    tag: ['@KD26', '@C10'],
 }, async ({ page }) => {
     await timedProject(page);
     await toResult(page);
@@ -581,6 +581,20 @@ test.fail('a stage chosen on the Result view is announced in a polite live regio
     expect((await hook(page, 'getStages')).config.previewLevel).toBe(1);
     const live = page.locator('#result-view').locator('[aria-live="polite"], [role="status"]').filter({ hasText: /stage 1/i });
     await expect(live.first(), 'a visible polite live region in the Result view that names stage 1').toBeVisible({ timeout: 2_000 });
+    // It is the practice section's own line, and it says which stage the preview and the videos show.
+    const said = page.locator('#scaffold-result-status');
+    await expect(said).toHaveAttribute('role', 'status');
+    await expect(said).toHaveAttribute('aria-live', 'polite');
+    const assigned = (await hook(page, 'getStages')).tiles.filter(Boolean).length;
+    await expect(said).toHaveText(`${assigned} tile(s) assigned. Previewing stage 1 — stripped tiles show the picture, with the word covered.`);
+    // A change to the stage's look is said there too, and full support again.
+    await modeButton(page, 'Word only', '#scaffold-result-mode-buttons').click();
+    await expect(said).toHaveText('Stage 1 now shows the word, with the picture covered.');
+    await previewButton(page, 'Full support', '#scaffold-result-preview-buttons').click();
+    await expect(said).toHaveText(`${assigned} tile(s) assigned. Previewing full support.`);
+    // With the stages switched off there is nothing to say.
+    await page.locator('#scaffold-result-enabled').uncheck();
+    await expect(said).toHaveText('');
 });
 
 test.fail('with a round on, a presentation mode that cannot show it says so where the round is set up', {

@@ -617,6 +617,7 @@ function init() {
             clearLevel: document.getElementById('scaffold-clear-level'),
             clearAll: document.getElementById('scaffold-clear-all'),
             status: document.getElementById('scaffold-status'),
+            resultStatus: document.getElementById('scaffold-result-status'),
             // Result-stage preview control (Preview & Export)
             resultEnabled: document.getElementById('scaffold-result-enabled') as HTMLInputElement,
             resultControls: document.getElementById('scaffold-result-controls'),
@@ -5813,8 +5814,10 @@ function scaffoldStepFor(flatIdx: number): SequenceStep | undefined {
     return effectiveSequence()[flatIdx];
 }
 
+// Said in both views' lines: the one on show is the one a screen reader reads out (KD26).
 function announceScaffold(msg: string) {
     if (dom.scaffold.status) dom.scaffold.status.textContent = msg;
+    if (dom.scaffold.resultStatus) dom.scaffold.resultStatus.textContent = msg;
 }
 
 // Toggle-assign a single occurrence to a removal level. Re-tapping the same
@@ -6021,17 +6024,19 @@ function updateNavStripScaffold() {
 
 function updateScaffoldStatus() {
     const sc = appState.scaffold;
-    if (!dom.scaffold.status) return;
-    if (!sc.enabled) { dom.scaffold.status.textContent = ''; return; }
+    if (!dom.scaffold.status || !dom.scaffold.resultStatus) return;
+    if (!sc.enabled) { dom.scaffold.status.textContent = dom.scaffold.resultStatus.textContent = ''; return; }
     const assigned = appState.symbols.filter(s => s.removalLevel).length;
+    const p = sc.previewLevel === 0
+        ? 'full support'
+        : `stage ${sc.previewLevel} — stripped tiles show ${SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, sc.previewLevel)].says}`;
+    // The Result view's line says what its preview and its videos show; tiles are assigned on the Sync view (KD26).
+    dom.scaffold.resultStatus.textContent = `${assigned} tile(s) assigned. Previewing ${p}.`;
     const lvl = sc.selectedAssignmentLevel;
     if (lvl > 0) {
         const says = SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, lvl)].says;
         dom.scaffold.status.textContent = `Assigning stage ${lvl}: tap tiles to strip them back from stage ${lvl} onwards, where they show ${says}. ${assigned} tile(s) assigned so far.`;
     } else {
-        const p = sc.previewLevel === 0
-            ? 'full support'
-            : `stage ${sc.previewLevel} — stripped tiles show ${SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, sc.previewLevel)].says}`;
         dom.scaffold.status.textContent = `${assigned} tile(s) assigned. Previewing ${p}. Choose a stage above to start assigning.`;
     }
 }

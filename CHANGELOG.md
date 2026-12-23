@@ -4,6 +4,20 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A practice stage chosen on the Result view is read out there (KD26)
+
+**Where this comes from:** known defect KD26, found in Release 0.
+- What a stage control had just done was written into one line, on the Sync view. On the Result view, where a stage is
+  chosen for the preview and the videos and where its look is set, nothing was read out by a screen reader, and
+  nothing was shown.
+- The Result view's practice section now has a line of its own, a polite live region. It says how many tiles are
+  assigned and which stage the preview and the videos show ("2 tile(s) assigned. Previewing stage 1 — stripped tiles
+  show the picture, with the word covered."), and each change made there ("Stage 1 now shows the word, with the
+  picture covered.").
+- **Not changed:** the Sync view's line and its words.
+- Tests: KD26's expected failure is an ordinary test (`known-defects/result-exports.spec.ts`) and reads more: the line's own words, its role, a change of a stage's look, full support again, and the stages switched off. Deliberate
+  breaks caught: 4 of 4.
+
 ## Unreleased — A pressed stage, preview or mode button keeps its highlight (KD23)
 
 **Where this comes from:** known defect KD23, found in Release 0.
