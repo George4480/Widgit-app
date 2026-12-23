@@ -3,11 +3,15 @@ import path from 'node:path';
 import { test, expect } from './support/test';
 import { contrastRatio, parseColour } from './support/colour';
 import { ROOT } from './support/fixtures';
+import { hook } from './support/app';
+import { beatMiddle } from './support/bells';
+import { NOTATION, makeVideo, presentation, writeTheFixture } from './support/stave';
 import type { Page } from '@playwright/test';
 
 /**
  * The start menu (docs/design/start-menu): the site's root page, shown at /?menu until it opens to
- * visitors (docs/delivery-plan.md, slice C). Four equal choices, each one link.
+ * visitors (docs/delivery-plan.md, slice C). Four equal choices, each one link. Over them, since
+ * 23 December 2026, one band for the three lanes: one more link, to Notation's Create.
  */
 // In the owner's order ("Rhythm, notation pitch seesong", read literally): the app is last. This list is the
 // expectation, written out apart from the page, so a reorder of the page is a failure here until it is meant.
@@ -20,6 +24,26 @@ const CARDS = [
 
 /** The cards that lead to a page of this site (Rhythm, Notation, Pitch); See Song's opens the app. */
 const AREA_CARDS = CARDS.filter((card) => card.href.startsWith('#'));
+
+/**
+ * The three lanes' band, over the four choices: one link to Notation's Create, where a tune is written and its video
+ * opens in three lanes. Its name is its heading and its drawn button's words, so each thing a visitor reads on it as a
+ * label is in the name a screen reader or a voice command is given; its description is the sentence between them.
+ * Written out apart from the page, as the cards are.
+ */
+const BAND = {
+    heading: 'See a tune three ways at once',
+    button: 'Make a three-lane video',
+    name: 'See a tune three ways at once Make a three-lane video',
+    description: 'Write a tune once. Its rhythm, its notation and its pitch play together in one video.',
+    href: NOTATION,
+    picture: '/src/hub/lanes-frame.png',
+} as const;
+/** What the band's picture is a copy of: the lanes' own golden frame of the brief's tune, in the middle of its second beat. */
+const BAND_FRAME = 'test/e2e/__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png';
+const band = (page: Page) => page.getByRole('link', { name: BAND.name, exact: true });
+/** Every link of the menu, in the order of the page: the band, then the four cards. */
+const LINKS = [BAND, ...CARDS] as const;
 
 const PHONE = { width: 390, height: 800 };
 const TABLET = { width: 768, height: 1024 };
@@ -37,21 +61,30 @@ const linkAt = (page: Page, x: number, y: number) =>
 test.describe('the start menu @hub', () => {
     test.use({ viewport: COMPUTER });
 
-    test('has four equal choices, each one link named by its word and described by its line @smoke', async ({ page }) => {
+    test('has four equal choices, each one link named by its word and described by its line, under one band for the three lanes @smoke', async ({ page }) => {
         await openMenu(page);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
         const menu = page.locator('#view-menu');
-        await expect(menu.getByRole('link')).toHaveCount(4);
+        await expect(menu.locator('.menu').getByRole('link'), 'the four choices').toHaveCount(4);
+        await expect(menu.getByRole('link'), 'and the band: five links, no more').toHaveCount(5);
+        // The band's button is drawn: the band is the link, and nothing on the menu is a button.
         await expect(menu.getByRole('button')).toHaveCount(0);
-        for (const { name, description, href } of CARDS) {
+        for (const { name, description, href } of LINKS) {
             const link = page.getByRole('link', { name, exact: true });
             await expect(link, name).toHaveAccessibleDescription(description);
             await expect(link, name).toHaveAttribute('href', href);
         }
-        // The same as the accessibility tree a screen reader is given.
+        // The band's name is what is read on it as a label: its heading and its button's words, each of them shown.
+        await expect(band(page).locator('.lanes-word')).toHaveText(BAND.heading);
+        await expect(band(page).locator('.lanes-go')).toHaveText(BAND.button);
+        expect(BAND.name).toBe(`${BAND.heading} ${BAND.button}`);
+        // The same as the accessibility tree a screen reader is given: the band first, then the list of four.
         await expect(page.locator('main')).toMatchAriaSnapshot(`
           - main:
             - heading "What would you like to do?" [level=1]
+            - link "See a tune three ways at once Make a three-lane video":
+              - /url: /resource-creator-notation/
+              - text: See a tune three ways at once Write a tune once. Its rhythm, its notation and its pitch play together in one video. Make a three-lane video
             - list:
               - listitem:
                 - link "Rhythm":
@@ -72,18 +105,18 @@ test.describe('the start menu @hub', () => {
         `);
     });
 
-    test('nothing inside a card is a second control, and the pictures are decorative', async ({ page }) => {
+    test('nothing inside a card or the band is a second control, and the pictures are decorative', async ({ page }) => {
         await openMenu(page);
-        for (const { name } of CARDS) {
+        for (const { name } of LINKS) {
             const card = page.getByRole('link', { name, exact: true });
             await expect(card.locator('a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'), name).toHaveCount(0);
             await expect(card.locator('img'), name).toHaveAttribute('alt', '');
         }
     });
 
-    test('each card shows its own picture, and the picture loads', async ({ page }) => {
+    test('each card and the band shows its own picture, and the picture loads', async ({ page }) => {
         await openMenu(page);
-        for (const { name, picture } of CARDS) {
+        for (const { name, picture } of LINKS) {
             const image = page.getByRole('link', { name, exact: true }).locator('img');
             // The build may rename a picture with its hash or put a small one inline in the page, so the card's
             // picture is identified by its bytes: what the card really shows is fetched and compared with the file
@@ -97,6 +130,33 @@ test.describe('the start menu @hub', () => {
             });
             expect(Buffer.from(shown, 'base64').equals(fs.readFileSync(path.join(ROOT, picture))), `${name} shows ${picture}`).toBe(true);
         }
+    });
+
+    test('the band\'s picture is a frame of a three-lane video as the app draws one now: the same file as the lanes\' own golden frame', () => {
+        // The golden frame is compared with what the app draws on every run (golden.spec.ts), so while the two files are
+        // the same the menu shows the lanes as they are. When the lanes' look changes and their frames are drawn again,
+        // this fails until the menu's picture is copied from the new frame and its record (src/art/PROVENANCE.json) updated.
+        const shown = fs.readFileSync(path.join(ROOT, BAND.picture));
+        const frame = fs.readFileSync(path.join(ROOT, BAND_FRAME));
+        expect(shown.equals(frame), `${BAND.picture} is ${BAND_FRAME}, byte for byte`).toBe(true);
+    });
+
+    test('a visitor sent straight to an area downloads none of the menu\'s pictures, the band\'s among them', async ({ page }) => {
+        // The menu's pictures are lazy and the menu is not shown, so nothing asks for them: the band's 76 KB among them.
+        const files = LINKS.map(({ picture }) => ({ picture, bytes: fs.readFileSync(path.join(ROOT, picture)) }));
+        const fetched: string[] = [];
+        page.on('response', async (res) => {
+            if (res.request().resourceType() !== 'image') return;
+            const body = await res.body().catch(() => null);
+            const hit = body && files.find((f) => f.bytes.equals(body));
+            if (hit) fetched.push(hit.picture);
+        });
+        await openMenu(page, '#rhythm');
+        await page.waitForLoadState('networkidle');
+        expect(fetched, 'on Rhythm\'s page').toEqual([]);
+        // And they are fetched when the menu is shown: the check above is of pictures that can be recognised.
+        await page.getByRole('link', { name: 'Back to the menu' }).click();
+        await expect.poll(() => [...new Set(fetched)].sort(), 'back on the menu').toEqual(files.map((f) => f.picture).sort());
     });
 
     // The picture's side is what the reference page's rules give: (1120 - 3 gaps of 38.4) / 4 on a computer,
@@ -141,6 +201,99 @@ test.describe('the start menu @hub', () => {
         });
     }
 
+    // The band's forms. On a computer: its picture, its heading and its sentence, and its button at the right. In a
+    // short computer window the sentence goes. On a tablet tall enough for all of it: the picture, the words beside
+    // it and the button under them. On a tablet that is not, and on a phone: a row, the picture and the heading.
+    const FORMS = [
+        { label: 'on a computer', size: COMPUTER, picture: 264, sentence: true, button: 'beside' },
+        { label: 'in a short computer window', size: { width: 1280, height: 600 }, picture: 135, sentence: false, button: 'beside' },
+        { label: 'on a tall tablet', size: { width: 820, height: 1180 }, picture: 220, sentence: true, button: 'under' },
+        { label: 'on a tablet', size: TABLET, picture: 220, sentence: false, button: 'none' },
+        { label: 'on a phone', size: PHONE, picture: 118, sentence: false, button: 'none' },
+    ] as const;
+    for (const { label, size, picture, sentence, button } of FORMS) {
+        test(`the band is over the four choices and as wide as they are, ${label}`, async ({ page }) => {
+            await page.setViewportSize(size);
+            await openMenu(page);
+            const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+            const whole = (await band(page).boundingBox())!;
+            const pic = await box('.lanes-pic');
+            const word = await box('.lanes-word');
+            const cards = await box('#view-menu .menu');
+            const heading = await box('h1:visible');
+            // Under the heading and over the cards, touching neither, and as wide as the row of cards.
+            expect(whole.y, 'under the heading').toBeGreaterThanOrEqual(heading.y + heading.height);
+            expect(cards.y - (whole.y + whole.height), 'clear of the cards').toBeGreaterThanOrEqual(12);
+            expect(Math.abs(whole.x - cards.x), 'its left edge is the cards\'').toBeLessThanOrEqual(1);
+            expect(Math.abs(whole.width - cards.width), 'its width is the cards\'').toBeLessThanOrEqual(1);
+            // The picture: this wide, 16 by 9 like the frame it is, and whole inside the band.
+            expect(Math.abs(pic.width - picture), `the picture's width, ${pic.width}`).toBeLessThanOrEqual(1);
+            expect(Math.abs(pic.height - pic.width * 9 / 16), 'the picture is 16 by 9').toBeLessThanOrEqual(1);
+            expect(pic.y, 'the picture is inside the band').toBeGreaterThanOrEqual(whole.y);
+            expect(pic.y + pic.height, 'the picture is inside the band').toBeLessThanOrEqual(whole.y + whole.height);
+            // The heading is beside the picture, and inside the band.
+            expect(word.x, 'the heading is beside the picture').toBeGreaterThanOrEqual(pic.x + pic.width);
+            expect(word.x + word.width, 'the heading is inside the band').toBeLessThanOrEqual(whole.x + whole.width);
+            await expect(band(page).locator('.lanes-desc'), 'its sentence')[sentence ? 'toBeVisible' : 'toBeHidden']();
+            await expect(band(page).locator('.lanes-go'), 'its button')[button === 'none' ? 'toBeHidden' : 'toBeVisible']();
+            if (button !== 'none') {
+                const go = await box('.lanes-go');
+                expect(go.height, 'the button is drawn at a button\'s height').toBeGreaterThanOrEqual(44);
+                expect(go.x + go.width, 'the button is inside the band').toBeLessThanOrEqual(whole.x + whole.width);
+                if (button === 'beside') expect(go.x, 'the button is at the right of the words').toBeGreaterThanOrEqual(word.x + word.width);
+                else {
+                    expect(go.y, 'the button is under the words').toBeGreaterThanOrEqual(word.y + word.height);
+                    expect(go.x, 'and beside the picture').toBeGreaterThanOrEqual(pic.x + pic.width);
+                }
+            }
+            // On a phone the band's heading starts where the rows' words start.
+            if (size === PHONE) expect(Math.abs(word.x - (await box('#view-menu .menu .word')).x), 'the heading is in line with the rows\' words').toBeLessThanOrEqual(1);
+            expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'nothing needs scrolling').toBe(true);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no sideways scroll').toBe(true);
+        });
+    }
+
+    test('the band gives up its own height before the four choices lose theirs: its picture is as big as the window leaves, and nothing needs scrolling', async ({ page }) => {
+        await openMenu(page);
+        const state = () => page.evaluate(() => ({
+            fits: document.documentElement.scrollHeight <= innerHeight,
+            sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            picture: document.querySelector('.lanes-pic')!.getBoundingClientRect().width,
+            tile: document.querySelector('#view-menu .tile')!.getBoundingClientRect().width,
+        }));
+        // Each window, and the width its picture has there (measured, 23 December 2026). On a computer the picture is
+        // whole (264 px) in a window 693 px tall or more and less below it; under 620 px the sentence goes and the
+        // picture takes some of its room; 592 px is the shortest window 1280 px wide that needs no scrolling (it was
+        // 484 px before the band). A tablet's two rows of cards leave the band a row: 945 px is the shortest at 768 px
+        // wide (841 px before). The last is the phone the other tests use.
+        const WINDOWS = [
+            [1280, 720, 264], [1280, 693, 264], [1280, 660, 209], [1280, 620, 143], [1280, 619, 168], [1280, 592, 128],
+            [1366, 657, 204], [1366, 625, 152], [1920, 1080, 264], [1920, 620, 143], [1024, 698, 215], [1000, 600, 135],
+            [820, 1180, 220], [820, 1100, 220], [999, 1100, 220], [768, 1024, 220], [768, 954, 126], [768, 945, 118], [999, 966, 118],
+            [390, 800, 118],
+        ] as const;
+        for (const [width, height, picture] of WINDOWS) {
+            await page.setViewportSize({ width, height });
+            const now = await state();
+            const where = `${width} x ${height}`;
+            expect(now.fits, `${where}: nothing needs scrolling`).toBe(true);
+            expect(now.sideways, `${where}: no sideways scroll`).toBe(false);
+            expect(Math.abs(now.picture - picture), `${where}: the picture is ${now.picture} px wide`).toBeLessThanOrEqual(1);
+        }
+        // The four choices are the size they were without the band: it takes none of their room.
+        for (const [width, height, tile] of [[1280, 720, 251], [1280, 592, 251], [768, 945, 268], [390, 800, 128]] as const) {
+            await page.setViewportSize({ width, height });
+            expect(Math.round((await state()).tile), `${width} x ${height}: a card's picture`).toBe(tile);
+        }
+        // In a window too short for both, the picture stops at its least and the page scrolls: it is never squeezed away.
+        for (const [width, height, least] of [[1280, 480, 128], [768, 800, 118], [390, 568, 118]] as const) {
+            await page.setViewportSize({ width, height });
+            const now = await state();
+            expect(Math.abs(now.picture - least), `${width} x ${height}: the picture at its least`).toBeLessThanOrEqual(1);
+            expect(now.sideways, `${width} x ${height}: no sideways scroll`).toBe(false);
+        }
+    });
+
     test('the layout changes at 1000 px and at 700 px, and nowhere between', async ({ page }) => {
         await openMenu(page);
         // How many different left edges the four pictures have: the number of columns.
@@ -171,6 +324,24 @@ test.describe('the start menu @hub', () => {
                 // And just outside the card is the page, not a link.
                 expect(await at(tile.x - 6, tile.y + tile.height / 2), `${where}: beside the card`).toBeNull();
             }
+            // The band is one target too: its picture, its edge, its heading, the space between them, and its sentence
+            // and its drawn button where they are shown.
+            const at = (x: number, y: number) => linkAt(page, x, y);
+            const where = `the band at ${size.width}`;
+            const whole = (await band(page).boundingBox())!;
+            const pic = (await band(page).locator('.lanes-pic').boundingBox())!;
+            const word = (await band(page).locator('.lanes-word').boundingBox())!;
+            expect(await at(pic.x + pic.width / 2, pic.y + pic.height / 2), `${where}: the picture`).toBe(BAND.href);
+            expect(await at(whole.x + whole.width / 2, whole.y + 1.5), `${where}: the edge`).toBe(BAND.href);
+            expect(await at(whole.x + 4, whole.y + whole.height / 2), `${where}: the padding`).toBe(BAND.href);
+            expect(await at(word.x + word.width / 2, word.y + word.height / 2), `${where}: the heading`).toBe(BAND.href);
+            expect(await at((pic.x + pic.width + word.x) / 2, pic.y + pic.height / 2), `${where}: between the picture and the words`).toBe(BAND.href);
+            for (const part of ['.lanes-desc', '.lanes-go']) {
+                const shown = await band(page).locator(part).boundingBox();
+                if (shown) expect(await at(shown.x + shown.width / 2, shown.y + shown.height / 2), `${where}: ${part}`).toBe(BAND.href);
+            }
+            expect(await at(whole.x - 6, whole.y + whole.height / 2), `${where}: beside the band`).toBeNull();
+            expect(await at(whole.x + whole.width / 2, whole.y + whole.height + 5), `${where}: between the band and the cards`).toBeNull();
         }
     });
 
@@ -188,7 +359,35 @@ test.describe('the start menu @hub', () => {
         }
     });
 
-    test('one Tab stop for each card, in order; Enter follows the link; the focus is drawn round the whole card', async ({ page }) => {
+    test('a click on the band\'s picture, and on its drawn button, and Enter on it, open Notation\'s Create', async ({ page }) => {
+        for (const how of ['.lanes-pic', '.lanes-go', 'Enter'] as const) {
+            await openMenu(page);
+            if (how === 'Enter') {
+                await band(page).focus();
+                await page.keyboard.press('Enter');
+            } else await band(page).locator(how).click();
+            await page.waitForURL(`**${NOTATION}`);
+            await expect(page.locator('#stave-maker'), `by ${how}: the stave, to write a tune on`).toBeVisible({ timeout: 20_000 });
+        }
+    });
+
+    test('the band keeps its promise: followed from the menu, a tune written once is a video in three lanes, with nothing else pressed @lanes', async ({ page }) => {
+        test.setTimeout(120_000);
+        await openMenu(page);
+        await band(page).click();
+        await page.waitForURL(`**${NOTATION}`);
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await expect(page.locator('#stave-maker')).toBeVisible();
+        // "Write a tune once": the brief's tune, by the page's own keys. "Make a three-lane video": the page's one button.
+        await writeTheFixture(page);
+        await makeVideo(page);
+        expect(await presentation(page), 'the video\'s style').toBe('lanes');
+        // And it is drawn so: the frame in the middle of the second beat, the one the band's picture is of, is the lanes'.
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(1)]))[0].notes, 'the frame of the second beat').toBe('lanes 1');
+    });
+
+    test('one Tab stop for the band and for each card, in order; Enter follows the link; the focus is drawn round the whole of each', async ({ page }) => {
         await openMenu(page);
         const focused = () => page.evaluate(() => {
             const el = document.activeElement as HTMLElement | null;
@@ -196,7 +395,8 @@ test.describe('the start menu @hub', () => {
             return a ? a.getAttribute('href') : (el ? el.tagName : null);
         });
         const background = parseColour(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
-        for (const { name, href } of CARDS) {
+        // The band is first in the page, so it is the first stop; then the four cards.
+        for (const { name, href } of LINKS) {
             await page.keyboard.press('Tab');
             expect(await focused(), `Tab to ${name}`).toBe(href);
             const ring = await page.getByRole('link', { name, exact: true }).evaluate((el) => {
@@ -208,7 +408,7 @@ test.describe('the start menu @hub', () => {
             expect(contrastRatio(parseColour(ring.colour), background), `${name}: the ring against the page`).toBeGreaterThanOrEqual(3);
         }
         await page.keyboard.press('Tab');
-        expect(await page.evaluate(() => document.activeElement?.closest('a.door') ?? null), 'a fifth Tab leaves the cards: four stops, no more').toBeNull();
+        expect(await page.evaluate(() => document.activeElement?.closest('#view-menu a') ?? null), 'a sixth Tab leaves the menu: five stops, no more').toBeNull();
         await page.keyboard.press('Shift+Tab');
         expect(await focused(), 'Shift+Tab comes back to the last card, the app').toBe(CARDS[CARDS.length - 1].href);
         await page.keyboard.press('Shift+Tab');
@@ -219,11 +419,11 @@ test.describe('the start menu @hub', () => {
         await expect(page.getByRole('heading', { level: 1 }), 'Enter on Notation').toHaveText('Notation');
     });
 
-    test('a card never collapses below 44 px each way', async ({ page }) => {
-        for (const size of [COMPUTER, TABLET, PHONE]) {
+    test('a card, and the band, never collapses below 44 px each way', async ({ page }) => {
+        for (const size of [COMPUTER, TABLET, PHONE, { width: 1280, height: 480 }, { width: 320, height: 568 }]) {
             await page.setViewportSize(size);
             await openMenu(page);
-            for (const { name } of CARDS) {
+            for (const { name } of LINKS) {
                 const box = (await page.getByRole('link', { name, exact: true }).boundingBox())!;
                 expect(box.width, `${name} at ${size.width}`).toBeGreaterThanOrEqual(44);
                 expect(box.height, `${name} at ${size.width}`).toBeGreaterThanOrEqual(44);
@@ -242,12 +442,21 @@ test.describe('the start menu @hub', () => {
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), where).toBe(true);
             // Four rows are taller than a short phone: the page grows and scrolls, and its heading is not pushed out of reach above it.
             expect((await page.locator('h1:visible').boundingBox())!.y, `the heading, ${where}`).toBeGreaterThanOrEqual(0);
-            for (const { name } of CARDS) {
+            for (const { name } of LINKS) {
                 const box = (await page.getByRole('link', { name, exact: true }).boundingBox())!;
                 expect(box.x, `${name}, ${where}`).toBeGreaterThanOrEqual(0);
                 expect(box.x + box.width, `${name}, ${where}`).toBeLessThanOrEqual(width);
                 expect(box.y, `${name}, ${where}`).toBeGreaterThanOrEqual(0);
             }
+            // The band's heading is whole inside the band: beside the picture, or beneath it when the text is too large for that.
+            const whole = (await band(page).boundingBox())!;
+            const word = (await band(page).locator('.lanes-word').boundingBox())!;
+            expect(word.x, `the band's heading, ${where}`).toBeGreaterThanOrEqual(whole.x);
+            expect(word.x + word.width, `the band's heading, ${where}`).toBeLessThanOrEqual(whole.x + whole.width + 0.5);
+            expect(word.y + word.height, `the band's heading, ${where}`).toBeLessThanOrEqual(whole.y + whole.height + 0.5);
+            const pic = (await band(page).locator('.lanes-pic').boundingBox())!;
+            if (percent === 100) expect(word.x, `the band's heading is beside its picture, ${where}`).toBeGreaterThanOrEqual(pic.x + pic.width);
+            else expect(word.y, `the band's heading has dropped beneath its picture, ${where}`).toBeGreaterThanOrEqual(pic.y + pic.height);
             // Reachable by a visitor's own scrolling (a wheel, not a script): if the page is taller than the screen it
             // scrolls, the last card's bottom comes on screen, and back at the top the heading is on screen. If it is not
             // taller, every card is already wholly on screen.
@@ -301,16 +510,48 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
                 const ratio = contrastRatio(parseColour(await read(selector)), ground);
                 expect(ratio, `${selector} against the page`).toBeGreaterThanOrEqual(4.5);
             }
-            await page.keyboard.press('Tab');
-            // The first Tab stop is the first card, whichever card the order puts first.
-            const focus = await page.getByRole('link', { name: CARDS[0].name, exact: true }).evaluate((el) => {
+            // The band's words are read on the band's own ground, and its button's on the button's. The band is told
+            // from the page by its edge (its fill is close to the page's), and the button from the band by its fill.
+            const style = (selector: string) => page.locator(selector).first().evaluate((el) => {
                 const st = getComputedStyle(el);
-                return { colour: st.outlineColor, style: st.outlineStyle, width: parseFloat(st.outlineWidth) };
+                return { colour: st.color, ground: st.backgroundColor, edge: st.borderTopColor };
             });
-            // An outline that is not drawn still reports a colour (the text's), so its style and width are asserted too.
-            expect(focus.style, 'the focus is drawn').toBe('solid');
-            expect(focus.width, 'the focus outline is at least 3 px').toBeGreaterThanOrEqual(3);
-            expect(contrastRatio(parseColour(focus.colour), ground), 'the focus ring against the page').toBeGreaterThanOrEqual(3);
+            const whole = await style('.lanes-door');
+            const bandGround = parseColour(whole.ground);
+            for (const selector of ['.lanes-word', '.lanes-desc']) {
+                expect(contrastRatio(parseColour((await style(selector)).colour), bandGround), `${selector} against the band`).toBeGreaterThanOrEqual(4.5);
+            }
+            const go = await style('.lanes-go');
+            expect(contrastRatio(parseColour(go.colour), parseColour(go.ground)), 'the button\'s words against the button').toBeGreaterThanOrEqual(4.5);
+            expect(contrastRatio(parseColour(go.ground), bandGround), 'the button against the band').toBeGreaterThanOrEqual(3);
+            expect(contrastRatio(parseColour(whole.edge), ground), 'the band\'s edge against the page').toBeGreaterThanOrEqual(3);
+            // The band is dressed as the cards are: a card's edge, the page's own colour for its heading and a line's for
+            // its sentence, and no underline, though it is a link.
+            const tile = await style('#view-menu .tile');
+            expect(whole.edge, 'the band\'s edge is a card\'s').toBe(tile.edge);
+            expect((await style('.lanes-word')).colour, 'the heading is in the page\'s colour').toBe(await read('h1'));
+            expect((await style('.lanes-desc')).colour, 'the sentence is in a line\'s colour').toBe(await read('.desc'));
+            expect(await band(page).evaluate((el) => getComputedStyle(el).textDecorationLine), 'the band is not underlined').toBe('none');
+            // Asked for more contrast it takes the cards' ground, and its button the words' colour; otherwise it is the
+            // softer of the two fills, and its button the page's primary colour.
+            const more = look.name === 'the computer asks for more contrast';
+            expect(whole.ground === tile.ground, 'the band\'s ground is a card\'s only when more contrast is asked for').toBe(more);
+            expect(go.ground === await read('h1'), 'the button is the words\' colour only when more contrast is asked for').toBe(more);
+            // The first Tab stop is the band and the second the first card, whichever card the order puts first.
+            const rings: string[] = [];
+            for (const { name } of [BAND, CARDS[0]]) {
+                await page.keyboard.press('Tab');
+                const focus = await page.getByRole('link', { name, exact: true }).evaluate((el) => {
+                    const st = getComputedStyle(el);
+                    return { colour: st.outlineColor, style: st.outlineStyle, width: parseFloat(st.outlineWidth) };
+                });
+                // An outline that is not drawn still reports a colour (the text's), so its style and width are asserted too.
+                expect(focus.style, `${name}: the focus is drawn`).toBe('solid');
+                expect(focus.width, `${name}: the focus outline is at least 3 px`).toBeGreaterThanOrEqual(3);
+                expect(contrastRatio(parseColour(focus.colour), ground), `${name}: the focus ring against the page`).toBeGreaterThanOrEqual(3);
+                rings.push(focus.colour);
+            }
+            expect(rings[0], 'the band\'s ring is a card\'s').toBe(rings[1]);
             // An area's page is read in the same look: its sentence, its two cards and its way back.
             for (const [area, selectors] of [['rhythm', ['.lead', '.word', '.desc', '.back']], ['notation', ['.lead', '.word', '.desc', '.back']], ['pitch', ['.lead', '.word', '.desc', '.back']]] as const) {
                 await page.evaluate((a) => { location.hash = `#${a}`; }, area);
@@ -330,7 +571,7 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
         });
     }
 
-    test('forced colours: the card is edged in the text colour, 3 px at every width, with a highlight on a hover; the focus is drawn', async ({ page }) => {
+    test('forced colours: the card and the band are edged in the text colour, 3 px at every width, with a highlight on a hover; the focus is drawn', async ({ page }) => {
         await page.emulateMedia({ forcedColors: 'active' });
         const system = (name: string) => page.evaluate((n) => {
             const probe = document.createElement('i');
@@ -356,13 +597,30 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
             }
             await card('Rhythm').hover();
             expect((await edge('Rhythm')).colour, `a hover at ${size.width}`).toBe(highlight);
-            await page.mouse.move(0, 0);
-            await page.keyboard.press('Tab');
-            const ring = await card(CARDS[0].name).evaluate((el) => {
+            // The band has no fill of its own here either: it is its edge, and its drawn button an edge inside it.
+            const bandEdge = () => band(page).evaluate((el) => {
                 const st = getComputedStyle(el);
-                return { style: st.outlineStyle, width: st.outlineWidth, colour: st.outlineColor };
+                return { width: st.borderTopWidth, style: st.borderTopStyle, colour: st.borderTopColor, shadow: st.boxShadow };
             });
-            expect(ring, `the focus at ${size.width}`).toEqual({ style: 'solid', width: '4px', colour: highlight });
+            await page.mouse.move(0, 0);
+            expect(await bandEdge(), `the band at ${size.width}`).toEqual({ width: '3px', style: 'solid', colour: canvasText, shadow: 'none' });
+            if (size === COMPUTER) {
+                expect(await band(page).locator('.lanes-go').evaluate((el) => {
+                    const st = getComputedStyle(el);
+                    return { width: st.borderTopWidth, style: st.borderTopStyle, colour: st.borderTopColor };
+                }), 'the band\'s button').toEqual({ width: '2px', style: 'solid', colour: canvasText });
+            }
+            await band(page).hover();
+            expect((await bandEdge()).colour, `a hover on the band at ${size.width}`).toBe(highlight);
+            await page.mouse.move(0, 0);
+            for (const { name } of [BAND, CARDS[0]]) {
+                await page.keyboard.press('Tab');
+                const ring = await card(name).evaluate((el) => {
+                    const st = getComputedStyle(el);
+                    return { style: st.outlineStyle, width: st.outlineWidth, colour: st.outlineColor };
+                });
+                expect(ring, `the focus on ${name} at ${size.width}`).toEqual({ style: 'solid', width: '4px', colour: highlight });
+            }
         }
     });
 
@@ -375,14 +633,28 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
         await card.hover();
         await expect.poll(plate, 'the plate changes on a hover').not.toBe(before);
         expect(await card.boundingBox(), 'the card did not move').toEqual(box);
+        // The band answers one the same way, and its sentence is still read on the ground a hover gives it.
+        await page.mouse.move(0, 0);
+        const ground = () => band(page).evaluate((el) => getComputedStyle(el).backgroundColor);
+        const still = await ground();
+        const bandBox = await band(page).boundingBox();
+        await band(page).hover();
+        await expect.poll(ground, 'the band changes on a hover').not.toBe(still);
+        expect(await band(page).boundingBox(), 'the band did not move').toEqual(bandBox);
+        const sentence = await band(page).locator('.lanes-desc').evaluate((el) => getComputedStyle(el).color);
+        await expect.poll(async () => contrastRatio(parseColour(sentence), parseColour(await ground())), 'the sentence against the hovered band').toBeGreaterThanOrEqual(4.5);
     });
 
     test('nothing moves on a hover when the computer asks for less motion', async ({ page }) => {
-        const transition = () => page.locator('.tile').first().evaluate((el) => getComputedStyle(el).transitionDuration);
+        const transition = (selector = '.tile') => page.locator(selector).first().evaluate((el) => getComputedStyle(el).transitionDuration);
         await openMenu(page);
         expect(await transition(), 'with no preference there is a short fade').toMatch(/^0\.15s(?:, 0\.15s)*$/);
+        expect(await transition('.lanes-door'), 'and on the band').toMatch(/^0\.15s(?:, 0\.15s)*$/);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         expect(await transition(), 'asked for less motion').toMatch(/^0s(?:, 0s)*$/);
+        expect(await transition('.lanes-door'), 'the band, asked for less motion').toMatch(/^0s(?:, 0s)*$/);
+        await band(page).hover();
+        expect(await band(page).evaluate((el) => getComputedStyle(el).transform), 'the band is not moved by a hover').toBe('none');
         // Nothing is moved by a hover at any time: no transform.
         const rhythm = page.getByRole('link', { name: 'Rhythm', exact: true });
         await rhythm.hover();
@@ -463,11 +735,11 @@ test.describe('the areas\' pages @hub', () => {
             await expect(page.locator(`#view-${area}`), hash).toBeVisible();
             await expect(page.locator('#view-menu'), hash).toBeHidden();
         }
-        // And without a hash, or with one that names no area, the menu itself, with its four links.
+        // And without a hash, or with one that names no area, the menu itself, with its five links: the band and the four.
         for (const hash of ['', '#bogus']) {
             await page.goto('about:blank');
             await openMenu(page, hash);
-            await expect(page.locator('#view-menu').getByRole('link')).toHaveCount(4);
+            await expect(page.locator('#view-menu').getByRole('link')).toHaveCount(5);
             for (const area of ['rhythm', 'notation', 'pitch']) await expect(page.locator(`#view-${area}`)).toBeHidden();
         }
     });
@@ -489,12 +761,15 @@ test.describe('the areas\' pages @hub', () => {
 // so the pixels are not identical. The thresholds are about twice what the first run measured (mean error per
 // channel, share of pixels more than 16 levels out: 1280 x 720: 0.28 and 0.55%; 768 x 1024: 0.34 and 0.69%;
 // 390 x 800: 0.35 and 0.72%), then frozen. Which picture is in which card is checked by a test of its own.
+// With the band (23 December 2026; its picture is the same file in both pages) the same thresholds hold: 1280 x 720:
+// 0.27 and 0.52%; 768 x 1024: 0.34 and 0.71%; 390 x 800: 0.32 and 0.72%; and at the two sizes added for the band's
+// other forms, 1280 x 600: 0.39 and 0.74%; 820 x 1180: 0.31 and 0.64%.
 test.describe('the start menu matches the reference design @hub', () => {
     const MIME: Record<string, string> = { '.html': 'text/html', '.png': 'image/png', '.woff2': 'font/woff2' };
 
     /** Serve the reference page, its fonts and its pictures from the repository, as if at the same origin. */
     async function serveReference(page: Page): Promise<void> {
-        await page.route(/\/(?:docs|src\/assets\/fonts|src\/hub\/icons)\//, (route) => {
+        await page.route(/\/(?:docs|src\/assets\/fonts|src\/hub)\//, (route) => {
             const url = new URL(route.request().url());
             const file = path.join(ROOT, decodeURIComponent(url.pathname));
             if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
@@ -509,13 +784,18 @@ test.describe('the start menu matches the reference design @hub', () => {
         return [...document.images].every((im) => im.naturalWidth > 0);
     });
 
-    const RECTS = ['h1', '.menu', ...[1, 2, 3, 4].flatMap((n) => ['.tile', '.word', '.desc'].map((part) => `.menu li:nth-child(${n}) ${part}`))];
+    // The band's parts are in the list at every size: one that is not shown (its sentence and its button, in a row) has
+    // an empty box in both pages.
+    const RECTS = ['h1', '.lanes-door', '.lanes-pic', '.lanes-word', '.lanes-desc', '.lanes-go', '.menu',
+        ...[1, 2, 3, 4].flatMap((n) => ['.tile', '.word', '.desc'].map((part) => `.menu li:nth-child(${n}) ${part}`))];
     const rects = (page: Page) => page.evaluate((selectors) => selectors.map((s) => {
         const r = document.querySelector(s)!.getBoundingClientRect();
         return [s, r.x, r.y, r.width, r.height] as [string, number, number, number, number];
     }), RECTS);
 
-    for (const size of [COMPUTER, TABLET, PHONE]) {
+    // The three sizes the menu has always been compared at, and two more for the band's other forms: a short computer
+    // window (no sentence) and a tablet tall enough for all of it (the button under the words).
+    for (const size of [COMPUTER, TABLET, PHONE, { width: 1280, height: 600 }, { width: 820, height: 1180 }]) {
         test(`at ${size.width} x ${size.height}`, async ({ page }) => {
             await page.setViewportSize(size);
             await serveReference(page);

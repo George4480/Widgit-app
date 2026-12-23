@@ -1206,6 +1206,47 @@ Firefox and WebKit job runs them.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
 
+**The three lanes' band** (23 December 2026) stands over the four cards, and `hub.spec.ts` has 45 tests where it had
+33. The tests that went over the four cards go over the band as well (`LINKS`): nothing inside it a second control,
+its picture decoration, its own picture loaded, a target of 44 px, the keyboard, a hover, every look, forced colours,
+reduced motion, 320 px with enlarged text, and the first paint. New for the band:
+- one link named "See a tune three ways at once Make a three-lane video", described by its sentence, first of five in
+  the menu's reading order, with the four cards after it as they were;
+- its picture is the frame the tests keep of the lanes (`__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png`), byte
+  for byte, so a change to how the lanes are drawn fails here until the picture is copied again;
+- a visitor sent straight to an area fetches none of the menu's pictures;
+- its five forms, each at a window size: a computer (the picture 264 px wide, the sentence and the button); a short
+  computer window, 1280 x 600 (135 px, no sentence); a tablet with room, 820 x 1180 (the button under the words); a
+  tablet without, 768 x 1024 (a row, 220 px); a phone, 390 x 800 (a row, 118 px, the heading in line with the cards'
+  words);
+- "the band gives up its own height": twenty window sizes with the picture's width at each, to a pixel, and the four
+  cards' size unchanged at every one; and the least height at which the page fits with nothing scrolled, in each of
+  the three layouts;
+- pressed, and by Enter, it opens Notation's Create;
+- "the band keeps its promise": from the band, the brief's tune is written and its video made, and the video is in
+  the lanes and drawn in them. If a new video stops opening in the lanes, the band's words are untrue and this fails;
+- Tab reaches the band and then the four cards, and a sixth Tab leaves the menu;
+- its colours in each look: the words against the band 4.5 to 1 or more, the button's words against the button the
+  same, the button against the band 3 to 1, the band's edge against the page 3 to 1; its edge and its ground a
+  card's; no underline; its focus ring a card's.
+
+The comparison with the reference page is at five sizes now (1280 x 600 and 820 x 1180 added), with the band's parts
+among the boxes that must match to half a pixel. Measured on the first run: 0.27 and 0.52% at 1280 x 720, 0.34 and
+0.71% at 768 x 1024, 0.32 and 0.72% at 390 x 800, 0.39 and 0.74% at 1280 x 600, 0.31 and 0.64% at 820 x 1180. The
+limits are as they were (0.7 and 1.5%).
+
+The band was broken on purpose in 33 ways, one at a time, and each was caught by a failing check, none by a failed
+build or a wait run out: the wrong page, a name without the button's words, no description, a picture that is read
+out, Tab passing it by, another picture, the picture's file changed, each of the sizes at which a form begins, a
+form showing what it should have given up, a picture too large for a phone, no focus ring, a faint sentence, each
+rule for forced colours and for more contrast, no hover, a fade under reduced motion, a band narrower than the cards,
+a picture fetched by a visitor sent straight to an area, a reference page that says something else, a tune that no
+longer opens in the lanes, a button too low, a real button inside the link, underlined words, a phone's page that no
+longer fits, a heading squeezed beside the picture with enlarged text, and a button the colour of the band.
+
+Not tested: the rule for the height a phone really shows (`dvh`), which Chromium on a computer cannot try; and
+anything a person must judge, such as whether the picture can be read at 118 px.
+
 ## Rhythm: the board maker
 
 The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:

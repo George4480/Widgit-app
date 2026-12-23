@@ -2,7 +2,7 @@
 
 The page the website opens to: the heading "What would you like to do?" and four equal choices, **See Song**, **Rhythm**, **Pitch** and **Notation**. See Song is the app as it is, one selection away. Rhythm, Pitch and Notation are three new areas beside it, not features inside it.
 
-This folder is the visual specification. The page that ships (the site's root page, `index.html`, with `src/hub/`) is built from it and tested against it: `test/e2e/hub.spec.ts` lays the two side by side at 1280 × 720, 768 × 1024 and 390 × 800 and requires every box to match to within half a pixel and nearly every pixel to agree.
+This folder is the visual specification. The page that ships (the site's root page, `index.html`, with `src/hub/`) is built from it and tested against it: `test/e2e/hub.spec.ts` lays the two side by side at 1280 × 720, 768 × 1024 and 390 × 800, and since the band at 1280 × 600 and 820 × 1180 as well, and requires every box to match to within half a pixel and nearly every pixel to agree.
 
 | File | What it is |
 |---|---|
@@ -12,6 +12,35 @@ This folder is the visual specification. The page that ships (the site's root pa
 **Words and pictures.** The pictures and lines for Rhythm, Pitch and Notation were supplied by the owner; the lines are from the owner's overview of the three areas ("Say, clap and read rhythm patterns", "Solfege, letter names and singing", "Reading music on the staff"). The Pitch line now reads "Solfege, pitch names and singing" (2026-12-16): the owner calls C, D, E … pitches, not letters. The Notation line now reads "Reading music on the stave" (2026-12-22, the owner's word list): the app says stave everywhere else. The mock-up picture was made before that and still shows "letter names". The line under See Song is still a placeholder, written from the site's own description. In this reference page the See Song picture is the logo's mark, cut from the logo master (`docs/brand/seesong-logo.png`) by CSS, so the reference holds no second copy of that artwork; the real page uses a file cut from the same master (step 2).
 
 **Order.** Rhythm, Notation, Pitch, See Song. The owner answered "Rhythm, notation pitch seesong"; this reads it literally, so the app is last and Notation comes before Pitch. It is the third order the owner has given: the overview sheet has Rhythm, Pitch, Notation, and an earlier listing in conversation was Pitch, Rhythm, See Song, Notation. Changing it moves one list item here and the same one in the page that ships, and the tests that name the order (step 2) fail until they follow. Two things to look at on a phone before the menu opens to the public (slice F): See Song becomes the bottom row, so the existing audience scrolls to it; and Notation is second but is built last, so until it has content its tile leads to a placeholder.
+
+## The three lanes' band (2026-12-23)
+
+Over the four choices stands a band: one link, as wide as they are, for the one thing three of them make together, a
+tune shown as its rhythm, its notation and its pitch at once. The owner asked for the three lanes to be "the reason and
+start option" on 23 December 2026, was sent five pictures of this band, and answered "yes, build the band".
+
+| Part | What it is |
+|---|---|
+| The picture | A frame of the app's own lanes video: the brief's tune in the middle of its second beat, 16 by 9. `src/hub/lanes-frame.png` is a byte copy of the frame the tests keep (`test/e2e/__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png`), and a test holds the two equal |
+| The heading | "See a tune three ways at once" |
+| The sentence | "Write a tune once. Its rhythm, its notation and its pitch play together in one video." |
+| The button | "Make a three-lane video". It is drawn: the whole band is the link, to Notation's Create |
+
+**Its forms.** The band gives up its own height before the four choices lose theirs.
+
+| Window | The band |
+|---|---|
+| 1000 px wide or more, about 693 px tall or more | the picture (264 px wide), the heading and the sentence, the button at the right |
+| 1000 px wide or more, shorter | the picture smaller, to 128 px; under 620 px tall, no sentence |
+| 701 to 999 px wide, 1100 px tall or more | the picture, the words beside it, the button under the words |
+| 701 to 999 px wide, shorter | a row: the picture (to 220 px) and the heading |
+| 700 px wide or less | a row: the picture (118 px) and the heading, in line with the cards' words |
+
+For a screen reader it is one link, named by its heading and its button's words and described by its sentence. Tab
+reaches it before the four cards. Its colours are the cards': the same ground, edge and focus ring, in every look.
+
+`start-menu-mock.png` was made before the band and does not show it. The reference page, `index.html`, has the band
+and is the specification the real page is tested against.
 
 ## What the real page must do
 
