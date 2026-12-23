@@ -4,6 +4,27 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Two defects recorded from the review of 22 December (KD134, KD135)
+
+Where this comes from: the review of 22 December read See Song's own code beside the pages that make a board or a tune,
+and listed what it found there. Each finding was looked at in the browser on 23 December. These two are real and wait
+for work that is not on `main` yet; a third, the keys that take tiles out, is mended in an entry of its own (KD136).
+
+- **KD134: the Clear question says "This can't be undone.", and it can.** Clear on the Refine Grid view takes a step of
+  Undo like any other edit: on the reference board one Undo put back all 16 tiles with their places in the order, and
+  Redo cleared them again. The words are in the Clear handler, which is held as it is on `main` until the questions the
+  other pages ask in their own words have landed there; the mend is to those words, and waits for that.
+- **KD135: the report on a project that has opened speaks See Song's words on every page.** On a page that makes a board
+  of cards it said "2 cues, none timed yet." of two cards, and, once the video was made, "The vocal track,
+  "my-board-full.wav"." and "The backing track, "my-board-backing.wav"." of two tracks the page had made by itself. The
+  report's words are written where nothing is known of the page they are shown on. The words wanted belong to each
+  page, and the module that holds a page's own words is not on `main` yet; the mend asks that module, so that a page's
+  words are written once.
+- Nothing in the app is changed by this entry.
+- Tests: two expected failures added (`known-defects/upload-define.spec.ts`,
+  `known-defects/project-undo-settings.spec.ts`). Each was run once as an ordinary test and fails on its last line for
+  the reason recorded: the question's words as quoted, and "2 cues" where "2 cards" is expected.
+
 ## Unreleased — The video picker's sensitivity slider changes which tiles are found (KD08)
 
 **Where this comes from:** known defect KD08, found in Release 0.

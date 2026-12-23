@@ -371,3 +371,27 @@ test('a destructive confirmation\'s title can be read on the dialog: at least 3:
     ]);
     expect(contrastRatio(parseColour(fg), parseColour(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
 });
+
+// ---- Found in the Refine Grid view by the review of 22 December ------------------
+
+// KD134: the question Clear asks before it takes a page's tiles away says that they cannot be brought back.
+test.fail('the Clear question does not say its tiles are gone for good, when Undo brings them back', {
+    tag: ['@known-defect', '@KD134', '@C05'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The Clear handler of the Refine Grid view (dom.define.btnClear, index.tsx) asks "This removes all N tile(s) defined on this page, along with their ordering. This can\'t be undone." It then takes a step of Undo like any other edit, and one Undo puts every tile back, with its place in the order. The words were true before Undo covered the Refine Grid view (KD13) and were left behind.',
+    },
+}, async ({ page }) => {
+    await startKaraoke(page);
+    const tiles = async () => (await hook(page, 'getPages'))[0].tiles.length;
+    const before = await tiles();
+    expect(before, 'the board\'s tiles').toBe(16);
+    await page.locator('#btn-clear-page').click();
+    const question = page.locator('.warning-modal-overlay:not([id])');
+    const words = await question.locator('.warning-modal-body').innerText();
+    await question.getByRole('button', { name: 'Clear tiles' }).click();
+    expect(await tiles(), 'cleared').toBe(0);
+    await page.locator('#btn-global-undo').click();
+    expect(await tiles(), 'one Undo brings every tile back').toBe(before);
+    expect(words, 'the question, asked of tiles that one Undo brings back').not.toMatch(/can.t be undone|cannot be undone/i);
+});
