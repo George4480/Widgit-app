@@ -97,11 +97,14 @@ the teacher says otherwise.
   before, of three). On a shorter phone the tallest scroll inside the dialog with Done kept in view, as Time did
   before: at 390 x 664, Tempo and where do is.
 - **Reached by the keyboard**, a switch is ringed itself (its words are not boxed as well) and a card is ringed whole.
-- **In the other looks.** More contrast: black and white, and yellow for what is on or chosen; a chosen card is white
-  on black with a yellow edge and a yellow tick; and the dialog's foot, where Done is, is black with the rest (it had
-  been left the ordinary look's purple, before this change too). Forced colours: a switch is the system's own tick box
-  again, a chosen card is told by a thicker edge, and the drawn tick is left out. Less motion, the computer's or the
-  app's own Reduce animation: a switch's knob does not slide.
+- **In the other looks.** More contrast: black and white, with the colours the ordinary look has. Each of them stands
+  out from black by 5.9 to 1 or more (the teal by 7.8), so a person who asks for more contrast keeps the colours that
+  say what is what: a group's own on its top edge and behind its drawing, and the teal for what is on or chosen. A
+  chosen card is white on black with a teal edge and a teal tick. The dialog's foot, where Done is, is black with the
+  rest (it had been left the ordinary look's purple, before this change too). The owner's own pictures of the live
+  site, the same day, were in this look. Forced colours: a switch is the system's own tick box again, a chosen card is
+  told by a thicker edge, and the drawn tick is left out. Less motion, the computer's or the app's own Reduce
+  animation: a switch's knob does not slide.
 
 **Found in this change's own first forms, by measuring, and mended before it was sent.** (1) With where do is at the
 foot of What is heard, that drawer open was 860 px on a 390 x 800 phone, 90 more than there is, where it had been 632:

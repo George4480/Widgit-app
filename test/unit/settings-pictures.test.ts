@@ -76,6 +76,7 @@ describe('the teaching settings\' drawings', () => {
         expect(ratio(PALE, SETTINGS_ON_DEEP), 'pale words on the deep teal').toBeGreaterThanOrEqual(4.5);
         expect(ratio(PALE, SETTINGS_ON), 'on the teal itself they would not: hence the deep one').toBeLessThan(4.5);
         expect(ratio(SETTINGS_INK, SETTINGS_ON), 'a switch\'s dark knob on the teal').toBeGreaterThanOrEqual(4.5);
+        expect(ratio(SETTINGS_ON, '#000000'), 'the teal on black, for a person who asks for more contrast').toBeGreaterThanOrEqual(7);
         // Deep, and still a teal: more of the teal than of the dark it is mixed into, and greener and bluer than it is red.
         const [r, g, b] = [0, 1, 2].map((i) => parseInt(SETTINGS_ON_DEEP.slice(1 + 2 * i, 3 + 2 * i), 16));
         expect(g > r * 2 && b > r * 2).toBe(true);

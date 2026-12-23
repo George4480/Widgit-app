@@ -1365,8 +1365,9 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   a switch told by where its knob is; every piece of wording 4.5 to 1 or more against what it stands on (7 to 1 with
   more contrast); every row and card a target of 44 px or more; a press on a chosen card's middle still a press on its
   button; all of it in view with nothing to scroll at 1280 x 720 and 768 x 1024, and no words running out of their
-  card; with more contrast, black, white and yellow, a chosen card white on black with a yellow edge and tick, and
-  the dialog's foot black with the rest; in forced colours, the system's own tick box, a thicker edge on a chosen card
+  card; with more contrast, black and white with the ordinary look's colours (each 4.5 to 1 or more from black, the
+  teal 7 or more): a group's own on its top edge and behind its drawing, the teal for what is on, a chosen card white
+  on black with a teal edge and tick, and the dialog's foot black with the rest; in forced colours, the system's own tick box, a thicker edge on a chosen card
   and no drawn tick; with less motion (the computer's, or Reduce animation) a switch that does not slide; a switch
   ringed itself where the keyboard is;
 - the settings on a phone: the groups are drawers, one open at a time; shut, they are tiles two to a row, and no tile

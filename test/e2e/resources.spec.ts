@@ -724,7 +724,7 @@ test.describe('ready-made activities @resources', () => {
         expect(await inView()).toEqual({ scrolls: 0, bottom: true, done: true });
     });
 
-    test('the teaching settings in the other looks: more contrast is black, white and yellow; forced colours give the system\'s own tick box; with less motion a switch does not slide', async ({ page }) => {
+    test('the teaching settings in the other looks: more contrast is black and white with the same colours; forced colours give the system\'s own tick box; with less motion a switch does not slide', async ({ page }) => {
         await open(page, '#pitch/perception/bells');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
@@ -736,14 +736,21 @@ test.describe('ready-made activities @resources', () => {
         expect(await slide()).toMatch(/0\.12s/);
 
         await page.emulateMedia({ contrast: 'more' });
-        expect(await card(), 'chosen: white on black, with a yellow edge and a yellow tick').toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)', 'rgb(255, 255, 0)', 'rgb(255, 255, 0)']);
+        // The colours are the ordinary look's, on black: every one of them stands out from black by 4.5 to 1 or more
+        // (the teal by 7 or more), so a person who asks for more contrast keeps the colours that say what is what.
+        const TEAL = `rgb(${[1, 3, 5].map((i) => parseInt(SETTINGS_ON.slice(i, i + 2), 16)).join(', ')})`;
+        const BLACK = parseColour('rgb(0, 0, 0)');
+        expect(contrastRatio(parseColour(TEAL), BLACK), 'the teal on black').toBeGreaterThanOrEqual(7);
+        expect(await card(), 'chosen: white on black, with a teal edge and a teal tick').toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)', TEAL, TEAL]);
         // Reached by the keyboard (switched off and on again), the switch's ring is yellow too.
         await light.press('Space');
         await light.press('Space');
         expect(await light.evaluate((el) => { const c = getComputedStyle(el); return [c.outlineStyle, c.outlineColor]; }), 'the ring').toEqual(['solid', 'rgb(255, 255, 0)']);
-        await expect.poll(() => light.evaluate((el) => getComputedStyle(el).backgroundColor), { message: 'on: yellow' }).toBe('rgb(255, 255, 0)');
-        expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).borderTopColor])), 'each group black, its top edge yellow')
-            .toEqual(Array(4).fill(['rgb(0, 0, 0)', 'rgb(255, 255, 0)']));
+        await expect.poll(() => light.evaluate((el) => getComputedStyle(el).backgroundColor), { message: 'on: the teal' }).toBe(TEAL);
+        const edges = await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).borderTopColor, getComputedStyle(g).borderLeftColor, getComputedStyle(g.querySelector('summary .pic')!).backgroundColor]));
+        const OWN = [2, 1, 4, 0].map((bell) => `rgb(${[1, 3, 5].map((i) => parseInt(BELL_COLOURS[bell].slice(i, i + 2), 16)).join(', ')})`);
+        expect(edges, 'each group black with a white edge, its top edge and its drawing\'s ground in its own colour').toEqual(OWN.map((own) => ['rgb(0, 0, 0)', own, 'rgb(255, 255, 255)', own]));
+        for (const own of OWN) expect(contrastRatio(parseColour(own), BLACK), `${own} on black`).toBeGreaterThanOrEqual(4.5);
         expect(await dialog.evaluate((d) => [getComputedStyle(d).backgroundColor, getComputedStyle(d.querySelector('form > .actions')!).backgroundColor]), 'the foot, where Done is, is the dialog\'s own black')
             .toEqual(['rgb(18, 18, 18)', 'rgb(18, 18, 18)']);
         const pairs = await dialog.evaluate((d) => {

@@ -328,14 +328,16 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .slot.lit { border-color: #ffff00; box-shadow: 0 0 0 6px #ffff00; }
     .back { color: #ffff00; }
     a:focus-visible, button:focus-visible, input:focus-visible + span, .settings input[type="checkbox"]:focus-visible { outline-color: #ffff00; }
-    /* The settings: black and white, and yellow for what is on or chosen. (The page sets --on on the dialog itself, so
-       it is set again here on the form inside it.) */
-    .settings form { --on: #ffff00; --on-deep: #000; }
-    .settings .group.seen, .settings .group.tempo, .settings .group.heard, .settings .group.pitch { --accent: #ffff00; background: #000; border-color: #fff; border-top-color: #ffff00; }
+    /* The settings: black and white, with the colours they have in the ordinary look. Each stands out from black by
+       5.9 to 1 or more (the teal by 7.8), so they are kept: a group's own on its top edge and behind its drawing, and
+       the teal for what is on or chosen. A chosen card is black with a teal edge and tick, so its words are white on
+       black. (The page sets --on-deep on the dialog itself, so it is set again here on the form inside it.) */
+    .settings form { --on-deep: #000; }
+    .settings .group { background: #000; border-color: #fff; border-top-color: var(--accent); }
     .settings .switch, .settings .card, .tap-check, .settings .tap-rule, .check-timing { background: #121212; border-color: #fff; color: #fff; }
     .settings .switch { border: 2px solid #fff; }
     .settings input[type="checkbox"] { background-color: #000; border-color: #fff; }
-    /* A chosen card is black with a yellow edge and tick by those two alone; its tick's disc is edged in black. */
+    /* A chosen card's tick has its disc edged in black. */
     .settings .pick input:checked + .card::before { border-color: #000; }
     .settings h2 .pic { background: #fff; color: #000; }
     /* The foot, where Done is, is the dialog's own black: it was left the ordinary look's purple. */
