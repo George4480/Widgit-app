@@ -77,6 +77,21 @@ async function firstPitch(page: Page): Promise<number> {
 /** The pitch a card should sound at: a scale point in a key (do's MIDI note); a stave note at its own pitch, in any key. */
 const pitchOfCard = (id: string, tonic = 60) => (isStaveNote(id) ? frequencyOfMidi(MIDI[id]) : frequencyOf({ tonic }, CARD_NOTES[id])!);
 /** Teaching settings kept on the device before the page loads (not on the blank page a test opens first, which has no storage). */
+/** What each activity's picture holds on an area's page, by its kind. */
+const HOLDS: Record<string, string[]> = { pulse: ['dot', 'dot', 'dot', 'dot', 'tap-mark'], tap: ['card', 'tap-mark'], echo: ['q', 'tap-mark'], perception: ['card', 'q'], reading: ['card', 'q'], dictation: ['card', 'q', 'q'] };
+type Thing = { what: string; left: number; top: number; width: number; height: number; font: number; edge: string; corner: number };
+/** An area's activities as they are drawn: each one's tile, and each thing in its picture (a card, a place "q", a beat's dot, the pad to tap). */
+const picturesOf = (page: Page) => page.locator('.kinds .door').evaluateAll((doors) => doors.map((door) => {
+    const tile = door.querySelector('.preview')!;
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+    return {
+        kind: door.getAttribute('data-kind')!, tile: box(tile), edge: getComputedStyle(tile).borderTopWidth,
+        things: [...tile.children].map((c) => ({ what: c.tagName === 'IMG' ? 'card' : c.className, ...box(c), font: parseFloat(getComputedStyle(c).fontSize), edge: getComputedStyle(c).borderTopWidth, corner: parseFloat(getComputedStyle(c).borderTopLeftRadius) })),
+    };
+}));
+const insideOf = (tile: { left: number; top: number; width: number; height: number }) => (t: Thing) =>
+    t.left >= tile.left && t.top >= tile.top && t.left + t.width <= tile.left + tile.width && t.top + t.height <= tile.top + tile.height;
+
 const keep = (page: Page, settings: object) => page.addInitScript(([key, value]) => { if (location.protocol.startsWith('http')) localStorage.setItem(key, value); }, [SETTINGS, JSON.stringify(settings)] as const);
 
 test.describe('ready-made activities @resources', () => {
@@ -91,6 +106,110 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.kinds .door .word')).toHaveText(['Read the note', 'Hear and find', 'Write the tune']);
         await page.getByRole('link', { name: 'Back to Notation' }).click();
         await expect(page.locator('#view-notation')).toBeVisible();
+    });
+
+    test('an activity\'s picture, wider than a phone: its card and each place to find one are the same square, the question mark sized by its place; beside two places the card is nearly the size it has beside one', async ({ page }) => {
+        // The owner, 23 December 2026, of the smallest of these pictures: "ugly". Measured at every size, the fault was
+        // not the phone's alone. A place took its question mark's size from the window's height, so it was taller than
+        // its card wherever the window was tall for its width (71 x 89 beside a 71 px card on a tablet held upright).
+        // And beside two places the card kept its size while the places gave way to oblongs (47 x 64 beside 79).
+        test.setTimeout(120_000);
+        for (const [width, height] of [[1920, 950], [1280, 720], [1024, 768], [768, 1024]] as const) {
+            await page.setViewportSize({ width, height });
+            for (const area of ['rhythm', 'pitch', 'notation']) {
+                await open(page, `#${area}`);
+                const pictures = await picturesOf(page);
+                const at = `${area} at ${width} x ${height}`;
+                expect(pictures.map((p) => p.things.map((t) => t.what)), `${at}: what each picture holds`).toEqual(pictures.map((p) => HOLDS[p.kind]));
+                const beside = pictures.find((p) => p.things.length === 2 && p.things[0].what === 'card')!.things[0].width;
+                for (const p of pictures) {
+                    const name = `${at}, ${p.kind}`;
+                    expect(Math.abs(p.tile.width / p.tile.height - 16 / 9), `${name}: the tile is 16 to 9`).toBeLessThan(0.02);
+                    for (const t of p.things) expect(insideOf(p.tile)(t), `${name}: the ${t.what} is inside the tile`).toBe(true);
+                    for (let i = 1; i < p.things.length; i++) expect(p.things[i].left, `${name}: in a row, each clear of the one before`).toBeGreaterThan(p.things[i - 1].left + p.things[i - 1].width);
+                    const squares = p.things.filter((t) => t.what === 'card' || t.what === 'q');
+                    for (const s of squares) expect(Math.abs(s.width - s.height), `${name}: a ${s.what} is a square (${s.width} x ${s.height})`).toBeLessThanOrEqual(0.5);
+                    for (const s of squares) expect(s.corner / s.width, `${name}: a ${s.what} keeps a square's corners (${s.corner} px on ${s.width})`).toBeLessThanOrEqual(0.3);
+                    if (squares.length) expect(Math.max(...squares.map((s) => s.width)) - Math.min(...squares.map((s) => s.width)), `${name}: the card and each place are one size`).toBeLessThanOrEqual(0.5);
+                    for (const q of squares.filter((t) => t.what === 'q')) {
+                        expect(q.font / q.height, `${name}: the question mark is sized by its place (${q.font} px in ${q.height})`).toBeGreaterThanOrEqual(0.45);
+                        expect(q.font / q.height, `${name}: the question mark is sized by its place (${q.font} px in ${q.height})`).toBeLessThanOrEqual(0.7);
+                    }
+                    if (squares.length === 3) expect(squares[0].width / beside, `${name}: beside two places the card is nearly the size it has beside one (${squares[0].width} to ${beside})`).toBeGreaterThanOrEqual(0.85);
+                    else if (squares.length) expect(Math.abs(squares[0].width - beside), `${name}: one size of card down the page`).toBeLessThanOrEqual(0.5);
+                }
+            }
+        }
+    });
+
+    test('an activity\'s picture on a phone: every tile one size, its card 60 px where it was 37; what goes with the card is a column of equal small squares; and the list is in view without scrolling', async ({ page }) => {
+        // Before: a 37 px card, whose picture could not be read; a place beside it 37 x 71; tiles 63 or 91 px tall.
+        test.setTimeout(120_000);
+        const px = (n: number) => Math.round(n * 10) / 10;
+        for (const [width, height] of [[320, 640], [360, 640], [390, 800], [412, 915]] as const) {
+            await page.setViewportSize({ width, height });
+            for (const area of ['rhythm', 'pitch', 'notation']) {
+                await open(page, `#${area}`);
+                const pictures = await picturesOf(page);
+                const at = `${area} at ${width} x ${height}`;
+                expect(pictures.map((p) => p.things.map((t) => t.what)), `${at}: what each picture holds`).toEqual(pictures.map((p) => HOLDS[p.kind]));
+                expect(pictures.map((p) => [px(p.tile.width), px(p.tile.height)]), `${at}: every tile 112 x 80`).toEqual(pictures.map(() => [112, 80]));
+                expect(new Set(pictures.map((p) => px(p.tile.left))).size, `${at}: the tiles in one column`).toBe(1);
+                for (const p of pictures) {
+                    const name = `${at}, ${p.kind}`;
+                    for (const t of p.things) expect(insideOf(p.tile)(t), `${name}: the ${t.what} is inside the tile`).toBe(true);
+                    expect([p.edge, ...p.things.filter((t) => t.what === 'q' || t.what === 'tap-mark').map((t) => t.edge)], `${name}: every edge 2 px at this size`).toEqual(Array(1 + p.things.filter((t) => t.what === 'q' || t.what === 'tap-mark').length).fill('2px'));
+                    const middle = (ts: Thing[]) => (Math.min(...ts.map((t) => t.top)) + Math.max(...ts.map((t) => t.top + t.height))) / 2;
+                    if (p.kind === 'pulse') {
+                        expect(p.things.map((t) => [px(t.width), px(t.height)]), `${name}: four beats and the pad`).toEqual([[11, 11], [11, 11], [11, 11], [11, 11], [28, 28]]);
+                        for (let i = 1; i < p.things.length; i++) expect(p.things[i].left, `${name}: in a row, each clear of the one before`).toBeGreaterThan(p.things[i - 1].left + p.things[i - 1].width);
+                        for (const t of p.things) expect(Math.abs(middle([t]) - (p.tile.top + p.tile.height / 2)), `${name}: on the tile's middle line`).toBeLessThanOrEqual(0.5);
+                        continue;
+                    }
+                    const [first, ...rest] = p.things;
+                    expect([px(first.width), px(first.height)], `${name}: the ${first.what} is 60 px, where it was 37`).toEqual([60, 60]);
+                    expect(rest.map((t) => [px(t.width), px(t.height)]), `${name}: what goes with it, each a 28 px square`).toEqual(rest.map(() => [28, 28]));
+                    for (const s of p.things.filter((t) => t.what === 'card' || t.what === 'q')) expect(s.corner / s.width, `${name}: a ${s.what} keeps a square's corners (${s.corner} px on ${s.width})`).toBeLessThanOrEqual(0.3);
+                    expect(new Set(rest.map((t) => px(t.left))).size, `${name}: in one column`).toBe(1);
+                    expect(rest[0].left, `${name}: beside the ${first.what} and clear of it`).toBeGreaterThanOrEqual(first.left + first.width + 4);
+                    for (let i = 1; i < rest.length; i++) expect(rest[i].top, `${name}: one over the other, apart`).toBeGreaterThanOrEqual(rest[i - 1].top + rest[i - 1].height + 4);
+                    expect(Math.abs(middle(rest) - middle([first])), `${name}: the column is level with the ${first.what}'s middle`).toBeLessThanOrEqual(0.5);
+                    expect(Math.abs((first.left + rest[0].left + rest[0].width) / 2 - (p.tile.left + p.tile.width / 2)), `${name}: the two together in the tile's middle`).toBeLessThanOrEqual(0.5);
+                    expect(Math.abs(middle([first]) - (p.tile.top + p.tile.height / 2)), `${name}: on the tile's middle line`).toBeLessThanOrEqual(0.5);
+                    for (const q of p.things.filter((t) => t.what === 'q')) {
+                        expect(q.font / q.height, `${name}: the question mark is sized by its place (${q.font} px in ${q.height})`).toBeGreaterThanOrEqual(0.45);
+                        expect(q.font / q.height, `${name}: the question mark is sized by its place (${q.font} px in ${q.height})`).toBeLessThanOrEqual(0.7);
+                    }
+                }
+                const [page_, window_] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+                expect(page_, `${at}: the list is in view without scrolling`).toBeLessThanOrEqual(window_);
+            }
+        }
+    });
+
+    test('an activity\'s picture in the other looks: with more contrast a tile pointed at stays black and a beat still to sound is a white ring; in forced colours the beats are still there', async ({ page }) => {
+        const beats = () => page.locator('.beat-preview .dot').evaluateAll((ds) => ds.map((d) => { const c = getComputedStyle(d); return { ground: c.backgroundColor, ring: `${c.borderTopWidth} ${c.borderTopStyle}`, edge: c.borderTopColor }; }));
+        // More contrast. A tile pointed at turned the ordinary look's purple, under a place whose dashes are that look's
+        // lilac; and three of the four beats were the page's own dark blue on black.
+        await page.emulateMedia({ contrast: 'more' });
+        await open(page, '#rhythm');
+        const door = page.locator('.kinds .door[data-kind="perception"]');
+        const ground = () => door.locator('.preview').evaluate((t) => getComputedStyle(t).backgroundColor);
+        expect(await ground(), 'a tile: near black').toBe('rgb(18, 18, 18)');
+        await door.hover();
+        await expect.poll(ground, { message: 'pointed at: black' }).toBe('rgb(0, 0, 0)');
+        const plain = await beats();
+        expect(plain.map((b) => b.ring), 'each beat has an edge').toEqual(Array(4).fill('2px solid'));
+        expect(plain.slice(1).map((b) => [b.ground, b.edge]), 'a beat still to sound: a white ring').toEqual(Array(3).fill(['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)']));
+        expect(plain[0].ground, 'the first beat is filled, in its edge\'s colour').toBe(plain[0].edge);
+        expect(contrastRatio(parseColour(plain[0].ground), parseColour('rgb(18, 18, 18)')), 'and stands out from the tile').toBeGreaterThanOrEqual(7);
+        // Forced colours. A beat was a ground alone, which this look takes away: the picture was one ring in an empty tile.
+        await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' });
+        await open(page, '#rhythm');
+        const forced = await beats();
+        expect(forced.map((b) => b.ring), 'each beat is a ring').toEqual(Array(4).fill('2px solid'));
+        expect(forced[0].ground, 'the first beat is filled, in its ring\'s colour').toBe(forced[0].edge);
+        for (const b of forced.slice(1)) expect(b.ground, 'a beat still to sound is not filled').not.toBe(b.edge);
     });
 
     test('an activity opens its levels in the look last used; a look is a choice, not a new page; Back and Forward step through the screens', async ({ page }) => {

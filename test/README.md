@@ -1315,6 +1315,19 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
 
 `test/e2e/resources.spec.ts` (`@resources`) tests the page:
 - the menu's Notation page leading to it and back;
+- an activity's picture (the owner, 23 December 2026, of the smallest of them: "ugly"). Wider than a phone, at four
+  sizes from 1920 x 950 to 768 x 1024 in each section: what each picture holds by its activity's kind; the tile 16 to
+  9 with everything inside it, in a row; the card and each place to find one the same square (within half a pixel),
+  with a square's corners; the question mark sized by its place (45 to 70 per cent of its height: sized by the
+  window's height, it made a place 71 x 89 beside a 71 px card on a tablet held upright); one size of card down the
+  page, and beside two places a card at least 85 per cent of that (the places were 47 x 64 oblongs beside a 79 px
+  card). On a phone, at four sizes from 320 x 640 to 412 x 915: every tile 112 x 80 in one column; the card 60 px,
+  where it was 37 (Echo it back's place stands for it); what goes with it 28 px squares in one column beside it,
+  4 px clear, two places one over the other, the column level with the card's middle and the two together in the
+  tile's middle; Keep the beat's four beats and its pad in a row on the tile's middle line; every edge 2 px; and the
+  list in view without scrolling. In the other looks: with more contrast a tile pointed at stays black and a beat
+  still to sound is a white ring, the first filled and 7 to 1 or more from the tile; in forced colours each beat is
+  a ring and the first is filled (they were grounds alone, which that look takes away);
 - the levels in the look last used, a look changed in place, Back and Forward through the screens;
 - the pentatonic scale: the Scale choice beside Cards, each choice a full touch target; the whole scale until it is
   chosen; chosen, the address saying so, the levels named and described as the model has them, each level's pictures

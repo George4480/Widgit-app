@@ -4,6 +4,40 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — An activity's picture: one square for its card and each place, at every size; on a phone a card that can be read
+
+**Where this comes from:** the owner, 23 December 2026, on a picture of Notation's Resources page as a phone shows it,
+with a ring drawn round the stave card in "Read the note": "ugly".
+
+Each activity on a section's Resources page has a small picture: its first card, a dashed place for each card there is
+to find, and for a tapping activity the pad to tap. Measured at six window sizes in each section, three things were
+wrong with them, and only the third was the phone's alone.
+
+- **A place was taller than its card in any window tall for its width.** Its question mark took its size from the
+  window's height, as a round's does, and the place grew to hold it: 37 x 71 beside a 37 px card on a phone, 71 x 89
+  beside a 71 px card on a tablet held upright. The mark is sized by its picture now, and a place is the card's own
+  square at every size.
+- **Beside two places the card kept its size and the places gave way to oblongs** (47 x 64 beside a 79 px card at
+  1280 x 720). The three are one square now, nearer the tile's sides, so the card is close to the size it has in the
+  other pictures (70 px to their 79).
+- **On a phone the card was 37 px**, too small for its picture to be read, and the tiles were 63 or 91 px tall
+  according to what was in them. Every tile is 112 x 80 there now, and the card is 60 px. What goes with the card
+  stands in a narrow column beside it, each thing a 28 px square: a place, two places one over the other, or the pad
+  to tap. The rows are 10 px apart where they were 12, and Rhythm's five are in view without scrolling at 320 x 640,
+  as they were.
+
+**In the other looks**, the same pictures:
+
+- More contrast: a tile pointed at stays black (it turned the ordinary look's purple), and in "Keep the beat" a beat
+  still to sound is a white ring (it was the page's dark blue on black).
+- Forced colours: the four beats of "Keep the beat" are rings, the first filled. They were grounds alone, which that
+  look takes away: the picture was one ring in an empty tile.
+
+Styles alone: nothing in the page's script changes.
+
+**New tests.** `test/e2e/resources.spec.ts`, three: the pictures wider than a phone (four sizes, each section), on a
+phone (four sizes, each section), and in the other looks.
+
 ## Unreleased — One picture for one place: the way across to Create carries Create's own
 
 **Where this comes from:** the owner, 23 December 2026, with two pictures of the live site (a section's page with its
