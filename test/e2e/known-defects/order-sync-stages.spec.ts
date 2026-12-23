@@ -732,12 +732,12 @@ test('Enter or Space on a focused nav-strip tile only does the tile\'s own actio
     expect({ enter, space }).toEqual({ enter: { ...kept, asked: 0 }, space: { ...kept, asked: 0 } });
 });
 
-test.fail('the pressed stage, preview and mode buttons keep their highlight', {
-    tag: ['@known-defect', '@KD23', '@C09'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The pressed stage, preview or mode button loses its highlight (the "active" class); only aria-pressed is right. The button\'s handler (armScaffoldLevel index.tsx 4392, setScaffoldPreviewLevel 4460, setScaffoldLevelMode 4438) rebuilds the group with renderScaffoldControls (index.tsx 4525), then the shared .seg-group click handler (index.tsx 1062-1068) removes "active" from the new buttons and puts it on the old, detached one. Found in Release 0.',
-    },
+// KD23, fixed (pending release): a stage, preview or mode button draws its whole group again when it is pressed, with the
+// pressed one highlighted. The click then reached the handler every segmented picker shares, which took the highlight
+// off every button in the group and put it on the button that had been pressed, which was no longer on the page. That
+// handler now leaves the highlight alone where the pressed button is no longer in its group.
+test('the pressed stage, preview and mode buttons keep their highlight', {
+    tag: ['@KD23', '@C09'],
 }, async ({ page }) => {
     await untimedSync(page);
     await stagesSwitch(page).check();

@@ -1304,8 +1304,12 @@ function setupEventListeners() {
             const btn = (e.target as HTMLElement).closest('button');
             // A button not offered (a stave board's other presentations) is no pick, even where a click reaches its picture or name.
             if (!btn || btn.disabled || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
-            group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            // A group that draws its buttons again as one is pressed (the stage pickers) has marked the pressed one
+            // itself, and the button that was pressed is no longer in it: its highlight is left as drawn (KD23).
+            if (group.contains(btn)) {
+                group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            }
             updateStyle();
             commitEdit();   // each pick is an undo step (KD70)
         });

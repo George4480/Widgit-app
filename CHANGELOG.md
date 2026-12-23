@@ -4,6 +4,19 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A pressed stage, preview or mode button keeps its highlight (KD23)
+
+**Where this comes from:** known defect KD23, found in Release 0.
+- The practice stages' buttons (the stage to assign, the stage to preview, what a stripped-back tile shows) lost their
+  highlight as soon as they were pressed, on the Sync view and on the Result view. A screen reader was told the right
+  button was pressed; the eye was not.
+- Each of those buttons draws its whole group again when pressed, with the pressed one highlighted. The handler every
+  segmented picker shares then took the highlight off the new buttons and put it on the old one, which was no longer
+  on the page. It now leaves the highlight as drawn where the pressed button is no longer in its group.
+- **Not changed:** every other segmented picker, and what a press does (the style it sets, its step of Undo).
+- Tests: KD23's expected failure is an ordinary test (`known-defects/order-sync-stages.spec.ts`). Deliberate breaks
+  caught: 2 of 2.
+
 ## Unreleased — The Sync view's loop marks follow the loop (KD17)
 
 **Where this comes from:** known defect KD17, found in Release 0.
