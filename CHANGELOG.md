@@ -122,17 +122,20 @@ A step back inside a section's activities (from its levels, or out of a round) i
 
 **New tests.** `test/unit/section-pictures.test.ts`, two.
 
-## Unreleased — Teaching settings: the drawer pressed last is the one open; on a wide screen a group's name is no stop for the keyboard
+## Unreleased — Teaching settings: the drawer opened last is the one open; on a wide screen a group's name is no stop for the keyboard
 
 Two faults of the settings' groups. Both were on the site before this work. The first was found by this work's own
-check failing on a slower machine than the one it was written on.
+check failing, twice, on a slower machine than the one it was written on.
 
 - **On a phone, two drawers opened one straight after the other left the first open and shut the second.** The others
   were shut when the page heard of an opening, which is a moment after it, so the first drawer's news shut the one
-  opened after it. A person is seldom that quick. A slow machine running the checks was: a press on Tempo, then Enter
-  on What is heard, and Tempo stayed open with What is heard shut. The others are shut now by the press itself,
-  before the drawer opens. An opening that is no press (a browser's find-in-page opens a drawer on what it finds) is
-  still heard of, and the others are shut then.
+  opened after it. A person is seldom that quick. A slow machine running the checks was, twice. First a press on
+  Tempo, then Enter on What is heard, and Tempo stayed open with What is heard shut. That was mended by shutting the
+  others at the press itself, which was half a mend: the page still waited to hear of an opening that was no press
+  (a browser's find-in-page opens a drawer on what it finds), and the same machine then showed a press followed by
+  such an opening leaving the first drawer open. Now the page waits to hear of nothing. The drawer left open is the
+  one opened last, however it was opened: the openings are read as the changes they are, in the order they were
+  made, before anything else is run.
 - **On a wide screen the keyboard stopped on each group's name, and Enter there shut the group**, with no way for a
   pointer to open it again. All four groups are always open on a wide screen. There a group's name is now no stop for
   Tab, a press on it does nothing, and it is not read out as a button: the group is named by its legend, as it was.
@@ -140,9 +143,13 @@ check failing on a slower machine than the one it was written on.
 
 **Tests whose expectations changed**
 
-- `test/e2e/resources.spec.ts`, the settings on a phone: two drawers pressed in one turn of the page (three pairs),
-  with no timing in it; the open drawer pressed, which shuts it; a drawer opened without a press; and a group's name
-  a stop for the keyboard on a phone, none on a wide screen, a stop again when the window is narrowed.
+- `test/e2e/resources.spec.ts`, the settings on a phone: two drawers opened one straight after the other, in eleven
+  pairs: each opened by a press or with no press, in every pairing, seven done as two presses are (each finished
+  before the next, with nothing let in between) and four in one go, with no timing in any; the open drawer pressed,
+  which shuts it; a drawer opened without a press, read at once and again a moment later; a change to a drawer that
+  is no opening; and a group's name a stop for the keyboard on a phone, none on a wide screen, a stop again when the
+  window is narrowed. The code as it was pushed before, and the code that is live, each fail this test at a named
+  pair, every time: it was run 40 times over on a machine given twice the work it has cores for, and passed 40.
 - `test/e2e/resources.spec.ts`, the settings' look: Tab goes round the whole dialog and never stops on a group's name;
   a press on one shuts nothing; each group still has its name for a screen reader.
 

@@ -924,25 +924,54 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([false, false, true, false]);
         await page.keyboard.press('Tab');
         await expect(dialog.getByRole('checkbox', { name: 'Offer "Hear it again" before answering' })).toBeFocused();
-        // Two drawers pressed one straight after the other, before the page has heard of either opening: the one
-        // pressed last is the one open, and it stays so once the page has heard of both. (The others were shut when
-        // the page heard of an opening, so the first drawer's news shut the second. This pull request's own check
-        // did it with a press and a key on a slow machine; here it is done in one turn of the page, without timing.)
-        for (const [first, second] of [[1, 2], [3, 0], [0, 3]]) {
-            await dialog.evaluate((d, [a, b]) => { const handles = [...d.querySelectorAll<HTMLElement>('details.group > summary')]; handles[a].click(); handles[b].click(); }, [first, second]);
-            expect((await groups()).map((g) => g.open), `${NAMES[first]} then ${NAMES[second]}, at once: the second is open, and only it`).toEqual(NAMES.map((_, i) => i === second));
+        // Two drawers opened one straight after the other, before the page has heard of either opening: the one opened
+        // last is the one open, and it stays so once the page has heard of both. Each is opened by a press, or with
+        // no press at all (as a browser's find-in-page opens one), in every pairing. (The others were shut when the
+        // page heard of an opening, so an earlier drawer's news shut a later one. This pull request's own check did
+        // it twice on a slow machine: with a press and a key, and with a press and an opening that was no press.
+        // Here the two are done as two presses are, each finished before the next, and with nothing let in between
+        // them: no timing in it. The last four pairs are done in one go, as only a page's own script can: there the
+        // one opened last is still the one left open.)
+        const PAIRS = [
+            [1, 2, 'pp', 'apart'], [3, 0, 'pp', 'apart'], [1, 3, 'op', 'apart'], [0, 1, 'po', 'apart'], [2, 0, 'oo', 'apart'], [3, 2, 'po', 'apart'],
+            [0, 1, 'oo', 'in one go'], [2, 3, 'pp', 'in one go'], [0, 2, 'po', 'in one go'], [1, 0, 'op', 'in one go'], [1, 3, 'pp', 'apart'],
+        ] as const;
+        for (const [first, second, how, when] of PAIRS) {
+            // A press on an open drawer would shut it, and prove nothing here. Done in one go, the second is as the
+            // first left it, so it has to be shut beforehand too.
+            const before = (await groups()).map((g) => g.open);
+            expect([before[first], when === 'in one go' && before[second]], `${NAMES[first]} is shut before it is opened${when === 'in one go' ? `, and ${NAMES[second]} too` : ''}`).toEqual([false, false]);
+            await dialog.evaluate(async (d, [a, b, ways, apart]) => {
+                const drawers = [...d.querySelectorAll<HTMLDetailsElement>('details.group')];
+                const open = (i: number, way: string) => { if (way === 'p') drawers[i].querySelector('summary')!.click(); else drawers[i].open = true; };
+                open(a, ways[0]);
+                // What a page does at once after a press is done here (its small jobs); the news of the opening is not.
+                if (apart) await Promise.resolve();
+                open(b, ways[1]);
+            }, [first, second, how, when === 'apart'] as const);
+            const said = `${NAMES[first]} (${how[0] === 'p' ? 'pressed' : 'opened with no press'}) then ${NAMES[second]} (${how[1] === 'p' ? 'pressed' : 'opened with no press'}), ${when}`;
+            expect((await groups()).map((g) => g.open), `${said}: the second is open, and only it`).toEqual(NAMES.map((_, i) => i === second));
             await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
-            expect((await groups()).map((g) => g.open), `${NAMES[first]} then ${NAMES[second]}: still so when the page has heard of both`).toEqual(NAMES.map((_, i) => i === second));
+            expect((await groups()).map((g) => g.open), `${said}: still so when the page has heard of both`).toEqual(NAMES.map((_, i) => i === second));
         }
         // The open drawer pressed shuts it, and none opens in its place.
         await dialog.locator('summary', { hasText: NAMES[3] }).click();
         await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'the open one pressed: all four shut' }).toEqual([false, false, false, false]);
         // An opening that is no press (a browser's find-in-page opens a drawer on what it finds): the others are shut
-        // when the page hears of it.
+        // by the time the opening is done, with nothing waited for. (This is the step that failed on a slow machine:
+        // the press before it was still to be heard of, and its news shut the drawer opened here.)
         await dialog.locator('summary', { hasText: NAMES[0] }).click();
-        await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([true, false, false, false]);
+        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'a press: that drawer, and only it' }).toEqual([true, false, false, false]);
         await dialog.evaluate((d) => { d.querySelectorAll<HTMLDetailsElement>('details.group')[1].open = true; });
-        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'opened without a press: the others are shut' }).toEqual([false, true, false, false]);
+        expect((await groups()).map((g) => g.open), 'opened without a press: the others are shut').toEqual([false, true, false, false]);
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+        expect((await groups()).map((g) => g.open), 'and still so a moment later').toEqual([false, true, false, false]);
+        // A change to a drawer that is no opening is no news of one. Here a mark is put on the open drawer in the turn
+        // another is opened, and after it: the one opened is still the one left open.
+        await dialog.evaluate((d) => { const drawers = d.querySelectorAll<HTMLDetailsElement>('details.group'); drawers[2].open = true; drawers[1].setAttribute('data-marked', ''); });
+        expect((await groups()).map((g) => g.open), 'a drawer opened, then the one that was open changed in some other way: the one opened is open').toEqual([false, false, true, false]);
+        await dialog.evaluate((d) => d.querySelectorAll('details.group')[1].removeAttribute('data-marked'));
+        expect((await groups()).map((g) => g.open), 'and the mark taken off again changes nothing').toEqual([false, false, true, false]);
         // Made wide while it is open, all four are open; made narrow again (a window narrowed, or the page zoomed in),
         // the first only, and all of it is in view.
         const stopsOf = () => dialog.locator('details.group > summary').evaluateAll((ss) => ss.map((h) => [h.getAttribute('tabindex'), h.getAttribute('aria-hidden')]));

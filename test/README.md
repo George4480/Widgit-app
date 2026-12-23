@@ -1372,10 +1372,12 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
 - the settings' groups and the keyboard: on a wide screen a group's name is no stop for Tab (26 Tabs go round the
   whole dialog without one), is not read as a button, and a press on it shuts nothing, each group still named by its
   legend or by the name its choices are labelled with (it was a stop that shut its group at Enter); on a phone it is
-  a stop and a button, and follows the window as it is widened and narrowed; and there two drawers pressed in one
-  turn of the page leave the one pressed last open and only it, still so once the page has heard of both openings
-  (three pairs; the first one's news used to shut the second), the open one pressed shuts with none opening in its
-  place, and a drawer opened without a press shuts the others;
+  a stop and a button, and follows the window as it is widened and narrowed; and there two drawers opened one
+  straight after the other leave the one opened last open and only it, still so once the page has heard of both
+  openings (eleven pairs: each by a press or with no press, in every pairing, seven as two presses come and four in
+  one go; an earlier one's news used to shut a later one), the open one pressed shuts with none opening in its
+  place, a drawer opened without a press shuts the others at once, and a change to a drawer that is no opening
+  shuts nothing;
 - the settings' look (the owner, 23 December 2026): four groups (What is seen, Tempo, What is heard, Pitch: where do
   is), each a card with one of the bells' colours on its top edge and behind its drawing, in two columns read in
   order, a group as tall as what is in it; every setting there by the name it had (eight switches, three speeds, two

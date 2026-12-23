@@ -914,14 +914,20 @@ function buildSettings(): HTMLDialogElement {
     };
     fit();
     narrow.addEventListener('change', fit);
-    // The others are shut by the press that opens one, before it opens (a key that opens a drawer presses it). They were
-    // shut when the page heard of the opening, which is a moment after it: a drawer opened first then shut one opened
-    // straight after it. An opening that is no press (a browser's find-in-page opens a drawer on what it finds) is
-    // still heard of, and the others are shut then.
-    const only = (g: HTMLDetailsElement) => { if (narrow.matches) groups.forEach((o) => { if (o !== g) o.open = false; }); };
+    // On a phone the drawer left open is the one opened last, however it was opened: a press, a key, or with no press
+    // at all (a browser's find-in-page opens a drawer on what it finds). The openings are read as the changes they
+    // are, which come in the order they were made and before anything else is run. (The others were shut when the
+    // page heard of an opening, by an event that comes a moment later and on its own: news of an earlier opening
+    // could come after a later one, and shut it. Shutting the others at the press mended two presses and no more.)
+    // Only the others are shut. The one opened is left as it is: to set it open again would be a change of its own,
+    // read in its turn, and so without end.
+    const opened = new MutationObserver((changes) => {
+        const last = changes.map((c) => c.target as HTMLDetailsElement).filter((g) => g.open).pop();
+        if (narrow.matches && last) groups.forEach((o) => { if (o !== last) o.open = false; });
+    });
     for (const g of groups) {
-        g.querySelector('summary')!.addEventListener('click', (e) => { if (narrow.matches) only(g); else e.preventDefault(); });
-        g.addEventListener('toggle', () => { if (g.open) only(g); });
+        opened.observe(g, { attributes: true, attributeFilter: ['open'] });
+        g.querySelector('summary')!.addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
     }
     // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
     d.addEventListener('close', () => { if (!play) render(); });
