@@ -11,6 +11,7 @@ import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
 import { printedPage, type PageOrigin } from "./src/runtime/paper";
 import { LANE_WASH, laneCardShape, laneCards, pictureInCard, ringColour } from "./src/runtime/lane-cards";
+import { lengthWords, versionLength, type VersionLength } from "./src/runtime/video-length";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { ExportFailure, exportMessage, type ExportAsked, type ExportMessage } from "./src/runtime/export-failure";
 import { AssetStore, type StoredAsset } from "./src/assets";
@@ -59,7 +60,7 @@ import type { AlignmentCheck } from "./src/audio/align";
 import { sureCorrection } from "./src/audio/align-words";
 import { alignInWorker, correctRecording, pcmOf } from "./src/runtime/align";
 import { setupAlignPanel, type AlignPanel, type AlignView } from "./src/ui/align-panel";
-import { moves as placeMoves } from "./src/audio/align-apply";
+import { correctedLength, moves as placeMoves } from "./src/audio/align-apply";
 import { fileTag, reducedVocal, type Reduced, type VersionKind } from "./src/audio/versions";
 import { mixRecording } from "./src/runtime/versions";
 import { setupVersionsPanel, type VersionsPanel, type VersionsView } from "./src/ui/versions-panel";
@@ -7587,6 +7588,8 @@ function updateRoundCanonStatus() {
                 + finish;
         }
     }
+    // A canon's voices and its ending change how long the pictures run, and so how long a video will be.
+    showVideoLength();
 }
 
 // The first following voice of the canon that comes in (1 is Voice 2), or null when none has an entry.
@@ -9308,8 +9311,8 @@ class RenderCancelled extends Error {
 
 /** The check of the two tracks held. Not part of the project: it is found again whenever it is needed. */
 const alignRun = {
-    /** The two files the check is of, as held, and their content. */
-    files: null as { full: File; backing: File } | null,
+    /** The two files the check is of, as held; how long each is, once the check has decoded them; and their content. */
+    files: null as { full: File; backing: File; seconds?: { full: number; backing: number } } | null,
     hashes: null as { full: string; backing: string } | null,
     phase: 'none' as AlignView['phase'],
     check: null as AlignmentCheck | null,
@@ -9380,6 +9383,8 @@ function showAlignment() {
     alignPanel?.show();
     // What the check finds, and what is accepted, is also what says whether the two tracks may be mixed.
     versionsPanel?.show();
+    // And a correction, or a Reduced vocal, can change how long a video's sound is.
+    showVideoLength();
 }
 
 /** Take up a correction, or none: one step of Undo, and the line and the panel follow. */
@@ -9448,7 +9453,7 @@ async function refreshAlignment() {
     }
     clearAlignCheck();
     const run = alignRun.run;
-    const files = { full: appState.files.audioVocal!, backing: appState.files.audioBacking! };
+    const files: NonNullable<typeof alignRun.files> = { full: appState.files.audioVocal!, backing: appState.files.audioBacking! };
     alignRun.files = files;
     alignRun.phase = 'checking';
     showAlignment();
@@ -9460,6 +9465,9 @@ async function refreshAlignment() {
         // Any rate will do for measuring: the check works at 22.05 kHz, and this is twice that.
         const ctx = new OfflineAudioContext(1, 1, 44100);
         const [full, backing] = await Promise.all([decodeTrack(ctx, files.full), decodeTrack(ctx, files.backing)]);
+        // How long the two tracks are, for the lines that say how long a video will be (showVideoLength, which
+        // showAlignment calls when the check has answered).
+        files.seconds = { full: full.duration, backing: backing.duration };
         if (run !== alignRun.run) return;
         const work = alignInWorker(pcmOf(full), pcmOf(backing));
         alignRun.cancel = work.cancel;
@@ -9535,6 +9543,7 @@ function acceptVersions(next: ModelVersions | null) {
     appState.versions = next;
     saveHistoryState();
     versionsPanel?.show();
+    showVideoLength();   // a Reduced vocal made or removed is a video more or fewer
 }
 
 /**
@@ -9599,9 +9608,12 @@ async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: VersionK
 }
 
 // How long the tiles need, independent of any audio: the last tile's end plus a
-// short tail, extended past the leader for a canon's following voices — each
-// fires at its entry tile and only then sings its phrase, so the video has to
-// outlast the leader or the later voices are cut off mid-phrase.
+// short tail, extended for a canon to the last of its voices to stop. Each
+// following voice fires at its entry tile and only then sings its phrase, so the
+// video has to outlast the leader's line or the later voices are cut off
+// mid-phrase; and the leader sings its ending loop after its line, which can run
+// on after the last following voice has stopped. The video keeps that too (the
+// owner, 22 December 2026: "Retain the complete leader's ending loop").
 function tileTimelineDuration(): number {
     const syms = appState.symbols;
     if (!syms.length) return 0;
@@ -9609,9 +9621,67 @@ function tileTimelineDuration(): number {
     let dur = (last.endTime || last.startTime || 0) + 1.5;
     if (appState.styleConfig.canonEnabled) {
         const voices = Math.max(2, Math.min(4, appState.styleConfig.canonVoices || 2));
-        for (let v = 1; v < voices; v++) if (canonHasEntry(v)) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
+        for (let v = 0; v < voices; v++) if (canonHasEntry(v)) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
     }
     return dur;
+}
+
+// ---- How long a video will be, said before it is made --------------------------------------------------------------
+//
+// A video runs as long as its sound or its pictures, whichever is longer (exportAudioAndDuration), and where the
+// pictures are the longer it ends in pictures with no sound: nothing is played to fill the time (src/render.ts,
+// fitTrack). The page says both beside the video buttons before a video is made: how long it will be, always; and
+// where the sound ends, where pictures go on after it (src/runtime/video-length.ts has the words). The lengths are
+// worked out as an export works them out, so what is said is what is made. Nothing is decoded for it: the tracks'
+// lengths are read from decodes the app has made already, the song's for its waveform and, with two tracks, the
+// check's of the two.
+
+/** The rate a corrected track's length is worked out at: a length in seconds is the same at any, to a sample. */
+const LENGTH_RATE = 48000;
+/** How long the backing track's sound is once it is put where `place` says (src/audio/align-apply.ts). */
+const placedSeconds = (sec: number, place: { offsetSec: number; driftPpm: number }): number =>
+    correctedLength(Math.round(sec * LENGTH_RATE), LENGTH_RATE, place) / LENGTH_RATE;
+
+/**
+ * The videos the page offers, each as an export would make it now: how long it runs, and where its sound ends. None
+ * while a track's length is not known: a song that could not be read, or two tracks the check has not decoded. So
+ * none for a video made from a Create page or a ready-made activity either: their two tracks are the app's own, which
+ * have no check (alignmentApplies), and those pages say what they have to say of them.
+ */
+function videoLengths(): VersionLength[] {
+    const { audioVocal, audioBacking } = appState.files;
+    const pictures = tileTimelineDuration();
+    if (!audioVocal || !audioBacking) {
+        // One track, decoded for the waveform as the project was made or opened: the Full video plays it, and the
+        // Backing video is the same pictures for as long.
+        const song = audioVocal || audioBacking ? appState.audioBuffer : null;
+        return song ? [versionLength('Full video', song.duration, pictures)] : [];
+    }
+    // Two tracks, decoded for the check of the two.
+    const seconds = alignRunCurrent() ? alignRun.files!.seconds : undefined;
+    if (!seconds) return [];
+    const lengths = [versionLength('Full video', seconds.full, pictures)];
+    // The Backing video plays the backing track where the correction in force puts it (alignedBacking).
+    const held = alignView().held;
+    lengths.push(versionLength('Backing video', held && alignmentMoves(held) ? placedSeconds(seconds.backing, held) : seconds.backing, pictures));
+    // The Reduced vocal, once made and while it may be: the two tracks mixed, as long as the longer.
+    const reduced = appState.versions ? reducedNow() : null;
+    if (reduced && reduced.ok !== false) {
+        const placed = placeMoves(reduced.place) ? placedSeconds(seconds.backing, reduced.place) : seconds.backing;
+        lengths.push(versionLength('Reduced vocal video', Math.max(seconds.full, placed), pictures));
+    }
+    return lengths;
+}
+
+/** Say how long the video will be, and where its sound ends if pictures go on after it. */
+function showVideoLength() {
+    const note = document.getElementById('length-note')!;
+    const tail = document.getElementById('length-tail')!;
+    const words = lengthWords(videoLengths());
+    note.textContent = words.length;
+    tail.textContent = words.tail;
+    tail.hidden = words.tail === '';
+    tail.title = words.more;
 }
 
 async function renderVideo(mode: VersionKind) {

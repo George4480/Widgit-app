@@ -2098,6 +2098,13 @@
         .stage-bottom .bottom-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
         .stage-bottom .button { margin: 0; width: auto; }
         .bottom-label { font-weight: 700; font-size: 0.85rem; color: var(--text-muted); }
+        /* The video's quality and, under it, its length and where its sound ends. The lines take no room of their own:
+           they are as wide as the Quality buttons above them (a width of nothing that grows to fill), and the bar is
+           taller than the three lines they come to. */
+        .stage-bottom .bottom-video { flex-direction: column; align-items: flex-start; gap: 2px; flex-wrap: nowrap; }
+        .stage-bottom .bottom-row { display: flex; gap: 12px; align-items: center; }
+        .length-note { margin: 0; width: 0; min-width: 100%; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); line-height: 1.2; }
+        .length-note:empty { display: none; }
 
         /* ---- Sync view pieces ---- */
         .sync-area { position: sticky; top: 8px; z-index: 30; background: var(--surface); padding: 4px 0; }
@@ -4009,16 +4016,22 @@
             <div class="bottom-group">
                 <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back (to the synchronization step, or in the Rhythm version to the board of cards)"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button>
             </div>
-            <div class="bottom-group">
-                <span class="bottom-label">Quality</span>
-                <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
-                    <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
-                    <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+            <div class="bottom-group bottom-video">
+                <span class="bottom-row">
+                    <span class="bottom-label">Quality</span>
+                    <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
+                        <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
+                        <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+                    </span>
                 </span>
+                <!-- How long the video will be, and where the song's sound ends when its pictures go on after it
+                     (src/runtime/video-length.ts): said before a video is made. -->
+                <p id="length-note" class="length-note"></p>
+                <p id="length-tail" class="length-note" hidden></p>
             </div>
             <div class="bottom-group">
-                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
-                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
+                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
+                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
                 <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg><span class="tile-label">Export Manifest</span></button>
             </div>
             <div class="bottom-group">
@@ -4138,7 +4151,7 @@
         <div class="align-row align-buttons">
             <button type="button" id="btn-versions-make" class="button" hidden>Make a Reduced vocal</button>
             <button type="button" id="btn-versions-remove" class="button secondary" hidden>Remove it</button>
-            <button type="button" id="download-reduced" class="button" hidden>Reduced vocal Video</button>
+            <button type="button" id="download-reduced" class="button" aria-describedby="length-note length-tail" hidden>Reduced vocal Video</button>
             <button type="button" id="btn-versions-close" class="button secondary">Close</button>
         </div>
     </dialog>

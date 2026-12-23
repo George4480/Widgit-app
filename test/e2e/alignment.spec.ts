@@ -499,6 +499,8 @@ test.describe('@alignment a project that exists', () => {
         const again = await checked(page);
         expect(again.held, 'and the line does not show it as held').toBeNull();
         expect(again.inForce).toBeNull();
+        // Nor is the Backing video said to be the length that correction would make it: both songs are 30 s long.
+        await expect(page.locator('#length-note')).toHaveText('Video: 30 s');
     });
 
     test('row 1b.9: swapping the two tracks clears the correction', async ({ page }) => {
@@ -506,6 +508,8 @@ test.describe('@alignment a project that exists', () => {
         const a = await checked(page);
         expect(a.held).toMatchObject({ offsetSec: 0.35 });
         expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'song30-full-44k.wav', backing: 'song30-backing-late350-44k.wav' });
+        // The Backing video is said to be as long as its track is once lined up, from the check of these two files.
+        await expect(page.locator('#length-note')).toHaveText('Full video: 30 s · Backing video: 29.7 s');
         // The two cards are on the first view, which a project that is open has no way back to, so the swap is pressed
         // where the cards are: this shows the rule, not a road a teacher can take today.
         await page.evaluate(() => {
@@ -516,6 +520,8 @@ test.describe('@alignment a project that exists', () => {
         const swapped = await alignment(page);
         expect({ held: swapped.held, project: swapped.project, inForce: swapped.inForce, phase: swapped.phase }).toEqual({ held: null, project: null, inForce: null, phase: 'none' });
         await expect(strip(page)).toBeHidden();
+        // The check on hand is of the files the other way round, so nothing is said of the videos' lengths from it.
+        await expect(page.locator('#length-note')).toHaveText('');
         // Undo brings back what the step held, which was made for the tracks the other way round: it is not in force.
         const depth = (await undoInfo(page)).depth;
         expect(depth).toBeGreaterThan(1);

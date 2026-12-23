@@ -31,6 +31,11 @@ export interface ProjectSpec {
     /** For a PDF that keeps artwork outside its pages: the answer to give when the app asks which to use (KD55). */
     sheet?: 'page' | 'whole';
     audio?: { full?: string; backing?: string };
+    /**
+     * Swap the two tracks on the Upload view, by pressing one track's card and then the other's. A file is taken for
+     * the backing track by its name, so this is how a file named as one is made the other.
+     */
+    swapTracks?: boolean;
     /** The song whose word onsets give the tap times. */
     song?: string;
     /** Explicit tap times instead of `song` (N + 1 values for N steps): private runs. */
@@ -389,6 +394,13 @@ export async function buildProject(page: Page, specOrName: ProjectSpec | string)
     const audio = [spec.audio?.full, spec.audio?.backing].filter((f): f is string => !!f).map(specFile);
     const board = spec.boardFiles ? spec.boardFiles.map(specFile) : boardFiles(spec.board!);
     await uploadFiles(page, [...board, ...audio]);
+    if (spec.swapTracks) {
+        const before = await hook(page, 'getFiles');
+        await page.locator('#card-vocal').click();
+        await page.locator('#card-backing').click();
+        await expect.poll(async () => { const f = await hook(page, 'getFiles'); return [f.vocal, f.backing]; }, { message: 'the two tracks have changed places' })
+            .toEqual([before.backing, before.vocal]);
+    }
     await createProject(page, spec.sheet);
     await addCustomPictures(page, spec);
     await resizeTiles(page, spec);

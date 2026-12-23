@@ -10,7 +10,7 @@ import type { PictureDraw } from '../../../src/testing/hooks';
 import { LANE_GAP, LANE_PAD, LANE_RING, RING_CONTRAST } from '../../../src/runtime/lane-cards';
 import { test, expect } from '../support/test';
 import { captureDownload, hook, undoInfo } from '../support/app';
-import { analyseVideo, exportOutcome, FPS, readExportMessage } from '../support/exports';
+import { analyseVideo, exportOutcome, FPS, readExportMessage, songSec } from '../support/exports';
 import { buildProject, loadSpec } from '../support/project';
 import { armFault, exportFaults, faultsFired, hidePage } from '../support/export-faults';
 import { revealSettings } from '../support/settings';
@@ -1190,6 +1190,51 @@ test.fail('in a round\'s or a canon\'s video every lane\'s label reads on its co
     expect(reads[0], 'voice 1\'s label').toBeGreaterThanOrEqual(4.5);
     // What a fix must achieve: all four.
     expect(reads.map((r) => +r.toFixed(1)), 'each label\'s text against its colour').toEqual(reads.map((r) => Math.max(4.5, +r.toFixed(1))));
+});
+
+// KD132, numbered on 23 December with the canon's ending: a canon's voices are counted in a video's length, a round's
+// are not. The characterisation checklist has recorded it since Release 0 (C10: "the following voices are cut off at
+// the song's end").
+test.fail('a round\'s video runs until its last voice has sung its line', {
+    tag: ['@known-defect', '@KD132', '@C11'],
+    annotation: {
+        type: 'known-defect',
+        description: 'tileTimelineDuration (index.tsx) runs a video to 1.5 s past the leader\'s last tile, or past the last of a canon\'s voices, or to the song\'s end, whichever is latest. A round\'s following voices sing the leader\'s line later, each by the round\'s gap (drawRoundFrame), and are not counted: the last of three ends two gaps after the leader. In the reference round that is 32 s, and the video stops with the 30 s song. The canon\'s rule would mend it (the owner, 22 December, of the canon: "Do not invent audio or silently truncate the performance"); it makes the reference round\'s video longer and changes eight of its golden frames and its expected sound, so it waits for the owner.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildProject(page, 'round');
+    await resultReady(page);
+    const round = await hook(page, 'getRound');
+    expect(round, 'three voices, with tiles 1 to 8 marked as the phrase').toMatchObject({ enabled: true, voices: 3, start: 0, end: 7 });
+    const steps = await timings(page);
+    // The gap between two voices is the marked phrase's length (roundGapSeconds), and each voice sings the leader's
+    // line that much later than the one before.
+    const gap = steps[round.end][0] - steps[round.start][0];
+    const lastVoiceEnds = steps[steps.length - 1][1] + (round.voices - 1) * gap;
+    expect(gap, 'the gap').toBeGreaterThan(1);
+    expect(await songSec(page), 'the video, against when the last voice ends its line').toBeGreaterThanOrEqual(lastVoiceEnds);
+});
+
+// KD133, found on 23 December with the canon's ending: the preview is the song's player, and ends with the song.
+test.fail('the preview can show the whole of a video whose pictures go on after the song', {
+    tag: ['@known-defect', '@KD133', '@C10'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The preview draws the frame at the song player\'s time (animatePreviewFrame, index.tsx), and its slider runs to the song\'s end (updatePreviewTransport). Where a video\'s pictures go on after the song (a canon\'s last voices, the leader\'s ending loop, the second and a half after the last tile) that part is in the video and cannot be seen in the preview. The page says under the Quality buttons that the sound ends before the video does, and in those words\' tooltip that the preview stops there. A preview that plays on needs a clock of its own once the song has ended.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildProject(page, 'canon');
+    await resultReady(page);
+    // The reference canon's voices end together with its 30 s song, and the video runs a second and a half longer.
+    const length = await songSec(page);
+    expect(length, 'the video is longer than the song').toBeGreaterThan(30.5);
+    // The preview taken as far as it goes.
+    const scrubber = page.locator('#preview-scrubber');
+    await scrubber.fill((await scrubber.getAttribute('max')) ?? '1000');
+    await expect.poll(async () => (await hook(page, 'getPreview')).time, { message: 'the preview has moved' }).toBeGreaterThan(29);
+    expect((await hook(page, 'getPreview')).time, 'the preview at its far end, against the video\'s length').toBeGreaterThanOrEqual(length - 0.1);
 });
 
 // KD130, split from KD28 when its lanes were fixed: outside lanes the highlighted card still follows its picture's shape.

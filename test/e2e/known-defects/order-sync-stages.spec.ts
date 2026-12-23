@@ -578,8 +578,9 @@ test('a voice with no entry changes nothing in the canon\'s timings: the ending 
 });
 
 // Fixed (pending release): with no following voice in, the preview draws the leader's own lane through its ending, so
-// the loop is seen rather than the last tile held. The video's length is as Release 0 recorded it (C11): the leader's
-// ending does not count towards it.
+// the loop is seen rather than the last tile held. A video now keeps that ending too: it runs a second and a half past
+// it (the owner, 22 December 2026: "Retain the complete leader's ending loop"). As Release 0 recorded it (C11), the
+// leader's ending did not count, and a video stopped a second and a half past the line, before the ending was sung.
 test('with no voice left to come in, the leader still sings its ending loop, and the preview shows it', {
     tag: ['@KD86', '@C10'],
 }, async ({ page }) => {
@@ -597,9 +598,9 @@ test('with no voice left to come in, the leader still sings its ending loop, and
     const ending = async (what: string, expected: { lead: number; leader: number }) => {
         const got = { lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) };
         expect(got, `${what}: the leader's line, then its ending`).toEqual(expected);
-        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the line, as
-        // recorded (C11): the leader's ending does not count towards it.
-        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.lead + 1.5);
+        // The tiles' timeline, which sets a video's length when its song ends sooner, runs 1.5 s past the leader's
+        // ending (C11): the whole of it is in the video.
+        expect(await probe(page, 'timelineDuration'), `${what}: the timeline`).toBe(expected.leader + 1.5);
         // Before the ending, the conveyor; through it, the leader's lane, on the tile of the ending loop it is singing.
         expect((await bandsAt(page, expected.lead - 1)).voices, `${what}: the frame before the ending`).toEqual([]);
         for (const t of [expected.lead + 1, expected.leader - 1]) {
@@ -617,6 +618,7 @@ test('with no voice left to come in, the leader still sings its ending loop, and
     // after it, the conveyor holds its last tile, as it always did.
     await segButton(page, 'canonLoopRepeats', 0).click();
     expect({ lead: await probe(page, 'leadEnd'), leader: await probe(page, 'voiceEnd', 0) }, 'no ending').toEqual({ lead: 18, leader: 18 });
+    expect(await probe(page, 'timelineDuration'), 'no ending: the timeline runs 1.5 s past the line').toBe(19.5);
     expect((await bandsAt(page, 18.5)).voices, 'no ending: the frame after the line').toEqual([]);
 });
 

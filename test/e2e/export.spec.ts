@@ -7,7 +7,8 @@
 //     and a silent one an MP4. A Backing video with no backing file has no audio
 //     track: it is a silent video of the Full length;
 //   - ceil(length × 30) frames ±1, where length is the longer of the track and
-//     the tiles (the last tile's end + 1.5 s, or a canon's following voices);
+//     the tiles (the last tile's end + 1.5 s, or the last of a canon's voices
+//     to stop + 1.5 s);
 //   - first and last frames not blank, and the frame mid-way through tile 3
 //     matching what exportFrameAt says the export draws there. The video is
 //     lossy, so the match is PSNR ≥ 30 dB, never identity;
@@ -30,9 +31,11 @@
 //   ±200 ms, audio start within two frames.
 // Stage videos (fast path): micro, one stage as one file, every stage as a zip.
 //   The one-stage video's audio is micro's Full audio.
-// Length (fast path), recorded as it is: the last tile in the order sets it,
-//   not the tile that ends last; a canon's leader doesn't count, so the video
-//   can cut its ending loop short.
+// Length (fast path): the last tile in the order sets it, not the tile that
+//   ends last; a canon's video runs to the last of its voices to stop, the
+//   leader's ending loop included. Before a video is made the page says how
+//   long it will be and, where its pictures go on after the song, where the
+//   sound ends; the file is then that long, and silent after the song.
 //
 // Record the audio again only in a commit marked [audio]:
 //   SEESONG_RECORD=1 npm run test:e2e -- export
@@ -40,7 +43,7 @@
 import fs from 'node:fs';
 import JSZip from 'jszip';
 import type { Page } from '@playwright/test';
-import { hook } from './support/app';
+import { hook, openApp, openFile, saveAll } from './support/app';
 import { AAC_PRIMING, hasFfmpeg, installAacStandIn } from './support/aac';
 import {
     analyseVideo, ENVELOPE_TOLERANCE, expectedKind, expectedRecordingKind, expectSavedNote, exportFile, fileBase, FPS, frameCount, matchPcm,
@@ -50,9 +53,11 @@ import { segButton } from './characterisation/c10-11-helpers';
 import { openSaved, savedJson } from './characterisation/c12-16-helpers';
 import { fixtureFile, manifest } from './support/fixtures';
 import { avcCodecString, soundEndSec, soundPacketSteps, type Mp4File } from './support/mp4';
-import { buildProject, type ProjectSpec } from './support/project';
+import { buildProject, loadSpec, type ProjectSpec } from './support/project';
+import { makeVideo, startMaking, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 import type { PictureDraw } from '../../src/testing/hooks';
+import { PREVIEW_STOPS } from '../../src/runtime/video-length';
 
 const FRAME = 1 / FPS;
 const REALTIME_TOLERANCE = 0.2;
@@ -88,8 +93,8 @@ function expectNotBlank(a: VideoAnalysis, what: string): void {
 /**
  * The length an export should have, worked out here from the fixtures and the
  * timings rather than taken from the hook, which the hook is then checked
- * against. A canon's following voices are left to the hook, so a canon's
- * length is the hook's.
+ * against. A canon's voices are left to the hook, so a canon's length is the
+ * hook's (the canon's own tests, under "export length", work it out).
  */
 async function expectedSongSec(page: Page, spec: ProjectSpec): Promise<number> {
     const song = await songSec(page);
@@ -414,9 +419,16 @@ test.describe('the note after a save, on a phone', () => {
 });
 
 // The video's length is the longest of the song, the last tile in the order's
-// end + 1.5 s, and a canon's following voices' ends + 1.5 s
-// (tileTimelineDuration, index.tsx 7084). Both tests export on the fast path,
-// so the frame count is the length to the frame.
+// end + 1.5 s, and the end of the last of a canon's voices to stop + 1.5 s, the
+// leader with its ending loop included (tileTimelineDuration, index.tsx). The
+// page says it under the Quality buttons before a video is made, and where the
+// song's sound ends if the pictures go on after it (src/runtime/video-length.ts).
+// The tests that export do so on the fast path, so the frame count is the
+// length to the frame.
+/** The line that says how long the video will be, and the one that says where its sound ends. */
+const lengthSaid = (page: Page) => page.locator('#length-note');
+const soundSaid = (page: Page) => page.locator('#length-tail');
+
 test.describe('export length', () => {
     test('micro: the last tile in the order sets the length, not the tile that ends last', { tag: ['@export', '@C11'] }, async ({ page }) => {
         test.setTimeout(300_000);
@@ -429,6 +441,9 @@ test.describe('export length', () => {
         expect(timings.map((t) => t.end)).toEqual([2.5, 9.6, 5.5, 7]);
         // The last tile ends at 7 s: 7 + 1.5 = 8.5 s. Tile 2 would give 9.6 + 1.5 = 11.1 s.
         expect(await songSec(page)).toBeCloseTo(8.5, 6);
+        // The page says so, and that the song (8 s) ends half a second before the video does.
+        await expect(lengthSaid(page)).toHaveText('Video: 8.5 s');
+        await expect(soundSaid(page)).toHaveText('Sound ends at 8 s, then 0.5 s of pictures only.');
         await setExportSize(page, 720);
         const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 120 });
         const a = await analyseVideo(page, file.buffer);
@@ -538,7 +553,7 @@ test.describe('export length', () => {
         expect(await lanesAt(end), 'after it, every lane holds the last tile of the loop').toEqual([15, 15, 15, 15]);
     });
 
-    test('canon: the leader\'s ending loop doesn\'t count, so the video can cut it short', { tag: ['@export', '@C11'] }, async ({ page }) => {
+    test('canon: the video keeps the leader\'s whole ending loop, and the page says first how long it will be and where the sound ends', { tag: ['@export', '@C11'] }, async ({ page }) => {
         test.setTimeout(300_000);
         const spec = await buildProject(page, 'canon');
         // canon's 16 tiles run a second each, 2 to 18 s, over a 30 s song. Voices
@@ -554,20 +569,308 @@ test.describe('export length', () => {
         expect(await hook(page, 'getCanon')).toMatchObject({ unisonFinish: false, loopStart: 8, loopEnd: 15, loopRepeats: 2 });
 
         // Each voice's end, from the app's own canon probe (index.tsx 209).
-        const voiceEnd = (v: number) => page.evaluate((i) => (window as any).__canonProbe.voiceEnd(i) as number, v);
-        const leader = await voiceEnd(0);
-        const followers = Math.max(await voiceEnd(1), await voiceEnd(2));
+        const probe = (name: string, ...args: number[]) =>
+            page.evaluate(([n, a]) => (window as any).__canonProbe[n as string](...(a as number[])) as number, [name, args] as const);
+        const leader = await probe('voiceEnd', 0);
+        const followers = Math.max(await probe('voiceEnd', 1), await probe('voiceEnd', 2));
         expect([leader, followers]).toEqual([34, 30]);
         const timings = await hook(page, 'getTimings');
         const last = timings[timings.length - 1];
         const songAudio = manifest().audio[spec.audio!.full!].seconds;
-        const length = Math.max(songAudio, (last.end || last.start) + 1.5, followers + 1.5);
-        // 30 + 1.5 = 31.5 s: the video ends 2.5 s before the leader does.
-        expect(length).toBeCloseTo(31.5, 6);
+        // The video runs to a second and a half after the last voice to stop, and that is the leader: 34 + 1.5 = 35.5 s.
+        // (It stopped at 31.5 s, a second and a half after the last following voice, and cut the leader's loop short.)
+        const length = Math.max(songAudio, (last.end || last.start) + 1.5, followers + 1.5, leader + 1.5);
+        expect(length).toBeCloseTo(35.5, 6);
         expect(await songSec(page)).toBeCloseTo(length, 6);
+
+        // Before a video is made the page says how long it will be, and where the song's sound ends: under the Quality
+        // buttons, and as what each video button is described by.
+        await expect(lengthSaid(page)).toHaveText('Video: 35.5 s');
+        await expect(soundSaid(page)).toHaveText('Sound ends at 30 s, then 5.5 s of pictures only.');
+        await expect(soundSaid(page)).toHaveAttribute('title', PREVIEW_STOPS);
+        for (const button of ['#download-full-mix', '#download-backing']) {
+            await expect(page.locator(button)).toHaveAttribute('aria-describedby', 'length-note length-tail');
+        }
+
+        // Through its second pass of the loop, after the last following voice has stopped, the leader's lane goes on
+        // showing the tile it sings: each tile of the loop in turn, to the last.
+        const leaderShows = async (t: number) => {
+            const [{ notes }] = await hook(page, 'frameFingerprints', [t]);
+            const m = /\bvoice 0 (\d+)/.exec(notes);
+            return m ? Number(m[1]) : null;
+        };
+        const shown: number[] = [];
+        for (let t = 26.5; t < 34; t += 1) {
+            expect(await leaderShows(t), `the leader's lane at ${t} s`).toBe(await probe('voiceTileAt', 0, t));
+            shown.push((await leaderShows(t))!);
+        }
+        expect(shown, 'the leader\'s second pass of tiles 9 to 16').toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
+
         await setExportSize(page, 720);
         const file = await exportFile(page, '#download-full-mix', { path: 'fast', timeoutSec: 180 });
         const a = await analyseVideo(page, file.buffer);
         expect(Math.abs(a.video.frames - frameCount(length)), `frames: ${a.video.frames}`).toBeLessThanOrEqual(1);
+        // No sound is made up for the last 5.5 s: the song as far as it goes, then nothing. (Loudness in tenths of a
+        // second; a codec's own hiss is under a thousandth of the song's level.)
+        const loud = a.pcm!.envelope;
+        const song = Math.max(...loud.slice(0, 300));
+        expect(song, 'the song is heard').toBeGreaterThan(0.01);
+        expect(Math.max(0, ...loud.slice(302)), 'after the song\'s end').toBeLessThan(song / 1000);
+        expect(a.pcm!.duration, 'the sound track is no longer than the video').toBeLessThanOrEqual(length + 0.1);
+    });
+
+    // What the page says follows what the video will be: the canon's own settings, Undo and Redo.
+    test('canon: the length said follows the canon\'s settings, Undo and Redo', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await buildProject(page, 'canon');
+        // As the project comes, every voice ends together at 30 s, in unison: 31.5 s of video over a 30 s song.
+        await expect(lengthSaid(page)).toHaveText('Video: 31.5 s');
+        await expect(soundSaid(page)).toHaveText('Sound ends at 30 s, then 1.5 s of pictures only.');
+        expect(await songSec(page)).toBeCloseTo(31.5, 6);
+        // Without the canon the pictures end at 19.5 s, and the song outlasts them: nothing is said of the sound.
+        await page.locator('#style-canon-enabled').uncheck();
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await expect(soundSaid(page)).toBeHidden();
+        await expect(soundSaid(page)).toHaveText('');
+        expect(await songSec(page)).toBeCloseTo(30, 6);
+        await page.locator('#btn-global-undo').click();
+        await expect(lengthSaid(page)).toHaveText('Video: 31.5 s');
+        await expect(soundSaid(page)).toBeVisible();
+        await page.locator('#btn-global-redo').click();
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await expect(soundSaid(page)).toBeHidden();
+        // Two voices, where three sang: the last voice now ends sooner, and so does the video.
+        await page.locator('#style-canon-enabled').check();
+        await expect(lengthSaid(page)).toHaveText('Video: 31.5 s');
+        await segButton(page, 'canonVoices', 2).click();
+        await expect.poll(async () => (await hook(page, 'getCanon')).voices).toBe(2);
+        const two = await songSec(page);
+        await expect(lengthSaid(page)).toHaveText(`Video: ${Math.round(two * 10) / 10} s`);
+    });
+
+    // The lines take no room: they sit under the Quality buttons, in a bar that is taller than they are.
+    test('canon: the lines that say the length change nothing else on the Result view, in three sizes of window', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await buildProject(page, 'canon');
+        const boxes = () => page.evaluate(() => {
+            const box = (sel: string) => { const b = document.querySelector(sel)!.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+            return {
+                bar: box('#result-view .stage-bottom'), preview: box('#preview-canvas'), full: box('#download-full-mix'), backing: box('#download-backing'),
+                length: box('#length-note'), sound: box('#length-tail'), quality: box('.seg-group[data-style="exportRes"]'),
+                page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight],
+            };
+        });
+        for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768]]) {
+            await page.setViewportSize({ width: w, height: h });
+            const size = `${w}x${h}`;
+            // With both lines (the canon as it comes), then with the length alone (the canon off).
+            await page.locator('#style-canon-enabled').check();
+            await expect(soundSaid(page)).toBeVisible();
+            const both = await boxes();
+            await page.locator('#style-canon-enabled').uncheck();
+            await expect(soundSaid(page)).toBeHidden();
+            const one = await boxes();
+            for (const part of ['bar', 'preview', 'full', 'backing'] as const) {
+                expect(both[part], `${size}: the ${part} with both lines, as with one`).toEqual(one[part]);
+            }
+            // The Quality buttons and their lines are centred in the bar together, so the buttons sit a little higher
+            // with two lines under them than with one; across, and in size, they are where they were.
+            expect([both.quality.x, both.quality.w, both.quality.h], `${size}: the Quality buttons across`).toEqual([one.quality.x, one.quality.w, one.quality.h]);
+            expect(both.quality.y, `${size}: the Quality buttons are inside the bar`).toBeGreaterThanOrEqual(both.bar.y);
+            expect(both.page, `${size}: the page`).toEqual(one.page);
+            expect(both.page[1], `${size}: nothing to scroll to`).toBeLessThanOrEqual(h);
+            // Both lines are under the Quality buttons, as wide as them and no wider, and inside the bar.
+            for (const [line, quality] of [[both.length, both.quality], [both.sound, both.quality], [one.length, one.quality]]) {
+                expect(line.y, `${size}: a line is under the Quality buttons`).toBeGreaterThanOrEqual(quality.bottom - 0.5);
+                expect(line.bottom, `${size}: and inside the bar`).toBeLessThanOrEqual(both.bar.bottom + 0.5);
+                expect(line.right, `${size}: and clear of the video buttons`).toBeLessThan(both.full.x);
+                expect(line.right, `${size}: and no wider than the Quality buttons and their label`).toBeLessThanOrEqual(quality.right + 0.5);
+                expect(line.h, `${size}: and has a size`).toBeGreaterThan(8);
+            }
+            expect(both.sound.y, `${size}: the sound's line is under the length's`).toBeGreaterThanOrEqual(both.length.bottom - 0.5);
+        }
+        // They can be read: 4.5 to 1 or more against the bar they are on.
+        await page.locator('#style-canon-enabled').check();
+        await expect(soundSaid(page)).toBeVisible();
+        const contrast = await page.evaluate(() => ['length-note', 'length-tail'].map((id) => {
+            const rgb = (c: string) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+            const lum = (c: number[]) => {
+                const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+                return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+            };
+            // The first thing behind the words that has a colour of its own.
+            let behind: Element | null = document.getElementById(id);
+            let bg = 'rgba(0, 0, 0, 0)';
+            while (behind && /rgba\(.*, 0\)|transparent/.test(bg)) { bg = getComputedStyle(behind).backgroundColor; behind = behind.parentElement; }
+            const [a, b] = [lum(rgb(getComputedStyle(document.getElementById(id)!).color)), lum(rgb(bg))];
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }));
+        for (const ratio of contrast) expect(ratio, 'the words against the bar').toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Two tracks that are not one length make two videos that are not one length, and the page names each.
+    test('basic with a shorter backing track: each video is named with its own length, and is that long', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        // The backing track with a part missing is 22 s long; the full track is 30 s; the pictures end at 19.5 s.
+        await buildProject(page, { ...loadSpec('basic'), audio: { full: 'audio/song30-full-44k.wav', backing: 'audio/song30-backing-missing8-44k.wav' } });
+        await expect(lengthSaid(page)).toHaveText('Full video: 30 s · Backing video: 22 s');
+        await expect(soundSaid(page)).toBeHidden();
+        await setExportSize(page, 720);
+        const backing = await exportFile(page, '#download-backing', { path: 'fast', timeoutSec: 180 });
+        const b = await analyseVideo(page, backing.buffer);
+        expect(Math.abs(b.video.frames - frameCount(22)), `the Backing video's frames: ${b.video.frames}`).toBeLessThanOrEqual(1);
+    });
+
+    // A backing track put where the full track is can be a different length from the one in the file.
+    test('basic with a backing track that starts late: the Backing video is as long as its track is once lined up', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        // The backing track starts 350 ms late. In a project just made, the check lines it up by itself: what it played
+        // before the full track began is left out, so its sound is 29.65 s long.
+        await buildProject(page, { ...loadSpec('basic'), audio: { full: 'audio/song30-full-44k.wav', backing: 'audio/song30-backing-late350-44k.wav' } });
+        await expect.poll(async () => (await hook(page, 'getAlignment')).held?.offsetSec, { message: 'the late track is lined up', timeout: 60_000 }).toBeCloseTo(0.35, 2);
+        const held = (await hook(page, 'getAlignment')).held!;
+        const sound = 30 - held.offsetSec;
+        await expect(lengthSaid(page)).toHaveText(`Full video: 30 s · Backing video: ${Math.round(sound * 10) / 10} s`);
+        await expect(soundSaid(page)).toBeHidden();
+        // The line's own Undo takes the correction off, and the two videos are one length again; "Line it up" puts it
+        // back, and the Backing video is the shorter again.
+        await page.locator('#btn-align-undo').click();
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await page.locator('#btn-align-apply').click();
+        await expect(lengthSaid(page)).toHaveText(`Full video: 30 s · Backing video: ${Math.round(sound * 10) / 10} s`);
+        await setExportSize(page, 720);
+        const backing = await exportFile(page, '#download-backing', { path: 'fast', timeoutSec: 180 });
+        const b = await analyseVideo(page, backing.buffer);
+        expect(Math.abs(b.video.frames - frameCount(sound)), `the Backing video's frames: ${b.video.frames}`).toBeLessThanOrEqual(1);
+    });
+
+    // A backing track that begins before the full track does is the longer once lined up, and so is the mix of the two.
+    test('basic with a backing track that starts early: the Backing video and the Reduced vocal\'s are named as the longer', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(300_000);
+        // The same two files the other way about (swapped on the Upload view, where a file is taken for the backing
+        // track by its name): the full track is the one that starts 350 ms late, so the backing track is put 350 ms
+        // later to meet it, with that much silence before it: 30.35 s of sound.
+        await buildProject(page, { ...loadSpec('basic'), audio: { full: 'audio/song30-full-44k.wav', backing: 'audio/song30-backing-late350-44k.wav' }, swapTracks: true });
+        expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'song30-backing-late350-44k.wav', backing: 'song30-full-44k.wav' });
+        await expect.poll(async () => (await hook(page, 'getAlignment')).held?.offsetSec, { message: 'the early track is lined up', timeout: 60_000 }).toBeCloseTo(-0.35, 2);
+        const sound = 30 - (await hook(page, 'getAlignment')).held!.offsetSec;
+        const longer = `${Math.round(sound * 10) / 10} s`;
+        expect(longer).toBe('30.4 s');
+        await expect(lengthSaid(page)).toHaveText(`Full video: 30 s · Backing video: ${longer}`);
+        // A Reduced vocal is the two mixed, and lasts as long as the longer of them: a third video, named.
+        await page.locator('#btn-versions-open').click();
+        await page.locator('#btn-versions-make').click();
+        await page.locator('#btn-versions-close').click();
+        await expect(lengthSaid(page)).toHaveText(`Full video: 30 s · Backing video: ${longer} · Reduced vocal video: ${longer}`);
+        // Its own button, in its panel, is described by the same lines as the two on the bar.
+        await page.locator('#btn-versions-open').click();
+        await expect(page.locator('#download-reduced')).toBeVisible();
+        await expect(page.locator('#download-reduced')).toHaveAccessibleDescription(`Full video: 30 s · Backing video: ${longer} · Reduced vocal video: ${longer}`);
+        // Removed again, it is no longer told.
+        await page.locator('#btn-versions-remove').click();
+        await page.locator('#btn-versions-close').click();
+        await expect(lengthSaid(page)).toHaveText(`Full video: 30 s · Backing video: ${longer}`);
+        await setExportSize(page, 720);
+        const backing = await exportFile(page, '#download-backing', { path: 'fast', timeoutSec: 180 });
+        const b = await analyseVideo(page, backing.buffer);
+        expect(Math.abs(b.video.frames - frameCount(sound)), `the Backing video's frames: ${b.video.frames}`).toBeLessThanOrEqual(1);
+    });
+
+    /** Count every track the page decodes, whatever for. */
+    const countDecodes = (page: Page) => page.addInitScript(() => {
+        (window as any).__decodes = 0;
+        const decode = BaseAudioContext.prototype.decodeAudioData;
+        BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, ...args: unknown[]) {
+            (window as any).__decodes++;
+            return (decode as (...a: unknown[]) => Promise<AudioBuffer>).apply(this, args);
+        };
+    });
+    const decodes = (page: Page) => page.evaluate(() => (window as any).__decodes as number);
+
+    // Nothing is decoded to tell a length. The lengths are read from decodes the app makes anyway: the song's for its
+    // waveform, and the two tracks' for the check of the two.
+    test('basic: nothing is decoded to tell the length, however often it is told', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await countDecodes(page);
+        await buildProject(page, 'basic');
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        // The song for its waveform, and the two tracks for the check of the two.
+        expect(await decodes(page), 'tracks decoded by the time the length is said').toBe(3);
+        // Told again, for a canon and without (this board's canon ends within its song, so the words are the same):
+        // still nothing is decoded.
+        await page.locator('#style-canon-enabled').check();
+        await expect.poll(async () => (await hook(page, 'getCanon')).enabled).toBe(true);
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await page.locator('#style-canon-enabled').uncheck();
+        await expect.poll(async () => (await hook(page, 'getCanon')).enabled).toBe(false);
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        expect(await decodes(page), 'tracks decoded in all').toBe(3);
+    });
+
+    // Two projects with one track each, opened one after the other in one page: each is told its own length, from its
+    // own song as it was decoded on opening.
+    test('two projects opened one after the other: each is told its own length', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(240_000);
+        // basic with its 30 s song, and micro with its 8 s song.
+        const pack = async (spec: ProjectSpec) => {
+            await buildProject(page, spec);
+            await expect(lengthSaid(page)).not.toHaveText('');
+            const said = [await lengthSaid(page).textContent(), await soundSaid(page).textContent()];
+            return { said, file: { name: `${spec.name}.seesong`, mimeType: 'application/octet-stream', buffer: (await saveAll(page)).buffer } };
+        };
+        const first = await pack({ ...loadSpec('basic'), audio: { full: 'audio/song30-full-44k.wav' } });
+        const second = await pack({ ...loadSpec('micro'), audio: { full: 'audio/song8-full-44k.wav' } });
+        expect(first.said).toEqual(['Video: 30 s', '']);
+        expect(second.said).toEqual(['Video: 8.5 s', 'Sound ends at 8 s, then 0.5 s of pictures only.']);
+
+        await countDecodes(page);
+        await openApp(page);
+        await openFile(page, first.file);
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await expect(soundSaid(page)).toBeHidden();
+        await openFile(page, second.file);
+        await expect(lengthSaid(page)).toHaveText('Video: 8.5 s');
+        await expect(soundSaid(page)).toHaveText('Sound ends at 8 s, then 0.5 s of pictures only.');
+        await openFile(page, first.file);
+        await expect(lengthSaid(page)).toHaveText('Video: 30 s');
+        await expect(soundSaid(page)).toBeHidden();
+        // Three openings, three songs decoded for their waveforms, and nothing more.
+        expect(await decodes(page), 'tracks decoded').toBe(3);
+    });
+
+    // A video made from a Create page has two tracks that the page makes itself, with no check of the two. Nothing is
+    // said of them here, nothing of theirs is decoded for it, and the empty line takes no room.
+    test('a tune written on the stave: nothing is said of its video\'s length here, and the empty line takes no room', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await startMaking(page);
+        await writeTheFixture(page);
+        await makeVideo(page);
+        await expect(page.locator('#download-full-mix')).toBeVisible();
+        expect(await hook(page, 'getFiles')).toMatchObject({ vocal: 'my-board-full.wav', backing: 'my-board-backing.wav' });
+        // The length is worked out as ever (the last cue ends at 9 s), and a video is that long.
+        expect(await songSec(page)).toBeCloseTo(10.5, 6);
+        await expect(lengthSaid(page)).toHaveText('');
+        await expect(soundSaid(page)).toHaveText('');
+        await expect(soundSaid(page)).toBeHidden();
+        const tall = await page.evaluate(() => ['.bottom-video', '.bottom-video .bottom-row'].map((sel) => document.querySelector(sel)!.getBoundingClientRect().height));
+        expect(tall[1], 'the row of Quality buttons').toBeGreaterThan(20);
+        expect(tall[0], 'the Quality group is as tall as its row of buttons').toBe(tall[1]);
+    });
+
+    // A project with one track: the Backing video is the same pictures for as long, so one length is said for both.
+    test('image-board, which has one track: one length is said, the song\'s own, from the decode made for its waveform', { tag: ['@export', '@C11'] }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await countDecodes(page);
+        const spec = await buildProject(page, 'image-board');
+        expect(spec.audio?.backing, 'no backing track').toBeUndefined();
+        await expect(lengthSaid(page)).not.toHaveText('');
+        expect(await decodes(page), 'tracks decoded by the time the length is said').toBe(1);
+        const length = await songSec(page);
+        await expect(lengthSaid(page)).toHaveText(`Video: ${Math.round(length * 10) / 10} s`);
+        const timings = await hook(page, 'getTimings');
+        const pictures = (timings[timings.length - 1].end || timings[timings.length - 1].start) + 1.5;
+        // Its pictures run past the song or they do not; what is said of the sound follows.
+        if (pictures > 30 + 0.05) await expect(soundSaid(page)).toHaveText(`Sound ends at 30 s, then ${Math.round((pictures - 30) * 10) / 10} s of pictures only.`);
+        else await expect(soundSaid(page)).toBeHidden();
     });
 });

@@ -208,8 +208,8 @@ and listed in the changelog.
 - C11: untimed tiles match any time, so with nothing timed the preview shows the first tile all the way through.
 - C11: the preview goes back to 0 after an export, cancelled or not.
 - C11: after a fast-path failure, that export size uses the real-time path for the rest of the session.
-- C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or a canon's following voices + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer.
-- C11: a canon's leader doesn't count: when its ending loop runs on past the last following voice, the video stops 1.5 s after that voice and cuts the leader's loop short.
+- C11: a video lasts as long as the song, the last tile in the order + 1.5 s, or the last of a canon's voices to stop + 1.5 s, whichever is longest. A tile earlier in the order that ends later doesn't make it longer. A round's following voices are not counted (KD132).
+- C11: a canon's leader counts, with its ending loop: when the loop runs on past the last following voice, the video runs to 1.5 s after the leader stops and shows the whole loop. Before a video is made, the Result view says under the Quality buttons how long it will be and, when its pictures go on after the song, where the sound ends; that part of the video has pictures and no sound, and the preview, which plays the song, cannot show it (KD133).
 - C13: Ctrl+Shift+Z undoes and Ctrl+Shift+Y redoes, because the shortcut handler doesn't check Shift (on a Mac, ⌘⇧Z is usually Redo).
 - C13: every Undo and Redo disarms the armed stage.
 - C14: after jumping back on the stepper, the later steps are disabled; only the Next buttons lead forward.
@@ -335,6 +335,8 @@ expected-fail test, and a fixed one only normal tests.
 | KD102 | fixed (pending release) | C11 | The board PDF of an uploaded board was not the board's own size, and a wide one was cut off. Each page was 4/3 of its pixels in points, so a page from a PDF (read at 2 pixels to the point) came out at 8/3 of its size, an A4 board at 560 x 792 mm, and a picture at 54 pixels to the inch where a browser shows it at 96. And every page was made portrait: jsPDF turns the paper, not the picture, so a wide page (a 16:9 slide, 960 x 540 pt) came out on a portrait page 1440 x 2560 pt, its picture running off the paper's right edge and the paper's lower part blank. An uploaded board reaches the board PDF where the board tools show: on a Create page, by opening a project made from it. Found checking that the fix for KD101 leaves uploaded boards their own paper. Which paper a page gets now follows where it came from, never its size in pixels: a page from an uploaded PDF is printed on that page's own paper (its pixels at 2 to the point: within half a point of the original), a page from an uploaded picture at 96 pixels to the inch, and a page added to the board on the first page's paper, each the way up it is, its picture covering the paper. | `board-pdf.spec.ts`, `test/unit/paper.test.ts` |
 | KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
+| KD132 | open | C11 | A round's video does not wait for its last voice. A round's following voices sing the leader's line later, each by the round's gap, and a voice that has finished repeats the marked phrase with the others until the last has finished, so that the round ends in unison. A video runs as long as the song, or 1.5 s past the leader's last tile, or past the last of a canon's voices; a round's voices are not counted, so where the song is shorter than the round the video stops before that. In the reference round (a 30 s song, the leader's line ending at 18 s, a gap of 7 s) the third voice ends its line at 32 s, and the video stops at 30 s with that voice on tile 14 of 16. Not a new finding: the checklist above has said it since Release 0 (C10, "the following voices are cut off at the song's end"). It is given a number on 23 December because of what the owner said of the canon's ending on 22 December: "Do not invent audio or silently truncate the performance." The canon's rule would mend it; that makes the reference round's video 3.5 s longer and changes eight of its golden frames and its expected sound, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
+| KD133 | open | C10 | The preview plays the song, so it stops where the song's sound ends, and its slider ends there. The part of a video that comes after (a canon's last voices, the leader's ending loop, the second and a half after the last tile) is in the video and cannot be seen in the preview. The Result view now says under the Quality buttons that the sound ends before the video does, and in those words' tooltip that the preview stops there. Found on 23 December with the canon's ending. A preview that plays on needs a clock of its own once the song has ended. | `known-defects/result-exports.spec.ts` |
 
 ## Golden frames
 
@@ -670,8 +672,9 @@ first's, is said again.
   - a picture track of 1280×720 and a sound track in the expected format. A
     Backing video with no backing file has no sound track: a silent video of the
     Full length, which is an MP4 here;
-  - `ceil(length × 30)` frames ±1, where length is the longer of the song and
-    the last tile's end + 1.5 s, or a canon's following voices;
+  - `ceil(length × 30)` frames ±1, where length is the longest of the song, the
+    last tile's end + 1.5 s, and the last of a canon's voices to stop + 1.5 s
+    (the leader with its ending loop included);
   - first and last frames not blank, and the frame mid-way through tile 3 at
     least 30 dB PSNR against what `exportFrameAt` draws there (the video is
     lossy, so never identity);
@@ -1957,6 +1960,117 @@ put a picture of another shape into a lane.
   were wrong before the code was: a picture put in a tile's place is drawn into the tile's box, so the first test of
   "a picture of another shape" had no picture of another shape in it and would have passed on a drawing that
   stretched every picture.
+
+## A video's length: a canon's whole ending, said before the video is made
+
+A video ran as long as the song, or to a second and a half after the last tile in the order, or to a second and a half
+after the last of a canon's *following* voices, whichever was longest. The leader was not counted. With "Finish in
+unison" off and an "Ending loop" the leader repeats more often than the voices behind it, the leader stops last, and
+the video stopped part-way through the leader's last pass of the loop. The owner's decision, 22 December 2026: "Retain
+the complete leader's ending loop. Make the time and audio tail explicit. Do not invent audio or silently truncate the
+performance."
+
+What holds now, each a thing a test reads:
+
+- **The length.** A video runs as long as the song, or to a second and a half after the last tile in the order, or to
+  a second and a half after the last of a canon's voices to stop, the leader included, whichever is longest
+  (`tileTimelineDuration`, `index.tsx`). Every video takes its pictures' length from that one place: the Full and
+  Backing videos, a Reduced vocal's, each practice video, and each run-through of the one continuous practice video.
+- **The sound.** As it was: a video's sound is its track, and where the pictures go on after it the rest is silence
+  (`fitTrack`, `src/render.ts`). Nothing is played to fill it, and nothing is stretched.
+- **The words.** Under the Quality buttons, before any video is made (`src/runtime/video-length.ts`, shown by
+  `showVideoLength` in `index.tsx`): "Video: 35.5 s"; and, only where the pictures go on after the sound, a second
+  line, "Sound ends at 30 s, then 5.5 s of pictures only." Lengths are told to a tenth of a second, and in minutes
+  and seconds from a minute on. Where the videos are not one length each is named ("Full video: 30 s · Backing video:
+  22 s", and a Reduced vocal's once one is made); where their sounds end at different times each is named in the
+  second line. The two lines are what the Full video and Backing video buttons, and the Reduced vocal's video button
+  in its panel, are described by (`aria-describedby`), so they are read out with the button. The second line's
+  tooltip says what the preview cannot show: "The preview stops where the sound ends; the video shows the rest."
+  (KD133).
+- **Where the lengths come from.** Nothing is decoded to tell them. A project with one track is told from the song as
+  the app decoded it for its waveform, when the project was made or opened; one with two tracks, from the two as the
+  check of the two decoded them when the Result view opened, so its lines appear when that check has answered. The
+  Backing video's sound is as long as its track is once the correction in force has placed it (`correctedLength`,
+  `src/audio/align-apply.ts`); a Reduced vocal's is as long as the longer of the two.
+- **Not on a Create page's video.** A board made on a Create page, and a ready-made activity, have two tracks that
+  the app makes itself, with no check of the two; nothing is known of their lengths here, and the lines stay empty
+  and take no room. Those pages are not See Song's to speak on.
+- **No room taken.** The lines sit under the Quality buttons, as wide as those buttons and their label and no wider,
+  in a bar that was already taller than them. The bar, the preview and the video buttons are where they were, to the
+  pixel, with one line or two.
+
+| Done when | What holds it |
+|---|---|
+| The video keeps the leader's whole ending loop | `export.spec.ts`, "canon: the video keeps the leader's whole ending loop, and the page says first how long it will be and where the sound ends": the reference canon with "Finish in unison" off and tiles 9 to 16 as the ending loop, repeated twice. The leader stops at 34 s and the last following voice at 30 s (the app's own canon probe). The video is 35.5 s (it was 31.5 s): the length the app works out, and the frames of the exported file, to a frame. Through 26.5 to 33.5 s the leader's lane shows the tile the leader sings, tiles 9 to 16 in turn. And `known-defects/order-sync-stages.spec.ts`, "with no voice left to come in, the leader still sings its ending loop, and the preview shows it" (KD86): a leader singing on alone, whose whole ending came after a video's end; the pictures now run to 23.5 s and to 27.5 s, a second and a half past the ending, where they stopped at 19.5 s |
+| Before the export, the page says how long the video will be | The same test reads "Video: 35.5 s" before it exports. "canon: the length said follows the canon's settings, Undo and Redo": 31.5 s as the canon comes, 30 s with the canon off, back and forth with Undo and Redo, and the app's own length again with two voices. "micro: the last tile in the order sets the length…": "Video: 8.5 s". "basic with a shorter backing track…": "Full video: 30 s · Backing video: 22 s", and the exported Backing video is 22 s to a frame. "…starts late…" and "…starts early…": the Backing video named at 29.7 s and at 30.4 s once the track is lined up, one length again when the correction is undone, a Reduced vocal's video named as long as the longer, and the exported Backing videos those lengths to a frame. "image-board, which has one track…": one length |
+| …and where the song's sound ends if the pictures go on after it | "Sound ends at 30 s, then 5.5 s of pictures only." in the canon test, "…then 1.5 s…" as the canon comes, "Sound ends at 8 s, then 0.5 s…" in micro's; the line is hidden and empty wherever the song lasts as long as the pictures (the canon off, basic, image-board). `test/unit/video-length.test.ts` (14 tests) holds the words: rounding to the tenth so that what is said adds up, minutes, one length or each by name, one sound or each by name, a third video, no videos |
+| No sound is made up to fill the time after the song ends | The canon test decodes the exported video's sound: the song is heard to 30 s, and from 30.2 s to the end the loudest tenth of a second is under a thousandth of the song's level; the sound track is no longer than the video |
+| Nothing is cut short without a word | For a canon: the test above. **Not for a round: KD132, open.** A round's following voices are not counted in the length, and where the song is shorter than the round the video stops before the last voice has finished: the reference round's stops with its third voice on tile 14 of 16. The checklist has recorded that since Release 0 (C10); it now has a number and an expected failure, and is left for the owner, because mending it makes such a round's video longer (the reference round's by 3.5 s) and changes eight of the round's golden frames and its expected sound |
+| Tests pin the length and the words | The tests above, and the two that hold the page: "canon: the lines that say the length change nothing else on the Result view, in three sizes of window" (1024×768, 1280×720, 1366×768: the bar, the preview and both video buttons identical with one line and with two; both lines under the Quality buttons, inside the bar, clear of the video buttons; nothing to scroll to; the words 4.5 to 1 or more against the bar) "basic: nothing is decoded to tell the length, however often it is told" (every decode on the page is counted: three, the song for its waveform and the two tracks for their check, and still three after the length is told again; one for a project with one track); "two projects opened one after the other: each is told its own length" (three openings in one page, three decodes); and "a tune written on the stave: nothing is said of its video's length here, and the empty line takes no room" |
+| The two checklist lines are rewritten to say what is true now | The two C11 lines under "Characterisation checklist" above, and the length line under "Exports" |
+
+**What is not proved, and what is left as it was.**
+
+- **A round's last voice is still cut short where the song is shorter than the round (KD132)**, and the page does
+  not say so. The checklist already recorded it (C10); by what the owner said of the canon it is the same fault, and
+  it is not mended here.
+- **In a presentation that cannot draw a canon** (any but the Conveyor: KD27 is the warning about it) the video is
+  still as long as the canon needs. That was so for the following voices and is now so for the leader's ending too:
+  the last picture is held for that time.
+- **The preview cannot show the part after the sound (KD133).** It plays the song and stops with it. The page says so
+  in the second line's tooltip, which a pointer shows and a touch screen does not; the line itself says that the
+  pictures go on.
+- **The practice videos' own controls say nothing new.** Each practice video is the Full video's pictures at one
+  stage with the Full video's sound, so it is as long as the Full video and what the two lines say of that is true of
+  it; the one continuous practice video is that long for each run-through, with a title card before each. Neither
+  practice button is described by the lines, the continuous video's whole length is said nowhere, and the practice
+  note's "Each is the full song, so allow roughly N min" is as it was. No test exports a practice video of a canon
+  whose leader stops last: they take their length from the same place, and the tests of their lengths still pass.
+- **A Backing video in a project with no backing track** is the Full video's pictures with no sound, as recorded
+  under "Exports". The page says one length for both, and where it speaks of the sound's end it speaks of the Full
+  video's; it does not say that such a Backing video is silent. It did not before.
+- **The lengths are told from the tracks as this browser decodes them.** The numbers were read in Chromium. A song
+  that could not be decoded gives no length, and the lines then say nothing; the export's own message says what is
+  wrong, as before. With two tracks the lines are empty until the check of the two has answered, which is a second
+  or two after the Result view opens; nothing times that.
+- **One branch no test reaches:** a project with no track at all is told nothing, whatever was decoded before it. No
+  test has a project with no track and a song left over from the last one, and I did not find a way to make one.
+- **Nobody has watched the longer video**, and no teacher has read the two lines. The sizes of window measured are
+  three, on one machine; the lines were not looked at on a phone's width, where the bar wraps.
+- The sound's end is told for the track as it is: a track that ends in a long recorded silence is "sound" to its end.
+
+**Proving the tests.** Each break is one line of the new code changed, and the tests run against it (scripts kept
+outside the repository).
+
+- 43 breaks of the words in `src/runtime/video-length.ts`, against its 14 unit tests: **43 of 43** caught. The first
+  run, on the module's first shape, caught 43 of 47. Two of the four misses changed no answer (where every video is one
+  length, the first is the last) and were dropped; two showed cases no test had (three videos of which two are alike;
+  two lengths less than a tenth of a second apart), and those were added. The module was then made simpler (a video
+  with no sound needed no case of its own: the words never differed for it), and of its 43 breaks the run caught 42;
+  the miss, two sounds of three ending together, became a case.
+- 36 breaks of the length, the tracks' lengths, the showing, and the page's markup and styles (`index.tsx`,
+  `resource-creator/index.html`), each run against the browser test meant to catch it, and against every length test
+  before it was called a miss: **35 of 36**, each by the test meant for it. The one not caught is a guard: two tracks
+  are told only from a check of the very files held (`alignRunCurrent`), as the line and the panel are. Every way
+  found of changing the files held clears the check as well, so no test could make the guard act. It is kept because
+  the line and the panel keep it. (An earlier shape of this code decoded the tracks to tell their lengths. It was
+  broken 33 ways and its tests caught 31 at first; it was then changed for the reasons below, and this run is of the
+  code as it is.)
+- **What no break found, and the whole suite and a second look did.** Four things of my own were wrong before they
+  were checked.
+  - The first version decoded each track to tell its length. On a Create page that put the two lines on a video I had
+    written they would not be on, and it made a test of Notation's Create fail in the whole suite, because that test
+    holds back every decode on the page and counts them. That test is not mine and was not touched. The design was
+    wrong, not the test: nothing needs decoding, since the app has already decoded what it has to tell of. The
+    lengths are now read from those decodes, nothing is said on a Create page's video, and that test passes as it
+    was.
+  - A test of mine from before this work held the old rule for a leader singing on alone ("the leader's ending does
+    not count"), and failed in the whole suite. It is the plainest case of what was cut: the whole ending. Its
+    expectation is now the new rule.
+  - I had written that a round's cut-off was a new finding: the checklist has recorded it since Release 0 (C10).
+  - One test pressed the app's Redo to bring a correction back after the line's own Undo. That Undo takes the
+    correction off as a new step, so Redo has nothing to bring back: "Line it up" puts it back, and the test now
+    presses that.
 
 ## Module harness
 

@@ -4,6 +4,55 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A canon's video keeps the leader's whole ending, and the page says how long a video will be
+
+**Where this comes from:** the owner, 22 December: "Retain the complete leader's ending loop. Make the time and audio
+tail explicit. Do not invent audio or silently truncate the performance."
+- **What was wrong.** A video ran as long as the song, or a second and a half past the last tile in the order, or a
+  second and a half past the last of a canon's *following* voices. The leader was not counted. With "Finish in unison"
+  off and an "Ending loop" that the leader repeats more often than the voices behind it, the leader stops last, and
+  the video stopped part-way through the leader's last pass. In the reference canon with tiles 9 to 16 as the loop,
+  repeated twice, the leader stops at 34 s and the video stopped at 31.5 s.
+- **The video now runs to a second and a half after the last voice to stop, the leader included**: 35.5 s there. Every
+  video takes its length from the same place, so a Reduced vocal's video, each practice video and each run-through of
+  the continuous practice video keep the whole ending too.
+- **Nothing is played to fill the time.** The sound is the song as far as it goes, then silence, as it already was
+  wherever a video's pictures outlasted its song.
+- **The page says it before a video is made.** Under the Quality buttons on the Result view: "Video: 35.5 s", and,
+  only where the pictures go on after the sound, "Sound ends at 30 s, then 5.5 s of pictures only." Where the videos
+  are not one length each is named ("Full video: 30 s · Backing video: 22 s"): a backing track shorter or longer than
+  the full track, one that the check has lined up (its video is as long as the track is once placed), a Reduced
+  vocal's (as long as the longer of the two). The two lines are each video button's description, so a screen reader
+  reads them with the Full video, Backing video and Reduced vocal video buttons. The second line's tooltip says that
+  the preview stops where the sound ends. A video made from a Create page, or from a ready-made activity, is not
+  told there: its tracks are that page's own, and the lines stay empty and take no room.
+- **The lines take no room.** They sit under the Quality buttons, no wider than them; the bar, the preview and the
+  video buttons are where they were, to the pixel, at 1024×768, 1280×720 and 1366×768.
+- **Nothing is decoded for it.** A project with one track is told from the song as the app already decoded it for
+  its waveform; one with two tracks, from the two as the check of the two already decoded them.
+- **Not changed:** any video whose pictures end with its last tile or its following voices (every reference project
+  as it comes: no golden frame and no expected sound changed); saved projects (nothing new is saved); the preview.
+- **Not mended, under new numbers.** KD132: a round's following voices are not counted in the length, so where the
+  song is shorter than the round the video stops before the last voice has finished (the reference round's stops with
+  its third voice on tile 14 of 16). The checklist has recorded it since Release 0; by what the owner said of the
+  canon it is the same fault. Mending it makes such a round's video longer and changes eight of the round's golden
+  frames and its expected sound, so it waits for the owner. KD133: the preview plays the song and stops with it, so
+  the part of a video after the sound cannot be previewed.
+- Tests: 14 new unit tests (`test/unit/video-length.test.ts`). In `export.spec.ts`, "export length": "canon: the
+  leader's ending loop doesn't count, so the video can cut it short" is replaced by "canon: the video keeps the
+  leader's whole ending loop, and the page says first how long it will be and where the sound ends"; "micro: the last
+  tile in the order sets the length…" also reads the two lines; and nine new tests (the length following the canon's
+  settings, Undo and Redo; the lines changing nothing else on the Result view at three sizes of window; a shorter
+  backing track; one that starts late; one that starts early, with a Reduced vocal; nothing decoded to tell a length;
+  two projects opened one after the other; a Create page's video, of which nothing is said; a project with one
+  track). In `known-defects/order-sync-stages.spec.ts`, KD86's test of a leader singing on alone now expects its
+  whole ending in the video. In `alignment.spec.ts`, two tests also read the lines: a correction held for other
+  tracks does not change what is said, and nothing is said once the two tracks have changed places. In `known-defects/result-exports.spec.ts`: two new
+  expected failures, KD132 and KD133. A test's project spec can swap its two tracks (`swapTracks`,
+  `test/e2e/support/project.ts`). No golden frame and no expected sound changed. Deliberate breaks caught: 43 of 43
+  against the unit tests, 35 of 36 against the length tests in the browser; the one not caught, and what the first
+  runs missed, are in `test/README.md`.
+
 ## Unreleased — A round's and a canon's lanes: every card one size, and a ring that stands out (KD28)
 
 **Where this comes from:** known defect KD28, and the owner, 22 December: "KD28: consistent card sizing within round
