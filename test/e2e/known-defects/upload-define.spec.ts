@@ -395,3 +395,96 @@ test.fail('the Clear question does not say its tiles are gone for good, when Und
     expect(await tiles(), 'one Undo brings every tile back').toBe(before);
     expect(words, 'the question, asked of tiles that one Undo brings back').not.toMatch(/can.t be undone|cannot be undone/i);
 });
+
+// KD136: the keys that take the selected tiles out answered from any control that was not a text box or a slider.
+// Fixed (pending release): they answer from the editing surface alone.
+test('Delete and Backspace take the selected tiles out from the page itself and the Refine Grid view\'s own controls, and from no other control', {
+    tag: ['@KD136', '@C16'],
+}, async ({ page }) => {
+    await startKaraoke(page);
+    const tiles = async () => (await hook(page, 'getPages'))[0].tiles.length;
+    const selected = async () => (await hook(page, 'getUi')).selected;
+    expect(await tiles()).toBe(16);
+
+    // Every control that is shown outside the Refine Grid view and can take the focus: the bar's home link and steps,
+    // Undo, Redo, Save, Open, the guide. From none of them does either key alter the board.
+    const controls = page.locator('a[href]:visible, button:visible, select:visible, summary:visible');
+    const outside: number[] = [];
+    const ids: string[] = [];
+    for (let i = 0, n = await controls.count(); i < n; i++) {
+        const where = await controls.nth(i).evaluate((el) => ({
+            inView: !!el.closest('#define-symbols-view'), off: (el as HTMLButtonElement).disabled === true, id: el.id,
+        }));
+        if (where.inView || where.off) continue;
+        outside.push(i);
+        ids.push(where.id);
+    }
+    expect(ids, 'Save, Open and the guide are among the controls outside the view').toEqual(expect.arrayContaining(['btn-global-save', 'btn-global-load', 'btn-global-help']));
+    expect(outside.length, `controls outside the view (${ids.join(', ')})`).toBeGreaterThanOrEqual(5);
+    await clickTile(page, 0);
+    for (const i of outside) {
+        const control = controls.nth(i);
+        await control.focus();
+        await expect(control).toBeFocused();
+        const name = await control.evaluate((el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`);
+        for (const key of ['Delete', 'Backspace']) {
+            await page.keyboard.press(key);
+            expect(await tiles(), `${key} with the focus on ${name}`).toBe(16);
+        }
+        expect(await selected(), `the tile stays selected after the keys on ${name}`).toEqual([0]);
+    }
+
+    // From the page itself, where a click on a tile leaves the focus, each key takes the selected tile out, as before.
+    await clickTile(page, 0);
+    await expect(page.locator('body')).toBeFocused();
+    await page.keyboard.press('Delete');
+    expect(await tiles(), 'Delete after a click on a tile').toBe(15);
+    await clickTile(page, 0);
+    await page.keyboard.press('Backspace');
+    expect(await tiles(), 'Backspace after a click on a tile').toBe(14);
+    // And from one of the view's own controls: a tile chosen, the page zoomed with its button, then the key.
+    await clickTile(page, 0);
+    await page.locator('#btn-zoom-in').click();
+    await expect(page.locator('#btn-zoom-in')).toBeFocused();
+    await page.keyboard.press('Backspace');
+    expect(await tiles(), 'Backspace with the focus on Zoom in').toBe(13);
+    // One Undo for each tile taken out.
+    for (const left of [14, 15, 16]) {
+        await page.locator('#btn-global-undo').click();
+        expect(await tiles()).toBe(left);
+    }
+});
+
+test('on a page that makes a board of cards, Delete and Backspace take the selected card out from the board and its tray, and from no control of the bar', {
+    tag: ['@KD136', '@C16'],
+}, async ({ page }) => {
+    await page.goto('/resource-creator-rhythm/');
+    await page.waitForFunction(() => !!(window as any).__seesongTest);
+    await page.evaluate(() => (window as any).__seesongTest.ready);
+    await defineReady(page);
+    const tray = page.locator('#resource-tray');
+    const place = (name: string) => tray.getByRole('button', { name: new RegExp(`^Place ${name}\\b`) });
+    for (const name of ['Cherry', 'Shh', 'Cherry']) await place(name).click();
+    const cards = async () => (await hook(page, 'getPages'))[0].tiles.length;
+    const selected = async () => (await hook(page, 'getUi')).selected;
+    expect(await cards()).toBe(3);
+
+    await clickTile(page, 0);
+    expect(await selected(), 'a click on a card chooses it').toEqual([0]);
+    for (const id of ['#btn-global-save', '#btn-global-load', '#btn-global-help']) {
+        await page.locator(id).focus();
+        await expect(page.locator(id)).toBeFocused();
+        for (const key of ['Delete', 'Backspace']) {
+            await page.keyboard.press(key);
+            expect(await cards(), `${key} with the focus on ${id}`).toBe(3);
+        }
+    }
+    expect(await selected()).toEqual([0]);
+    // From the tray, which is part of the board that is being made, and from the page itself, the key answers.
+    await place('Shh').focus();
+    await page.keyboard.press('Delete');
+    expect(await cards(), 'Delete with the focus on a card of the tray').toBe(2);
+    await clickTile(page, 0);
+    await page.keyboard.press('Backspace');
+    expect(await cards(), 'Backspace after a click on a card').toBe(1);
+});

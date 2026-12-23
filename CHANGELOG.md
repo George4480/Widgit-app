@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Delete and Backspace take tiles out from the editing surface alone (KD136)
+
+Where this comes from: the owner's answer of 22 December on keys: "Scope destructive editing shortcuts to the editing
+surface; unrelated controls must never alter the tune". The review of that day found See Song's own keys outside it.
+
+- With a tile selected on the Refine Grid view, Delete or Backspace took it out wherever the focus was, unless that was
+  a text box, a slider or a switch: from Save, from Open, from the guide's button, from a step of the bar, from the
+  logo's link. On a page that makes a board of cards the same keys took the selected cards out from the same places.
+- The keys now answer when the focus is on the page itself, which is where a click on a tile leaves it, or on one of
+  the Refine Grid view's own controls: its tools, zoom and pan, its pages, a board's tray of cards. From a control
+  anywhere else neither key does anything, and the tile stays selected.
+- Unchanged: a click on a tile and then the key, as it is used; one step of Undo for each tile taken out; the Delete
+  button; a text box, a slider or a switch keeping its own keys; the keys of a tune written on the stave, which are
+  its own.
+- A reading to settle: the view's own buttons still pass the keys on (a tile chosen, the page zoomed with its button,
+  then Delete), as the stave's own buttons do. If the editing surface should be the picture of the board alone, the
+  rule is one line to tighten, and that flow would then need a click on the tile again.
+- Tests: two new tests (`known-defects/upload-define.spec.ts`): on See Song's page, every control shown outside the
+  view, with both keys, then the page itself and a button of the view; and on a page that makes a board of cards, the
+  bar, the tray and the page itself. The keyboard's characterisation test reads a control outside the view as well
+  (`characterisation/c16-keyboard.spec.ts`), and the checklist has a line for the rule. Deliberate breaks caught: 5 of 5.
+
 ## Unreleased — Two defects recorded from the review of 22 December (KD134, KD135)
 
 Where this comes from: the review of 22 December read See Song's own code beside the pages that make a board or a tune,

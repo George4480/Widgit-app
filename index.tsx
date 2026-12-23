@@ -1404,7 +1404,11 @@ function setupEventListeners() {
         // A slider or a switch keeps the focus after it is used, so Undo and Redo pass it (KD50); its other keys are its
         // own, as they always were (Delete on a focused slider deletes no tile).
         if (focus instanceof HTMLInputElement) return;
-        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')) {
+        // Delete and Backspace take the selected tiles out from the editing surface alone: with the focus on the page
+        // itself, where a click on a tile leaves it, or on one of the Refine Grid view's own controls. From a control
+        // anywhere else (the bar, the guide) the key never alters the board (KD136).
+        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')
+            && (focus === document.body || dom.views.define.contains(focus))) {
             deleteSelectedSymbols();
         }
         if (appState.currentView === 'sync-view') {
