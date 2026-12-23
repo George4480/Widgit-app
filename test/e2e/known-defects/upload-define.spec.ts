@@ -153,14 +153,11 @@ test.describe('video import of micro', () => {
         expect(await ticked(page), 'after Use whole frames').toEqual(want);
     });
 
-    test.fail('after Create, the Define view\'s sensitivity slider shows the value chosen in the crop editor', {
-        tag: ['@known-defect', '@KD06', '@C03'],
-        annotation: {
-            type: 'known-defect',
-            description: 'A value set on the crop editor\'s sensitivity slider becomes the project\'s detection setting '
-                + '(listener at index.tsx 702), but after Create (createProjectFromVideoFrames, 2607) the Define view\'s '
-                + 'slider still shows its old value, not the one Fill will use. Found in Release 0.',
-        },
+    // KD06, fixed (pending release): a value set on the crop editor's sensitivity slider becomes the project's detection
+    // setting, but after Create (createProjectFromVideoFrames) the Define view's slider still showed its old value, not
+    // the one Fill would use. Create now sets the slider and its words to the setting in use.
+    test('after Create, the Define view\'s sensitivity slider shows the value chosen in the crop editor', {
+        tag: ['@KD06', '@C03'],
     }, async ({ page }) => {
         await openManualPicker(page, await sheetVideo(page, 'micro'));
         await dragBy(page, await centreOf(page.locator('#video-crop-box')), 30, 20);

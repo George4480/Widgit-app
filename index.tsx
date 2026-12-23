@@ -3111,6 +3111,8 @@ async function createProjectFromVideoFrames() {
 
     beginHistory();
     releaseVideoFrames();
+    // The Define view's slider shows the sensitivity in use, which the crop editor's slider may have changed (KD06).
+    syncSensitivitySlider();
     switchView('define-symbols-view');
     setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
 }

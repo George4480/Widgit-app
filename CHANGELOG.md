@@ -4,6 +4,16 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — After Create from a video, the sensitivity slider shows the setting in use (KD06)
+
+**Where this comes from:** known defect KD06, found in Release 0.
+- A sensitivity chosen on the video picker's slider becomes the project's own setting, the one Fill uses. After
+  "Create", the Refine Grid view's slider still showed the value it had before, and its word ("Low" to "Very High")
+  with it.
+- Create now sets that slider and its word to the setting in use.
+- Tests: KD06's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 1 of 1 (the mend undone).
+
 ## Unreleased — Frames unticked in the video picker stay unticked (KD05)
 
 **Where this comes from:** known defect KD05, found in Release 0.
