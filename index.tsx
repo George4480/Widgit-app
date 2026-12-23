@@ -28,7 +28,7 @@ import {
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
-import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlots, rowAcross } from "./src/geometry/grid-slots";
+import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlots, rowAcross, slotClearOf } from "./src/geometry/grid-slots";
 import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
@@ -3359,7 +3359,9 @@ async function handleSymbolUpload(fileList: FileList | null) {
     const { pictures, unread } = await readPictures(files);
     // The page on show once the pictures are read, in the project they were chosen for.
     const page = appState.pages[appState.currentPageIndex];
-    if (generation !== projectGeneration || !page) return;
+    // Another project was begun or opened meanwhile: the pictures were chosen for the one before, and are dropped. The
+    // chooser is emptied all the same, or choosing the same files for the new project would do nothing and say nothing.
+    if (generation !== projectGeneration || !page) { dom.define.inputUploadSymbol.value = ''; return; }
 
     const chosen = appState.interaction.selectedIndices;
     if (pictures.length === 1 && files.length === 1 && chosen.size === 1) {
@@ -3381,6 +3383,7 @@ async function handleSymbolUpload(fileList: FileList | null) {
         });
         saveHistoryState();
         await ensurePageCanvasFits(page, Math.max(...boxes.map((b) => b.bottom)));
+        endTileDrag();
         chosen.clear();
         boxes.forEach(({ box }, i) => {
             page.symbols.push({ ...box, customImage: pictures[i] });
@@ -3517,7 +3520,9 @@ function toggleKeepShape() {
 // row so far, so a lone tile is a full row and the next goes under it. Several at once on such a page would stand in
 // one column, down a page grown to hold them: together, a row holds as many as fit across the page as well
 // (rowAcross, src/geometry/grid-slots.ts), and never fewer than the longest row there; and the tiles there are read as
-// slots (below).
+// slots (below). A picture added on its own to a board of pictures that already stand side by side goes where one
+// added with others would, so one more after several is on their rows and not beside them.
+// Whichever way, a slot never runs off the page's right edge: it starts the next row instead.
 function computeGridSlot(page: Pick<ProjectPage, 'symbols' | 'width' | 'height'>, together = false): { x: number; y: number; width: number; height: number } {
     const syms = page.symbols;
     const med = (arr: number[]) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
@@ -3530,30 +3535,44 @@ function computeGridSlot(page: Pick<ProjectPage, 'symbols' | 'width' | 'height'>
     const w = Math.round(med(syms.map(s => s.width)));
     const h = Math.round(med(syms.map(s => s.height)));
     const rowThresh = Math.max(20, h * 0.6);
-    // Together, a tile with a picture of its own counts as the slot it stands in the middle of, and not as its own box:
+    type Tile = { x: number; y: number; width: number; height: number };
+    // Cluster tiles into rows by vertical centre.
+    const rowsOf = (boxes: readonly Tile[]) => {
+        const rows: { cy: number; items: Tile[] }[] = [];
+        [...boxes].sort((a, b) => (a.y + a.height / 2) - (b.y + b.height / 2)).forEach(s => {
+            const cy = s.y + s.height / 2;
+            let row = rows.find(r => Math.abs(r.cy - cy) <= rowThresh);
+            if (!row) { row = { cy, items: [] }; rows.push(row); }
+            row.items.push(s);
+            row.cy = row.items.reduce((a, it) => a + (it.y + it.height / 2), 0) / row.items.length;
+        });
+        rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
+        return rows;
+    };
+    // Pictures in rows across the page: several added at once, or one more on a board of pictures that already stand
+    // side by side (which only several at once, or a hand, puts them).
+    const across = together || (syms.every(s => s.customImage) && rowsOf(syms).some(r => r.items.length > 1));
+    // Then a tile with a picture of its own counts as the slot it stands in the middle of, and not as its own box:
     // such a picture is centred in its slot and may be narrower or shorter than it, so pictures added in a second lot
-    // line up with those of the first. A tile cut from the sheet is its own box, as it is one at a time.
-    const tiles: { x: number; y: number; width: number; height: number }[] = together
+    // line up with those of the first. A tile cut from the sheet is its own box, as every tile is otherwise.
+    const tiles: Tile[] = across
         ? syms.map(s => (s.customImage ? { x: s.x + (s.width - w) / 2, y: s.y + (s.height - h) / 2, width: w, height: h } : s))
         : syms;
+    // The tile each of those stands for. A picture's own box can be bigger than the slot it is read as: its lot's slots
+    // were bigger than the slots are now (three in a row, one of them square: the middle height is then a wide one's).
+    // So a new slot is kept clear of the boxes themselves as well: right of every box in the row it joins, under every
+    // box of the row above it, and, whatever the page holds, on no tile at all (slotClearOf). Where the tiles are
+    // their own boxes none of this changes anything.
+    const boxed = new Map(tiles.map((t, i) => [t, syms[i]] as const));
+    const own = (t: Tile): Tile => boxed.get(t) ?? t;
 
-    // Cluster tiles into rows by vertical centre.
-    const rows: { cy: number; items: typeof tiles }[] = [];
-    [...tiles].sort((a, b) => (a.y + a.height / 2) - (b.y + b.height / 2)).forEach(s => {
-        const cy = s.y + s.height / 2;
-        let row = rows.find(r => Math.abs(r.cy - cy) <= rowThresh);
-        if (!row) { row = { cy, items: [] }; rows.push(row); }
-        row.items.push(s);
-        row.cy = row.items.reduce((a, it) => a + (it.y + it.height / 2), 0) / row.items.length;
-    });
-    rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
-
+    const rows = rowsOf(tiles);
     const gridLeft = Math.min(...tiles.map(s => s.x));
     const gapsX: number[] = [];
     rows.forEach(r => { for (let i = 1; i < r.items.length; i++) gapsX.push(r.items[i].x - (r.items[i - 1].x + r.items[i - 1].width)); });
     const gapX = gapsX.length ? Math.max(0, med(gapsX)) : Math.round(w * 0.12);
     const longest = Math.max(...rows.map(r => r.items.length));
-    const maxCols = together ? rowAcross(page.width, gridLeft, w, gapX, longest) : longest;
+    const maxCols = across ? rowAcross(page.width, gridLeft, w, gapX, longest) : longest;
 
     let gapY = Math.round(h * 0.15);
     if (rows.length >= 2) {
@@ -3564,14 +3583,22 @@ function computeGridSlot(page: Pick<ProjectPage, 'symbols' | 'width' | 'height'>
     }
 
     const lastRow = rows[rows.length - 1];
-    if (lastRow.items.length < maxCols) {
-        // Room in the current row → place to the right of the last tile.
-        const li = lastRow.items[lastRow.items.length - 1];
-        return { x: Math.round(li.x + li.width + gapX), y: Math.round(lastRow.items[0].y), width: w, height: h };
-    }
+    // A box that reaches past the slot it is read as is cleared by the space between slots, or by the usual space where
+    // the page's own is wider, and by a whole pixel at the least; a box inside its slot changes nothing here.
+    const past = (edge: number, reach: number, gap: number, usual: number) => Math.max(Math.round(edge + gap), across ? Math.ceil(reach + Math.min(gap, usual)) : -Infinity);
+    const clear = (slot: Tile) => (across ? slotClearOf(slot, syms.map(boxOf), { x: Math.round(gridLeft), gap: gapY }) : slot);
     // Row full → start a new row aligned to the grid's left edge.
-    const lastBot = Math.max(...lastRow.items.map(s => s.y + s.height));
-    return { x: Math.round(gridLeft), y: Math.round(lastBot + gapY), width: w, height: h };
+    const newRow = () => {
+        const lastBot = Math.max(...lastRow.items.map(s => s.y + s.height));
+        const reach = Math.max(...lastRow.items.map(s => own(s).y + own(s).height));
+        return clear({ x: Math.round(gridLeft), y: past(lastBot, reach, gapY, Math.round(h * 0.15)), width: w, height: h });
+    };
+    if (lastRow.items.length >= maxCols) return newRow();
+    // Room in the current row → place to the right of the last tile, unless that is off the page.
+    const li = lastRow.items[lastRow.items.length - 1];
+    const reach = Math.max(...lastRow.items.map(s => own(s).x + own(s).width));
+    const next = { x: past(li.x + li.width, reach, gapX, Math.round(w * 0.12)), y: Math.round(lastRow.items[0].y), width: w, height: h };
+    return next.x + w > page.width ? newRow() : clear(next);
 }
 
 // Grow the page's background canvas downward (white) if a tile would fall below
@@ -3843,6 +3870,7 @@ async function addOwnPictures(files: readonly File[]) {
         // The page the first of them went to is shown, with the pictures put on it selected.
         const shown = appState.pages[slots[0].page].symbols.length, here = slots.filter((slot) => slot.page === slots[0].page).length;
         appState.currentPageIndex = slots[0].page;
+        endTileDrag();
         appState.interaction.selectedIndices.clear();
         for (let i = shown - here; i < shown; i++) appState.interaction.selectedIndices.add(i);
         updatePageLabels();
@@ -4459,6 +4487,16 @@ function handleDefineCanvasMove(e: MouseEvent | TouchEvent) {
         updateToolbarUI();
     }
     drawCanvas();
+}
+/**
+ * A drag on the board stops where it is, with no step of its own: for what is about to put other tiles in the selection
+ * while the pointer is still down (pictures that have just been read). The drag would carry on with them otherwise: a
+ * tile being moved would stop and the new ones follow the pointer.
+ */
+function endTileDrag(): void {
+    resizeOrigin = null;
+    appState.interaction.isDragging = false;
+    appState.interaction.dragAction = 'none';
 }
 function handleDefineCanvasUp() {
     // A move or a resize is one undo step, taken when it ends (a press that moved nothing adds none).

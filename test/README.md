@@ -521,7 +521,7 @@ drawing back at any one of them fails the test.
 
 ## Pictures of one's own, several at once (KD112)
 
-`test/e2e/own-pictures-many.spec.ts` (`@own-pictures-many`, 16 tests) chooses several files at once in the two tools
+`test/e2e/own-pictures-many.spec.ts` (`@own-pictures-many`, 22 tests) chooses several files at once in the two tools
 that add a picture of the person's own. Each picture file is made in the test, of one colour and of a shape no other
 has (240 x 240, 300 x 100, 100 x 300, 300 x 150, 150 x 300), so a tile's box says which picture it holds; and each
 tile's picture is read back from the page and its SHA-256 compared with the file's, so the order is proved from the
@@ -543,6 +543,8 @@ bytes and not from the look.
   step and is still named.
 - The chooser is the board's own (`#make-own-picture-files`), takes several and pictures only, and gives the same
   picture twice running.
+- A card being dragged when two pictures land: the card stays where the drag had brought it, the pictures are in
+  their slots and selected, a further move of the pointer moves nothing, and one Undo takes the pictures off.
 
 **On See Song's own page** (Upload Image):
 
@@ -557,12 +559,40 @@ bytes and not from the look.
   tile keeps its own.
 - A text file chosen with pictures is named in the note under the bar, with how many were added.
 
-`test/unit/grid-slots.test.ts` holds the arithmetic without a page: `nextFreeSlots` (the next empty cells in order,
-none twice, the page on show first, new pages for what has no room) and `rowAcross` (how many a row holds).
-`test/unit/own-pictures.test.ts` holds every sentence the board says.
+Found by a review before the work was merged (23 December 2026), each with its own case:
 
-Not tested here: the order a real file chooser gives its files (a test gives them in a list); and a project replaced
-while pictures are still being read (the guard for it is the one deliberate break of 27 that no test catches). Pictures
+- A square, a wide and a broad picture in one row, then two more together: the new row is 17 px under the square
+  (y 293), its slots as tall as the broad picture, and neither new picture lies on any of the first three. It began
+  at 238, inside the square.
+- Four at once, then one on its own: it takes the slot after the fourth, in line with the columns. And from an empty
+  board two added one at a time still stand in one column.
+- A sheet four across whose last row has lost its first three tiles: one picture on its own goes to the start of a
+  fifth row, two more together carry that row on, and every tile ends on the page. One at a time it went beyond the
+  page's right edge.
+- A tile being dragged when two pictures land: as on a Create page, above.
+- A board saved, a picture chosen and held while it is read, and the saved board opened meanwhile: the picture is not
+  on the board that opened, and the chooser is emptied. A picture is read too quickly to step in between, so the test
+  holds the next picture's loading (the `src` of the next `Image`) until it lets go.
+
+`test/unit/grid-slots.test.ts` holds the arithmetic without a page: `nextFreeSlots` (the next empty cells in order,
+none twice, the page on show first, new pages for what has no room), `rowAcross` (how many a row holds) and
+`slotClearOf` (a slot that lies on a tile goes under every tile, a whole pixel clear; one that lies on none is left
+alone; on a thousand pages of tiles anywhere it is never left on one). `test/unit/own-pictures.test.ts` holds every
+sentence the board says.
+
+Where a slot goes on See Song's page is worked out in the page's own script, which a unit test cannot load. It was
+tried apart from the tests on 23 December 2026: the function's text as it was and as it is now, run side by side over
+509,725 slots on 38,086 made-up pages (blank boards and cut sheets, pictures of twelve shapes), in two runs.
+
+- Pages as the app makes them. Several at once lay on a tile in none of 44,851 lots (in 532 as it was), and no slot
+  ran off the page's right edge (1,831 did). Of 30,228 pictures added one at a time, 18,698 went exactly where they
+  went before, 10,940 were on a board of pictures side by side (the new rule), and the other 590 had run off the
+  page. 118 of those added one at a time lay one pixel on a tile, on made-up sheets whose rows touch, as they did
+  before.
+- Pages with tiles moved and resized by hand between lots. None of 228,957 slots of several at once lay on a tile
+  (3,185 did) or ran off the page (5,221 did), and none of 29,036 added one at a time ran off it (1,190 did).
+
+Not tested here: the order a real file chooser gives its files (a test gives them in a list). Pictures
 as large as a camera makes are not in a test either. They were measured once by hand on 23 December 2026: six of 4000
 x 3000, 2.3 MB each, added in 2.2 s, and the project saved with them was 133.7 MB, since a saved project holds each
 picture as a PNG of its full size.

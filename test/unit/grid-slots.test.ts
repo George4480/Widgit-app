@@ -1,7 +1,7 @@
 // The grid a "make your own" board is laid out on (src/geometry/grid-slots.ts) and the cards a tray offers
 // (src/teach/resource-sets.ts).
 import { describe, expect, it } from 'vitest';
-import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlot, nextFreeSlots, rowAcross } from '../../src/geometry/grid-slots';
+import { BOARD_GRID, boxesOverlap, firstFreeCell, gridCells, nextFreeSlot, nextFreeSlots, rowAcross, slotClearOf } from '../../src/geometry/grid-slots';
 import { HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
 import { CARD_FILES } from '../../src/workspace/card-art';
 
@@ -135,6 +135,55 @@ describe('rowAcross', () => {
         expect(rowAcross(200, 10, 400, 20, 0)).toBe(1);
         expect(rowAcross(794, 500, 220, 26, 1)).toBe(1);
         expect(rowAcross(794, 40, 0, 0, 0)).toBe(1);
+    });
+});
+
+describe('slotClearOf', () => {
+    const tile = { x: 40, y: 56, width: 220, height: 220 };
+    const below = { x: 40, gap: 17 };
+
+    it('says two boxes overlap only where they share an area: boxes that touch do not', () => {
+        expect(boxesOverlap(tile, { x: 259, y: 275, width: 10, height: 10 })).toBe(true);
+        expect(boxesOverlap(tile, { x: 260, y: 56, width: 220, height: 220 }), 'side by side, touching').toBe(false);
+        expect(boxesOverlap(tile, { x: 40, y: 276, width: 220, height: 110 }), 'one under the other, touching').toBe(false);
+        expect(boxesOverlap(tile, { x: 100, y: 100, width: 10, height: 10 }), 'one inside the other').toBe(true);
+        expect(boxesOverlap({ x: 100, y: 100, width: 10, height: 10 }, tile), 'either way round').toBe(true);
+    });
+
+    it('leaves a slot that lies on no tile exactly as it is', () => {
+        const slot = { x: 286, y: 56, width: 220, height: 220 };
+        expect(slotClearOf(slot, [tile], below)).toBe(slot);
+        expect(slotClearOf(slot, [], below), 'on an empty page').toBe(slot);
+    });
+
+    it('moves a slot that lies on a tile under every tile, at the given left edge, the same size', () => {
+        // The case a review found: a row of slots read as 110 px tall, begun 38 px inside a square that reaches to 276.
+        const others = [tile, { x: 286, y: 129, width: 220, height: 74 }, { x: 532, y: 111, width: 220, height: 110 }];
+        expect(slotClearOf({ x: 40, y: 238, width: 220, height: 110 }, others, below)).toEqual({ x: 40, y: 293, width: 220, height: 110 });
+        // Under the lowest of them all, not only the one it lay on, and from the left edge whatever its own was.
+        expect(slotClearOf({ x: 300, y: 100, width: 50, height: 50 }, [...others, { x: 600, y: 900, width: 100, height: 100 }], { x: 12, gap: 0 }))
+            .toEqual({ x: 12, y: 1000, width: 50, height: 50 });
+    });
+
+    it('is a whole pixel clear of a tile whose edge is not on one: under 276.4 it begins at 277, not at 276', () => {
+        // A picture fitted in its slot seldom ends on a whole pixel; rounded down, the slot would lie on its last sliver.
+        const sliver = { x: 40, y: 56, width: 220, height: 220.4 };
+        const placed = slotClearOf({ x: 40, y: 238, width: 220, height: 110 }, [sliver], { x: 40, gap: 0 });
+        expect(placed.y).toBe(277);
+        expect(boxesOverlap(placed, sliver)).toBe(false);
+    });
+
+    it('never leaves it on a tile, whatever the page holds: a thousand pages of tiles anywhere, of any size', () => {
+        let seed = 7;
+        const next = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        for (let page = 0; page < 1000; page++) {
+            const tiles = Array.from({ length: 1 + Math.floor(next() * 12) }, () => ({ x: next() * 700, y: next() * 1000, width: 10 + next() * 300, height: 10 + next() * 300 }));
+            const slot = { x: next() * 700, y: next() * 1000, width: 10 + next() * 300, height: 10 + next() * 300 };
+            const placed = slotClearOf(slot, tiles, { x: 40, gap: next() * 30 });
+            expect(tiles.some((t) => boxesOverlap(placed, t)), `page ${page}`).toBe(false);
+            if (!tiles.some((t) => boxesOverlap(slot, t))) expect(placed).toBe(slot);
+            expect([placed.width, placed.height]).toEqual([slot.width, slot.height]);
+        }
     });
 });
 

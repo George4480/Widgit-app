@@ -17,7 +17,8 @@ import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { hook, undoInfo } from './support/app';
 import { BELLS, HAND_SIGNS, makeCardsVideo, startCards, trayCard, WRITTEN_NOTES } from './support/bells';
-import { clickCanvas, clickTile, makePng, startBoard, startKaraoke } from './characterisation/upload-define-helpers';
+import { canvasPosition, clickCanvas, clickTile, makePng, startBoard, startKaraoke, tileCentre } from './characterisation/upload-define-helpers';
+import { loadAndWait, saveAnyway } from './migration/helpers';
 import { expect, test } from './support/test';
 
 interface Chosen { name: string; mimeType: string; buffer: Buffer; shape: number }
@@ -51,6 +52,27 @@ async function pictureHashes(page: Page, of = 0): Promise<string[]> {
     const srcs = (await hook(page, 'getTilePictures'))[of];
     const bytes = await page.evaluate(async (list) => Promise.all(list.map(async (src) => (src ? Array.from(new Uint8Array(await (await fetch(src)).arrayBuffer())) : []))), srcs);
     return bytes.map((b) => sha(Uint8Array.from(b)));
+}
+/** Whether two boxes share any area. */
+const overlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const asFile = ({ name, mimeType, buffer }: Chosen) => ({ name, mimeType, buffer });
+/**
+ * Press on tile `index` of the board and move it a little, leaving the pointer down; returns a way to move it further
+ * (by client pixels from where it was pressed). For what happens to a drag when pictures land under it.
+ */
+async function pressAndDrag(page: Page, index: number): Promise<(dx: number, dy: number) => Promise<void>> {
+    const canvas = page.locator('#define-canvas');
+    // A quarter of the way into the tile: over its middle is the Keep picture shape button of a selected picture.
+    const tile = (await boxes(page))[index], centre = await tileCentre(page, index);
+    const at = await canvasPosition(page, { x: centre.x - tile.width / 4, y: centre.y - tile.height / 4 });
+    await canvas.hover({ position: at });
+    const box = (await canvas.boundingBox())!;
+    const from = { x: Math.round(box.x + at.x), y: Math.round(box.y + at.y) };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    const move = (dx: number, dy: number) => page.mouse.move(from.x + dx, from.y + dy, { steps: 4 });
+    await move(30, 20);
+    return move;
 }
 const near = (got: Box[], want: Box[]) => {
     expect(got.length, 'how many tiles').toBe(want.length);
@@ -221,6 +243,29 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             near(await boxes(page), [slot(1), slot(2)]);
         });
 
+        test('a card being dragged when pictures land is left where the drag had brought it, and the pictures do not follow the pointer', async ({ page }) => {
+            // Found by a review of this work before it was merged (23 December 2026): the pictures became the selection
+            // while the drag went on, so the card stopped and they moved instead, off their slots.
+            await startCards(page, BELLS);
+            await trayCard(page, 'Do').click();
+            await expect.poll(async () => (await boxes(page)).length).toBe(1);
+            const move = await pressAndDrag(page, 0);
+            const dragged = (await boxes(page))[0];
+            expect(dragged, 'the drag moved the card').not.toEqual(slot(1));
+            // Chosen while the pointer is still down, as when many are being read and a card is picked up meanwhile.
+            await page.locator('#make-own-picture-files').setInputFiles([asFile(WIDE), asFile(TALL)]);
+            await expect.poll(async () => (await boxes(page)).length, 'the two pictures landed').toBe(3);
+            const landed = await boxes(page);
+            await move(110, 80);
+            await page.mouse.up();
+            expect(await boxes(page), 'nothing moved once the pictures had landed').toEqual(landed);
+            expect(landed[0], 'the card is where the drag had brought it').toEqual(dragged);
+            expect(await selected(page), 'the pictures are selected').toEqual([1, 2]);
+            // One step for the pictures: Undo takes them off and leaves the card where it was dropped.
+            await page.locator('#btn-global-undo').click();
+            expect(await boxes(page)).toEqual([dragged]);
+        });
+
         for (const [kind, path, card] of [['Rhythm\'s fruit', '/resource-creator-rhythm/', 'Cherry'], ['Rhythm\'s syllables', '/resource-creator-syllables/', 'Ta'],
             ['Pitch\'s bells', BELLS, 'Do'], ['Pitch\'s hand signs', HAND_SIGNS, 'Do'], ['Pitch\'s written note cards', WRITTEN_NOTES, 'C']] as const) {
             test(`${kind}: two pictures at once go in the two slots after the card`, async ({ page }) => {
@@ -284,6 +329,117 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             // One at a time a row is as long as the longest row so far, which is two. Together they take the third slot.
             await upload(page, [TALL, WIDE]);
             near((await boxes(page)).slice(2), [fitted(cell(2, 0), 1 / 3), fitted(cell(0, 1), 3)]);
+        });
+
+        test('a second lot stands clear of every picture already there: under the tallest of a row of mixed shapes, not on it', async ({ page }) => {
+            // Found by a review of this work before it was merged (23 December 2026). After a square, a wide and a broad
+            // picture in one row, the slots are read as broad ones (the middle height of the three), half as tall as
+            // the square: the next row began 17 px under those slots, 38 px inside the square.
+            await startBoard(page);
+            const cell = (col: number, row: number): Box => ({ x: 40 + col * 246, y: 56 + row * 253, width: 220, height: 220 });
+            await upload(page, [SQUARE, WIDE, BROAD]);
+            const first = await boxes(page);
+            near(first, [fitted(cell(0, 0), 1), fitted(cell(1, 0), 3), fitted(cell(2, 0), 2)]);
+            await upload(page, [BROAD, SQUARE]);
+            const added = (await boxes(page)).slice(3);
+            // The new row is the usual 17 px under the square, which reaches lowest: where a picture added on its own
+            // went. Its slots are as tall as a broad picture, so the square in it is that tall too.
+            const under = (col: number): Box => ({ x: 40 + col * 246, y: 293, width: 220, height: 110 });
+            near(added, [fitted(under(0), 2), fitted(under(1), 1)]);
+            for (const [i, a] of added.entries()) for (const [j, b] of first.entries()) expect(overlap(a, b), `new picture ${i + 1} lies on picture ${j + 1}`).toBe(false);
+        });
+
+        test('one more picture added on its own after several joins their rows, in line with their columns', async ({ page }) => {
+            await startBoard(page);
+            const cell = (col: number, row: number): Box => ({ x: 40 + col * 246, y: 56 + row * 253, width: 220, height: 220 });
+            await upload(page, [SQUARE, WIDE, TALL, BROAD]);
+            near(await boxes(page), [fitted(cell(0, 0), 1), fitted(cell(1, 0), 3), fitted(cell(2, 0), 1 / 3), fitted(cell(0, 1), 2)]);
+            // The four are selected, not one, so the one picture is added and replaces nothing. It takes the slot after
+            // the broad picture's. Read from the pictures' own boxes, as a picture on its own is on any other page, it
+            // stood 26 px after the broad picture's box and at its height, on no column and half the size.
+            await upload(page, [NARROW]);
+            near((await boxes(page)).slice(4), [fitted(cell(1, 1), 0.5)]);
+            expect(await selected(page)).toEqual([4]);
+            // And from an empty board, one at a time, they still stand in one column: a lone tile is a full row
+            // (c05-define.spec.ts has the rest of that).
+            await startBoard(page);
+            await upload(page, [SQUARE]);
+            await clickCanvas(page, { x: 600, y: 900 });
+            expect(await selected(page), 'nothing selected').toEqual([]);
+            await upload(page, [SQUARE]);
+            near(await boxes(page), [cell(0, 0), cell(0, 1)]);
+        });
+
+        test('a picture never runs off the page\'s right edge: where the row it would join has no room left on the page, it starts the next row', async ({ page }) => {
+            // A sheet four across whose last row has lost its first three tiles. By count the row has room for three
+            // more, and the next slot along it ends beyond the page: one at a time, a picture went there.
+            await startKaraoke(page);
+            await clickTile(page, 12);
+            await clickTile(page, 13, ['Shift']);
+            await clickTile(page, 14, ['Shift']);
+            await page.keyboard.press('Delete');
+            const sheet = await boxes(page);
+            expect(sheet).toHaveLength(13);
+            const [pg] = await hook(page, 'getPages');
+            expect(sheet[12].x + sheet[12].width + 22 + 246, 'the next slot along the row would end beyond the page').toBeGreaterThan(pg.width);
+            await clickCanvas(page, { x: 20, y: 20 });
+            expect(await selected(page)).toEqual([]);
+            // One on its own goes to the start of a fifth row; two more together carry that row on.
+            const fifth = (col: number): Box => ({ x: 69 + col * 268, y: 1535, width: 246, height: 319 });
+            await upload(page, [SQUARE]);
+            near((await boxes(page)).slice(13), [fitted(fifth(0), 1)]);
+            await upload(page, [WIDE, TALL]);
+            near((await boxes(page)).slice(14), [fitted(fifth(1), 3), fitted(fifth(2), 1 / 3)]);
+            for (const [i, b] of (await boxes(page)).entries()) expect(b.x + b.width, `tile ${i} is on the page`).toBeLessThanOrEqual(pg.width);
+        });
+
+        test('a tile being dragged when pictures land is left where the drag had brought it, and the pictures do not follow the pointer', async ({ page }) => {
+            await startBoard(page);
+            await upload(page, [SQUARE]);
+            const move = await pressAndDrag(page, 0);
+            const dragged = (await boxes(page))[0];
+            expect(dragged.x, 'the drag moved the tile').toBeGreaterThan(40);
+            await page.locator('#input-upload-symbol').setInputFiles([asFile(WIDE), asFile(TALL)]);
+            await expect.poll(async () => (await boxes(page)).length, 'the two pictures landed').toBe(3);
+            const landed = await boxes(page);
+            await move(110, 80);
+            await page.mouse.up();
+            expect(await boxes(page), 'nothing moved once the pictures had landed').toEqual(landed);
+            expect(landed[0], 'the tile is where the drag had brought it').toEqual(dragged);
+            expect(await selected(page)).toEqual([1, 2]);
+        });
+
+        test('pictures chosen for a board that is replaced before they are read are dropped, and the chooser is emptied for the new board', async ({ page }) => {
+            await startBoard(page);
+            await upload(page, [SQUARE]);
+            const saved = JSON.stringify(await saveAnyway(page));
+            // A picture is read too quickly to step in between, so the next picture's loading is held until released.
+            await page.evaluate(() => {
+                const proto = HTMLImageElement.prototype, own = Object.getOwnPropertyDescriptor(proto, 'src')!;
+                let release!: () => void;
+                const held = new Promise<void>((done) => { release = done; });
+                let armed = true;
+                Object.defineProperty(proto, 'src', {
+                    configurable: true,
+                    get(this: HTMLImageElement) { return own.get!.call(this); },
+                    set(this: HTMLImageElement, value: string) {
+                        if (!armed) { own.set!.call(this, value); return; }
+                        armed = false;
+                        void held.then(() => own.set!.call(this, value));
+                    },
+                });
+                (window as unknown as { releasePicture: () => void }).releasePicture = () => { Object.defineProperty(proto, 'src', own); release(); };
+            });
+            const chooser = page.locator('#input-upload-symbol');
+            await chooser.setInputFiles([asFile(WIDE)]);
+            // The saved board is opened while that picture is still being read: it is another project now.
+            await loadAndWait(page, saved);
+            const opened = await boxes(page);
+            expect(opened, 'the board as it was saved').toHaveLength(1);
+            await page.evaluate(() => (window as unknown as { releasePicture: () => void }).releasePicture());
+            // The chooser kept its files here, so the same ones chosen again for the new board did nothing, without a word.
+            await expect.poll(() => chooser.evaluate((input: HTMLInputElement) => input.value), 'the chooser is emptied').toBe('');
+            expect(await boxes(page), 'the picture chosen for the board before is not on this one').toEqual(opened);
         });
 
         test('a sheet with a song: several at once carry on its grid in rows as long as its own, and the page is grown once to hold them', async ({ page }) => {

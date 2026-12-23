@@ -48,6 +48,28 @@ pressed See Song's. Both choosers now take as many pictures as are chosen.
 - **The words.** What a Create page's tool says of itself gains a sentence at its end: "You can choose several
   pictures at once." See Song's panel gains the same one.
 
+**Found by a review before this was merged, and mended (23 December 2026).** The repository's automated reviewer had
+reached its usage limit, so the change was read through independently instead. Three faults were confirmed, and two
+more turned up in the same code while the first was being mended. All five are on See Song's page unless said.
+
+- **A second lot could land on a picture of the first.** After a square, a wide and a broad picture in one row, the
+  slots are read as broad ones (the middle height of the three), half as tall as the square, and the next row began
+  38 px inside the square. A new slot is now kept clear of the pictures' own boxes as well as of the slots they are
+  read as: under every box of the row above, right of every box of the row it joins, and on no tile at all whatever
+  the page holds. A box that reaches past its slot is cleared by the usual space, so that row begins where a picture
+  added on its own went.
+- **One more picture added on its own, after several, stood off their columns.** It was read from the pictures' own
+  boxes, as it is on any other page: 26 px after the last picture's box, at that box's height. On a board of pictures
+  that already stand side by side it now goes where one added with others would, the next slot of the row.
+- **A slot could run off the page's right edge**, one at a time as well: a row with room by count (a sheet four across
+  whose last row has lost its first tiles) took the next picture beyond the page. It starts the next row instead. This
+  is the one change to a picture added on its own on a page that is not all pictures.
+- **A drag under way when pictures landed carried on with them**, on a Create page too. The pictures became the
+  selection while the pointer was down, so the tile being moved stopped and the new ones followed the pointer, off
+  their slots. The drag now stops where it is when they land.
+- **Pictures chosen for a board that was replaced before they were read** were rightly dropped, but the chooser kept
+  holding them, so the same files chosen again for the new board did nothing and said nothing. It is emptied.
+
 **Not changed, and worth the owner's eye:**
 
 - On See Song's page a picture added by itself is still left selected, so a second picture chosen straight after
@@ -59,11 +81,19 @@ pressed See Song's. Both choosers now take as many pictures as are chosen.
   to reach. Nothing here makes a picture smaller or saves it another way: that changes the saved format, and what a
   saved picture carries with it, and is a choice for the owner.
 - The order is the order the chooser gives. Nothing here sorts by name.
+- A slot is still the size of the typical tile on the page, and on a board of pictures that is the typical picture's
+  own box. So after a first picture that is tall and narrow the slots are narrow, and a wide picture added later is
+  small. It was so one at a time before any of this; several at once inherit it.
+- Very many at once on See Song's page: the page is grown downward to hold every row, and a browser's drawing surface
+  has a greatest height. By arithmetic about 390 pictures on a 794 px board would pass it; this was not tried. A
+  Create page adds pages instead and has no such limit.
 
-**Tests.** `own-pictures-many.spec.ts` is new: 16 browser tests, on each of the five Create pages of cards and on See
+**Tests.** `own-pictures-many.spec.ts` is new: 22 browser tests, on each of the five Create pages of cards and on See
 Song's page with a blank board and with a sheet and a song. `test/unit/own-pictures.test.ts` is new (what is said), and
-`test/unit/grid-slots.test.ts` gains the slots for several at once and the length of a row. One expectation changed:
-`place.spec.ts` reads the tool's words, which have the new sentence.
+`test/unit/grid-slots.test.ts` gains the slots for several at once, the length of a row, and a slot kept off the tiles.
+One expectation changed: `place.spec.ts` reads the tool's words, which have the new sentence. Six of the browser tests
+are for what the review found: each fault's own case, and the guard against a board replaced while pictures are read,
+which had no test.
 
 ## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
 

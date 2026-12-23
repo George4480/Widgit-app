@@ -89,3 +89,18 @@ export function rowAcross(page: number, left: number, tile: number, gap: number,
     const fit = tile + gap > 0 ? Math.floor((page - 2 * left + gap) / (tile + gap)) : 0;
     return Math.max(1, longest, fit);
 }
+
+/** Whether two boxes share any area: boxes that only touch do not. */
+export const boxesOverlap = (a: Box, b: Box): boolean =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * A slot found for a new tile, kept off the tiles already there: itself where it lies on none of them, otherwise the
+ * same size under all of them, `gap` below the lowest and starting at `x`. Pictures added together are placed by the
+ * slots the tiles there are read as (computeGridSlot in index.tsx), and a tile's own box can be bigger than the slot it
+ * is read as, or stand where no slot is; this is what makes "several at once land on no tile" true of any page.
+ */
+export function slotClearOf(slot: Box, tiles: readonly Box[], below: { readonly x: number; readonly gap: number }): Box {
+    if (!tiles.some((t) => boxesOverlap(slot, t))) return slot;
+    return { ...slot, x: below.x, y: Math.ceil(Math.max(...tiles.map((t) => t.y + t.height)) + below.gap) };
+}
