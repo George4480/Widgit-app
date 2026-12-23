@@ -343,6 +343,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD109 | fixed (pending release) | C05 | What a board of cards says was read out and never shown. A Create page with a board of cards spoke through a status region hidden from sight, and nowhere else. Where a press changes nothing a person can see, a sighted teacher was told nothing: Make my video on an empty board ("Put at least one card on the board first."), a card pressed on a full page ("Every slot is full. Add a page to keep going."), a picture that cannot be read, a board that cannot be timed. It was so on every screen of cards. Notation's Create shows what it says under its stave. Found 22 December 2026 while building stage C. Such words are now shown too: a notice over the head of the board, under the strip of pages (over the board's foot, while the cards stood under the board), which takes no room, until the next thing is said or the next press or key (it has no clock). Where the page is one long column (under 900 px wide) it holds to the top of the window, since the tray may be off the screen. It is hidden from a reader, who has the words from the status region as before. What a press can be seen to do (a card placed, the hands shown without their words) is still only said. | `rhythm-make.spec.ts`, `pitch-make.spec.ts` |
 | KD110 | fixed (pending release) | C17 | The Delete tool beside the board stopped being a picture card once anything was selected. `updateToolbarUI` (`index.tsx`) wrote "Delete Selected" or "Delete Selected (2)" as the button's whole content whenever the selection changed or a page was turned. That took out its bin picture and the word under it, and the words were wider than the card: at a card of 45 px they were cut off at both its edges. They were also not what the tool is called anywhere else ("Delete"; on a board of cards its hint is "Delete selected card"). It stayed so until the page was loaded again. It was so on See Song's own page and on every Create page of cards, where the first card placed did it, since a card placed is selected. Noted for See Song's side on 22 December 2026, in the pull request for stage B's follow-ups (#115); its row and its test came with the Create page's new layout, which put it in plain sight. See Song's side mended it: the tool is never rewritten, and how many tiles it would take is said in its name, out of sight ("Delete 2 selected" to a screen reader, "Delete" with nothing selected), in an element of its own. No count is in sight. The mark came off the layout's test where the two pieces of work met. | `make-layout.spec.ts`, `characterisation/c05-define.spec.ts` |
 | KD111 | fixed (pending release) | C17 | In a window too short for a board of cards, what did not fit was cut off out of reach. The stage hides what its column cannot show: See Song's rule, whose own page has only the board in that column. A board of cards has its tray and its controls there too. With the cards under the page, as they were until 22 December 2026 and are in what is live, the part cut off was the row with Make my video: on Pitch's bells out of reach at 900 x 600 and at 940 x 700, and cut through at 1000 x 600. With the cards over the page it would be the page. Found 22 December 2026, measuring the new layout in small windows. On a board of cards the column now scrolls, so each part is reached; See Song's own column is as it was. | `make-layout.spec.ts` |
+| KD112 | fixed (pending release) | C05 | On a Create page's board of cards, "Add your own picture" took a card's place. The Picture tool beside the board pressed See Song's Upload Image, which changes the picture of a tile that is selected, and the card last placed on a board is always selected. So a picture chosen after a card took that card's place without a word, while the notice over the board said "Add"; a second picture took the first one's place, so several could not be added one at a time; and on an empty board the picture stood off the page's slots, 220 px at 40, 56 against a card's 153 px in its slot. It was so on all five Create pages of cards, and Undo brought the card back. Found 23 December 2026, trying the tool before building several-at-once on it. The tool is the board's own now (`addOwnPictures`): every picture is a new tile in the next empty slot, as a card from the tray is, whatever is selected. On See Song's own page one picture with one tile selected still replaces that tile's picture: that is what the tool is for there. | `own-pictures-many.spec.ts` |
 | KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD132 | open | C11 | A round's video does not wait for its last voice. A round's following voices sing the leader's line later, each by the round's gap, and a voice that has finished repeats the marked phrase with the others until the last has finished, so that the round ends in unison. A video runs as long as the song, or 1.5 s past the leader's last tile, or past the last of a canon's voices; a round's voices are not counted, so where the song is shorter than the round the video stops before that. In the reference round (a 30 s song, the leader's line ending at 18 s, a gap of 7 s) the third voice ends its line at 32 s, and the video stops at 30 s with that voice on tile 14 of 16. Not a new finding: the checklist above has said it since Release 0 (C10, "the following voices are cut off at the song's end"). It is given a number on 23 December because of what the owner said of the canon's ending on 22 December: "Do not invent audio or silently truncate the performance." The canon's rule would mend it; that makes the reference round's video 3.5 s longer and changes eight of its golden frames and its expected sound, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
@@ -517,6 +518,96 @@ strip's thumbnail, a frame of each of the six modes at 1280 x 720, and, in board
 board PDF (its one picture read back with pdf.js). Each must keep the picture's width:height within 1%, or 1 px of
 rounding on each side where that allows more. One `drawPictureFitted` serves all seven places; putting the stretched
 drawing back at any one of them fails the test.
+
+## Pictures of one's own, several at once (KD112)
+
+`test/e2e/own-pictures-many.spec.ts` (`@own-pictures-many`, 22 tests) chooses several files at once in the two tools
+that add a picture of the person's own. Each picture file is made in the test, of one colour and of a shape no other
+has (240 x 240, 300 x 100, 100 x 300, 300 x 150, 150 x 300), so a tile's box says which picture it holds; and each
+tile's picture is read back from the page and its SHA-256 compared with the file's, so the order is proved from the
+bytes and not from the look.
+
+**Beside a Create page's board of cards** (the Picture tool; Pitch's bells, and one test on each of the five pages):
+
+- **KD112:** with two cards placed, the second still selected, a picture goes in slot 3; both cards are the cards they
+  were; a second picture straight after goes in slot 4 and the first is not replaced; the video made afterwards has
+  two cards.
+- On an empty board a wide picture is 153 x 51 in the middle of slot 1, and a tall one 51 x 153 in slot 2.
+- Four at once, with slot 2 empty between two cards: slots 2, 4, 5 and 6 in the order chosen, all four selected, "4
+  pictures placed." read out and nothing left in sight, "Adding 4 pictures…" shown while they are read, one undo step;
+  Undo takes all four off and Redo puts them back.
+- Five at once on a page with two slots left: two there and three on a new page 2, page 1 still on show with its two
+  selected, "5 pictures placed: 2 on page 1 and 3 on new page 2." in sight and read out, the strip "Page 1 / 2"; one
+  Undo takes the page away with them. Then one more from the full page goes to page 2, which is then on show.
+- A text file chosen between two pictures is left out and named in sight; chosen alone it adds nothing, takes no undo
+  step and is still named.
+- The chooser is the board's own (`#make-own-picture-files`), takes several and pictures only, and gives the same
+  picture twice running.
+- A card being dragged when two pictures land: the card stays where the drag had brought it, the pictures are in
+  their slots and selected, a further move of the pointer moves nothing, and one Undo takes the pictures off.
+
+**On See Song's own page** (Upload Image):
+
+- A blank board: five at once are three across and two under, 220 px slots 26 px apart from 40, 56, each picture
+  fitted in the middle of its slot; all selected; "5 pictures added as tiles." for a reader; the page not grown; one
+  undo step. Two more together take the third slot of the second row and begin a third.
+- Two side by side, then two more together: the third slot of the first row is taken, so two do not make every row
+  two.
+- A sheet four across with a song: five at once make a fifth row of four under its last, as far under as its rows
+  are apart, and begin a sixth; the sheet's own tiles do not move; the page holds the lowest; one Undo takes all five.
+- One picture with one tile selected replaces that tile's picture; two with a tile selected are both added and the
+  tile keeps its own.
+- A text file chosen with pictures is named in the note under the bar, with how many were added.
+
+Found by a review before the work was merged (23 December 2026), each with its own case:
+
+- A square, a wide and a broad picture in one row, then two more together: the new row is 17 px under the square
+  (y 293), its slots as tall as the broad picture, and neither new picture lies on any of the first three. It began
+  at 238, inside the square.
+- Four at once, then one on its own: it takes the slot after the fourth, in line with the columns. And from an empty
+  board two added one at a time still stand in one column.
+- A sheet four across whose last row has lost its first three tiles: one picture on its own goes to the start of a
+  fifth row, two more together carry that row on, and every tile ends on the page. One at a time it went beyond the
+  page's right edge.
+- A tile being dragged when two pictures land: as on a Create page, above.
+- A board saved, a picture chosen and held while it is read, and the saved board opened meanwhile: the picture is not
+  on the board that opened, and the chooser is emptied. A picture is read too quickly to step in between, so the test
+  holds the next picture's loading (the `src` of the next `Image`) until it lets go.
+
+`test/unit/grid-slots.test.ts` holds the arithmetic without a page: `nextFreeSlots` (the next empty cells in order,
+none twice, the page on show first, new pages for what has no room), `rowAcross` (how many a row holds) and
+`slotClearOf` (a slot that lies on a tile goes under every tile, a whole pixel clear; one that lies on none is left
+alone; on a thousand pages of tiles anywhere it is never left on one). `test/unit/own-pictures.test.ts` holds every
+sentence the board says.
+
+Where a slot goes on See Song's page is worked out in the page's own script, which a unit test cannot load. It was
+tried apart from the tests on 23 December 2026: the function's text as it was and as it is now, run side by side over
+509,725 slots on 38,086 made-up pages (blank boards and cut sheets, pictures of twelve shapes), in two runs.
+
+- Pages as the app makes them. Several at once lay on a tile in none of 44,851 lots (in 532 as it was), and no slot
+  ran off the page's right edge (1,831 did). Of 30,228 pictures added one at a time, 18,698 went exactly where they
+  went before, 10,940 were on a board of pictures side by side (the new rule), and the other 590 had run off the
+  page. 118 of those added one at a time lay one pixel on a tile, on made-up sheets whose rows touch, as they did
+  before.
+- Pages with tiles moved and resized by hand between lots. None of 228,957 slots of several at once lay on a tile
+  (3,185 did) or ran off the page (5,221 did), and none of 29,036 added one at a time ran off it (1,190 did).
+
+Not tested here: the order a real file chooser gives its files (a test gives them in a list). Pictures
+as large as a camera makes are not in a test either. They were measured once by hand on 23 December 2026: six of 4000
+x 3000, 2.3 MB each, added in 2.2 s, and the project saved with them was 133.7 MB, since a saved project holds each
+picture as a PNG of its full size.
+
+**Deliberate breaks (23 December 2026):** 27 tried, one at a time, each against the tests that should fail. 26 were
+caught by a failing assertion: the Create tool pressing See Song's again; every picture given one slot; an undo step
+for each picture; only the last selected; the order reversed; a file left out without a word; either chooser taking
+one file; several replacing a selected tile's picture; a column in place of rows; the next slot found from the picture
+and not its slot, in one lot and between two; a sheet's tiles read as slots; a picture stretched to its slot; pictures
+on another page not said in sight; nothing said while they are read; the page they went to not shown; nothing said to
+a reader; what has no room dropped; a new page not called new; the tool's words without the new sentence; and the
+length of a row cut to the longest there, cut to what fits, or worked out without the right margin. The first run of
+21 let one through, and it was the test's fault: on the sheet used, "as long as the sheet's rows" and "as many as fit
+across" both give four, so nothing told them apart. The rule was made one that can be told apart (`rowAcross`, with
+its own unit tests), and a test was added of two side by side.
 
 ## The board PDF's paper (KD101, KD102)
 

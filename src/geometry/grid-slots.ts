@@ -53,3 +53,54 @@ export function nextFreeSlot(cells: readonly Box[], pages: readonly (readonly Bo
     }
     return null;
 }
+
+/**
+ * Where the next `count` cards go, in order: each where `nextFreeSlot` puts it once the ones before it are down, the
+ * page it went to being the current one for the next (as it is when cards are pressed one after another). When every
+ * cell of every page is taken the rest go on new pages after the last one: a `page` of `pages.length` or more is a page
+ * still to be added. Several pictures chosen at once are placed by this, so none of them is left out for want of room.
+ */
+export function nextFreeSlots(cells: readonly Box[], pages: readonly (readonly Box[])[], current: number, count: number): { page: number; cell: number }[] {
+    if (cells.length === 0) return [];
+    const held = pages.map((tiles) => [...tiles]);
+    const slots: { page: number; cell: number }[] = [];
+    let at = current;
+    for (let i = 0; i < count; i++) {
+        let slot = held.length > 0 ? nextFreeSlot(cells, held, at) : null;
+        if (!slot) {
+            held.push([]);
+            slot = { page: held.length - 1, cell: 0 };
+        }
+        held[slot.page].push(cells[slot.cell]);
+        slots.push(slot);
+        at = slot.page;
+    }
+    return slots;
+}
+
+/**
+ * How many tiles a row holds when pictures are added together to a page whose tiles are not on these cells (See Song's
+ * own page, computeGridSlot in index.tsx): as many as fit across the page, between margins as wide as the one on the
+ * left, and never fewer than the longest row already there. So a sheet four across takes four, and a blank board takes
+ * as many as its width holds, where one picture at a time makes a column. All in the page's pixels: its width, where
+ * its leftmost tile begins, a tile's width, and the space between two.
+ */
+export function rowAcross(page: number, left: number, tile: number, gap: number, longest: number): number {
+    const fit = tile + gap > 0 ? Math.floor((page - 2 * left + gap) / (tile + gap)) : 0;
+    return Math.max(1, longest, fit);
+}
+
+/** Whether two boxes share any area: boxes that only touch do not. */
+export const boxesOverlap = (a: Box, b: Box): boolean =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * A slot found for a new tile, kept off the tiles already there: itself where it lies on none of them, otherwise the
+ * same size under all of them, `gap` below the lowest and starting at `x`. Pictures added together are placed by the
+ * slots the tiles there are read as (computeGridSlot in index.tsx), and a tile's own box can be bigger than the slot it
+ * is read as, or stand where no slot is; this is what makes "several at once land on no tile" true of any page.
+ */
+export function slotClearOf(slot: Box, tiles: readonly Box[], below: { readonly x: number; readonly gap: number }): Box {
+    if (!tiles.some((t) => boxesOverlap(slot, t))) return slot;
+    return { ...slot, x: below.x, y: Math.ceil(Math.max(...tiles.map((t) => t.y + t.height)) + below.gap) };
+}
