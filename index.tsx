@@ -3981,6 +3981,9 @@ const makeDoor: MakeDoor = {
         if (appState.currentView !== 'result-view') return undefined;
         return { ...modelOfApp(await collectSources()).settings, view: 'result-view' };
     },
+    shownStyle() {
+        return appState.currentView === 'result-view' ? appState.styleConfig.presentationMode : undefined;
+    },
     repicture(map) {
         saveHistoryState();
         appState.pages.forEach((page, i) => {

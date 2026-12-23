@@ -1239,18 +1239,30 @@ were the seventh and eighth of eight styles: in the third row, partly out of sig
   change did, until the next change or until the panel is shut.
 - Only what the app took away is put back. A conveyor the person chose, any other style, and a video opened from a
   file are left as they are.
+- What is put back is what was taken: a video taken out of Lanes grid goes back into Lanes grid.
+- A conveyor with a round or a canon set up on it is the person's, though the key put the video there: the lanes draw
+  neither, so it stays, and it is owed the lanes no longer. They are offered, first of its styles.
+- A video is made again only for its own screen. A change to the audio followed at once by Back makes nothing; the
+  change is kept, and the next video made from the board has it.
+
+These last three, and two faults in when the Audio panel's line is shown, came from a review made before the work was
+merged (23 December 2026). The repository's automated reviewer had reached its usage limit, so the change was read
+through independently.
 
 **How it is built**
 - `src/teach/board-lanes.ts` is new and pure. `boardLanes` is the one answer to "can the lanes show this board of
   bells, and if not, why". The page's `bellsLanes` asked it of itself before; now the page and the compiler ask the
   same function, so what a video starts in and what the Style panel offers cannot disagree. `lanesStart` is the style
-  a video starts in, `boardInLanes` the answer for any set of cards, `styleAgain` the rule for a video made again.
+  a video starts in, `boardInLanes` the answer for any set of cards, `styleAgain` the rule for a video made again,
+  and `lanesBook` what a video is owed once it is made and what its making did.
 - `compileStave` starts a tune in `lanesStart()`. `compileBoard` starts a board in it where `boardInLanes` says yes,
   returns what it found (`lanes`), and takes `lanesOwed` with the settings of a video made again.
-- `src/workspace/make-board.ts` keeps one fact about the video on show, whether it is owed the lanes, and what the
-  last change did to them, for the Audio panel's line. A board first made that the lanes cannot show is owed them. A
-  video in lanes that a key takes out of them is owed them. A video made again in any style but the conveyor is owed
-  nothing, and nor is one opened from a file.
+- `src/workspace/make-board.ts` keeps one fact about the video on show, the lanes style it is owed if any, and what
+  the last change did to them, for the Audio panel's line. The rule is `lanesBook`'s, and it comes to this: a video
+  is owed the lanes only while they cannot show its board. A board first made that they cannot show is owed Lanes. A
+  video in lanes that a key takes out of them is owed the style it was in. Once they can show the board again it is
+  in them, or it is on the conveyor as the person's own, and either way nothing more is owed. A video made again in
+  any other style is owed nothing, and nor is one opened from a file.
 - `index.tsx`, in the block that offers a board its styles: the two lanes buttons are moved first where they are
   offered and back where they are not, and only when they are out of place, since a button moved in the page loses
   the focus.
@@ -1279,26 +1291,38 @@ were the seventh and eighth of eight styles: in the third row, partly out of sig
 - **KD113, found here and not mended.** At 1280 x 720 the foot of the Audio panel is out of sight, and "The audio is
   ready." is the last line in it. The lanes' line was first put there and could not be seen, which is how the defect
   was found; it stands under the Key instead, and a test fails if it is moved back.
+- **KD114, found by the review and not mended.** A video made again is built from the board and the style as they
+  were when its making began, and takes the project's place when it is made, about a second later. So what is done
+  in between is undone: Back is answered by the video opening again, a card placed on the board meanwhile is gone,
+  and a style picked meanwhile is put back. It is in what is live, and older than the lanes' start. A change that has
+  not yet begun to be made is safe now (above). The rest is where the video lands, in the page's loader, or the
+  video's screen held still while it is made again, as it is for a video first made.
+- A picture of the person's own on a board of bells is not in the board's music, so it is in no lane, and it is not
+  on the conveyor either. It shows in Follow the sheet. Nothing says so when the video is made.
 
 **What was tested**
-- Unit tests: 2,092 passed in 80 files. `test/unit/board-lanes.test.ts` is new; the three compilers' tests say what
-  each makes and what `compileBoard` answers.
-- Browser, the whole Chromium suite on this tree: 1,084 passed, none failed, in 33.7 minutes. Nine of them are new
-  (`test/e2e/notation-lanes-start.spec.ts`, and one in `notation-lanes.spec.ts`); one of those is KD113's, which is
-  expected to fail and does. Seven that assumed the old start were changed to say the new one (`CHANGELOG.md` has the
-  table).
-- Faults put in one at a time, 56 on the code as it stands: 15 in the rule and the compilers, all caught; 30 in the
-  page, 25 caught; 10 more after what those showed, all caught; and one that moves the lanes' line to the panel's
-  foot, caught. Every catch was a failing check, none a failed build or a timeout. What the five not caught showed,
-  and what was done about each, is in `test/README.md`.
-- Lint: clean, with 1,084 tests tagged and 119 known defects listed.
-- The check of whose part each change is in: 22 changes, all in this side's.
+- Unit tests: 2,126 passed in 81 files, on the tree with the review's changes and with the pictures' work merged in.
+  `test/unit/board-lanes.test.ts` is new; the three compilers' tests say what each makes and what `compileBoard`
+  answers.
+- Browser, before the review: the whole Chromium suite, 1,084 passed, none failed, in 33.7 minutes. After the review's
+  changes: the 17 test files that drive the Audio panel, the makers, the lanes and the styles, 302 tests, all passed
+  here; the whole suite on that tree is the pull request's own check, not a run made here.
+- Sixteen browser tests are new (15 in `test/e2e/notation-lanes-start.spec.ts`, and one in `notation-lanes.spec.ts`).
+  Three of them are expected to fail and do: KD113's, and KD114's two. Seven that assumed the old start were changed
+  to say the new one (`CHANGELOG.md` has the table).
+- Faults put in one at a time: 56 before the review (15 in the rule and the compilers, all caught; 30 in the page, 25
+  caught; 10 more after what those showed, all caught; and one that moves the lanes' line to the panel's foot,
+  caught), and 22 of what the review changed, 20 caught. What each one not caught showed, and what was done about it,
+  is in `test/README.md`.
+- Lint: clean, with 1,113 tests tagged and 121 known defects listed.
+- The check of whose part each change is in: 24 changes against `main`, all in this side's.
 
 
 **Open**
 - A person's checks: three lanes as a first view, with pupils; a screen reader on the Audio panel's new line; a phone
   or a tablet in the hand; Safari.
 - KD113: the Audio panel's own status line, out of sight at 1280 x 720.
+- KD114: what is done while a video is being made again is undone when it opens.
 - The start menu and the section pages do not yet say what the three sections make together.
 - A board of rhythm cards cannot be shown in the lanes. It has no pitches; that is stage E's (a tune taken into
   another section).

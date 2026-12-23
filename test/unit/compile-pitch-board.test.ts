@@ -183,19 +183,24 @@ describe('the style a board\'s video starts in', () => {
         for (const mode of ['spotlight', 'conveyor', 'lanesGrid'] as const)
             expect(board(bells, { set: PITCH_RESOURCES.id, settings: carrying(mode) }).project.styleConfig.presentationMode, mode).toBe(mode);
         // Nor where the video was owed the lanes: Spotlight was chosen since.
-        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('spotlight'), lanesOwed: true }).project.styleConfig.presentationMode).toBe('spotlight');
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('spotlight'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('spotlight');
     });
     it('made again in a key the stave writes, a video on the conveyor that is owed the lanes goes into them; one that is owed nothing stays', () => {
-        const back = board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: true });
+        const back = board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanes' });
         expect(back.project.styleConfig).toEqual({ ...carrying('conveyor').style, presentationMode: 'lanes', sheetMode: true });
         expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: false }).project.styleConfig.presentationMode).toBe('conveyor');
+        // Owed Lanes grid, it goes back into Lanes grid.
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanesGrid' }).project.styleConfig).toEqual({ ...carrying('conveyor').style, presentationMode: 'lanesGrid', sheetMode: true });
+        // With a round set up on the conveyor it stays there: the lanes draw no round.
+        const round = { ...carrying('conveyor'), style: { ...carrying('conveyor').style, roundEnabled: true } };
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: round, lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
         // Left out, nothing is owed: a caller that says nothing of the video before changes nothing.
         expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F, settings: carrying('conveyor') }).project.styleConfig.presentationMode).toBe('conveyor');
         // Still in a key the stave does not write: nothing to go into.
-        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: E_FLAT, settings: carrying('conveyor'), lanesOwed: true }).project.styleConfig.presentationMode).toBe('conveyor');
+        expect(board(bells, { set: PITCH_RESOURCES.id, tonic: E_FLAT, settings: carrying('conveyor'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
         // Hand signs are never the lanes', so their conveyor is theirs whatever is said to be owed.
         const hands = [page(...HAND_RESOURCES.cards.slice(0, 3).map((c, i) => T(i * 160, c.id, 1)))];
-        expect(board(hands, { set: HAND_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: true }).project.styleConfig.presentationMode).toBe('conveyor');
+        expect(board(hands, { set: HAND_RESOURCES.id, tonic: F, settings: carrying('conveyor'), lanesOwed: 'lanes' }).project.styleConfig.presentationMode).toBe('conveyor');
     });
     it('says whether the lanes can show the board, and why not for a board of bells, as the page asks it', () => {
         expect(board(bells, { set: PITCH_RESOURCES.id, tonic: F }).lanes).toEqual({ ok: true, why: '' });

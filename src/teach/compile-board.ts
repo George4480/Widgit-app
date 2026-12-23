@@ -13,6 +13,7 @@
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
+import type { LanesStyle } from '../lanes/layout';
 import { LEVELS } from '../audio/levels';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
@@ -60,11 +61,11 @@ export interface BoardInput {
     /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
     readonly settings?: ProjectDraft['settings'];
     /**
-     * With `settings`: whether the video they come from is owed See Song's lanes, being on the conveyor only because
-     * they could not show its board (not, if left out). Where it is and they can show this board, the video goes into
-     * the lanes (styleAgain).
+     * With `settings`: the lanes style the video they come from is owed, being on the conveyor only because the lanes
+     * could not show its board (none, if left out or false). Where it is owed one and they can show this board, the
+     * video goes back into it (styleAgain).
      */
-    readonly lanesOwed?: boolean;
+    readonly lanesOwed?: LanesStyle | false;
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
     /** The cards the board is made from (a resource set's id), recorded with its music; the area's name if left out. */

@@ -54,11 +54,36 @@ owner to say yes or no to. Nothing of it is built here.
   often a file holds it: a new video saved with nothing picked says Lanes, where it said the sheet or the conveyor. A
   build from before the lanes was never tried with such a file (`test/README.md`), and is not here.
 
+**Found by a review before this was merged, and mended (23 December 2026).** The repository's automated reviewer had
+reached its usage limit, so the change was read through independently instead. Its verdict was to merge, with five
+lesser faults. All five are mended.
+
+- **A round or a canon set up on the conveyor was taken out of the video.** A video the key had put on the conveyor
+  went back into the lanes when the key allowed them, whatever had been set up on the conveyor since, and the lanes
+  draw no round and no canon. A conveyor with a round or a canon on it is the person's now: it stays, nothing is said
+  of the lanes, and it is owed them no longer. (Left owed, it would jump into them at some later change, once the
+  round was switched off.) The lanes are offered, first of its styles, one pick away.
+- **Lanes grid came back as Lanes.** The video goes back into the lanes style the key took it out of.
+- **A change made in the last quarter second of a video's making took the line away as it appeared.** A change waits
+  a quarter of a second before its video is made. One made while the key's video was being made, whose wait ended
+  just after that video was made, cleared the line that had only then been written. It keeps it now, as a change made
+  earlier in the making always did.
+- **The line could be untrue when the Audio panel was opened again.** Shutting the panel puts the line away; but a
+  video still being made as the panel was shut wrote it afterwards, and a style picked before the panel was opened
+  again made it untrue ("The video is on the conveyor now." over a video in Spotlight). As the panel opens, the line
+  is kept only where it is still so.
+- **A change to the audio followed at once by Back made a video over the board.** Inside the quarter second: the
+  person was at the board, and a moment later was put back in front of a video in the styles a first video has, with
+  the wrong note of what it was owed (the review's point). Nothing is made now once the person has gone back. The
+  change is kept, and the next video made from the board has it; and what waits for the audio to be made (a save, an
+  export) does not wait for a video that is not being made.
+
 **How it is built.** `src/teach/board-lanes.ts` is new and has no page in it. `boardLanes` is the one answer to "can the
 lanes show this board of bells, and if not, why": the page and the compiler now ask the same function, where the page
-alone knew. `lanesStart` is the style a video starts in. `styleAgain` is the rule for a video made again. The compiler
-(`compileBoard`) says what it found, and the board's page keeps one fact about the video on show: whether it is owed
-the lanes.
+alone knew. `lanesStart` is the style a video starts in. `styleAgain` is the rule for a video made again, and
+`lanesBook` is what a video is owed once it is made and what its making did, with every case in a unit test. The
+compiler (`compileBoard`) says what it found, and the board's page keeps what it asks the book with: the lanes style
+the video on show is owed, if any. A video is owed the lanes only while they cannot show its board.
 
 **Tests whose expectations changed**
 
@@ -72,15 +97,24 @@ the lanes.
 | `notation-make.spec.ts`, "a tune written on the stave is shown in lanes, where it starts, or as its sheet" | made from the stave it is the sheet, the second button active; styles found by position | it is in the lanes, the Lanes button active; styles found by name, since their order is not the same for every board; the note's new words |
 | `notation-make.spec.ts`, "stays … when a stage of the scaffold is chosen on the Sync view" | one test: opened as its sheet, it stays a sheet | two: saved in the lanes it stays in them; saved as its sheet it stays a sheet |
 
-**New tests.** `test/e2e/notation-lanes-start.spec.ts` (8, one of them KD113's, expected to fail) and one in
-`notation-lanes.spec.ts` (a board first made in a key the stave does not write); `test/unit/board-lanes.test.ts`, and
-additions to the three compilers' unit tests. They are listed in `test/README.md`, "The three lanes are where a video
-starts".
+**New tests.** `test/e2e/notation-lanes-start.spec.ts` (15: five of them for what the review found, and three
+expected to fail, one for KD113 and two for KD114) and one in `notation-lanes.spec.ts` (a board first made in a key the
+stave does not write); `test/unit/board-lanes.test.ts`, and additions to the three compilers' unit tests. They are
+listed in `test/README.md`, "The three lanes are where a video starts".
 
 **Recorded on the way: KD113, open.** At 1280 x 720 the Audio panel of a video made from cards does not show the line
 that says how the making went: the panel shows about 345 px of itself and holds about 495, and the line is the last
 thing in it. A screen reader is told; a person looking is not, until the panel is scrolled. It has a row in the
 register and a test expected to fail. The fix is the panel's own layout, and is not part of this change.
+
+**Recorded on the way: KD114, open.** What is done while the audio is being made again is undone when its video opens,
+about a second after a change in the Audio panel. Back to the board is answered by the video opening again, and a card
+placed on the board in between is gone; a style picked in between is put back to the one before. The video made again
+is built from the board and the style as they were when its making began, and takes the project's place when it is
+made. It is in what is live, and has been since the Audio panel first made a video again; the review's last point led
+to it. The half of it that this change could mend is mended above (a change that has not yet begun to be made). The
+rest is where the video lands, in the page's loader, or the Result view held still while a video is made again: its
+own piece of work. It has a row in the register and two tests expected to fail.
 
 **Choices that are the owner's**
 
@@ -98,6 +132,9 @@ register and a test expected to fail. The fix is the panel's own layout, and is 
 
 **Not done here**
 
+- A picture of the person's own on a board of bells is not in the board's music, so it is in no lane. It is not on the
+  conveyor either, and never was: it shows in Follow the sheet, and on the board and its PDF. Nothing says so when the
+  video is made. Pictures can now be added several at once, so more boards will have them.
 - The start menu and the section pages do not yet say what the three sections make together.
 - A board of rhythm cards cannot be shown in the lanes: it has no pitches. That is a later stage of the plan (a tune
   taken into another section).
