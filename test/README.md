@@ -1951,6 +1951,11 @@ Five more are for what a review found before the work was merged (23 December 20
   decoded), the board is still on show a second later, the video left behind is as it was, a save does not wait, and
   the next video made from the board has the tempo, on the panel too.
 
+Three tests are of the tempo's field in the Audio panel, at 1280 x 720, 390 x 800 and 320 x 640: the number stands
+a field's gap after the word Tempo and level with it, the slider is under the two and as wide as the field, the field
+is 48 px tall, the page is written as it was (the word, the slider, the number that describes it), and the number
+changes where it stands when the slider is moved. At 320 px a number of three figures goes under the word.
+
 The last three tests of the file are expected to fail. KD113's: after a change of key at 1280 x 720, "The audio is
 ready." is in sight with nothing scrolled. It is not: the panel shows about 345 px of itself and the line is some 90 px
 below that. KD114's two hold a video part of the way through being made again: Back pressed and a card placed meanwhile

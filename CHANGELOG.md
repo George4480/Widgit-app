@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The Audio panel: the tempo's number stands beside its name
+
+In the Audio panel of a video made from cards, the tempo's number ("80 beats a minute") stood under its slider, on a
+third line of the field. It stands beside the word Tempo now, with the slider under the two.
+
+- **The field is 34 px shorter**: 48 px, where it was 82, at every window size.
+- At 320 px a number of three figures is 6 px too wide to stand beside the word, and goes under it, with the slider
+  under that.
+- Nothing is changed for a screen reader or the keyboard. The page is written as it was: the word, the slider, then
+  the number, which describes the slider.
+
+It makes the room that the two changes after it use, so that every setting of the panel is still in view at
+1280 x 720 with nothing scrolled.
+
+**New tests.** `test/e2e/notation-lanes-start.spec.ts`, three, one for each of three window sizes.
+
 ## Unreleased — The three lanes are where a video starts
 
 **Where this comes from:** the owner, 23 December 2026: the three lanes are to be "the reason and start option". They

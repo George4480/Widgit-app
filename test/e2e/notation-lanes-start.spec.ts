@@ -459,6 +459,39 @@ test.describe('The three lanes are where a video starts @lanes', () => {
 // Found on the way (KD113). The lanes' line stands under the Key because the foot of the Audio panel, where the line that
 // says how the making went is, is out of sight at this size: the panel is shorter than what it holds.
 test.describe('The Audio panel of a board made from cards @lanes', () => {
+    // The tempo's number ("80 beats a minute") stands beside the word Tempo, and the slider is under the two. The number
+    // was under the slider, on a third line. The field is 34 px shorter for it, which is room the rest of the panel uses.
+    for (const [width, height] of [[1280, 720], [390, 800], [320, 640]] as const) {
+        test(`at ${width} x ${height} the tempo's number stands beside its name, over the slider`, { tag: ['@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            await openAudio(page);
+            const look = () => page.locator('#audio-tempo').evaluate((slider) => {
+                const field = slider.closest('label')!, r = (e: Element | Range) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+                const of = (e: Element) => { const range = document.createRange(); range.selectNodeContents(e); return r(range); };
+                return { field: r(field), word: of(field.querySelector('span')!), number: of(field.querySelector('output')!), slider: r(slider), says: field.querySelector('output')!.textContent, order: [...field.children].map((e) => e.tagName.toLowerCase()), described: slider.getAttribute('aria-describedby') === field.querySelector('output')!.id };
+            });
+            const m = await look();
+            expect(m.says).toBe('80 beats a minute');
+            expect(Math.round(m.number.left - m.word.right), 'the number starts a field\'s gap after the word').toBe(8);
+            expect(Math.abs((m.number.top + m.number.bottom) / 2 - (m.word.top + m.word.bottom) / 2), 'and is level with it').toBeLessThanOrEqual(1.5);
+            expect(m.number.right, 'inside the field').toBeLessThanOrEqual(m.field.right + 0.5);
+            expect(m.slider.top, 'the slider is under the two').toBeGreaterThanOrEqual(Math.max(m.word.bottom, m.number.bottom) - 4);
+            expect([Math.round(m.slider.left - m.field.left), Math.round(m.field.right - m.slider.right)], 'and as wide as the field, less its own margin').toEqual([2, 2]);
+            expect(Math.round(m.field.bottom - m.field.top), 'the field: a line of words, and the slider').toBe(48);
+            // The page itself is as it was written: the word, the slider, then the number, which describes the slider.
+            expect([m.order, m.described]).toEqual([['span', 'input', 'output'], true]);
+            // Moved, the slider's number changes where it stands. (At 320 px a number of three figures is 6 px too wide
+            // to stand beside the word: it goes under it, from the field's own start, with the slider under that.)
+            await setAudio(page, { tempo: 132 });
+            const moved = await look();
+            expect(moved.says).toBe('132 beats a minute');
+            if (width > 320) expect(Math.round(moved.number.left - moved.word.right), 'still beside the word').toBe(8);
+            else expect([Math.round(moved.number.left - moved.field.left), moved.number.top >= moved.word.bottom - 4], 'under the word, from the field\'s start').toEqual([0, true]);
+            expect([moved.slider.top >= moved.number.bottom - 4, moved.number.right <= moved.field.right + 0.5], 'the slider under it, and the number inside the field').toEqual([true, true]);
+        });
+    }
+
     test.use({ viewport: { width: 1280, height: 720 } });
 
     test.fail('at 1280 x 720 the Audio panel says how the making went in sight, with nothing scrolled', {
