@@ -4,6 +4,22 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The steady beat's box has its words beside it, in a row 44 px tall (KD115)
+
+A defect in what is live, found on 23 December 2026 while mending KD113, and mended here.
+
+In the Audio panel of a video made from cards, "Play the steady beat with the sounds" is a box to tick and its words.
+
+- **Where the words fitted beside the box, the row was 26 px tall** (1280 x 720, 768 x 1024): a target under the
+  44 px this app keeps to. It is 44 px tall now.
+- **Where they did not fit, the words stood under the box** (1024 x 768, 390 x 800, 320 x 640). They stand beside it
+  now, on two lines, in a row 52 px tall.
+- All of the row is a press on the box, its corners too.
+- The box itself is as it was, 13 px square. So are the tray's two boxes ("Show the word", "Pentatonic"), whose rows
+  were already 44 px tall.
+
+**New tests.** `test/e2e/notation-lanes-start.spec.ts`, five, one for each of five window sizes.
+
 ## Unreleased — The Audio panel says how the making went where it can be seen (KD113)
 
 A defect in what is live, recorded on 23 December 2026 and mended here.

@@ -2361,7 +2361,11 @@
             #audio-settings-details { scroll-padding-top: 96px; }
         }
         .audio-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: var(--text); }
-        .audio-panel .make-field { flex-wrap: wrap; }
+        .audio-panel .make-field { flex-wrap: wrap; min-height: 44px; }
+        /* A box to tick has its words beside it, on as many lines as they take, and the two are one target 44 px tall
+           or more. (The words stood under the box wherever they were wider than the panel had left for them, as at
+           1024 x 768 and on a phone; and where they fitted, the row was 26 px tall: KD115.) */
+        .audio-panel .make-field > input[type=checkbox] + span { flex: 1 1 0%; }
         /* The tempo's slider is the last thing in its field: the number it is at stands beside "Tempo", over it. (The
            number was under the slider, on a third line: the field is 34 px shorter for it.) */
         .audio-panel .make-field input[type=range] { order: 1; width: 100%; min-width: 120px; }

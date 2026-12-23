@@ -600,6 +600,50 @@ test.describe('The Audio panel of a board made from cards @lanes', () => {
             expect(Math.round(m.key.top - m.status.bottom), 'the line is this far above the Key (it was more than 300 px under it)').toBe(79);
         });
     }
+
+    // KD115, mended. "Play the steady beat with the sounds" is a box to tick and its words. Where the words fitted
+    // beside the box (1280 x 720, 768 x 1024) the row was 26 px tall, a target under the 44 px this app keeps to; and
+    // where they did not (1024 x 768, a phone) the words stood under the box. The words stand beside the box at every
+    // size, on as many lines as they take, and the row is 44 px tall or more, all of it a press on the box.
+    for (const [width, height, lines] of [[1280, 720, 1], [1024, 768, 2], [768, 1024, 1], [390, 800, 2], [320, 640, 2]] as const) {
+        test(`at ${width} x ${height} the steady beat's box has its words beside it, on ${lines === 1 ? 'one line' : 'two lines'}, and the two are one target 44 px tall or more`, { tag: ['@KD115', '@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            await openAudio(page);
+            const box = page.locator('#audio-beat'), row = page.locator('label[for="audio-beat"]');
+            const m = await box.evaluate((el) => {
+                const label = el.closest('label')!, words = label.querySelector('span')!;
+                const r = (e: Element | Range) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, height: b.height }; };
+                const range = document.createRange();
+                range.selectNodeContents(words);
+                // Every setting of the panel that is pressed, and how tall it is. (A slider is not one of them: its
+                // track is thin, and its thumb is See Song's own, the same on every slider of the app.)
+                const targets = [...label.closest('.audio-panel')!.querySelectorAll<HTMLElement>('select, button, label:has(> input[type=checkbox])')].map((e) => `${e.id || e.getAttribute('for')}: ${Math.round(e.getBoundingClientRect().height) >= 44 ? 'tall enough' : Math.round(e.getBoundingClientRect().height) + ' px'}`);
+                // The other fields are a word and then its setting, 8 px after it: they are not what this is about, and
+                // are as they were.
+                const after = ['audio-sound', 'audio-key', 'audio-countin'].map((id) => {
+                    const set = document.getElementById(id)!, word = document.createRange();
+                    word.selectNodeContents(set.closest('label')!.querySelector('span')!);      // the word itself, not the box it is in
+                    return Math.round(set.getBoundingClientRect().left - word.getBoundingClientRect().right);
+                });
+                return { row: r(label), box: r(el), words: r(range), lines: new Set([...range.getClientRects()].map((c) => Math.round(c.top))).size, targets, after };
+            });
+            expect(m.row.height, 'the row is a target this tall').toBeGreaterThanOrEqual(44);
+            expect(m.words.left - m.box.right, 'the words start beside the box: a field\'s gap of 8 px after the box\'s own margin of 3').toBeCloseTo(11, 0);
+            expect(Math.abs((m.box.top + m.box.bottom) / 2 - (m.words.top + m.words.bottom) / 2), 'the box is level with the middle of its words').toBeLessThanOrEqual(1.5);
+            expect(m.lines, 'the lines the words take').toBe(lines);
+            expect([m.words.right <= m.row.right + 0.5, m.words.top >= m.row.top - 0.5, m.words.bottom <= m.row.bottom + 0.5], 'the words are inside the row').toEqual([true, true, true]);
+            expect(m.targets, 'every setting of the panel that is pressed').toEqual(['audio-sound: tall enough', 'audio-key: tall enough', 'stave-view-open: tall enough', 'audio-countin: tall enough', 'audio-beat: tall enough']);
+            // (At 320 px the Sound's list is wider than what is left beside its word, and stands under it, as it did.)
+            if (width > 320) expect(m.after, 'the Sound, the Key and the Count-in: each 8 px after its word, as they were').toEqual([8, 8, 8]);
+            // A press in the row's own corner, well clear of the box, ticks the box: the whole row is the target.
+            await row.scrollIntoViewIfNeeded();
+            await expect(box).toBeChecked();
+            await row.click({ position: { x: (m.row.right - m.row.left) - 4, y: 4 } });
+            await expect(box, 'a press in the corner of the row unticks the box').not.toBeChecked();
+            await expect(audioStatus(page)).toHaveText('The audio is ready.', { timeout: 30_000 });
+        });
+    }
 });
 
 // Found by the same review (KD114). A video made again is built from the board, the style and the marks as they were
