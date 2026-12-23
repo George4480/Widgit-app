@@ -1288,9 +1288,10 @@ through independently.
 - The Audio panel's line repeats the Style panel's note: the reason is in two places, from one function. The two
   panels take the same place, so only one of them is ever open. Pressed straight after such a change, "Why not on the
   stave?" writes the stave's half of the same reason under it.
-- **KD113, found here and not mended.** At 1280 x 720 the foot of the Audio panel is out of sight, and "The audio is
-  ready." is the last line in it. The lanes' line was first put there and could not be seen, which is how the defect
-  was found; it stands under the Key instead, and a test fails if it is moved back.
+- **KD113, found here and mended since.** At 1280 x 720 the foot of the Audio panel was out of sight, and "The audio
+  is ready." was the last line in it. The lanes' line was first put there and could not be seen, which is how the
+  defect was found; it stands under the Key instead, and a test fails if it is moved back. The line that says how the
+  making went now stands beside the panel's name, in a row that stays in sight while the panel scrolls.
 - **KD114, found by the review and not mended.** A video made again is built from the board and the style as they
   were when its making began, and takes the project's place when it is made, about a second later. So what is done
   in between is undone: Back is answered by the video opening again, a card placed on the board meanwhile is gone,

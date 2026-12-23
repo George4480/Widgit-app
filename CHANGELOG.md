@@ -4,6 +4,33 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The Audio panel says how the making went where it can be seen (KD113)
+
+A defect in what is live, recorded on 23 December 2026 and mended here.
+
+On a Create page, the Audio panel of a video made from cards ends with a line that says how the last making went:
+"Making the audio again...", "The audio is ready.", or that the audio could not be made. At 1280 x 720 the panel
+showed 345 px of the 494 it held, so that line was out of sight where the key or the tempo had just been changed,
+until the panel was scrolled. A screen reader was told. A person looking was not.
+
+- **The line stands beside the panel's name**, in the panel's first row.
+- **Where the panel scrolls inside itself, that row stays in sight** over what scrolls under it, with a line along
+  its foot. Measured at 1280 x 720, 1366 x 650, 1280 x 600 and 1024 x 768, with nothing scrolled and with the panel
+  scrolled to its end.
+- **A setting the keyboard reaches going back up the panel is brought clear of the row**, not left under it.
+- **Where it is the page that scrolls** (a tablet held upright, a phone) the row goes with the panel. The line is
+  then 79 px above the Key, where it was 338 px under it at 390 x 800.
+- **A line too long to stand beside the name goes under it**, the width of the row. The longest thing the line says
+  ("This board no longer matches the music it was made with, so its audio was not made again.") takes two lines
+  there at 1280 x 720, and the row is then 96 px tall at most.
+- The panel holds 47 px less for it (413 px at 1280 x 720, where it held 460). Each setting in it is 7 px lower than
+  it was, under the row's foot, and nothing else about them has changed.
+
+**Tests whose expectations changed**
+
+- `test/e2e/notation-lanes-start.spec.ts`: the test that was expected to fail for KD113 is six tests that pass, four
+  where the panel scrolls and two where the page does.
+
 ## Unreleased — The Audio panel: the tempo's number stands beside its name
 
 In the Audio panel of a video made from cards, the tempo's number ("80 beats a minute") stood under its slider, on a
