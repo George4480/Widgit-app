@@ -4,6 +4,66 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings fit the windows they fitted before, with Done beside their name
+
+**Where this comes from:** a second reading of this work before it was offered for merging, with the page opened at
+many sizes. It found that the restyled dialog had outgrown the windows it is used in, and seven smaller things. Each
+was seen in the real page before it was mended.
+
+- **The dialog needed a window 695 px tall, where it had needed 602.** In a laptop's window (1366 x 650) it scrolled
+  45 px and "Check the tap timing" lay half under Done, which was a foot that stayed in view over the settings. In a
+  window 625 px tall the button was wholly under Done, and stayed there when Tab reached it.
+  - Done now stands in the first row, beside the dialog's name. To the keyboard it is still the last stop.
+  - The dialog is 568 px tall on a computer, 10 less than before it was restyled, and fits a window 600 px tall.
+  - Where a window is shorter still (900 x 600), it is the two columns that scroll, under that row. Nothing is ever
+    behind Done, and a setting the keyboard reaches is brought into view.
+  - The height came from Done's own row (76 px) and from a little less air: a group's name 36 px for 40, a row of two
+    lines 44 px for 48, 4 px between rows for 5, and the tap delay and its check on the group's own ground with no
+    panel of their own (44 px for 56).
+  - On a phone Done is the foot it was.
+- **On the narrowest phone a setting the keyboard reached could stop under Done's foot** (320 x 640 with Tempo open:
+  "Check the tap timing", 45 px under it). It is brought clear of the foot. The same holds in a browser zoomed in
+  until the page is that narrow.
+- **In a window just wider than a phone (701 to 704 px) "Teaching settings" took two lines in Notation's bar**, which
+  was 54 px tall for 44, since the button was given its picture. The picture is left off up to 720 px.
+- **A window made narrow with the dialog open lost the focus.** The first drawer was left open whatever had the
+  focus: a key that had it was shut away, the focus was on nothing, and the next Tab went to Done. (This was on the
+  site before this work.) The drawer left open is now the one the focus is in. A window made wide with the focus on
+  a drawer's name, which is no stop there, moves the focus on to the first setting under that name.
+- **With more contrast asked for, a row, a card and the tap check turned the ordinary look's purple when pointed
+  at.** They stay as they are. On a phone the foot Done is in stays the dialog's own black.
+- **In the forced-colours look "Do stays" read as "Do stavs".** That look paints a ground behind each line of words,
+  and the ground of the words under the name lay over the tail of the y. The two stand 6 px apart there.
+- **An off switch's edge stood out from its row by 2.3 to 1.** It is the colour of its knob now, 5 to 1.
+- **The three speeds were still named "Speed" to a screen reader**, in the group renamed Tempo. They are named by
+  their group's name.
+- **A browser that does not know `:has()` would have shown the open drawer at half the width.** Its rule shared a
+  list of selectors with one that names `:has()`, and such a browser drops the whole list. They are two rules.
+- One declaration of the activities' pictures did nothing (a deliberate break of it was caught by no check). It is
+  removed.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings' look: all of it in view with nothing to scroll at six window sizes
+  (602 and 600 px tall among them), Done level with the dialog's name at the row's end, 44 px tall; the dialog 568 px
+  tall on a computer; at 900 x 600 the columns scroll and the dialog does not, the tap check and the last key
+  reached by the keyboard are wholly in view with nothing over them, and Done has not moved; the tap delay's row; an
+  off switch's edge 3 to 1 or more; the speeds named Tempo.
+- `test/e2e/resources.spec.ts`, the settings on a phone: the drawer the focus is in stays open across a widening and
+  a narrowing, with the focus still on its key; the focus leaves a drawer's name when the screen becomes wide; at
+  320 x 640 Done is in view before anything is scrolled and the tap check reached by Tab is clear of the foot; and
+  no rule of the page's styles mixes `:has()` with plain selectors in one list.
+- `test/e2e/resources.spec.ts`, the settings in the other looks: the contrast figures are worked out from the colours
+  the page shows (two were worked out from the code's own constants); what is pointed at keeps its ground; the
+  phone's foot; the room under a way's name in forced colours.
+- `test/e2e/resources.spec.ts`, the key do stays on: the way and the key are read from the device's own record, and
+  are there after the page is loaded again (the checks read only what the page held).
+- `test/e2e/place.spec.ts`, the bar at every width: 720 and 721 px are added; the settings' picture is shown from
+  721 px; and above 700 px the way back and the settings are each one line, 44 px (the check compared the bar's
+  row with the settings' own height, so a button on two lines passed).
+- `test/unit/settings-pictures.test.ts`: the deep teal and the properties handed to the dialog are checked against
+  what they are, written out (three checks repeated the code's own expression).
+
 ## Unreleased — The way back carries its section's own picture
 
 **Where this comes from:** the owner, 23 December 2026, on pictures of a Resources page with a ring round the words

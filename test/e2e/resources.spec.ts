@@ -644,6 +644,25 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
         expect((await round(page))!.tonic, 'a key from the seed again').toBe(keysOf(8, 42)[0]);
 
+        // Kept on the device itself, and not only in the page: the record there has the way and the key, and a page
+        // loaded again has them. (The checks above read what the page holds, which a reload would lose.)
+        const stored = () => page.evaluate((name) => { const { changeKey, key } = JSON.parse(localStorage.getItem(name)!); return { changeKey, key }; }, SETTINGS);
+        const loadedAgain = async () => { await page.reload(); await page.waitForFunction(() => !!(window as any).__seesongTest?.exercises); };
+        expect(await stored(), 'do moves, with E kept for the next time').toEqual({ changeKey: true, key: 64 });
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await loadedAgain();
+        expect(await kept(), 'after the page is loaded again').toMatchObject({ changeKey: true, key: 64 });
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        await expect(moves, 'loaded again: do moves').toBeChecked();
+        expect(await keys.getByRole('radio', { checked: true }).count(), 'and no key is chosen').toBe(0);
+        await key('D').check();
+        expect(await stored(), 'a key pressed: do stays on it').toEqual({ changeKey: false, key: 62 });
+        await loadedAgain();
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        await expect(stays, 'loaded again: do stays').toBeChecked();
+        await expect(key('D'), 'on D').toBeChecked();
+        expect(await doIsOn(), 'drawn on D, the fifth step').toBe(5);
+
         // Opened on a device that kept "do stays on E flat": the dialog says so.
         await keep(page, { changeKey: false, key: 63 });
         await open(page, '#pitch/perception/bells');
@@ -698,7 +717,9 @@ test.describe('ready-made activities @resources', () => {
             'Light each card as it sounds', 'Show the words on the hand signs and the pitches under the stave notes', 'Reduce animation: nothing grows or slides (on this device, in See Song too)',
             'Count four beats in before a rhythm', 'Quicker answers score more (shows a speed bar)',
             'Offer "Hear it again" before answering', 'After a wrong answer, play it again with the right cards', 'Read the note: play the note as it appears']);
-        expect(await dialog.getByRole('radiogroup', { name: 'Speed' }).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).labels![0].textContent))).toEqual(['Slow', 'Steady', 'Quick']);
+        // The three are named by their group's own name, Tempo (to a screen reader the row was still "Speed").
+        expect(await dialog.getByRole('radiogroup', { name: 'Tempo', exact: true }).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).labels![0].textContent))).toEqual(['Slow', 'Steady', 'Quick']);
+        await expect(dialog.getByRole('radiogroup', { name: 'Speed' })).toHaveCount(0);
         expect(await dialog.getByRole('radio').count()).toBe(13);
         expect(await dialog.locator('.pic').evaluateAll((ps) => ps.every((p) => p.getAttribute('aria-hidden') === 'true' && p.querySelectorAll('svg').length === 1)), 'every drawing is decoration').toBe(true);
         expect(await dialog.locator('.pic').count(), 'the dialog\'s, four groups\', three speeds\' and the two ways for do').toBe(10);
@@ -715,6 +736,9 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await knob())[0], { message: 'off' }).toBe('0%');
         const off = (await knob())[1];
         expect(off, 'off: not the teal').not.toBe(ON);
+        // Off, the switch's own edge is told from the row it lies on by 3 to 1 or more, as its knob is (it was 2.3 to 1).
+        const offEdge = await light.evaluate((el) => [getComputedStyle(el).borderTopColor, getComputedStyle(el.closest('.switch')!).backgroundColor]);
+        expect(contrastRatio(parseColour(offEdge[0]), parseColour(offEdge[1])), `an off switch's edge, ${offEdge[0]} on ${offEdge[1]}`).toBeGreaterThanOrEqual(3);
         await light.press('Space');
         await expect.poll(knob, { message: 'on again, by the keyboard' }).toEqual(['100%', ON]);
         // Reached by the keyboard, the switch itself is ringed, and its words are not boxed as well.
@@ -756,10 +780,61 @@ test.describe('ready-made activities @resources', () => {
         // Every row and every card is a target of 44 px or more, and nothing in the dialog needs scrolling here.
         const low = await dialog.locator('label').evaluateAll((ls) => ls.map((l) => ({ says: l.textContent!.trim().slice(0, 24), h: l.getBoundingClientRect().height })).filter((l) => l.h < 44));
         expect(low, 'targets under 44 px').toEqual([]);
-        expect(await dialog.evaluate((d) => [d.scrollHeight <= d.clientHeight, d.getBoundingClientRect().bottom <= innerHeight]), 'all of it in view at 1280 x 720').toEqual([true, true]);
+        // The tap delay and its check are words and a button on the group's own ground, no panel of their own: the
+        // words start where a row's switch does, the button ends where the rows do, and the two are level, in a row
+        // no taller than the button.
+        const tapRow = () => dialog.locator('.tap-check').evaluate((row) => {
+            // (The words themselves, not the box they are in, which may be as tall as the button.)
+            const text = document.createRange();
+            text.selectNodeContents(row.querySelector('.delay')!);
+            const words = text.getBoundingClientRect(), button = row.querySelector('button')!.getBoundingClientRect();
+            const above = row.closest('.fields')!.querySelector('.switch')!, itsSwitch = above.querySelector('input')!.getBoundingClientRect();
+            const beside = words.bottom > button.top && words.top < button.bottom;
+            return { tall: row.getBoundingClientRect().height, ground: getComputedStyle(row).backgroundColor, wordsStart: Math.round(words.left - itsSwitch.left),
+                button: beside ? `beside the words, level with them (${Math.abs((words.top + words.bottom) / 2 - (button.top + button.bottom) / 2) <= 1}), ending ${Math.round(above.getBoundingClientRect().right - button.right)} px short of the rows' end`
+                    : `under the words by ${Math.round(button.top - words.bottom)} px, starting ${Math.round(button.left - words.left)} px from where they start` };
+        });
+        expect(await tapRow(), 'the tap delay and its check, on a computer').toEqual({ tall: 44, ground: 'rgba(0, 0, 0, 0)', wordsStart: 0, button: 'beside the words, level with them (true), ending 0 px short of the rows\' end' });
+        // All of it is in view with nothing to scroll in each of these windows: a computer's, a laptop's and a
+        // projector's with the browser's own bars round the page (the dialog fitted a window 602 px tall before it was
+        // restyled, and then needed one of 695), a tablet's on its side and upright, and one just wider than a phone.
+        // Done is in the first row, level with the dialog's name and at the row's end, a target 44 px tall.
+        const fit = () => dialog.evaluate((d) => {
+            const cols = d.querySelector('.cols')!, done = d.querySelector('.actions button')!.getBoundingClientRect(), title = d.querySelector('h2')!.getBoundingClientRect(), box = d.getBoundingClientRect();
+            return { dialogScrolls: d.scrollHeight - d.clientHeight, columnsScroll: cols.scrollHeight - cols.clientHeight, inWindow: box.top >= 0 && box.bottom <= innerHeight,
+                doneLevel: Math.abs((done.top + done.bottom) / 2 - (title.top + title.bottom) / 2) <= 1, doneAtTheEnd: done.left > title.right && box.right - done.right <= 26, doneTall: done.height };
+        });
+        const FITS = { dialogScrolls: 0, columnsScroll: 0, inWindow: true, doneLevel: true, doneAtTheEnd: true, doneTall: 44 };
+        // On a computer it is 568 px tall: 10 px less than before it was restyled (578), and 103 less than restyled
+        // with Done as a foot (671). Every row, gap and edge in its taller column is in that figure.
+        expect(Math.round(await dialog.evaluate((d) => d.getBoundingClientRect().height)), 'the dialog\'s height at 1280 x 720').toBe(568);
+        for (const [width, height] of [[1280, 720], [1366, 602], [1280, 600], [1024, 700], [701, 800], [768, 1024]]) {
+            await page.setViewportSize({ width, height });
+            expect(await fit(), `all of it in view at ${width} x ${height}`).toEqual(FITS);
+        }
+        // In a window too short for the four groups it is the columns that scroll, under the row with Done in it,
+        // which stays where it is. A setting reached by the keyboard is brought wholly into view with nothing over it.
+        // (Done was a foot that stayed in view over the last settings: "Check the tap timing" lay under it, and
+        // stayed there when Tab reached it.)
+        await page.setViewportSize({ width: 900, height: 600 });
+        const short = await fit();
+        expect([short.dialogScrolls, short.columnsScroll > 0, short.inWindow, short.doneLevel, short.doneTall], 'at 900 x 600 the columns scroll and the dialog does not').toEqual([0, true, true, true, 44]);
+        const doneAt = () => dialog.getByRole('button', { name: 'Done' }).evaluate((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b]; });
+        const doneWas = await doneAt();
+        expect(doneWas[1], 'Done can be pressed').toBe(true);
+        for (const reached of [dialog.getByRole('button', { name: 'Check the tap timing' }), dialog.getByRole('radio', { name: 'F', exact: true })]) {
+            await dialog.getByRole('checkbox').first().focus();
+            await reached.focus();
+            expect(await reached.evaluate((el) => {
+                const r = (el.closest('label') ?? el).getBoundingClientRect(), cols = el.closest('.cols')!.getBoundingClientRect();
+                return [r.top >= cols.top, r.bottom <= cols.bottom, document.elementFromPoint((r.left + r.right) / 2, r.bottom - 3)!.closest('label, button') === (el.closest('label') ?? el)];
+            }), 'reached by the keyboard: all of it in view, and nothing over it').toEqual([true, true, true]);
+            expect(await doneAt(), 'and Done has not moved').toEqual(doneWas);
+        }
         await page.setViewportSize({ width: 768, height: 1024 });
-        expect(await dialog.evaluate((d) => [d.scrollHeight <= d.clientHeight, d.getBoundingClientRect().bottom <= innerHeight]), 'and on a tablet held upright').toEqual([true, true]);
         expect(await dialog.locator('label').evaluateAll((ls) => ls.filter((l) => l.getBoundingClientRect().height < 44).length), 'targets on a tablet').toBe(0);
+        // In a column too narrow for the tap delay's words and its button side by side, the button stands under them.
+        expect(await tapRow(), 'the tap delay and its check, on a tablet held upright').toMatchObject({ wordsStart: 0, button: 'under the words by 6 px, starting 0 px from where they start' });
         // (A letter's own ink may stand a pixel or two outside its line; a word that does not fit stands out by far more.)
         const clipped = () => dialog.locator('.card, summary, .switch').evaluateAll((els) => els.filter((e) => {
             if (!e.checkVisibility()) return false;
@@ -879,6 +954,74 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'narrow again: the first only' }).toEqual([true, false, false, false]);
         expect(await stopsOf(), 'narrow again: stops and buttons once more').toEqual(Array(4).fill([null, null]));
         expect(await inView()).toEqual({ scrolls: 0, bottom: true, done: true });
+        // Made wide and narrow again with the focus on a setting: the drawer that setting is in is the one left open,
+        // and the focus is still on it. (The first drawer was left open whatever had the focus: a key that had it
+        // was shut away, the focus was on nothing, and the next Tab went to Done.)
+        const openOnes = () => expect.poll(async () => (await groups()).map((g) => g.open));
+        await dialog.locator('summary', { hasText: NAMES[3] }).click();
+        await openOnes().toEqual([false, false, false, true]);
+        const keyF = dialog.getByRole('radio', { name: 'F', exact: true });
+        await keyF.focus();
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await openOnes().toEqual([true, true, true, true]);
+        await expect(keyF, 'wide: the focus has not moved').toBeFocused();
+        await page.setViewportSize({ width: 390, height: 800 });
+        await openOnes().toEqual([false, false, false, true]);
+        await expect(keyF, 'narrow again: where do is is open, and the focus is still on F').toBeFocused();
+        // Made wide with the focus on a drawer's name, which is no stop there and hidden from a screen reader: the
+        // focus goes on to the first setting under that name.
+        await dialog.locator('summary', { hasText: NAMES[1] }).click();
+        await openOnes().toEqual([false, true, false, false]);
+        await expect(dialog.locator('summary', { hasText: NAMES[1] })).toBeFocused();
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect(dialog.getByRole('radio', { name: 'Slow' }), 'the first setting under Tempo').toBeFocused();
+        expect(await page.evaluate(() => document.activeElement!.closest('[aria-hidden="true"]')), 'the focus is on nothing hidden from a screen reader').toBeNull();
+        await page.setViewportSize({ width: 390, height: 800 });
+        await openOnes().toEqual([false, true, false, false]);
+
+        // On the narrowest phone a drawer can be taller than the screen: the dialog scrolls, under the foot Done is
+        // in. A setting reached by the keyboard is brought clear of the foot ("Check the tap timing" stopped 45 px
+        // under it, and so does a setting in a browser zoomed in until the page is this narrow).
+        await page.setViewportSize({ width: 320, height: 640 });
+        expect(await dialog.evaluate((d) => d.scrollHeight - d.clientHeight), 'Tempo open at 320 x 640: more than the screen holds').toBeGreaterThan(40);
+        await dialog.evaluate((d) => { d.scrollTop = 0; });
+        expect((await inView()).done, 'before anything is scrolled Done is in view: it is a foot that stays').toBe(true);
+        await dialog.getByRole('checkbox', { name: 'Quicker answers score more (shows a speed bar)' }).focus();
+        await page.keyboard.press('Tab');
+        const tapCheck = dialog.getByRole('button', { name: 'Check the tap timing' });
+        await expect(tapCheck).toBeFocused();
+        expect(await tapCheck.evaluate((b) => Math.round(b.closest('dialog')!.querySelector('form > .actions')!.getBoundingClientRect().top - b.getBoundingClientRect().bottom)), 'the tap check, reached by Tab: clear of the foot').toBeGreaterThanOrEqual(0);
+        // Scrolled to its end, the foot is at the dialog's own foot still, with the last drawer above it.
+        expect(await dialog.evaluate((d) => {
+            d.scrollTop = d.scrollHeight;
+            const foot = d.querySelector('form > .actions')!.getBoundingClientRect(), last = [...d.querySelectorAll('details.group')].at(-1)!.getBoundingClientRect();
+            return [Math.round(d.getBoundingClientRect().bottom - foot.bottom), last.bottom <= foot.top + 0.5];
+        }), 'scrolled to the end: the foot at the dialog\'s foot (inside its 3 px edge), the last drawer above it').toEqual([3, true]);
+        // Here the form is as tall as what is in it, and it is the dialog that scrolls: the form is not held to the
+        // screen's height as it is on a wide screen. (This browser keeps the foot in its place either way. The rule
+        // is that a foot which stays is held inside the box it belongs to, and that box is then the whole form.)
+        expect(await dialog.evaluate((d) => getComputedStyle(d.querySelector('form')!).maxHeight), 'the form\'s greatest height on a phone').toBe('none');
+
+        // No rule of the page's styles names :has() in a list with a selector that does not. A browser that does not
+        // know :has() drops every selector of such a list: the open drawer's whole width was in one, and it would
+        // have been half the width there.
+        expect(await page.evaluate(() => {
+            const parts = (list: string) => { const out: string[] = []; let depth = 0, from = 0; [...list].forEach((ch, i) => { if (ch === '(') depth++; else if (ch === ')') depth--; else if (ch === ',' && depth === 0) { out.push(list.slice(from, i)); from = i + 1; } }); return [...out, list.slice(from)]; };
+            const found: string[] = [], plain: string[] = [];
+            let rules = 0;
+            const walk = (list: CSSRuleList) => { for (const rule of list) {
+                if (rule instanceof CSSStyleRule) {
+                    rules++;
+                    const each = parts(rule.selectorText);
+                    if (each.some((s) => s.includes(':has(')) && !each.every((s) => s.includes(':has('))) found.push(rule.selectorText);
+                    // The rule such a browser is left with: the open drawer alone, the whole width.
+                    if (rule.selectorText === '.settings .group[open]') plain.push(rule.style.gridColumn);
+                }
+                if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+            } };
+            for (const sheet of document.styleSheets) walk(sheet.cssRules);
+            return { found, plain, looked: rules > 100, has: [...document.styleSheets].some((sheet) => [...sheet.cssRules].some((r) => r.cssText.includes(':has('))) };
+        }), 'lists that mix :has() with plain selectors; and the open drawer\'s own rule').toEqual({ found: [], plain: ['1 / -1'], looked: true, has: true });
     });
 
     test('the teaching settings in the other looks: more contrast is black and white with the same colours; forced colours give the system\'s own tick box; with less motion a switch does not slide', async ({ page }) => {
@@ -896,9 +1039,9 @@ test.describe('ready-made activities @resources', () => {
         // The colours are the ordinary look's, on black: every one of them stands out from black by 4.5 to 1 or more
         // (the teal by 7 or more), so a person who asks for more contrast keeps the colours that say what is what.
         const TEAL = `rgb(${[1, 3, 5].map((i) => parseInt(SETTINGS_ON.slice(i, i + 2), 16)).join(', ')})`;
-        const BLACK = parseColour('rgb(0, 0, 0)');
-        expect(contrastRatio(parseColour(TEAL), BLACK), 'the teal on black').toBeGreaterThanOrEqual(7);
-        expect(await card(), 'chosen: white on black, with a teal edge and a teal tick').toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)', TEAL, TEAL]);
+        const chosen = await card();
+        expect(chosen, 'chosen: white on black, with a teal edge and a teal tick').toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)', TEAL, TEAL]);
+        expect(contrastRatio(parseColour(chosen[2]), parseColour(chosen[0])), 'the chosen card\'s teal edge on its own black, as the page shows them').toBeGreaterThanOrEqual(7);
         // Reached by the keyboard (switched off and on again), the switch's ring is yellow too.
         await light.press('Space');
         await light.press('Space');
@@ -907,14 +1050,36 @@ test.describe('ready-made activities @resources', () => {
         const edges = await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).borderTopColor, getComputedStyle(g).borderLeftColor, getComputedStyle(g.querySelector('summary .pic')!).backgroundColor]));
         const OWN = [2, 1, 4, 0].map((bell) => `rgb(${[1, 3, 5].map((i) => parseInt(BELL_COLOURS[bell].slice(i, i + 2), 16)).join(', ')})`);
         expect(edges, 'each group black with a white edge, its top edge and its drawing\'s ground in its own colour').toEqual(OWN.map((own) => ['rgb(0, 0, 0)', own, 'rgb(255, 255, 255)', own]));
-        for (const own of OWN) expect(contrastRatio(parseColour(own), BLACK), `${own} on black`).toBeGreaterThanOrEqual(4.5);
-        expect(await dialog.evaluate((d) => [getComputedStyle(d).backgroundColor, getComputedStyle(d.querySelector('form > .actions')!).backgroundColor]), 'the foot, where Done is, is the dialog\'s own black')
-            .toEqual(['rgb(18, 18, 18)', 'rgb(18, 18, 18)']);
+        for (const [ground, top] of edges) expect(contrastRatio(parseColour(top), parseColour(ground)), `a group's top edge, ${top}, on its ground, ${ground}, as the page shows them`).toBeGreaterThanOrEqual(4.5);
+        // Pointed at, a row, a card that is not chosen and the tap check stay as they are (each turned the ordinary
+        // look's purple), and a chosen card stays black.
+        const groundOf = (el: ReturnType<typeof dialog.locator>) => el.evaluate((e) => getComputedStyle(e).backgroundColor);
+        const slowCard = dialog.locator('.speeds .pick').filter({ hasText: 'Slow' }), steadyCard = dialog.locator('.speeds .pick').filter({ hasText: 'Steady' });
+        for (const [what, pointAt, shown, ground] of [
+            ['a row', dialog.locator('.switch').first(), dialog.locator('.switch').first(), 'rgb(18, 18, 18)'],
+            ['a card not chosen', slowCard.locator('input'), slowCard.locator('.card'), 'rgb(18, 18, 18)'],
+            ['the chosen card', steadyCard.locator('input'), steadyCard.locator('.card'), 'rgb(0, 0, 0)'],
+            ['the tap check', dialog.locator('.check-timing'), dialog.locator('.check-timing'), 'rgb(18, 18, 18)'],
+        ] as const) {
+            await page.mouse.move(2, 2);
+            expect(await groundOf(shown), `${what}, as it is`).toBe(ground);
+            await pointAt.hover();
+            expect(await pointAt.evaluate((el) => el.matches(':hover')), `${what} is pointed at`).toBe(true);
+            expect(await groundOf(shown), `${what}, pointed at`).toBe(ground);
+        }
+        await page.mouse.move(2, 2);
         const pairs = await dialog.evaluate((d) => {
             const ground = (el: Element): string => { for (let e: Element | null = el; e; e = e.parentElement) { const bg = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)$|transparent/.test(bg)) return bg; } return 'rgb(0, 0, 0)'; };
             return [...d.querySelectorAll<HTMLElement>('summary > span:not(.pic), .switch > span, .card, .card .sub, .group-label, .note, .delay, .check-timing')].map((el) => ({ what: el.textContent!.trim().slice(0, 28), colour: getComputedStyle(el).color, on: ground(el) }));
         });
         for (const p of pairs) expect(contrastRatio(parseColour(p.colour), parseColour(p.on)), `more contrast, ${p.what}: ${p.colour} on ${p.on}`).toBeGreaterThanOrEqual(7);
+        // On a phone Done is a foot that stays in view over what scrolls under it: it is the dialog's own black (it was
+        // left the ordinary look's purple).
+        await page.setViewportSize({ width: 390, height: 800 });
+        expect(await dialog.evaluate((d) => { const foot = getComputedStyle(d.querySelector('form > .actions')!); return [getComputedStyle(d).backgroundColor, foot.position, foot.backgroundColor]; }), 'the foot, where Done is on a phone')
+            .toEqual(['rgb(18, 18, 18)', 'sticky', 'rgb(18, 18, 18)']);
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(() => dialog.locator('details.group').evaluateAll((gs) => gs.every((g) => (g as HTMLDetailsElement).open))).toBe(true);
         await page.emulateMedia({ contrast: null });
 
         await page.emulateMedia({ forcedColors: 'active' });
@@ -922,6 +1087,10 @@ test.describe('ready-made activities @resources', () => {
         expect(await steady.evaluate((el) => getComputedStyle(el.nextElementSibling!).borderTopWidth), 'a chosen card has a thicker edge').toBe('4px');
         expect((await card())[3], 'and no drawn tick, which the system could not colour').toBe('none');
         expect(await dialog.getByRole('radio', { name: 'Slow' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).borderTopWidth)).toBe('2px');
+        // This look paints a ground behind each line of words. A way's name and the words under it stand 6 px apart,
+        // so the ground of the second is not over the tail of a y in the first ("Do stays" read as "Do stavs").
+        expect(await dialog.locator('.do-ways .card').evaluateAll((cs) => cs.map((c) => Math.round(c.querySelector('.sub')!.getBoundingClientRect().top - c.querySelector('b')!.getBoundingClientRect().bottom))), 'the room under each way\'s name')
+            .toEqual([6, 6]);
         await page.emulateMedia({ forcedColors: null });
 
         await page.emulateMedia({ reducedMotion: 'reduce' });

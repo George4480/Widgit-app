@@ -32,6 +32,9 @@ button:disabled { cursor: default; }
 .to-section { padding-left: 6px; }
 .to-create, .to-section { color: inherit; white-space: nowrap; }
 .to-create:hover, .to-section:hover { background: var(--surface-3); }
+/* The settings' picture is left off where the bar has no room for it: on a phone, whose first row it would not fit,
+   and in a window just wider than one, where with it "Teaching settings" took two lines in Notation's bar. */
+@media (max-width: 720px) { .open-settings svg { display: none; } }
 .actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
 .actions button.primary:hover { background: var(--btn-primary-hover); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -174,8 +177,11 @@ main[data-result="right"] .status { color: var(--success); }
 .counts dd { margin: 0; font-weight: 700; font-size: 1.2rem; }
 .key { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
 
-/* The teaching settings. Two columns where there is room: what is seen over the tempo, and what is heard over where do is.
-   Done stays in view.
+/* The teaching settings. Their name, what they are and Done are one row that stays put; under it two columns where
+   there is room: what is seen over the tempo, and what is heard over where do is. In a window too short for all four
+   groups it is the columns that scroll, under that row, so Done is always in view and nothing is ever behind it.
+   (Done was a foot that stayed in view over the last of the settings. With it the dialog needed a window 695 px
+   tall, 93 more than it had needed, and in a shorter one "Check the tap timing" lay under it.)
 
    Each of the four groups is a card with its own colour, on its top edge and behind its drawing. The colours are four
    of the bells': mi's yellow and re's orange in the first column, sol's teal and do's red in the second (where do is,
@@ -187,16 +193,15 @@ main[data-result="right"] .status { color: var(--success); }
    told by its place as well as by its colour. One choice of a few is a row of cards, the chosen one filled. */
 .settings { --ink: #14122e; width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 3px solid var(--tile-edge); border-radius: var(--radius-lg);
     background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
-.settings form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "title note" "first second" "actions actions";
-    grid-template-rows: auto 1fr auto; gap: 8px 14px; padding: 12px 20px 0; }
+.settings form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title note actions" "cols cols cols";
+    grid-template-rows: auto minmax(0, 1fr); gap: 8px 14px; max-height: calc(100dvh - 30px); padding: 10px 20px; }
+.settings .cols { grid-area: cols; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 /* A column holds two groups, each as tall as what is in it. */
 .settings .col { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.settings .col.first { grid-area: first; }
-.settings .col.second { grid-area: second; }
 .settings::backdrop { background: rgba(10, 8, 40, 0.6); }
 .settings h2 { grid-area: title; margin: 0; display: flex; align-items: center; gap: 12px; font-size: 1.45rem; }
-.settings form > .note { grid-area: note; align-self: center; text-align: right; }
-.settings .actions { grid-area: actions; }
+.settings form > .note { grid-area: note; align-self: center; }
+.settings form > .actions { grid-area: actions; align-self: center; }
 .settings .note { text-align: left; }
 .settings .pic { flex: none; display: grid; place-items: center; line-height: 0; }
 .settings .pic svg { display: block; }
@@ -207,19 +212,24 @@ main[data-result="right"] .status { color: var(--success); }
 .settings .group.tempo { --accent: var(--bell-2, var(--amber)); }
 .settings .group.heard { --accent: var(--bell-5, var(--success)); }
 .settings .group.pitch { --accent: var(--bell-1, var(--primary)); }
-.settings .group summary { min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
+.settings .group summary { min-height: 36px; display: flex; align-items: center; gap: 10px; padding: 2px 12px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
 .settings .group summary .pic { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: var(--ink); }
 .settings .group summary .pic svg { width: 22px; height: 22px; }
-.settings .fields { min-width: 0; margin: 0; padding: 2px 10px 8px; border: 0; display: flex; flex-direction: column; gap: 5px; }
+.settings .fields { min-width: 0; margin: 0; padding: 2px 10px 6px; border: 0; display: flex; flex-direction: column; gap: 4px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* On a wider screen the groups are all open: their own drawer handle is not needed. */
-@media (min-width: 701px) { .settings .group summary { pointer-events: none; list-style: none; } .settings .group summary::-webkit-details-marker { display: none; } }
+@media (min-width: 701px) {
+    .settings .group summary { pointer-events: none; list-style: none; }
+    .settings .group summary::-webkit-details-marker { display: none; }
+    /* Done, in the row with the dialog's name: a target 44 px tall, and the row no taller than that. */
+    .settings form > .actions button { min-height: 44px; }
+}
 .settings label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; line-height: 1.25; }
-/* On or off: a row with a switch. */
-.settings .switch { padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+/* On or off: a row with a switch. A row is 44 px, with one line of words or with two. */
+.settings .switch { padding: 2px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .settings .switch:hover { background: var(--surface-3); }
 .settings input[type="checkbox"] { flex: none; appearance: none; -webkit-appearance: none; width: 50px; height: 28px; margin: 0; border-radius: 999px; cursor: pointer;
-    border: 2px solid var(--border-strong); background-color: var(--surface);
+    border: 2px solid var(--text-faint); background-color: var(--surface);
     background-image: radial-gradient(circle closest-side, var(--text-faint) 0 calc(100% - 3px), transparent calc(100% - 2px));
     background-repeat: no-repeat; background-size: 24px 24px; background-position: left center; transition: background-position 0.12s ease, background-color 0.12s ease; }
 .settings input[type="checkbox"]:checked { background-color: var(--on, var(--primary)); border-color: var(--on, var(--primary)); background-position: right center;
@@ -256,15 +266,16 @@ main[data-result="right"] .status { color: var(--success); }
 .do-ways .sub { font-weight: 400; font-size: 0.92rem; }
 .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .keys .card { min-height: 44px; padding: 4px 2px; font-size: 0.95rem; }
-.settings .tap-rule { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface); border-left: 5px solid var(--accent); font-size: 0.92rem; line-height: 1.3; }
-.tap-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.settings .tap-rule { margin: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface); border-left: 5px solid var(--accent); font-size: 0.92rem; line-height: 1.3; }
+/* The tap delay and its check: words and a button on the group's own ground, the words in line with the rows' words
+   and the button at the rows' end. (It was a panel of its own, 12 px taller than its button.) Where the column is
+   too narrow for both, the button stands under the words. */
+.tap-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-left: 10px; }
 .tap-check .delay { color: var(--text-muted); }
 .check-timing { min-height: 44px; padding: 0 14px; font-weight: 700; border-radius: var(--radius-sm); background: var(--surface); border: 2px solid var(--border-strong); }
 .check-timing:hover { background: var(--surface-3); }
 .settings.check { width: min(520px, calc(100vw - 24px)); padding: 16px 20px; }
 .settings.check[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.settings.check .actions { position: static; margin: 0; padding: 0; background: none; }
-.settings .actions { position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -20px; padding: 8px 20px 12px; background: var(--surface); }
 .settings .actions button { min-height: 48px; padding: 0 32px; font-size: 1.1rem; }
 /* Narrower columns: the keys in two rows of four, and a speed's chevrons over its word (side by side they are wider
    than a third of the column). */
@@ -292,11 +303,9 @@ main[data-result="right"] .status { color: var(--success); }
     .to-create { grid-column: 4; grid-row: 2; justify-self: end; margin-block: -6px; }
     .open-settings { grid-column: 3 / 5; grid-row: 1; }
     /* Create's picture stands over its word here, so the button is as wide as its word alone was and the title has the
-       room it had. The settings' picture is left off: with it the first row is wider than a phone and both its ends
-       wrap. */
+       room it had. */
     .to-create { flex-direction: column; gap: 0; line-height: 1.15; }
     .to-create svg { width: 20px; height: 20px; }
-    .open-settings svg { display: none; }
     .kinds { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .door { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; text-align: left; gap: 4px 12px; }
     /* An activity's picture here: every tile one size, and the card as tall as the tile's room, since at the 37 px it
@@ -304,7 +313,7 @@ main[data-result="right"] .status { color: var(--success); }
        the same small square: a place to find a card, two of them one over the other, or the pad to tap. */
     .preview { width: 112px; height: 80px; aspect-ratio: auto; padding: 0; border-width: 2px; gap: 4px; }
     .preview:not(.beat-preview) { display: grid; grid-template-columns: 60px 28px; grid-template-rows: 28px 28px; place-content: center; }
-    .preview:not(.beat-preview) > * { width: 28px; height: 28px; place-self: center; }
+    .preview:not(.beat-preview) > * { width: 28px; height: 28px; }
     .preview:not(.beat-preview) > :nth-child(2):last-child { grid-row: 1 / 3; }
     .preview:not(.beat-preview) > :first-child { grid-area: 1 / 1 / 3 / 2; width: 60px; height: 60px; }
     .preview .q { border-width: 2px; border-radius: 8px; font-size: 1.15rem; }
@@ -330,14 +339,18 @@ main[data-result="right"] .status { color: var(--success); }
     .choice { padding: 4px; border-width: 2px; }
     /* The settings on a phone: the groups are drawers, one open at a time. Shut, they are tiles two to a row. The open
        one takes the whole width, and so does the other of its pair, so no tile stands beside a gap. */
-    .settings form { grid-template-areas: "title title" "note note"; grid-template-rows: none; gap: 6px; padding: 10px 14px 0; }
-    .settings form > .note { text-align: left; }
-    .settings .col { display: contents; }
-    .settings .group[open], .settings .col:has(.group[open]) .group { grid-column: 1 / -1; }
+    .settings form { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "title title" "note note"; grid-template-rows: none; gap: 6px; max-height: none; padding: 10px 14px 0; }
+    .settings .cols, .settings .col { display: contents; }
+    /* (Two rules, not one list: a browser that does not know :has() drops every selector of a list that names it,
+       and the open drawer would then be half the width.) */
+    .settings .group[open] { grid-column: 1 / -1; }
+    .settings .col:has(.group[open]) .group { grid-column: 1 / -1; }
     /* Here a group's name is what opens it: a target of 44 px or more. */
     .settings .group summary { min-height: 44px; padding: 4px 10px; font-size: 1rem; line-height: 1.15; }
-    .settings .actions { grid-area: auto; grid-column: 1 / -1; margin: 0 -14px; padding: 10px 14px 12px; }
-    .settings .switch { padding: 2px 10px; }
+    /* Here Done is a foot that stays in view, under the one open drawer: the whole dialog scrolls if it must, and
+       what the keyboard reaches is brought clear of the foot (which is 70 px tall), not left under it. */
+    .settings { scroll-padding-bottom: 76px; }
+    .settings form > .actions { grid-area: auto; grid-column: 1 / -1; position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -14px; padding: 10px 14px 12px; background: var(--surface); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -368,14 +381,16 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
        black. (The page sets --on-deep on the dialog itself, so it is set again here on the form inside it.) */
     .settings form { --on-deep: #000; }
     .settings .group { background: #000; border-color: #fff; border-top-color: var(--accent); }
-    .settings .switch, .settings .card, .tap-check, .settings .tap-rule, .check-timing { background: #121212; border-color: #fff; color: #fff; }
+    .settings .switch, .settings .card, .settings .tap-rule, .check-timing { background: #121212; border-color: #fff; color: #fff; }
     .settings .switch { border: 2px solid #fff; }
+    /* Pointed at, a row, a card not chosen and the tap check stay as they are (they turned the ordinary look's purple). */
+    .settings .switch:hover, .settings .pick input:not(:checked):hover + .card, .check-timing:hover { background: #121212; }
     .settings input[type="checkbox"] { background-color: #000; border-color: #fff; }
     /* A chosen card's tick has its disc edged in black. */
     .settings .pick input:checked + .card::before { border-color: #000; }
     .settings h2 .pic { background: #fff; color: #000; }
-    /* The foot, where Done is, is the dialog's own black: it was left the ordinary look's purple. */
-    .settings .actions { background: #121212; }
+    /* On a phone, the foot Done is in is the dialog's own black: it was left the ordinary look's purple. */
+    .settings form > .actions { background: #121212; }
     .tap-check .delay { color: #fff; }
 }
 
@@ -393,4 +408,7 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .settings .group, .settings .card, .settings .switch { border: 2px solid CanvasText; }
     .settings .pick input:checked + .card { border: 4px solid Highlight; }
     .settings .pick input:checked + .card::before, .settings .pick input:checked + .card::after { content: none; }
+    /* This look paints a ground behind each line of words. The ground of the words under a way's name lay over the
+       name's last pixels, so "Do stays" read as "Do stavs": the two stand further apart here. */
+    .do-ways .card { gap: 6px; }
 }

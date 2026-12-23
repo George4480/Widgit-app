@@ -825,7 +825,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
     test('in the bar at every width: beside the way back on a computer or a tablet, at the end of the title\'s row on a phone, clear of the title and the settings', async ({ page }) => {
         for (const [area, name] of AREAS) {
             await openResources(page, `#${area}`);
-            for (const [width, height] of [[1920, 950], [1366, 650], [1280, 720], [1024, 700], [768, 1024], [701, 800], [700, 800], [390, 800], [360, 640], [320, 640]]) {
+            for (const [width, height] of [[1920, 950], [1366, 650], [1280, 720], [1024, 700], [768, 1024], [721, 800], [720, 800], [701, 800], [700, 800], [390, 800], [360, 640], [320, 640]]) {
                 await page.setViewportSize({ width, height });
                 await settle(page);
                 const at = `${name} at ${width} x ${height}`;
@@ -864,9 +864,13 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 expect(m.oneLine, `"Create" on one line, ${at}`).toBe(true);
                 // Its picture: before its word where the bar is one row; over its word on a phone, where the button is
                 // then no wider than its word alone was, so the title has the room it had. The settings' picture is on
-                // their button where the bar is one row, and left off on a phone, whose first row it would not fit.
+                // their button where the bar has room for it: not on a phone, whose first row it would not fit, nor in
+                // a window just wider than one (to 720 px), where with it "Teaching settings" took two lines in
+                // Notation's bar and the bar was 54 px tall for 44.
                 expect(m.picture, `Create's picture, ${at}`).toEqual(width > 700 ? { size: 28, inside: true, wordInside: true, where: 'before its word' } : { size: 20, inside: true, wordInside: true, where: 'over its word' });
-                expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 700 ? 28 : 0);
+                expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 720 ? 28 : 0);
+                // Where the bar is one row, each of its buttons is one line: 44 px, none on two lines.
+                if (width > 700) expect([m.heights.back, m.heights.settings], `the way back and the settings, each on one line, ${at}`).toEqual([44, 44]);
                 // The way back: its section's picture before its name, on one line, a target 44 px tall; a little smaller
                 // on a phone, where it and the settings share the first row.
                 expect(m.backPicture, `the way back's picture, ${at}`).toEqual({ size: width > 700 ? 34 : 30, inside: true, beforeItsName: true, oneLine: true, nearItsEdge: true });

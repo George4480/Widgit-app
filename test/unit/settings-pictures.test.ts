@@ -62,13 +62,13 @@ describe('the teaching settings\' drawings', () => {
         expect([doStaysOn(-1), doStaysOn(8), doStaysOn(2.4), doStaysOn(Number.NaN)]).toEqual([doStaysOn(0), doStaysOn(7), doStaysOn(2), doStaysOn(0)]);
     });
     it('the bells\' colours are handed to the dialog as its own properties, do first', () => {
-        expect(bellProperties()).toEqual(BELL_COLOURS.map((colour, i) => [`--bell-${i + 1}`, colour]));
-        expect(bellProperties()).toHaveLength(7);
+        expect(bellProperties().map(([name]) => name)).toEqual(['--bell-1', '--bell-2', '--bell-3', '--bell-4', '--bell-5', '--bell-6', '--bell-7']);
+        expect(bellProperties().map(([, colour]) => colour), 'the bells\' own colours, in the scale\'s order').toEqual([...BELL_COLOURS]);
         expect(bellProperties()[0]).toEqual(['--bell-1', DO]);
     });
     it('what is on or chosen is one colour, sol\'s teal; made deep, the dialog\'s pale words stand on it at 4.5 to 1 or more, so a chosen card is not turned dark on bright', () => {
         expect(SETTINGS_ON).toBe(BELL_COLOURS[4]);
-        expect(SETTINGS_ON_DEEP).toMatch(/^#[0-9a-f]{6}$/);
+        expect([SETTINGS_ON, SETTINGS_ON_DEEP], 'the two, as they are').toEqual(['#26b0a4', '#1f7477']);
         const lum = (hex: string) => [0, 1, 2].map((i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
             .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
         const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
@@ -86,12 +86,13 @@ describe('the teaching settings\' drawings', () => {
         expect(mixed('#ffffff', '#000000', 1)).toBe('#ffffff');
         expect(mixed('#ffffff', '#000000', 0.5)).toBe('#808080');
         expect(mixed('#102030', '#302010', 0.5)).toBe('#202020');
-        expect(mixed('#26b0a4', '#14122e', 0.62)).toBe(SETTINGS_ON_DEEP);
+        expect(mixed('#26b0a4', '#14122e', 0.62), 'the teal, 62 parts in 100, in the dialog\'s dark').toBe('#1f7477');
         expect([mixed('#ffffff', '#000000', -1), mixed('#ffffff', '#000000', 2)]).toEqual(['#000000', '#ffffff']);
         expect(mixed('#0a0b0c', '#0a0b0c', 0.3), 'two digits for each part').toBe('#0a0b0c');
     });
     it('the dialog is handed the bells\' colours and the two of what is on or chosen', () => {
-        expect(settingsProperties()).toEqual([...bellProperties(), ['--on', SETTINGS_ON], ['--on-deep', SETTINGS_ON_DEEP]]);
-        expect(new Set(settingsProperties().map(([name]) => name)).size, 'each name once').toBe(9);
+        expect(settingsProperties().map(([name]) => name)).toEqual(['--bell-1', '--bell-2', '--bell-3', '--bell-4', '--bell-5', '--bell-6', '--bell-7', '--on', '--on-deep']);
+        expect(settingsProperties().slice(0, 7).map(([, colour]) => colour), 'the bells\'').toEqual([...BELL_COLOURS]);
+        expect(settingsProperties().slice(7), 'what is on or chosen: the teal, and the teal made deep').toEqual([['--on', '#26b0a4'], ['--on-deep', '#1f7477']]);
     });
 });

@@ -833,13 +833,15 @@ function buildSettings(): HTMLDialogElement {
         drawer(title, kind, el('fieldset', { class: 'fields' }, el('legend', { class: 'visually-hidden' }, title), ...items));
     checkButton.addEventListener('click', openTimingCheck);
     const SPEEDS = { 60: ['Slow', 'slow'], 80: ['Steady', 'steady'], 100: ['Quick', 'quick'] } as const;
-    const tempo = el('div', { class: 'speeds', role: 'radiogroup', 'aria-label': 'Speed' },
+    const tempo = el('div', { class: 'speeds', role: 'radiogroup', 'aria-labelledby': 'settings-tempo' },
         ...TEMPOS.map((t) => pick('tempo', String(t), null, pic(SPEEDS[t][1]), SPEEDS[t][0])));
     const form = el('form', { method: 'dialog' },
         el('h2', { id: 'settings-title' }, pic('title'), el('span', {}, 'Teaching settings')),
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
-        // Four groups in two columns, in the order they are read: the first column from its top, then the second.
-        el('div', { class: 'col first' },
+        // Four groups in two columns, in the order they are read: the first column from its top, then the second. The
+        // columns are one box, which is what scrolls in a window too short for them: the row above them, with Done
+        // in it, stays put. (On a phone the box and its columns are not boxes at all: the groups are drawers.)
+        el('div', { class: 'cols' }, el('div', { class: 'col first' },
             // Reduce animation is with what is seen: it was under the speed, in a group named Time, and that group is
             // Tempo now (the owner's word for it, 23 December 2026), which animation is not.
             group('What is seen', 'seen',
@@ -869,7 +871,8 @@ function buildSettings(): HTMLDialogElement {
                         pic('doStays'), el('b', {}, 'Do stays'), el('span', { class: 'sub' }, 'every round in one key'))),
                 el('p', { class: 'group-label', id: 'key-title' }, 'Do stays on'),
                 el('div', { class: 'keys', role: 'radiogroup', 'aria-labelledby': 'key-title' },
-                    ...KEYS.map((t) => pick('key', String(t), null, keyName(t))))))),
+                    ...KEYS.map((t) => pick('key', String(t), null, keyName(t)))))))),
+        // Done is last, where the keyboard comes to it after every setting; on a wide screen it stands in the first row.
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;
@@ -893,11 +896,19 @@ function buildSettings(): HTMLDialogElement {
     // A group's name opens its drawer on a phone. On a wider screen it opens nothing: there it is no stop for the
     // keyboard and no button to a screen reader (the group is named by its legend), and a press on it does nothing.
     // It was a stop that shut its group at Enter, with no way for a pointer to open it again.
-    const fit = () => groups.forEach((g, i) => {
-        g.open = !narrow.matches || i === 0;
-        const handle = g.querySelector('summary')!;
-        for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
-    });
+    // When the screen becomes narrow with the dialog open (a window narrowed, a tablet turned, a page zoomed in), the
+    // drawer left open is the one the focus is in, or the first if it is in none: with the first always, a key that
+    // had the focus was shut away and the focus was on nothing. When it becomes wide with the focus on a drawer's
+    // name, which is no stop there, the focus goes on to the first setting under that name.
+    const fit = () => {
+        const held = Math.max(0, groups.findIndex((g) => g.contains(document.activeElement)));
+        groups.forEach((g, i) => {
+            g.open = !narrow.matches || i === held;
+            const handle = g.querySelector('summary')!;
+            for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
+            if (!narrow.matches && handle === document.activeElement) g.querySelector<HTMLElement>('input')?.focus();
+        });
+    };
     fit();
     narrow.addEventListener('change', fit);
     // The others are shut by the press that opens one, before it opens (a key that opens a drawer presses it). They were
