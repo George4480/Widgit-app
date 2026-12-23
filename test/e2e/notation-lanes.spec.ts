@@ -34,6 +34,7 @@ import { analyseVideo, exportFile, FPS, setExportSize } from './support/exports'
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
 import { loadAndWait, saveAnyway, settle } from './migration/helpers';
 import { finishOrder, levelButton, modeButton, navItems, orderReady, previewButton, stagesSwitch } from './characterisation/c06-09-helpers';
+import { setMode } from './characterisation/c10-11-helpers';
 import { clickTile } from './characterisation/upload-define-helpers';
 import { BELL_COLOURS, FREE, STAVE_KEYS, STAVE_PAGE, boxOf, layoutOf } from '../../src/notation/stave-board';
 import { LIT_LOOK } from '../../src/notation/stave-page';
@@ -41,7 +42,7 @@ import { compileBoard } from '../../src/teach/compile-board';
 import {
     CARD, LABEL_COLUMN, LANE_NAMES, LIT_PAD, PILL, TIED, boxRectOf, cardRectOf, lanesGeometry, lineSpan, nameRectOf, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
 } from '../../src/lanes/layout';
-import { STYLE_NAMES, chooseLanes, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
+import { STYLE_NAMES, chooseLanes, chooseSheet, makeVideo, presentation, startMaking, styleButton, styles, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
 const G_MAJOR = STAVE_KEYS[1];
@@ -475,9 +476,14 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
         for (const key of ['1', 'g', '2', 'a', 'f', 'r', 'g']) await page.keyboard.press(key);
         await expectTheFixture(page);
         await makeVideo(page);
-        expect(await presentation(page), 'a new video opens as its sheet').toBe('sheet');
-        await chooseLanes(page, 'lanes');
+        // The three lanes are what a new video opens in (the owner, 23 December 2026; as its sheet, until then): nothing
+        // is picked, and nothing has been changed.
+        expect(await presentation(page), 'a new video opens in the lanes').toBe('lanes');
+        await expect(page.locator('#btn-global-undo'), 'opened in them, not changed to them').toBeDisabled();
+        // The sheet is one pick away, and back: a pick is an edit, as any style is.
+        await chooseSheet(page);
         await expect(page.locator('#btn-global-undo'), 'the pick is an edit, as any style is').toBeEnabled();
+        await chooseLanes(page, 'lanes');
         expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]), 'one cue a beat, after the count-in')
             .toEqual(BEATS.map((b) => [startOf(b), startOf(b) + 0.75]));
 
@@ -1254,8 +1260,12 @@ test.describe('See Song\'s lanes: a tune written on the stave, three ways at onc
             if (offered) expect(ratio, `${name}: its name can be read (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
         }
         test.info().annotations.push({ type: 'style names', description: looks.join('; ') });
+        // The lanes first: they are the style the video starts in, so they are the first read and the first reached.
         expect(await all.evaluateAll((bs) => bs.filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.querySelector('.tile-label')?.textContent)),
-            'the sheet and the two lanes are offered').toEqual(['Follow the sheet', 'Lanes', 'Lanes grid']);
+            'the two lanes and the sheet are offered, the lanes first').toEqual(['Lanes', 'Lanes grid', 'Follow the sheet']);
+        expect(await all.evaluateAll((bs) => bs.map((b) => b.querySelector('.tile-label')?.textContent)), 'in the page as they are seen: those not offered after them')
+            .toEqual(['Lanes', 'Lanes grid', 'Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical']);
+        await expect(all.first(), 'the first of them is the one the video is in').toHaveClass(/\bactive\b/);
         const symbols = await all.evaluateAll((bs) => bs.map((b) => b.querySelector('use')?.getAttribute('href')));
         expect(new Set(symbols).size, 'each its own picture').toBe(8);
     });
@@ -1354,13 +1364,20 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         // Four beats in a bar is what the format holds for a board: nobody chose it, and the lanes draw no bars from it.
         expect(music.definition).toMatchObject({ tonic: 60, tempo: 80, beatsPerBar: 4 });
         expect(music.definition.events.map((e: { degree: number; octave: number; beats: number }) => [e.degree, e.octave, e.beats])).toEqual(BOARD.map((c) => [c.degree, c.octave, c.beats]));
+        // The three lanes are what a new board of bells opens in where they can show it (on the conveyor, until 23 December 2026).
+        expect(await presentation(page), 'a new board\'s video opens in the lanes').toBe('lanes');
+        await expect(page.locator('#btn-global-undo'), 'opened in them, not changed to them').toBeDisabled();
+        expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes, 'and is drawn in them before anything is pressed').toBe('lanes 2');
         await revealSettings(page);
-        expect(await presentation(page), 'a new board\'s video opens on the conveyor').toBe('conveyor');
+        // Its two lanes styles come first of its eight, and every one is offered.
+        expect(await page.locator('.seg-group[data-style="displayMode"] button').evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled])))
+            .toEqual(['Lanes', 'Lanes grid', 'Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical'].map((name) => [name, true]));
         for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), `${STYLE_NAMES[style]} is offered`).toBeVisible();
         expect(await lanesOffered(page)).toEqual([true, true]);
         await expect(page.locator('#lanes-not-now')).toBeHidden();
+        // Lanes pressed where the video is already in them is no pick: nothing changes, and there is nothing to undo.
         await chooseLanes(page, 'lanes');
-        await expect(page.locator('#btn-global-undo'), 'the pick is an edit, as any style is').toBeEnabled();
+        await expect(page.locator('#btn-global-undo'), 'no pick, so no undo step').toBeDisabled();
         // A cue is a card: seven, each from the beat it is struck on for the beats it is held.
         expect((await hook(page, 'getTimings')).map((t: { start: number; end: number }) => [t.start, t.end]), 'one cue a card')
             .toEqual(BOARD.map((c, i) => [beatStart(BOARD_STARTS[i]), beatStart(BOARD_STARTS[i] + c.beats)]));
@@ -1463,27 +1480,93 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         expectEdges(boardLit(beat0, flat), boxIn(flat, 0), 'beat 0 in B flat: the box after the two flats');
     });
 
-    test('a key the stave does not write: the lanes are not to be had and a note says why in musical words; a video in lanes is shown on the conveyor, and says so; a key it writes offers them again', async ({ page }) => {
+    test('a key the stave does not write: the lanes are not to be had and a note says why in musical words; a video in lanes is shown on the conveyor, and says so where the key was chosen; a key it writes brings them back', async ({ page }) => {
         test.setTimeout(200_000);
         await makeTheBoard(page);
-        await chooseLanes(page, 'lanes');
-        const note = page.locator('#lanes-not-now');
+        expect(await presentation(page), 'a new board\'s video is in the lanes').toBe('lanes');
+        // The Audio panel's two lines: how the making went, and what the change did to the lanes.
+        const note = page.locator('#lanes-not-now'), ready = page.locator('#audio-status'), said = page.locator('#audio-lanes');
+        const WHY = 'The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.';
+        // Put away, the line is hidden itself: an empty paragraph has no height, but keeps its place in the panel.
+        await expect(said, 'nothing to say of a board just made').toBeHidden();
+        await expect(said).toHaveJSProperty('hidden', true);
         await setAudio(page, { key: 63 });
+        // Said in the Audio panel, where the key was chosen and the person is looking: the Style panel, whose note says
+        // the same, is shut. The video started in the lanes, so every board moved to such a key comes this way.
+        await expect(ready).toHaveText('The audio is ready.');
+        await expect(said).toBeVisible();
+        await expect(said).toHaveJSProperty('hidden', false);
+        await expect(said).toHaveText(`The video is on the conveyor now. ${WHY}`);
+        // In sight with nothing scrolled: it stands under the Key, which the person has just used. (The panel is
+        // shorter than what it holds at this size, and its foot, where "The audio is ready." is, can be out of sight.)
+        expect(await said.evaluate((el) => {
+            const r = el.getBoundingClientRect(), key = document.getElementById('audio-key')!.getBoundingClientRect();
+            const seen = (x: number, y: number) => { const hit = document.elementFromPoint(x, y); return !!hit && (hit === el || el.contains(hit)); };
+            return { top: seen(r.left + 4, r.top + 2), foot: seen(r.left + 4, r.bottom - 2), underKey: r.top >= key.bottom, keyInSight: key.top >= 0 && key.bottom <= innerHeight };
+        }), 'the whole line, under the Key').toEqual({ top: true, foot: true, underKey: true, keyInSight: true });
+        await expect(said, 'read out as it changes').toHaveAttribute('role', 'status');
         await revealSettings(page);
         expect(await presentation(page), 'not in lanes').toBe('conveyor');
         expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes).not.toMatch(/^lanes/);
         for (const style of ['lanes', 'lanesGrid'] as const) await expect(styleButton(page, style), 'still shown, so that the note has something to be about').toBeVisible();
         expect(await lanesOffered(page)).toEqual([false, false]);
         await expect(note).toBeVisible();
-        await expect(note).toHaveText('The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.');
-        // A key the stave writes: offered again, and the note gone. The style is the person's to pick again.
+        await expect(note).toHaveText(WHY);
+        // A key the stave writes: the lanes are back, since it was the key that took them and not the person, and that is
+        // said too. The note is gone.
         await setAudio(page, { key: 65 });
+        await expect(said).toHaveText('The video is in lanes now.');
         await revealSettings(page);
         await expect(note).toBeHidden();
         expect(await lanesOffered(page)).toEqual([true, true]);
-        expect(await presentation(page)).toBe('conveyor');
-        await chooseLanes(page, 'lanes');
+        expect(await presentation(page)).toBe('lanes');
         expect((await hook(page, 'frameFingerprints', [beatMiddle(2)]))[0].notes).toBe('lanes 2');
+        // The next change does nothing to the lanes, so the line is put away: from one key the stave writes to another.
+        await setAudio(page, { key: 62 });
+        await expect(said).toBeHidden();
+        await expect(said).toHaveJSProperty('hidden', true);
+        await expect(said).toHaveText('');
+        expect(await presentation(page)).toBe('lanes');
+
+        // A style the person chose is not the lanes' to take back. In a key the stave does not write, Spotlight is
+        // chosen; back in one it writes, the video is still in Spotlight, and nothing is said of the lanes.
+        await setAudio(page, { key: 64 });
+        await expect(said).toHaveText(/^The video is on the conveyor now\. The lanes show the board on the stave\. Do is on E, a key of four sharps\./);
+        await revealSettings(page);
+        await setMode(page, 'spotlight');
+        await setAudio(page, { key: 60 });
+        await expect(said).toBeHidden();
+        expect(await presentation(page), 'the style chosen is kept').toBe('spotlight');
+        // Nor is the conveyor, where it was chosen: it stays from C to D, and through a key the stave does not write and
+        // out again. Only the lanes the key took away are put back; here it took none, and nothing is said of them.
+        await revealSettings(page);
+        await setMode(page, 'conveyor');
+        for (const key of [62, 63, 65]) {
+            await setAudio(page, { key });
+            await expect(said, `key ${key}`).toBeHidden();
+            expect(await presentation(page), `the conveyor chosen is kept (key ${key})`).toBe('conveyor');
+        }
+    });
+
+    test('a board of bells first made in a key the stave does not write starts on the conveyor, as every board did, and goes into the lanes when its key is one the stave writes', async ({ page }) => {
+        test.setTimeout(200_000);
+        // The key last chosen on this device is the one a board is made in: E flat, as if chosen on an earlier day.
+        await page.addInitScript(() => localStorage.setItem('seesong.make.key', '63'));
+        await makeTheBoard(page);
+        expect((await boardMusic(page)).definition.tonic, 'made in the key kept').toBe(63);
+        expect(await presentation(page), 'the lanes cannot show it').toBe('conveyor');
+        await expect(page.locator('#btn-global-undo'), 'opened so, not changed to it').toBeDisabled();
+        await revealSettings(page);
+        expect(await lanesOffered(page)).toEqual([false, false]);
+        await expect(page.locator('#lanes-not-now')).toBeVisible();
+        // Nothing was taken from it, so the Audio panel has nothing to say of the lanes until they come.
+        const said = page.locator('#audio-lanes');
+        await setAudio(page, { tempo: 90 });
+        await expect(said).toBeHidden();
+        expect(await presentation(page)).toBe('conveyor');
+        await setAudio(page, { key: 65 });
+        await expect(said).toHaveText('The video is in lanes now.');
+        expect(await presentation(page)).toBe('lanes');
     });
 
     test('a card taken off the board in See Song: the lanes are not to be had and a note says why, the video is on the conveyor; Undo brings them back', async ({ page }) => {

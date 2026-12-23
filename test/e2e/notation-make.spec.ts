@@ -26,6 +26,7 @@ import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY,
 import { NOTE } from '../../src/notation/stave-page';
 import { stavePlaces } from '../../src/teach/compile-stave';
 import { compileBoard } from '../../src/teach/compile-board';
+import { chooseSheet } from './support/stave';
 import { expect, test } from './support/test';
 
 const NOTATION = '/resource-creator-notation/';
@@ -849,6 +850,10 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await noteLength(page, 2).click();
         await pitchKey(page, 'G').click();
         await makeVideo(page);
+        // A new video opens in the three lanes (as its sheet, until 23 December 2026). This test is of the sheet, which is
+        // one pick away; the lanes have their own (notation-lanes.spec.ts).
+        expect(await hook(page, 'getStyle')).toMatchObject({ presentationMode: 'lanes', sheetMode: true });
+        await chooseSheet(page);
         expect(await hook(page, 'getStyle')).toMatchObject({ presentationMode: 'sheet', sheetMode: true });
         const tune: StaveTune = { time: 4, tonic: 60, colours: false, names: true, notes: [{ at: 0, beats: 1, step: C4 }, { at: 1, beats: 1, step: null }, { at: 2, beats: 2, step: G4 }] };
         const places = stavePlaces(tune);
@@ -869,6 +874,10 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await backToStave(page);
         await page.getByRole('switch', { name: 'Bell colours' }).check();
         await makeVideo(page);
+        // Made afresh from the stave, a video starts where every new one does, whatever the one before was shown in: in
+        // the lanes now, as it was the sheet before. (Only a change of the audio, on the video's own screen, keeps the look.)
+        expect((await hook(page, 'getStyle')).presentationMode, 'a video made afresh starts in the lanes').toBe('lanes');
+        await chooseSheet(page);
         expect((await litAt(page, 3.3, [255, 247, 214])).n, 'a pale box').toBeGreaterThan(300);
         expect((await litAt(page, 3.3, PLAIN)).n, 'not yellow, which would hide mi').toBeLessThan(20);
         expect((await litAt(page, 3.3, [224, 168, 0])).n, 'in a gold frame').toBeGreaterThan(30);
@@ -1191,30 +1200,35 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await onTheStave('A');
     });
 
-    test('a tune written on the stave is shown as its sheet or in lanes: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown', async ({ page }) => {
+    test('a tune written on the stave is shown in lanes, where it starts, or as its sheet: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown', async ({ page }) => {
         test.setTimeout(150_000);
         const styles = page.locator('.seg-group[data-style="displayMode"] button');
         const note = page.locator('#stave-sheet-only');
         /** Each presentation style's name, whether it is offered, and whether it is shown at all. */
         const offered = () => styles.evaluateAll((bs) => bs.map((b) => [b.querySelector('.tile-label')?.textContent, !(b as HTMLButtonElement).disabled, !(b as HTMLButtonElement).hidden]));
+        // The styles as the page has them, and as a tune written on the stave has them: its two lanes first, since they
+        // are the style its video starts in (the owner, 23 December 2026).
         const NAMES = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical', 'Lanes', 'Lanes grid'];
         const lanes = (name: string) => name.startsWith('Lanes');
-        const SHEET_OR_LANES = NAMES.map((name) => [name, name === 'Follow the sheet' || lanes(name), true]);
+        const LANES_FIRST = [...NAMES.filter(lanes), ...NAMES.filter((name) => !lanes(name))];
+        const SHEET_OR_LANES = LANES_FIRST.map((name) => [name, name === 'Follow the sheet' || lanes(name), true]);
+        /** A style's button, by its name: where it stands is not the same for every board. */
+        const style = (name: string) => styles.filter({ has: page.locator('.tile-label', { hasText: new RegExp(`^${name}$`) }) });
         /** How a style's button looks: its shadow, its picture's opacity and the pointer over it. */
-        const look = (i: number) => styles.nth(i).evaluate((b) => ({
+        const look = (name: string) => style(name).evaluate((b) => ({
             shadow: getComputedStyle(b).boxShadow === 'none' ? 'none' : 'a shadow',
             picture: getComputedStyle(b.querySelector('svg')!).opacity,
             pointer: getComputedStyle(b).cursor,
         }));
-        const sheetOrLanes = async (what: string) => {
+        const sheetOrLanes = async (what: string, shown: 'lanes' | 'sheet') => {
             await revealSettings(page);
-            expect((await hook(page, 'getStyle')).presentationMode, what).toBe('sheet');
+            expect((await hook(page, 'getStyle')).presentationMode, what).toBe(shown);
             expect(await offered(), what).toEqual(SHEET_OR_LANES);
-            await expect(styles.nth(1), what).toHaveClass(/\bactive\b/);
-            expect(await look(2), 'a style not offered looks it: flat, its picture faded').toEqual({ shadow: 'none', picture: '0.4', pointer: 'not-allowed' });
-            expect(await look(1), 'the sheet as ever').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+            await expect(style(shown === 'lanes' ? 'Lanes' : 'Follow the sheet'), what).toHaveClass(/\bactive\b/);
+            expect(await look('Spotlight'), 'a style not offered looks it: flat, its picture faded').toEqual({ shadow: 'none', picture: '0.4', pointer: 'not-allowed' });
+            expect(await look('Follow the sheet'), 'the sheet as ever').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
             await expect(note, what).toBeVisible();
-            await expect(note).toHaveText('A tune written on the stave is shown as its sheet, with each beat\'s box lit in turn, or in lanes: its rhythm cards, its stave and its bells together. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
+            await expect(note).toHaveText('A tune written on the stave is shown in lanes, its rhythm cards, its stave and its bells together, or as its sheet, with each beat\'s box lit in turn. The other styles show one box at a time, and a box on its own has no clef, so its note could not be read.');
             await expect(page.locator('#lanes-not-now'), 'its cues as Notation made them: the lanes are offered').toBeHidden();
         };
 
@@ -1222,12 +1236,12 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await pitchKey(page, 'C').click();
         await pitchKey(page, 'E').click();
         await makeVideo(page);
-        await sheetOrLanes('made from the stave');
+        await sheetOrLanes('made from the stave', 'lanes');
         // A click that reaches the picture or name inside a style not offered is no pick either: no change, no undo step.
-        await styles.nth(2).locator('.tile-label').dispatchEvent('click');
-        await styles.nth(2).locator('svg').dispatchEvent('click');
-        expect((await hook(page, 'getStyle')).presentationMode, 'still the sheet').toBe('sheet');
-        await expect(styles.nth(2)).not.toHaveClass(/\bactive\b/);
+        await style('Spotlight').locator('.tile-label').dispatchEvent('click');
+        await style('Spotlight').locator('svg').dispatchEvent('click');
+        expect((await hook(page, 'getStyle')).presentationMode, 'still in the lanes').toBe('lanes');
+        await expect(style('Spotlight')).not.toHaveClass(/\bactive\b/);
         await expect(page.locator('#btn-global-undo'), 'no undo step').toBeDisabled();
 
         // Saved in Spotlight (as a build before this could save it): it opens as its sheet, and is saved so again.
@@ -1236,7 +1250,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
         expect((await hook(page, 'getView')).view).toBe('result-view');
-        await sheetOrLanes('saved in Spotlight');
+        await sheetOrLanes('saved in Spotlight', 'sheet');
         await expect(page.locator('#btn-global-undo'), 'opened as its sheet, not changed to it').toBeDisabled();
         expect((await saveAnyway(page)).styleConfig, 'saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
 
@@ -1253,35 +1267,41 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect((await hook(page, 'getView')).view).toBe('result-view');
         expect((await hook(page, 'getStyle')).presentationMode, 'in the style it was made with').toBe('conveyor');
         await revealSettings(page);
+        // The lanes are not for this board: they are back where the page has them, after the six, and not shown.
         expect(await offered(), 'every style offered but the lanes, which are not shown').toEqual(NAMES.map((name) => [name, true, !lanes(name)]));
-        expect(await look(2), 'and looks it').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
+        expect(await look('Spotlight'), 'and looks it').toEqual({ shadow: 'a shadow', picture: '1', pointer: 'pointer' });
         await expect(note).toBeHidden();
         await expect(page.locator('#lanes-not-now')).toBeHidden();
         await setMode(page, 'spotlight');
 
         // And the board written on the stave, opened again over it: the sheet only once more.
         await loadAndWait(page, JSON.stringify(spotlight), { name: 'spotlight.json' });
-        await sheetOrLanes('opened over a board of stave cards');
+        await sheetOrLanes('opened over a board of stave cards', 'sheet');
     });
 
-    test('a tune written on the stave stays a sheet when a stage of the scaffold is chosen on the Sync view: opened there in See Song, a pick does not take the style from the Result view\'s buttons', async ({ page }) => {
-        test.setTimeout(120_000);
-        await startMaking(page);
-        for (const pitch of ['C', 'D', 'E', 'F']) await pitchKey(page, pitch).click();
-        await makeVideo(page);
-        const saved = await saveAnyway(page);
-        // Opened in See Song on the Sync view: the Result view's style buttons have not been shown since See Song opened,
-        // so they still say Conveyor, the first style.
-        await openApp(page);
-        await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'on-sync.json' });
-        expect((await hook(page, 'getView')).view).toBe('sync-view');
-        expect((await hook(page, 'getStyle')).presentationMode, 'opened as its sheet').toBe('sheet');
-        await page.locator('#scaffold-enabled').check();
-        await page.locator('#scaffold-level-buttons').getByRole('button', { name: 'Assign stage 1', exact: true }).click();
-        await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
-        expect((await hook(page, 'getStyle')).presentationMode, 'still its sheet').toBe('sheet');
-        expect((await saveAnyway(page)).styleConfig, 'and saved as its sheet').toMatchObject({ presentationMode: 'sheet', sheetMode: true });
-    });
+    for (const kept of ['lanes', 'sheet'] as const) {
+        test(`a tune written on the stave stays ${kept === 'lanes' ? 'in the lanes' : 'a sheet'} when a stage of the scaffold is chosen on the Sync view: opened there in See Song, a pick does not take the style from the Result view\'s buttons`, async ({ page }) => {
+            test.setTimeout(120_000);
+            await startMaking(page);
+            for (const pitch of ['C', 'D', 'E', 'F']) await pitchKey(page, pitch).click();
+            await makeVideo(page);
+            // In the lanes, where a new video starts, or as its sheet, picked.
+            if (kept === 'sheet') await chooseSheet(page);
+            const saved = await saveAnyway(page);
+            expect(saved.styleConfig).toMatchObject({ presentationMode: kept, sheetMode: true });
+            // Opened in See Song on the Sync view: the Result view's style buttons have not been shown since See Song opened,
+            // so they still say Conveyor, the first style.
+            await openApp(page);
+            await loadAndWait(page, JSON.stringify({ ...saved, currentView: 'sync-view' }), { name: 'on-sync.json' });
+            expect((await hook(page, 'getView')).view).toBe('sync-view');
+            expect((await hook(page, 'getStyle')).presentationMode, 'opened as it was saved').toBe(kept);
+            await page.locator('#scaffold-enabled').check();
+            await page.locator('#scaffold-level-buttons').getByRole('button', { name: 'Assign stage 1', exact: true }).click();
+            await expect(page.locator('#btn-global-undo'), 'the pick is an edit').toBeEnabled();
+            expect((await hook(page, 'getStyle')).presentationMode, 'still as it was').toBe(kept);
+            expect((await saveAnyway(page)).styleConfig, 'and saved so').toMatchObject({ presentationMode: kept, sheetMode: true });
+        });
+    }
 
     test('a tune lasts at most 192 beats, so it is music at every tempo: at 40 beats a minute with a count-in of 8, 48 notes of 4 beats are kept and made into 300 seconds of video, and a 49th is refused and said', async ({ page }) => {
         test.setTimeout(180_000);

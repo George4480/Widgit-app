@@ -158,6 +158,7 @@ canon's ending (C11) follow from the queue; none of them depends on a stage.
 | A stage that hides a beat also hides the ties and the parts of a held card that would give it away | the owner, 22 December. It replaces the default that left a hidden card's tie in sight |
 | A frame that is not wanted round a picture is cropped or masked where the picture is drawn; the picture's file is never changed | the owner, 22 December |
 | Lanes are for tunes written on the stave in stages A and B, and from stage C for the bells boards that can be shown so | the owner, 22 December |
+| The three lanes are where a video starts: a new video opens in Lanes wherever the lanes can show it, and they are the first of its styles | the owner, 23 December ("the three lanes be the reason and start option"). The start option is built; the reason, what the start menu says, is a picture waiting for the owner's word |
 | A tune's words are an optional fourth lane, later. Syllables belong to musical events, so a melisma, a rest and several verses can be written; a word a note is never the rule. The saved format changes, in a versioned step, only when its editor and its migration are ready | the owner, 22 December |
 | **Stage B.** The way back from a Create page goes to its section's page; the logo goes to the four-section menu | the owner, 22 December |
 | The way back and the way across stay on the logo's row under 1000 px, each at least 44 × 44 px to touch, with nothing overflowing awkwardly | the owner, 22 December |
@@ -1211,3 +1212,90 @@ release)".
 - A person's checks: a tablet in the hand, both ways up; a phone; a classroom's screen; Safari; a screen reader on the
   bar's new heading and on the strip.
 - Whether the note's length should move between the bar and the strip as a window is resized, or keep one place.
+
+## The three lanes are where a video starts: as built (23 December 2026; a draft PR)
+
+The owner, 23 December: the three lanes are to be "the reason and start option". This is the start option. The reason,
+what the start menu says the three sections make together, is a picture for the owner to say yes or no to; nothing of
+it is built.
+
+**What was wrong.** The lanes answered the audit's V2 (nothing showed two sections together), but a person had to know
+they were there. A tune opened as its sheet and a board of bells on the conveyor. The lanes were two presses further
+on, under Style and then Presentation style, and nothing on the video's screen named them. For a board of bells they
+were the seventh and eighth of eight styles: in the third row, partly out of sight at 1280 x 720.
+
+**What is built**
+- A video made in Notation's Create opens in Lanes. A board of bells made in Pitch's Create opens in Lanes where the
+  lanes can show it: in B flat, C, D and F, the keys the stave writes.
+- Every other board opens on the conveyor, as it did: hand signs, written note cards, stave cards, rhythm cards, and
+  bells in B, D flat, E flat or E.
+- Where the lanes are offered they are the first two styles, in the page's own order. Where they are greyed or not
+  shown they are where the page has them.
+- A key that takes the lanes away says so in the Audio panel, in a line under the Key, with the reason the Style
+  panel gives. A key the stave writes brings them back, and that is said there too. The line says what the last
+  change did, until the next change or until the panel is shut.
+- Only what the app took away is put back. A conveyor the person chose, any other style, and a video opened from a
+  file are left as they are.
+
+**How it is built**
+- `src/teach/board-lanes.ts` is new and pure. `boardLanes` is the one answer to "can the lanes show this board of
+  bells, and if not, why". The page's `bellsLanes` asked it of itself before; now the page and the compiler ask the
+  same function, so what a video starts in and what the Style panel offers cannot disagree. `lanesStart` is the style
+  a video starts in, `boardInLanes` the answer for any set of cards, `styleAgain` the rule for a video made again.
+- `compileStave` starts a tune in `lanesStart()`. `compileBoard` starts a board in it where `boardInLanes` says yes,
+  returns what it found (`lanes`), and takes `lanesOwed` with the settings of a video made again.
+- `src/workspace/make-board.ts` keeps one fact about the video on show, whether it is owed the lanes, and what the
+  last change did to them, for the Audio panel's line. A board first made that the lanes cannot show is owed them. A
+  video in lanes that a key takes out of them is owed them. A video made again in any style but the conveyor is owed
+  nothing, and nor is one opened from a file.
+- `index.tsx`, in the block that offers a board its styles: the two lanes buttons are moved first where they are
+  offered and back where they are not, and only when they are out of place, since a button moved in the page loses
+  the focus.
+- The saved format is not changed.
+
+**Choices here that are the owner's**
+1. Lanes, not Lanes grid, is the start.
+2. A style picked is not remembered for the next new video, so a teacher who wants the conveyor for a class picks it
+   for each one. The key is remembered on the device; the style could be, in the same way. Not built: it was not asked
+   for, and a new video would then not always start in the lanes.
+3. Bells in B, D flat, E flat or E start on the conveyor. The other answer is for the stave to write those keys.
+4. Videos saved before this open as they were saved.
+5. The words in the Audio panel and under a tune's styles.
+6. Whether three lanes at once is the right first view for the pupils the app is for. It is the fullest style: a
+   stave and up to sixteen cards in a frame. The sheet and the conveyor are one pick away.
+
+**Not as tidy as it could be**
+- Whether a video is owed the lanes is known to the board's page for one sitting, not kept with the project. That is
+  why a video saved on the conveyor in E flat and opened later is not moved: by the rule a file is as it was saved,
+  and the page cannot tell a conveyor the key forced from one that was chosen.
+- The page sees a video's style only when the video is made again. A person who, in a key the stave does not write,
+  picks another style and then the conveyor again before the next change to the audio is read as owed the lanes.
+- The Audio panel's line repeats the Style panel's note: the reason is in two places, from one function. The two
+  panels take the same place, so only one of them is ever open. Pressed straight after such a change, "Why not on the
+  stave?" writes the stave's half of the same reason under it.
+- **KD113, found here and not mended.** At 1280 x 720 the foot of the Audio panel is out of sight, and "The audio is
+  ready." is the last line in it. The lanes' line was first put there and could not be seen, which is how the defect
+  was found; it stands under the Key instead, and a test fails if it is moved back.
+
+**What was tested**
+- Unit tests: 2,092 passed in 80 files. `test/unit/board-lanes.test.ts` is new; the three compilers' tests say what
+  each makes and what `compileBoard` answers.
+- Browser, the whole Chromium suite on this tree: 1,084 passed, none failed, in 33.7 minutes. Nine of them are new
+  (`test/e2e/notation-lanes-start.spec.ts`, and one in `notation-lanes.spec.ts`); one of those is KD113's, which is
+  expected to fail and does. Seven that assumed the old start were changed to say the new one (`CHANGELOG.md` has the
+  table).
+- Faults put in one at a time, 56 on the code as it stands: 15 in the rule and the compilers, all caught; 30 in the
+  page, 25 caught; 10 more after what those showed, all caught; and one that moves the lanes' line to the panel's
+  foot, caught. Every catch was a failing check, none a failed build or a timeout. What the five not caught showed,
+  and what was done about each, is in `test/README.md`.
+- Lint: clean, with 1,084 tests tagged and 119 known defects listed.
+- The check of whose part each change is in: 22 changes, all in this side's.
+
+
+**Open**
+- A person's checks: three lanes as a first view, with pupils; a screen reader on the Audio panel's new line; a phone
+  or a tablet in the hand; Safari.
+- KD113: the Audio panel's own status line, out of sight at 1280 x 720.
+- The start menu and the section pages do not yet say what the three sections make together.
+- A board of rhythm cards cannot be shown in the lanes. It has no pitches; that is stage E's (a tune taken into
+  another section).

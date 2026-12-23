@@ -20,6 +20,7 @@ import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../mus
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type SaveFile } from '../project';
 import { followCanon, followRound, placesByIdentity, type CanonMarks, type ClearedMark, type EntryKeys, type RoundLoop } from '../project/marks';
+import { boardInLanes, lanesStart, styleAgain } from './board-lanes';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
@@ -58,6 +59,12 @@ export interface BoardInput {
     readonly beat?: boolean;
     /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
     readonly settings?: ProjectDraft['settings'];
+    /**
+     * With `settings`: whether the video they come from is owed See Song's lanes, being on the conveyor only because
+     * they could not show its board (not, if left out). Where it is and they can show this board, the video goes into
+     * the lanes (styleAgain).
+     */
+    readonly lanesOwed?: boolean;
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
     /** The cards the board is made from (a resource set's id), recorded with its music; the area's name if left out. */
@@ -102,6 +109,11 @@ export interface CompiledBoard {
     readonly skipped: number;
     /** The marks (`marks`) that could not go with their tiles, to be said; none where no marks were given. */
     readonly cleared: readonly ClearedMark[];
+    /**
+     * Whether See Song's lanes can show the board, and where they cannot show a board of bells, why not (boardInLanes).
+     * A video starts in the lanes where they can.
+     */
+    readonly lanes: { readonly ok: boolean; readonly why: string };
 }
 
 // The order a page's tiles are read in (rows from the top, each from the left) is a file of its own, so that the
@@ -178,6 +190,8 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     let sched: ReturnType<typeof schedule>;
     let clicks: Hit[], sounds: Hit[], seconds: number;
     let definition: BoardResource['definition'];
+    // The board's tune where it is one of pitches: what the lanes are asked whether they can show (boardInLanes).
+    let tune: PitchDefinition | null = null;
     try {
         if (pitch) {
             // The pitch model (src/music/pitch.ts) writes a tune as scale points in a key. Notation cards are written
@@ -191,6 +205,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
                 events: ordered.map((o, i) => ({ id: `card-${i + 1}`, ...noteOf(o.card), beats: o.beats })),
             });
             definition = def;
+            tune = def;
             sched = schedule(toRhythm(def));
             ({ clicks, bells: sounds, seconds } = pitchHitsOf(def, input.sound));
         } else {
@@ -214,8 +229,15 @@ export function compileBoard(input: BoardInput): CompiledBoard {
 
     // The marks on the video it is made again from go with their cards (KD83). Made again from the same board, every card
     // is where it was; a mark is never moved onto another card, so one that cannot follow its own is cleared, and said.
-    const { round, settings, cleared } = marksFollowing(
-        input.marks, ordered, input.settings ?? { style: defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' });
+    // A video made for the first time starts in the lanes where they can show its board (a board of bells the stave can
+    // write), and on the conveyor where they cannot. Made again, it keeps the style it was given, but for the one the
+    // lanes come back to (styleAgain).
+    const set = input.set ?? (pitch ? 'pitch' : 'rhythm');
+    const lanes = boardInLanes(set, tune);
+    const given: ProjectDraft['settings'] = input.settings
+        ? { ...input.settings, style: styleAgain(input.settings.style, input.lanesOwed ?? false, lanes.ok) }
+        : { style: lanes.ok ? lanesStart() : defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
+    const { round, settings, cleared } = marksFollowing(input.marks, ordered, given);
 
     const draft: ProjectDraft = {
         title: input.title,
@@ -229,7 +251,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
         audio,
         // What it was made from and how it was played, so the board can be opened and made again as it was (format 0.2.1).
         resources: [{
-            id: 'board', kind: pitch ? 'pitch' : 'rhythm', set: input.set ?? (pitch ? 'pitch' : 'rhythm'),
+            id: 'board', kind: pitch ? 'pitch' : 'rhythm', set,
             definition: JSON.parse(JSON.stringify(definition)),
             sound: pitch
                 ? { sound: pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND, beat: input.beat !== false }
@@ -238,5 +260,5 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: ordered.length, skipped, cleared };
+    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: ordered.length, skipped, cleared, lanes };
 }

@@ -15,8 +15,9 @@
 import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
 import { schedule } from '../music/rhythm';
 import { STAVE_PAGE, boxOf, cueCount, eventsOf, keyOfTune, layoutOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
-import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type ProjectDraft } from '../project';
+import { buildModel, defaultGrid, defaultScaffold, serialize, type ProjectDraft } from '../project';
 import type { BoardResource } from '../project/resources';
+import { lanesStart } from './board-lanes';
 import { BoardError, boardTracks, marksFollowing, type BoardMarks, type CompiledBoard } from './compile-board';
 import { GENERATED_AT } from './compile';
 import { pitchHitsOf } from './compile-pitch';
@@ -130,8 +131,9 @@ export function compileStave(input: StaveBoardInput): CompiledBoard {
     // The cue of each box, in the order of the beats: its page, and its place among that page's pictures.
     const cues = places.flatMap((ps, page) => ps.flatMap((p, tile) => (p.kind === 'box' ? [{ page, tile, n: p.n }] : [])));
     const { round, settings, cleared } = marksFollowing(input.marks, cues, input.settings ?? {
-        // Seen whole, as the board is written: the sheet, with the box of each beat lit in turn.
-        style: { ...defaultStyle(), presentationMode: 'sheet', sheetMode: true },
+        // Seen three ways at once, in the lanes: its rhythm cards, its stave and its bells, lit on the same beat (lanesStart).
+        // Until 23 December 2026 it started as its sheet, which is still one press away.
+        style: lanesStart(),
         grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view',
     });
 
@@ -153,5 +155,6 @@ export function compileStave(input: StaveBoardInput): CompiledBoard {
     };
     const { model, issues } = buildModel(draft);
     if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: cues.length, skipped: 0, cleared };
+    // The lanes can always show a tune written on the stave as it is made: its cues are one a beat, each on its box.
+    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: cues.length, skipped: 0, cleared, lanes: { ok: true, why: '' } };
 }
