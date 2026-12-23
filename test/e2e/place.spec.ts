@@ -297,8 +297,9 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
 
         // A picture of one's own: a side tool here, since the heading row and its panel are not shown. It is named as
         // the panel was; pressed, it opens the file chooser, and what the panel said of the picture is told, in sight
-        // and to a reader, and stays until the next press.
-        const ABOUT = 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. It is on the board, but it is not one of the video\'s cards.';
+        // and to a reader, and stays until the next press. Since 23 December 2026 the chooser is the board's own and
+        // takes several pictures at once (own-pictures-many.spec.ts), and what is told says so.
+        const ABOUT = 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. It is on the board, but it is not one of the video\'s cards. You can choose several pictures at once.';
         const own = page.locator('#make-own-picture');
         await expect(own).toBeVisible();
         await expect(own).toHaveAccessibleName('Add your own picture');

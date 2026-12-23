@@ -104,6 +104,117 @@ register and a test expected to fail. The fix is the panel's own layout, and is 
 - Nothing was checked by a person: a screen reader on the Audio panel's new line, a phone or tablet in the hand,
   Safari.
 
+## Unreleased — Pictures of your own: several at once, and on a board of cards a picture takes no card's place (KD112)
+
+**Where this comes from:** the owner, 23 December 2026: "when adding own image, allow bulk upload".
+
+Two tools add a picture of the person's own, and each took one file at a time. See Song's is Upload Image, in the panel
+over its page ("Add your own image as a tile"). A Create page's is the Picture tool beside its board of cards, which
+pressed See Song's. Both choosers now take as many pictures as are chosen.
+
+- **On a board of cards, Picture is the board's own tool now, and it only adds (KD112).** Building on See Song's tool
+  showed what it did there. It changes the picture of a tile that is selected, and the card last placed on a board is
+  always selected. So:
+  - a picture "added" took that card's place without a word (the notice over the board said "Add");
+  - a second picture took the first one's place, so several could not be added one at a time either;
+  - on an empty board the picture stood off the page's slots, 220 px against a card's 153.
+
+  Now every picture is a new tile in the next empty slot, as a card from the tray is, fitted inside it in its own
+  shape. It is so for one picture and for several, whatever is selected.
+- **What the board has no room for goes on new pages.** Thirty pictures on a page of 24 slots make a second page. A
+  card pressed on a full board is still refused ("Every slot is full. Add a page to keep going."): one card is one
+  press, and thirty pictures would have to be chosen again.
+- **What is shown and said afterwards.** The page the first picture went to is on show, with the pictures put on it
+  selected. One picture is said as a card is ("Picture placed in slot 3 of 24."), several are counted ("4 pictures
+  placed."). Where some went to another page, or a page was added, it is said in sight as well as read out ("5
+  pictures placed: 2 on page 1 and 3 on new page 2."), since the page on show does not show it. While several are
+  read the notice says "Adding 4 pictures…".
+- **On See Song's own page one picture with one tile selected still replaces that tile's picture.** That is what the
+  tool is for there, and nothing about it changes. Several chosen at once are always added and replace nothing.
+- **Several at once stand in even rows.** The next slot is found from the slot before it and not from the picture in
+  it, so a tall or a wide picture does not push the ones after it out of line. A second lot lines up with the first
+  for the same reason: a tile with a picture of its own is read as the slot it stands in the middle of.
+- **A row of them is as long as the page allows.** It holds as many as fit across the page, between margins as wide
+  as the one on the left, and never fewer than the longest row already there: a sheet four across takes four, a blank
+  board of 794 px takes three. One at a time a lone tile still counts as a full row and the next goes under it;
+  several at once would have stood in one column, down a page grown to hold them.
+- **The page is grown once**, to hold the lowest of them, and not once for each.
+- **The whole of it is one Undo**, on both pages: every picture, and on a board of cards any page added for them.
+- **A file that is not a picture is left out and named.** On a board of cards in the notice ("2 pictures placed.
+  notes.txt could not be read as a picture."), on See Song's page in a note under the bar. Until now such a file did
+  nothing at all, and the chooser went on holding it, so choosing it again did not even try.
+- **On See Song's page a reader is told of several added** ("5 pictures added as tiles."). One picture added says
+  nothing, as before.
+- **The words.** What a Create page's tool says of itself gains a sentence at its end: "You can choose several
+  pictures at once." See Song's panel gains the same one.
+
+**Found by a review before this was merged, and mended (23 December 2026).** The repository's automated reviewer had
+reached its usage limit, so the change was read through independently instead. Three faults were confirmed, and two
+more turned up in the same code while the first was being mended. All five are on See Song's page unless said.
+
+- **A second lot could land on a picture of the first.** After a square, a wide and a broad picture in one row, the
+  slots are read as broad ones (the middle height of the three), half as tall as the square, and the next row began
+  38 px inside the square. A new slot is now kept clear of the pictures' own boxes as well as of the slots they are
+  read as: under every box of the row above, right of every box of the row it joins, and on no tile at all whatever
+  the page holds. A box that reaches past its slot is cleared by the usual space, so that row begins where a picture
+  added on its own went.
+- **One more picture added on its own, after several, stood off their columns.** It was read from the pictures' own
+  boxes, as it is on any other page: 26 px after the last picture's box, at that box's height. On a board of pictures
+  that already stand side by side it now goes where one added with others would, the next slot of the row.
+- **A slot could run off the page's right edge**, one at a time as well: a row with room by count (a sheet four across
+  whose last row has lost its first tiles) took the next picture beyond the page. It starts the next row instead. This
+  is the one change to a picture added on its own on a page that is not all pictures.
+- **A drag under way when pictures landed carried on with them**, on a Create page too. The pictures became the
+  selection while the pointer was down, so the tile being moved stopped and the new ones followed the pointer, off
+  their slots. The drag now stops where it is when they land.
+- **Pictures chosen for a board that was replaced before they were read** were rightly dropped, but the chooser kept
+  holding them, so the same files chosen again for the new board did nothing and said nothing. It is emptied.
+
+**Not changed, and worth the owner's eye:**
+
+- On See Song's page a picture added by itself is still left selected, so a second picture chosen straight after
+  still takes its place (`c05-define.spec.ts` records it). Several at once is the way round it. Whether Upload Image
+  should replace only a tile the person picked is a choice for the owner.
+- A picture is kept whole, and a saved project holds each one as a PNG of its full size. Measured here on 23
+  December 2026: six pictures of 4000 x 3000, 2.3 MB each as chosen, were added in 2.2 s, and the project saved with
+  them was 133.7 MB (22 MB a picture). One such picture always made a file of that size; several at once make it easy
+  to reach. Nothing here makes a picture smaller or saves it another way: that changes the saved format, and what a
+  saved picture carries with it, and is a choice for the owner.
+- The order is the order the chooser gives. Nothing here sorts by name.
+- A slot is still the size of the typical tile on the page, and on a board of pictures that is the typical picture's
+  own box. So after a first picture that is tall and narrow the slots are narrow, and a wide picture added later is
+  small. It was so one at a time before any of this; several at once inherit it.
+- Very many at once on See Song's page: the page is grown downward to hold every row, and a browser's drawing surface
+  has a greatest height. By arithmetic about 390 pictures on a 794 px board would pass it; this was not tried. A
+  Create page adds pages instead and has no such limit.
+
+**Tests.** `own-pictures-many.spec.ts` is new: 22 browser tests, on each of the five Create pages of cards and on See
+Song's page with a blank board and with a sheet and a song. `test/unit/own-pictures.test.ts` is new (what is said), and
+`test/unit/grid-slots.test.ts` gains the slots for several at once, the length of a row, and a slot kept off the tiles.
+One expectation changed: `place.spec.ts` reads the tool's words, which have the new sentence. Six of the browser tests
+are for what the review found: each fault's own case, and the guard against a board replaced while pictures are read,
+which had no test.
+
+## Unreleased — The records after the landing of 23 December 2026
+
+**Where this comes from:** on 23 December 2026 the owner had everything built to that day put onto `main`: one merge,
+`41015b7`, of pull requests #114 to #127, with every commit as it was tested and no branch deleted.
+
+Nothing in the app changes. Two records still spoke of that work as drafts that were not merged, and now say what is
+so:
+
+- **`docs/delivery-plan.md`** opens "Where things stand" with the landing: what went onto `main`, that it is live and
+  is not a release, and what is still outstanding and the owner's. Each line that said "as a draft, not merged" or
+  "built in draft" says "on `main` since 23 December" with its pull request's number. One older line is put right with
+  them: a note's length chosen by the note itself, and rests that fill the bar, have been on `main` since 21 December.
+- **`docs/cohesion.md`**: the heading of each "as built" section names its pull request and says it is on `main`, and
+  the line about stage B's draft says when it was merged.
+
+Not changed here, because they are See Song's to change: the row for KD135 and the note on the older-builds check in
+`test/README.md`, which still say that work is not on `main`.
+
+Tests: none changed. Lint passes.
+
 ## Unreleased — Where the two sections' work meets: both records kept whole, KD110 mended, and no media left unlisted
 
 **Where this comes from:** two sets of work were made side by side from the same `main`. One is Rhythm, Pitch,

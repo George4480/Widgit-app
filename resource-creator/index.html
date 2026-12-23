@@ -3541,10 +3541,10 @@
             <details class="head-details">
                 <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg>Add your own image as a tile</summary>
                 <div class="head-details-body">
-                    <p>Add a picture from your device as a new tile — a photo, a custom symbol, anything. It stays on your device.</p>
+                    <p>Add a picture from your device as a new tile — a photo, a custom symbol, anything. It stays on your device. You can choose several pictures at once.</p>
                     <div class="button-group">
                          <button id="btn-upload-symbol" class="button secondary small" aria-label="Upload custom image file" title="Upload Image">Upload Image</button>
-                         <input type="file" id="input-upload-symbol" style="display: none;" accept="image/*">
+                         <input type="file" id="input-upload-symbol" style="display: none;" accept="image/*" multiple>
                     </div>
                 </div>
             </details>
@@ -3564,6 +3564,8 @@
                 <!-- A board of cards: a picture of one's own, in the place of the panel in the heading, which is not shown
                      there (index.tsx presses that panel's own button). -->
                 <button id="make-own-picture" class="rail-btn" type="button" title="Add a picture of your own as a tile" hidden><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-image"/></svg></span><span class="rail-lbl">Picture</span></button>
+                <!-- The board's own chooser for that tool: it takes several pictures at once, and each goes in a slot as a card does. -->
+                <input type="file" id="make-own-picture-files" accept="image/*" multiple hidden>
                 <button id="btn-delete-symbol" class="rail-btn danger" title="Delete selected tile"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-bin"/></svg></span><span class="rail-lbl">Delete</span></button>
                 <!-- Karaoke-mode tools (hidden in board mode) -->
                 <div id="karaoke-tools" style="display:flex; flex-direction:column; gap:8px;">

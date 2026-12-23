@@ -87,7 +87,7 @@ function createWords(thing: 'board' | 'tune'): CreateWords {
         ownPicture: {
             name: 'Add your own picture',
             about: 'Add a picture from your device to the board: a photo, a symbol, anything. It stays on your device. '
-                + 'It is on the board, but it is not one of the video\'s cards.',
+                + 'It is on the board, but it is not one of the video\'s cards. You can choose several pictures at once.',
         },
     };
 }
