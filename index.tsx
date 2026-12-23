@@ -2256,8 +2256,14 @@ async function sampleSceneFrames(video: HTMLVideoElement, duration: number, setS
 }
 
 // Render the candidate grid, showing cropped thumbnails when a crop is applied.
-function renderVideoGrid() {
+/**
+ * Draw the captured frames, each with its tick. `keepTicks` is for the same frames drawn again (cropped, or whole
+ * again): each keeps the tick the teacher left it, where a new capture starts with every frame ticked but the blank
+ * ones (KD05).
+ */
+function renderVideoGrid(keepTicks = false) {
     const grid = document.getElementById('video-frame-grid')!;
+    const ticks = keepTicks ? [...grid.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => box.checked) : [];
     grid.innerHTML = '';
     if (_videoCandidates.length === 0) {
         grid.innerHTML = '<p style="color: var(--text-muted);">No distinct frames were found. The video may be too static.</p>';
@@ -2271,7 +2277,7 @@ function renderVideoGrid() {
         // unticked rather than making you spot it and untick it yourself.
         const blank = (c.content ?? 1) < 0.02;
         cell.innerHTML =
-            `<input type="checkbox" data-idx="${i}"${blank ? '' : ' checked'}>` +
+            `<input type="checkbox" data-idx="${i}"${ticks[i] ?? !blank ? ' checked' : ''}>` +
             `<img src="${urls[i]}" alt="frame at ${c.time.toFixed(1)}s">` +
             `<span class="vframe-time">${c.time.toFixed(1)}s${blank ? ' · blank' : ''}</span>`;
         grid.appendChild(cell);
@@ -2831,7 +2837,7 @@ async function applyVideoCrop() {
         if ((i & 3) === 0) await new Promise(r => setTimeout(r, 0));
     }
     _videoCroppedUrls = urls;
-    renderVideoGrid();
+    renderVideoGrid(true);
     if (status) {
         const missed = total - tracked;
         status.textContent = `Cropped ${total} frame${total === 1 ? '' : 's'}. `
@@ -2844,7 +2850,7 @@ function resetVideoCrop() {
     _videoCroppedUrls = null;
     const status = document.getElementById('crop-status');
     if (status) status.textContent = 'Using whole frames.';
-    renderVideoGrid();
+    renderVideoGrid(true);
 }
 
 // Tuned by rendering the app's own full-page-with-highlight output and

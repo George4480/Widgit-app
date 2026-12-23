@@ -135,14 +135,11 @@ test.describe('video import of micro', () => {
             .toEqual([]);
     });
 
-    test.fail('Apply and Use whole frames leave unticked frames unticked', {
-        tag: ['@known-defect', '@KD05', '@C03'],
-        annotation: {
-            type: 'known-defect',
-            description: 'Apply to all frames and Use whole frames redraw the frame grid (renderVideoGrid, index.tsx 1819, '
-                + 'called from applyVideoCrop 2362 and resetVideoCrop 2403), which ticks every frame that is not blank again, '
-                + 'so a frame the user unticked goes back into the project. Found in Release 0.',
-        },
+    // KD05, fixed (pending release): Apply to all frames and Use whole frames draw the frames' grid again
+    // (renderVideoGrid), which ticked every frame that is not blank, so a frame the teacher had unticked went back
+    // into the project. Drawn again for the same frames, each now keeps its tick.
+    test('Apply and Use whole frames leave unticked frames unticked', {
+        tag: ['@KD05', '@C03'],
     }, async ({ page }) => {
         const { frames } = await openManualPicker(page, await sheetVideo(page, 'micro'));
         await page.locator('#video-frame-grid input[type="checkbox"]').nth(1).uncheck();

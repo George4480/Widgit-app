@@ -4,6 +4,17 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Frames unticked in the video picker stay unticked (KD05)
+
+**Where this comes from:** known defect KD05, found in Release 0.
+- In "Import from Video", each captured frame has a tick, and an unticked frame is left out of the project. "Apply to
+  all frames" and "Use whole frames" drew the frames again and ticked every one that was not blank, so frames the
+  teacher had left out went back in without a word.
+- Drawn again for the same frames, each frame now keeps its tick. A new capture still starts with every frame ticked
+  but the blank ones.
+- Tests: KD05's expected failure is an ordinary test (`known-defects/upload-define.spec.ts`). Deliberate breaks
+  caught: 4 of 4.
+
 ## Unreleased — A destructive confirmation's title can be read (KD69)
 
 **Where this comes from:** known defect KD69, found building the package's dialogs on 18 December.
