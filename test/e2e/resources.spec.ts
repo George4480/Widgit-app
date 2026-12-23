@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { keysOf, levelsOf } from '../../src/exercises/model';
+import { ACTIVITIES, keysOf, levelsOf } from '../../src/exercises/model';
 import { LAYOUT, MIDI, PITCH_NAME, isStaveNote, noteY, type StaveNote } from '../../src/notation/stave';
 import { frequencyOf, frequencyOfMidi } from '../../src/music/pitch';
 import { CARD_NOTES } from '../../src/teach/resource-sets';
@@ -1376,6 +1376,62 @@ test.describe('ready-made activities @resources', () => {
             expect(diff.mean, `${file}: mean difference per channel`).toBeLessThan(4);
             expect(diff.worst, `${file}: the worst 16 px square`).toBeLessThan(30);
         }
+    });
+
+    test('a level\'s cards are as large as their page has room for, one size on a page: no row takes two lines that took one, and every page that was all in view still is', async ({ page }) => {
+        // They took their size from the window's height alone: 40 px in a window 720 px tall and 30 px on a phone, on
+        // pages half empty. That size is still the least they are.
+        test.setTimeout(300_000);
+        const PAGES = (['rhythm', 'pitch', 'notation'] as const).flatMap((area) => ACTIVITIES[area].flatMap((activity) => (area === 'rhythm' ? [''] : ['', '/pentatonic']).map((scale) => `#${area}/${activity.kind}/${activity.looks[0]}${scale}`)));
+        expect(PAGES, 'every activity\'s levels, and each scale\'s').toHaveLength(15);
+        const was = (height: number) => Math.min(50, Math.max(36, 0.055 * height));
+        let withCards = 0;
+        // A computer's window, a laptop's and a projector's with the browser's bars (600 px tall), one a pixel shorter,
+        // a narrower one, a tablet upright, a phone on its side, and four phones upright (one a folding phone's
+        // narrow cover, where it is the row's room that sets the size). Where a page was taller than its window
+        // before the cards grew (the last three and the phone on its side), only the cards are looked at.
+        for (const [width, height, allInView] of [[1920, 950, true], [1280, 720, true], [1280, 600, true], [1280, 599, true], [900, 600, true], [768, 1024, true], [844, 390, false], [390, 800, true], [344, 882, false], [360, 800, false], [320, 640, false]] as const) {
+            await page.setViewportSize({ width, height });
+            for (const hash of PAGES) {
+                await open(page, hash);
+                const at = `${hash} at ${width} x ${height}`;
+                const m = await page.evaluate(() => ({
+                    over: document.documentElement.scrollHeight - innerHeight, sideways: document.documentElement.scrollWidth - innerWidth,
+                    levels: [...document.querySelectorAll('.level')].map((level) => {
+                        const row = level.querySelector<HTMLElement>('.cards'), box = level.getBoundingClientRect();
+                        const cards = row ? [...row.querySelectorAll('img')].map((img) => img.getBoundingClientRect()) : [];
+                        return { row: row ? row.clientWidth : 0, gap: row ? parseFloat(getComputedStyle(row).columnGap) : 0, sizes: cards.map((c) => [c.width, c.height]), lines: new Set(cards.map((c) => Math.round(c.top))).size,
+                            inside: cards.every((c) => c.left >= box.left && c.right <= box.right + 0.5 && c.bottom <= box.bottom + 0.5) };
+                    }),
+                }));
+                expect(m.sideways, `no sideways scroll, ${at}`).toBeLessThanOrEqual(0);
+                // Every level is in view with nothing to scroll, wherever it was before the cards grew.
+                if (allInView) expect(m.over, `all of the page in view, ${at}`).toBeLessThanOrEqual(0);
+                // On a phone 360 px wide and 800 tall one page was 10 px taller than the screen, and every other was
+                // all in view. It is so still: the cards are taller there by what the gaps between the levels gave up.
+                if (width === 360 && height === 800) expect(m.over, `no taller than it was, ${at}`).toBeLessThanOrEqual(hash === '#pitch/perception/bells/pentatonic' ? 10 : 0);
+                const most = Math.max(...m.levels.map((level) => level.sizes.length));
+                if (most === 0) continue;   // Keep the beat's levels have no cards
+                withCards++;
+                const sizes = m.levels.flatMap((level) => level.sizes);
+                const size = sizes[0][0];
+                expect(sizes.every(([w, h]) => Math.abs(w - size) < 0.05 && Math.abs(h - size) < 0.05), `one size on the page, and square, ${at}`).toBe(true);
+                expect(m.levels.every((level) => level.inside), `every card inside its level, ${at}`).toBe(true);
+                // What the row of the level with the most cards holds on one line.
+                const { row, gap } = m.levels.find((level) => level.sizes.length === most)!;
+                const room = (row - (most - 1) * gap) / most;
+                expect(gap, `between a level's cards, ${at}`).toBe(width > 700 ? 6 : 4);
+                const expected = width > 700
+                    // As large as there is room for, up to 64 px, and never less than they were; in a window under 600 px tall, as they were.
+                    ? (height >= 600 ? Math.max(was(height), Math.min(room, 64)) : was(height))
+                    // On a phone up to 38 px where the screen is tall enough (30 px on one 640 px tall, as they were), and never wider than there is room for.
+                    : Math.min(Math.min(38, Math.max(30, 0.0435 * height)), room);
+                expect(Math.abs(size - expected), `the cards are ${size} px, ${at}: ${expected.toFixed(1)} expected`).toBeLessThan(0.2);
+                // No row takes two lines that took one: a level whose cards were one line at the size they had is one line still.
+                for (const level of m.levels) if (level.sizes.length * was(height) + (level.sizes.length - 1) * gap <= level.row + 0.5 || width <= 700) expect(level.lines, `a level's ${level.sizes.length} cards on one line, ${at}`).toBe(1);
+            }
+        }
+        expect(withCards, 'the pages with cards, at eleven sizes').toBe(154);
     });
 
     for (const size of [{ width: 1280, height: 720 }, { width: 768, height: 1024 }, { width: 390, height: 800 }]) {

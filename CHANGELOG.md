@@ -4,6 +4,31 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A level's cards are as large as their page has room for
+
+**Where this comes from:** the owner, 23 December 2026, of a card too small to read in an activity's picture: "ugly".
+The next screen, an activity's levels, had the same fault. This is that screen.
+
+A level's cards took their size from the window's height alone: 40 px in a window 720 px tall, 36 px in a laptop's
+and 30 px on a phone, on pages half empty.
+
+- **On a computer or a tablet** (a window 600 px tall or more) they are as large as there is room for, up to 64 px,
+  and one size on a page: what the row of the level with the most cards holds on one line. That is 50 to 64 px where
+  they were 36 to 50.
+- **On a phone** they are up to 38 px where the screen is tall enough: 35 px on a screen 800 px tall, 38 px from
+  874 px. The levels stand 8 px apart there (they were 10 to 16 px apart), which is where the room comes from.
+- **Nothing is worse for it.** The fifteen levels pages were measured at thirty window sizes before and after. No
+  page is taller than its window that was not, and none that already was is taller by more. No row of cards takes
+  two lines that took one. No card is smaller. In a window under 600 px tall, on a phone on its side and on a phone
+  690 px tall or less, the cards are the size they were.
+
+The gain on a phone is small, and on the shortest phones there is none: there the page is already taller than the
+screen.
+
+**New test.** `test/e2e/resources.spec.ts`: every levels page at eleven window sizes. The cards are one size on a
+page and square, each inside its level; the size is what the rule gives for that window; a level whose cards were
+one line is one line; and every page that was all in view is.
+
 ## Unreleased — Teaching settings fit the windows they fitted before, with Done beside their name
 
 **Where this comes from:** a second reading of this work before it was offered for merging, with the page opened at

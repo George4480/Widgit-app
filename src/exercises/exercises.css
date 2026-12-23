@@ -84,7 +84,14 @@ img { display: block; }
 .level .desc { grid-area: desc; max-width: none; }
 .level .best { grid-area: best; color: var(--success); font-weight: 700; }
 .level .cards { grid-area: cards; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.level .cards img { width: clamp(36px, 5.5vh, 50px); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
+/* A level's cards took their size from the window's height alone: 40 px in a window 720 px tall, on a page half
+   empty. That size (--was) is still the least they are. */
+.level .cards { --was: clamp(36px, 5.5vh, 50px); }
+.level .cards img { width: var(--was); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
+/* In a window 600 px tall or more they are as large as there is room for, up to 64 px, and one size on a page: what
+   the row of the level with the most cards holds on one line. So no row takes two lines that took one. (A shorter
+   window has no height to give: there they are as they were.) */
+@media (min-height: 600px) { .level .cards img { width: clamp(var(--was), calc((100% - (var(--most) - 1) * 6px) / var(--most)), 64px); } }
 
 /* A round. --n is the number of cards in the pattern, --c the number to choose from. */
 .progress { margin: 0; display: flex; gap: 18px; font-weight: 700; color: var(--text-muted); }
@@ -324,10 +331,15 @@ main[data-result="right"] .status { color: var(--success); }
     .door .txt { align-items: flex-start; }
     .door .word { margin: 0; font-size: 1.15rem; }
     .door .desc { font-size: 0.95rem; }
-    .levels { grid-template-columns: minmax(0, 1fr); }
+    /* The levels are 8 px apart here, so that with larger cards a page of four that was all in view still is. */
+    .levels { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .level { padding: 8px 12px; }
     .level .cards { flex-wrap: nowrap; gap: 4px; }
-    .level .cards img { width: 30px; }
+    /* Up to 38 px where the screen is tall enough for it, and never wider than the row of the level with the most
+       cards has room for. The size follows the screen's height so that no page is taller than it was: on a screen
+       800 px tall four levels' cards are taller by what the three gaps between the levels gave up, and on one of
+       690 px or less they are the 30 px they were. */
+    .level .cards img { width: min(clamp(30px, 4.35vh, 38px), calc((100% - (var(--most) - 1) * 4px) / var(--most))); }
     /* At most four cards to a row: a longer pattern takes two rows. A staircase stays one row: broken over two, it shows no shape. */
     .slots { flex-wrap: wrap; row-gap: 22px; }
     .slots.stairs { flex-wrap: nowrap; --lift: 1.5; --slot: min(130px, 14vh, calc((100vw - 28px - (var(--n) - 1) * 8px) / var(--n))); }

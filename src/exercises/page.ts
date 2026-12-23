@@ -230,7 +230,10 @@ function drawLevels(route: LevelsRoute): void {
         }
     }
     const list = el('ol', { class: 'levels' });
-    levelsAt(route).forEach((level, i) => {
+    const levels = levelsAt(route);
+    // One size of card for the whole page: what the row of the level with the most cards has room for (exercises.css).
+    list.style.setProperty('--most', String(Math.max(1, ...levels.map((level) => level.cards.length))));
+    levels.forEach((level, i) => {
         const best = Number(read(bestKey({ ...route, level: i + 1 }))) || 0;
         list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ ...route, level: i + 1 }), 'data-level': String(i + 1) },
             el('span', { class: 'word' }, levelNameOf(level)),
