@@ -4,6 +4,30 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings: the drawer pressed last is the one open; on a wide screen a group's name is no stop for the keyboard
+
+Two faults of the settings' groups. Both were on the site before this work. The first was found by this work's own
+check failing on a slower machine than the one it was written on.
+
+- **On a phone, two drawers opened one straight after the other left the first open and shut the second.** The others
+  were shut when the page heard of an opening, which is a moment after it, so the first drawer's news shut the one
+  opened after it. A person is seldom that quick. A slow machine running the checks was: a press on Tempo, then Enter
+  on What is heard, and Tempo stayed open with What is heard shut. The others are shut now by the press itself,
+  before the drawer opens. An opening that is no press (a browser's find-in-page opens a drawer on what it finds) is
+  still heard of, and the others are shut then.
+- **On a wide screen the keyboard stopped on each group's name, and Enter there shut the group**, with no way for a
+  pointer to open it again. All four groups are always open on a wide screen. There a group's name is now no stop for
+  Tab, a press on it does nothing, and it is not read out as a button: the group is named by its legend, as it was.
+  On a phone it is what opens the drawer, as before.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings on a phone: two drawers pressed in one turn of the page (three pairs),
+  with no timing in it; the open drawer pressed, which shuts it; a drawer opened without a press; and a group's name
+  a stop for the keyboard on a phone, none on a wide screen, a stop again when the window is narrowed.
+- `test/e2e/resources.spec.ts`, the settings' look: Tab goes round the whole dialog and never stops on a group's name;
+  a press on one shuts nothing; each group still has its name for a screen reader.
+
 ## Unreleased — An activity's picture: one square for its card and each place, at every size; on a phone a card that can be read
 
 **Where this comes from:** the owner, 23 December 2026, on a picture of Notation's Resources page as a phone shows it,

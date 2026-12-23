@@ -1369,6 +1369,13 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   stays on E flat" opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
   turned off.);
 - the button that opens the settings carrying the picture that is on their dialog, before its words;
+- the settings' groups and the keyboard: on a wide screen a group's name is no stop for Tab (26 Tabs go round the
+  whole dialog without one), is not read as a button, and a press on it shuts nothing, each group still named by its
+  legend or by the name its choices are labelled with (it was a stop that shut its group at Enter); on a phone it is
+  a stop and a button, and follows the window as it is widened and narrowed; and there two drawers pressed in one
+  turn of the page leave the one pressed last open and only it, still so once the page has heard of both openings
+  (three pairs; the first one's news used to shut the second), the open one pressed shuts with none opening in its
+  place, and a drawer opened without a press shuts the others;
 - the settings' look (the owner, 23 December 2026): four groups (What is seen, Tempo, What is heard, Pitch: where do
   is), each a card with one of the bells' colours on its top edge and behind its drawing, in two columns read in
   order, a group as tall as what is in it; every setting there by the name it had (eight switches, three speeds, two

@@ -774,6 +774,21 @@ test.describe('ready-made activities @resources', () => {
         await page.setViewportSize({ width: 1280, height: 720 });
         expect(await clipped(), 'nor on a computer').toEqual([]);
         expect(await dialog.getByRole('radio', { name: 'Steady' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).flexDirection), 'beside it where there is room').toBe('row');
+        // On a screen this wide a group's name opens nothing. The keyboard does not stop on it, a press on it does
+        // nothing, and to a screen reader it is no button (the group is named by its legend, or by the name its choices
+        // are labelled with). It was a stop for Tab that shut its group at Enter, and no pointer could open it again.
+        const handles = dialog.locator('details.group > summary');
+        expect(await handles.evaluateAll((ss) => ss.map((h) => [h.getAttribute('tabindex'), h.getAttribute('aria-hidden')])), 'a group\'s name: no stop, no button').toEqual(Array(4).fill(['-1', 'true']));
+        expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => g.querySelector('legend')?.textContent ?? document.getElementById(g.querySelector('[role="radiogroup"]')!.getAttribute('aria-labelledby')!)!.textContent)),
+            'each group still has its name for a screen reader').toEqual(['What is seen', 'Tempo', 'What is heard', 'Pitch: where do is']);
+        await dialog.getByRole('checkbox').first().focus();
+        const stops: string[] = [];
+        for (let i = 0; i < 26; i++) { await page.keyboard.press('Tab'); stops.push(await page.evaluate(() => document.activeElement!.tagName)); }
+        expect(stops.filter((tag) => tag === 'SUMMARY'), 'Tab goes round the whole dialog and never stops on a group\'s name').toEqual([]);
+        expect(stops.filter((tag) => tag === 'BUTTON').length, 'and it does go round: Done and the tap check are reached').toBeGreaterThanOrEqual(2);
+        await handles.evaluateAll((ss) => ss.forEach((h) => (h as HTMLElement).click()));
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+        expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => (g as HTMLDetailsElement).open)), 'a press on a group\'s name shuts nothing').toEqual([true, true, true, true]);
     });
 
     test('the teaching settings on a phone: the groups are drawers, one open at a time; shut they are tiles two to a row; and each one open is all in view at 390 x 800, as it was', async ({ page }) => {
@@ -834,12 +849,35 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([false, false, true, false]);
         await page.keyboard.press('Tab');
         await expect(dialog.getByRole('checkbox', { name: 'Offer "Hear it again" before answering' })).toBeFocused();
+        // Two drawers pressed one straight after the other, before the page has heard of either opening: the one
+        // pressed last is the one open, and it stays so once the page has heard of both. (The others were shut when
+        // the page heard of an opening, so the first drawer's news shut the second. This pull request's own check
+        // did it with a press and a key on a slow machine; here it is done in one turn of the page, without timing.)
+        for (const [first, second] of [[1, 2], [3, 0], [0, 3]]) {
+            await dialog.evaluate((d, [a, b]) => { const handles = [...d.querySelectorAll<HTMLElement>('details.group > summary')]; handles[a].click(); handles[b].click(); }, [first, second]);
+            expect((await groups()).map((g) => g.open), `${NAMES[first]} then ${NAMES[second]}, at once: the second is open, and only it`).toEqual(NAMES.map((_, i) => i === second));
+            await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+            expect((await groups()).map((g) => g.open), `${NAMES[first]} then ${NAMES[second]}: still so when the page has heard of both`).toEqual(NAMES.map((_, i) => i === second));
+        }
+        // The open drawer pressed shuts it, and none opens in its place.
+        await dialog.locator('summary', { hasText: NAMES[3] }).click();
+        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'the open one pressed: all four shut' }).toEqual([false, false, false, false]);
+        // An opening that is no press (a browser's find-in-page opens a drawer on what it finds): the others are shut
+        // when the page hears of it.
+        await dialog.locator('summary', { hasText: NAMES[0] }).click();
+        await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([true, false, false, false]);
+        await dialog.evaluate((d) => { d.querySelectorAll<HTMLDetailsElement>('details.group')[1].open = true; });
+        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'opened without a press: the others are shut' }).toEqual([false, true, false, false]);
         // Made wide while it is open, all four are open; made narrow again (a window narrowed, or the page zoomed in),
         // the first only, and all of it is in view.
+        const stopsOf = () => dialog.locator('details.group > summary').evaluateAll((ss) => ss.map((h) => [h.getAttribute('tabindex'), h.getAttribute('aria-hidden')]));
+        expect(await stopsOf(), 'here a group\'s name is what opens it: a stop for the keyboard, and a button').toEqual(Array(4).fill([null, null]));
         await page.setViewportSize({ width: 1280, height: 720 });
         await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'wide: all four' }).toEqual([true, true, true, true]);
+        expect(await stopsOf(), 'wide: a group\'s name opens nothing, and is no stop').toEqual(Array(4).fill(['-1', 'true']));
         await page.setViewportSize({ width: 390, height: 800 });
         await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'narrow again: the first only' }).toEqual([true, false, false, false]);
+        expect(await stopsOf(), 'narrow again: stops and buttons once more').toEqual(Array(4).fill([null, null]));
         expect(await inView()).toEqual({ scrolls: 0, bottom: true, done: true });
     });
 

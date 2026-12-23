@@ -883,10 +883,25 @@ function buildSettings(): HTMLDialogElement {
     // On a phone the groups are drawers, one open at a time; on a wider screen all four are open, two to a column.
     const narrow = matchMedia('(max-width: 700px)');
     const groups = [...form.querySelectorAll<HTMLDetailsElement>('details.group')];
-    const fit = () => groups.forEach((g, i) => { g.open = !narrow.matches || i === 0; });
+    // A group's name opens its drawer on a phone. On a wider screen it opens nothing: there it is no stop for the
+    // keyboard and no button to a screen reader (the group is named by its legend), and a press on it does nothing.
+    // It was a stop that shut its group at Enter, with no way for a pointer to open it again.
+    const fit = () => groups.forEach((g, i) => {
+        g.open = !narrow.matches || i === 0;
+        const handle = g.querySelector('summary')!;
+        for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
+    });
     fit();
     narrow.addEventListener('change', fit);
-    for (const g of groups) g.addEventListener('toggle', () => { if (narrow.matches && g.open) groups.forEach((o) => { if (o !== g) o.open = false; }); });
+    // The others are shut by the press that opens one, before it opens (a key that opens a drawer presses it). They were
+    // shut when the page heard of the opening, which is a moment after it: a drawer opened first then shut one opened
+    // straight after it. An opening that is no press (a browser's find-in-page opens a drawer on what it finds) is
+    // still heard of, and the others are shut then.
+    const only = (g: HTMLDetailsElement) => { if (narrow.matches) groups.forEach((o) => { if (o !== g) o.open = false; }); };
+    for (const g of groups) {
+        g.querySelector('summary')!.addEventListener('click', (e) => { if (narrow.matches) only(g); else e.preventDefault(); });
+        g.addEventListener('toggle', () => { if (g.open) only(g); });
+    }
     // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
     d.addEventListener('close', () => { if (!play) render(); });
     document.body.append(d);
