@@ -4,6 +4,28 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Reconstruct from a sheet video looked into, and left open with what was measured (KD09)
+
+Where this comes from: KD09 was the last of the defects open since Release 0 in See Song's own code: "Reconstruct
+recovers 2 of the 8 steps of a sheet-mode video." It was looked into on 23 December, within a set time, to learn
+whether it was one fault or several.
+
+- **The capture is not at fault.** A frame is kept within 0.3 s of each step's tap, on both boards tried.
+- **Three things are.** The tiles found on a frame are the pictures inside the cards, and the glow is sought in a thin
+  ring just outside each picture, which is inside the card and well short of its edge, where the glow is. A region's
+  score is absolute, so a card's own coloured border beats any glow: on the A4 portrait board one region scored 140 on
+  every frame before the scroll, whichever card glowed. And a tall sheet scrolls part-way through the video, which one
+  set of regions in the frame cannot describe.
+- **It is worse where nothing scrolls.** From the same 8 steps on a 16:9 slide board, which fits the frame, Reconstruct
+  makes 1 step: 7 of the 8 tiles are found, one region scores 20 on every frame, and the glow adds about 2 to the
+  glowing card's score of 1.
+- **Left open, on purpose.** The mend is a new way of finding the glowing card (by what changes against the board at
+  rest, not by colour beside a picture) and, for a tall sheet, of following the scroll. It changes what Reconstruct
+  makes, so it is the owner's to order. Nothing in the app is changed by this entry.
+- Tests: KD09's row and its test's note say what was measured, and a second expected failure holds the board that fits
+  the frame (`known-defects/upload-define.spec.ts`). Run once as an ordinary test, it fails for the reason recorded:
+  1 step where 8 are expected.
+
 ## Unreleased — Delete and Backspace take tiles out from the editing surface alone (KD136)
 
 Where this comes from: the owner's answer of 22 December on keys: "Scope destructive editing shortcuts to the editing

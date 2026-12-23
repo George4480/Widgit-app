@@ -6,9 +6,11 @@
 
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { hook, openApp } from '../support/app';
+import { captureDownload, hook, openApp } from '../support/app';
 import { contrastRatio, parseColour } from '../support/colour';
 import { manifest, pageAreaFile } from '../support/fixtures';
+import { buildProject } from '../support/project';
+import { revealSettings } from '../support/settings';
 import {
     centreOf, chooseFiles, clickCanvas, clickTile, cropBox, defineReady, dragBy, fixtureFile, gradedBoard,
     importVideo, openManualPicker, outlineRects, sheetVideo, startBoard, startKaraoke, ticked, undoTop, VIDEO_SPECS,
@@ -249,9 +251,12 @@ test.fail('Reconstruct automatically recovers all 8 steps of a sheet video, in o
     annotation: {
         type: 'known-defect',
         description: 'Reconstructing the app\'s own sheet-mode video of an 8-step project (eight) gives 2 steps, the first '
-            + 'from 0 s (reconstructFullPageProject, index.tsx 2435; a highlight must score above HIGHLIGHT_MIN_SCORE, 2416). '
-            + 'The capture also misses the first step (sampleSceneFrames, 1726), and sheet mode scrolls the board part-way '
-            + 'through. Found in Release 0.',
+            + 'from 0 s (reconstructFullPageProject, index.tsx). Found in Release 0; looked into on 23 December. The capture '
+            + 'keeps a frame within 0.3 s of each step\'s tap (sampleSceneFrames), so it is not at fault. What is: the tiles '
+            + 'found on a frame are the pictures inside the cards, and the glow is sought in a thin ring just outside each '
+            + '(regionHighlightScore), well short of the card\'s edge where the glow is; a region\'s score is absolute, so a '
+            + 'card\'s own coloured border beats any glow (one region scored 140 on every frame before the scroll, whichever '
+            + 'card glowed); and the sheet scrolls part-way through, which one set of regions in the frame cannot describe.',
     },
 }, async ({ page }) => {
     const video = await sheetVideo(page, 'eight');
@@ -266,6 +271,38 @@ test.fail('Reconstruct automatically recovers all 8 steps of a sheet video, in o
     const starts = (await hook(page, 'getTimings')).map((t) => t.start);
     expect({ steps: steps.length, tiles: new Set(steps.map((s) => s.sym)).size }).toEqual({ steps: 8, tiles: 8 });
     // Each step starts within 0.75 s of its tap (a frame is kept once the picture has settled).
+    expect(starts.map((s, i) => Math.abs(s - taps[i]) <= 0.75), `step starts ${starts.join(', ')}`)
+        .toEqual(taps.map(() => true));
+});
+
+// KD09 on a board that fits the frame, so that nothing scrolls: the 16:9 slide of 4 x 2 tiles. It fares worse.
+test.fail('Reconstruct automatically recovers all 8 steps of a sheet video whose board fits the frame, in order and on time', {
+    tag: ['@known-defect', '@KD09', '@C03'],
+    annotation: {
+        type: 'known-defect',
+        description: 'Reconstructing the app\'s own sheet-mode video of the same 8 steps on the 16:9 slide board, which '
+            + 'never scrolls, gives 1 step from 0 s. 7 of the 8 tiles are found, as their pictures; one region scores 20 on '
+            + 'every frame, and the glow adds about 2 to the glowing card\'s score of 1 (regionHighlightScore, index.tsx). '
+            + 'Seen on 23 December.',
+    },
+}, async ({ page }) => {
+    test.setTimeout(120_000);
+    const spec = { ...VIDEO_SPECS.eight(), board: 'slide-16x9', name: 'eight-slide' };
+    await buildProject(page, spec);
+    await revealSettings(page);
+    await page.locator('.seg-group[data-style="displayMode"] button[data-value="1"]').click();
+    expect((await hook(page, 'getStyle')).presentationMode).toBe('sheet');
+    await hook(page, 'forceExportPath', 'fast');
+    const video = await captureDownload(page, () => page.locator('#download-full-mix').click(), 60_000);
+
+    await openApp(page);
+    expect(await importVideo(page, video)).toBe('fullpage');
+    await page.locator('#btn-fullpage-reconstruct').click();
+    await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
+    const taps = spec.taps!.slice(0, 8);
+    const { steps } = await hook(page, 'getOrder');
+    const starts = (await hook(page, 'getTimings')).map((t) => t.start);
+    expect({ steps: steps.length, tiles: new Set(steps.map((s) => s.sym)).size }).toEqual({ steps: 8, tiles: 8 });
     expect(starts.map((s, i) => Math.abs(s - taps[i]) <= 0.75), `step starts ${starts.join(', ')}`)
         .toEqual(taps.map(() => true));
 });
