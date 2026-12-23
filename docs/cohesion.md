@@ -200,7 +200,7 @@ The rest set the order of work, what a person must still check, and what may lea
   delay.
 
 **What may leave this computer**
-- Stage B went up as a draft (PR #114) on the owner's word. It is not merged: a merge to `main` goes live.
+- Stage B went up as a draft (PR #114) on the owner's word. It was merged on 23 December 2026, again on the owner's word, with everything built after it: one merge, `41015b7`, of pull requests #114 to #127.
 - Each of these needs its own yes: going live, a public release, publishing a licence, renaming the repository,
   deleting a branch, writing to anyone outside the project, and any application made in its name.
 - Prepared for the owner's review, and not in the repository: new wording for the README and the About box; an audit of
@@ -307,7 +307,7 @@ The tune comes from the board's music (`tuneOf`), never from its cards, so the t
 - That an older build opens a tune saved in lanes as its sheet was checked by reading each build's code, and by running
   main's own reading of a style; `npm run compat-check` has no project saved in lanes to open.
 
-## Stage B: as built (22 December 2026; draft PR #114)
+## Stage B: as built (22 December 2026; PR #114, on `main` since 23 December)
 
 **What a teacher gains**
 - **A way back that can be seen.** See Song and every Create page start their bar with a picture card: Menu on See
@@ -433,7 +433,7 @@ could be louder there, and is not changed.
   Menu. It was so for the steps and the view; the way back follows the same rule, and is put right first.
 
 
-## Stage B follow-ups: as built (22 December 2026; draft PR #115)
+## Stage B follow-ups: as built (22 December 2026; PR #115, on `main` since 23 December)
 
 Built on top of stage B from the owner's answers of 22 December (above). No saved format changes.
 
@@ -513,7 +513,7 @@ Built on top of stage B from the owner's answers of 22 December (above). No save
 - The page's footer says "your files never leave your device". What can be claimed is to be settled by a trace of
   the network, which has not been run.
 
-## The lanes' held and tied notes: as built (22 December 2026; draft PR #116, stacked on #115)
+## The lanes' held and tied notes: as built (22 December 2026; PR #116, on `main` since 23 December)
 
 Built from the owner's answers of 22 December on the lanes (the decisions table above). No saved format changes, and
 the sound is as it was.
@@ -624,7 +624,7 @@ the sound is as it was.
   on a syllable card, the rim of a bell. The strip is the stage's own setting, as on the sheet.
 - How pale a card that goes on is (45% of its picture), and its dashes, are this build's choice.
 
-## Stage C: as built so far (22 December 2026; draft PR #118, stacked on #116)
+## Stage C: as built so far (22 December 2026; PR #118, on `main` since 23 December)
 
 The owner, 22 December: "Stage C next. Implement read-only Practise the pitch from Notation, See it on the stave from
 compatible bells boards, and Lanes for compatible bells boards. Preserve each environment's independent functionality.
@@ -731,7 +731,7 @@ it shaped them; they are built since, and are the next section.
 - A person's checks: a real phone and tablet, Safari, a screen reader, and how the row reads on a classroom's screen.
 - A bell is lit by the delay the browser reports for its sound. A real speaker's delay is not measured.
 
-## Stage C, parts 2 and 3: as built (22 December 2026; a draft PR stacked on #122)
+## Stage C, parts 2 and 3: as built (22 December 2026; PR #123, on `main` since 23 December)
 
 The owner, 22 December: "See it on the stave from compatible bells boards, and Lanes for compatible bells boards.
 Preserve each environment's independent functionality. Do not invent missing musical information or introduce
@@ -875,7 +875,7 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
 - A person's checks: a real phone and tablet, Safari, a screen reader, and how the stave reads on a classroom's screen.
 - The choices above.
 
-## Pentatonic scales: as built so far (22 December 2026; draft PR #119, stacked on #118)
+## Pentatonic scales: as built so far (22 December 2026; PR #119, on `main` since 23 December)
 
 **What was asked.** The owner, 22 December, in two words: "pentatonic scales". A question put back (where, and in what
 order the notes should come) was closed unanswered when the session restarted, so what follows is this build's reading.
@@ -1001,7 +1001,7 @@ Each choice is named below and is the owner's to change.
   stave has them in G and F.
 - A person's checks: how the two choosers read on a real phone, and with a screen reader.
 
-## What a board of cards says, in sight: as built (22 December 2026; a draft PR stacked on #119; KD109)
+## What a board of cards says, in sight: as built (22 December 2026; PR #120, on `main` since 23 December; KD109)
 
 **The defect.** A Create page with a board of cards spoke through a status region hidden from sight, and nowhere else.
 Where a press changes nothing a person can see, a sighted teacher was told nothing. Make my video on an empty board
@@ -1042,7 +1042,7 @@ second part, which has to say why a board of bells cannot be shown on the stave.
   hearing the words once and not twice.
 - The note for a board made on another page, and the Audio panel's own status, are shown where they always were.
 
-## The lanes: every card's picture has round corners: as built (22 December 2026; a draft PR stacked on #121)
+## The lanes: every card's picture has round corners: as built (22 December 2026; PR #122, on `main` since 23 December)
 
 **What was asked.** The owner, on a lanes frame with three cards ringed (two syllable cards and a bell): every one of
 these "would look better everywhere with rounded corners".
@@ -1090,7 +1090,7 @@ changes them, and the corners have a test that reads them.
 - Whether "everywhere" means every tile on See Song's side, or only the app's own cards there. A teacher's own symbol
   sheet has tiles with frames of their own.
 
-## Create: the page laid out as the owner drew it: as built (22 December 2026; a draft PR stacked on #120)
+## Create: the page laid out as the owner drew it: as built (22 December 2026; PR #121, on `main` since 23 December)
 
 **What was asked.** The owner, on a marked-up picture of Pitch's Create, the tray of cards and the row of controls
 ringed and an arrow to the top of the page: "Could these move to above the page so then you can show more of the
