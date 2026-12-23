@@ -10,6 +10,8 @@ import {
 import { detectTiles } from "./src/detect";
 import { openPdf, PDF_PAGE_SCALE, pdfSourceId, type PdfReader } from "./src/runtime/pdf";
 import { printedPage, type PageOrigin } from "./src/runtime/paper";
+import { LANE_WASH, laneCardShape, laneCards, pictureInCard, ringColour } from "./src/runtime/lane-cards";
+import { lengthWords, versionLength, type VersionLength } from "./src/runtime/video-length";
 import { NO_SOUND, RecorderUnavailable, soundRuns, startRecorder } from "./src/runtime/recorder";
 import { ExportFailure, exportMessage, type ExportAsked, type ExportMessage } from "./src/runtime/export-failure";
 import { AssetStore, type StoredAsset } from "./src/assets";
@@ -54,6 +56,18 @@ import {
     clearedMarksNote, followCanon, followRound, placesAfterInsert, placesAfterMove, placesAfterRemoval, placesByIdentity,
     type ClearedMark, type PlaceMap,
 } from "./src/project/marks";
+import { LEGACY_GRID_DEFAULTS } from "./src/project/defaults";
+import { alignmentHolds, alignmentMoves, alignmentOf, versionsOf, type ModelAlignment, type ModelVersions } from "./src/project";
+import { copySource, sizeWithPageBox, type PageBox } from "./src/project";
+import { setupSheetOffer, type SheetOffer } from "./src/ui/sheet-offer";
+import type { AlignmentCheck } from "./src/audio/align";
+import { sureCorrection } from "./src/audio/align-words";
+import { alignInWorker, correctRecording, pcmOf } from "./src/runtime/align";
+import { setupAlignPanel, type AlignPanel, type AlignView } from "./src/ui/align-panel";
+import { correctedLength, moves as placeMoves } from "./src/audio/align-apply";
+import { fileTag, reducedVocal, type Reduced, type VersionKind } from "./src/audio/versions";
+import { mixRecording } from "./src/runtime/versions";
+import { setupVersionsPanel, type VersionsPanel, type VersionsView } from "./src/ui/versions-panel";
 
 // Vercel Web Analytics — collects anonymous page-view/visitor metrics once the
 // app is served from Vercel (no-op in local dev).
@@ -176,6 +190,8 @@ const appState: AppState = {
     globalSequence: [] as SequenceStep[], // Canonical cross-page reading order
     ids: { tile: 1, occurrence: 1 }, // Next ids to hand out (see ensureIds)
     origin: emptyOrigin(),           // What an opened project's file says it was made from
+    alignment: null,                 // The backing track's place against the full track, once accepted
+    versions: null,                  // The Reduced vocal version, once a teacher has made one
     round: { start: -1, end: -1 }, // Round loop section, by tile index (set at Sync stage)
     symbols: [] as SymbolTile[], // Flat list for Sync/Result
     isRecordingSync: false,
@@ -405,6 +421,19 @@ if (import.meta.env.MODE === 'test') {
                 return notes;
             },
         },
+        alignment: {
+            view: alignView,
+            refresh: refreshAlignment,
+            inForce: alignmentInForce,
+            panel: () => alignPanel,
+            forget: clearAlignCheck,
+        },
+        versions: {
+            view: versionsView,
+            panel: () => versionsPanel,
+            sound: reducedVocalSound,
+        },
+        sheetOffer: () => sheetOffer,
         resultCanvas: () => dom.result.canvas,
         previewTime: () => dom.sync.audio.currentTime || 0,
         drawPreviewFrame, drawScaffoldTitleCard, tileTimelineDuration,
@@ -592,6 +621,7 @@ function init() {
             clearLevel: document.getElementById('scaffold-clear-level'),
             clearAll: document.getElementById('scaffold-clear-all'),
             status: document.getElementById('scaffold-status'),
+            resultStatus: document.getElementById('scaffold-result-status'),
             // Result-stage preview control (Preview & Export)
             resultEnabled: document.getElementById('scaffold-result-enabled') as HTMLInputElement,
             resultControls: document.getElementById('scaffold-result-controls'),
@@ -623,6 +653,7 @@ function init() {
             // Latency Slider (Moved to Result View)
             latencySlider: document.getElementById('latency-slider'),
             latencyVal: document.getElementById('latency-val'),
+            latencyWay: document.getElementById('latency-way'),
             // Style Controls
             styleBg: document.getElementById('style-bg-color'),
             styleActiveScale: document.getElementById('style-active-scale'),
@@ -849,7 +880,12 @@ function setupEventListeners() {
         appState.songTitle = (e.target as HTMLInputElement).value;
     });
     dom.upload.titleInput.addEventListener('change', commitEdit);   // a new title is an undo step, taken as the field is left
-    dom.upload.btnGenerate.addEventListener('click', startProject);
+    dom.upload.btnGenerate.addEventListener('click', () => {
+        // A PDF that keeps artwork outside its pages: the teacher is asked which to use first, and no answer is no project.
+        const pdf = appState.files.pdf;
+        if (pdf && sheetOffer) sheetOffer.beforeStart(pdf, (pageBoxes) => void startProject(pageBoxes));
+        else void startProject();
+    });
     dom.upload.btnCreateBoard.addEventListener('click', startBoardMode);
 
     // Import from video
@@ -935,15 +971,15 @@ function setupEventListeners() {
                 const temp = appState.files.audioVocal;
                 appState.files.audioVocal = appState.files.audioBacking;
                 appState.files.audioBacking = temp;
-                
-                // Update UI
-                dom.upload.statusVocal.textContent = appState.files.audioVocal ? appState.files.audioVocal.name : "No audio loaded";
-                dom.upload.statusBacking.textContent = appState.files.audioBacking ? appState.files.audioBacking.name : "No audio loaded";
-                
-                dom.upload.cardVocal.classList.toggle('filled', !!appState.files.audioVocal);
-                dom.upload.cardBacking.classList.toggle('filled', !!appState.files.audioBacking);
-                
+
+                // Each card's line, and the list of names under it with the × that removes that song (KD02: the
+                // lists were left as they were, so a name stood under the card it had left and its × removed the other).
+                renderUploadedFilesList();
                 cardOther.classList.remove('selected');
+                // A correction was made for the backing track against the full track: with the two swapped it is of nothing.
+                appState.alignment = null;
+                clearAlignCheck();
+                showAlignment();
             } else {
                 cardType.classList.add('selected');
             }
@@ -1187,9 +1223,24 @@ function setupEventListeners() {
     dom.result.latencySlider.addEventListener('input', (e: Event) => {
         const val = parseInt((e.target as HTMLInputElement).value);
         appState.interaction.latencyOffset = val / 1000;
-        dom.result.latencyVal.textContent = (val / 1000).toFixed(2);
+        showLatency();
         if (!appState.preview.isPlaying) drawPreviewFrame(dom.sync.audio.currentTime);
     });
+    if (document.getElementById('align-strip')) {
+        alignPanel = setupAlignPanel({ view: alignView, accept: (next) => acceptAlignment(next), decode: decodeBothTracks }, document);
+    }
+    if (document.getElementById('sheet-panel')) {
+        sheetOffer = setupSheetOffer({ pdf: () => appState.files.pdf, open: openPdfFile, canvas: pageCanvas }, document);
+    }
+    if (document.getElementById('versions-panel')) {
+        versionsPanel = setupVersionsPanel({
+            view: versionsView,
+            accept: acceptVersions,
+            decode: decodeBothTracks,
+            exportVideo: () => confirmExport(() => renderVideo('reduced'), { video: true }),
+            quiet: pausePreview,
+        }, document);
+    }
 
     // Style Inputs
     const updateStyle = () => {
@@ -1277,8 +1328,12 @@ function setupEventListeners() {
             const btn = (e.target as HTMLElement).closest('button');
             // A button not offered (a stave board's other presentations) is no pick, even where a click reaches its picture or name.
             if (!btn || btn.disabled || (group.parentElement?.closest('[aria-disabled="true"]'))) return;
-            group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            // A group that draws its buttons again as one is pressed (the stage pickers) has marked the pressed one
+            // itself, and the button that was pressed is no longer in it: its highlight is left as drawn (KD23).
+            if (group.contains(btn)) {
+                group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            }
             updateStyle();
             commitEdit();   // each pick is an undo step (KD70)
         });
@@ -1371,7 +1426,11 @@ function setupEventListeners() {
         // A slider or a switch keeps the focus after it is used, so Undo and Redo pass it (KD50); its other keys are its
         // own, as they always were (Delete on a focused slider deletes no tile).
         if (focus instanceof HTMLInputElement) return;
-        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')) {
+        // Delete and Backspace take the selected tiles out from the editing surface alone: with the focus on the page
+        // itself, where a click on a tile leaves it, or on one of the Refine Grid view's own controls. From a control
+        // anywhere else (the bar, the guide) the key never alters the board (KD136).
+        if (appState.currentView === 'define-symbols-view' && !makerHistory && (e.key === 'Delete' || e.key === 'Backspace')
+            && (focus === document.body || dom.views.define.contains(focus))) {
             deleteSelectedSymbols();
         }
         if (appState.currentView === 'sync-view') {
@@ -1416,7 +1475,7 @@ function setupEventListeners() {
 
 /** Whether a dialog is open over the page: a confirmation, a warning or a video-import step (each a `.warning-modal-overlay`), or the report on a project that has opened. */
 function dialogOpen(): boolean {
-    if (document.querySelector('#rhythm-practice[open]')) return true;
+    if (document.querySelector('#rhythm-practice[open], #align-panel[open], #versions-panel[open], #sheet-panel[open]')) return true;
     for (const el of document.querySelectorAll<HTMLElement>('.warning-modal-overlay, .load-report-overlay, .export-message-overlay')) {
         if (el.isConnected && getComputedStyle(el).display !== 'none') return true;
     }
@@ -1453,11 +1512,26 @@ function syncSensitivitySlider() {
     if (dom.define.labelSensitivity) dom.define.labelSensitivity.textContent = sensitivityLabel(parseInt(slider.value, 10));
 }
 
-/** The Result view's timing correction slider and its number, showing the correction the project now has. */
+/**
+ * Which way a timing correction moves the pictures, in words. A positive correction draws each picture that
+ * much before its tap, so the pictures come earlier than the music; a negative one, later.
+ */
+function latencyWay(offset: number): string {
+    return offset > 0 ? 'earlier than the music' : offset < 0 ? 'later than the music' : '(with the music)';
+}
+
+/** The timing correction beside its slider, how far and which way, and the same as what the slider itself is read as. */
+function showLatency() {
+    const offset = appState.interaction.latencyOffset, by = Math.abs(offset).toFixed(2);
+    if (dom.result?.latencyVal) dom.result.latencyVal.textContent = by;
+    if (dom.result?.latencyWay) dom.result.latencyWay.textContent = latencyWay(offset);
+    dom.result?.latencySlider?.setAttribute('aria-valuetext', offset ? `${by} seconds ${latencyWay(offset)}` : 'with the music');
+}
+
+/** The Result view's timing correction slider, its number and its words, showing the correction the project now has. */
 function syncLatencyControl() {
-    const offset = appState.interaction.latencyOffset;
-    if (dom.result?.latencySlider) (dom.result.latencySlider as HTMLInputElement).value = String(offset * 1000);
-    if (dom.result?.latencyVal) dom.result.latencyVal.textContent = offset.toFixed(2);
+    if (dom.result?.latencySlider) (dom.result.latencySlider as HTMLInputElement).value = String(appState.interaction.latencyOffset * 1000);
+    showLatency();
 }
 
 // Helper for unified touch/mouse coordinates
@@ -1735,6 +1809,9 @@ function renderUploadedFilesList() {
             dom.upload.cardBacking.classList.remove('filled', 'selected');
         }
     }
+
+    // A PDF newly held as the board is looked round for artwork outside its pages (KD55).
+    sheetOffer?.refresh();
 }
 
 function checkReadyToStart() {
@@ -1906,11 +1983,16 @@ async function downloadBoardImages() {
  * are identified now (not at the first save) because a save should not wait on
  * reading a long recording.
  */
-async function recordSources() {
+async function recordSources(pageBoxes: readonly (PageBox | null)[] | null = null) {
     const f = appState.files;
     if (f.pdf) {
         const board = await assetOfFile(f.pdf, 'pdf');
-        if (board) appState.pages.forEach((page, i) => { page.source = { asset: board.id, page: i + 1 }; });
+        if (board) {
+            appState.pages.forEach((page, i) => {
+                const pageBox = pageBoxes?.[i];
+                page.source = { asset: board.id, page: i + 1, ...(pageBox ? { pageBox: { ...pageBox } } : {}) };
+            });
+        }
     } else {
         for (let i = 0; i < appState.pages.length; i++) {
             const board = f.images[i] ? await assetOfFile(f.images[i], 'image') : null;
@@ -1934,7 +2016,11 @@ async function loadSongForSync() {
     ctx.close();
 }
 
-async function startProject() {
+/**
+ * Make a project from the files the Upload view holds. `pageBoxes` is the teacher's answer where the PDF keeps artwork
+ * outside its pages (KD55): how much wider than its own area each page is read, or null for the pages as the PDF shows them.
+ */
+async function startProject(pageBoxes: readonly (PageBox | null)[] | null = null) {
     makeActive = false;
     projectGeneration++;
     forgetTilePictures();
@@ -1945,12 +2031,12 @@ async function startProject() {
         appState.pages = [];
         appState.origin = emptyOrigin();
         resetIds();
-        if (appState.files.pdf) await processPdf(appState.files.pdf);
+        if (appState.files.pdf) await processPdf(appState.files.pdf, pageBoxes);
         else if (appState.files.images.length > 0) {
             appState.files.images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             for (const file of appState.files.images) await processImageFile(file);
         }
-        await recordSources();
+        await recordSources(pageBoxes);
 
         await loadSongForSync();
 
@@ -1959,6 +2045,7 @@ async function startProject() {
         // (which re-detects) or edits by hand if the automatic pass is off —
         // faster than starting from a blank page every time.
         for (let i = 0; i < appState.pages.length; i++) runGridDetection(i, false);
+        alignmentToBegin = { held: null, fresh: true };   // made here from its files: a sure result is applied by itself
         beginHistory();
 
         switchView('define-symbols-view');
@@ -2196,8 +2283,14 @@ async function sampleSceneFrames(video: HTMLVideoElement, duration: number, setS
 }
 
 // Render the candidate grid, showing cropped thumbnails when a crop is applied.
-function renderVideoGrid() {
+/**
+ * Draw the captured frames, each with its tick. `keepTicks` is for the same frames drawn again (cropped, or whole
+ * again): each keeps the tick the teacher left it, where a new capture starts with every frame ticked but the blank
+ * ones (KD05).
+ */
+function renderVideoGrid(keepTicks = false) {
     const grid = document.getElementById('video-frame-grid')!;
+    const ticks = keepTicks ? [...grid.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => box.checked) : [];
     grid.innerHTML = '';
     if (_videoCandidates.length === 0) {
         grid.innerHTML = '<p style="color: var(--text-muted);">No distinct frames were found. The video may be too static.</p>';
@@ -2211,7 +2304,7 @@ function renderVideoGrid() {
         // unticked rather than making you spot it and untick it yourself.
         const blank = (c.content ?? 1) < 0.02;
         cell.innerHTML =
-            `<input type="checkbox" data-idx="${i}"${blank ? '' : ' checked'}>` +
+            `<input type="checkbox" data-idx="${i}"${ticks[i] ?? !blank ? ' checked' : ''}>` +
             `<img src="${urls[i]}" alt="frame at ${c.time.toFixed(1)}s">` +
             `<span class="vframe-time">${c.time.toFixed(1)}s${blank ? ' · blank' : ''}</span>`;
         grid.appendChild(cell);
@@ -2254,6 +2347,17 @@ const FRAME_DETECT_W = 560;
  * middle of that range.
  */
 const FRAME_INK_MARGIN = 57;
+
+/**
+ * The margin at the sensitivity the teacher has set (the crop editor's slider, which is the Define view's: 150 to
+ * 254). At the sensitivity a project starts with it is FRAME_INK_MARGIN, the margin measured above; each step more
+ * sensitive lowers it by as much, so that a fainter tile stands out from the background, and each step less raises
+ * it. At the slider's most sensitive it is 48, where a tile's shadow can begin to count; at its least, 152, where
+ * only a strong tile is found. The detection always used the one margin, whatever the slider said (KD08).
+ */
+function frameInkMargin(): number {
+    return FRAME_INK_MARGIN + (LEGACY_GRID_DEFAULTS.contentThreshold - appState.gridConfig.contentThreshold);
+}
 
 /**
  * The frame's own background colour, from a ring around its edge. Every layout
@@ -2364,7 +2468,7 @@ function detectFrameTiles(img: HTMLImageElement): FrameBox[] {
     if (!nw || !nh) return [];
     const w = Math.min(nw, FRAME_DETECT_W);
     const h = Math.max(1, Math.round(nh * (w / nw)));
-    const mask = frameInkMask(imagePixels(img, w, h), w, h);
+    const mask = frameInkMask(imagePixels(img, w, h), w, h, frameInkMargin());
     const raw = splitStackedBoxes(mask, w, h, segmentFrameMask(mask, w, h));
     const boxes = raw
         // Ignore slivers, and anything spanning almost the whole frame in either
@@ -2771,7 +2875,7 @@ async function applyVideoCrop() {
         if ((i & 3) === 0) await new Promise(r => setTimeout(r, 0));
     }
     _videoCroppedUrls = urls;
-    renderVideoGrid();
+    renderVideoGrid(true);
     if (status) {
         const missed = total - tracked;
         status.textContent = `Cropped ${total} frame${total === 1 ? '' : 's'}. `
@@ -2784,7 +2888,7 @@ function resetVideoCrop() {
     _videoCroppedUrls = null;
     const status = document.getElementById('crop-status');
     if (status) status.textContent = 'Using whole frames.';
-    renderVideoGrid();
+    renderVideoGrid(true);
 }
 
 // Tuned by rendering the app's own full-page-with-highlight output and
@@ -3045,6 +3149,8 @@ async function createProjectFromVideoFrames() {
 
     beginHistory();
     releaseVideoFrames();
+    // The Define view's slider shows the sensitivity in use, which the crop editor's slider may have changed (KD06).
+    syncSensitivitySlider();
     switchView('define-symbols-view');
     setTimeout(() => { resizeCanvas(); drawCanvas(); }, 100);
 }
@@ -3076,6 +3182,9 @@ function audioBufferToWav(buf: AudioBuffer): ArrayBuffer {
     return ab;
 }
 
+/** The Upload view's offer of a PDF's whole sheet (src/ui/sheet-offer.ts): what was found outside its pages, and the teacher's choice. */
+let sheetOffer: SheetOffer | null = null;
+
 /** A canvas for one PDF page: the page reader (src/runtime/pdf.ts) draws on it. */
 function pageCanvas(width: number, height: number): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
@@ -3098,8 +3207,11 @@ async function openPdfFile(file: File): Promise<PdfReader> {
  * project from a PDF and to put a reopened project's pictures back, so both give
  * the same pixels.
  */
-async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ image: HTMLImageElement; width: number; height: number }> {
-    const { canvas } = await pdf.renderPage(pageNumber, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
+async function renderBoardPage(pdf: PdfReader, pageNumber: number, pageBox?: PageBox | null): Promise<{ image: HTMLImageElement; width: number; height: number }> {
+    // A page with no page box is drawn by exactly the call it always was.
+    const { canvas } = await pdf.renderPage(pageNumber, pageBox
+        ? { scale: PDF_PAGE_SCALE, pageBox, createCanvas: pageCanvas }
+        : { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas });
     // A canvas the browser cannot encode (empty, or too big) comes out as "data:,", which never loads:
     // waiting only for a load would wait for ever.
     const image = await decodeImage(canvas.toDataURL('image/png')).catch(() => {
@@ -3108,11 +3220,15 @@ async function renderBoardPage(pdf: PdfReader, pageNumber: number): Promise<{ im
     return { image, width: canvas.width, height: canvas.height };
 }
 
-async function processPdf(file: File) {
+/**
+ * The pages of a PDF, as the project's pages. `pageBoxes` is the teacher's choice of the whole sheet (KD55): for each
+ * page, how much wider than its own area it is read, or null for a page that stays as the PDF shows it.
+ */
+async function processPdf(file: File, pageBoxes: readonly (PageBox | null)[] | null = null) {
     const pdf = await openPdfFile(file);
     try {
         for (let i = 1; i <= pdf.pageCount; i++) {
-            const { image, width, height } = await renderBoardPage(pdf, i);
+            const { image, width, height } = await renderBoardPage(pdf, i, pageBoxes?.[i - 1]);
             appState.pages.push({ image, width, height, symbols: [], sequence: [] });
             dom.loadingMessage.textContent = `Processed page ${i} of ${pdf.pageCount}`;
         }
@@ -3141,6 +3257,7 @@ function switchView(viewId: string) {
               viewId === 'sync-view' ? 'sync' : 'result'].style.display = 'block';
     appState.currentView = viewId;
     if (viewId !== 'sync-view' && viewId !== 'result-view') stopShowingSongTiles();
+    if (viewId !== 'result-view') { alignPanel?.close(); versionsPanel?.close(); }
     
     // Toggle Mode-Specific UI elements
     if (viewId === 'define-symbols-view') {
@@ -3892,9 +4009,21 @@ function selectSimilarColors() {
     updateToolbarUI();
     drawCanvas();
 }
+/**
+ * How many tiles Delete would take, said in the tool's name and not in sight: the tool stays a picture with its word
+ * under it (KD110). Writing the count as the button's whole content took both away the first time anything was selected,
+ * so the count has an element of its own inside the tool, made the first time there is something to say.
+ */
 function updateToolbarUI() {
     const count = appState.interaction.selectedIndices.size;
-    dom.define.btnDelete.textContent = count > 0 ? `Delete Selected (${count})` : "Delete Selected";
+    const tool: HTMLElement = dom.define.btnDelete;
+    let said = tool.querySelector<HTMLElement>('.rail-count');
+    if (!said) {
+        said = document.createElement('span');
+        said.className = 'rail-count vh';
+        tool.appendChild(said);
+    }
+    said.textContent = count > 0 ? ` ${count} selected` : '';
 }
 // Scale that makes the songboard fit the width it has to live in.
 //
@@ -5325,21 +5454,24 @@ function pdfAreaSource(page: ProjectPage, box: { x: number; y: number; width: nu
     const asset = page.source ? assetStore.get(page.source.asset) : undefined;
     if (!page.source || !asset || asset.kind !== 'pdf' || !(box.width >= 1) || !(box.height >= 1)) return null;
     const pageNumber = page.source.page;
+    const pageBox = page.source.pageBox ?? null;   // a page read wider than its own area: the box is in the wider page's pixels
     const pageSize = { width: page.width, height: page.height };
     return {
-        source: pdfSourceId(asset.id, pageNumber), box, width: box.width, height: box.height, limit: Infinity, from: 'pdf',
+        source: pdfSourceId(asset.id, pageNumber, 'view', pageBox), box, width: box.width, height: box.height, limit: Infinity, from: 'pdf',
         make: async (scale) => {
             const reader = await sourcePdf(asset);
             // The tile's box is in pixels of the page as the app drew it from this PDF: if the page is not that size,
             // the box is not in its coordinates, and the tile keeps the picture cut from the page.
             const g = await reader.geometry(pageNumber);
-            if (Math.trunc(g.width * PDF_PAGE_SCALE) !== pageSize.width || Math.trunc(g.height * PDF_PAGE_SCALE) !== pageSize.height) {
+            const drawn = sizeWithPageBox({ width: Math.trunc(g.width * PDF_PAGE_SCALE), height: Math.trunc(g.height * PDF_PAGE_SCALE) }, pageBox, PDF_PAGE_SCALE);
+            if (drawn.width !== pageSize.width || drawn.height !== pageSize.height) {
                 throw new Error(`page ${pageNumber} of the board is not the size the project's page is`);
             }
             const size = sizeAtScale(box.width, box.height, scale);
             const { canvas } = await reader.renderArea(pageNumber, {
                 scale: PDF_PAGE_SCALE * scale,
                 area: { x: box.x * scale, y: box.y * scale, width: size.width, height: size.height },
+                ...(pageBox ? { pageBox } : {}),
                 createCanvas: sharpCanvas,
             });
             return sharpPicture(canvas, 'pdf');
@@ -5883,8 +6015,10 @@ function scaffoldStepFor(flatIdx: number): SequenceStep | undefined {
     return effectiveSequence()[flatIdx];
 }
 
+// Said in both views' lines: the one on show is the one a screen reader reads out (KD26).
 function announceScaffold(msg: string) {
     if (dom.scaffold.status) dom.scaffold.status.textContent = msg;
+    if (dom.scaffold.resultStatus) dom.scaffold.resultStatus.textContent = msg;
 }
 
 // Toggle-assign a single occurrence to a removal level. Re-tapping the same
@@ -6091,17 +6225,19 @@ function updateNavStripScaffold() {
 
 function updateScaffoldStatus() {
     const sc = appState.scaffold;
-    if (!dom.scaffold.status) return;
-    if (!sc.enabled) { dom.scaffold.status.textContent = ''; return; }
+    if (!dom.scaffold.status || !dom.scaffold.resultStatus) return;
+    if (!sc.enabled) { dom.scaffold.status.textContent = dom.scaffold.resultStatus.textContent = ''; return; }
     const assigned = appState.symbols.filter(s => s.removalLevel).length;
+    const p = sc.previewLevel === 0
+        ? 'full support'
+        : `stage ${sc.previewLevel} — stripped tiles show ${SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, sc.previewLevel)].says}`;
+    // The Result view's line says what its preview and its videos show; tiles are assigned on the Sync view (KD26).
+    dom.scaffold.resultStatus.textContent = `${assigned} tile(s) assigned. Previewing ${p}.`;
     const lvl = sc.selectedAssignmentLevel;
     if (lvl > 0) {
         const says = SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, lvl)].says;
         dom.scaffold.status.textContent = `Assigning stage ${lvl}: tap tiles to strip them back from stage ${lvl} onwards, where they show ${says}. ${assigned} tile(s) assigned so far.`;
     } else {
-        const p = sc.previewLevel === 0
-            ? 'full support'
-            : `stage ${sc.previewLevel} — stripped tiles show ${SCAFFOLD_MODE_LABELS[levelMaskMode(sc.levelModes, sc.previewLevel)].says}`;
         dom.scaffold.status.textContent = `${assigned} tile(s) assigned. Previewing ${p}. Choose a stage above to start assigning.`;
     }
 }
@@ -6568,12 +6704,13 @@ function updateRoundUI() {
     const label = dom.sync.roundRangeLabel;
     if (!label) return;
     const r = appState.round;
+    // The strip's marks follow the loop in every state: whole, a start alone, and none (KD17).
+    updateNavStripRoundMarks();
     if (r.start === -1) { label.textContent = 'No loop set — tap a tile, then "Set loop start".'; return; }
     const startTile = `Tile ${r.start + 1}`;
     if (r.end === -1) { label.textContent = `Loop start: ${startTile} — now set the loop end.`; return; }
     const gap = roundGapSeconds();
     label.textContent = `Loop: Tile ${r.start + 1} → ${r.end + 1} (2nd voice enters ${gap.toFixed(1)}s later) — turn on “Round” at the Preview step to use it.`;
-    updateNavStripRoundMarks();
 }
 
 // --- Canon geometry -------------------------------------------------------
@@ -7666,6 +7803,8 @@ function updateRoundCanonStatus() {
                 + finish;
         }
     }
+    // A canon's voices and its ending change how long the pictures run, and so how long a video will be.
+    showVideoLength();
 }
 
 // The first following voice of the canon that comes in (1 is Voice 2), or null when none has an entry.
@@ -7716,6 +7855,7 @@ async function setupResultView() {
     renderTriggerStrips();
     drawPreviewFrame(0);
     updatePreviewTransport();
+    void refreshAlignment();
     // Duration may not be known until the audio metadata loads; refresh the
     // time readout / scrubber range once it is.
     dom.sync.audio.addEventListener('loadedmetadata', updatePreviewTransport, { once: true });
@@ -7735,12 +7875,19 @@ async function setupResultView() {
  * Show only the settings the presentation mode uses: a group, or a single control, with `data-modes` is shown only in the
  * modes it lists (Round and Canon need the conveyor's lanes; the counts of tiles ahead and behind mean something only
  * where tiles ahead and behind are drawn). The drop-down's rows carry the same mark as their groups.
+ *
+ * A round or a canon that is switched on keeps its group, and its row, in every presentation. The others cannot draw
+ * it, and its group is where that is said and where it is switched off: hidden, the warning was never seen (KD27).
  */
 function applyModeOptions(mode: string) {
     const panel = dom.result.settingsPanel as HTMLElement | null;
     if (!panel) return;
+    const c = appState.styleConfig;
+    const inUse = [c.roundEnabled && 'drawer-round', c.canonEnabled && 'drawer-canon'];
     panel.querySelectorAll<HTMLElement>('[data-modes]').forEach((el) => {
-        const on = (el.getAttribute('data-modes') || '').split(/\s+/).includes(mode);
+        // The group this is: the drawer itself, or its row in the drop-down, an item holding the button that names it.
+        const group = el.id || el.querySelector<HTMLElement>(':scope > .style-picker-opt')?.dataset.drawer || '';
+        const on = (el.getAttribute('data-modes') || '').split(/\s+/).includes(mode) || inUse.includes(group);
         el.toggleAttribute('data-mode-off', !on);
     });
 }
@@ -9083,11 +9230,24 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 // Colours used to distinguish the voices/groups of a round or canon.
 const VOICE_NAMES = ['Group 1', 'Group 2', 'Group 3', 'Group 4'];
 
+/**
+ * Where the lanes' labels end, from the frame's left edge: the widest of them, so that every lane's row has the same
+ * room and its cards are one size from lane to lane. A label is drawn 12 units in, with 9 units of padding each side.
+ */
+function laneLabelsEnd(ctx: CanvasRenderingContext2D, labels: readonly string[], k: number): number {
+    ctx.save();
+    ctx.font = `bold ${13 * k}px sans-serif`;
+    const widest = Math.max(0, ...labels.map((label) => ctx.measureText(label).width));
+    ctx.restore();
+    return 12 * k + widest + 18 * k;
+}
+
 // Render the round: each voice is the same sequence shifted later by roundGap,
 // drawn in its own horizontal band, colour-coded, separated by divider lines.
 function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, voices: number, gap: number, loopStartTime: number) {
     const bandH = h / voices;
     const k = frameScale(ctx);
+    const labelsEnd = laneLabelsEnd(ctx, Array.from({ length: voices }, (_, v) => VOICE_NAMES[v % VOICE_NAMES.length]), k);
 
     for (let v = 0; v < voices; v++) {
         const tint = VOICE_COLORS[v % VOICE_COLORS.length];
@@ -9099,7 +9259,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 
         // Subtle band wash in the voice colour.
         ctx.save();
-        ctx.globalAlpha = 0.06;
+        ctx.globalAlpha = LANE_WASH;
         ctx.fillStyle = tint;
         ctx.fillRect(0, bandH * v, w, bandH);
         ctx.restore();
@@ -9171,7 +9331,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             const activeIdx = activeIndexAt(sampleTime);
             if (activeIdx !== -1) {
                 note(`voice ${v} ${activeIdx}`);
-                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint);
+                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, 0, Number.MAX_SAFE_INTEGER, labelsEnd);
             }
         }
 
@@ -9198,6 +9358,7 @@ function drawRoundFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, firstStart: number, lanes: readonly number[], preroll: number) {
     const bandH = h / lanes.length;
     const k = frameScale(ctx);
+    const labelsEnd = laneLabelsEnd(ctx, lanes.map((v) => 'Voice ' + (v + 1)), k);
     const beats = Math.max(1, Math.min(8, appState.styleConfig.canonCountInBeats || 4));
 
     const syms = appState.symbols;
@@ -9227,7 +9388,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
 
         // Subtle band wash in the voice colour.
         ctx.save();
-        ctx.globalAlpha = 0.06;
+        ctx.globalAlpha = LANE_WASH;
         ctx.fillStyle = tint;
         ctx.fillRect(0, bandH * lane, w, bandH);
         ctx.restore();
@@ -9288,7 +9449,7 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
             if (activeIdx >= 0 && activeIdx < syms.length) {
                 // Bound the context tiles to the same tiles, not just the active one.
                 note(`voice ${v} ${activeIdx}`);
-                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd);
+                drawVoiceConveyor(ctx, activeIdx, w, cy, bandH, tint, pStart, pEnd, labelsEnd);
             }
         }
 
@@ -9307,77 +9468,67 @@ function drawCanonFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     }
 }
 
-/** What a round's or canon's lane leaves clear above and below its tallest card, as a share of the lane's height. */
-const LANE_CLEAR = 0.06;
-
-// One voice's conveyor (prev / active / next) in a band centred at cy, with the
-// tiles sat on colour-coded cards so each group can follow its own colour.
+// One voice's row (the cards before, the card in focus, the cards after) in a band centred at cy, each tile sat on
+// a colour-coded card so that each group can follow its own colour. Every card in the row is one size (KD28;
+// src/runtime/lane-cards.ts), with its picture fitted inside it in the picture's own shape. The card in focus is
+// told from the others by its ring, its stronger colour and its full strength; the others fade as the style says.
 // `minIndex`/`maxIndex` bound the tiles this voice may show at all. A canon
 // follower sings only its own phrase (and, in its ending, the loop), so the faded
 // prev/next context tiles must stay inside it — otherwise a voice whose phrase starts at tile 10 shows tile 9
-// beside it, a tile that voice never sings. Defaults span the whole line, which
-// is what the round (every voice sings everything) wants.
-function drawVoiceConveyor(ctx: CanvasRenderingContext2D, activeIndex: number, w: number, cy: number, bandH: number, tint: string, minIndex: number = 0, maxIndex: number = Number.MAX_SAFE_INTEGER) {
+// beside it, a tile that voice never sings. A round gives the whole line, since every voice sings everything.
+// `clearLeft` is where the lanes' labels end (laneLabelsEnd): no card is drawn under one.
+function drawVoiceConveyor(
+    ctx: CanvasRenderingContext2D, activeIndex: number, w: number, cy: number, bandH: number, tint: string,
+    minIndex: number, maxIndex: number, clearLeft: number,
+) {
     const cfg = appState.styleConfig;
     const scaffoldLevel = currentScaffoldLevel();
-    const k = frameScale(ctx);
-    // A lane's row is sized to the lane: its tallest card (a tile at the largest of the three sizes, its padding, which
-    // grows with the row, and the highlighted card's ring, which grows with the frame) fits inside the lane with a clear
-    // margin above and below, whatever the sizes chosen and however many voices (KD67: at the first sizes the
-    // highlighted card was taller than its lane and crossed the dividers: at 360p, about 10 px into each lane beside a
-    // four-voice canon's lane of 90 px).
-    // Capped at k, so the row grows with the frame and is never larger than the conveyor's own.
-    const ring = 3 * k;
-    const tallest = 200 * Math.max(cfg.activeScale, cfg.nextScale, cfg.prevScale) + 2 * 12;
-    const rowScale = Math.max(0, Math.min(k, (bandH * (1 - 2 * LANE_CLEAR) - ring) / tallest));
-    const baseSize = 200 * rowScale;
-    const spacing = cfg.spacing * rowScale;
+    const card = laneCards({
+        frameWidth: w, laneHeight: bandH, scale: frameScale(ctx), labelEnd: clearLeft,
+        shape: laneCardShape(appState.symbols.map((s) => s.width / s.height)),
+        nextCount: cfg.nextCount, prevCount: cfg.prevCount, spacing: cfg.spacing,
+        tileScale: cfg.activeScale,
+    });
     const cx = w / 2;
+    // With one size of card the ring says which is in focus: the voice's colour, made to stand out from its lane.
+    const ring = ringColour(tint, cfg.backgroundColor);
 
-    const drawTile = (idx: number, x: number, scale: number, opacity: number, active: boolean) => {
+    const drawTile = (idx: number, x: number, opacity: number, active: boolean) => {
         const img = tileImage(idx);
         if (!img) return;
-        const size = baseSize * scale;
-        const ratio = Math.min(size / img.width, size / img.height);
-        const dw = img.width * ratio, dh = img.height * ratio;
-        const pad = (active ? 12 : 8) * rowScale;
-        const corner = 12 * rowScale;
+        const left = x - card.width / 2, top = cy - card.height / 2;
         ctx.save();
-        ctx.globalAlpha = opacity;
         // Colour-coded card behind the tile.
         ctx.fillStyle = tint;
         ctx.globalAlpha = opacity * (active ? 0.22 : 0.14);
-        roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
+        roundRect(ctx, left, top, card.width, card.height, card.pad);
         ctx.fill();
         if (active) {
             ctx.globalAlpha = opacity;
-            ctx.strokeStyle = tint;
-            ctx.lineWidth = ring;
-            roundRect(ctx, x - dw / 2 - pad, cy - dh / 2 - pad, dw + pad * 2, dh + pad * 2, corner);
+            ctx.strokeStyle = ring;
+            ctx.lineWidth = card.ring;
+            roundRect(ctx, left, top, card.width, card.height, card.pad);
             ctx.stroke();
         }
         ctx.globalAlpha = opacity;
-        const dx = x - dw / 2, dy = cy - dh / 2;
+        // The picture in its own shape, as large as the card's inside allows, in the card's middle.
+        const drawn = pictureInCard(card, img.width, img.height);
         // Staged scaffold removal (rounds/canons share the assignment per voice).
-        drawTilePicture(ctx, idx, img, dx, dy, dw, dh, scaffoldLevel);
+        drawTilePicture(ctx, idx, img, x - drawn.width / 2, cy - drawn.height / 2, drawn.width, drawn.height, scaffoldLevel);
         ctx.restore();
     };
 
     // Next — never past this voice's own last sung tile.
     const lastIdx = Math.min(maxIndex, appState.symbols.length - 1);
     for (let i = cfg.nextCount; i >= 1; i--) {
-        if (activeIndex + i <= lastIdx) {
-            drawTile(activeIndex + i, cx + i * spacing, cfg.nextScale * Math.pow(0.9, i - 1), cfg.nextOpacity * Math.pow(0.8, i - 1), false);
-        }
+        if (activeIndex + i <= lastIdx) drawTile(activeIndex + i, cx + i * card.step, cfg.nextOpacity * Math.pow(0.8, i - 1), false);
     }
     // Prev — never before this voice's own first sung tile.
     for (let i = 1; i <= cfg.prevCount; i++) {
-        if (activeIndex - i >= minIndex) {
-            drawTile(activeIndex - i, cx - i * spacing, cfg.prevScale * Math.pow(0.9, i - 1), cfg.prevOpacity * Math.pow(0.8, i - 1), false);
-        }
+        if (activeIndex - i >= minIndex) drawTile(activeIndex - i, cx - i * card.step, cfg.prevOpacity * Math.pow(0.8, i - 1), false);
     }
     // Active
-    drawTile(activeIndex, cx, cfg.activeScale, 1.0, true);
+    drawTile(activeIndex, cx, 1.0, true);
 }
 
 // --- Video Rendering ---
@@ -9488,11 +9639,288 @@ class RenderCancelled extends Error {
     constructor() { super('Render cancelled'); this.name = 'RenderCancelled'; }
 }
 
-// Decode the one track an export plays and work out how long the video runs.
-// Exactly ONE track per export: the Full video is the complete mix (the 'vocal' /
-// main track), the Backing video is the instrumental. Mixing both plays any
-// shared audio twice, which comes out doubled and echoing.
-async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' | 'backing') {
+// --- The backing track against the full track (docs/plan.md, "Alignment check") --------------------------------------
+//
+// A project with a full track and a backing track of the teacher's own has the two compared when it reaches the
+// Result view: decoded here, measured in a Worker (src/runtime/align.ts, src/audio/align.ts). What the check finds is
+// shown in one line under the preview. A correction changes what a Backing video plays only once it is accepted:
+// by the teacher (the line's "Line it up", or the panel, src/ui/align-panel.ts), or by the check itself for a project
+// just made here, when it is sure, and then it is said and can be undone. Each acceptance is one step of Undo, and
+// none is made while the teacher is on another view.
+//
+// The correction belongs to two tracks, named by content. `appState.alignment` is what the project holds; it is in
+// force only while the two tracks held are those two. A board made from cards has tracks the app makes itself, which
+// line up by construction: it has no check and no correction.
+
+/** The check of the two tracks held. Not part of the project: it is found again whenever it is needed. */
+const alignRun = {
+    /** The two files the check is of, as held; how long each is, once the check has decoded them; and their content. */
+    files: null as { full: File; backing: File; seconds?: { full: number; backing: number } } | null,
+    hashes: null as { full: string; backing: string } | null,
+    phase: 'none' as AlignView['phase'],
+    check: null as AlignmentCheck | null,
+    /** Stops the Worker of a check still running. */
+    cancel: null as (() => void) | null,
+    /** Counts the checks begun, so one overtaken by another changes nothing when it ends. */
+    run: 0,
+    /** The correction held was applied by the check itself, and has not been said to be anyone's choice since. */
+    auto: false,
+    /** The project was made here from its files, so a sure result is applied by itself. One opened from a file is not. */
+    fresh: false,
+    /** A result to apply by itself that arrived while the teacher was on another view: it waits for the Result view. */
+    waiting: null as ModelAlignment | null,
+};
+let alignPanel: AlignPanel | null = null;
+/** What the project about to begin holds: set by the two ways a project begins with something to say, and taken once. */
+let alignmentToBegin: { held: ModelAlignment | null; fresh: boolean } | null = null;
+let versionsPanel: VersionsPanel | null = null;
+/** The Reduced vocal the project about to begin holds: set where a project is opened from a file, and taken once. */
+let versionsToBegin: ModelVersions | null = null;
+
+/** Whether the open project has two tracks of the teacher's own to compare. */
+function alignmentApplies(): boolean {
+    return !!appState.files.audioVocal && !!appState.files.audioBacking && appState.mode !== 'board'
+        && makeVariant === null && !makeActive && !appState.origin.resources?.length;
+}
+
+async function trackHashes(): Promise<{ full: string; backing: string } | null> {
+    const { audioVocal, audioBacking } = appState.files;
+    if (!audioVocal || !audioBacking) return null;
+    const [full, backing] = await Promise.all([assetOfFile(audioVocal, 'audio'), assetOfFile(audioBacking, 'audio')]);
+    return full && backing ? { full: full.id, backing: backing.id } : null;
+}
+
+/** Whether the check on hand is of the two files held now. */
+const alignRunCurrent = (): boolean =>
+    !!alignRun.files && alignRun.files.full === appState.files.audioVocal && alignRun.files.backing === appState.files.audioBacking;
+
+/** What the line and the panel show. */
+function alignView(): AlignView {
+    const applies = alignmentApplies();
+    const current = applies && alignRunCurrent();
+    return {
+        applies,
+        phase: current ? alignRun.phase : 'none',
+        check: current ? alignRun.check : null,
+        hashes: current ? alignRun.hashes : null,
+        held: current && alignmentHolds(appState.alignment, alignRun.hashes) ? appState.alignment : null,
+        auto: current && alignRun.auto,
+    };
+}
+
+/** The correction in force: the one the project holds, if it was made for exactly the two tracks held now. */
+async function alignmentInForce(): Promise<ModelAlignment | null> {
+    const held = appState.alignment;
+    if (!held || !alignmentApplies()) return null;
+    return alignmentHolds(held, await trackHashes()) ? held : null;
+}
+
+/** The backing track as a Backing video plays it: where the full track is, once a correction is in force. */
+async function alignedBacking(audioCtx: BaseAudioContext, buffer: AudioBuffer): Promise<AudioBuffer> {
+    const held = await alignmentInForce();
+    if (!held || !alignmentMoves(held)) return buffer;
+    return correctRecording(buffer, held, (channels, length, rate) => audioCtx.createBuffer(channels, length, rate));
+}
+
+function showAlignment() {
+    alignPanel?.show();
+    // What the check finds, and what is accepted, is also what says whether the two tracks may be mixed.
+    versionsPanel?.show();
+    // And a correction, or a Reduced vocal, can change how long a video's sound is.
+    showVideoLength();
+}
+
+/** Take up a correction, or none: one step of Undo, and the line and the panel follow. */
+function acceptAlignment(next: ModelAlignment | null, auto = false) {
+    appState.alignment = next;
+    alignRun.auto = auto;
+    saveHistoryState();
+    showAlignment();
+}
+
+/** Let go of the check on hand, stopping it if it is still running. */
+function clearAlignCheck() {
+    alignRun.run++;
+    alignRun.cancel?.();
+    alignRun.cancel = null;
+    alignRun.files = null;
+    alignRun.hashes = null;
+    alignRun.phase = 'none';
+    alignRun.check = null;
+    alignRun.auto = false;
+    alignRun.waiting = null;
+}
+
+/** A project begins: the last one's check and correction are not its own. */
+function beginAlignment() {
+    const begin = alignmentToBegin;
+    alignmentToBegin = null;
+    alignPanel?.close();
+    clearAlignCheck();
+    appState.alignment = begin?.held ?? null;
+    alignRun.fresh = begin?.fresh ?? false;
+    versionsPanel?.close();
+    appState.versions = versionsToBegin;
+    versionsToBegin = null;
+    showAlignment();
+}
+
+/** One of the two tracks, decoded. */
+const decodeTrack = async (ctx: BaseAudioContext, file: File): Promise<AudioBuffer> => ctx.decodeAudioData(await file.arrayBuffer());
+
+/** Both tracks, decoded for the panel's listening loop. */
+async function decodeBothTracks(ctx: BaseAudioContext): Promise<{ full: AudioBuffer; backing: AudioBuffer }> {
+    const { audioVocal, audioBacking } = appState.files;
+    if (!audioVocal || !audioBacking) throw new Error('The project does not have two tracks.');
+    const [full, backing] = await Promise.all([decodeTrack(ctx, audioVocal), decodeTrack(ctx, audioBacking)]);
+    return { full, backing };
+}
+
+/**
+ * Compare the two tracks held, unless that has been done (or is being done) for these very files. Called when the
+ * Result view opens. The result changes nothing by itself, with one exception the plan sets: in a project just made
+ * here, a result the check is sure of is applied, said in the line, and is one step of Undo.
+ */
+async function refreshAlignment() {
+    if (!alignmentApplies()) {
+        clearAlignCheck();
+        showAlignment();
+        return;
+    }
+    if (alignRunCurrent() && (alignRun.phase === 'checking' || alignRun.phase === 'done')) {
+        const waiting = alignRun.waiting;
+        alignRun.waiting = null;
+        if (waiting && !appState.alignment) acceptAlignment(waiting, true);
+        else showAlignment();
+        return;
+    }
+    clearAlignCheck();
+    const run = alignRun.run;
+    const files: NonNullable<typeof alignRun.files> = { full: appState.files.audioVocal!, backing: appState.files.audioBacking! };
+    alignRun.files = files;
+    alignRun.phase = 'checking';
+    showAlignment();
+    try {
+        const hashes = await trackHashes();
+        if (run !== alignRun.run) return;
+        if (!hashes) throw new Error('A track could not be read.');
+        alignRun.hashes = hashes;
+        // Any rate will do for measuring: the check works at 22.05 kHz, and this is twice that.
+        const ctx = new OfflineAudioContext(1, 1, 44100);
+        const [full, backing] = await Promise.all([decodeTrack(ctx, files.full), decodeTrack(ctx, files.backing)]);
+        // How long the two tracks are, for the lines that say how long a video will be (showVideoLength, which
+        // showAlignment calls when the check has answered).
+        files.seconds = { full: full.duration, backing: backing.duration };
+        if (run !== alignRun.run) return;
+        const work = alignInWorker(pcmOf(full), pcmOf(backing));
+        alignRun.cancel = work.cancel;
+        const check = await work.result;
+        if (run !== alignRun.run) return;
+        alignRun.cancel = null;
+        alignRun.check = check;
+        alignRun.phase = 'done';
+        const sure = alignRun.fresh && !appState.alignment ? sureCorrection(check) : null;
+        if (sure) {
+            const found: ModelAlignment = {
+                ...sure,
+                levelDb: Math.round(check.levelDb * 100) / 100,
+                confidence: Math.round(check.confidence * 1000) / 1000,
+                status: check.status,
+                method: 'auto',
+                checked: false,
+                checkedHashes: { ...hashes },
+            };
+            // Applied where its line can be read. A teacher who has gone back to another view meanwhile (to tap the
+            // song again, say) is not given a new step of Undo under their hands: it waits for them to come back.
+            if (appState.currentView === 'result-view') {
+                acceptAlignment(found, true);
+                return;
+            }
+            alignRun.waiting = found;
+        }
+    } catch (e) {
+        if (run !== alignRun.run) return;
+        if ((e as Error)?.name !== 'AbortError') console.warn('The backing track could not be checked against the full track:', e);
+        alignRun.cancel = null;
+        alignRun.phase = 'failed';
+    }
+    showAlignment();
+}
+
+// ---- Named versions: Full, Reduced vocal, Backing only -------------------------------------------------------------
+//
+// One project, one set of pictures and cue times, three versions of its sound (src/audio/versions.ts). Full and
+// Backing only are the two tracks, as they always were. The Reduced vocal is the two mixed so that the singing is
+// quieter, at a level the teacher chooses in its panel (src/ui/versions-panel.ts). `appState.versions` is what the
+// project holds: nothing until a teacher makes the version, and then its level. Each change is one step of Undo.
+//
+// Whether the two tracks may be mixed is never held. It is worked out each time it is asked, from the check of the
+// two tracks held and from what the teacher has accepted, and a mix that may not be made is not made: the panel says
+// why, and the export refuses.
+
+/** Whether a Reduced vocal may be made of the two tracks held now, with what gain and from where; or why not. */
+function reducedNow(): Reduced {
+    const v = alignView();
+    return reducedVocal({
+        two: v.applies,
+        phase: v.phase,
+        check: v.check,
+        held: v.held ? { offsetSec: v.held.offsetSec, driftPpm: v.held.driftPpm, checked: v.held.checked } : null,
+    });
+}
+
+/** What the Reduced vocal's button and panel show. */
+function versionsView(): VersionsView {
+    return {
+        // A project with both of the teacher's own tracks: the line the button is on is shown for no other.
+        applies: alignmentApplies(),
+        held: appState.versions,
+        reduced: reducedNow(),
+        songSec: dom.sync.audio.duration || 0,
+        previewSec: dom.sync.audio.currentTime || 0,
+    };
+}
+
+/** Take up the versions the project holds, or none: one step of Undo, and the panel follows. */
+function acceptVersions(next: ModelVersions | null) {
+    appState.versions = next;
+    saveHistoryState();
+    versionsPanel?.show();
+    showVideoLength();   // a Reduced vocal made or removed is a video more or fewer
+}
+
+/**
+ * The Reduced vocal's sound: the two tracks decoded in the given context, the backing track read where the mix reads
+ * it, and the two added with the singing at the version's level. Refused, with the reason, where the project has no
+ * Reduced vocal or its two tracks may not be mixed: nothing is mixed anyway.
+ */
+async function reducedVocalSound(audioCtx: BaseAudioContext): Promise<AudioBuffer> {
+    const versions = appState.versions;
+    if (!versions) throw new ExportFailure('not-mixed', 'not-made');
+    const allowed = reducedNow();
+    if (allowed.ok === false) throw new ExportFailure('not-mixed', allowed.why);
+    // Each recording is held only as long as it is needed: a three-minute song is some 70 MB a track, decoded.
+    let full: AudioBuffer, backing: AudioBuffer;
+    try {
+        ({ full, backing } = await decodeBothTracks(audioCtx));
+    } catch (e) {
+        throw new ExportFailure('decode', e);
+    }
+    const make = (channels: number, length: number, rate: number) => audioCtx.createBuffer(channels, length, rate);
+    if (placeMoves(allowed.place)) backing = await correctRecording(backing, allowed.place, make);
+    return mixRecording(full, backing, versions.reducedVocal.voice, allowed.gain, make);
+}
+
+// Decode what an export plays and work out how long the video runs.
+// The Full video plays ONE track, the complete mix (the 'vocal' / main track), and the Backing video ONE, the
+// instrumental: each exactly as before there were versions. Only the Reduced vocal adds the two, and only where they
+// are one recording, lined up, with the gains that make the band as loud as it was (reducedVocalSound): two tracks
+// simply played together play what they share twice, which comes out doubled and echoing.
+async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: VersionKind) {
+    if (mode === 'reduced') {
+        const mixed = await reducedVocalSound(audioCtx);
+        return { buffer: mixed, dur: Math.max(mixed.duration, tileTimelineDuration()) };
+    }
     let dur = 0;
     let buffer: AudioBuffer | null = null;
     const track = mode === 'full'
@@ -9505,6 +9933,9 @@ async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' |
         } catch (e) {
             throw new ExportFailure('decode', e);
         }
+        // A Backing video plays the backing track where the full track is, once a correction has been accepted. Until
+        // then, and for a pair that lines up, it plays the track exactly as its file has it.
+        if (mode === 'backing') buffer = await alignedBacking(audioCtx, buffer);
         dur = Math.max(dur, buffer.duration);
     }
     // The video must span the whole synced song even for a backing render with no
@@ -9520,9 +9951,12 @@ async function exportAudioAndDuration(audioCtx: BaseAudioContext, mode: 'full' |
 }
 
 // How long the tiles need, independent of any audio: the last tile's end plus a
-// short tail, extended past the leader for a canon's following voices — each
-// fires at its entry tile and only then sings its phrase, so the video has to
-// outlast the leader or the later voices are cut off mid-phrase.
+// short tail, extended for a canon to the last of its voices to stop. Each
+// following voice fires at its entry tile and only then sings its phrase, so the
+// video has to outlast the leader's line or the later voices are cut off
+// mid-phrase; and the leader sings its ending loop after its line, which can run
+// on after the last following voice has stopped. The video keeps that too (the
+// owner, 22 December 2026: "Retain the complete leader's ending loop").
 function tileTimelineDuration(): number {
     const syms = appState.symbols;
     if (!syms.length) return 0;
@@ -9530,13 +9964,74 @@ function tileTimelineDuration(): number {
     let dur = (last.endTime || last.startTime || 0) + 1.5;
     if (appState.styleConfig.canonEnabled) {
         const voices = Math.max(2, Math.min(4, appState.styleConfig.canonVoices || 2));
-        for (let v = 1; v < voices; v++) if (canonHasEntry(v)) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
+        for (let v = 0; v < voices; v++) if (canonHasEntry(v)) dur = Math.max(dur, canonVoiceEndTime(v) + 1.5);
     }
     return dur;
 }
 
-async function renderVideo(mode: 'full' | 'backing') {
+// ---- How long a video will be, said before it is made --------------------------------------------------------------
+//
+// A video runs as long as its sound or its pictures, whichever is longer (exportAudioAndDuration), and where the
+// pictures are the longer it ends in pictures with no sound: nothing is played to fill the time (src/render.ts,
+// fitTrack). The page says both beside the video buttons before a video is made: how long it will be, always; and
+// where the sound ends, where pictures go on after it (src/runtime/video-length.ts has the words). The lengths are
+// worked out as an export works them out, so what is said is what is made. Nothing is decoded for it: the tracks'
+// lengths are read from decodes the app has made already, the song's for its waveform and, with two tracks, the
+// check's of the two.
+
+/** The rate a corrected track's length is worked out at: a length in seconds is the same at any, to a sample. */
+const LENGTH_RATE = 48000;
+/** How long the backing track's sound is once it is put where `place` says (src/audio/align-apply.ts). */
+const placedSeconds = (sec: number, place: { offsetSec: number; driftPpm: number }): number =>
+    correctedLength(Math.round(sec * LENGTH_RATE), LENGTH_RATE, place) / LENGTH_RATE;
+
+/**
+ * The videos the page offers, each as an export would make it now: how long it runs, and where its sound ends. None
+ * while a track's length is not known: a song that could not be read, or two tracks the check has not decoded. So
+ * none for a video made from a Create page or a ready-made activity either: their two tracks are the app's own, which
+ * have no check (alignmentApplies), and those pages say what they have to say of them.
+ */
+function videoLengths(): VersionLength[] {
+    const { audioVocal, audioBacking } = appState.files;
+    const pictures = tileTimelineDuration();
+    if (!audioVocal || !audioBacking) {
+        // One track, decoded for the waveform as the project was made or opened: the Full video plays it, and the
+        // Backing video is the same pictures for as long.
+        const song = audioVocal || audioBacking ? appState.audioBuffer : null;
+        return song ? [versionLength('Full video', song.duration, pictures)] : [];
+    }
+    // Two tracks, decoded for the check of the two.
+    const seconds = alignRunCurrent() ? alignRun.files!.seconds : undefined;
+    if (!seconds) return [];
+    const lengths = [versionLength('Full video', seconds.full, pictures)];
+    // The Backing video plays the backing track where the correction in force puts it (alignedBacking).
+    const held = alignView().held;
+    lengths.push(versionLength('Backing video', held && alignmentMoves(held) ? placedSeconds(seconds.backing, held) : seconds.backing, pictures));
+    // The Reduced vocal, once made and while it may be: the two tracks mixed, as long as the longer.
+    const reduced = appState.versions ? reducedNow() : null;
+    if (reduced && reduced.ok !== false) {
+        const placed = placeMoves(reduced.place) ? placedSeconds(seconds.backing, reduced.place) : seconds.backing;
+        lengths.push(versionLength('Reduced vocal video', Math.max(seconds.full, placed), pictures));
+    }
+    return lengths;
+}
+
+/** Say how long the video will be, and where its sound ends if pictures go on after it. */
+function showVideoLength() {
+    const note = document.getElementById('length-note')!;
+    const tail = document.getElementById('length-tail')!;
+    const words = lengthWords(videoLengths());
+    note.textContent = words.length;
+    tail.textContent = words.tail;
+    tail.hidden = words.tail === '';
+    tail.title = words.more;
+}
+
+async function renderVideo(mode: VersionKind) {
     if (!appState.files.audioVocal && !appState.files.audioBacking) { showExportMessage(exportMessage(new ExportFailure('no-song'))); return; }
+    // The file's name says which version it is, and a Reduced vocal's level as the export starts. (A Reduced vocal that
+    // may not be made is refused where its sound is made, reducedVocalSound, and told as any export's failure is.)
+    const tag = fileTag(mode, appState.versions?.reducedVocal.voice);
     // A normal export renders the single scaffold stage currently previewed (full support when the stages are off).
     scaffoldRenderLevelOverride = null;
     // The stage previewed as the export starts is the one every frame draws and the name says, whatever happens
@@ -9551,13 +10046,13 @@ async function renderVideo(mode: 'full' | 'backing') {
             mode, stage, dur, audioBuffer: buffer, signal: ctx.signal,
             onProgress: ctx.progress,
         });
-        downloadBlob(job.blob, `${projectFileBase()}${stageTag}${mode === 'backing' ? '_backing' : '_full'}.${job.ext}`);
+        downloadBlob(job.blob, `${projectFileBase()}${stageTag}${tag}.${job.ext}`);
         showSaveNote(savedVideoNote([job.ext]));
     });
 }
 
 /** The song an export plays, and how long its video runs: decoded in a context of its own, closed however it ends. */
-async function decodeForExport(mode: 'full' | 'backing') {
+async function decodeForExport(mode: VersionKind) {
     const probe = new AudioContext();
     try {
         return await exportAudioAndDuration(probe, mode);
@@ -9736,7 +10231,7 @@ function showExportMessage(msg: ExportMessage) {
  * will start, or the sound will not.
  */
 async function renderJobRealtime(opts: {
-    mode: 'full' | 'backing';
+    mode: VersionKind;
     stage: number | null;          // scaffold stage to draw; null = whatever is previewed
     dur: number;
     audioBuffer: AudioBuffer | null;
@@ -10736,7 +11231,7 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         pages: appState.pages.map(page => ({
             width: page.width,
             height: page.height,
-            ...(page.source ? { source: { ...page.source } } : {}),
+            ...(page.source ? { source: copySource(page.source) } : {}),
             legacySequence: [...page.sequence],
             tiles: page.symbols.map(s => ({
                 id: s.id,
@@ -10772,6 +11267,8 @@ function snapshotOfApp(sources: ProjectSources): AppSnapshot {
         assets: sources.assets,
         audio: sources.audio,
         ...(appState.origin.resources?.length ? { resources: appState.origin.resources } : {}),
+        ...(appState.alignment ? { alignment: appState.alignment } : {}),
+        ...(appState.versions ? { versions: appState.versions } : {}),
     };
 }
 
@@ -11271,6 +11768,10 @@ interface PreparedProject {
     gridConfig: typeof appState.gridConfig;
     scaffold: ScaffoldConfig;
     latencyOffset: number;
+    /** The backing track's place against the full track, where the file holds one for its two tracks. */
+    alignment: ModelAlignment | null;
+    /** The Reduced vocal version, where the file holds one. */
+    versions: ModelVersions | null;
     pages: ProjectPage[];
     globalSequence: SequenceStep[];
     round: { start: number; end: number };
@@ -11409,7 +11910,7 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
             image: img,
             width: canvas.width,
             height: canvas.height,
-            ...(pageData.source ? { source: { ...pageData.source } } : {}),
+            ...(pageData.source ? { source: copySource(pageData.source) } : {}),
             symbols,
             sequence: [...(pageData.legacySequence ?? [])],
         });
@@ -11463,6 +11964,8 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
         gridConfig: draft.settings.grid,
         scaffold: draft.settings.scaffold,
         latencyOffset: draft.settings.latencyOffset,
+        alignment: draft.alignment ?? null,
+        versions: draft.versions ?? null,
         pages,
         globalSequence,
         round: { start: draft.round.start, end: draft.round.end },
@@ -11540,6 +12043,8 @@ const seeSongHost: ProjectHost<PreparedProject> = {
         (window as any)._originalPageBackgrounds = [...appState.pages];
 
         // Re-save history starting state
+        alignmentToBegin = { held: c.alignment, fresh: false };   // a project that exists: nothing changes until the teacher applies it
+        versionsToBegin = c.versions;
         beginHistory();
 
         // On a page for making boards it holds its own tracks only. Another track held there was the board before's: it is
@@ -11714,7 +12219,7 @@ async function drawBoardPages(plan: readonly BoardPagePlan[], boards: readonly O
                     reader = await openPdfFile(board.file);
                     readers.set(board.asset, reader);
                 }
-                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage));
+                drawn.set(step.page, await renderBoardPage(reader, step.sourcePage, step.pageBox));
             } else {
                 const image = await loadBoardImage(board.file);
                 drawn.set(step.page, { image, width: image.naturalWidth, height: image.naturalHeight });
@@ -11828,7 +12333,7 @@ async function restoreBoardPages(plan: readonly BoardPagePlan[], boards: readonl
         const was = pictureNames.peek(page.image);
         if (was) replacedPictures.add(was);
         page.image = image;
-        page.source = { asset: step.asset, page: step.sourcePage };
+        page.source = { asset: step.asset, page: step.sourcePage, ...(step.pageBox ? { pageBox: { ...step.pageBox } } : {}) };
         if (backgrounds && backgrounds[step.page]) backgrounds[step.page].image = image;
         restored.push(step.page);
         const board = used.get(step.asset);
@@ -12528,6 +13033,9 @@ function projectSnapshot(): string {
         gridConfig: appState.gridConfig,
         scaffold: appState.scaffold,
         latencyOffset: appState.interaction.latencyOffset,
+        // Only when there is one, so every other snapshot reads as it always did.
+        ...(appState.alignment ? { alignment: appState.alignment } : {}),
+        ...(appState.versions ? { versions: appState.versions } : {}),
     });
 }
 
@@ -12553,6 +13061,7 @@ function beginHistory() {
     hideMarksNote();         // and so does a note of what an edit of that project cleared
     undoStack.length = 0;
     redoStack.length = 0;
+    beginAlignment();        // and so does the check of that project's two tracks, and any correction it held
     saveHistoryState();
 }
 
@@ -12623,6 +13132,10 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         syncSensitivitySlider();   // the slider moves with the tiles it detected (KD39)
         appState.interaction.latencyOffset = data.latencyOffset || 0;
         syncLatencyControl();   // the slider and its number show the correction put back (KD73)
+        appState.alignment = alignmentOf(data.alignment);   // the backing track's correction, or none, as the step had it
+        appState.versions = versionsOf(data.versions);      // and the Reduced vocal, or none
+        alignRun.auto = false;
+        showAlignment();
         appState.globalSequence = Array.isArray(data.globalSequence) ? data.globalSequence : [];
         appState.round = (data.round && typeof data.round.start === 'number') ? data.round : { start: -1, end: -1 };
         appState.scaffold = normalizeScaffold(data.scaffold);

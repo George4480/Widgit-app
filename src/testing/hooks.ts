@@ -15,6 +15,13 @@ import { pickExportFormat, pickVideoCodec, renderFast, type SoundShape, type Vid
 import type { SetDoor } from '../workspace/open-made';
 import type { CacheStats } from '../images';
 import type { PackageLimits } from '../project';
+import { adviceFor, type AlignmentCheck } from '../audio/align';
+import { alignInWorker, pcmOf } from '../runtime/align';
+import type { AlignPanel, AlignView } from '../ui/align-panel';
+import type { ModelAlignment } from '../project';
+import { ExportFailure, failureKind } from '../runtime/export-failure';
+import type { VersionsPanel, VersionsView } from '../ui/versions-panel';
+import type { SheetOffer } from '../ui/sheet-offer';
 
 /** What index.tsx hands over. Nothing here is reachable from production code. */
 export interface TestInternals {
@@ -62,6 +69,26 @@ export interface TestInternals {
     };
     undoStack: string[];
     redoStack: string[];
+    /** The backing track against the full track: the check of the two tracks held, and the correction the project holds. */
+    alignment: {
+        view(): AlignView;
+        /** Compare the two tracks held, as opening the Result view does. */
+        refresh(): Promise<void>;
+        /** The correction a Backing video would be made with now. */
+        inForce(): Promise<ModelAlignment | null>;
+        panel(): AlignPanel | null;
+        /** Let go of the check on hand, stopping it if it is running. */
+        forget(): void;
+    };
+    /** The song's named versions: what the project holds, and whether its two tracks may be mixed. */
+    versions: {
+        view(): VersionsView;
+        panel(): VersionsPanel | null;
+        /** The Reduced vocal's sound as an export has it, decoded in the given context. Refused where it may not be made. */
+        sound(ctx: BaseAudioContext): Promise<AudioBuffer>;
+    };
+    /** The Upload view's offer of a PDF's whole sheet (src/ui/sheet-offer.ts). */
+    sheetOffer(): SheetOffer | null;
     resultCanvas(): HTMLCanvasElement;
     /** The preview audio element's position; the preview draws at this time. */
     previewTime(): number;
@@ -402,6 +429,34 @@ export function installTestHooks(I: TestInternals) {
         },
 
         /**
+         * The alignment check on the two songs the project holds, in its Worker (src/runtime/align.ts): each decoded by
+         * the browser at `rate`, mixed to one channel on the page and handed over. `stereo` gives each recording two
+         * channels first, as a stereo file has. `ms` is from the mixing to the Worker's answer, and `ticks` counts the
+         * turns of a 10 ms timer in that time, which shows whether the page went on answering. Null where the project
+         * has not both songs. It reads; nothing the project holds changes.
+         */
+        async alignSongs(opts: { rate?: number; stereo?: boolean } = {}): Promise<{ check: AlignmentCheck; ms: number; ticks: number; rate: number; seconds: number[]; channels: number } | null> {
+            const full = S.files.audioVocal, backing = S.files.audioBacking;
+            if (!full || !backing) return null;
+            const rate = opts.rate ?? 48000;
+            const decoded = await Promise.all([full, backing].map(async (file) => new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer())));
+            const recordings = decoded.map((audio) => {
+                const data = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
+                const channels = opts.stereo && data.length === 1 ? [data[0], data[0]] : data;
+                return { sampleRate: audio.sampleRate, numberOfChannels: channels.length, getChannelData: (c: number) => channels[c] };
+            });
+            let ticks = 0;
+            const timer = setInterval(() => { ticks++; }, 10);
+            const started = performance.now();
+            try {
+                const check = await alignInWorker(pcmOf(recordings[0]), pcmOf(recordings[1])).result;
+                return { check, ms: performance.now() - started, ticks, rate, seconds: decoded.map((audio) => audio.duration), channels: recordings[0].numberOfChannels };
+            } finally {
+                clearInterval(timer);
+            }
+        },
+
+        /**
          * The full song's samples from `from` to `to` seconds, as the browser decodes it (the first channel), with the
          * rate: for a test that listens to the song a board of cards was made with. It reads; nothing changes.
          */
@@ -453,6 +508,25 @@ export function installTestHooks(I: TestInternals) {
                 direction: t.direction || '', custom: !!t.customImage,
             })),
         })),
+        /** How much wider than its PDF's own page area each page is read (src/project/page-box.ts): null for a page that is not. */
+        getPageBoxes: () => S.pages.map((p) => (p.source?.pageBox ? { ...p.source.pageBox } : null)),
+        /**
+         * Each page's picture as the project holds it: its size, and the SHA-256 of its pixels (RGBA). Not a state
+         * accessor: a picture is the same after a save and a reopen only where it is drawn from the same part of the
+         * same file.
+         */
+        async pageHashes(): Promise<{ width: number; height: number; sha256: string }[]> {
+            const out = [];
+            for (const p of S.pages) {
+                const image = p.image as HTMLImageElement;
+                const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+                const ctx = canvas.getContext('2d')!;
+                ctx.drawImage(image, 0, 0);
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', ctx.getImageData(0, 0, canvas.width, canvas.height).data));
+                out.push({ width: canvas.width, height: canvas.height, sha256: [...digest].map((b) => b.toString(16).padStart(2, '0')).join('') });
+            }
+            return out;
+        },
         /** Whether each tile keeps its picture's shape when resized (runtime only, so not part of getPages' committed states). */
         getKeepShape: () => S.pages.map((p) => p.symbols.map((t) => t.keepShape !== false)),
         /** Each tile's own picture (its address, a data URL for a card), or null for a tile cut from the page. Not a state accessor. */
@@ -519,7 +593,88 @@ export function installTestHooks(I: TestInternals) {
                 unisonFinish: c.canonUnisonFinish, countdown: c.canonCountdown, countInBeats: c.canonCountInBeats,
             };
         },
-        getTiming: () => ({ latencyOffset: S.interaction.latencyOffset }),
+        /** The project's own timing: the picture timing, and the backing track's correction where the project holds one (as its file would). */
+        getTiming: () => ({ latencyOffset: S.interaction.latencyOffset, ...(S.alignment ? { alignment: S.alignment } : {}) }),
+        /**
+         * The backing track against the full track: whether the project has the two to compare, where the check is and
+         * what it found, the correction the project holds for the two tracks held (`held`), whether a Backing video would
+         * be made with it now (`inForce`), and what the panel has in hand. It reads; nothing changes.
+         */
+        getAlignment: async () => {
+            const v = I.alignment.view();
+            const panel = I.alignment.panel();
+            const c = v.check;
+            return {
+                applies: v.applies,
+                phase: v.phase,
+                check: c ? {
+                    status: c.status, reason: c.reason ?? null, offsetSec: c.offsetSec, driftPpm: c.driftPpm, confidence: c.confidence,
+                    levelDb: c.levelDb, ranges: c.ranges, fullSec: c.fullSec, advice: adviceFor(c),
+                } : null,
+                held: v.held,
+                project: S.alignment,
+                auto: v.auto,
+                inForce: await I.alignment.inForce(),
+                open: panel?.isOpen() ?? false,
+                working: panel?.working() ?? null,
+            };
+        },
+        /** What the panel's listening loop is doing. */
+        getAlignLoop: () => I.alignment.panel()?.loop() ?? null,
+        /** Compare the two tracks held now, as opening the Result view does, and wait for the answer. */
+        alignRefresh: async () => {
+            await I.alignment.refresh();
+        },
+        /** Let go of the check on hand and compare the two tracks again, as a check that failed is tried again when the view is next opened. */
+        alignRecheck: async () => {
+            I.alignment.forget();
+            await I.alignment.refresh();
+        },
+        /**
+         * The song's versions: whether the project has any, the Reduced vocal it holds (as its file would), whether
+         * its two tracks may be mixed now (with the gain and the place the mix would use, or why not), and whether
+         * the panel is open. It reads; nothing changes.
+         */
+        getVersions: () => {
+            const v = I.versions.view();
+            return { applies: v.applies, project: S.versions, reduced: v.reduced, open: I.versions.panel()?.isOpen() ?? false };
+        },
+        /** The versions the project holds beyond its two tracks, as its file would: the Reduced vocal's level, or null. */
+        getSongVersions: () => S.versions,
+        /**
+         * What looking round the Upload view's PDF came to: whether it is still looking, what was found on each page,
+         * and whether the teacher has chosen the whole sheet. Null before the Upload view is set up.
+         */
+        getSheetOffer: () => I.sheetOffer()?.state() ?? null,
+        /** What the Reduced vocal panel's listening loop is doing. */
+        getVersionsHear: () => I.versions.panel()?.hear() ?? null,
+        /**
+         * The Reduced vocal's sound exactly as an export hands it to the encoder, with the two tracks decoded at `rate`:
+         * its shape, its peak, and `seconds` of its first channel from each of `from` (32-bit samples, base64). Where
+         * the app refuses to make it, what it refused with.
+         */
+        getReducedSound: async (rate: number, from: number[], seconds: number) => {
+            let sound: AudioBuffer;
+            try {
+                sound = await I.versions.sound(new OfflineAudioContext(1, 1, rate));
+            } catch (e) {
+                return { ok: false as const, kind: failureKind(e), cause: e instanceof ExportFailure ? String(e.cause) : String(e) };
+            }
+            const first = sound.getChannelData(0);
+            let peak = 0;
+            for (let ch = 0; ch < sound.numberOfChannels; ch++) {
+                const data = sound.getChannelData(ch);
+                for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+            }
+            const parts = from.map((at) => {
+                const start = Math.round(at * sound.sampleRate);
+                const bytes = new Uint8Array(first.slice(start, start + Math.round(seconds * sound.sampleRate)).buffer);
+                let text = '';
+                for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                return btoa(text);
+            });
+            return { ok: true as const, sampleRate: sound.sampleRate, channels: sound.numberOfChannels, length: sound.length, peak, parts };
+        },
         /** Selection, zoom, recording and picker state: what the UI is doing now. */
         getUi: () => {
             const i = S.interaction;

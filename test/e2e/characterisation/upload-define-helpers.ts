@@ -70,15 +70,18 @@ export async function openOrder(page: Page): Promise<void> {
     });
 }
 
-/** Upload a board and a song, press Start Project, and wait for the Define view. */
+/**
+ * Upload a board and a song, press Start Project, and wait for the Define view. `sheet` is the answer to give where
+ * the board is a PDF that keeps artwork outside its pages, and Start asks which to use (KD55).
+ */
 export async function startKaraoke(page: Page, opts: {
-    board?: string | (string | Payload)[]; audio?: string; title?: string;
+    board?: string | (string | Payload)[]; audio?: string; title?: string; sheet?: 'page' | 'whole';
 } = {}): Promise<void> {
     await openApp(page);
     if (opts.title !== undefined) await page.locator('#input-song-title').fill(opts.title);
     const board = typeof opts.board === 'object' ? opts.board : boardFiles(opts.board ?? 'a4p-4x4');
     await chooseFiles(page, [...board, fixtureFile(opts.audio ?? 'audio/song8-full-44k.wav')]);
-    await createProject(page);
+    await createProject(page, opts.sheet);
     await defineReady(page);
 }
 

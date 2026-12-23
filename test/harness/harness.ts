@@ -10,6 +10,7 @@ import pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { detectTiles, type DetectedBox } from '../../src/detect';
 import { hasWebCodecs, pickVideoCodec } from '../../src/render';
 import { openPdf, PDF_PAGE_SCALE } from '../../src/runtime/pdf';
+import { findSheet } from '../../src/runtime/pdf-sheet';
 import { clearMaskColorCache, drawContentMask, tileMaskColor, type ResolvedMaskMode } from '../../src/scaffold';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -258,6 +259,67 @@ const harness = {
                 });
             } finally {
                 await task.destroy();
+            }
+        }
+        return out;
+    },
+
+    /**
+     * What looking round each page of a PDF finds (src/runtime/pdf-sheet.ts) and, where it finds artwork, the page
+     * drawn that much wider: its size; how the page area inside it compares with today's drawing of the page, pixel
+     * for pixel; the ink left outside it in what was searched; and the tiles found on it and on today's page.
+     */
+    async findSheets(files: { name: string; b64: string }[], threshold: number) {
+        const out = [];
+        const pixels = (c: HTMLCanvasElement, x = 0, y = 0, w = c.width, h = c.height) => c.getContext('2d', { willReadFrequently: true })!.getImageData(x, y, w, h).data;
+        const boxes = async (c: HTMLCanvasElement) => detectTiles(await decode(c.toDataURL('image/png')), c.width, c.height, { threshold, minWidth: 20, minHeight: 20 })
+            .map((b: DetectedBox) => [b.x, b.y, b.width, b.height]);
+        for (const f of files) {
+            const pdf = await openPdf((data) => pdfjsLib.getDocument({ data }), bytes(f.b64));
+            try {
+                for (let n = 1; n <= pdf.pageCount; n++) {
+                    const began = performance.now();
+                    const search = await findSheet(pdf, n, pageCanvas);
+                    const ms = performance.now() - began;
+                    const today = (await pdf.renderPage(n, { scale: PDF_PAGE_SCALE, createCanvas: pageCanvas })).canvas;
+                    const row: Record<string, unknown> = {
+                        name: f.name, page: n, found: search.found, scale: search.scale, area: search.area, ms,
+                        searched: [search.canvas.width, search.canvas.height],
+                        today: { width: today.width, height: today.height, tiles: await boxes(today) },
+                    };
+                    if (search.found.kind === 'sheet') {
+                        const box = search.found.pageBox;
+                        const wide = (await pdf.renderPage(n, { scale: PDF_PAGE_SCALE, pageBox: box, createCanvas: pageCanvas })).canvas;
+                        const a = pixels(today), b = pixels(wide, box.left * PDF_PAGE_SCALE, box.top * PDF_PAGE_SCALE, today.width, today.height);
+                        let differing = 0, largest = 0, farthest = 0;
+                        for (let i = 0; i < a.length; i += 4) {
+                            const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+                            if (d === 0) continue;
+                            differing++;
+                            largest = Math.max(largest, d);
+                            const x = (i / 4) % today.width, y = Math.floor(i / 4 / today.width);
+                            farthest = Math.max(farthest, Math.min(x, y, today.width - 1 - x, today.height - 1 - y));
+                        }
+                        // The wider page's own rim: what was found is inside it, with clear paper round it.
+                        const all = pixels(wide);
+                        let rimInk = 0;
+                        for (let y = 0; y < wide.height; y++) for (let x = 0; x < wide.width; x++) {
+                            if (x >= 4 && x < wide.width - 4 && y >= 4 && y < wide.height - 4) continue;
+                            const i = (y * wide.width + x) * 4;
+                            if (all[i] < 240 || all[i + 1] < 240 || all[i + 2] < 240) rimInk++;
+                        }
+                        // A part of the wider page drawn on its own is that part of it (a tile's sharp picture is drawn so).
+                        const part = { x: 10, y: 14, width: 300, height: 220 };
+                        const alone = (await pdf.renderArea(n, { scale: PDF_PAGE_SCALE, area: part, pageBox: box, createCanvas: pageCanvas })).canvas;
+                        const p = pixels(alone), q = pixels(wide, part.x, part.y, part.width, part.height);
+                        let partDiffers = 0;
+                        for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) partDiffers++;
+                        row.wide = { width: wide.width, height: wide.height, differing, largest, farthest, rimInk, partDiffers, tiles: await boxes(wide) };
+                    }
+                    out.push(row);
+                }
+            } finally {
+                await pdf.destroy();
             }
         }
         return out;

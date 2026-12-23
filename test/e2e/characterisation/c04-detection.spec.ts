@@ -183,7 +183,7 @@ test.describe('@C04 re-detection and the selection', () => {
         await startKaraoke(page, { board: [gradedBoard()] });
         await clickTile(page, 8);
         expect((await hook(page, 'getUi')).selected).toEqual([8]);
-        await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+        await expect(deleteButton(page)).toHaveText('Delete 1 selected');
         await slider(page).fill('200');
         expect(await counts(page)).toEqual([3]);
         // Known defect: see known-defects/upload-define.spec.ts, "re-detection drops selected tiles that no longer exist, so the next canvas press does not throw".

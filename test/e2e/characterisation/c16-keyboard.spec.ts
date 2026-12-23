@@ -147,11 +147,18 @@ test.describe('@C16 typing and focused controls', () => {
         // With a slider or a checkbox focused, Ctrl+Z and Ctrl+Y undo and redo (KD50, fixed in B3), and Delete and
         // the other keys stay the control's own.
 
+        // A button of the Refine Grid view itself passes Delete on to the tiles: it is part of the editing surface. A
+        // control outside that view does not (KD136, in known-defects/upload-define.spec.ts).
         await startKaraoke(page);
         await clickTile(page, 0);
         await page.locator('#btn-zoom-in').focus();
         await page.keyboard.press('Delete');
         await expect.poll(() => tileCount(page)).toBe(15);
+        await clickTile(page, 0);
+        await page.locator('#btn-global-help').focus();
+        await page.keyboard.press('Delete');
+        await page.keyboard.press('Backspace');
+        expect(await tileCount(page)).toBe(15);
     });
 });
 

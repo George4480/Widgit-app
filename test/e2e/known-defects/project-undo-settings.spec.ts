@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/test';
-import { captureDownload, confirmDialog, dropFiles, hook, openApp, openFile, reportOf, saveProject, undoInfo } from '../support/app';
+import { captureDownload, confirmDialog, dropFiles, hook, loadProject, openApp, openFile, reportOf, saveProject, undoInfo } from '../support/app';
 import { ROOT, fixtureFile } from '../support/fixtures';
 import { acceptAllDialogs, holdFileRead } from '../support/hold';
 import { writePackage } from '../../../src/project';
@@ -922,7 +922,7 @@ test('after Undo puts a tile back in front of the selected one, Delete still tak
     await undoButton(page).click();
     await expect.poll(tiles).toEqual([true, false]);
     expect((await hook(page, 'getUi')).selected, 'the plain tile chosen, now second').toEqual([1]);
-    await expect(deleteButton(page)).toHaveText('Delete Selected (1)');
+    await expect(deleteButton(page)).toHaveText('Delete 1 selected');
     await deleteButton(page).click();
     expect(await tiles(), 'Delete took away the tile chosen, not the one Undo put back').toEqual([true]);
 });
@@ -1106,4 +1106,29 @@ test('the sync-issues warning takes the focus and closes on Escape, like the oth
     await expect.poll(async () => (await hook(page, 'getView')).view).toBe('sync-view');
     // Nothing is recorded, so the keyboard lands on the button that starts the recording.
     await expect(page.locator('#record-tap-button')).toBeFocused();
+});
+
+// KD135, read from the code by the review of 22 December and seen on 23 December: the report on a project that has
+// opened speaks See Song's words on every page.
+test.fail('on a page that makes a board of cards, the report on a project that has opened counts its cards as cards', {
+    tag: ['@known-defect', '@KD135', '@C12'],
+    annotation: {
+        type: 'known-defect',
+        description: 'The report\'s words are written in src/project/report.ts, which knows nothing of the page it is shown on: its first line counts "cues" (stepsLine), and it names the two tracks a Create page made by itself "The vocal track" and "The backing track" (trackLines). On a page that makes a board of cards the teacher placed cards and uploaded no track. The words wanted there belong to the page: they wait for the module that holds each page\'s own words (src/teach/place.ts, not on main yet), so that a page\'s words are written once.',
+    },
+}, async ({ page }) => {
+    await page.goto('/resource-creator-rhythm/');
+    await page.waitForFunction(() => !!(window as any).__seesongTest);
+    await page.evaluate(() => (window as any).__seesongTest.ready);
+    const tray = page.locator('#resource-tray');
+    for (const name of ['Cherry', 'Shh']) await tray.getByRole('button', { name: new RegExp(`^Place ${name}\\b`) }).click();
+    expect((await hook(page, 'getPages'))[0].tiles.length, 'two cards on the board').toBe(2);
+    const saved = (await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8');
+    await loadProject(page, saved, 'my-board.json');
+    const report = page.locator('#load-report');
+    await expect(report).toBeVisible();
+    const words = await report.innerText();
+    await report.getByRole('button', { name: 'OK' }).click();
+    expect(words, 'the report counts what opened').toMatch(/\b2 \w+/);
+    expect(words, 'the report on a board of two cards').toMatch(/\b2 cards\b/);
 });

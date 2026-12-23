@@ -25,6 +25,9 @@
 //   peak resident memory of the fresh page's own renderer once it has opened (the
 //   file's way into the page included). An older build has no package, so these
 //   measures too are new in a comparison.
+// On `long`, for a build with the alignment check (Release 1b, criterion 1b.7): the check on its two
+//   three-minute songs, in the Worker, each given two channels as a stereo file has: from the mixing on the page
+//   to the Worker's answer. An older build has no check, so this measure too is new in a comparison.
 //
 // SEESONG_BENCH_PROJECT replaces all three projects, for private runs.
 
@@ -305,6 +308,25 @@ test(`${PROJECT.long}: naming the board and the songs by their contents (SHA-256
         project: PROJECT.long, reps,
         files: files.map((f) => ({ ...f, subtleMs: round(f.subtleMs), plainMs: round(f.plainMs), megabytes: round(f.bytes / MB, 2) })),
     });
+});
+
+test(`${PROJECT.long}: the alignment check on its two songs, in the Worker`, async ({ page }) => {
+    await buildProject(page, PROJECT.long);
+    const has = await page.evaluate(() => typeof (window as any).__seesongTest.alignSongs === 'function');
+    test.skip(!has, 'This build has no alignment check, so there is nothing to time.');
+    // Three runs, and their median: the first also starts the Worker's script for the first time.
+    const runs: { ms: number; ticks: number; status: string; offsetMs: number; driftPpm: number; seconds: number[]; rate: number; channels: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+        const got = await hook(page, 'alignSongs', { stereo: true });
+        expect(got, 'the project holds a full song and a backing track').not.toBeNull();
+        runs.push({
+            ms: round(got!.ms), ticks: got!.ticks, status: got!.check.status, offsetMs: round(got!.check.offsetSec * 1000), driftPpm: round(got!.check.driftPpm),
+            seconds: got!.seconds.map((s) => round(s)), rate: got!.rate, channels: got!.channels,
+        });
+    }
+    expect(runs.every((r) => r.channels === 2), 'each song was handed over as two channels').toBe(true);
+    const sorted = runs.map((r) => r.ms).sort((a, b) => a - b);
+    record('alignment', { 'align-check-stereo': ms(sorted[1]) }, { project: PROJECT.long, runs });
 });
 
 test(`${PROJECT.long}: Save all, and opening the package in a fresh browser`, async ({ page, browser }) => {

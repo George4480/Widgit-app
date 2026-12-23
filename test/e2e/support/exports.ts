@@ -26,8 +26,8 @@ export const TITLE_SEC = 2.5;
 
 /**
  * One performance's length, as a Full export works it out: the longer of the
- * decoded track and the tiles (the last tile's end + 1.5 s, or a canon's
- * following voices).
+ * decoded track and the tiles (the last tile's end + 1.5 s, or the last of a
+ * canon's voices to stop + 1.5 s).
  */
 export async function songSec(page: Page): Promise<number> {
     const levels = (await hook(page, 'getStages')).config.levelCount + 1;

@@ -899,7 +899,8 @@
         /* A dialog still scrolls its own contents, but a drag past either end stops there. */
         .warning-modal-content { overscroll-behavior: contain; }
         .warning-modal-title {
-            color: #c5221f;
+            /* The theme's own danger colour, which is made to be read on the dialog. A fixed red was 1.9:1 there (KD69). */
+            color: var(--danger);
             margin-top: 0;
             display: flex;
             align-items: center;
@@ -2263,6 +2264,13 @@
         .stage-bottom .bottom-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
         .stage-bottom .button { margin: 0; width: auto; }
         .bottom-label { font-weight: 700; font-size: 0.85rem; color: var(--text-muted); }
+        /* The video's quality and, under it, its length and where its sound ends. The lines take no room of their own:
+           they are as wide as the Quality buttons above them (a width of nothing that grows to fill), and the bar is
+           taller than the three lines they come to. */
+        .stage-bottom .bottom-video { flex-direction: column; align-items: flex-start; gap: 2px; flex-wrap: nowrap; }
+        .stage-bottom .bottom-row { display: flex; gap: 12px; align-items: center; }
+        .length-note { margin: 0; width: 0; min-width: 100%; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); line-height: 1.2; }
+        .length-note:empty { display: none; }
 
         /* ---- Sync view pieces ---- */
         .sync-area { position: sticky; top: 8px; z-index: 30; background: var(--surface); padding: 4px 0; }
@@ -2290,9 +2298,47 @@
         }
         .latency-card { margin: 14px auto 0; max-width: 640px; }
         .latency-card label { font-weight: 700; color: var(--primary-text); }
+        /* As wide as its longest words, so the slider beside it in a short window does not move as they change. */
+        #latency-way { display: inline-block; min-width: 21ch; }
         .latency-card input[type="range"] { width: 100%; }
         .latency-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         .latency-help { font-size: 0.82rem; margin: 5px 0 0; color: var(--text-muted); }
+        /* The backing track against the full track: one line under the timing slider, and its panel. */
+        .align-strip {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px;
+            margin: 10px auto 0; max-width: 640px; padding: 8px 14px;
+            background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius);
+        }
+        /* The page's buttons set their own display, which would show a hidden one. */
+        .align-strip[hidden], .align-strip [hidden], .align-panel [hidden] { display: none; }
+        .align-strip p { margin: 0; flex: 1 1 16rem; font-size: 0.9rem; color: var(--text); }
+        .align-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .align-strip .button, .align-panel .button { margin: 0; }
+        .align-panel {
+            width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+            padding: 20px 22px; border: 0; border-radius: var(--radius);
+            background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+        }
+        .align-panel::backdrop { background: rgba(0, 0, 0, 0.55); }
+        .align-panel h2 { margin: 0 0 10px; font-size: 1.2rem; color: var(--primary-text); }
+        .align-panel p { margin: 0 0 8px; }
+        .align-sure, .align-note { font-size: 0.85rem; color: var(--text-muted); }
+        .align-bad { color: var(--danger); }
+        .align-ranges { margin: 0 0 8px; padding-left: 1.2rem; font-size: 0.9rem; }
+        .align-group { margin: 12px 0 0; padding: 10px 12px 12px; border: 2px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+        .align-group legend { padding: 0 6px; font-weight: 700; font-size: 0.95rem; }
+        .align-working { font-size: 1.05rem; font-weight: 700; color: var(--primary-text); }
+        .align-nudges { display: grid; gap: 8px; margin-bottom: 10px; }
+        .align-nudges > div, .align-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .align-way { min-width: 5.5rem; font-size: 0.9rem; }
+        .align-speed label, .align-group > label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 4px; }
+        .align-speed input { max-width: 9rem; margin-bottom: 4px; }
+        .align-speed input[aria-invalid="true"] { border-color: var(--danger); }
+        .align-group input[type="range"] { width: 100%; margin-bottom: 8px; }
+        .align-checked { margin: 14px 0 0; align-items: center; }
+        .align-buttons { margin-top: 14px; justify-content: flex-end; }
+        /* The Reduced vocal's panel is the alignment panel's kind. Its slider's ends are its own: the timing slider's are not shown in a short window. */
+        .versions-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         #visual-settings-details { background: var(--surface); }
         #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
         #audio-settings-details > summary { display: none; }
@@ -2607,6 +2653,7 @@
             #preview-container { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
             #preview-canvas { display: block; width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; max-width: none; }
             .latency-card { flex: none; margin: 0; max-width: none; padding: 8px 14px; }
+            .align-strip { flex: none; margin: 0; max-width: none; padding: 6px 14px; }
             .latency-card .setting-item { gap: 2px; }
 
             /* Upload: compact enough that every action shows at once. */
@@ -3074,6 +3121,24 @@
             #upload-view .card-files-list { width: 100%; max-height: 4.2em; overflow: auto; }
             #upload-view .button-group { flex: none; margin: 0; gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; align-items: flex-start; }
         }
+
+        /* ---- Upload: what was found outside a PDF's own pages, and the question of the whole sheet (KD55) ---- */
+        /* What was found is said on the Songboard card's own line, after "PDF Loaded": no new row, so nothing on the view moves. */
+        .sheet-panel { width: min(680px, calc(100vw - 24px)); }
+        .sheet-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+        @media (max-width: 520px) { .sheet-options { grid-template-columns: minmax(0, 1fr); } }
+        /* Where the whole sheet cannot be used there is one way on, in the middle. */
+        .sheet-panel.sheet-notice .sheet-options { grid-template-columns: minmax(0, 320px); justify-content: center; }
+        .sheet-option[hidden], .sheet-option-note:empty { display: none; }
+        .sheet-option {
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            margin: 0; padding: 12px; min-width: 0;
+            border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text);
+            font: inherit; font-weight: 700; line-height: 1.3; text-align: center; cursor: pointer;
+        }
+        .sheet-option:hover { border-color: var(--primary); }
+        .sheet-option .sheet-preview { max-width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 4px; }
+        .sheet-option .sheet-option-note { font-weight: 400; font-size: 0.9rem; }
 
         /* ---- The round buttons, the nudge buttons: small word-only buttons in panels ---- */
         #sync-view .round-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: stretch; justify-content: stretch; }
@@ -3878,12 +3943,28 @@
 
               <div class="latency-card">
                 <div class="setting-item">
-                    <label for="latency-slider">Global Timing Correction (Sync Offset): <span id="latency-val">0.00</span>s</label>
+                    <!-- How far the pictures are moved, and in words which way (KD24). In a short window the ends under the slider are not shown, and these words are all that says it. -->
+                    <label for="latency-slider">Picture timing: <span id="latency-val">0.00</span> s <span id="latency-way">(with the music)</span></label>
                     <div class="latency-ends">
-                        <span>Earlier</span><span>Later</span>
+                        <span>Later</span><span>Earlier</span>
                     </div>
-                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10">
-                    <p class="latency-help">Use this to nudge the entire video if audio is out of sync.</p>
+                    <input type="range" id="latency-slider" min="-1000" max="1000" value="0" step="10" aria-valuetext="with the music">
+                    <p class="latency-help">Moves every picture earlier or later against the music, in the preview and in the videos.</p>
+                </div>
+              </div>
+
+              <!-- The backing track against the full track (src/ui/align-panel.ts): what the check found, and what the Backing
+                   video does about it; and the way to the Reduced vocal, the two tracks mixed. Only a project with both of the
+                   teacher's own tracks has it. -->
+              <div id="align-strip" class="align-strip" hidden>
+                <p id="align-strip-text" role="status" aria-live="polite"></p>
+                <div class="align-strip-actions">
+                    <button type="button" id="btn-align-apply" class="button small" hidden>Line it up</button>
+                    <button type="button" id="btn-align-undo" class="button secondary small" hidden>Undo</button>
+                    <button type="button" id="btn-align-open" class="button secondary small" aria-haspopup="dialog">Check by ear…</button>
+                    <!-- The third version of the song (src/ui/versions-panel.ts): the two tracks mixed, so the singing is quieter.
+                         It is made of the two tracks this line is about, so it is asked for here. -->
+                    <button type="button" id="btn-versions-open" class="button secondary small" aria-haspopup="dialog" title="The same video with the singing quieter: choose how quiet, hear it, and download it">Reduced vocal…</button>
                 </div>
               </div>
             </div>
@@ -3977,6 +4058,9 @@
                         <input type="range" id="scaffold-result-word-band" min="15" max="50" step="1" value="30" style="width:100%;"
                                aria-label="Height of the word strip at the bottom of a tile">
                     </div>
+                    <!-- What the stage controls above have just done, said where it can be heard: the Sync view has a line
+                         of its own, which is not on show here (KD26). -->
+                    <p id="scaffold-result-status" class="scaffold-status" role="status" aria-live="polite"></p>
                     <!-- One video per stage. A single long video means hunting for
                          the right timestamp mid-lesson; a file per stage is one you
                          just press play on. -->
@@ -4245,16 +4329,22 @@
             <div class="bottom-group">
                 <button id="back-to-sync-from-result" class="button secondary quiet" title="Go back (to the synchronization step, or in the Rhythm version to the board of cards)"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-prev"/></svg><span class="tile-label">Back</span></button>
             </div>
-            <div class="bottom-group">
-                <span class="bottom-label">Quality</span>
-                <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
-                    <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
-                    <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+            <div class="bottom-group bottom-video">
+                <span class="bottom-row">
+                    <span class="bottom-label">Quality</span>
+                    <span class="seg-group" data-style="exportRes" role="group" aria-label="Exported video resolution">
+                        <button type="button" data-value="720" title="1280x720 — good on a whiteboard, smaller file">720p</button>
+                        <button type="button" data-value="1080" title="1920x1080 — sharpest, larger file and a longer render">1080p</button>
+                    </span>
                 </span>
+                <!-- How long the video will be, and where the song's sound ends when its pictures go on after it
+                     (src/runtime/video-length.ts): said before a video is made. -->
+                <p id="length-note" class="length-note"></p>
+                <p id="length-tail" class="length-note" hidden></p>
             </div>
             <div class="bottom-group">
-                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
-                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
+                <button id="download-full-mix" class="button good" title="Download full mix video with audio and synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-full"/></svg><span class="tile-label">Full Video</span></button>
+                <button id="download-backing" class="button warn" title="Download instrumental backing video with synchronized symbols" aria-describedby="length-note length-tail"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-video-backing"/></svg><span class="tile-label">Backing Video</span></button>
                 <button id="btn-export-manifest" class="button secondary" title="Export song project manifest data"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-doc"/></svg><span class="tile-label">Export Manifest</span></button>
             </div>
             <div class="bottom-group">
@@ -4265,6 +4355,120 @@
         </div><!-- /stage-frame -->
     </div>
     
+    <!-- The backing track against the full track, set by ear (src/ui/align-panel.ts). What is changed here is a working
+         copy, which the listening loop plays; the Backing video changes only on "Use this in the Backing video" or the tick. -->
+    <dialog id="align-panel" class="align-panel" aria-labelledby="align-panel-title">
+        <h2 id="align-panel-title">The backing track against the full track</h2>
+        <p id="align-result"></p>
+        <p id="align-sure" class="align-sure"></p>
+        <ul id="align-ranges" class="align-ranges" hidden></ul>
+
+        <fieldset class="align-group">
+            <legend>In the Backing video, the backing track is</legend>
+            <p id="align-working" class="align-working" role="status" aria-live="polite">not moved</p>
+            <div class="align-nudges">
+                <div role="group" aria-label="Move the backing track earlier">
+                    <span class="align-way">Earlier by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="0.1">100 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="0.001">1 ms</button>
+                </div>
+                <div role="group" aria-label="Move the backing track later">
+                    <span class="align-way">Later by</span>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.001">1 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.01">10 ms</button>
+                    <button type="button" class="button secondary small" data-align-nudge="-0.1">100 ms</button>
+                </div>
+            </div>
+            <div class="align-speed">
+                <label for="align-drift">Speed, in parts per million</label>
+                <input type="number" id="align-drift" class="text-input" min="-5000" max="5000" step="any" value="0" inputmode="decimal" aria-describedby="align-drift-help align-drift-note">
+                <p id="align-drift-help" class="align-note">0 for most pairs. 300 plays the backing track 0.03% faster; -300, that much slower.</p>
+                <p id="align-drift-note" class="align-note align-bad" hidden>A number from -5000 to 5000 (half a percent either way).</p>
+            </div>
+            <div class="align-row">
+                <button type="button" id="btn-align-reset" class="button secondary small">Back to what the check found</button>
+                <button type="button" id="btn-align-zero" class="button secondary small">Do not move it</button>
+            </div>
+        </fieldset>
+
+        <fieldset class="align-group">
+            <legend>Listen to four seconds of the two together</legend>
+            <label for="align-from">Listen <output id="align-from-value" for="align-from">0:00 to 0:04</output></label>
+            <input type="range" id="align-from" min="0" max="0" step="0.5" value="0">
+            <div class="align-row">
+                <span class="seg-group" role="group" aria-label="What to hear">
+                    <button type="button" class="active" data-align-hear="both" aria-pressed="true">Both together</button>
+                    <button type="button" data-align-hear="full" aria-pressed="false">Full track</button>
+                    <button type="button" data-align-hear="backing" aria-pressed="false">Backing track</button>
+                </span>
+                <button type="button" id="btn-align-play" class="button small" aria-pressed="false">Play</button>
+            </div>
+            <p class="align-note">Lined up, the two sound like one recording. Out of line, the beat doubles or the sound turns hollow.</p>
+            <p id="align-loop-note" class="align-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <label class="round-toggle align-checked"><input type="checkbox" id="align-checked"><span>I have listened, and the two tracks line up</span></label>
+
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-align-accept" class="button">Use this in the Backing video</button>
+            <button type="button" id="btn-align-close" class="button secondary">Close</button>
+        </div>
+    </dialog>
+
+    <!-- The Reduced vocal version (src/ui/versions-panel.ts): the same pictures and timings as the Full and Backing videos, with
+         the full track and the backing track mixed so that the singing is quieter. It is made only of two tracks the check
+         calls one recording (src/audio/versions.ts); otherwise this says why not. -->
+    <!-- The question of a PDF's whole sheet: asked when a project is started from a PDF that keeps artwork outside its page (src/ui/sheet-offer.ts). -->
+    <dialog id="sheet-panel" class="sheet-panel align-panel" aria-labelledby="sheet-panel-title" aria-describedby="sheet-panel-found">
+        <h2 id="sheet-panel-title">Which should the project use?</h2>
+        <p id="sheet-panel-found"></p>
+        <div class="sheet-options">
+            <button type="button" id="btn-sheet-page" class="sheet-option">
+                <canvas id="sheet-preview-page" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The page as the PDF shows it</span>
+                <span id="sheet-page-words" class="sheet-option-note"></span>
+            </button>
+            <button type="button" id="btn-sheet-whole" class="sheet-option">
+                <canvas id="sheet-preview-whole" class="sheet-preview" width="1" height="1" aria-hidden="true"></canvas>
+                <span>The whole sheet</span>
+                <span id="sheet-whole-words" class="sheet-option-note"></span>
+            </button>
+        </div>
+        <p id="sheet-panel-kept" class="align-note"></p>
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-sheet-cancel" class="button secondary">Not now</button>
+        </div>
+    </dialog>
+
+    <dialog id="versions-panel" class="versions-panel align-panel" aria-labelledby="versions-panel-title">
+        <h2 id="versions-panel-title">Reduced vocal</h2>
+        <p>The same video as the Full and Backing videos, with the singing quieter: the full track and the backing track, mixed.</p>
+        <p id="versions-state" class="align-working" role="status" aria-live="polite"></p>
+        <p id="versions-caution" class="align-note" hidden></p>
+
+        <fieldset id="versions-level" class="align-group" hidden>
+            <legend>How loud the singing is</legend>
+            <label for="versions-voice">Singing at <output id="versions-voice-value" for="versions-voice">50%</output> of its level</label>
+            <div class="versions-ends"><span>Quieter</span><span>Louder</span></div>
+            <input type="range" id="versions-voice" min="5" max="95" step="5" value="50">
+            <label for="versions-from">Listen <output id="versions-from-value" for="versions-from">0:00 to 0:08</output></label>
+            <input type="range" id="versions-from" min="0" max="0" step="1" value="0">
+            <div class="align-row">
+                <button type="button" id="btn-versions-hear" class="button small" aria-pressed="false">Hear it</button>
+                <span class="align-note">Eight seconds, round and round, at the level above. Move the level while it plays.</span>
+            </div>
+            <p id="versions-hear-note" class="align-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <div class="align-row align-buttons">
+            <button type="button" id="btn-versions-make" class="button" hidden>Make a Reduced vocal</button>
+            <button type="button" id="btn-versions-remove" class="button secondary" hidden>Remove it</button>
+            <button type="button" id="download-reduced" class="button" aria-describedby="length-note length-tail" hidden>Reduced vocal Video</button>
+            <button type="button" id="btn-versions-close" class="button secondary">Close</button>
+        </div>
+    </dialog>
+
     <!-- Rendering Overlay -->
     <!-- While an export runs, the page behind this is inert and the focus is here: the keys reach nothing that could
          change the video or start another (KD29 to KD31). Cancel is its only control. -->

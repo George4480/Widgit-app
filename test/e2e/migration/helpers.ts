@@ -49,7 +49,7 @@ export function formatFiles(): { version: string; name: string; file: string; ex
 }
 
 /** The state accessors an expected file may name. All take no arguments. */
-export const ACCESSORS = ['getView', 'getOrder', 'getTimings', 'getPages', 'getStyle', 'getStages', 'getRound', 'getCanon', 'getTiming'] as const;
+export const ACCESSORS = ['getView', 'getOrder', 'getTimings', 'getPages', 'getStyle', 'getStages', 'getRound', 'getCanon', 'getTiming', 'getSongVersions', 'getPageBoxes'] as const;
 export type Accessor = (typeof ACCESSORS)[number];
 const isAccessor = (k: string): k is Accessor => (ACCESSORS as readonly string[]).includes(k);
 

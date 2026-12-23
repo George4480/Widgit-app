@@ -31,7 +31,8 @@
 
 import { effectiveOrder, isUntimed, tidyTiming, type DraftStep, type ProjectDraft } from './draft';
 import { followCanon, followRound, type PlaceMap } from './marks';
-import type { AssetRecord, IdCounters, ModelAudio, ModelSettings, PageSource, SourceNames } from './model';
+import { copySource } from './page-box';
+import type { AssetRecord, IdCounters, ModelAlignment, ModelAudio, ModelSettings, ModelVersions, PageSource, SourceNames } from './model';
 import type { BoardResource } from './resources';
 
 export interface StateTile {
@@ -88,6 +89,10 @@ export interface AppSnapshot {
     audio?: ModelAudio;
     /** The music a board made from cards was made with (src/project/resources.ts). */
     resources?: BoardResource[];
+    /** The backing track's place against the full track, where one has been accepted (src/project/alignment.ts). */
+    alignment?: ModelAlignment | null;
+    /** The versions a teacher has made of the song (src/project/versions.ts). */
+    versions?: ModelVersions | null;
 }
 
 /**
@@ -194,7 +199,7 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
         pages: s.pages.map((p) => ({
             width: p.width,
             height: p.height,
-            ...(p.source ? { source: { ...p.source } } : {}),
+            ...(p.source ? { source: copySource(p.source) } : {}),
             legacySequence: [...p.legacySequence],
             tiles: p.tiles.map((t) => ({
                 ...(t.id !== undefined ? { id: t.id } : {}),
@@ -211,5 +216,9 @@ export function draftFromSnapshot(s: AppSnapshot): ProjectDraft {
     if (s.assets) draft.assets = s.assets.map((a) => ({ ...a }));
     if (s.audio) draft.audio = { ...s.audio };
     if (s.resources && s.resources.length > 0) draft.resources = JSON.parse(JSON.stringify(s.resources));
+    // As the app holds it. Whether it is the project's (made for the two tracks the project is saved with) is the
+    // model's to say, in one place: buildModel leaves out one made for other tracks.
+    if (s.alignment) draft.alignment = JSON.parse(JSON.stringify(s.alignment));
+    if (s.versions) draft.versions = JSON.parse(JSON.stringify(s.versions));
     return draft;
 }

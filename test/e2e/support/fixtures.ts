@@ -40,6 +40,8 @@ export interface ManifestPageArea {
         media: number[]; crop: number[] | null; rotate: number; view: number[];
         /** The page area in the board's own frame: [x0, y0, x1, y1] from the sheet's top left, y down. */
         area: number[];
+        /** A sheet filled with a colour, which runs `bleed` points past the sheet on every side (0: to its edges). */
+        paper?: { colour: string; bleed: number };
         /** Each tile in that frame, and how much of it the page area shows. */
         tiles: (ManifestTile & { shown: 'all' | 'some' | 'none' })[];
     }[];
@@ -103,9 +105,15 @@ export async function uploadFiles(page: Page, files: string[]): Promise<void> {
     await (await chooser).setFiles(files);
 }
 
-/** Press Create (karaoke) and wait for the Define view, with detection done on every page. */
-export async function createProject(page: Page): Promise<void> {
+/**
+ * Press Create (karaoke) and wait for the Define view, with detection done on every page. `sheet` is the answer to
+ * give where the board is a PDF that keeps artwork outside its pages, and the app asks which to use (KD55): the
+ * page as the PDF shows it, or the whole sheet. The PDF is looked at first, so that the question is ready to be asked.
+ */
+export async function createProject(page: Page, sheet?: 'page' | 'whole'): Promise<void> {
+    if (sheet) await page.waitForFunction(() => (window as any).__seesongTest.getSheetOffer()?.phase === 'found', null, { timeout: 30_000 });
     await page.locator('#generate-button').click();
+    if (sheet) await page.locator(sheet === 'whole' ? '#btn-sheet-whole' : '#btn-sheet-page').click();
     await page.waitForFunction(() => (window as any).__seesongTest.getView().view === 'define-symbols-view', null, { timeout: 60_000 });
     // startProject redraws the Define canvas 100 ms after switching view.
     await page.evaluate(() => new Promise((r) => setTimeout(r, 150)));
