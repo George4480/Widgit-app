@@ -281,11 +281,11 @@ test.describe('rhythm: tapping activities @resources', () => {
                 await fits(`${kind} level ${level}, marked`);
             }
             await open(page, '#rhythm'); await page.getByRole('button', { name: 'Teaching settings' }).click(); await fits('settings');
-            // On a phone each group is a drawer, one open at a time: open Time to reach the check.
+            // On a phone each group is a drawer, one open at a time: open Tempo to reach the check.
             if (size.width <= 700) {
-                await page.locator('details.group summary', { hasText: 'Time' }).click();
+                await page.locator('details.group summary', { hasText: 'Tempo' }).click();
                 await expect(page.locator('details.group[open]')).toHaveCount(1);
-                await fits('settings, Time open');
+                await fits('settings, Tempo open');
             }
             await page.getByRole('button', { name: 'Check the tap timing' }).click(); await fits('tap-timing check');
         });

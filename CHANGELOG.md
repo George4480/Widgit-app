@@ -4,6 +4,95 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings: where do is, as a plain choice; and the dialog in the app's own look
+
+**Where this comes from:** the owner, 23 December 2026, four times over one afternoon.
+
+1. Of the ready-made activities' Teaching settings: "enable [the] feature where … the do is moveable or fixed". The
+   setting was there, as a switch ("Pitch: a new key each round") with the key in a list greyed under it until the
+   switch was turned off, and it read as a feature that was not on.
+2. Of the dialog as it stood, three boxes of ticks: "bland".
+3. Of its first new look, in which each group had its own colour for what was on and a chosen card was filled bright
+   with dark writing: "apply this colour in more places, its nice, i dont like the negative version tho". Read as: the
+   teal, wherever a thing is on or chosen; and no card turned dark-on-bright when it is chosen.
+4. On a picture of the next, the group named Time struck through and "tempo" written over it.
+
+Nothing is added to what is kept on the device, and every setting has the name and the default it had. Do moves until
+the teacher says otherwise.
+
+**Where do is**
+
+- **One choice of two, in a group of its own.** "Do moves" (a new key each round; the steps between notes stay) or "Do
+  stays" (every round in one key). Two cards with a drawing each: a pair of radio buttons named "Pitch: where do is".
+- **The key do stays on is eight buttons, never out of use.** B flat, B, C, D flat, D, E flat, E and F, under "Do stays
+  on". A key pressed while do moves is the choice for do to stay there. Before, the list was greyed until the switch
+  was off.
+- **A key is shown as chosen only while do stays on it.** While do moves no key is, so nothing on the screen says do is
+  on a pitch when it is not. The key is kept all the same: "Do stays" chosen again, it is the key it was (C until
+  another is pressed, as before).
+- **The drawing of "Do stays" has do over the step of its key**: the third of eight for C, the eighth for F. In both
+  drawings do is the do bell's red, and so is the group's own edge.
+- **The words are "moves" and "stays", not "movable" and "fixed".** "Fixed do" is the name of a way of teaching in
+  which do is always C. Here do is scale point 1 in whichever key the teacher picks, so the setting does not use that
+  name. The owner's to change.
+
+**The look**
+
+- **Four groups, each a card with its own colour on its top edge and behind its drawing**: What is seen (mi's yellow, an
+  eye), Tempo (re's orange, a metronome), What is heard (sol's teal, a speaker) and Pitch: where do is (do's red, steps
+  with do on one). The colours are the bells', taken from the one place the app keeps them. The drawings are
+  decoration and are not read out.
+- **Tempo is the group that was Time**: the speed, the count-in, the score for a quicker answer and the tapping.
+  **Reduce animation is with What is seen now.** It was under Time, and it is not tempo: that move is this change's own
+  call, for the owner to undo.
+- **What is on or chosen is one colour wherever it is: sol's teal.** Every switch that is on, in every group, and every
+  chosen card.
+- **A chosen card keeps its words and its drawing as pale as any other card's.** It is the teal made deep enough for
+  them to stand on it (5 to 1), with a bright teal edge twice as thick and a tick on its corner, so it is told by more
+  than its colour.
+- **On or off is a switch**, told by where its knob is as well as by its colour. To a screen reader and the keyboard it
+  is the tick box it was, with the name it had.
+- **One of a few is a row of cards**: the three speeds (one, two and three chevrons), the two ways for do, the eight
+  keys. The speeds are the radio buttons they were; the key was a list.
+- **Two columns where there is room**, read in this order by a screen reader and the Tab key: What is seen and Tempo,
+  then What is heard and where do is. At 1280 x 720 and at 768 x 1024 all of it is in view with nothing to scroll.
+- **On a phone the groups are drawers, one open at a time, as they were; shut, they are tiles two to a row.** The open
+  one takes the whole width, and so does the other of its pair, so no tile stands beside a gap. Each drawer open is
+  all in view at 390 x 800, as each was before: 548, 682, 508 and 656 px of the 770 there are (460, 702 and 632
+  before, of three). On a shorter phone the tallest scroll inside the dialog with Done kept in view, as Time did
+  before: at 390 x 664, Tempo and where do is.
+- **Reached by the keyboard**, a switch is ringed itself (its words are not boxed as well) and a card is ringed whole.
+- **In the other looks.** More contrast: black and white, and yellow for what is on or chosen; a chosen card is white
+  on black with a yellow edge and a yellow tick; and the dialog's foot, where Done is, is black with the rest (it had
+  been left the ordinary look's purple, before this change too). Forced colours: a switch is the system's own tick box
+  again, a chosen card is told by a thicker edge, and the drawn tick is left out. Less motion, the computer's or the
+  app's own Reduce animation: a switch's knob does not slide.
+
+**Found in this change's own first forms, by measuring, and mended before it was sent.** (1) With where do is at the
+foot of What is heard, that drawer open was 860 px on a 390 x 800 phone, 90 more than there is, where it had been 632:
+hence the group of its own and the tiles. (2) "Steady" ran out of its card on a phone and on a tablet held upright,
+its chevrons beside it: they are over the word wherever the column is narrow. (3) On a phone a drawer's handle was
+40 px tall: it is 44 or more. (4) Nothing checked a dialog made narrow while it was open (a window narrowed, or the
+page zoomed in): a deliberate break showed it, and a check was added.
+
+**How it is built.** `src/exercises/settings-pictures.ts` is new and has no page in it: the ten small drawings as
+strings, `doStaysOn(step)`, and the dialog's colours (`SETTINGS_ON`, sol's teal; `SETTINGS_ON_DEEP`, that teal mixed
+into the dark the dialog writes in; `mixed`). `buildSettings` in `src/exercises/page.ts` makes the groups and hands the
+dialog its colours as its own properties, so the styles name no colour of a bell; `showKey` shows which way is chosen,
+the key and the drawing. The styles are in `src/exercises/exercises.css`. The record kept on the device (`changeKey`,
+`key`) is as it was, so a device's kept choice is read as before.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, "Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key
+  the teacher picks": the switch and the list are the two ways and the eight keys, and no key is chosen while do
+  moves.
+- `test/e2e/rhythm-activities.spec.ts`, "every screen fits without scrolling" on a phone: the drawer with the tap
+  check is opened by the name Tempo.
+
+**New tests.** `test/e2e/resources.spec.ts`, four: a key chosen while do moves; the dialog's look; the other looks; the
+phone. `test/unit/settings-pictures.test.ts`, ten: the drawings and the colours.
+
 ## Unreleased — The three lanes are where a video starts
 
 **Where this comes from:** the owner, 23 December 2026: the three lanes are to be "the reason and start option". They

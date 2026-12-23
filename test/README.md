@@ -1303,6 +1303,16 @@ and the video's note), the lowest note clear of the pitch written under it, the 
 the C above named "High C") in ink, a pitch card's plate told from a stave card's, and the Notation board maker's set
 (named by pitch, never by solfa: in movable do a note on the stave is do only in C).
 
+`test/unit/settings-pictures.test.ts` tests the teaching settings' small drawings and colours without a browser
+(`src/exercises/settings-pictures.ts`): each drawing is one SVG that is never read out, cannot take the focus and
+neither runs nor fetches anything; there is one for the dialog, one for each of its four groups, one for each speed and
+one for each way do can be, and all but the two of do name no colour of their own; the speeds have one, two and three
+chevrons; do is the do bell's red in both drawings of where do is, with no other bell's colour; both have a row of
+eight steps; "Do stays" is drawn with its disc, its pin and its red step over any of the eight, and a key that is none
+of them is drawn as the nearest; what is on or chosen is sol's teal, and made deep it carries the dialog's pale words
+at 4.5 to 1 or more (which the teal itself would not); a colour mixed into another is the other at none, itself at
+all, and half-way at a half; and the dialog is handed the bells' colours and those two as its own properties.
+
 `test/e2e/resources.spec.ts` (`@resources`) tests the page:
 - the menu's Notation page leading to it and back;
 - the levels in the look last used, a look changed in place, Back and Forward through the screens;
@@ -1334,8 +1344,34 @@ the C above named "High C") in ink, a pitch card's plate told from a stave card'
   tune with stave cards (each with its pitch and black, even where an old record chose the bells' colours: do is
   scale point 1, not C);
 - Pitch heard in a new key each round (the first note's pitch measured against the round's key), or in the one key the
-  teacher keeps when the key change is off (C at first, then D, chosen in the settings and kept on the device), and
-  Notation at its written pitches whatever key Pitch is in;
+  teacher keeps (C at first, then D, chosen in the settings and kept on the device), and Notation at its written
+  pitches whatever key Pitch is in;
+- where do is, in the settings (the owner, 23 December 2026): one choice of two, "Do moves" and "Do stays", a pair of
+  radio buttons named "Pitch: where do is", each a card with its drawing, and under them the key do stays on, eight
+  buttons named "Do stays on". No key is ever out of use: while do moves each is enabled, not dimmed, and a press on
+  its card's middle reaches it; a key pressed chooses "Do stays", and every round is then in that key; while do moves
+  no key is shown as chosen (nothing says do is on a pitch when it is not), and the key is kept for when "Do stays" is
+  chosen again; the keyboard moves through the two ways and through the keys as through any radio buttons, with a
+  ring on the card it is on; the drawing of "Do stays" has do over the step of its key; and a device that kept "do
+  stays on E flat" opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
+  turned off.);
+- the settings' look (the owner, 23 December 2026): four groups (What is seen, Tempo, What is heard, Pitch: where do
+  is), each a card with one of the bells' colours on its top edge and behind its drawing, in two columns read in
+  order, a group as tall as what is in it; every setting there by the name it had (eight switches, three speeds, two
+  ways for do, eight keys), Reduce animation with What is seen; what is on or chosen in one colour wherever it is,
+  sol's teal: every switch that is on, in every group, and every chosen card, which is that teal made deep with a
+  bright edge and a tick on its corner, its words and its drawing as pale as any other card's (never dark on bright);
+  a switch told by where its knob is; every piece of wording 4.5 to 1 or more against what it stands on (7 to 1 with
+  more contrast); every row and card a target of 44 px or more; a press on a chosen card's middle still a press on its
+  button; all of it in view with nothing to scroll at 1280 x 720 and 768 x 1024, and no words running out of their
+  card; with more contrast, black, white and yellow, a chosen card white on black with a yellow edge and tick, and
+  the dialog's foot black with the rest; in forced colours, the system's own tick box, a thicker edge on a chosen card
+  and no drawn tick; with less motion (the computer's, or Reduce animation) a switch that does not slide; a switch
+  ringed itself where the keyboard is;
+- the settings on a phone: the groups are drawers, one open at a time; shut, they are tiles two to a row, and no tile
+  stands beside a gap; each drawer open is all in view at 390 x 800 with nothing to scroll, no words out of their card
+  and every target 44 px or more; a drawer is opened by the keyboard and its settings reached; made wide while open,
+  all four are open, and made narrow again, the first only;
 - the teaching settings, each switch on its own (none colours the stave notes), kept through a reload;
 - the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without), and the
   pitch cards too;

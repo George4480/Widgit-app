@@ -21,6 +21,7 @@ import {
 } from './model';
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
+import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -777,12 +778,17 @@ function openSettings(): void {
     showKey();
     dialog.showModal();
 }
-/** The kept key, chosen in its list, which only counts while the key stays the same. */
+/**
+ * Where do is, as the settings have it: which of the two ways is chosen, and "Do stays" drawn with do on its key's step.
+ * A key is shown as chosen only while do stays there. While do moves no key is, so nothing says do is on a pitch when it
+ * is not; the key is kept all the same, and is the one chosen again when "Do stays" is.
+ */
 function showKey(): void {
-    const select = dialog?.querySelector<HTMLSelectElement>('select[name="key"]');
-    if (!select) return;
-    select.value = String(settings.key);
-    select.disabled = settings.changeKey;
+    if (!dialog) return;
+    for (const input of dialog.querySelectorAll<HTMLInputElement>('input[name="changeKey"], input[name="key"]'))
+        input.checked = input.name === 'changeKey' ? input.value === String(settings.changeKey) : !settings.changeKey && input.value === String(settings.key);
+    const drawn = dialog.querySelector('input[name="changeKey"][value="false"] + .card .pic');
+    if (drawn) drawn.innerHTML = doStaysOn(KEYS.indexOf(settings.key));
 }
 /** The device delay as the settings say it, in words. */
 const delayWords = () => (settings.tapDelay === 0 ? 'Tap delay: not checked' : `Tap delay: ${settings.tapDelay} ms, allowed for`);
@@ -791,46 +797,81 @@ function showDelay(): void {
     if (out) out.textContent = delayWords();
 }
 function buildSettings(): HTMLDialogElement {
+    /** One of the settings' small drawings: decoration beside words that say the same. */
+    const pic = (name: SettingsPicture) => {
+        const span = el('span', { class: 'pic', 'aria-hidden': 'true' });
+        span.innerHTML = SETTINGS_PICTURES[name];
+        return span;
+    };
+    /** A setting that is on or off: a switch with its words. */
     const check = (name: keyof Settings, label: string) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }), el('span', {}, label));
+    /** One of a few choices, as a card: the whole card is its radio button. `says` names it where the card's words alone would not. */
+    const pick = (name: string, value: string, says: string | null, ...inside: (Node | string)[]) => el('label', { class: 'pick' },
+        el('input', { type: 'radio', name, value, ...(says === null ? {} : { 'aria-label': says }) }), el('span', { class: 'card' }, ...inside));
     const checkButton = el('button', { type: 'button', class: 'check-timing' }, 'Check the tap timing');
-    // A group of settings: a drawer of its own, so on a phone one is open at a time (as the Result view's style drawers are).
-    const group = (title: string, ...items: HTMLElement[]) => el('details', { class: 'group', open: '' },
-        el('summary', {}, title), el('fieldset', {}, el('legend', { class: 'visually-hidden' }, title), ...items));
+    // A group of settings: a drawer of its own, so on a phone one is open at a time (as the Result view's style drawers
+    // are), with its own colour and its own drawing.
+    const drawer = (title: string, kind: 'seen' | 'tempo' | 'heard' | 'pitch', body: HTMLElement) => el('details', { class: `group ${kind}`, open: '' },
+        el('summary', {}, pic(kind), el('span', { id: `settings-${kind}` }, title)), body);
+    const group = (title: string, kind: 'seen' | 'tempo' | 'heard', ...items: HTMLElement[]) =>
+        drawer(title, kind, el('fieldset', { class: 'fields' }, el('legend', { class: 'visually-hidden' }, title), ...items));
     checkButton.addEventListener('click', openTimingCheck);
-    const tempo = el('div', { class: 'tempo', role: 'radiogroup', 'aria-label': 'Speed' },
-        ...TEMPOS.map((t) => el('label', {}, el('input', { type: 'radio', name: 'tempo', value: String(t) }), el('span', {}, { 60: 'Slow', 80: 'Steady', 100: 'Quick' }[t]))));
+    const SPEEDS = { 60: ['Slow', 'slow'], 80: ['Steady', 'steady'], 100: ['Quick', 'quick'] } as const;
+    const tempo = el('div', { class: 'speeds', role: 'radiogroup', 'aria-label': 'Speed' },
+        ...TEMPOS.map((t) => pick('tempo', String(t), null, pic(SPEEDS[t][1]), SPEEDS[t][0])));
     const form = el('form', { method: 'dialog' },
-        el('h2', { id: 'settings-title' }, 'Teaching settings'),
+        el('h2', { id: 'settings-title' }, pic('title'), el('span', {}, 'Teaching settings')),
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
-        group('What is seen',
-            check('light', 'Light each card as it sounds'),
-            check('words', 'Show the words on the hand signs and the pitches under the stave notes')),
-        group('What is heard',
-            check('hearAgain', 'Offer "Hear it again" before answering'),
-            check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
-            check('readingSound', 'Read the note: play the note as it appears'),
-            check('changeKey', 'Pitch: a new key each round (do moves; the steps between notes stay)'),
-            el('label', { class: 'key-choice' }, el('span', {}, 'Pitch, when the key stays the same: every round in'),
-                el('select', { name: 'key' }, ...KEYS.map((t) => el('option', { value: String(t) }, keyName(t)))))),
-        group('Time',
-            tempo,
-            check('countIn', 'Count four beats in before a rhythm'),
-            check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
-            check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)'),
-            el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
-            el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton)),
+        // Four groups in two columns, in the order they are read: the first column from its top, then the second.
+        el('div', { class: 'col first' },
+            // Reduce animation is with what is seen: it was under the speed, in a group named Time, and that group is
+            // Tempo now (the owner's word for it, 23 December 2026), which animation is not.
+            group('What is seen', 'seen',
+                check('light', 'Light each card as it sounds'),
+                check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
+                check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)')),
+            group('Tempo', 'tempo',
+                tempo,
+                check('countIn', 'Count four beats in before a rhythm'),
+                check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
+                el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
+                el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton))),
+        el('div', { class: 'col second' },
+            group('What is heard', 'heard',
+                check('hearAgain', 'Offer "Hear it again" before answering'),
+                check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
+                check('readingSound', 'Read the note: play the note as it appears')),
+            // Where do is in Pitch: one choice of two, each a card with its drawing, and under them the key do stays on,
+            // each key a button. The keys are never out of use: a key pressed is the choice for do to stay there. (It
+            // was a switch with a list greyed under it until the switch was turned off, which read as a setting that
+            // could not be reached.) The group's own name names the two ways.
+            drawer('Pitch: where do is', 'pitch', el('div', { class: 'fields do-choice' },
+                el('div', { class: 'do-ways', role: 'radiogroup', 'aria-labelledby': 'settings-pitch' },
+                    pick('changeKey', 'true', 'Do moves: a new key each round (the steps between notes stay)',
+                        pic('doMoves'), el('b', {}, 'Do moves'), el('span', { class: 'sub' }, 'a new key each round (the steps between notes stay)')),
+                    pick('changeKey', 'false', 'Do stays: every round in one key',
+                        pic('doStays'), el('b', {}, 'Do stays'), el('span', { class: 'sub' }, 'every round in one key'))),
+                el('p', { class: 'group-label', id: 'key-title' }, 'Do stays on'),
+                el('div', { class: 'keys', role: 'radiogroup', 'aria-labelledby': 'key-title' },
+                    ...KEYS.map((t) => pick('key', String(t), null, keyName(t))))))),
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;
-        const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
+        const value = input.type === 'checkbox' ? input.checked
+            : input.name === 'changeKey' ? input.value === 'true'
+            : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
         if (input.name === 'calm') keepReduce(Boolean(value));
-        settings = settingsFrom({ ...settings, [input.name]: value }, reduceOnDevice());
+        // A key pressed is the choice for do to stay on it.
+        settings = settingsFrom({ ...settings, [input.name]: value, ...(input.name === 'key' ? { changeKey: false } : {}) }, reduceOnDevice());
         write(SETTINGS_KEY, JSON.stringify(recordOf(settings)));
         applySettings();
         showKey();
     });
     const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
-    // On a phone the groups are drawers, one open at a time; on a wider screen all three are open side by side.
+    // The bells' colours, for the groups' own colours and for do, and the one colour of what is on or chosen: the
+    // styles name none of their own.
+    for (const [name, colour] of settingsProperties()) d.style.setProperty(name, colour);
+    // On a phone the groups are drawers, one open at a time; on a wider screen all four are open, two to a column.
     const narrow = matchMedia('(max-width: 700px)');
     const groups = [...form.querySelectorAll<HTMLDetailsElement>('details.group')];
     const fit = () => groups.forEach((g, i) => { g.open = !narrow.matches || i === 0; });

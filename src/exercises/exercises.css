@@ -158,37 +158,104 @@ main[data-result="right"] .status { color: var(--success); }
 .counts dd { margin: 0; font-weight: 700; font-size: 1.2rem; }
 .key { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
 
-/* The teaching settings: what is seen, what is heard and time, side by side where there is room. Done stays in view. */
-.settings { width: min(960px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 2px solid var(--border-strong); border-radius: var(--radius-lg);
-    background: var(--surface); color: var(--text); }
-.settings form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; padding: 16px 20px 0; }
+/* The teaching settings. Two columns where there is room: what is seen over the tempo, and what is heard over where do is.
+   Done stays in view.
+
+   Each of the four groups is a card with its own colour, on its top edge and behind its drawing. The colours are four
+   of the bells': mi's yellow and re's orange in the first column, sol's teal and do's red in the second (where do is,
+   in do's own colour, which do has in its two drawings too). What is on or chosen is one colour wherever it is, sol's
+   teal (--on): every switch, and every chosen card, which is that teal made deep (--on-deep) with its words and its
+   drawing as pale as any other card's, a bright edge, and a tick on its corner. They all come from the dialog's own
+   properties, which the page sets from the bells' colours (src/exercises/page.ts), so no colour of a bell is written
+   here. A setting that is on or off is a switch, whose knob is on the right when it is on, so it is
+   told by its place as well as by its colour. One choice of a few is a row of cards, the chosen one filled. */
+.settings { --ink: #14122e; width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 3px solid var(--tile-edge); border-radius: var(--radius-lg);
+    background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.settings form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "title note" "first second" "actions actions";
+    grid-template-rows: auto 1fr auto; gap: 8px 14px; padding: 12px 20px 0; }
+/* A column holds two groups, each as tall as what is in it. */
+.settings .col { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.settings .col.first { grid-area: first; }
+.settings .col.second { grid-area: second; }
 .settings::backdrop { background: rgba(10, 8, 40, 0.6); }
-.settings h2, .settings .note, .settings .actions { grid-column: 1 / -1; }
-.settings h2 { margin: 0; font-size: 1.35rem; }
+.settings h2 { grid-area: title; margin: 0; display: flex; align-items: center; gap: 12px; font-size: 1.45rem; }
+.settings form > .note { grid-area: note; align-self: center; text-align: right; }
+.settings .actions { grid-area: actions; }
 .settings .note { text-align: left; }
-.settings .group { border: 2px solid var(--border); border-radius: var(--radius-sm); }
-.settings .group summary { min-height: 40px; display: flex; align-items: center; padding: 0 12px; font-weight: 700; cursor: pointer; }
-.settings fieldset { margin: 0; padding: 0 12px 8px; border: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings .pic { flex: none; display: grid; place-items: center; line-height: 0; }
+.settings .pic svg { display: block; }
+.settings h2 .pic { width: 36px; height: 36px; border-radius: 11px; background: var(--btn-primary); color: var(--ink); }
+.settings h2 .pic svg { width: 24px; height: 24px; }
+.settings .group { --accent: var(--primary); min-width: 0; background: var(--tile-soft); border: 2px solid var(--border); border-top: 6px solid var(--accent); border-radius: var(--radius); }
+.settings .group.seen { --accent: var(--bell-3, var(--warn)); }
+.settings .group.tempo { --accent: var(--bell-2, var(--amber)); }
+.settings .group.heard { --accent: var(--bell-5, var(--success)); }
+.settings .group.pitch { --accent: var(--bell-1, var(--primary)); }
+.settings .group summary { min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
+.settings .group summary .pic { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: var(--ink); }
+.settings .group summary .pic svg { width: 22px; height: 22px; }
+.settings .fields { min-width: 0; margin: 0; padding: 2px 10px 8px; border: 0; display: flex; flex-direction: column; gap: 5px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* On a wider screen the three groups are open side by side: their own drawer handle is not needed. */
+/* On a wider screen the groups are all open: their own drawer handle is not needed. */
 @media (min-width: 701px) { .settings .group summary { pointer-events: none; list-style: none; } .settings .group summary::-webkit-details-marker { display: none; } }
-.settings label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; line-height: 1.25; }
-.settings input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--btn-primary); }
-.tempo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
-/* The key Pitch keeps when it does not change: a list beside its words, under the switch it depends on, greyed while
-   each round brings a new key. */
-.key-choice { flex-wrap: wrap; padding-left: 32px; }
-.key-choice select { min-height: 36px; padding: 0 8px; font: inherit; font-weight: 700; color: var(--text); background: var(--surface);
-    border: 2px solid var(--border-strong); border-radius: var(--radius-sm); }
-.key-choice select:disabled { opacity: 0.55; cursor: not-allowed; }
-.group-label { font-weight: 700; }
-.tap-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.settings label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; line-height: 1.25; }
+/* On or off: a row with a switch. */
+.settings .switch { padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.settings .switch:hover { background: var(--surface-3); }
+.settings input[type="checkbox"] { flex: none; appearance: none; -webkit-appearance: none; width: 50px; height: 28px; margin: 0; border-radius: 999px; cursor: pointer;
+    border: 2px solid var(--border-strong); background-color: var(--surface);
+    background-image: radial-gradient(circle closest-side, var(--text-faint) 0 calc(100% - 3px), transparent calc(100% - 2px));
+    background-repeat: no-repeat; background-size: 24px 24px; background-position: left center; transition: background-position 0.12s ease, background-color 0.12s ease; }
+.settings input[type="checkbox"]:checked { background-color: var(--on, var(--primary)); border-color: var(--on, var(--primary)); background-position: right center;
+    background-image: radial-gradient(circle closest-side, var(--ink) 0 calc(100% - 3px), transparent calc(100% - 2px)); }
+/* A switch reached by the keyboard is ringed itself: its words are not boxed as well. */
+.settings input[type="checkbox"]:focus-visible { outline: 4px solid var(--primary); outline-offset: 3px; }
+.settings .switch input:focus-visible + span { outline: none; }
+/* One of a few: a row of cards. The radio button itself lies over its card, unseen, so a press anywhere on the card is
+   a press on it, and the keyboard moves through the row as through any radio buttons. */
+.settings .pick { position: relative; display: block; min-height: 0; }
+.settings .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.settings .card { height: 100%; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 8px;
+    text-align: center; font-weight: 700; line-height: 1.2; border-radius: var(--radius-sm); background: var(--surface-2); border: 2px solid var(--border-strong); }
+.settings .pick input:hover + .card { background: var(--surface-3); }
+/* The chosen one: the teal made deep, a bright edge twice as thick, and a tick on its corner (so it is told by more
+   than its colour). Its words and its drawing stay as pale as the other cards'. (The tick is placed against the
+   card's label, which is the card's own box: the card itself is not positioned, so it never lies over its button.) */
+.settings .pick input:checked + .card { background: var(--on-deep, var(--surface-3)); border-color: var(--on, var(--primary)); box-shadow: 0 0 0 2px var(--on, var(--primary)); }
+.settings .pick input:checked + .card::before { content: ""; position: absolute; top: -9px; right: -9px; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--on, var(--primary)); border: 2px solid var(--surface); }
+.settings .pick input:checked + .card::after { content: ""; position: absolute; top: -5px; right: -1px; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg); }
+.speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.speeds .card { flex-direction: row; gap: 8px; min-height: 44px; }
+.speeds .pic svg { width: 36px; height: 20px; }
+/* Where do is in Pitch: its two ways side by side, each with its drawing, and under them the keys do can stay on. No
+   key is ever greyed: a key pressed chooses "Do stays". */
+.settings .do-choice { gap: 6px; }
+.group-label { margin: 0; font-weight: 700; }
+.do-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.do-ways .card { justify-content: flex-start; padding: 8px 10px 10px; }
+.do-ways .pic { width: 100%; }
+.do-ways .pic svg { width: min(100%, 190px); height: auto; }
+.do-ways .sub { font-weight: 400; font-size: 0.92rem; }
+.keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.keys .card { min-height: 44px; padding: 4px 2px; font-size: 0.95rem; }
+.settings .tap-rule { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface); border-left: 5px solid var(--accent); font-size: 0.92rem; line-height: 1.3; }
+.tap-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .tap-check .delay { color: var(--text-muted); }
-.check-timing { min-height: 40px; padding: 0 14px; font-weight: 700; border-radius: var(--radius-sm); background: var(--surface-2); border: 2px solid var(--border-strong); }
+.check-timing { min-height: 44px; padding: 0 14px; font-weight: 700; border-radius: var(--radius-sm); background: var(--surface); border: 2px solid var(--border-strong); }
+.check-timing:hover { background: var(--surface-3); }
 .settings.check { width: min(520px, calc(100vw - 24px)); padding: 16px 20px; }
 .settings.check[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .settings.check .actions { position: static; margin: 0; padding: 0; background: none; }
-.settings .actions { position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -20px; padding: 10px 20px 14px; background: var(--surface); }
+.settings .actions { position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -20px; padding: 8px 20px 12px; background: var(--surface); }
+.settings .actions button { min-height: 48px; padding: 0 32px; font-size: 1.1rem; }
+/* Narrower columns: the keys in two rows of four, and a speed's chevrons over its word (side by side they are wider
+   than a third of the column). */
+@media (max-width: 999px) {
+    .keys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .speeds .card { flex-direction: column; gap: 0; padding: 4px; }
+}
 
 @media (max-width: 700px) {
     body { padding: 10px 12px; }
@@ -223,8 +290,16 @@ main[data-result="right"] .status { color: var(--success); }
     /* Up to four across, so eight cards take two rows and stay in view. */
     .choices { grid-template-columns: repeat(min(var(--c), 4), calc((100vw - 24px - 3 * 8px) / 4)); gap: 8px; }
     .choice { padding: 4px; border-width: 2px; }
-    .settings form { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 0; }
-    .settings .actions { margin: 0 -14px; padding: 10px 14px 12px; }
+    /* The settings on a phone: the groups are drawers, one open at a time. Shut, they are tiles two to a row. The open
+       one takes the whole width, and so does the other of its pair, so no tile stands beside a gap. */
+    .settings form { grid-template-areas: "title title" "note note"; grid-template-rows: none; gap: 6px; padding: 10px 14px 0; }
+    .settings form > .note { text-align: left; }
+    .settings .col { display: contents; }
+    .settings .group[open], .settings .col:has(.group[open]) .group { grid-column: 1 / -1; }
+    /* Here a group's name is what opens it: a target of 44 px or more. */
+    .settings .group summary { min-height: 44px; padding: 4px 10px; font-size: 1rem; line-height: 1.15; }
+    .settings .actions { grid-area: auto; grid-column: 1 / -1; margin: 0 -14px; padding: 10px 14px 12px; }
+    .settings .switch { padding: 2px 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -233,6 +308,9 @@ main[data-result="right"] .status { color: var(--success); }
 }
 html[data-calm] .slot, html[data-calm] .choice, html[data-calm] .beats li, html[data-calm] .pad, html[data-calm] .lamp, html[data-calm] .slots.stairs .slot { transition: none; }
 html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.down, html[data-calm] .lamp.lit { transform: none; }
+/* A switch's knob is where it belongs at once. */
+@media (prefers-reduced-motion: reduce) { .settings input[type="checkbox"] { transition: none; } }
+html[data-calm] .settings input[type="checkbox"] { transition: none; }
 
 @media (prefers-contrast: more) {
     body { background: #000; color: #fff; }
@@ -240,7 +318,20 @@ html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.
     .preview, .choice, .slot, .level, .settings { background: #121212; border-color: #fff; box-shadow: none; }
     .slot.lit { border-color: #ffff00; box-shadow: 0 0 0 6px #ffff00; }
     .back { color: #ffff00; }
-    a:focus-visible, button:focus-visible, input:focus-visible + span { outline-color: #ffff00; }
+    a:focus-visible, button:focus-visible, input:focus-visible + span, .settings input[type="checkbox"]:focus-visible { outline-color: #ffff00; }
+    /* The settings: black and white, and yellow for what is on or chosen. (The page sets --on on the dialog itself, so
+       it is set again here on the form inside it.) */
+    .settings form { --on: #ffff00; --on-deep: #000; }
+    .settings .group.seen, .settings .group.tempo, .settings .group.heard, .settings .group.pitch { --accent: #ffff00; background: #000; border-color: #fff; border-top-color: #ffff00; }
+    .settings .switch, .settings .card, .tap-check, .settings .tap-rule, .check-timing { background: #121212; border-color: #fff; color: #fff; }
+    .settings .switch { border: 2px solid #fff; }
+    .settings input[type="checkbox"] { background-color: #000; border-color: #fff; }
+    /* A chosen card is black with a yellow edge and tick by those two alone; its tick's disc is edged in black. */
+    .settings .pick input:checked + .card::before { border-color: #000; }
+    .settings h2 .pic { background: #fff; color: #000; }
+    /* The foot, where Done is, is the dialog's own black: it was left the ordinary look's purple. */
+    .settings .actions { background: #121212; }
+    .tap-check .delay { color: #fff; }
 }
 
 @media (forced-colors: active) {
@@ -249,4 +340,9 @@ html[data-calm] .slot.lit, html[data-calm] .choice.picked, html[data-calm] .pad.
     .speed .fill, .beats li.lit, .independent { background: Highlight; }
     .lamp.on-time { background: CanvasText; }
     .lamp.early, .lamp.late { background: Canvas; border-color: CanvasText; color: CanvasText; }
+    /* The settings: a switch is the system's own tick box again, and a chosen card is told by its edge. */
+    .settings input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 22px; height: 22px; border-radius: 0; background: none; border: revert; }
+    .settings .group, .settings .card, .settings .switch { border: 2px solid CanvasText; }
+    .settings .pick input:checked + .card { border: 4px solid Highlight; }
+    .settings .pick input:checked + .card::before, .settings .pick input:checked + .card::after { content: none; }
 }

@@ -12,6 +12,9 @@ import { keysOf, levelsOf } from '../../src/exercises/model';
 import { LAYOUT, MIDI, PITCH_NAME, isStaveNote, noteY, type StaveNote } from '../../src/notation/stave';
 import { frequencyOf, frequencyOfMidi } from '../../src/music/pitch';
 import { CARD_NOTES } from '../../src/teach/resource-sets';
+import { BELL_COLOURS } from '../../src/notation/stave-board';
+import { SETTINGS_ON, SETTINGS_ON_DEEP } from '../../src/exercises/settings-pictures';
+import { contrastRatio, parseColour } from './support/colour';
 import { ROOT } from './support/fixtures';
 import { expect, test } from './support/test';
 
@@ -409,18 +412,27 @@ test.describe('ready-made activities @resources', () => {
         const heard = await firstPitch(page);
         expect(Math.abs(heard / pitchOfCard(r.sequence[0], r.tonic) - 1), `${r.sequence[0]} in key ${r.tonic}: ${heard.toFixed(1)} Hz`).toBeLessThan(0.01);
 
-        // The teacher keeps one key: C at first, then D, chosen in the list, which counts only while the key stays.
+        // Where do is: one choice of two. It moves until the teacher says it stays, and then it stays on C until another
+        // key is pressed.
         await page.getByRole('link', { name: 'Stop' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const settings = page.getByRole('dialog', { name: 'Teaching settings' });
-        const changeKey = settings.getByRole('checkbox', { name: 'Pitch: a new key each round (do moves; the steps between notes stay)' });
-        const kept = settings.getByRole('combobox', { name: 'Pitch, when the key stays the same: every round in' });
-        await expect(changeKey).toBeChecked();
-        await expect(kept).toBeDisabled();
-        await expect(kept).toHaveValue('60');
-        expect(await kept.locator('option').allTextContents()).toEqual(['B flat', 'B', 'C', 'D flat', 'D', 'E flat', 'E', 'F']);
-        await changeKey.uncheck();
-        await expect(kept).toBeEnabled();
+        const ways = settings.getByRole('radiogroup', { name: 'Pitch: where do is' });
+        const moves = ways.getByRole('radio', { name: 'Do moves: a new key each round (the steps between notes stay)' });
+        const stays = ways.getByRole('radio', { name: 'Do stays: every round in one key' });
+        const keys = settings.getByRole('radiogroup', { name: 'Do stays on' });
+        const key = (name: string) => keys.getByRole('radio', { name, exact: true });
+        expect(await ways.getByRole('radio').count(), 'two ways, and no third').toBe(2);
+        await expect(moves).toBeChecked();
+        await expect(stays).not.toBeChecked();
+        expect(await keys.locator('.card').allTextContents(), 'each key a button of its own').toEqual(['B flat', 'B', 'C', 'D flat', 'D', 'E flat', 'E', 'F']);
+        for (const one of await keys.getByRole('radio').all()) await expect(one, 'no key is ever out of use').toBeEnabled();
+        // While do moves no key is shown as chosen: nothing says do is on a pitch when it is not.
+        expect(await keys.getByRole('radio', { checked: true }).count(), 'no key chosen while do moves').toBe(0);
+        await stays.check();
+        await expect(moves).not.toBeChecked();
+        await expect(key('C'), 'on C, until another key is pressed').toBeChecked();
+        expect(await keys.getByRole('radio', { checked: true }).count(), 'one key').toBe(1);
         await settings.getByRole('button', { name: 'Done' }).click();
         await page.locator('.levels [data-level="1"]').click();
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
@@ -430,7 +442,9 @@ test.describe('ready-made activities @resources', () => {
 
         await page.getByRole('link', { name: 'Stop' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
-        await kept.selectOption({ label: 'D' });
+        await expect(stays, 'as it was left').toBeChecked();
+        await key('D').check();
+        await expect(key('C')).not.toBeChecked();
         await settings.getByRole('button', { name: 'Done' }).click();
         await page.locator('.levels [data-level="1"]').click();
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
@@ -448,6 +462,305 @@ test.describe('ready-made activities @resources', () => {
             expect(isStaveNote(stave.sequence[0]), stave.sequence[0]).toBe(true);
             expect(Math.abs((await firstPitch(page)) / frequencyOfMidi(MIDI[stave.sequence[0] as StaveNote]) - 1), `${stave.sequence[0]} as written`).toBeLessThan(0.01);
         }
+    });
+
+    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time', async ({ page }) => {
+        // The key was a list, greyed while each round brought a new key, and read as a setting that could not be reached.
+        const kept = () => page.evaluate(() => (window as any).__seesongTest.exercises.settings());
+        await open(page, '#pitch/perception/bells');
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        const settings = page.getByRole('dialog', { name: 'Teaching settings' });
+        const moves = settings.getByRole('radio', { name: 'Do moves: a new key each round (the steps between notes stay)' });
+        const stays = settings.getByRole('radio', { name: 'Do stays: every round in one key' });
+        const keys = settings.getByRole('radiogroup', { name: 'Do stays on' });
+        const key = (name: string) => keys.getByRole('radio', { name, exact: true });
+        await expect(moves).toBeChecked();
+        // A person can press F where it stands while do moves: it is not disabled, its card is not dimmed, and a press
+        // on the card's middle is a press on it.
+        expect(await key('F').evaluate((el: HTMLInputElement) => {
+            const card = el.nextElementSibling as HTMLElement, r = card.getBoundingClientRect();
+            return { reached: document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === el, opacity: getComputedStyle(card).opacity, disabled: el.disabled };
+        })).toEqual({ reached: true, opacity: '1', disabled: false });
+        // The drawing of "Do stays" has do over the step of the key chosen: C, the third of eight, at first.
+        const doIsOn = () => stays.evaluate((el) => [...el.nextElementSibling!.querySelectorAll('.pic rect')].map((r) => r.getAttribute('opacity') === null).indexOf(true) + 1);
+        expect(await doIsOn(), 'on C, the third step').toBe(3);
+        await key('F').check();
+        await expect(stays, 'chosen by the key').toBeChecked();
+        await expect(moves).not.toBeChecked();
+        expect(await doIsOn(), 'on F, the eighth step').toBe(8);
+        expect(await kept()).toMatchObject({ changeKey: false, key: 65 });
+        await settings.getByRole('button', { name: 'Done' }).click();
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+        expect((await round(page))!.tonic, 'every round in F').toBe(65);
+
+        // Do moves again: by the keyboard, as a pair of radio buttons is moved through. The key is kept, and still shown.
+        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        await expect(stays).toBeChecked();
+        await stays.focus();
+        await page.keyboard.press('ArrowLeft');
+        await expect(moves).toBeChecked();
+        await expect(moves).toBeFocused();
+        expect(await moves.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth]; }), 'where the keyboard is, is ringed on the card').toEqual(['solid', '4px']);
+        // The key is kept, and no key is shown as chosen while do moves; "Do stays" chosen again, it is F again.
+        expect(await kept()).toMatchObject({ changeKey: true, key: 65 });
+        expect(await keys.getByRole('radio', { checked: true }).count(), 'no key chosen while do moves').toBe(0);
+        await expect(key('F')).toBeEnabled();
+        expect(await doIsOn(), 'the drawing keeps F').toBe(8);
+        await stays.check();
+        await expect(key('F'), 'the key was kept').toBeChecked();
+        await moves.check();
+        expect(await keys.getByRole('radio', { checked: true }).count()).toBe(0);
+        // The keys by the keyboard too: from F the next key along is chosen, and do stays there.
+        await key('F').focus();
+        await page.keyboard.press('ArrowLeft');
+        await expect(key('E')).toBeChecked();
+        await expect(key('E')).toBeFocused();
+        await expect(stays, 'chosen by the key').toBeChecked();
+        expect(await kept()).toMatchObject({ changeKey: false, key: 64 });
+        await moves.check();
+        await settings.getByRole('button', { name: 'Done' }).click();
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+        expect((await round(page))!.tonic, 'a key from the seed again').toBe(keysOf(8, 42)[0]);
+
+        // Opened on a device that kept "do stays on E flat": the dialog says so.
+        await keep(page, { changeKey: false, key: 63 });
+        await open(page, '#pitch/perception/bells');
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        await expect(stays).toBeChecked();
+        await expect(key('E flat')).toBeChecked();
+        expect(await doIsOn(), 'drawn on E flat, the sixth step, as the dialog opens').toBe(6);
+    });
+
+    test('the teaching settings in the app\'s own look: each group a card of its own colour with its drawing, a switch for what is on or off, a card for each choice; and every setting is there by the name it had', async ({ page }) => {
+        // The owner, 23 December 2026, of the dialog as three boxes of ticks: "bland". And of its first new look, of
+        // sol's teal: "apply this colour in more places, its nice, i dont like the negative version tho". Read as: teal
+        // wherever a thing is on or chosen, and no card turned dark-on-bright when it is chosen.
+        const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
+        const ON = rgb(SETTINGS_ON), ON_DEEP = rgb(SETTINGS_ON_DEEP), PALE = 'rgb(244, 243, 255)';
+        expect(SETTINGS_ON, 'sol\'s teal').toBe(BELL_COLOURS[4]);
+        const INK = 'rgb(20, 18, 46)';
+        await open(page, '#pitch/perception/bells');
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
+
+        // The four groups, in the order they are read: the first column from its top, then the second. Each has its
+        // own colour, one of the bells', on its top edge and behind its drawing, which is not read out.
+        const groups = await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => {
+            const summary = g.querySelector('summary')!, pic = summary.querySelector('.pic')!, r = g.getBoundingClientRect();
+            return { title: summary.textContent, edge: getComputedStyle(g).borderTopColor, badge: getComputedStyle(pic).backgroundColor, ink: getComputedStyle(pic).color,
+                unread: pic.getAttribute('aria-hidden'), drawings: pic.querySelectorAll('svg').length, x: Math.round(r.x), y: Math.round(r.y), bottom: Math.round(r.bottom), right: Math.round(r.right) };
+        }));
+        expect(groups.map((g) => g.title), 'Tempo: the owner\'s word for the group that was Time').toEqual(['What is seen', 'Tempo', 'What is heard', 'Pitch: where do is']);
+        expect(groups.map((g) => g.edge), 'mi\'s yellow, re\'s orange, sol\'s teal, and do\'s red for where do is').toEqual([2, 1, 4, 0].map((bell) => rgb(BELL_COLOURS[bell])));
+        for (const g of groups) expect([g.badge, g.ink, g.unread, g.drawings], g.title!).toEqual([g.edge, INK, 'true', 1]);
+        const [seen, tempo, heard, pitch] = groups;
+        expect([tempo.x, tempo.y > seen.bottom], 'Tempo under What is seen').toEqual([seen.x, true]);
+        expect([heard.y, heard.x > seen.right], 'What is heard beside them').toEqual([seen.y, true]);
+        expect([pitch.x, pitch.y > heard.bottom], 'where do is, under What is heard').toEqual([heard.x, true]);
+        // A group is as tall as what is in it, and no taller: the next begins 8 px under it.
+        expect([tempo.y - seen.bottom, pitch.y - heard.bottom], 'the gap under a group').toEqual([8, 8]);
+
+        // Every setting is there by the name it had: eight that are on or off, three speeds, two ways for do and eight
+        // keys. Each switch is in the group it belongs to: Reduce animation with what is seen (it was under the speed).
+        expect(await dialog.locator('details.group').evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.querySelector('summary')!.textContent, [...g.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => c.name)])))).toEqual({
+            'What is seen': ['light', 'words', 'calm'], 'Tempo': ['countIn', 'bySpeed'], 'What is heard': ['hearAgain', 'replayAnswer', 'readingSound'], 'Pitch: where do is': [] });
+        expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.name).filter((n, i, all) => all.indexOf(n) === i))), 'the speeds under Tempo; the two ways and the keys under where do is')
+            .toEqual([[], ['tempo'], [], ['changeKey', 'key']]);
+        expect(await dialog.getByRole('checkbox').evaluateAll((cs) => cs.map((c) => (c as HTMLInputElement).labels![0].textContent))).toEqual([
+            'Light each card as it sounds', 'Show the words on the hand signs and the pitches under the stave notes', 'Reduce animation: nothing grows or slides (on this device, in See Song too)',
+            'Count four beats in before a rhythm', 'Quicker answers score more (shows a speed bar)',
+            'Offer "Hear it again" before answering', 'After a wrong answer, play it again with the right cards', 'Read the note: play the note as it appears']);
+        expect(await dialog.getByRole('radiogroup', { name: 'Speed' }).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).labels![0].textContent))).toEqual(['Slow', 'Steady', 'Quick']);
+        expect(await dialog.getByRole('radio').count()).toBe(13);
+        expect(await dialog.locator('.pic').evaluateAll((ps) => ps.every((p) => p.getAttribute('aria-hidden') === 'true' && p.querySelectorAll('svg').length === 1)), 'every drawing is decoration').toBe(true);
+        expect(await dialog.locator('.pic').count(), 'the dialog\'s, four groups\', three speeds\' and the two ways for do').toBe(10);
+
+        // On or off is a switch: its knob on the right when it is on and on the left when it is off, so it is told by
+        // its place as well as its colour. On, every switch is the one teal, whichever group it is in.
+        const light = dialog.getByRole('checkbox', { name: 'Light each card as it sounds' });
+        const knob = () => light.evaluate((el) => { const c = getComputedStyle(el); return [c.backgroundPositionX, c.backgroundColor]; });
+        expect(await knob(), 'on').toEqual(['100%', ON]);
+        expect(await dialog.getByRole('checkbox', { checked: true }).evaluateAll((cs) => [...new Set(cs.map((c) => getComputedStyle(c).backgroundColor))]), 'every switch that is on, in every group').toEqual([ON]);
+        expect(await dialog.getByRole('checkbox', { checked: true }).count(), 'seven are on as the app comes').toBe(7);
+        // (The knob slides for a moment, so where it comes to rest is waited for.)
+        await light.uncheck();
+        await expect.poll(async () => (await knob())[0], { message: 'off' }).toBe('0%');
+        const off = (await knob())[1];
+        expect(off, 'off: not the teal').not.toBe(ON);
+        await light.press('Space');
+        await expect.poll(knob, { message: 'on again, by the keyboard' }).toEqual(['100%', ON]);
+        // Reached by the keyboard, the switch itself is ringed, and its words are not boxed as well.
+        expect(await light.evaluate((el) => { const c = getComputedStyle(el), words = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth, words.outlineStyle]; }), 'the ring').toEqual(['solid', '4px', 'none']);
+
+        // One of a few is a row of cards. The chosen one is the teal made deep, with a bright teal edge and a tick on
+        // its corner, and its words and its drawing as pale as any other card's: it is not turned dark on bright.
+        const look = (radio: ReturnType<typeof dialog.getByRole>) => radio.evaluate((el) => {
+            const card = el.nextElementSibling!, c = getComputedStyle(card), disc = getComputedStyle(card, '::before'), tick = getComputedStyle(card, '::after'), pic = card.querySelector('.pic');
+            return { ground: c.backgroundColor, words: c.color, drawing: pic ? getComputedStyle(pic).color : c.color, edge: c.borderTopColor, ring: c.boxShadow === 'none' ? 'none' : c.boxShadow.match(/rgb\([^)]+\)/)![0],
+                disc: disc.content === 'none' || disc.display === 'none' ? 'none' : `${disc.backgroundColor} ${disc.width} ${disc.position}`,
+                tick: tick.content === 'none' || tick.display === 'none' ? 'none' : tick.transform !== 'none' };
+        });
+        const CHOSEN = { ground: ON_DEEP, words: PALE, drawing: PALE, edge: ON, ring: ON, disc: `${ON} 22px absolute`, tick: true };
+        const steady = await look(dialog.getByRole('radio', { name: 'Steady' })), slow = await look(dialog.getByRole('radio', { name: 'Slow' }));
+        expect(steady, 'Steady, chosen').toEqual(CHOSEN);
+        expect(slow, 'Slow, not chosen: its words as pale, and no teal, ring or tick').toEqual({ ground: slow.ground, words: PALE, drawing: PALE, edge: slow.edge, ring: 'none', disc: 'none', tick: 'none' });
+        expect([slow.ground, slow.edge].filter((c) => c === ON || c === ON_DEEP)).toEqual([]);
+        expect(await look(dialog.getByRole('radio', { name: 'Do moves: a new key each round (the steps between notes stay)' })), 'Do moves, chosen').toEqual(CHOSEN);
+        // No key is filled while do moves; where do stays, its key is.
+        const keyCards = () => dialog.getByRole('radiogroup', { name: 'Do stays on' }).locator('.card').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
+        expect((await keyCards()).filter((c) => c === ON_DEEP), 'no key filled while do moves').toEqual([]);
+        await dialog.getByRole('radio', { name: 'Do stays: every round in one key' }).check();
+        expect((await keyCards()).map((c) => c === ON_DEEP), 'C filled, the third of the eight').toEqual([false, false, true, false, false, false, false, false]);
+        expect(await look(dialog.getByRole('radio', { name: 'C', exact: true })), 'C, chosen').toEqual(CHOSEN);
+        // A press on the middle of a chosen card is still a press on its button (the card is not laid over it).
+        expect(await dialog.getByRole('radio', { name: 'C', exact: true }).evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === el; })).toBe(true);
+
+        // Every word against what it stands on, 4.5 to 1 or more: on a row, on a card chosen and not, a group's name,
+        // and the notes.
+        const pairs = await dialog.evaluate((d) => {
+            const ground = (el: Element): string => { for (let e: Element | null = el; e; e = e.parentElement) { const bg = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)$|transparent/.test(bg)) return bg; } return 'rgb(0, 0, 0)'; };
+            return [...d.querySelectorAll<HTMLElement>('summary > span:not(.pic), .switch > span, .card, .card .sub, .group-label, .note, .delay, .check-timing, h2 > span:not(.pic), .actions button')]
+                .map((el) => ({ what: `${el.className || el.tagName} "${el.textContent!.trim().slice(0, 28)}"`, colour: getComputedStyle(el).color, on: ground(el) }));
+        });
+        expect(pairs.length, 'every piece of wording in the dialog').toBe(34);
+        for (const p of pairs) expect(contrastRatio(parseColour(p.colour), parseColour(p.on)), `${p.what}: ${p.colour} on ${p.on}`).toBeGreaterThanOrEqual(4.5);
+
+        // Every row and every card is a target of 44 px or more, and nothing in the dialog needs scrolling here.
+        const low = await dialog.locator('label').evaluateAll((ls) => ls.map((l) => ({ says: l.textContent!.trim().slice(0, 24), h: l.getBoundingClientRect().height })).filter((l) => l.h < 44));
+        expect(low, 'targets under 44 px').toEqual([]);
+        expect(await dialog.evaluate((d) => [d.scrollHeight <= d.clientHeight, d.getBoundingClientRect().bottom <= innerHeight]), 'all of it in view at 1280 x 720').toEqual([true, true]);
+        await page.setViewportSize({ width: 768, height: 1024 });
+        expect(await dialog.evaluate((d) => [d.scrollHeight <= d.clientHeight, d.getBoundingClientRect().bottom <= innerHeight]), 'and on a tablet held upright').toEqual([true, true]);
+        expect(await dialog.locator('label').evaluateAll((ls) => ls.filter((l) => l.getBoundingClientRect().height < 44).length), 'targets on a tablet').toBe(0);
+        // (A letter's own ink may stand a pixel or two outside its line; a word that does not fit stands out by far more.)
+        const clipped = () => dialog.locator('.card, summary, .switch').evaluateAll((els) => els.filter((e) => {
+            if (!e.checkVisibility()) return false;
+            // What is in it (its words and its drawing, not the tick on a chosen card's corner) against its own box.
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const inside = range.getBoundingClientRect(), box = e.getBoundingClientRect();
+            return inside.left < box.left - 1 || inside.right > box.right + 1 || inside.top < box.top - 2 || inside.bottom > box.bottom + 2;
+        }).map((e) => e.textContent!.trim().slice(0, 24)));
+        expect(await clipped(), 'no words run out of their card, on a tablet').toEqual([]);
+        expect(await dialog.getByRole('radio', { name: 'Steady' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).flexDirection), 'a speed\'s chevrons over its word in a narrow column').toBe('column');
+        await page.setViewportSize({ width: 1280, height: 720 });
+        expect(await clipped(), 'nor on a computer').toEqual([]);
+        expect(await dialog.getByRole('radio', { name: 'Steady' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).flexDirection), 'beside it where there is room').toBe('row');
+    });
+
+    test('the teaching settings on a phone: the groups are drawers, one open at a time; shut they are tiles two to a row; and each one open is all in view at 390 x 800, as it was', async ({ page }) => {
+        // With a switch and a list for the key, each drawer open fit a 390 x 800 screen (460, 702 and 632 px of 776).
+        // The two ways for do with their drawings and the eight keys are taller than a list, so where do is has a
+        // drawer of its own, and the shut drawers stand two to a row.
+        await page.setViewportSize({ width: 390, height: 800 });
+        await open(page, '#pitch/perception/bells');
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
+        const NAMES = ['What is seen', 'Tempo', 'What is heard', 'Pitch: where do is'];
+        const groups = () => dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => {
+            const r = g.getBoundingClientRect(), s = g.querySelector('summary')!.getBoundingClientRect();
+            return { open: (g as HTMLDetailsElement).open, x: Math.round(r.x), y: Math.round(r.y), right: Math.round(r.right), handle: Math.round(s.height) };
+        }));
+        const inView = () => dialog.evaluate((d) => ({ scrolls: d.scrollHeight - d.clientHeight, bottom: d.getBoundingClientRect().bottom <= innerHeight,
+            done: (() => { const b = d.querySelector('.actions button')!.getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })() }));
+        const clipped = () => dialog.locator('.card, summary, .switch').evaluateAll((els) => els.filter((e) => {
+            if (!e.checkVisibility()) return false;
+            // What is in it (its words and its drawing, not the tick on a chosen card's corner) against its own box.
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const inside = range.getBoundingClientRect(), box = e.getBoundingClientRect();
+            return inside.left < box.left - 1 || inside.right > box.right + 1 || inside.top < box.top - 2 || inside.bottom > box.bottom + 2;
+        }).map((e) => e.textContent!.trim().slice(0, 24)));
+        const low = () => dialog.locator('label, summary').evaluateAll((ls) => ls.filter((l) => l.checkVisibility() && l.getBoundingClientRect().height < 44).map((l) => l.textContent!.trim().slice(0, 24)));
+        // Where each drawer stands with each one open: whole rows, or two to a row. The open one has the whole width,
+        // and so has the other of its pair, so no tile stands beside a gap.
+        const ROWS: Record<string, string[][]> = {
+            'What is seen': [['What is seen'], ['Tempo'], ['What is heard', 'Pitch: where do is']],
+            'Tempo': [['What is seen'], ['Tempo'], ['What is heard', 'Pitch: where do is']],
+            'What is heard': [['What is seen', 'Tempo'], ['What is heard'], ['Pitch: where do is']],
+            'Pitch: where do is': [['What is seen', 'Tempo'], ['What is heard'], ['Pitch: where do is']],
+        };
+        for (const name of NAMES) {
+            const handle = dialog.locator('summary', { hasText: name });
+            if (name !== 'What is seen') await handle.click();   // the first is open as the dialog opens
+            // (The one that was open is shut as the page hears of the other's opening: a moment later.)
+            await expect.poll(async () => (await groups()).map((g) => g.open), { message: `${name} open, and only it` }).toEqual(NAMES.map((n) => n === name));
+            const now = await groups();
+            const rows = [...new Set(now.map((g) => g.y))].sort((a, b) => a - b).map((y) => now.map((g, i) => ({ ...g, name: NAMES[i] })).filter((g) => g.y === y).sort((a, b) => a.x - b.x));
+            expect(rows.map((row) => row.map((g) => g.name)), `${name} open: the rows`).toEqual(ROWS[name]);
+            for (const row of rows) {
+                expect(row[0].x, 'a row starts at the left').toBe(rows[0][0].x);
+                expect(row[row.length - 1].right, 'and ends at the right: no tile beside a gap').toBe(rows[0][rows[0].length - 1].right);
+            }
+            expect(await inView(), `${name} open: all of it in view, nothing to scroll`).toEqual({ scrolls: 0, bottom: true, done: true });
+            expect(await clipped(), `${name} open: no words run out of their card`).toEqual([]);
+            expect(await low(), `${name} open: targets under 44 px`).toEqual([]);
+        }
+        // The three speeds have their chevrons over their words here: side by side they were wider than their card.
+        await dialog.locator('summary', { hasText: 'Tempo' }).click();
+        expect(await dialog.getByRole('radio', { name: 'Steady' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).flexDirection)).toBe('column');
+        // A drawer is opened and shut by the keyboard as by a press, and the settings in it are reached.
+        const heard = dialog.locator('summary', { hasText: 'What is heard' });
+        await heard.focus();
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([false, false, true, false]);
+        await page.keyboard.press('Tab');
+        await expect(dialog.getByRole('checkbox', { name: 'Offer "Hear it again" before answering' })).toBeFocused();
+        // Made wide while it is open, all four are open; made narrow again (a window narrowed, or the page zoomed in),
+        // the first only, and all of it is in view.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'wide: all four' }).toEqual([true, true, true, true]);
+        await page.setViewportSize({ width: 390, height: 800 });
+        await expect.poll(async () => (await groups()).map((g) => g.open), { message: 'narrow again: the first only' }).toEqual([true, false, false, false]);
+        expect(await inView()).toEqual({ scrolls: 0, bottom: true, done: true });
+    });
+
+    test('the teaching settings in the other looks: more contrast is black, white and yellow; forced colours give the system\'s own tick box; with less motion a switch does not slide', async ({ page }) => {
+        await open(page, '#pitch/perception/bells');
+        await page.getByRole('button', { name: 'Teaching settings' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
+        const light = dialog.getByRole('checkbox', { name: 'Light each card as it sounds' });
+        const steady = dialog.getByRole('radio', { name: 'Steady' });
+        const card = () => steady.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!), disc = getComputedStyle(el.nextElementSibling!, '::before'); return [c.backgroundColor, c.color, c.borderTopColor, disc.content === 'none' ? 'none' : disc.backgroundColor]; });
+        const slide = () => light.evaluate((el) => getComputedStyle(el).transitionDuration);
+        // As it is: a switch slides, briefly.
+        expect(await slide()).toMatch(/0\.12s/);
+
+        await page.emulateMedia({ contrast: 'more' });
+        expect(await card(), 'chosen: white on black, with a yellow edge and a yellow tick').toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)', 'rgb(255, 255, 0)', 'rgb(255, 255, 0)']);
+        // Reached by the keyboard (switched off and on again), the switch's ring is yellow too.
+        await light.press('Space');
+        await light.press('Space');
+        expect(await light.evaluate((el) => { const c = getComputedStyle(el); return [c.outlineStyle, c.outlineColor]; }), 'the ring').toEqual(['solid', 'rgb(255, 255, 0)']);
+        await expect.poll(() => light.evaluate((el) => getComputedStyle(el).backgroundColor), { message: 'on: yellow' }).toBe('rgb(255, 255, 0)');
+        expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).borderTopColor])), 'each group black, its top edge yellow')
+            .toEqual(Array(4).fill(['rgb(0, 0, 0)', 'rgb(255, 255, 0)']));
+        expect(await dialog.evaluate((d) => [getComputedStyle(d).backgroundColor, getComputedStyle(d.querySelector('form > .actions')!).backgroundColor]), 'the foot, where Done is, is the dialog\'s own black')
+            .toEqual(['rgb(18, 18, 18)', 'rgb(18, 18, 18)']);
+        const pairs = await dialog.evaluate((d) => {
+            const ground = (el: Element): string => { for (let e: Element | null = el; e; e = e.parentElement) { const bg = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)$|transparent/.test(bg)) return bg; } return 'rgb(0, 0, 0)'; };
+            return [...d.querySelectorAll<HTMLElement>('summary > span:not(.pic), .switch > span, .card, .card .sub, .group-label, .note, .delay, .check-timing')].map((el) => ({ what: el.textContent!.trim().slice(0, 28), colour: getComputedStyle(el).color, on: ground(el) }));
+        });
+        for (const p of pairs) expect(contrastRatio(parseColour(p.colour), parseColour(p.on)), `more contrast, ${p.what}: ${p.colour} on ${p.on}`).toBeGreaterThanOrEqual(7);
+        await page.emulateMedia({ contrast: null });
+
+        await page.emulateMedia({ forcedColors: 'active' });
+        expect(await light.evaluate((el) => { const c = getComputedStyle(el); return [c.appearance, c.width, c.height]; }), 'the system\'s own tick box').toEqual(['auto', '22px', '22px']);
+        expect(await steady.evaluate((el) => getComputedStyle(el.nextElementSibling!).borderTopWidth), 'a chosen card has a thicker edge').toBe('4px');
+        expect((await card())[3], 'and no drawn tick, which the system could not colour').toBe('none');
+        expect(await dialog.getByRole('radio', { name: 'Slow' }).evaluate((el) => getComputedStyle(el.nextElementSibling!).borderTopWidth)).toBe('2px');
+        await page.emulateMedia({ forcedColors: null });
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        expect(await slide(), 'the computer asks for less motion').toBe('0s');
+        await page.emulateMedia({ reducedMotion: null });
+        expect(await slide()).toMatch(/0\.12s/);
+        // And with the app's own Reduce animation, switched on here.
+        await dialog.getByRole('checkbox', { name: 'Reduce animation: nothing grows or slides (on this device, in See Song too)' }).check();
+        expect(await slide(), 'Reduce animation').toBe('0s');
     });
 
     test('every card to choose has a name of its own, the high do too; a button that goes hands the focus to the cards', async ({ page }) => {
