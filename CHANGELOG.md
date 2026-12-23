@@ -4,6 +4,19 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The video picker's sensitivity slider changes which tiles are found (KD08)
+
+**Where this comes from:** known defect KD08, found in Release 0.
+- The video picker's sensitivity slider stored its value and searched the frame again, but the search always used one
+  fixed margin for how far a tile must stand out from the frame's background, so the tiles found never changed.
+- The margin now follows the slider: the measured one (57) at the sensitivity a project starts with, lower when more
+  sensitive (48 at the most), higher when less (152 at the least). So a fainter tile is found at a higher setting,
+  and only a strong one at a lower.
+- **Not changed:** what is found at the sensitivity a project starts with.
+- Tests: KD08's expected failure is an ordinary test and reads more: the darkest tile is found at every setting, a
+  more sensitive setting never finds fewer, and each tile found at the lowest is found at the highest
+  (`known-defects/upload-define.spec.ts`). Deliberate breaks caught: 3 of 3 (2 of 3 at first: the test could not tell which way the slider worked, and now can).
+
 ## Unreleased — After Create from a video, the sensitivity slider shows the setting in use (KD06)
 
 **Where this comes from:** known defect KD06, found in Release 0.

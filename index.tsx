@@ -53,6 +53,7 @@ import {
     clearedMarksNote, followCanon, followRound, placesAfterInsert, placesAfterMove, placesAfterRemoval, placesByIdentity,
     type ClearedMark, type PlaceMap,
 } from "./src/project/marks";
+import { LEGACY_GRID_DEFAULTS } from "./src/project/defaults";
 import { alignmentHolds, alignmentMoves, alignmentOf, versionsOf, type ModelAlignment, type ModelVersions } from "./src/project";
 import { copySource, sizeWithPageBox, type PageBox } from "./src/project";
 import { setupSheetOffer, type SheetOffer } from "./src/ui/sheet-offer";
@@ -2322,6 +2323,17 @@ const FRAME_DETECT_W = 560;
 const FRAME_INK_MARGIN = 57;
 
 /**
+ * The margin at the sensitivity the teacher has set (the crop editor's slider, which is the Define view's: 150 to
+ * 254). At the sensitivity a project starts with it is FRAME_INK_MARGIN, the margin measured above; each step more
+ * sensitive lowers it by as much, so that a fainter tile stands out from the background, and each step less raises
+ * it. At the slider's most sensitive it is 48, where a tile's shadow can begin to count; at its least, 152, where
+ * only a strong tile is found. The detection always used the one margin, whatever the slider said (KD08).
+ */
+function frameInkMargin(): number {
+    return FRAME_INK_MARGIN + (LEGACY_GRID_DEFAULTS.contentThreshold - appState.gridConfig.contentThreshold);
+}
+
+/**
  * The frame's own background colour, from a ring around its edge. Every layout
  * the app renders — conveyor, canon rows, spotlight, now/next — insets its
  * tiles, so the border is background. Taking the median across the whole ring
@@ -2430,7 +2442,7 @@ function detectFrameTiles(img: HTMLImageElement): FrameBox[] {
     if (!nw || !nh) return [];
     const w = Math.min(nw, FRAME_DETECT_W);
     const h = Math.max(1, Math.round(nh * (w / nw)));
-    const mask = frameInkMask(imagePixels(img, w, h), w, h);
+    const mask = frameInkMask(imagePixels(img, w, h), w, h, frameInkMargin());
     const raw = splitStackedBoxes(mask, w, h, segmentFrameMask(mask, w, h));
     const boxes = raw
         // Ignore slivers, and anything spanning almost the whole frame in either

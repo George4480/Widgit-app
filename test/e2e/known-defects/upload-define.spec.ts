@@ -214,27 +214,34 @@ test.describe('video import of micro', () => {
     });
 });
 
-test.fail('the crop sensitivity slider changes which tiles are found on a frame', {
-    tag: ['@known-defect', '@KD08', '@C03'],
-    annotation: {
-        type: 'known-defect',
-        description: 'The crop editor\'s sensitivity slider stores its value and searches the frame again (listener at '
-            + 'index.tsx 702), but frame detection (detectFrameTiles, 1982) always uses the fixed FRAME_INK_MARGIN (1876), '
-            + 'so the tiles found never change, though the comment at 1843 says it uses the same sensitivity setting as '
-            + 'Define. Found in Release 0.',
-    },
+// KD08, fixed (pending release): the crop editor's sensitivity slider stored its value and searched the frame again,
+// but the search (detectFrameTiles) always used the one margin, FRAME_INK_MARGIN, so the tiles found never changed.
+// The margin now follows the sensitivity (frameInkMargin): the measured one as a project starts, lower when more
+// sensitive, higher when less.
+test('the crop sensitivity slider changes which tiles are found on a frame', {
+    tag: ['@KD08', '@C03'],
 }, async ({ page }) => {
     await openManualPicker(page, await sheetVideo(page, 'faint'));
     const found: Record<string, number[][]> = {};
-    for (const value of ['150', '254']) {
+    for (const value of ['150', '200', '254']) {
         await dragBy(page, await centreOf(page.locator('#video-crop-box')), 30, 20);
         const moved = await cropBox(page);
         await page.locator('#crop-sensitivity').fill(value);
         await expect.poll(() => cropBox(page), `box proposed again at ${value}`).not.toEqual(moved);
         found[value] = await outlineRects(page);
     }
+    const counts = ['150', '200', '254'].map((value) => found[value].length);
     // On a row of tiles from dark to faint, the highest setting finds more of them than the lowest.
     expect(found['254'].length, `tiles found at 254 (${found['150'].length} at 150)`).toBeGreaterThan(found['150'].length);
+    // And it is the faint ones that the lower settings lose: the darkest is found at every setting, a more sensitive
+    // setting never finds fewer, and each tile found at the lowest is found at the highest, where it was.
+    expect(counts[0], `tiles found at 150, 200 and 254: ${counts.join(', ')}`).toBeGreaterThanOrEqual(1);
+    expect(counts[1], `tiles found at 150, 200 and 254: ${counts.join(', ')}`).toBeGreaterThanOrEqual(counts[0]);
+    expect(counts[2], `tiles found at 150, 200 and 254: ${counts.join(', ')}`).toBeGreaterThanOrEqual(counts[1]);
+    const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 3);
+    for (const tile of found['150']) {
+        expect(found['254'].some((other) => near(tile, other)), `the tile at ${tile.join(', ')} found at 150 is found at 254 too`).toBe(true);
+    }
 });
 
 test.fail('Reconstruct automatically recovers all 8 steps of a sheet video, in order and on time', {
