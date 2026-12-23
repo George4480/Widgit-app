@@ -20,16 +20,18 @@ a:focus-visible, button:focus-visible, input:focus-visible + span { outline: 4px
 
 button, .button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
-.open-settings, .to-create, .actions button, .actions .button {
+.open-settings, .to-create, .to-section, .actions button, .actions .button {
     min-height: 48px; padding: 0 20px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
     border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
 }
-.open-settings, .to-create { min-height: 44px; padding: 0 14px; font-size: 0.95rem; gap: 8px; }
-/* Each carries the picture of where it leads, before its words: Create's is the start menu's Create door, and the
-   settings' is the one on their dialog. */
+.open-settings, .to-create, .to-section { min-height: 44px; padding: 0 14px; font-size: 0.95rem; gap: 8px; }
+/* Each carries the picture of where it leads, before its words: the way back has its section's own (the start menu's
+   card for it), Create's is the start menu's Create door, and the settings' is the one on their dialog. */
 .open-settings svg, .to-create svg { flex: none; width: 28px; height: 28px; }
-.to-create { color: inherit; white-space: nowrap; }
-.to-create:hover { background: var(--surface-3); }
+.to-section img { flex: none; width: 34px; height: 34px; }
+.to-section { padding-left: 6px; }
+.to-create, .to-section { color: inherit; white-space: nowrap; }
+.to-create:hover, .to-section:hover { background: var(--surface-3); }
 .actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
 .actions button.primary:hover { background: var(--btn-primary-hover); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -280,6 +282,10 @@ main[data-result="right"] .status { color: var(--success); }
     .bar.with-create h1 { grid-column: 1 / 4; }
     .ways { display: contents; }
     .back { grid-column: 1; grid-row: 1; justify-self: start; white-space: normal; }
+    /* The way back to the section: its picture a little smaller and nearer the edge, so that on the narrowest phone
+       it and the settings are one row with neither on two lines. */
+    .to-section { padding: 0 8px 0 4px; gap: 6px; }
+    .to-section img { width: 30px; height: 30px; }
     /* Create is a button tall (44 px) in a row the title makes 32 px tall. Its margins take the difference back, so the row
        and the bar are the height they were without it and every screen is exactly as tall as it was: the button reaches
        6 px into the gap above it (6 px is left under Teaching settings) and 6 px into the room under the bar. */

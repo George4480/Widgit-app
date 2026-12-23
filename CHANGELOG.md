@@ -4,6 +4,39 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The way back carries its section's own picture
+
+**Where this comes from:** the owner, 23 December 2026, on pictures of a Resources page with a ring round the words
+"Back to Rhythm" in each: "why are these not the rhythm logo?".
+
+Each section has a picture of its own, on its card on the start menu: a drum for Rhythm, notes on a stave for
+Notation, three notes rising for Pitch. The way back to a section did not carry it. On a Resources page it was the
+words "Back to Rhythm"; on a Create page it was a drawing of a way out, the same for every section.
+
+- **On a Resources page** the way back is the section's picture and its name, a button beside Create's. A screen
+  reader is still told "Back to Rhythm".
+- **On a Create page** the way back has the section's picture where the drawing of a way out was. See Song's own way
+  back, to the menu, keeps that drawing.
+- **On a phone** the picture is 30 px (34 elsewhere). The way back is shorter than its words were, so on the
+  narrowest phone (320 px) Rhythm's and Pitch's first row is one line where the words had taken two. Notation's name
+  is longer, and there the settings' button takes two lines, the bar no taller than it was.
+- **One picture, held once**: `src/hub/section-pictures.ts` names the three files the start menu's cards show, and a
+  test holds the two the same.
+
+A step back inside a section's activities (from its levels, or out of a round) is a word alone, as it was.
+
+**Tests whose expectations changed**
+
+- `test/e2e/place.spec.ts`, each Create page's ways out: the way back's picture is the section's, loaded and not read
+  out (See Song's is the way out).
+- `test/e2e/place.spec.ts`, each section's round trip: the two ways out read as the section's name and "Create"; the
+  way back's picture is 34 px before its name; a Create page's way back has the same file; and the start menu's card
+  for the section has it, and no other card.
+- `test/e2e/place.spec.ts`, the bar at every width: the way back's picture, 34 px or 30 on a phone, inside it and
+  before its name, on one line, a target 44 px tall; and the first row at 320 px.
+
+**New tests.** `test/unit/section-pictures.test.ts`, two.
+
 ## Unreleased — Teaching settings: the drawer pressed last is the one open; on a wide screen a group's name is no stop for the keyboard
 
 Two faults of the settings' groups. Both were on the site before this work. The first was found by this work's own

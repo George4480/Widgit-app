@@ -32,6 +32,7 @@ import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlots, rowAcross, slotCle
 import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
+import { SECTION_PICTURES } from "./src/hub/section-pictures";
 import { paintLitBox } from "./src/notation/stave-page";
 import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
@@ -3682,6 +3683,16 @@ function showPlace(place: Place) {
     };
     fill(document.querySelector<HTMLAnchorElement>('#place-back'), place.back);
     fill(document.querySelector<HTMLAnchorElement>('#place-across'), place.across);
+    // A Create page's way back is to its section, and carries the section's own picture (the start menu's card for
+    // it), as the way across carries Resources'. See Song's own way back, to the menu, keeps the drawing of a way out.
+    if (place.section !== null) {
+        const picture = document.createElement('img');
+        picture.className = 'pi';
+        picture.src = SECTION_PICTURES[place.section];
+        picture.alt = '';
+        picture.draggable = false;
+        document.querySelector('#place-back .pi')?.replaceWith(picture);
+    }
     if (place.heading !== null) {
         const head = document.querySelector('#define-symbols-view .stage-head');
         const title = head?.querySelector('h2'), helper = head?.querySelector('.helper-text');

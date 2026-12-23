@@ -13,6 +13,7 @@ import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { KEYS, keyName } from '../music/pitch';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
 import { DOOR_PICTURES } from '../hub/doors';
+import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CREATE_ABOUT, createOf } from '../teach/place';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
@@ -145,7 +146,13 @@ function drawing(markup: string): Element {
  * beside the one that was pressed to come here), and the settings' is the one on their own dialog.
  */
 function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
-    const ways = el('div', { class: 'ways' }, el('a', { class: 'back', href: back.href }, back.label));
+    // From an area's own page the way back is to its section, and carries the section's picture with its name (the
+    // start menu's card for it), as the way across carries Create's. A step back inside the area is a word alone.
+    const way = create
+        ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
+            el('img', { src: SECTION_PICTURES[create], alt: '', width: '560', height: '560', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
+        : el('a', { class: 'back', href: back.href }, back.label);
+    const ways = el('div', { class: 'ways' }, way);
     if (create) {
         const link = createOf(create);
         ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, drawing(DOOR_PICTURES.create), el('span', {}, link.word)));

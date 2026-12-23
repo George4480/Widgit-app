@@ -90,7 +90,17 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             await expect(back(page).locator('.ctl-label')).toHaveText(v.back.word);
             await expect(back(page).locator('.ctl-label')).toBeVisible();
             expect(await back(page).evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash)).toBe(v.back.to);
-            expect(await back(page).evaluate((a) => a.querySelector('svg.pi use')?.getAttribute('href'))).toBe('#pi-out');
+            // Its picture: a Create page's way back has its section's own (the start menu's card for it; the owner,
+            // 23 December 2026: "why are these not the rhythm logo?"), loaded, and not read out. See Song's own way back,
+            // to the menu, has the drawing of a way out.
+            const pictured = await back(page).evaluate((a) => {
+                const img = a.querySelector<HTMLImageElement>('img.pi'), way = a.querySelector('svg.pi use');
+                return { pictures: a.querySelectorAll('.pi').length, file: img ? new URL(img.src).pathname.split('/').pop()!.replace(/-[\w-]+(\.png)$/, '$1') : null, alt: img?.getAttribute('alt') ?? null, loaded: img ? img.complete && img.naturalWidth > 0 : null, wayOut: way?.getAttribute('href') ?? null };
+            });
+            const section = v.back.to.startsWith('/#') ? v.back.to.slice(2) : null;
+            expect(pictured, `${v.path}: the way back's picture`).toEqual(section
+                ? { pictures: 1, file: `${section}.png`, alt: '', loaded: true, wayOut: null }
+                : { pictures: 1, file: null, alt: null, loaded: null, wayOut: '#pi-out' });
 
             // The way across to the section's activities: on a Create page only.
             if (v.across) {
@@ -742,7 +752,23 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 ? 'Write a tune of your own on the stave and turn it into a video'
                 : 'Make a board of your own and turn it into a video');
             expect(await create.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(`/resource-creator-${area}/`);
-            await expect(page.locator('main .bar').getByRole('link')).toHaveText([`Back to ${name}`, 'Create']);
+            // The two ways out, as they read: the section's name and "Create". A screen reader is told what each does.
+            await expect(page.locator('main .bar').getByRole('link')).toHaveText([name, 'Create']);
+            const wayBack = page.locator('main .bar').getByRole('link', { name: `Back to ${name}`, exact: true });
+            await expect(wayBack).toHaveAttribute('title', `Back to ${name}`);
+            expect(await wayBack.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash)).toBe(`/#${area}`);
+            // The way back carries its section's own picture, before its name: the one on the section's card on the
+            // start menu (the owner, 23 December 2026, of the words "Back to Rhythm": "why are these not the rhythm
+            // logo?"). It has loaded, is 34 px, and is not read out.
+            const sectionPicture = await wayBack.locator('img').evaluateAll((all) => all.map((img) => {
+                const b = img.getBoundingClientRect(), word = img.parentElement!.querySelector('span')!.getBoundingClientRect();
+                return { src: (img as HTMLImageElement).src, alt: img.getAttribute('alt'), loaded: (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0, size: [b.width, b.height], beforeItsName: b.right <= word.left };
+            }));
+            expect(sectionPicture.map((p) => ({ ...p, src: '' })), 'one picture on the way back').toEqual([{ src: '', alt: '', loaded: true, size: [34, 34], beforeItsName: true }]);
+            const backBox = (await wayBack.boundingBox())!;
+            expect(backBox.height, 'the way back: a target 44 px tall').toBeGreaterThanOrEqual(44);
+            const backColours = await wayBack.evaluate((a) => ({ fg: getComputedStyle(a).color, bg: getComputedStyle(a).backgroundColor }));
+            expect(contrastRatio(parseColour(backColours.fg), parseColour(backColours.bg) as Rgba), `the way back's name, ${backColours.fg} on ${backColours.bg}`).toBeGreaterThanOrEqual(4.5);
             // It carries the picture of where it leads: the one on the start menu's Create door, the door beside the one
             // that was pressed to come here (the owner, 23 December 2026: "the icons need to be the same"). Before its
             // word, 28 px, and not read out: the link's name is as it was.
@@ -768,12 +794,18 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
             await page.evaluate(() => (window as any).__seesongTest.ready);
             // That page's way across has Resources' own picture, the headphones and tick, as a pictogram of the app page.
             await expect(across(page).locator('use')).toHaveAttribute('href', '#pi-resources');
+            // And its way back has the section's picture, the same file as the Resources page's way back.
+            expect(await back(page).locator('img.pi').evaluate((img: HTMLImageElement) => img.src), 'a Create page\'s way back: the same picture').toBe(sectionPicture[0].src);
             await across(page).click();
             await page.waitForURL(`**/resources/#${area}`);
             await expect(page.locator('main .bar h1')).toHaveText(`${name} resources`);
             await page.locator('main .bar').getByRole('link', { name: `Back to ${name}` }).click();
             await page.waitForURL(`**/#${area}`);
             await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+            // Here is the start menu, whose card for the section has the picture the ways back carry, and no other card has.
+            const cards = await page.locator('#view-menu a.door').evaluateAll((as) => Object.fromEntries(as.map((a) => [a.getAttribute('href')!, a.querySelector('img')!.src])));
+            expect(cards[`#${area}`], 'the section\'s card on the start menu: the same picture as on the ways back to it').toBe(sectionPicture[0].src);
+            expect(Object.values(cards).filter((src) => src === sectionPicture[0].src), 'and it is on that card alone').toHaveLength(1);
             // And here are the two doors themselves, with the drawings the ways across carry.
             const doors = await page.locator(`#view-${area} a.door`).evaluateAll((as) => Object.fromEntries(as.map((a) => [a.getAttribute('href')!, a.querySelector('svg')!.outerHTML])));
             expect(Object.keys(doors).sort(), 'the start menu\'s two doors').toEqual([`/resource-creator-${area}/`, `/resources/#${area}`]);
@@ -805,7 +837,13 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                     const bar = document.querySelector<HTMLElement>('.bar')!;
                     const tall = (sel: string) => bar.querySelector(sel)!.getBoundingClientRect().height;
                     return {
-                        back: r(document.querySelector('.back')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(bar),
+                        back: r(document.querySelector('.to-section')), create: r(create), title: r(title), settings: r(document.querySelector('.open-settings')), bar: r(bar),
+                        // The way back's picture, against its name.
+                        backPicture: (() => {
+                            const way = document.querySelector<HTMLElement>('.to-section')!, b = way.querySelector('img')!.getBoundingClientRect(), w = way.querySelector('span')!.getBoundingClientRect(), box = way.getBoundingClientRect();
+                            return { size: b.width, inside: b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom, beforeItsName: b.right <= w.left + 0.5, oneLine: way.getClientRects().length === 1 && way.scrollWidth <= way.clientWidth + 1,
+                                nearItsEdge: b.left - box.left <= 10 && b.left - box.left < box.right - w.right };
+                        })(),
                         // Create's picture, against its word; and whether the settings' picture is shown.
                         picture: (() => {
                             const svg = create.querySelector('svg')!, b = svg.getBoundingClientRect(), w = create.querySelector('span')!.getBoundingClientRect();
@@ -819,7 +857,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                         firstActivity: Math.min(...[...document.querySelectorAll('main a, main button')].filter((e) => !e.closest('.bar')).map((e) => e.getBoundingClientRect().top)),
                         // The bar's rows as the browser laid them out, and how tall each of the other parts is.
                         rows: getComputedStyle(bar).gridTemplateRows.split(' ').map(parseFloat),
-                        heights: { back: tall('.back'), settings: tall('.open-settings'), title: tall('h1') },
+                        heights: { back: tall('.to-section'), settings: tall('.open-settings'), title: tall('h1') },
                     };
                 });
                 expect(m.sideways, `no sideways scroll, ${at}`).toBeLessThanOrEqual(0);
@@ -829,6 +867,15 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 // their button where the bar is one row, and left off on a phone, whose first row it would not fit.
                 expect(m.picture, `Create's picture, ${at}`).toEqual(width > 700 ? { size: 28, inside: true, wordInside: true, where: 'before its word' } : { size: 20, inside: true, wordInside: true, where: 'over its word' });
                 expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 700 ? 28 : 0);
+                // The way back: its section's picture before its name, on one line, a target 44 px tall; a little smaller
+                // on a phone, where it and the settings share the first row.
+                expect(m.backPicture, `the way back's picture, ${at}`).toEqual({ size: width > 700 ? 34 : 30, inside: true, beforeItsName: true, oneLine: true, nearItsEdge: true });
+                // On the narrowest phone the way back and the settings are one row of one line each for Rhythm and for
+                // Pitch (the words "Back to Rhythm" took two lines there). Notation's name is longer: there the
+                // settings' button takes two lines, and the row is no taller than the two lines of words made it.
+                if (width === 320) expect(m.heights.settings, `the settings' button, ${at}`).toBe(area === 'notation' ? 54 : 44);
+                expect(m.back.b - m.back.y, `the way back: a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);
+                expect(m.back.x, `the way back is inside the bar, ${at}`).toBeGreaterThanOrEqual(m.bar.x - 0.5);
                 expect(m.create.b - m.create.y, `a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);
                 expect(m.create.x, `inside the bar, ${at}`).toBeGreaterThanOrEqual(m.bar.x - 0.5);
                 expect(m.create.r, `inside the bar, ${at}`).toBeLessThanOrEqual(m.bar.r + 0.5);
