@@ -43,6 +43,16 @@
              the app never downloads them: the menu is not shown, and a hidden picture is not fetched. -->
         <section id="view-menu" class="view">
             <h1 tabindex="-1">What would you like to do?</h1>
+            <!-- The three lanes (docs/cohesion.md): one band over the four choices, for the one thing the sections make
+                 together. It is one link, to Notation's Create, where a tune is written and its video opens in three lanes.
+                 Its name is its heading and its button's words, and its description the sentence between them. Its picture
+                 is a frame of such a video, the app's own drawing, and decorative like the others. -->
+            <a class="lanes-door" href="/resource-creator-notation/" aria-labelledby="w-lanes g-lanes" aria-describedby="d-lanes">
+                <div class="lanes-pic"><img src="/src/hub/lanes-frame.png" alt="" width="640" height="360" loading="lazy" decoding="async"></div>
+                <div class="lanes-txt"><div class="lanes-word" id="w-lanes">See a tune three ways at once</div>
+                <div class="lanes-desc" id="d-lanes">Write a tune once. Its rhythm, its notation and its pitch play together in one video.</div></div>
+                <div class="lanes-go" id="g-lanes">Make a three-lane video</div>
+            </a>
             <!-- The order is the owner's ("Rhythm, notation pitch seesong", read literally): Rhythm, Notation, Pitch,
                  See Song. It is the Tab order and the reading order, and the same as docs/design/start-menu/index.html. -->
             <ul class="menu">
