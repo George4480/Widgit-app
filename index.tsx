@@ -3690,6 +3690,8 @@ function showPlace(place: Place) {
         picture.className = 'pi';
         picture.src = SECTION_PICTURES[place.section];
         picture.alt = '';
+        // Not to be dragged by itself: a picture dragged carries its file, and the board takes a file dropped on it.
+        picture.draggable = false;
         document.querySelector('#place-back .pi')?.replaceWith(picture);
     }
     if (place.heading !== null) {

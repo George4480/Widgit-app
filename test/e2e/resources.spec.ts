@@ -837,13 +837,16 @@ test.describe('ready-made activities @resources', () => {
         for (const [width, height] of [[900, 600], [1280, 560]]) {
             await page.setViewportSize({ width, height });
             expect((await fit()).columnsScroll, `the columns scroll at ${width} x ${height}`).toBeGreaterThan(0);
+            const doneBefore = await doneAt();
             await dialog.getByRole('checkbox').first().focus();
             const walk: Awaited<ReturnType<typeof reached>>[] = [];
             for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 26; i++) { await page.keyboard.press(key); walk.push(await reached()); }
             expect(walk.filter((s) => !s.whole || !s.ringed || !s.clear).map((s) => s.what), `${width} x ${height}: settings reached by Tab and left cut by the columns' edge, or under something`).toEqual([]);
             expect(walk.filter((s) => s.box).length, 'the scrolling box itself is no stop').toBe(0);
             expect(new Set(walk.map((s) => s.what)).size, 'the stops reached: the settings, the tap check and Done').toBeGreaterThanOrEqual(13);
-            expect(await doneAt(), 'and Done has not moved').toEqual(width === 900 ? doneWas : await doneAt());
+            // (At 1280 x 560 this compared where Done is with where Done is, and could not fail.)
+            expect([doneBefore[1], await doneAt()], `and Done has not moved, nor gone under anything, at ${width} x ${height}`).toEqual([true, doneBefore]);
+            if (width === 900) expect(doneBefore, 'at 900 x 600 Done is where it was before the columns were scrolled').toEqual(doneWas);
         }
         await page.setViewportSize({ width: 900, height: 600 });
         expect(await doneAt(), 'Done is where it was at 900 x 600').toEqual(doneWas);
@@ -1119,8 +1122,13 @@ test.describe('ready-made activities @resources', () => {
                 const d = document.querySelector<HTMLDialogElement>('dialog.settings:not(.check)')!, old = document.querySelector('.open-settings')!;
                 if (by === 'Done') d.querySelector<HTMLElement>('form > .actions button')!.click(); else d.dispatchEvent(new Event('cancel', { cancelable: true }));
                 const now = document.querySelector('.open-settings')!;
+                (window as unknown as { settingsButton: Element }).settingsButton = now;
                 return { shut: !d.open, drawnAgain: now !== old && !old.isConnected, focused: document.activeElement === now };
             }, how), `shut by ${how}, in the same turn`).toEqual({ shut: true, drawnAgain: true, focused: true });
+            // And once only. When the page then hears that the dialog has shut, that button is still the page's, with
+            // the focus: drawn a second time, it would be a new one, and a key pressed in between undone again.
+            expect(await page.evaluate(() => new Promise((done) => setTimeout(() => { const b = (window as unknown as { settingsButton: Element }).settingsButton; done({ stillThePages: b.isConnected, focused: document.activeElement === b }); }, 60))),
+                `shut by ${how}: not drawn a second time when the page hears of it`).toEqual({ stillThePages: true, focused: true });
         }
         // Shut in some other way (here by the page's own script), the page is drawn again when it hears of it, and
         // the focus is on its new button then.
@@ -1129,6 +1137,28 @@ test.describe('ready-made activities @resources', () => {
         await dialog.evaluate((d) => (d as HTMLDialogElement).close());
         await expect.poll(() => old!.evaluate((el) => el.isConnected), { message: 'shut by script: the page is drawn again, with a new button' }).toBe(false);
         await expect(opener, 'and the focus is on it').toBeFocused();
+
+        // Enter held down is one press. A key held repeats. On Done it shut the settings and then, the focus being
+        // back on their button, opened them, and shut them, for as long as it was held: nine key-downs opened them
+        // four times. Held on the button it opened and shut them in turn. One held key here, nine key-downs, from each
+        // of three places; the dialog is opened by the page at most once.
+        await page.evaluate(() => {
+            const real = HTMLDialogElement.prototype.showModal, w = window as unknown as { opened: number };
+            w.opened = 0;
+            HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { w.opened++; real.call(this); };
+        });
+        for (const from of ['Done', 'a setting', 'the button'] as const) {
+            if (from === 'the button') await opener.focus();
+            else { await openByKey(); await (from === 'Done' ? dialog.getByRole('button', { name: 'Done' }) : dialog.getByRole('checkbox').first()).focus(); }
+            await page.evaluate(() => { (window as unknown as { opened: number }).opened = 0; });
+            const seen: boolean[] = [];
+            for (let i = 0; i < 9; i++) { await page.keyboard.down('Enter'); seen.push(await dialog.evaluate((d: HTMLDialogElement) => d.open)); }
+            await page.keyboard.up('Enter');
+            const opens = from === 'the button';
+            expect([seen, await page.evaluate(() => (window as unknown as { opened: number }).opened)], `Enter held on ${from}: the settings are ${opens ? 'opened' : 'shut'} once and left so`).toEqual([Array(9).fill(opens), opens ? 1 : 0]);
+            if (opens) await page.keyboard.press('Escape');
+            await expect(opener).toBeFocused();
+        }
 
         // A window whose columns scroll. (There the focus was on the scrolling box itself, which opened still scrolled
         // to where it was last left.)
@@ -1158,21 +1188,40 @@ test.describe('ready-made activities @resources', () => {
         // A small phone, and a window zoomed in until it is as small. Every stop of the keyboard in the open drawer is
         // clear of the foot Done is in, and its row is too, with its words. (A switch was brought clear and its words
         // were not: at 320 x 480 "Reduce animation: nothing grows or slides..." kept its last two lines under the foot.)
-        for (const [width, height] of [[320, 480], [320, 256]]) {
+        // And its ring is: the 7 px round what has the focus are clear of the foot and of the dialog's top edge. (A
+        // drawer's name brought to the top, as Tab comes round from Done at 667 x 375, had the top side of its ring
+        // cut: it stood 3 px from the edge.) The keyboard goes all the way round and round again, and then back the
+        // same way, which is when a stop is brought in at the top.
+        for (const [width, height] of [[320, 480], [320, 256], [667, 375]]) {
             await page.setViewportSize({ width, height });
             await openByKey();
-            const stops: { what: string; under: number; over: number }[] = [];
-            for (let i = 0; i < 9; i++) {
-                await page.keyboard.press('Tab');
+            const stops: { what: string; under: number; over: number; ringUnder: number; ringOver: number }[] = [];
+            for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 30; i++) {
+                await page.keyboard.press(key);
                 const at = await page.evaluate(() => {
                     const a = document.activeElement as HTMLElement, d = document.querySelector('dialog.settings:not(.check)')!;
                     if (!a.closest('details')) return null;
-                    const row = (a.closest('label') ?? a).getBoundingClientRect(), foot = d.querySelector('form > .actions')!.getBoundingClientRect(), box = d.getBoundingClientRect();
-                    return { what: ((a.closest('label') ?? a).textContent ?? '').trim().slice(0, 24), under: Math.round(row.bottom - foot.top), over: Math.round(box.top - row.top) };
+                    const row = (a.closest('label') ?? a).getBoundingClientRect(), own = a.getBoundingClientRect(), foot = d.querySelector('form > .actions')!.getBoundingClientRect();
+                    // The top of what the dialog shows: inside its own edge, which cuts what is under it.
+                    const top = d.getBoundingClientRect().top + d.clientTop;
+                    return { what: ((a.closest('label') ?? a).textContent ?? '').trim().slice(0, 24), under: Math.round(row.bottom - foot.top), over: Math.round(top - row.top), ringUnder: Math.round(own.bottom + 7 - foot.top), ringOver: Math.round(top - (own.top - 7)) };
                 });
                 if (at) stops.push(at);
             }
-            expect(stops.filter((s) => s.under > 0 || s.over > 0), `at ${width} x ${height}: stops left under the foot, or above the dialog's top`).toEqual([]);
+            expect(stops.filter((s) => s.under > 0 || s.over > 0 || s.ringUnder > 0 || s.ringOver > 0), `at ${width} x ${height}: stops left under the foot or above the dialog's top, they or their ring`).toEqual([]);
+            // And brought to the top by the browser itself, as find-in-page brings a thing, and as another browser may
+            // bring what the keyboard reaches where this one centres it: a drawer's name has its ring's 7 px inside
+            // the dialog's edge, and brought to the foot it has them over Done's.
+            const edges = await dialog.evaluate((d) => {
+                const top = d.getBoundingClientRect().top + d.clientTop, foot = () => d.querySelector('form > .actions')!.getBoundingClientRect().top;
+                return [...d.querySelectorAll<HTMLElement>('details.group > summary')].map((name) => {
+                    name.scrollIntoView({ block: 'start' });
+                    const over = Math.round(name.getBoundingClientRect().top - top);
+                    name.scrollIntoView({ block: 'end' });
+                    return { over, under: Math.round(foot() - name.getBoundingClientRect().bottom) };
+                });
+            });
+            expect(edges.filter((e) => e.over < 7 || e.under < 7), `at ${width} x ${height}: a drawer's name brought to the top and to the foot, and the room for its ring (${JSON.stringify(edges)})`).toEqual([]);
             expect(stops.map((s) => s.what), `at ${width} x ${height}: the stops tried`).toEqual(expect.arrayContaining(['Light each card as it so', 'Show the words on the ha', 'Reduce animation: nothin']));
             await page.keyboard.press('Escape');
             await expect(opener).toBeFocused();
@@ -1242,6 +1291,31 @@ test.describe('ready-made activities @resources', () => {
         }
     });
 
+    // KD116, found by a third reading of this work and not mended. It is on the site as it stands, and was before
+    // this work. Where the window is too short for the check's parts one over another and too narrow for the pad to
+    // stand beside the words (a phone 320 px wide and under about 500 px tall; a small phone on its side), the words
+    // that say what to do are squeezed into a box shorter than they are and their last line lies under the pad.
+    test.fail('the tap-timing check in a window both small and narrow: the words that say what to do are clear of the pad', {
+        tag: ['@known-defect', '@KD116', '@C17'],
+        annotation: {
+            type: 'known-defect',
+            description: 'The check is a column that may not be taller than the window, and the one part of it that may shrink is the line that says what to do (.status, min-height 1.5em): its words overflow it, over the pad. Mended for a window 560 px wide or more by standing the pad beside the words; under that width there is no room beside them. The mend is a choice of what gives way (a scroll that cuts Start and Done, a foot that stays, or the note left out), which is the owner\'s.',
+        },
+    }, async ({ page }) => {
+        for (const [width, height] of [[320, 480], [320, 400], [480, 320]] as const) {
+            await page.setViewportSize({ width, height });
+            await open(page, '#pitch');
+            await page.getByRole('button', { name: 'Teaching settings', exact: true }).click();
+            const settings = page.locator('dialog.settings:not(.check)');
+            await settings.locator('summary', { hasText: 'Tempo' }).click();
+            await settings.getByRole('button', { name: 'Check the tap timing' }).click();
+            const check = page.locator('dialog.settings.check');
+            await expect(check).toBeVisible();
+            const under = await check.evaluate((d) => { const says = document.createRange(); says.selectNodeContents(d.querySelector('.status')!); return Math.round(says.getBoundingClientRect().bottom - d.querySelector('.pad')!.getBoundingClientRect().top); });
+            expect(under, `${width} x ${height}: the words' last line, against the top of the pad`).toBeLessThanOrEqual(0);
+        }
+    });
+
     test('the tap-timing check: Start and Done side by side, as they were; in a window too short for its parts one over another, the pad stands beside the words', async ({ page }) => {
         const check = page.locator('dialog.settings.check');
         const openCheck = async (width: number, height: number) => {
@@ -1294,9 +1368,15 @@ test.describe('ready-made activities @resources', () => {
             // The pad is a circle, level with the middle of the dialog.
             expect([m.offCentre <= 2, m.padOffTheMiddle <= 2, m.padRound], `centred, ${width} x ${height}: the column's parts off one middle by ${m.offCentre} px, the pad off the dialog's by ${m.padOffTheMiddle} px`).toEqual([true, true, true]);
         }
+        // Where the one gives way to the other: a window 480 px tall or less that is 560 px wide or more.
+        for (const [width, height, pad] of [[560, 480, 'beside the words'], [559, 480, 'under the words'], [560, 481, 'under the words']] as const) {
+            await openCheck(width, height);
+            expect([(await look()).pad, (await look()).wordsOverThePad], `${width} x ${height}`).toEqual([pad, false]);
+        }
         // A small upright window, where the check is taller than the screen: it opens with the pad, which has the
         // focus, brought into view and no further. (A rule that keeps the settings' rows clear of their foot took in
         // the check as well, which has no foot: what has the focus there was brought 76 px higher than it need be.)
+        // Its words are not read here: in a window this small they lie under the pad, which is KD116, below.
         await openCheck(320, 400);
         const small = await check.evaluate((d) => { const box = d.getBoundingClientRect(), pad = d.querySelector('.pad')!.getBoundingClientRect(); return { scrolls: d.scrollHeight - d.clientHeight > 40, padHasTheFocus: document.activeElement === d.querySelector('.pad'), padInView: pad.top >= box.top && pad.bottom <= box.bottom, underThePad: Math.round(box.bottom - pad.bottom) }; });
         expect([small.scrolls, small.padHasTheFocus, small.padInView], 'at 320 x 400 the check scrolls, and opens on the pad, in view').toEqual([true, true, true]);
@@ -1402,7 +1482,15 @@ test.describe('ready-made activities @resources', () => {
         }, [png, row.from, row.to] as const);
         expect(edge.wide, 'the words are this wide, at least').toBeGreaterThan(200);
         expect([edge.top, edge.foot], 'rows of pixels that are edge all the way over the words: at the top, and at the foot').toEqual([2, 2]);
-        await page.emulateMedia({ forcedColors: null });
+        // Forced colours and more contrast at once, which is what the themes that force colours mostly are. A row is
+        // the size it is in either alone, with one edge. (More contrast gives a row a border, and this look an edge
+        // drawn over it: with both, a row of two lines was 52 px tall, and the dialog 8 px taller.)
+        const rows = () => dialog.evaluate((d) => ({ tall: [...new Set([...d.querySelectorAll<HTMLElement>('.switch')].map((r) => Math.round(r.getBoundingClientRect().height)))].sort((a, b) => a - b), border: getComputedStyle(d.querySelector('.switch')!).borderTopWidth, edge: getComputedStyle(d.querySelector('.switch')!).outlineWidth, dialog: Math.round(d.getBoundingClientRect().height) }));
+        const forcedAlone = await rows();
+        await page.emulateMedia({ forcedColors: 'active', contrast: 'more' });
+        expect(await rows(), 'forced colours with more contrast: a row as it is with forced colours alone').toEqual(forcedAlone);
+        expect([forcedAlone.tall, forcedAlone.border, forcedAlone.edge], 'which is 44 px, or 48 for two lines, with one edge of 2 px').toEqual([[44, 48], '0px', '2px']);
+        await page.emulateMedia({ forcedColors: null, contrast: null });
 
         await page.emulateMedia({ reducedMotion: 'reduce' });
         expect(await slide(), 'the computer asks for less motion').toBe('0s');

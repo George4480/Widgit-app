@@ -60,6 +60,21 @@ async function open(page: Page, path: string): Promise<void> {
 }
 
 const place = (page: Page) => page.getByRole('navigation', { name: 'Where you are' });
+/** What the page takes to be dragged when a thing is dragged by the mouse: the element, and how many files go with it. */
+async function dragged(page: Page, from: Locator): Promise<{ what: string; files: number } | null> {
+    await page.evaluate(() => {
+        const w = window as unknown as { drag: { what: string; files: number } | null };
+        w.drag = null;
+        document.addEventListener('dragstart', (e) => { w.drag = { what: (e.target as Element).tagName, files: [...(e.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file').length }; e.preventDefault(); }, { capture: true, once: true });
+    });
+    const box = (await from.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(x + i * 12, y + i * 12, { steps: 2 });
+    const seen = await page.evaluate(() => (window as unknown as { drag: { what: string; files: number } | null }).drag);
+    await page.mouse.up();
+    return seen;
+}
 const back = (page: Page) => page.locator('#place-back');
 const across = (page: Page) => page.locator('#place-across');
 const dialog = (page: Page) => page.locator('body > .warning-modal-overlay');
@@ -101,6 +116,10 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             expect(pictured, `${v.path}: the way back's picture`).toEqual(section
                 ? { pictures: 1, file: `${section}.png`, alt: '', loaded: true, wayOut: null }
                 : { pictures: 1, file: null, alt: null, loaded: null, wayOut: '#pi-out' });
+            // Dragged by its picture, the way back is dragged as a link, with no file. (The picture by itself carries
+            // its file, and this page's board takes a file dropped on it: it was refused there as a picture of the
+            // wrong size, with a warning.)
+            if (section) expect(await dragged(page, back(page).locator('img.pi')), `${v.path}: the way back, dragged by its picture`).toEqual({ what: 'A', files: 0 });
 
             // The way across to the section's activities: on a Create page only.
             if (v.across) {
@@ -767,6 +786,8 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 return { src: (img as HTMLImageElement).src, alt: img.getAttribute('alt'), loaded: (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0, size: [b.width, b.height], beforeItsName: b.right <= word.left };
             }));
             expect(sectionPicture.map((p) => ({ ...p, src: '' })), 'one picture on the way back').toEqual([{ src: '', alt: '', loaded: true, size: [34, 34], beforeItsName: true }]);
+            // Dragged by its picture, it is dragged as a link, with no file: the picture is not to be dragged by itself.
+            expect(await dragged(page, wayBack.locator('img')), 'the way back, dragged by its picture').toEqual({ what: 'A', files: 0 });
             const backBox = (await wayBack.boundingBox())!;
             expect(backBox.height, 'the way back: a target 44 px tall').toBeGreaterThanOrEqual(44);
             const backColours = await wayBack.evaluate((a) => ({ fg: getComputedStyle(a).color, bg: getComputedStyle(a).backgroundColor }));

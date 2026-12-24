@@ -381,8 +381,10 @@ main[data-result="right"] .status { color: var(--success); }
     .settings .group summary { min-height: 44px; padding: 4px 10px; font-size: 1rem; line-height: 1.15; }
     /* Here Done is a foot that stays in view, under the one open drawer: the whole dialog scrolls if it must, and
        what the keyboard reaches is brought clear of the foot (which is 70 px tall) with room for its ring, not left
-       under it. (The settings' own foot: the tap-timing check has none, and opened scrolled 5 px for this.) */
-    .settings:not(.check) { scroll-padding-bottom: 80px; }
+       under it; and clear of the dialog's top edge by the ring's 7 px, where a drawer's name brought to the top
+       had the top side of its ring cut. (The settings' own: the tap-timing check has no foot, and opened scrolled
+       5 px for this.) */
+    .settings:not(.check) { scroll-padding-block: 8px 80px; }
     .settings form > .actions { grid-area: auto; grid-column: 1 / -1; position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -14px; padding: 10px 14px 12px; background: var(--surface); }
 }
 
@@ -440,8 +442,10 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .settings input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 22px; height: 22px; border-radius: 0; background: none; border: revert; }
     .settings .group, .settings .card { border: 2px solid CanvasText; }
     /* A row's edge is drawn over the row, not round it: this look paints a ground behind each line of words, and in
-       a row of two lines that ground lay over half the edge. The row is the size it was. */
-    .settings .switch { outline: 2px solid CanvasText; outline-offset: -2px; padding: 4px 12px; }
+       a row of two lines that ground lay over half the edge. The row is the size it was. (It has no border of its
+       own here: the themes that force colours mostly ask for more contrast as well, whose rule gives a row a
+       border, and with both a row was 4 px taller.) */
+    .settings .switch { border: 0; outline: 2px solid CanvasText; outline-offset: -2px; padding: 4px 12px; }
     .settings .pick input:checked + .card { border: 4px solid Highlight; }
     .settings .pick input:checked + .card::before, .settings .pick input:checked + .card::after { content: none; }
     /* This look paints a ground behind each line of words. The ground of the words under a way's name lay over the

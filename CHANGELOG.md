@@ -4,6 +4,60 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
+
+**Where this comes from:** a third reader, set to read the last commit alone before this work was merged. It judged
+nothing serious enough to hold the work back. Each thing below was seen in the real page before it was acted on. Four
+were faults of that last commit.
+
+- **Enter held down opened and shut the settings for as long as it was held.** A key held repeats. The commit before
+  made the focus come back to the settings' button as they shut. So Enter held on Done shut them and, repeating on
+  the button, opened them, and shut them: nine key-downs opened them four times. Enter held is one press now, on the
+  button and inside the settings. (Inside them this also stops "Check the tap timing" opening again as it is shut by
+  a held Enter, which was so before this work.)
+- **The way back's picture could be dragged by itself, as a picture carrying its file.** The commit before took away
+  the lines that stopped that, as doing nothing, because no test read them. They did something. A Create page's
+  board takes a file dropped on it, so the way back's picture dropped on the board was refused as a picture of the
+  wrong size, with a warning. The lines are back, on Resources and on a Create page, and a test drags the way back
+  by its picture.
+- **On a phone a drawer's name brought to the dialog's top had the top side of its ring cut**: it stood at the edge,
+  as when Tab comes round from Done at 667 x 375. What the keyboard reaches is kept 8 px clear of the top there.
+- **Forced colours and more contrast together**, which is what the themes that force colours mostly are: a row had a
+  border from the one rule and an edge drawn over it from the other, and was 4 px taller (52 px for two lines; the
+  dialog 576 px for 568 at 1280 x 600). A row has the one edge.
+
+**Found, on the site as it stands, and not mended: KD116.** In a window both small and narrow the tap-timing check's
+words that say what to do are squeezed into a box shorter than they are, and their last line lies under the pad: by
+32 px at 320 x 480, 47 px at 320 x 400 and 18 px at 480 x 320. The entry below says this is mended "in a window too
+short". It is mended where the window is 560 px wide or more, where the pad stands beside the words. Under that
+width there is no room beside them, and what should give way there is a choice: a scroll that cuts Start and Done,
+a foot that stays in view, or the note left out. It is recorded with a test that is expected to fail.
+
+**Tests that could pass with the behaviour broken.** The reader showed each by breaking the behaviour. Mended:
+
+- The page drawn a second time when it hears that the settings have shut, which is the fault the last commit's flag
+  is there to stop: nothing read it. The button the focus is on is now held to be the same one a moment later.
+- The room for a ring on a phone. 76 px and 70 px passed where the rule has 80 px. The ring's 7 px are measured at
+  the foot and at the top, with the keyboard taken both ways round, and with each drawer's name brought to the top
+  and to the foot by the browser.
+- Where the tap-timing check changes from one layout to the other: the rule's two sizes could move. A window a pixel
+  either side of each is tried.
+- "Done has not moved" at 1280 x 560 compared where Done is with where Done is. It is compared with where Done was
+  before the keyboard went round.
+- Nothing read `draggable`, or a drag.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings and the keyboard: Enter held, from three places; the page not drawn a
+  second time; the ring's room, at a third size (667 x 375), both ways round.
+- `test/e2e/resources.spec.ts`, the settings' look: Done before and after the keyboard's round, at each size.
+- `test/e2e/resources.spec.ts`, the other looks: forced colours with more contrast.
+- `test/e2e/resources.spec.ts`, the tap-timing check: three windows at the rule's edges.
+- `test/e2e/place.spec.ts`, each Create page named as itself, and each area's Resources page: the way back dragged
+  by its picture is dragged as a link, with no file.
+
+**New test.** `test/e2e/resources.spec.ts`: KD116's, expected to fail.
+
 ## Unreleased — Teaching settings: where the focus is as they open and shut, and what a second reading of the later commits found
 
 **Where this comes from:** a second reader, of the four commits after the first reading, with the page opened at many

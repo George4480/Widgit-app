@@ -145,12 +145,15 @@ function drawing(markup: string): Element {
  * Each of the two carries the picture of where it leads: Create's is the one on the start menu's Create door (the door
  * beside the one that was pressed to come here), and the settings' is the one on their own dialog.
  */
+/** Enter held down is one press: its repeats do nothing. */
+const onePress = (e: KeyboardEvent): void => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
 function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
     // From an area's own page the way back is to its section, and carries the section's picture with its name (the
     // start menu's card for it), as the way across carries Create's. A step back inside the area is a word alone.
+    // The picture is not to be dragged by itself: what is dragged is the link. (Dragged, a picture carries its file.)
     const way = create
         ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
-            el('img', { src: SECTION_PICTURES[create], alt: '' }), el('span', {}, AREA_TITLE[create]))
+            el('img', { src: SECTION_PICTURES[create], alt: '', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
         : el('a', { class: 'back', href: back.href }, back.label);
     const ways = el('div', { class: 'ways' }, way);
     if (create) {
@@ -161,6 +164,10 @@ function header(title: string, back: { href: string; label: string }, withSettin
     if (withSettings) {
         const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, drawing(SETTINGS_PICTURES.title), el('span', {}, 'Teaching settings'));
         open.addEventListener('click', openSettings);
+        // Enter held down is one press. A key held repeats, and the focus comes back to this button as the settings
+        // shut: Enter held on Done shut them and, repeating here, opened them again, and so on for as long as it
+        // was held. (Inside the settings a repeat is stopped the same way.)
+        open.addEventListener('keydown', onePress);
         bar.append(open);
     }
     return bar;
@@ -955,6 +962,9 @@ function buildSettings(): HTMLDialogElement {
         const at = e.target as HTMLElement;
         if (at.matches(':focus-visible')) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });
     });
+    // Enter held down is one press here too: repeated on a setting or on Done it shut the settings that the same
+    // held key had just opened, and repeated on "Check the tap timing" it opened that check again as it was shut.
+    form.addEventListener('keydown', onePress);
     // What changes is drawn again as the settings are shut (the pictures, the levels' cards). The page drawn again
     // has a new button for the settings, and the focus goes to it: it was left on the page's title. Both are done in
     // the turn that shuts the dialog, by Done or by Escape, and not when the page hears that it has shut, which is
