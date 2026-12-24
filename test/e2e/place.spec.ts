@@ -122,8 +122,10 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
                 const name = v.title.replace(' — See Song', '');
                 const named = page.getByRole('heading', { level: 2, name, exact: true });
                 await expect(named, `one heading names the page ${name}`).toHaveCount(1);
-                const box = (await named.boundingBox())!;
-                if (v.heading === null) expect(Math.max(box.width, box.height), 'no heading in sight over the stave').toBeLessThanOrEqual(1);
+                // Out of sight: its own box is one pixel, clipped to nothing. (Its own box, and not where it is drawn: the
+                // page slides 10 px into place as it opens, and a box read in mid-slide came out a hair over one pixel,
+                // 1.0000076, by the arithmetic of the slide. That was about one reading in fifty, and once on GitHub.)
+                if (v.heading === null) expect(await named.evaluate((h: HTMLElement) => ({ wide: h.offsetWidth, tall: h.offsetHeight, clip: getComputedStyle(h).clip, overflow: getComputedStyle(h).overflow })), 'no heading in sight over the stave').toEqual({ wide: 1, tall: 1, clip: 'rect(0px, 0px, 0px, 0px)', overflow: 'hidden' });
                 else await expect(named).toBeVisible();
                 await expect(page.getByRole('heading', { level: 1 }), 'and the page has one first heading, the logo').toHaveCount(1);
             }

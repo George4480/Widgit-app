@@ -2340,13 +2340,35 @@
         /* The Reduced vocal's panel is the alignment panel's kind. Its slider's ends are its own: the timing slider's are not shown in a short window. */
         .versions-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-faint); }
         #visual-settings-details { background: var(--surface); }
-        #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+        /* (The panel's own padding is its inner box's, below, so that what scrolls is the whole of the panel's inside.) */
+        #audio-settings-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0; }
         #audio-settings-details > summary { display: none; }
         #audio-settings-details:not([open]) { display: none; }
-        .audio-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+        .audio-panel { display: flex; flex-direction: column; gap: 12px; padding: 20px 26px; }
+        /* The panel's first row: its name and, beside it, the line that says how the last making went, with a line along
+           the row's foot. (That line was the last thing in the panel, which at 1280 x 720 shows 345 px of the 494 it
+           held: out of sight where the key or the tempo had just been changed, KD113.) */
+        .audio-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: -20px -26px 0; padding: 20px 26px 6px;
+            background: var(--surface); border-bottom: 1px solid var(--border); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+        .audio-panel-head #audio-status { margin: 0; }
+        /* Where the panel scrolls inside itself (the Result view's two columns, whose condition this is), the row stays
+           in sight over what scrolls under it, and a setting the keyboard reaches is brought clear of the row: by
+           96 px, which is the row at its tallest, with the longest thing the line says on two lines under the name.
+           Where it is the page that scrolls, the row goes with the panel: the line is then just above the Sound and
+           the Key. */
+        @media (min-width: 900px) and (min-height: 540px) {
+            .audio-panel-head { position: sticky; top: 0; }
+            #audio-settings-details { scroll-padding-top: 96px; }
+        }
         .audio-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: var(--text); }
-        .audio-panel .make-field { flex-wrap: wrap; }
-        .audio-panel .make-field input[type=range] { width: 100%; min-width: 120px; }
+        .audio-panel .make-field { flex-wrap: wrap; min-height: 44px; }
+        /* A box to tick has its words beside it, on as many lines as they take, and the two are one target 44 px tall
+           or more. (The words stood under the box wherever they were wider than the panel had left for them, as at
+           1024 x 768 and on a phone; and where they fitted, the row was 26 px tall: KD115.) */
+        .audio-panel .make-field > input[type=checkbox] + span { flex: 1 1 0%; }
+        /* The tempo's slider is the last thing in its field: the number it is at stands beside "Tempo", over it. (The
+           number was under the slider, on a third line: the field is 34 px shorter for it.) */
+        .audio-panel .make-field input[type=range] { order: 1; width: 100%; min-width: 120px; }
         .rail-btn[hidden] { display: none; }
 
         /* ---- Result: the settings are one drop-down ----
@@ -3983,7 +4005,12 @@
         <details id="audio-settings-details">
             <summary><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</summary>
             <div class="audio-panel">
-                <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
+                <!-- The panel's name and how the last making went ("Making the audio again...", "The audio is ready.", or
+                     that it could not be made): one row, which stays in sight as the panel scrolls. -->
+                <div class="audio-panel-head">
+                    <h3 class="audio-title"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-speaker"/></svg>Audio</h3>
+                    <p id="audio-status" class="section-note" role="status" aria-live="polite"></p>
+                </div>
                 <label class="make-field" for="audio-sound"><span id="audio-sound-label">Sound</span><select id="audio-sound"></select></label>
                 <!-- Key, and beside it the way to see the board as the stave writes it (src/workspace/stave-view.ts): a board of
                      bells, hand signs or written note cards. They share a row, so the panel is no taller for it and each of its
@@ -3996,8 +4023,7 @@
                 <p id="stave-view-why" class="section-note" role="status" hidden></p>
                 <!-- What the last change did to the three lanes, for a board of bells: that its key has put the video on the
                      conveyor, and why, or that the video has gone into them. Under the Key, which is what did it and where
-                     the person is looking: the line that says how the making went is at the foot of the panel, and may be
-                     out of sight there. Put away at the next change, and when the panel is shut. -->
+                     the person is looking. Put away at the next change, and when the panel is shut. -->
                 <p id="audio-lanes" class="section-note" role="status" aria-live="polite" hidden></p>
                 <label class="make-field" for="audio-tempo"><span>Tempo</span>
                     <input type="range" id="audio-tempo" min="40" max="160" step="1" value="80" aria-describedby="audio-tempo-value">
@@ -4006,7 +4032,6 @@
                     <select id="audio-countin"><option value="0">None</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4" selected>4 beats</option><option value="6">6 beats</option><option value="8">8 beats</option></select></label>
                 <label class="make-field" for="audio-beat"><input type="checkbox" id="audio-beat" checked><span>Play the steady beat with the sounds</span></label>
                 <p class="section-note">Full video: the sounds, and the beat if it is on. Backing video: the beat alone.</p>
-                <p id="audio-status" class="section-note" role="status" aria-live="polite"></p>
             </div>
         </details>
 

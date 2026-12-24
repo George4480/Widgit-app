@@ -4,6 +4,82 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — A test that read a hidden heading while its page was still sliding into place
+
+**Where this comes from:** this work's own check on GitHub, 24 December 2026. With `main` taken in, one test
+failed once: "no heading in sight over the stave", on Notation's Create page, which expected a size of at most 1
+and was given 1.0000076293945312.
+
+Nothing in the app is changed, and nothing in the app was wrong. The page's name is a heading for a screen reader
+that is kept out of sight: a box of one pixel, clipped to nothing. The test read that box as it is drawn. A Create
+page slides 10 px into place over its first 0.3 s, and a box read in mid-slide comes out a hair over one pixel by
+the arithmetic of the slide. Read 144 times as the page opened, it was 1.0000076 three times and 1 the rest. The
+test had passed on every run before this one. The fault is in neither this branch nor `main` taken in: it was in
+the test, wherever it ran.
+
+**Test whose expectation changed.** `test/e2e/place.spec.ts`, each Create page named as itself: on the stave's page
+the heading's own box is read (one pixel wide and tall, clipped to nothing, its overflow hidden), which the slide
+does not move. Three deliberate breaks are each caught: the heading left in sight, what is out of sight not
+clipped, and what is out of sight two pixels wide. The first form of the test caught only the first of these.
+
+## Unreleased — The steady beat's box has its words beside it, in a row 44 px tall (KD115)
+
+A defect in what is live, found on 23 December 2026 while mending KD113, and mended here.
+
+In the Audio panel of a video made from cards, "Play the steady beat with the sounds" is a box to tick and its words.
+
+- **Where the words fitted beside the box, the row was 26 px tall** (1280 x 720, 768 x 1024): a target under the
+  44 px this app keeps to. It is 44 px tall now.
+- **Where they did not fit, the words stood under the box** (1024 x 768, 390 x 800, 320 x 640). They stand beside it
+  now, on two lines, in a row 52 px tall.
+- All of the row is a press on the box, its corners too.
+- The box itself is as it was, 13 px square. So are the tray's two boxes ("Show the word", "Pentatonic"), whose rows
+  were already 44 px tall.
+
+**New tests.** `test/e2e/notation-lanes-start.spec.ts`, five, one for each of five window sizes.
+
+## Unreleased — The Audio panel says how the making went where it can be seen (KD113)
+
+A defect in what is live, recorded on 23 December 2026 and mended here.
+
+On a Create page, the Audio panel of a video made from cards ends with a line that says how the last making went:
+"Making the audio again...", "The audio is ready.", or that the audio could not be made. At 1280 x 720 the panel
+showed 345 px of the 494 it held, so that line was out of sight where the key or the tempo had just been changed,
+until the panel was scrolled. A screen reader was told. A person looking was not.
+
+- **The line stands beside the panel's name**, in the panel's first row.
+- **Where the panel scrolls inside itself, that row stays in sight** over what scrolls under it, with a line along
+  its foot. Measured at 1280 x 720, 1366 x 650, 1280 x 600 and 1024 x 768, with nothing scrolled and with the panel
+  scrolled to its end.
+- **A setting the keyboard reaches going back up the panel is brought clear of the row**, not left under it.
+- **Where it is the page that scrolls** (a tablet held upright, a phone) the row goes with the panel. The line is
+  then 79 px above the Key, where it was 338 px under it at 390 x 800.
+- **A line too long to stand beside the name goes under it**, the width of the row. The longest thing the line says
+  ("This board no longer matches the music it was made with, so its audio was not made again.") takes two lines
+  there at 1280 x 720, and the row is then 96 px tall at most.
+- The panel holds 47 px less for it (413 px at 1280 x 720, where it held 460). Each setting in it is 7 px lower than
+  it was, under the row's foot, and nothing else about them has changed.
+
+**Tests whose expectations changed**
+
+- `test/e2e/notation-lanes-start.spec.ts`: the test that was expected to fail for KD113 is six tests that pass, four
+  where the panel scrolls and two where the page does.
+
+## Unreleased — The Audio panel: the tempo's number stands beside its name
+
+In the Audio panel of a video made from cards, the tempo's number ("80 beats a minute") stood under its slider, on a
+third line of the field. It stands beside the word Tempo now, with the slider under the two.
+
+- **The field is 34 px shorter**: 48 px, where it was 82, at every window size.
+- At 320 px a number of three figures is 6 px too wide to stand beside the word, and goes under it, with the slider
+  under that.
+- Nothing is changed for a screen reader or the keyboard. The page is written as it was: the word, the slider, then
+  the number, which describes the slider.
+
+It makes the room that the two changes after it use, so that every setting of the panel is still in view at
+1280 x 720 with nothing scrolled.
+
+**New tests.** `test/e2e/notation-lanes-start.spec.ts`, three, one for each of three window sizes.
 ## Unreleased — The start menu says what the sections make together: a band over the four choices
 
 **Where this comes from:** the owner, 23 December 2026. The three lanes were to be "the reason and start option". The

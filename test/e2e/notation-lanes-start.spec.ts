@@ -456,29 +456,194 @@ test.describe('The three lanes are where a video starts @lanes', () => {
     });
 });
 
-// Found on the way (KD113). The lanes' line stands under the Key because the foot of the Audio panel, where the line that
-// says how the making went is, is out of sight at this size: the panel is shorter than what it holds.
+// KD113, mended. The line that says how the making went ("Making the audio again...", "The audio is ready.", or that it
+// could not be made) was the last thing in the Audio panel. At 1280 x 720 the panel showed 345 px of the 494 it held,
+// so the line was out of sight where the key or the tempo had just been changed, until the panel was scrolled. It
+// stands beside the panel's name now, in a row that stays in sight while the panel scrolls.
 test.describe('The Audio panel of a board made from cards @lanes', () => {
+    // The tempo's number ("80 beats a minute") stands beside the word Tempo, and the slider is under the two. The number
+    // was under the slider, on a third line. The field is 34 px shorter for it, which is room the rest of the panel uses.
+    for (const [width, height] of [[1280, 720], [390, 800], [320, 640]] as const) {
+        test(`at ${width} x ${height} the tempo's number stands beside its name, over the slider`, { tag: ['@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            await openAudio(page);
+            const field = () => page.locator('#audio-tempo').evaluate((slider) => {
+                const field = slider.closest('label')!, r = (e: Element | Range) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+                const of = (e: Element) => { const range = document.createRange(); range.selectNodeContents(e); return r(range); };
+                return { field: r(field), word: of(field.querySelector('span')!), number: of(field.querySelector('output')!), slider: r(slider), says: field.querySelector('output')!.textContent, order: [...field.children].map((e) => e.tagName.toLowerCase()), described: slider.getAttribute('aria-describedby') === field.querySelector('output')!.id };
+            });
+            const m = await field();
+            expect(m.says).toBe('80 beats a minute');
+            expect(Math.round(m.number.left - m.word.right), 'the number starts a field\'s gap after the word').toBe(8);
+            expect(Math.abs((m.number.top + m.number.bottom) / 2 - (m.word.top + m.word.bottom) / 2), 'and is level with it').toBeLessThanOrEqual(1.5);
+            expect(m.number.right, 'inside the field').toBeLessThanOrEqual(m.field.right + 0.5);
+            expect(m.slider.top, 'the slider is under the two').toBeGreaterThanOrEqual(Math.max(m.word.bottom, m.number.bottom) - 4);
+            expect([Math.round(m.slider.left - m.field.left), Math.round(m.field.right - m.slider.right)], 'and as wide as the field, less its own margin').toEqual([2, 2]);
+            expect(Math.round(m.field.bottom - m.field.top), 'the field: a line of words, and the slider').toBe(48);
+            // The page itself is as it was written: the word, the slider, then the number, which describes the slider.
+            expect([m.order, m.described]).toEqual([['span', 'input', 'output'], true]);
+            // Moved, the slider's number changes where it stands. (At 320 px a number of three figures is 6 px too wide
+            // to stand beside the word: it goes under it, from the field's own start, with the slider under that.)
+            await setAudio(page, { tempo: 132 });
+            const moved = await field();
+            expect(moved.says).toBe('132 beats a minute');
+            if (width > 320) expect(Math.round(moved.number.left - moved.word.right), 'still beside the word').toBe(8);
+            else expect([Math.round(moved.number.left - moved.field.left), moved.number.top >= moved.word.bottom - 4], 'under the word, from the field\'s start').toEqual([0, true]);
+            expect([moved.slider.top >= moved.number.bottom - 4, moved.number.right <= moved.field.right + 0.5], 'the slider under it, and the number inside the field').toEqual([true, true]);
+        });
+    }
+
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test.fail('at 1280 x 720 the Audio panel says how the making went in sight, with nothing scrolled', {
-        tag: ['@known-defect', '@KD113', '@C17'],
-        annotation: {
-            type: 'known-defect',
-            description: 'The Audio panel on a made board\'s video (resource-creator/index.html, #audio-settings-details; src/workspace/make-board.ts, wireAudio) shows about 345 px of itself at 1280 x 720 and holds about 495 px, so it scrolls. Its status line (#audio-status: "Making the audio again...", "The audio is ready.", or that the audio could not be made) is the last thing in it: some 90 px below what is in sight when the Key or the Tempo has just been changed. It is a status, so a screen reader is told; a person looking is not, until the panel is scrolled.',
-        },
-    }, async ({ page }) => {
-        await makeTheBoard(page);
-        // From C to D: both are keys the stave writes, so only the status line has anything to say.
-        await setAudio(page, { key: 62 });
-        await expect(audioStatus(page)).toHaveText('The audio is ready.');
-        const seen = await audioStatus(page).evaluate((el) => {
-            const r = el.getBoundingClientRect();
-            const hit = document.elementFromPoint(r.left + 4, (r.top + r.bottom) / 2);
-            return !!hit && (hit === el || el.contains(hit));
-        });
-        expect(seen, '"The audio is ready." in sight where the key was chosen').toBe(true);
+    const look = (page: Page) => audioPanel(page).evaluate((panel) => {
+        const box = (e: Element) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+        const status = document.getElementById('audio-status')!, head = panel.querySelector('.audio-panel-head')!, title = panel.querySelector('.audio-title')!, s = box(status), h = box(head);
+        const under = (x: number, y: number) => { const hit = document.elementFromPoint(x, y); return !!hit && head.contains(hit); };
+        // The line's own words (its box may be as tall as the row), against the panel's name.
+        const range = document.createRange();
+        range.selectNodeContents(status);
+        const words = range.getBoundingClientRect(), name = box(title);
+        return {
+            scrolls: panel.scrollHeight - panel.clientHeight, sideways: panel.scrollWidth - panel.clientWidth, panel: box(panel), head: h, status: s, key: box(document.getElementById('audio-key')!), sound: box(document.getElementById('audio-sound')!),
+            // The line itself can be pointed at (nothing is over it), and it is inside the window.
+            seen: (() => { const hit = document.elementFromPoint(s.left + 4, (s.top + s.bottom) / 2); return !!hit && (hit === status || status.contains(hit)) && s.top >= 0 && s.bottom <= innerHeight; })(),
+            // Beside the panel's name and level with it; or, a line too long for that, under the name from the row's own start.
+            besideTheName: words.left >= name.right + 11.5 && Math.abs((words.top + words.bottom) / 2 - (name.top + name.bottom) / 2) <= 1.5,
+            underTheName: words.top >= name.bottom + 1.5 && Math.abs(words.left - name.left) <= 6 && words.right <= h.right - 20,
+            // The row is the topmost thing all along its own box: what scrolls under it does not show through.
+            rowOnTop: under(h.left + 6, h.top + 3) && under(h.right - 6, h.top + 3) && under(h.left + 6, h.bottom - 3) && under(h.right - 6, h.bottom - 3) && under((h.left + h.right) / 2, (h.top + h.bottom) / 2),
+            ground: [getComputedStyle(head).backgroundColor, getComputedStyle(panel).backgroundColor], foot: [getComputedStyle(head).borderBottomWidth, getComputedStyle(head).borderBottomColor, getComputedStyle(panel).borderTopColor],
+            corners: [getComputedStyle(head).borderTopLeftRadius, getComputedStyle(head).borderTopRightRadius, getComputedStyle(panel).borderTopLeftRadius], sticks: getComputedStyle(head).position,
+        };
     });
+
+    for (const [width, height] of [[1280, 720], [1366, 650], [1280, 600], [1024, 768]] as const) {
+        test(`at ${width} x ${height} the Audio panel says how the making went in sight: with nothing scrolled, with the panel scrolled to its end, and as the keyboard goes back up it`, { tag: ['@KD113', '@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            // From C to D: both are keys the stave writes, so only the status line has anything to say.
+            await setAudio(page, { key: 62 });
+            await expect(audioStatus(page)).toHaveText('The audio is ready.');
+            const first = await look(page);
+            expect(first.scrolls, 'the panel holds more than it shows here, so it scrolls').toBeGreaterThan(40);
+            expect(first.sideways, 'and never sideways').toBeLessThanOrEqual(0);
+            expect([first.seen, first.besideTheName], '"The audio is ready." in sight where the key was chosen, beside the panel\'s name').toEqual([true, true]);
+            // The row reaches the panel's own edges (inside its 1 px edge), so nothing shows round it, and has the
+            // panel's ground, its top corners and a line along its foot.
+            expect([first.head.left - first.panel.left, first.head.top - first.panel.top, first.panel.right - first.head.right].map(Math.round), 'the row against the panel\'s edges').toEqual([1, 1, 1]);
+            expect(first.ground[0], 'the row\'s ground is the panel\'s').toBe(first.ground[1]);
+            expect(first.foot, 'a line along the row\'s foot, the colour of the panel\'s edge').toEqual(['1px', first.foot[2], first.foot[2]]);
+            expect(first.corners.slice(0, 2), 'the row\'s top corners are the panel\'s').toEqual([first.corners[2], first.corners[2]]);
+
+            // Scrolled to its end, the row has not moved and the line is still in sight, over what scrolls under it.
+            await audioPanel(page).evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+            const end = await look(page);
+            expect(await audioPanel(page).evaluate((panel) => panel.scrollTop), 'the panel is scrolled').toBeGreaterThan(40);
+            expect([end.seen, end.rowOnTop, Math.round(end.head.top - first.head.top), Math.round(end.status.top - first.status.top)], 'scrolled to its end: the line in sight, the row on top and where it was').toEqual([true, true, 0, 0]);
+            expect(end.sound.top, 'the Sound has scrolled up, under the row').toBeLessThan(end.head.bottom);
+            // And at every place the panel can be scrolled to, nothing that scrolls shows through the row or over it.
+            const through = await audioPanel(page).evaluate((panel) => {
+                const head = panel.querySelector('.audio-panel-head')!, over: string[] = [];
+                let places = 0;
+                for (let y = 0; y <= panel.scrollHeight - panel.clientHeight; y += 3, places++) {
+                    panel.scrollTop = y;
+                    const h = head.getBoundingClientRect();
+                    for (let x = 0.02; x < 1; x += 0.06) for (let down = 0.06; down < 1; down += 0.22) {
+                        const hit = document.elementFromPoint(h.left + h.width * x, h.top + h.height * down);
+                        if (!hit || !head.contains(hit)) over.push(`scrolled ${y}: ${hit ? hit.tagName.toLowerCase() + '#' + hit.id : 'nothing'}`);
+                    }
+                }
+                return { places, over: [...new Set(over)] };
+            });
+            expect(through.places, 'the places the panel was scrolled to').toBeGreaterThan(12);
+            expect(through.over, 'what shows over the row, at any of them').toEqual([]);
+
+            // Going back up the panel by the keyboard, each setting reached is brought clear of the row, not left under it.
+            await page.locator('#audio-beat').focus();
+            const reached: string[] = [];
+            for (let i = 0; i < 5; i++) {
+                await page.keyboard.press('Shift+Tab');
+                const at = await page.evaluate(() => { const a = document.activeElement!, r = a.getBoundingClientRect(), head = document.querySelector('.audio-panel-head')!.getBoundingClientRect(), panel = document.getElementById('audio-settings-details')!.getBoundingClientRect(); return { id: a.id, clear: r.top >= head.bottom - 0.5 && r.bottom <= panel.bottom + 0.5 }; });
+                expect(at.clear, `${at.id}, reached going back up: clear of the row`).toBe(true);
+                reached.push(at.id);
+            }
+            expect(reached, 'the panel\'s settings, last to first').toEqual(['audio-countin', 'audio-tempo', 'stave-view-open', 'audio-key', 'audio-sound']);
+
+            // The longest thing the line says (src/workspace/make-board.ts) is too long to stand beside the name: it goes
+            // under the name, the whole width of the row, and nothing runs out of the panel. The row is taller then, and
+            // a setting reached going back up is still clear of it.
+            await audioStatus(page).evaluate((el) => { el.textContent = 'This board no longer matches the music it was made with, so its audio was not made again.'; });
+            await audioPanel(page).evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+            const long = await look(page);
+            expect([long.underTheName, long.seen, long.rowOnTop, long.sideways <= 0], 'the longest line: under the name, in sight, the row on top, nothing sideways').toEqual([true, true, true, true]);
+            expect(long.head.bottom - long.head.top, 'the row at its tallest is no taller than what the keyboard is kept clear by').toBeLessThanOrEqual(96);
+            await page.locator('#audio-beat').focus();
+            for (let i = 0; i < 5; i++) {
+                await page.keyboard.press('Shift+Tab');
+                const at = await page.evaluate(() => { const a = document.activeElement!, r = a.getBoundingClientRect(), head = document.querySelector('.audio-panel-head')!.getBoundingClientRect(); return { id: a.id, clear: r.top >= head.bottom - 0.5 }; });
+                expect(at.clear, `${at.id}, reached going back up under the taller row: clear of it`).toBe(true);
+            }
+        });
+    }
+
+    for (const [width, height] of [[768, 1024], [390, 800]] as const) {
+        test(`at ${width} x ${height}, where it is the page that scrolls, the line is just above the Sound and the Key, and its row goes with the panel`, { tag: ['@KD113', '@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            await setAudio(page, { key: 62 });
+            await page.locator('#audio-key').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+            const m = await look(page);
+            expect(m.scrolls, 'the panel does not scroll inside itself here').toBeLessThanOrEqual(0);
+            expect(m.sticks, 'so its first row is a row like any other').toBe('static');
+            expect([m.seen, m.besideTheName], 'with the Key in the middle of the screen, the line is in sight beside the panel\'s name').toEqual([true, true]);
+            expect(Math.round(m.key.top - m.status.bottom), 'the line is this far above the Key (it was more than 300 px under it)').toBe(79);
+        });
+    }
+
+    // KD115, mended. "Play the steady beat with the sounds" is a box to tick and its words. Where the words fitted
+    // beside the box (1280 x 720, 768 x 1024) the row was 26 px tall, a target under the 44 px this app keeps to; and
+    // where they did not (1024 x 768, a phone) the words stood under the box. The words stand beside the box at every
+    // size, on as many lines as they take, and the row is 44 px tall or more, all of it a press on the box.
+    for (const [width, height, lines] of [[1280, 720, 1], [1024, 768, 2], [768, 1024, 1], [390, 800, 2], [320, 640, 2]] as const) {
+        test(`at ${width} x ${height} the steady beat's box has its words beside it, on ${lines === 1 ? 'one line' : 'two lines'}, and the two are one target 44 px tall or more`, { tag: ['@KD115', '@C17'] }, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await makeTheBoard(page);
+            await openAudio(page);
+            const box = page.locator('#audio-beat'), row = page.locator('label[for="audio-beat"]');
+            const m = await box.evaluate((el) => {
+                const label = el.closest('label')!, words = label.querySelector('span')!;
+                const r = (e: Element | Range) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, height: b.height }; };
+                const range = document.createRange();
+                range.selectNodeContents(words);
+                // Every setting of the panel that is pressed, and how tall it is. (A slider is not one of them: its
+                // track is thin, and its thumb is See Song's own, the same on every slider of the app.)
+                const targets = [...label.closest('.audio-panel')!.querySelectorAll<HTMLElement>('select, button, label:has(> input[type=checkbox])')].map((e) => `${e.id || e.getAttribute('for')}: ${Math.round(e.getBoundingClientRect().height) >= 44 ? 'tall enough' : Math.round(e.getBoundingClientRect().height) + ' px'}`);
+                // The other fields are a word and then its setting, 8 px after it: they are not what this is about, and
+                // are as they were.
+                const after = ['audio-sound', 'audio-key', 'audio-countin'].map((id) => {
+                    const set = document.getElementById(id)!, word = document.createRange();
+                    word.selectNodeContents(set.closest('label')!.querySelector('span')!);      // the word itself, not the box it is in
+                    return Math.round(set.getBoundingClientRect().left - word.getBoundingClientRect().right);
+                });
+                return { row: r(label), box: r(el), words: r(range), lines: new Set([...range.getClientRects()].map((c) => Math.round(c.top))).size, targets, after };
+            });
+            expect(m.row.height, 'the row is a target this tall').toBeGreaterThanOrEqual(44);
+            expect(m.words.left - m.box.right, 'the words start beside the box: a field\'s gap of 8 px after the box\'s own margin of 3').toBeCloseTo(11, 0);
+            expect(Math.abs((m.box.top + m.box.bottom) / 2 - (m.words.top + m.words.bottom) / 2), 'the box is level with the middle of its words').toBeLessThanOrEqual(1.5);
+            expect(m.lines, 'the lines the words take').toBe(lines);
+            expect([m.words.right <= m.row.right + 0.5, m.words.top >= m.row.top - 0.5, m.words.bottom <= m.row.bottom + 0.5], 'the words are inside the row').toEqual([true, true, true]);
+            expect(m.targets, 'every setting of the panel that is pressed').toEqual(['audio-sound: tall enough', 'audio-key: tall enough', 'stave-view-open: tall enough', 'audio-countin: tall enough', 'audio-beat: tall enough']);
+            // (At 320 px the Sound's list is wider than what is left beside its word, and stands under it, as it did.)
+            if (width > 320) expect(m.after, 'the Sound, the Key and the Count-in: each 8 px after its word, as they were').toEqual([8, 8, 8]);
+            // A press in the row's own corner, well clear of the box, ticks the box: the whole row is the target.
+            await row.scrollIntoViewIfNeeded();
+            await expect(box).toBeChecked();
+            await row.click({ position: { x: (m.row.right - m.row.left) - 4, y: 4 } });
+            await expect(box, 'a press in the corner of the row unticks the box').not.toBeChecked();
+            await expect(audioStatus(page)).toHaveText('The audio is ready.', { timeout: 30_000 });
+        });
+    }
 });
 
 // Found by the same review (KD114). A video made again is built from the board, the style and the marks as they were
