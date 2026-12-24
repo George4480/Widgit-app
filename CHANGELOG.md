@@ -395,6 +395,24 @@ the key and the drawing. The styles are in `src/exercises/exercises.css`. The re
 
 **New tests.** `test/e2e/resources.spec.ts`, four: a key chosen while do moves; the dialog's look; the other looks; the
 phone. `test/unit/settings-pictures.test.ts`, ten: the drawings and the colours.
+## Unreleased — A test that read a hidden heading while its page was still sliding into place
+
+**Where this comes from:** this work's own check on GitHub, 24 December 2026. With `main` taken in, one test
+failed once: "no heading in sight over the stave", on Notation's Create page, which expected a size of at most 1
+and was given 1.0000076293945312.
+
+Nothing in the app is changed, and nothing in the app was wrong. The page's name is a heading for a screen reader
+that is kept out of sight: a box of one pixel, clipped to nothing. The test read that box as it is drawn. A Create
+page slides 10 px into place over its first 0.3 s, and a box read in mid-slide comes out a hair over one pixel by
+the arithmetic of the slide. Read 144 times as the page opened, it was 1.0000076 three times and 1 the rest. The
+test had passed on every run before this one. The fault is in neither this branch nor `main` taken in: it was in
+the test, wherever it ran.
+
+**Test whose expectation changed.** `test/e2e/place.spec.ts`, each Create page named as itself: on the stave's page
+the heading's own box is read (one pixel wide and tall, clipped to nothing, its overflow hidden), which the slide
+does not move. Three deliberate breaks are each caught: the heading left in sight, what is out of sight not
+clipped, and what is out of sight two pixels wide. The first form of the test caught only the first of these.
+
 ## Unreleased — The steady beat's box has its words beside it, in a row 44 px tall (KD115)
 
 A defect in what is live, found on 23 December 2026 while mending KD113, and mended here.
