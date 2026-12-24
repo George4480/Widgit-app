@@ -62,6 +62,70 @@ It makes the room that the two changes after it use, so that every setting of th
 1280 x 720 with nothing scrolled.
 
 **New tests.** `test/e2e/notation-lanes-start.spec.ts`, three, one for each of three window sizes.
+## Unreleased — The start menu says what the sections make together: a band over the four choices
+
+**Where this comes from:** the owner, 23 December 2026. The three lanes were to be "the reason and start option". The
+start option is the entry below this one. The reason was drawn as a band on the start menu, in five pictures, and the
+owner's answer to them was "yes, build the band".
+
+The start menu had four equal choices and nothing to say that three of them make one thing together. A band now
+stands over the four.
+
+- **What it is.** One link as wide as the four cards: a picture of a tune in the three lanes, the heading "See a tune
+  three ways at once", the sentence "Write a tune once. Its rhythm, its notation and its pitch play together in one
+  video.", and a drawn button, "Make a three-lane video".
+- **Where it goes.** Notation's Create, where a tune is written once and its video opens in the lanes with nothing
+  pressed. A test follows the band, writes the brief's tune, makes the video and finds it drawn in the lanes, so the
+  band cannot go on promising what the app has stopped doing.
+- **Its picture is a frame of the app's own video**: the brief's tune in the middle of its second beat, copied byte
+  for byte from the frame the tests keep of it. A test holds the two equal, so if the lanes are ever drawn
+  differently the picture has to be copied again before the tests pass. It has a record in `src/art/PROVENANCE.json`;
+  its licence is the owner's to state, as the cards' is.
+- **The four choices are as they were**: their order, their words and their size, at every window size measured. Tab
+  reaches the band first and then the four in their order.
+- **The band gives up its own height before the choices lose theirs.**
+  - A computer window (1000 px wide or more): the whole band, its picture 264 px wide, in a window about 693 px tall
+    or taller. Below that the picture is smaller, and under 620 px the sentence goes. At 1280 px wide the page fits
+    with nothing scrolled down to a height of 592 px. Before the band it was 484.
+  - 701 to 999 px wide: the picture, the words and the button under them, where the window is at least 1100 px tall.
+    In a shorter one the band is a row, its picture and its heading. At 768 x 1024 that row has a 220 px picture, and
+    at 768 px wide the page fits down to a height of 945 px. Before the band it was 841.
+  - A phone: a row, a 118 px picture and the heading in line with the cards' words. At 390 x 800 the page is exactly
+    800 px tall. At 390 x 664 it scrolls, as it did before the band (it was 698 px tall).
+- **For a screen reader** the band is one link, named by its heading and its button's words ("See a tune three ways
+  at once Make a three-lane video") and described by its sentence. The picture is decoration, and the button is drawn
+  and is not a second control.
+- **In every look**: the app's one theme, more contrast, forced colours and reduced motion, and with text enlarged to
+  300% at 320 px, where the heading drops beneath the picture as a card's words do.
+- **A visitor sent straight to an area fetches none of the menu's pictures**, the band's included.
+
+**Not the same as the picture that was approved, in one thing.** The drawing named the link by its heading alone. A
+link named "See a tune three ways at once" does not say what pressing it does, so the button's words are in its name
+too. It is the owner's to change back.
+
+**Choices that are the owner's**
+
+1. **The words**: the heading, the sentence and the button.
+2. **Where it goes.** Notation's Create is the one place a tune written once is seen three ways with nothing pressed.
+   A board of bells from Pitch's Create opens in the lanes too; the band has one way in.
+3. **What is given up first in a short window**: the sentence, then the button, then some of the picture; never the
+   four choices.
+4. **A tablet held upright in a browser** shows about 950 px of height, which is where the page stops fitting at
+   768 px wide (945). It may need a short scroll there. A real tablet has not been tried.
+
+**Tests.** `test/e2e/hub.spec.ts` has 45 tests where it had 33. The twelve new ones and what the others gained are
+listed in `test/README.md`, "The start menu". The comparison with the reference page
+(`docs/design/start-menu/index.html`, which has the band too) is made at five window sizes where it was made at three.
+The band was then broken on purpose in 33 ways, one at a time, and every one was caught by a failing check.
+
+**Not checked**
+
+- By a person: a phone or a tablet in the hand, Safari, a screen reader, and whether the picture can be read at
+  118 px.
+- The height a phone or a tablet really shows as its bars come and go (`dvh`): the rule is there, and Chromium on a
+  computer cannot try it.
+- The mock-up picture in `docs/design/start-menu/` was made before the band and does not show it. It is left as it
+  is: the reference page is the specification.
 
 ## Unreleased — The three lanes are where a video starts
 
