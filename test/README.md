@@ -1395,7 +1395,30 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
 - the settings on a phone: the groups are drawers, one open at a time; shut, they are tiles two to a row, and no tile
   stands beside a gap; each drawer open is all in view at 390 x 800 with nothing to scroll, no words out of their card
   and every target 44 px or more; a drawer is opened by the keyboard and its settings reached; made wide while open,
-  all four are open, and made narrow again, the first only;
+  all four are open, and made narrow again, the first only; the foot Done is in has the dialog's own ground, and
+  Done is at its right-hand end;
+- the settings and the keyboard (from a second reading of the later commits): opened, the focus is on the first
+  setting, ringed (it was on the first group's name, hidden from a screen reader on a wide screen, or on the scrolling
+  box of the columns); shut by Escape or by Done, the focus is back on the button that opened them (it was left on the
+  page's title), and the page is drawn again in the turn that shuts them, read inside one turn of the page for Done
+  and for what Escape sends, and when the page hears of it for a shutting by script; where the columns scroll they
+  open at their top; every stop of Tab, forwards and back, at 900 x 600 and 1280 x 560, is in view whole with room for
+  its ring and nothing over it, and the scrolling box is no stop; in a wide window 336 to 360 px tall the columns
+  scroll and the dialog cannot; on a phone the first drawer's name has the focus and the page's 4 px ring (yellow with
+  more contrast); at 320 x 480 and 320 x 256 no stop in the open drawer is under the foot, its words too; a switch
+  partly under the foot, pressed on what shows of it (button down, then up, at four places), is turned and nothing
+  moves, where a row brought into view at the press lost the press; widened from a drawer's name the focus goes to
+  the chosen one of a few; narrowed with the tap-timing check open, the drawer left open is that button's and the
+  focus comes back to it;
+- the settings with a tap delay measured (120 ms, -150 ms, and none): 568 px tall at 1000, 1010, 1027, 1028 and 1280
+  px wide by 600, nothing scrolling, the words on one line or two beside the button and inside their row;
+- the tap-timing check: Start and Done side by side, with the padding and letter size they had, at 1280 x 720,
+  768 x 1024, 390 x 800 and 320 x 640, the pad under the words; in a window too short for that (844 x 390, 800 x 360,
+  667 x 375, 640 x 360, 1280 x 400) the pad beside the words, a circle 100 px or more wide level with the dialog's
+  middle, the words' column on one middle, nothing over anything and nothing scrolling; at 320 x 400, where it is
+  taller than the screen, it opens with the pad brought into view and no further;
+- in forced colours, a row of two lines has its edge whole: read from a picture of the row, two rows of pixels at the
+  top and two at the foot are edge all the way over the words;
 - the teaching settings, each switch on its own (none colours the stave notes), kept through a reload;
 - the stave cards drawn on the page matching the committed files (C and high C with their pitches, C without), and the
   pitch cards too;

@@ -3690,7 +3690,6 @@ function showPlace(place: Place) {
         picture.className = 'pi';
         picture.src = SECTION_PICTURES[place.section];
         picture.alt = '';
-        picture.draggable = false;
         document.querySelector('#place-back .pi')?.replaceWith(picture);
     }
     if (place.heading !== null) {

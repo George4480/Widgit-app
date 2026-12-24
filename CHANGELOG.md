@@ -4,6 +4,88 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings: where the focus is as they open and shut, and what a second reading of the later commits found
+
+**Where this comes from:** a second reader, of the four commits after the first reading, with the page opened at many
+sizes. Each thing below was seen in the real page before it was mended. Six were faults of this work. Four were on
+the site before it.
+
+Faults of this work:
+
+- **The dialog opened with the focus on something that is no setting.** On a wide screen it was the first group's
+  name, which a mend here had made no stop for the keyboard and hidden from a screen reader, and which the browser
+  still chose. Where the columns scroll it was the scrolling box, still scrolled to where it was last left. The
+  dialog opens at its top now, with the focus on its first setting. On a phone the first drawer's name is a button,
+  and the browser's choice of it stands.
+- **In a short wide window (a phone on its side) the dialog itself scrolled, as well as its columns**, and the row
+  Done is in could be scrolled out of view: by 25 px at 800 x 360, by 51 px at 720 x 360. The groups' names for a
+  screen reader, which are not seen, were placed by the dialog and not by the columns. The columns hold them now.
+- **A setting reached by Tab was brought into view only as far as its switch.** Where the columns scroll, the top
+  8 px of its row and of its ring were cut by the columns' edge. On a small phone a row of several lines kept its
+  last lines under the foot Done is in: 32 px of "Reduce animation: nothing grows or slides..." at 320 x 480. A
+  setting reached by the keyboard is brought into view whole now, its row with its words. A press is left alone, on
+  purpose: a switch takes the focus as the button goes down, and a row moved then is gone from under the pointer
+  before the button comes up. Tried, that lost 7 of 9 presses made on a switch whose row was partly under the foot.
+- **With a tap delay measured, the dialog outgrew a window 600 px tall** where that window was 1000 to 1027 px wide:
+  "Tap delay: 120 ms, allowed for" is longer than "Tap delay: not checked", and the button dropped under it. The
+  words take two lines beside the button first. The dialog is 568 px tall with a delay measured or without.
+- **The tap-timing check's Start and Done were made the size of the settings' Done**, by a rule meant for that one
+  button: 113 px wide for 85, and one over the other at 320 px, where they had stood side by side. They are as they
+  were. (The check does have the settings' edge and the size of their title, and is 5 px taller than it was for the
+  two. That was not said in this record before.)
+- **Forced colours: in a row of two lines the ground behind the words lay over half the row's edge**, top and
+  bottom. The edge is drawn over the row there now, and the row is the size it was.
+
+Faults that were on the site before this work:
+
+- **Shut, the settings left the focus on the page's title**, not on the button that opened them. The page is drawn
+  again when they shut, with a new button, and the focus goes to it. Both are done in the turn that shuts the
+  dialog, by Done or by Escape. When they waited to hear that it had shut, which is a moment later, a key pressed in
+  between was undone.
+- **On a phone a drawer's name, reached by the keyboard, had the browser's own ring**: 1 px and grey, where every
+  other stop has the page's 4 px ring, yellow with more contrast. It has the page's.
+- **A window narrowed while the tap-timing check was open** (a tablet turned) left the first drawer open with the
+  check's button shut away in another, and the focus came back to nothing when the check was shut. The drawer left
+  open is the button's.
+- **In a window too short for the tap-timing check's parts one over another** (a phone on its side: 844 x 390,
+  640 x 360) the words that say what to do were squeezed into a box shorter than they are, and their last line lay
+  under the pad: by 10 px at 844 x 390, by 18 at 640 x 360. There the pad stands beside the words now, three tenths
+  of the window's height wide.
+
+Smaller things:
+
+- Widened with the focus on a drawer's name, the focus goes to the chosen one of a few choices. It went to Slow with
+  Steady chosen.
+- On a phone what the keyboard reaches is 10 px clear of the foot, which is room for its ring. It was 6, and the
+  ring's foot was a pixel under.
+- The tap-timing check is not given the room that keeps the settings' rows clear of their foot. It has no foot, and
+  opened with what has the focus 76 px higher than it need be.
+- Gone, as doing nothing: a `flex: none` on the way back's picture, the size and `draggable` given to that picture
+  in the page, two names on the columns that no rule used, a centring the tap-timing check's rows did not need, and
+  a call to stop what the browser does next as the settings shut, when it does nothing next.
+
+Seen and left as it is:
+
+- **Enter on a switch or a card shuts the dialog**, as Enter does in any form with one button. Space turns a switch.
+- Where the dialog itself scrolls on a small phone (320 x 640 with Tempo open), the dialog is a stop for Tab between
+  Done and the first drawer's name. That is the browser's own, for scrolling by the keyboard.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings' look. The keyboard is now walked through every stop, forwards and
+  back, at 900 x 600 and 1280 x 560, where two settings had been given the focus by the test: each stop in view
+  whole, with room for its ring, nothing over it. Four short wide windows are added, in which the columns scroll and
+  the dialog cannot. The two buttons the keyboard reaches are named.
+- `test/e2e/resources.spec.ts`, the settings on a phone: widened from Tempo's name the focus is on Steady, the
+  chosen speed (it was expected on Slow, the first); the foot's ground and Done's place in it are read.
+- `test/e2e/resources.spec.ts`, the other looks: a drawer's name ringed in yellow with more contrast; a row's edge
+  read from a picture in forced colours.
+- `test/e2e/place.spec.ts`, the bar at every width: the way back's name inside its link and the link 44 px tall,
+  where a check that it was "on one line" could not fail; and the way back pointed at.
+
+**New tests.** `test/e2e/resources.spec.ts`, three: the settings and the keyboard; the settings with a tap delay
+measured; the tap-timing check.
+
 ## Unreleased — A level's cards are as large as their page has room for
 
 **Where this comes from:** the owner, 23 December 2026, of a card too small to read in an activity's picture: "ugly".

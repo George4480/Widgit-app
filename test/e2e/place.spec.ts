@@ -841,7 +841,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                         // The way back's picture, against its name.
                         backPicture: (() => {
                             const way = document.querySelector<HTMLElement>('.to-section')!, b = way.querySelector('img')!.getBoundingClientRect(), w = way.querySelector('span')!.getBoundingClientRect(), box = way.getBoundingClientRect();
-                            return { size: b.width, inside: b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom, beforeItsName: b.right <= w.left + 0.5, oneLine: way.getClientRects().length === 1 && way.scrollWidth <= way.clientWidth + 1,
+                            return { size: b.width, inside: b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom, beforeItsName: b.right <= w.left + 0.5, nameInside: w.left >= box.left && w.right <= box.right - 4 && w.top >= box.top && w.bottom <= box.bottom, tall: Math.round(box.height),
                                 nearItsEdge: b.left - box.left <= 10 && b.left - box.left < box.right - w.right };
                         })(),
                         // Create's picture, against its word; and whether the settings' picture is shown.
@@ -871,9 +871,11 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 720 ? 28 : 0);
                 // Where the bar is one row, each of its buttons is one line: 44 px, none on two lines.
                 if (width > 700) expect([m.heights.back, m.heights.settings], `the way back and the settings, each on one line, ${at}`).toEqual([44, 44]);
-                // The way back: its section's picture before its name, on one line, a target 44 px tall; a little smaller
-                // on a phone, where it and the settings share the first row.
-                expect(m.backPicture, `the way back's picture, ${at}`).toEqual({ size: width > 700 ? 34 : 30, inside: true, beforeItsName: true, oneLine: true, nearItsEdge: true });
+                // The way back: its section's picture before its name, the name inside the link with room after it, and
+                // the link a target 44 px tall; the picture a little smaller on a phone, where it and the settings share
+                // the first row. (A check that the link was "on one line" could not fail: a link laid out this way is
+                // always one box, and its name is one word.)
+                expect(m.backPicture, `the way back's picture, ${at}`).toEqual({ size: width > 700 ? 34 : 30, inside: true, beforeItsName: true, nameInside: true, tall: 44, nearItsEdge: true });
                 // On the narrowest phone the way back and the settings are one row of one line each for Rhythm and for
                 // Pitch (the words "Back to Rhythm" took two lines there). Notation's name is longer: there the
                 // settings' button takes two lines, and the row is no taller than the two lines of words made it.
@@ -910,6 +912,16 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                     expect(m.title.b, `the title is level with it, ${at}`).toBeGreaterThan(m.create.y);
                 }
             }
+            // Pointed at, the way back is shown as Create beside it is: the same ground, which is not its ground at rest.
+            await page.setViewportSize({ width: 1280, height: 720 });
+            await settle(page);
+            const ground = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).backgroundColor);
+            await page.mouse.move(640, 600);
+            const atRest = await ground('.to-section');
+            await page.locator('.to-section').hover();
+            const pointedAt = await ground('.to-section');
+            await page.locator('.to-create').hover();
+            expect([pointedAt === atRest, pointedAt], `${name}: the way back, pointed at`).toEqual([false, await ground('.to-create')]);
         }
     });
 });

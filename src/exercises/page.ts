@@ -150,7 +150,7 @@ function header(title: string, back: { href: string; label: string }, withSettin
     // start menu's card for it), as the way across carries Create's. A step back inside the area is a word alone.
     const way = create
         ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
-            el('img', { src: SECTION_PICTURES[create], alt: '', width: '560', height: '560', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
+            el('img', { src: SECTION_PICTURES[create], alt: '' }), el('span', {}, AREA_TITLE[create]))
         : el('a', { class: 'back', href: back.href }, back.label);
     const ways = el('div', { class: 'ways' }, way);
     if (create) {
@@ -787,6 +787,8 @@ function drawEnd(): void {
 // ---- Teaching settings ----
 
 let dialog: HTMLDialogElement | null = null;
+/** The width at which the settings' groups are drawers, one open at a time: a phone's. */
+const NARROW = '(max-width: 700px)';
 function openSettings(): void {
     dialog ??= buildSettings();
     for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
@@ -796,6 +798,13 @@ function openSettings(): void {
     showDelay();
     showKey();
     dialog.showModal();
+    // Where the keyboard starts: at the top, on the first setting. Left to the browser it was the first group's name,
+    // which on a wide screen is no stop and is hidden from a screen reader, or, where the columns scroll, the
+    // scrolling box itself, still scrolled to where it was last left. On a phone the first drawer's name is a
+    // button, and the browser's own choice of it stands.
+    const cols = dialog.querySelector<HTMLElement>('.cols')!;
+    cols.scrollTop = 0;
+    if (!matchMedia(NARROW).matches) cols.querySelector<HTMLElement>('input')!.focus();
 }
 /**
  * Where do is, as the settings have it: which of the two ways is chosen, and "Do stays" drawn with do on its key's step.
@@ -844,7 +853,7 @@ function buildSettings(): HTMLDialogElement {
         // Four groups in two columns, in the order they are read: the first column from its top, then the second. The
         // columns are one box, which is what scrolls in a window too short for them: the row above them, with Done
         // in it, stays put. (On a phone the box and its columns are not boxes at all: the groups are drawers.)
-        el('div', { class: 'cols' }, el('div', { class: 'col first' },
+        el('div', { class: 'cols' }, el('div', { class: 'col' },
             // Reduce animation is with what is seen: it was under the speed, in a group named Time, and that group is
             // Tempo now (the owner's word for it, 23 December 2026), which animation is not.
             group('What is seen', 'seen',
@@ -857,7 +866,7 @@ function buildSettings(): HTMLDialogElement {
                 check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
                 el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
                 el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton))),
-        el('div', { class: 'col second' },
+        el('div', { class: 'col' },
             group('What is heard', 'heard',
                 check('hearAgain', 'Offer "Hear it again" before answering'),
                 check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
@@ -894,7 +903,7 @@ function buildSettings(): HTMLDialogElement {
     // styles name none of their own.
     for (const [name, colour] of settingsProperties()) d.style.setProperty(name, colour);
     // On a phone the groups are drawers, one open at a time; on a wider screen all four are open, two to a column.
-    const narrow = matchMedia('(max-width: 700px)');
+    const narrow = matchMedia(NARROW);
     const groups = [...form.querySelectorAll<HTMLDetailsElement>('details.group')];
     // A group's name opens its drawer on a phone. On a wider screen it opens nothing: there it is no stop for the
     // keyboard and no button to a screen reader (the group is named by its legend), and a press on it does nothing.
@@ -903,13 +912,21 @@ function buildSettings(): HTMLDialogElement {
     // drawer left open is the one the focus is in, or the first if it is in none: with the first always, a key that
     // had the focus was shut away and the focus was on nothing. When it becomes wide with the focus on a drawer's
     // name, which is no stop there, the focus goes on to the first setting under that name.
+    // While the tap-timing check is open over the settings the focus is in it, and comes back to its button when it
+    // is shut: the drawer left open is then the button's. (It was the first, the button was shut away in another, and
+    // the focus came back to nothing.)
     const fit = () => {
-        const held = Math.max(0, groups.findIndex((g) => g.contains(document.activeElement)));
+        const at = document.activeElement?.closest('dialog.check') ? checkButton : document.activeElement;
+        const held = Math.max(0, groups.findIndex((g) => g.contains(at)));
         groups.forEach((g, i) => {
             g.open = !narrow.matches || i === held;
             const handle = g.querySelector('summary')!;
             for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
-            if (!narrow.matches && handle === document.activeElement) g.querySelector<HTMLElement>('input')?.focus();
+            // The first setting under the name; of a few choices, the one chosen (the keyboard's stop among them).
+            if (!narrow.matches && handle === document.activeElement) {
+                const first = g.querySelector<HTMLInputElement>('input')!;
+                (first.type === 'radio' ? g.querySelector<HTMLInputElement>(`input[name="${first.name}"]:checked`) ?? first : first).focus();
+            }
         });
     };
     fit();
@@ -929,8 +946,31 @@ function buildSettings(): HTMLDialogElement {
         opened.observe(g, { attributes: true, attributeFilter: ['open'] });
         g.querySelector('summary')!.addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
     }
-    // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
-    d.addEventListener('close', () => { if (!play) render(); });
+    // A setting reached by the keyboard is brought into view whole: its row with its words, not its switch alone. (A
+    // browser brings in only what has the focus, which is the switch: a row of several lines was left with its
+    // words under the foot on a small phone, and its top edge cut where the columns scroll.) The keyboard only. A
+    // press on a switch gives it the focus as the button goes down: a row moved then is gone from under the pointer
+    // by the time the button comes up, and the press is lost.
+    form.addEventListener('focusin', (e) => {
+        const at = e.target as HTMLElement;
+        if (at.matches(':focus-visible')) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });
+    });
+    // What changes is drawn again as the settings are shut (the pictures, the levels' cards). The page drawn again
+    // has a new button for the settings, and the focus goes to it: it was left on the page's title. Both are done in
+    // the turn that shuts the dialog, by Done or by Escape, and not when the page hears that it has shut, which is
+    // a moment later: in between the focus was on the old button, and a key pressed then was undone.
+    let drawn = false;
+    const drawAgain = () => {
+        if (play || drawn) return;
+        drawn = true;
+        render();
+        root.querySelector<HTMLElement>('.open-settings')?.focus({ preventScroll: true });
+    };
+    const shut = () => { d.close(); drawAgain(); };
+    form.addEventListener('submit', shut);
+    d.addEventListener('cancel', shut);
+    // (Shut in any other way, the page is drawn again when it hears of it.)
+    d.addEventListener('close', () => { drawAgain(); drawn = false; });
     document.body.append(d);
     return d;
 }
