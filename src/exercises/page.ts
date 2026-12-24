@@ -12,6 +12,8 @@
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { KEYS, keyName } from '../music/pitch';
 import { PITCH_NAME, type StaveNote } from '../notation/stave';
+import { DOOR_PICTURES } from '../hub/doors';
+import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CREATE_ABOUT, createOf } from '../teach/place';
 import { CARD_NOTES, RESOURCE_SETS } from '../teach/resource-sets';
 import {
@@ -21,6 +23,7 @@ import {
 } from './model';
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
+import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -130,20 +133,41 @@ function screen(head: HTMLElement, ...body: (Node | null)[]): void {
     root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
     head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 }
+/** A drawing given as SVG markup, as an element: decoration beside the words that say the same. */
+function drawing(markup: string): Element {
+    const holder = document.createElement('template');
+    holder.innerHTML = markup;
+    return holder.content.firstElementChild!;
+}
 /**
  * A screen's bar: the way back, its title, and the teaching settings where they apply. An area's activities also have
  * the way across to that area's Create (`create`), beside the way back, as a Create page has its way across to here.
+ * Each of the two carries the picture of where it leads: Create's is the one on the start menu's Create door (the door
+ * beside the one that was pressed to come here), and the settings' is the one on their own dialog.
  */
+/** Enter held down is one press: its repeats do nothing. */
+const onePress = (e: KeyboardEvent): void => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
 function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
-    const ways = el('div', { class: 'ways' }, el('a', { class: 'back', href: back.href }, back.label));
+    // From an area's own page the way back is to its section, and carries the section's picture with its name (the
+    // start menu's card for it), as the way across carries Create's. A step back inside the area is a word alone.
+    // The picture is not to be dragged by itself: what is dragged is the link. (Dragged, a picture carries its file.)
+    const way = create
+        ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
+            el('img', { src: SECTION_PICTURES[create], alt: '', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
+        : el('a', { class: 'back', href: back.href }, back.label);
+    const ways = el('div', { class: 'ways' }, way);
     if (create) {
         const link = createOf(create);
-        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, link.word));
+        ways.append(el('a', { class: 'to-create', href: link.href, 'aria-label': link.says, title: CREATE_ABOUT[create] }, drawing(DOOR_PICTURES.create), el('span', {}, link.word)));
     }
     const bar = el('header', { class: create ? 'bar with-create' : 'bar' }, ways, el('h1', { tabindex: '-1' }, title));
     if (withSettings) {
-        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, 'Teaching settings');
+        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, drawing(SETTINGS_PICTURES.title), el('span', {}, 'Teaching settings'));
         open.addEventListener('click', openSettings);
+        // Enter held down is one press. A key held repeats, and the focus comes back to this button as the settings
+        // shut: Enter held on Done shut them and, repeating here, opened them again, and so on for as long as it
+        // was held. (Inside the settings a repeat is stopped the same way.)
+        open.addEventListener('keydown', onePress);
         bar.append(open);
     }
     return bar;
@@ -213,7 +237,10 @@ function drawLevels(route: LevelsRoute): void {
         }
     }
     const list = el('ol', { class: 'levels' });
-    levelsAt(route).forEach((level, i) => {
+    const levels = levelsAt(route);
+    // One size of card for the whole page: what the row of the level with the most cards has room for (exercises.css).
+    list.style.setProperty('--most', String(Math.max(1, ...levels.map((level) => level.cards.length))));
+    levels.forEach((level, i) => {
         const best = Number(read(bestKey({ ...route, level: i + 1 }))) || 0;
         list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ ...route, level: i + 1 }), 'data-level': String(i + 1) },
             el('span', { class: 'word' }, levelNameOf(level)),
@@ -767,6 +794,8 @@ function drawEnd(): void {
 // ---- Teaching settings ----
 
 let dialog: HTMLDialogElement | null = null;
+/** The width at which the settings' groups are drawers, one open at a time: a phone's. */
+const NARROW = '(max-width: 700px)';
 function openSettings(): void {
     dialog ??= buildSettings();
     for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
@@ -776,13 +805,25 @@ function openSettings(): void {
     showDelay();
     showKey();
     dialog.showModal();
+    // Where the keyboard starts: at the top, on the first setting. Left to the browser it was the first group's name,
+    // which on a wide screen is no stop and is hidden from a screen reader, or, where the columns scroll, the
+    // scrolling box itself, still scrolled to where it was last left. On a phone the first drawer's name is a
+    // button, and the browser's own choice of it stands.
+    const cols = dialog.querySelector<HTMLElement>('.cols')!;
+    cols.scrollTop = 0;
+    if (!matchMedia(NARROW).matches) cols.querySelector<HTMLElement>('input')!.focus();
 }
-/** The kept key, chosen in its list, which only counts while the key stays the same. */
+/**
+ * Where do is, as the settings have it: which of the two ways is chosen, and "Do stays" drawn with do on its key's step.
+ * A key is shown as chosen only while do stays there. While do moves no key is, so nothing says do is on a pitch when it
+ * is not; the key is kept all the same, and is the one chosen again when "Do stays" is.
+ */
 function showKey(): void {
-    const select = dialog?.querySelector<HTMLSelectElement>('select[name="key"]');
-    if (!select) return;
-    select.value = String(settings.key);
-    select.disabled = settings.changeKey;
+    if (!dialog) return;
+    for (const input of dialog.querySelectorAll<HTMLInputElement>('input[name="changeKey"], input[name="key"]'))
+        input.checked = input.name === 'changeKey' ? input.value === String(settings.changeKey) : !settings.changeKey && input.value === String(settings.key);
+    const drawn = dialog.querySelector('input[name="changeKey"][value="false"] + .card .pic');
+    if (drawn) drawn.innerHTML = doStaysOn(KEYS.indexOf(settings.key));
 }
 /** The device delay as the settings say it, in words. */
 const delayWords = () => (settings.tapDelay === 0 ? 'Tap delay: not checked' : `Tap delay: ${settings.tapDelay} ms, allowed for`);
@@ -791,54 +832,155 @@ function showDelay(): void {
     if (out) out.textContent = delayWords();
 }
 function buildSettings(): HTMLDialogElement {
+    /** One of the settings' small drawings: decoration beside words that say the same. */
+    const pic = (name: SettingsPicture) => {
+        const span = el('span', { class: 'pic', 'aria-hidden': 'true' });
+        span.innerHTML = SETTINGS_PICTURES[name];
+        return span;
+    };
+    /** A setting that is on or off: a switch with its words. */
     const check = (name: keyof Settings, label: string) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }), el('span', {}, label));
+    /** One of a few choices, as a card: the whole card is its radio button. `says` names it where the card's words alone would not. */
+    const pick = (name: string, value: string, says: string | null, ...inside: (Node | string)[]) => el('label', { class: 'pick' },
+        el('input', { type: 'radio', name, value, ...(says === null ? {} : { 'aria-label': says }) }), el('span', { class: 'card' }, ...inside));
     const checkButton = el('button', { type: 'button', class: 'check-timing' }, 'Check the tap timing');
-    // A group of settings: a drawer of its own, so on a phone one is open at a time (as the Result view's style drawers are).
-    const group = (title: string, ...items: HTMLElement[]) => el('details', { class: 'group', open: '' },
-        el('summary', {}, title), el('fieldset', {}, el('legend', { class: 'visually-hidden' }, title), ...items));
+    // A group of settings: a drawer of its own, so on a phone one is open at a time (as the Result view's style drawers
+    // are), with its own colour and its own drawing.
+    const drawer = (title: string, kind: 'seen' | 'tempo' | 'heard' | 'pitch', body: HTMLElement) => el('details', { class: `group ${kind}`, open: '' },
+        el('summary', {}, pic(kind), el('span', { id: `settings-${kind}` }, title)), body);
+    const group = (title: string, kind: 'seen' | 'tempo' | 'heard', ...items: HTMLElement[]) =>
+        drawer(title, kind, el('fieldset', { class: 'fields' }, el('legend', { class: 'visually-hidden' }, title), ...items));
     checkButton.addEventListener('click', openTimingCheck);
-    const tempo = el('div', { class: 'tempo', role: 'radiogroup', 'aria-label': 'Speed' },
-        ...TEMPOS.map((t) => el('label', {}, el('input', { type: 'radio', name: 'tempo', value: String(t) }), el('span', {}, { 60: 'Slow', 80: 'Steady', 100: 'Quick' }[t]))));
+    const SPEEDS = { 60: ['Slow', 'slow'], 80: ['Steady', 'steady'], 100: ['Quick', 'quick'] } as const;
+    const tempo = el('div', { class: 'speeds', role: 'radiogroup', 'aria-labelledby': 'settings-tempo' },
+        ...TEMPOS.map((t) => pick('tempo', String(t), null, pic(SPEEDS[t][1]), SPEEDS[t][0])));
     const form = el('form', { method: 'dialog' },
-        el('h2', { id: 'settings-title' }, 'Teaching settings'),
+        el('h2', { id: 'settings-title' }, pic('title'), el('span', {}, 'Teaching settings')),
         el('p', { class: 'note' }, 'Each one is separate: choose what helps. They are kept on this device.'),
-        group('What is seen',
-            check('light', 'Light each card as it sounds'),
-            check('words', 'Show the words on the hand signs and the pitches under the stave notes')),
-        group('What is heard',
-            check('hearAgain', 'Offer "Hear it again" before answering'),
-            check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
-            check('readingSound', 'Read the note: play the note as it appears'),
-            check('changeKey', 'Pitch: a new key each round (do moves; the steps between notes stay)'),
-            el('label', { class: 'key-choice' }, el('span', {}, 'Pitch, when the key stays the same: every round in'),
-                el('select', { name: 'key' }, ...KEYS.map((t) => el('option', { value: String(t) }, keyName(t)))))),
-        group('Time',
-            tempo,
-            check('countIn', 'Count four beats in before a rhythm'),
-            check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
-            check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)'),
-            el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
-            el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton)),
+        // Four groups in two columns, in the order they are read: the first column from its top, then the second. The
+        // columns are one box, which is what scrolls in a window too short for them: the row above them, with Done
+        // in it, stays put. (On a phone the box and its columns are not boxes at all: the groups are drawers.)
+        el('div', { class: 'cols' }, el('div', { class: 'col' },
+            // Reduce animation is with what is seen: it was under the speed, in a group named Time, and that group is
+            // Tempo now (the owner's word for it, 23 December 2026), which animation is not.
+            group('What is seen', 'seen',
+                check('light', 'Light each card as it sounds'),
+                check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
+                check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)')),
+            group('Tempo', 'tempo',
+                tempo,
+                check('countIn', 'Count four beats in before a rhythm'),
+                check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
+                el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
+                el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton))),
+        el('div', { class: 'col' },
+            group('What is heard', 'heard',
+                check('hearAgain', 'Offer "Hear it again" before answering'),
+                check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
+                check('readingSound', 'Read the note: play the note as it appears')),
+            // Where do is in Pitch: one choice of two, each a card with its drawing, and under them the key do stays on,
+            // each key a button. The keys are never out of use: a key pressed is the choice for do to stay there. (It
+            // was a switch with a list greyed under it until the switch was turned off, which read as a setting that
+            // could not be reached.) The group's own name names the two ways.
+            drawer('Pitch: where do is', 'pitch', el('div', { class: 'fields do-choice' },
+                el('div', { class: 'do-ways', role: 'radiogroup', 'aria-labelledby': 'settings-pitch' },
+                    pick('changeKey', 'true', 'Do moves: a new key each round (the steps between notes stay)',
+                        pic('doMoves'), el('b', {}, 'Do moves'), el('span', { class: 'sub' }, 'a new key each round (the steps between notes stay)')),
+                    pick('changeKey', 'false', 'Do stays: every round in one key',
+                        pic('doStays'), el('b', {}, 'Do stays'), el('span', { class: 'sub' }, 'every round in one key'))),
+                el('p', { class: 'group-label', id: 'key-title' }, 'Do stays on'),
+                el('div', { class: 'keys', role: 'radiogroup', 'aria-labelledby': 'key-title' },
+                    ...KEYS.map((t) => pick('key', String(t), null, keyName(t)))))))),
+        // Done is last, where the keyboard comes to it after every setting; on a wide screen it stands in the first row.
         el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'primary', value: 'done' }, 'Done')));
     form.addEventListener('change', (e) => {
         const input = e.target as HTMLInputElement;
-        const value = input.type === 'checkbox' ? input.checked : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
+        const value = input.type === 'checkbox' ? input.checked
+            : input.name === 'changeKey' ? input.value === 'true'
+            : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
         if (input.name === 'calm') keepReduce(Boolean(value));
-        settings = settingsFrom({ ...settings, [input.name]: value }, reduceOnDevice());
+        // A key pressed is the choice for do to stay on it.
+        settings = settingsFrom({ ...settings, [input.name]: value, ...(input.name === 'key' ? { changeKey: false } : {}) }, reduceOnDevice());
         write(SETTINGS_KEY, JSON.stringify(recordOf(settings)));
         applySettings();
         showKey();
     });
     const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
-    // On a phone the groups are drawers, one open at a time; on a wider screen all three are open side by side.
-    const narrow = matchMedia('(max-width: 700px)');
+    // The bells' colours, for the groups' own colours and for do, and the one colour of what is on or chosen: the
+    // styles name none of their own.
+    for (const [name, colour] of settingsProperties()) d.style.setProperty(name, colour);
+    // On a phone the groups are drawers, one open at a time; on a wider screen all four are open, two to a column.
+    const narrow = matchMedia(NARROW);
     const groups = [...form.querySelectorAll<HTMLDetailsElement>('details.group')];
-    const fit = () => groups.forEach((g, i) => { g.open = !narrow.matches || i === 0; });
+    // A group's name opens its drawer on a phone. On a wider screen it opens nothing: there it is no stop for the
+    // keyboard and no button to a screen reader (the group is named by its legend), and a press on it does nothing.
+    // It was a stop that shut its group at Enter, with no way for a pointer to open it again.
+    // When the screen becomes narrow with the dialog open (a window narrowed, a tablet turned, a page zoomed in), the
+    // drawer left open is the one the focus is in, or the first if it is in none: with the first always, a key that
+    // had the focus was shut away and the focus was on nothing. When it becomes wide with the focus on a drawer's
+    // name, which is no stop there, the focus goes on to the first setting under that name.
+    // While the tap-timing check is open over the settings the focus is in it, and comes back to its button when it
+    // is shut: the drawer left open is then the button's. (It was the first, the button was shut away in another, and
+    // the focus came back to nothing.)
+    const fit = () => {
+        const at = document.activeElement?.closest('dialog.check') ? checkButton : document.activeElement;
+        const held = Math.max(0, groups.findIndex((g) => g.contains(at)));
+        groups.forEach((g, i) => {
+            g.open = !narrow.matches || i === held;
+            const handle = g.querySelector('summary')!;
+            for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
+            // The first setting under the name; of a few choices, the one chosen (the keyboard's stop among them).
+            if (!narrow.matches && handle === document.activeElement) {
+                const first = g.querySelector<HTMLInputElement>('input')!;
+                (first.type === 'radio' ? g.querySelector<HTMLInputElement>(`input[name="${first.name}"]:checked`) ?? first : first).focus();
+            }
+        });
+    };
     fit();
     narrow.addEventListener('change', fit);
-    for (const g of groups) g.addEventListener('toggle', () => { if (narrow.matches && g.open) groups.forEach((o) => { if (o !== g) o.open = false; }); });
-    // What changes is drawn again once the settings are shut (the pictures, the levels' cards).
-    d.addEventListener('close', () => { if (!play) render(); });
+    // On a phone the drawer left open is the one opened last, however it was opened: a press, a key, or with no press
+    // at all (a browser's find-in-page opens a drawer on what it finds). The openings are read as the changes they
+    // are, which come in the order they were made and before anything else is run. (The others were shut when the
+    // page heard of an opening, by an event that comes a moment later and on its own: news of an earlier opening
+    // could come after a later one, and shut it. Shutting the others at the press mended two presses and no more.)
+    // Only the others are shut. The one opened is left as it is: to set it open again would be a change of its own,
+    // read in its turn, and so without end.
+    const opened = new MutationObserver((changes) => {
+        const last = changes.map((c) => c.target as HTMLDetailsElement).filter((g) => g.open).pop();
+        if (narrow.matches && last) groups.forEach((o) => { if (o !== last) o.open = false; });
+    });
+    for (const g of groups) {
+        opened.observe(g, { attributes: true, attributeFilter: ['open'] });
+        g.querySelector('summary')!.addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
+    }
+    // A setting reached by the keyboard is brought into view whole: its row with its words, not its switch alone. (A
+    // browser brings in only what has the focus, which is the switch: a row of several lines was left with its
+    // words under the foot on a small phone, and its top edge cut where the columns scroll.) The keyboard only. A
+    // press on a switch gives it the focus as the button goes down: a row moved then is gone from under the pointer
+    // by the time the button comes up, and the press is lost.
+    form.addEventListener('focusin', (e) => {
+        const at = e.target as HTMLElement;
+        if (at.matches(':focus-visible')) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });
+    });
+    // Enter held down is one press here too: repeated on a setting or on Done it shut the settings that the same
+    // held key had just opened, and repeated on "Check the tap timing" it opened that check again as it was shut.
+    form.addEventListener('keydown', onePress);
+    // What changes is drawn again as the settings are shut (the pictures, the levels' cards). The page drawn again
+    // has a new button for the settings, and the focus goes to it: it was left on the page's title. Both are done in
+    // the turn that shuts the dialog, by Done or by Escape, and not when the page hears that it has shut, which is
+    // a moment later: in between the focus was on the old button, and a key pressed then was undone.
+    let drawn = false;
+    const drawAgain = () => {
+        if (play || drawn) return;
+        drawn = true;
+        render();
+        root.querySelector<HTMLElement>('.open-settings')?.focus({ preventScroll: true });
+    };
+    const shut = () => { d.close(); drawAgain(); };
+    form.addEventListener('submit', shut);
+    d.addEventListener('cancel', shut);
+    // (Shut in any other way, the page is drawn again when it hears of it.)
+    d.addEventListener('close', () => { drawAgain(); drawn = false; });
     document.body.append(d);
     return d;
 }

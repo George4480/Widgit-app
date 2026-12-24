@@ -4,6 +4,451 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
+
+**Where this comes from:** a third reader, set to read the last commit alone before this work was merged. It judged
+nothing serious enough to hold the work back. Each thing below was seen in the real page before it was acted on. Four
+were faults of that last commit.
+
+- **Enter held down opened and shut the settings for as long as it was held.** A key held repeats. The commit before
+  made the focus come back to the settings' button as they shut. So Enter held on Done shut them and, repeating on
+  the button, opened them, and shut them: nine key-downs opened them four times. Enter held is one press now, on the
+  button and inside the settings. (Inside them this also stops "Check the tap timing" opening again as it is shut by
+  a held Enter, which was so before this work.)
+- **The way back's picture could be dragged by itself, as a picture carrying its file.** The commit before took away
+  the lines that stopped that, as doing nothing, because no test read them. They did something. A Create page's
+  board takes a file dropped on it, so the way back's picture dropped on the board was refused as a picture of the
+  wrong size, with a warning. The lines are back, on Resources and on a Create page, and a test drags the way back
+  by its picture.
+- **On a phone a drawer's name brought to the dialog's top had the top side of its ring cut**: it stood at the edge,
+  as when Tab comes round from Done at 667 x 375. What the keyboard reaches is kept 8 px clear of the top there.
+- **Forced colours and more contrast together**, which is what the themes that force colours mostly are: a row had a
+  border from the one rule and an edge drawn over it from the other, and was 4 px taller (52 px for two lines; the
+  dialog 576 px for 568 at 1280 x 600). A row has the one edge.
+
+**Found, on the site as it stands, and not mended: KD116.** In a window both small and narrow the tap-timing check's
+words that say what to do are squeezed into a box shorter than they are, and their last line lies under the pad: by
+32 px at 320 x 480, 47 px at 320 x 400 and 18 px at 480 x 320. The entry below says this is mended "in a window too
+short". It is mended where the window is 560 px wide or more, where the pad stands beside the words. Under that
+width there is no room beside them, and what should give way there is a choice: a scroll that cuts Start and Done,
+a foot that stays in view, or the note left out. It is recorded with a test that is expected to fail.
+
+**Tests that could pass with the behaviour broken.** The reader showed each by breaking the behaviour. Mended:
+
+- The page drawn a second time when it hears that the settings have shut, which is the fault the last commit's flag
+  is there to stop: nothing read it. The button the focus is on is now held to be the same one a moment later.
+- The room for a ring on a phone. 76 px and 70 px passed where the rule has 80 px. The ring's 7 px are measured at
+  the foot and at the top, with the keyboard taken both ways round, and with each drawer's name brought to the top
+  and to the foot by the browser.
+- Where the tap-timing check changes from one layout to the other: the rule's two sizes could move. A window a pixel
+  either side of each is tried.
+- "Done has not moved" at 1280 x 560 compared where Done is with where Done is. It is compared with where Done was
+  before the keyboard went round.
+- Nothing read `draggable`, or a drag.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings and the keyboard: Enter held, from three places; the page not drawn a
+  second time; the ring's room, at a third size (667 x 375), both ways round.
+- `test/e2e/resources.spec.ts`, the settings' look: Done before and after the keyboard's round, at each size.
+- `test/e2e/resources.spec.ts`, the other looks: forced colours with more contrast.
+- `test/e2e/resources.spec.ts`, the tap-timing check: three windows at the rule's edges.
+- `test/e2e/place.spec.ts`, each Create page named as itself, and each area's Resources page: the way back dragged
+  by its picture is dragged as a link, with no file.
+
+**New test.** `test/e2e/resources.spec.ts`: KD116's, expected to fail.
+
+## Unreleased — Teaching settings: where the focus is as they open and shut, and what a second reading of the later commits found
+
+**Where this comes from:** a second reader, of the four commits after the first reading, with the page opened at many
+sizes. Each thing below was seen in the real page before it was mended. Six were faults of this work. Four were on
+the site before it.
+
+Faults of this work:
+
+- **The dialog opened with the focus on something that is no setting.** On a wide screen it was the first group's
+  name, which a mend here had made no stop for the keyboard and hidden from a screen reader, and which the browser
+  still chose. Where the columns scroll it was the scrolling box, still scrolled to where it was last left. The
+  dialog opens at its top now, with the focus on its first setting. On a phone the first drawer's name is a button,
+  and the browser's choice of it stands.
+- **In a short wide window (a phone on its side) the dialog itself scrolled, as well as its columns**, and the row
+  Done is in could be scrolled out of view: by 25 px at 800 x 360, by 51 px at 720 x 360. The groups' names for a
+  screen reader, which are not seen, were placed by the dialog and not by the columns. The columns hold them now.
+- **A setting reached by Tab was brought into view only as far as its switch.** Where the columns scroll, the top
+  8 px of its row and of its ring were cut by the columns' edge. On a small phone a row of several lines kept its
+  last lines under the foot Done is in: 32 px of "Reduce animation: nothing grows or slides..." at 320 x 480. A
+  setting reached by the keyboard is brought into view whole now, its row with its words. A press is left alone, on
+  purpose: a switch takes the focus as the button goes down, and a row moved then is gone from under the pointer
+  before the button comes up. Tried, that lost 7 of 9 presses made on a switch whose row was partly under the foot.
+- **With a tap delay measured, the dialog outgrew a window 600 px tall** where that window was 1000 to 1027 px wide:
+  "Tap delay: 120 ms, allowed for" is longer than "Tap delay: not checked", and the button dropped under it. The
+  words take two lines beside the button first. The dialog is 568 px tall with a delay measured or without.
+- **The tap-timing check's Start and Done were made the size of the settings' Done**, by a rule meant for that one
+  button: 113 px wide for 85, and one over the other at 320 px, where they had stood side by side. They are as they
+  were. (The check does have the settings' edge and the size of their title, and is 5 px taller than it was for the
+  two. That was not said in this record before.)
+- **Forced colours: in a row of two lines the ground behind the words lay over half the row's edge**, top and
+  bottom. The edge is drawn over the row there now, and the row is the size it was.
+
+Faults that were on the site before this work:
+
+- **Shut, the settings left the focus on the page's title**, not on the button that opened them. The page is drawn
+  again when they shut, with a new button, and the focus goes to it. Both are done in the turn that shuts the
+  dialog, by Done or by Escape. When they waited to hear that it had shut, which is a moment later, a key pressed in
+  between was undone.
+- **On a phone a drawer's name, reached by the keyboard, had the browser's own ring**: 1 px and grey, where every
+  other stop has the page's 4 px ring, yellow with more contrast. It has the page's.
+- **A window narrowed while the tap-timing check was open** (a tablet turned) left the first drawer open with the
+  check's button shut away in another, and the focus came back to nothing when the check was shut. The drawer left
+  open is the button's.
+- **In a window too short for the tap-timing check's parts one over another** (a phone on its side: 844 x 390,
+  640 x 360) the words that say what to do were squeezed into a box shorter than they are, and their last line lay
+  under the pad: by 10 px at 844 x 390, by 18 at 640 x 360. There the pad stands beside the words now, three tenths
+  of the window's height wide.
+
+Smaller things:
+
+- Widened with the focus on a drawer's name, the focus goes to the chosen one of a few choices. It went to Slow with
+  Steady chosen.
+- On a phone what the keyboard reaches is 10 px clear of the foot, which is room for its ring. It was 6, and the
+  ring's foot was a pixel under.
+- The tap-timing check is not given the room that keeps the settings' rows clear of their foot. It has no foot, and
+  opened with what has the focus 76 px higher than it need be.
+- Gone, as doing nothing: a `flex: none` on the way back's picture, the size and `draggable` given to that picture
+  in the page, two names on the columns that no rule used, a centring the tap-timing check's rows did not need, and
+  a call to stop what the browser does next as the settings shut, when it does nothing next.
+
+Seen and left as it is:
+
+- **Enter on a switch or a card shuts the dialog**, as Enter does in any form with one button. Space turns a switch.
+- Where the dialog itself scrolls on a small phone (320 x 640 with Tempo open), the dialog is a stop for Tab between
+  Done and the first drawer's name. That is the browser's own, for scrolling by the keyboard.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings' look. The keyboard is now walked through every stop, forwards and
+  back, at 900 x 600 and 1280 x 560, where two settings had been given the focus by the test: each stop in view
+  whole, with room for its ring, nothing over it. Four short wide windows are added, in which the columns scroll and
+  the dialog cannot. The two buttons the keyboard reaches are named.
+- `test/e2e/resources.spec.ts`, the settings on a phone: widened from Tempo's name the focus is on Steady, the
+  chosen speed (it was expected on Slow, the first); the foot's ground and Done's place in it are read.
+- `test/e2e/resources.spec.ts`, the other looks: a drawer's name ringed in yellow with more contrast; a row's edge
+  read from a picture in forced colours.
+- `test/e2e/place.spec.ts`, the bar at every width: the way back's name inside its link and the link 44 px tall,
+  where a check that it was "on one line" could not fail; and the way back pointed at.
+
+**New tests.** `test/e2e/resources.spec.ts`, three: the settings and the keyboard; the settings with a tap delay
+measured; the tap-timing check.
+
+## Unreleased — A level's cards are as large as their page has room for
+
+**Where this comes from:** the owner, 23 December 2026, of a card too small to read in an activity's picture: "ugly".
+The next screen, an activity's levels, had the same fault. This is that screen.
+
+A level's cards took their size from the window's height alone: 40 px in a window 720 px tall, 36 px in a laptop's
+and 30 px on a phone, on pages half empty.
+
+- **On a computer or a tablet** (a window 600 px tall or more) they are as large as there is room for, up to 64 px,
+  and one size on a page: what the row of the level with the most cards holds on one line. That is 50 to 64 px where
+  they were 36 to 50.
+- **On a phone** they are up to 38 px where the screen is tall enough: 35 px on a screen 800 px tall, 38 px from
+  874 px. The levels stand 8 px apart there (they were 10 to 16 px apart), which is where the room comes from.
+- **Nothing is worse for it.** The fifteen levels pages were measured at thirty window sizes before and after. No
+  page is taller than its window that was not, and none that already was is taller by more. No row of cards takes
+  two lines that took one. No card is smaller. In a window under 600 px tall, on a phone on its side and on a phone
+  690 px tall or less, the cards are the size they were.
+
+The gain on a phone is small, and on the shortest phones there is none: there the page is already taller than the
+screen.
+
+**New test.** `test/e2e/resources.spec.ts`: every levels page at eleven window sizes. The cards are one size on a
+page and square, each inside its level; the size is what the rule gives for that window; a level whose cards were
+one line is one line; and every page that was all in view is.
+
+## Unreleased — Teaching settings fit the windows they fitted before, with Done beside their name
+
+**Where this comes from:** a second reading of this work before it was offered for merging, with the page opened at
+many sizes. It found that the restyled dialog had outgrown the windows it is used in, and seven smaller things. Each
+was seen in the real page before it was mended.
+
+- **The dialog needed a window 695 px tall, where it had needed 602.** In a laptop's window (1366 x 650) it scrolled
+  45 px and "Check the tap timing" lay half under Done, which was a foot that stayed in view over the settings. In a
+  window 625 px tall the button was wholly under Done, and stayed there when Tab reached it.
+  - Done now stands in the first row, beside the dialog's name. To the keyboard it is still the last stop.
+  - The dialog is 568 px tall on a computer, 10 less than before it was restyled, and fits a window 600 px tall.
+  - Where a window is shorter still (900 x 600), it is the two columns that scroll, under that row. Nothing is ever
+    behind Done, and a setting the keyboard reaches is brought into view.
+  - The height came from Done's own row (76 px) and from a little less air: a group's name 36 px for 40, a row of two
+    lines 44 px for 48, 4 px between rows for 5, and the tap delay and its check on the group's own ground with no
+    panel of their own (44 px for 56).
+  - On a phone Done is the foot it was.
+- **On the narrowest phone a setting the keyboard reached could stop under Done's foot** (320 x 640 with Tempo open:
+  "Check the tap timing", 45 px under it). It is brought clear of the foot. The same holds in a browser zoomed in
+  until the page is that narrow.
+- **In a window just wider than a phone (701 to 704 px) "Teaching settings" took two lines in Notation's bar**, which
+  was 54 px tall for 44, since the button was given its picture. The picture is left off up to 720 px.
+- **A window made narrow with the dialog open lost the focus.** The first drawer was left open whatever had the
+  focus: a key that had it was shut away, the focus was on nothing, and the next Tab went to Done. (This was on the
+  site before this work.) The drawer left open is now the one the focus is in. A window made wide with the focus on
+  a drawer's name, which is no stop there, moves the focus on to the first setting under that name.
+- **With more contrast asked for, a row, a card and the tap check turned the ordinary look's purple when pointed
+  at.** They stay as they are. On a phone the foot Done is in stays the dialog's own black.
+- **In the forced-colours look "Do stays" read as "Do stavs".** That look paints a ground behind each line of words,
+  and the ground of the words under the name lay over the tail of the y. The two stand 6 px apart there.
+- **An off switch's edge stood out from its row by 2.3 to 1.** It is the colour of its knob now, 5 to 1.
+- **The three speeds were still named "Speed" to a screen reader**, in the group renamed Tempo. They are named by
+  their group's name.
+- **A browser that does not know `:has()` would have shown the open drawer at half the width.** Its rule shared a
+  list of selectors with one that names `:has()`, and such a browser drops the whole list. They are two rules.
+- One declaration of the activities' pictures did nothing (a deliberate break of it was caught by no check). It is
+  removed.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings' look: all of it in view with nothing to scroll at six window sizes
+  (602 and 600 px tall among them), Done level with the dialog's name at the row's end, 44 px tall; the dialog 568 px
+  tall on a computer; at 900 x 600 the columns scroll and the dialog does not, the tap check and the last key
+  reached by the keyboard are wholly in view with nothing over them, and Done has not moved; the tap delay's row; an
+  off switch's edge 3 to 1 or more; the speeds named Tempo.
+- `test/e2e/resources.spec.ts`, the settings on a phone: the drawer the focus is in stays open across a widening and
+  a narrowing, with the focus still on its key; the focus leaves a drawer's name when the screen becomes wide; at
+  320 x 640 Done is in view before anything is scrolled and the tap check reached by Tab is clear of the foot; and
+  no rule of the page's styles mixes `:has()` with plain selectors in one list.
+- `test/e2e/resources.spec.ts`, the settings in the other looks: the contrast figures are worked out from the colours
+  the page shows (two were worked out from the code's own constants); what is pointed at keeps its ground; the
+  phone's foot; the room under a way's name in forced colours.
+- `test/e2e/resources.spec.ts`, the key do stays on: the way and the key are read from the device's own record, and
+  are there after the page is loaded again (the checks read only what the page held).
+- `test/e2e/place.spec.ts`, the bar at every width: 720 and 721 px are added; the settings' picture is shown from
+  721 px; and above 700 px the way back and the settings are each one line, 44 px (the check compared the bar's
+  row with the settings' own height, so a button on two lines passed).
+- `test/unit/settings-pictures.test.ts`: the deep teal and the properties handed to the dialog are checked against
+  what they are, written out (three checks repeated the code's own expression).
+
+## Unreleased — The way back carries its section's own picture
+
+**Where this comes from:** the owner, 23 December 2026, on pictures of a Resources page with a ring round the words
+"Back to Rhythm" in each: "why are these not the rhythm logo?".
+
+Each section has a picture of its own, on its card on the start menu: a drum for Rhythm, notes on a stave for
+Notation, three notes rising for Pitch. The way back to a section did not carry it. On a Resources page it was the
+words "Back to Rhythm"; on a Create page it was a drawing of a way out, the same for every section.
+
+- **On a Resources page** the way back is the section's picture and its name, a button beside Create's. A screen
+  reader is still told "Back to Rhythm".
+- **On a Create page** the way back has the section's picture where the drawing of a way out was. See Song's own way
+  back, to the menu, keeps that drawing.
+- **On a phone** the picture is 30 px (34 elsewhere). The way back is shorter than its words were, so on the
+  narrowest phone (320 px) Rhythm's and Pitch's first row is one line where the words had taken two. Notation's name
+  is longer, and there the settings' button takes two lines, the bar no taller than it was.
+- **One picture, held once**: `src/hub/section-pictures.ts` names the three files the start menu's cards show, and a
+  test holds the two the same.
+
+A step back inside a section's activities (from its levels, or out of a round) is a word alone, as it was.
+
+**Tests whose expectations changed**
+
+- `test/e2e/place.spec.ts`, each Create page's ways out: the way back's picture is the section's, loaded and not read
+  out (See Song's is the way out).
+- `test/e2e/place.spec.ts`, each section's round trip: the two ways out read as the section's name and "Create"; the
+  way back's picture is 34 px before its name; a Create page's way back has the same file; and the start menu's card
+  for the section has it, and no other card.
+- `test/e2e/place.spec.ts`, the bar at every width: the way back's picture, 34 px or 30 on a phone, inside it and
+  before its name, on one line, a target 44 px tall; and the first row at 320 px.
+
+**New tests.** `test/unit/section-pictures.test.ts`, two.
+
+## Unreleased — Teaching settings: the drawer opened last is the one open; on a wide screen a group's name is no stop for the keyboard
+
+Two faults of the settings' groups. Both were on the site before this work. The first was found by this work's own
+check failing, twice, on a slower machine than the one it was written on.
+
+- **On a phone, two drawers opened one straight after the other left the first open and shut the second.** The others
+  were shut when the page heard of an opening, which is a moment after it, so the first drawer's news shut the one
+  opened after it. A person is seldom that quick. A slow machine running the checks was, twice. First a press on
+  Tempo, then Enter on What is heard, and Tempo stayed open with What is heard shut. That was mended by shutting the
+  others at the press itself, which was half a mend: the page still waited to hear of an opening that was no press
+  (a browser's find-in-page opens a drawer on what it finds), and the same machine then showed a press followed by
+  such an opening leaving the first drawer open. Now the page waits to hear of nothing. The drawer left open is the
+  one opened last, however it was opened: the openings are read as the changes they are, in the order they were
+  made, before anything else is run.
+- **On a wide screen the keyboard stopped on each group's name, and Enter there shut the group**, with no way for a
+  pointer to open it again. All four groups are always open on a wide screen. There a group's name is now no stop for
+  Tab, a press on it does nothing, and it is not read out as a button: the group is named by its legend, as it was.
+  On a phone it is what opens the drawer, as before.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, the settings on a phone: two drawers opened one straight after the other, in eleven
+  pairs: each opened by a press or with no press, in every pairing, seven done as two presses are (each finished
+  before the next, with nothing let in between) and four in one go, with no timing in any; the open drawer pressed,
+  which shuts it; a drawer opened without a press, read at once and again a moment later; a change to a drawer that
+  is no opening; and a group's name a stop for the keyboard on a phone, none on a wide screen, a stop again when the
+  window is narrowed. The code as it was pushed before, and the code that is live, each fail this test at a named
+  pair, every time: it was run 40 times over on a machine given twice the work it has cores for, and passed 40.
+- `test/e2e/resources.spec.ts`, the settings' look: Tab goes round the whole dialog and never stops on a group's name;
+  a press on one shuts nothing; each group still has its name for a screen reader.
+
+## Unreleased — An activity's picture: one square for its card and each place, at every size; on a phone a card that can be read
+
+**Where this comes from:** the owner, 23 December 2026, on a picture of Notation's Resources page as a phone shows it,
+with a ring drawn round the stave card in "Read the note": "ugly".
+
+Each activity on a section's Resources page has a small picture: its first card, a dashed place for each card there is
+to find, and for a tapping activity the pad to tap. Measured at six window sizes in each section, three things were
+wrong with them, and only the third was the phone's alone.
+
+- **A place was taller than its card in any window tall for its width.** Its question mark took its size from the
+  window's height, as a round's does, and the place grew to hold it: 37 x 71 beside a 37 px card on a phone, 71 x 89
+  beside a 71 px card on a tablet held upright. The mark is sized by its picture now, and a place is the card's own
+  square at every size.
+- **Beside two places the card kept its size and the places gave way to oblongs** (47 x 64 beside a 79 px card at
+  1280 x 720). The three are one square now, nearer the tile's sides, so the card is close to the size it has in the
+  other pictures (70 px to their 79).
+- **On a phone the card was 37 px**, too small for its picture to be read, and the tiles were 63 or 91 px tall
+  according to what was in them. Every tile is 112 x 80 there now, and the card is 60 px. What goes with the card
+  stands in a narrow column beside it, each thing a 28 px square: a place, two places one over the other, or the pad
+  to tap. The rows are 10 px apart where they were 12, and Rhythm's five are in view without scrolling at 320 x 640,
+  as they were.
+
+**In the other looks**, the same pictures:
+
+- More contrast: a tile pointed at stays black (it turned the ordinary look's purple), and in "Keep the beat" a beat
+  still to sound is a white ring (it was the page's dark blue on black).
+- Forced colours: the four beats of "Keep the beat" are rings, the first filled. They were grounds alone, which that
+  look takes away: the picture was one ring in an empty tile.
+
+Styles alone: nothing in the page's script changes.
+
+**New tests.** `test/e2e/resources.spec.ts`, three: the pictures wider than a phone (four sizes, each section), on a
+phone (four sizes, each section), and in the other looks.
+
+## Unreleased — One picture for one place: the way across to Create carries Create's own
+
+**Where this comes from:** the owner, 23 December 2026, with two pictures of the live site (a section's page with its
+two doors, and that section's Resources page): "the icons need to be the same when you are on the resources to then
+link to the creative section, it makes it harder to navigate and understand".
+
+A section's page has two doors, each with a picture: Resources (headphones and a tick) and Create (cards in their rows,
+the next slot empty, and a plus). From a Create page the way across to Resources had Resources' picture. From a
+Resources page the way across to Create had the word alone, so nothing tied it to the door beside the one just pressed.
+
+- **The way across to Create carries Create's picture**, on Rhythm's, Pitch's and Notation's Resources pages: the same
+  drawing as the door, before the word, in the words' colour. It is decoration, and the link's name is as it was
+  ("Rhythm: Create").
+- **The Teaching settings button carries the picture that is on its dialog** (three sliders), where the bar is one row.
+- **On a phone** Create's picture stands over its word, so the button is as wide as its word alone was. Measured at
+  320, 360, 390 and 412 px wide, in each section: every part of the bar is the size it was. The settings' picture is
+  left off there: with it the bar's first row is wider than a phone and both its ends wrap.
+- **One drawing, held once.** `src/hub/doors.ts` is new: the two doors' drawings as strings, with no page in it. The
+  start menu's page writes them out on its doors, since it is read before any script runs, and a test holds the two
+  the same.
+
+**Not changed, and the next place the two pages differ:** the way back. On a Resources page it is words ("Back to
+Rhythm"); on a Create page it is a picture of a way out over the section's name. For the owner to say.
+
+**Tests whose expectations changed**
+
+- `test/e2e/place.spec.ts`, "Create is beside the way back, goes to the section's Create, and that page's Resources
+  comes back" (one for each section): the link has one picture, the door's, 28 px, before its word; the Create page's
+  way across has Resources' pictogram; and the start menu's two doors have the drawings the ways across carry.
+- `test/e2e/place.spec.ts`, "in the bar at every width": where the picture is at each of the ten sizes, and whether the
+  settings' picture is shown.
+- `test/e2e/resources.spec.ts`, the settings' look: the button's picture is the dialog's.
+
+**New tests.** `test/unit/doors.test.ts`, three.
+
+## Unreleased — Teaching settings: where do is, as a plain choice; and the dialog in the app's own look
+
+**Where this comes from:** the owner, 23 December 2026, four times over one afternoon.
+
+1. Of the ready-made activities' Teaching settings: "enable [the] feature where … the do is moveable or fixed". The
+   setting was there, as a switch ("Pitch: a new key each round") with the key in a list greyed under it until the
+   switch was turned off, and it read as a feature that was not on.
+2. Of the dialog as it stood, three boxes of ticks: "bland".
+3. Of its first new look, in which each group had its own colour for what was on and a chosen card was filled bright
+   with dark writing: "apply this colour in more places, its nice, i dont like the negative version tho". Read as: the
+   teal, wherever a thing is on or chosen; and no card turned dark-on-bright when it is chosen.
+4. On a picture of the next, the group named Time struck through and "tempo" written over it.
+
+Nothing is added to what is kept on the device, and every setting has the name and the default it had. Do moves until
+the teacher says otherwise.
+
+**Where do is**
+
+- **One choice of two, in a group of its own.** "Do moves" (a new key each round; the steps between notes stay) or "Do
+  stays" (every round in one key). Two cards with a drawing each: a pair of radio buttons named "Pitch: where do is".
+- **The key do stays on is eight buttons, never out of use.** B flat, B, C, D flat, D, E flat, E and F, under "Do stays
+  on". A key pressed while do moves is the choice for do to stay there. Before, the list was greyed until the switch
+  was off.
+- **A key is shown as chosen only while do stays on it.** While do moves no key is, so nothing on the screen says do is
+  on a pitch when it is not. The key is kept all the same: "Do stays" chosen again, it is the key it was (C until
+  another is pressed, as before).
+- **The drawing of "Do stays" has do over the step of its key**: the third of eight for C, the eighth for F. In both
+  drawings do is the do bell's red, and so is the group's own edge.
+- **The words are "moves" and "stays", not "movable" and "fixed".** "Fixed do" is the name of a way of teaching in
+  which do is always C. Here do is scale point 1 in whichever key the teacher picks, so the setting does not use that
+  name. The owner's to change.
+
+**The look**
+
+- **Four groups, each a card with its own colour on its top edge and behind its drawing**: What is seen (mi's yellow, an
+  eye), Tempo (re's orange, a metronome), What is heard (sol's teal, a speaker) and Pitch: where do is (do's red, steps
+  with do on one). The colours are the bells', taken from the one place the app keeps them. The drawings are
+  decoration and are not read out.
+- **Tempo is the group that was Time**: the speed, the count-in, the score for a quicker answer and the tapping.
+  **Reduce animation is with What is seen now.** It was under Time, and it is not tempo: that move is this change's own
+  call, for the owner to undo.
+- **What is on or chosen is one colour wherever it is: sol's teal.** Every switch that is on, in every group, and every
+  chosen card.
+- **A chosen card keeps its words and its drawing as pale as any other card's.** It is the teal made deep enough for
+  them to stand on it (5 to 1), with a bright teal edge twice as thick and a tick on its corner, so it is told by more
+  than its colour.
+- **On or off is a switch**, told by where its knob is as well as by its colour. To a screen reader and the keyboard it
+  is the tick box it was, with the name it had.
+- **One of a few is a row of cards**: the three speeds (one, two and three chevrons), the two ways for do, the eight
+  keys. The speeds are the radio buttons they were; the key was a list.
+- **Two columns where there is room**, read in this order by a screen reader and the Tab key: What is seen and Tempo,
+  then What is heard and where do is. At 1280 x 720 and at 768 x 1024 all of it is in view with nothing to scroll.
+- **On a phone the groups are drawers, one open at a time, as they were; shut, they are tiles two to a row.** The open
+  one takes the whole width, and so does the other of its pair, so no tile stands beside a gap. Each drawer open is
+  all in view at 390 x 800, as each was before: 548, 682, 508 and 656 px of the 770 there are (460, 702 and 632
+  before, of three). On a shorter phone the tallest scroll inside the dialog with Done kept in view, as Time did
+  before: at 390 x 664, Tempo and where do is.
+- **Reached by the keyboard**, a switch is ringed itself (its words are not boxed as well) and a card is ringed whole.
+- **In the other looks.** More contrast: black and white, with the colours the ordinary look has. Each of them stands
+  out from black by 5.9 to 1 or more (the teal by 7.8), so a person who asks for more contrast keeps the colours that
+  say what is what: a group's own on its top edge and behind its drawing, and the teal for what is on or chosen. A
+  chosen card is white on black with a teal edge and a teal tick. The dialog's foot, where Done is, is black with the
+  rest (it had been left the ordinary look's purple, before this change too). The owner's own pictures of the live
+  site, the same day, were in this look. Forced colours: a switch is the system's own tick box again, a chosen card is
+  told by a thicker edge, and the drawn tick is left out. Less motion, the computer's or the app's own Reduce
+  animation: a switch's knob does not slide.
+
+**Found in this change's own first forms, by measuring, and mended before it was sent.** (1) With where do is at the
+foot of What is heard, that drawer open was 860 px on a 390 x 800 phone, 90 more than there is, where it had been 632:
+hence the group of its own and the tiles. (2) "Steady" ran out of its card on a phone and on a tablet held upright,
+its chevrons beside it: they are over the word wherever the column is narrow. (3) On a phone a drawer's handle was
+40 px tall: it is 44 or more. (4) Nothing checked a dialog made narrow while it was open (a window narrowed, or the
+page zoomed in): a deliberate break showed it, and a check was added.
+
+**How it is built.** `src/exercises/settings-pictures.ts` is new and has no page in it: the ten small drawings as
+strings, `doStaysOn(step)`, and the dialog's colours (`SETTINGS_ON`, sol's teal; `SETTINGS_ON_DEEP`, that teal mixed
+into the dark the dialog writes in; `mixed`). `buildSettings` in `src/exercises/page.ts` makes the groups and hands the
+dialog its colours as its own properties, so the styles name no colour of a bell; `showKey` shows which way is chosen,
+the key and the drawing. The styles are in `src/exercises/exercises.css`. The record kept on the device (`changeKey`,
+`key`) is as it was, so a device's kept choice is read as before.
+
+**Tests whose expectations changed**
+
+- `test/e2e/resources.spec.ts`, "Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key
+  the teacher picks": the switch and the list are the two ways and the eight keys, and no key is chosen while do
+  moves.
+- `test/e2e/rhythm-activities.spec.ts`, "every screen fits without scrolling" on a phone: the drawer with the tap
+  check is opened by the name Tempo.
+
+**New tests.** `test/e2e/resources.spec.ts`, four: a key chosen while do moves; the dialog's look; the other looks; the
+phone. `test/unit/settings-pictures.test.ts`, ten: the drawings and the colours.
 ## Unreleased — A test that read a hidden heading while its page was still sliding into place
 
 **Where this comes from:** this work's own check on GitHub, 24 December 2026. With `main` taken in, one test
