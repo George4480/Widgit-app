@@ -1216,7 +1216,7 @@ release)".
   bar's new heading and on the strip.
 - Whether the note's length should move between the bar and the strip as a window is resized, or keep one place.
 
-## The three lanes are where a video starts: as built (23 December 2026; a draft PR)
+## The three lanes are where a video starts: as built (23 December 2026; PR #130, on `main` since 23 December)
 
 The owner, 23 December: the three lanes are to be "the reason and start option". This is the start option. The reason,
 what the start menu says the three sections make together, is a picture for the owner to say yes or no to; nothing of
@@ -1288,9 +1288,10 @@ through independently.
 - The Audio panel's line repeats the Style panel's note: the reason is in two places, from one function. The two
   panels take the same place, so only one of them is ever open. Pressed straight after such a change, "Why not on the
   stave?" writes the stave's half of the same reason under it.
-- **KD113, found here and not mended.** At 1280 x 720 the foot of the Audio panel is out of sight, and "The audio is
-  ready." is the last line in it. The lanes' line was first put there and could not be seen, which is how the defect
-  was found; it stands under the Key instead, and a test fails if it is moved back.
+- **KD113, found here and mended since.** At 1280 x 720 the foot of the Audio panel was out of sight, and "The audio
+  is ready." was the last line in it. The lanes' line was first put there and could not be seen, which is how the
+  defect was found; it stands under the Key instead, and a test fails if it is moved back. The line that says how the
+  making went now stands beside the panel's name, in a row that stays in sight while the panel scrolls.
 - **KD114, found by the review and not mended.** A video made again is built from the board and the style as they
   were when its making began, and takes the project's place when it is made, about a second later. So what is done
   in between is undone: Back is answered by the video opening again, a card placed on the board meanwhile is gone,
@@ -1323,6 +1324,50 @@ through independently.
   or a tablet in the hand; Safari.
 - KD113: the Audio panel's own status line, out of sight at 1280 x 720.
 - KD114: what is done while a video is being made again is undone when it opens.
-- The start menu and the section pages do not yet say what the three sections make together.
+- The section pages do not yet say what the three sections make together. The start menu does: the band, below.
 - A board of rhythm cards cannot be shown in the lanes. It has no pitches; that is stage E's (a tune taken into
   another section).
+
+## The start menu's band: as built (23 December 2026; a draft PR)
+
+The owner, 23 December: the three lanes are to be "the reason and start option". The start option is the section
+above. This is the reason: what the start menu says the three sections make together. It was drawn first, in five
+pictures at three window sizes, and the owner's answer was "yes, build the band".
+
+**What was wrong.** The start menu had four equal choices. Nothing on it said that Rhythm, Notation and Pitch are
+three views of one tune, or that the app can show all three at once. A person met the lanes only by making a video.
+
+**What it does**
+- A band stands over the four choices: one link, as wide as they are, with a picture of a tune in the three lanes,
+  the heading "See a tune three ways at once", the sentence "Write a tune once. Its rhythm, its notation and its pitch
+  play together in one video." and a drawn button, "Make a three-lane video".
+- It goes to Notation's Create, where a tune is written once and its video opens in the lanes with nothing pressed.
+- The four choices are as they were. The band gives up its own height before they lose theirs: its sentence, then its
+  button, then some of its picture.
+- It is one link for a screen reader, named by its heading and its button's words and described by its sentence.
+
+**How it is built**
+- `index.html`, `src/hub/hub.css` and the reference page `docs/design/start-menu/index.html`, which stays the
+  specification: the tests lay the two side by side at five window sizes.
+- The picture, `src/hub/lanes-frame.png`, is a byte copy of the frame the tests keep of the brief's tune in the lanes
+  at its second beat. A test holds them equal, so the menu cannot show lanes the app no longer draws. Its record is in
+  `src/art/PROVENANCE.json`.
+- No script is added: the band is markup and style.
+- A test goes from the band to a made video and finds it in the lanes. The band's words depend on the section above,
+  and that test is where the two are tied.
+
+**Choices here that are the owner's**
+1. The words.
+2. Where it goes: Notation's Create, and not Pitch's, which also opens a board of bells in the lanes.
+3. What is given up first where a window is short.
+4. The link's name has the button's words in it as well as the heading's, which the approved picture did not.
+
+**Not as tidy as it could be**
+- A tablet held upright in a browser shows about 950 px of height, and at 768 px wide the page fits down to 945. It
+  is at the edge, and a real tablet has not been tried.
+- The picture is small on a phone (118 px wide). Whether it can be read there is a person's to say.
+- The mock-up picture of the start menu was made before the band and does not show it.
+
+**Open**
+- A person's checks: a phone and a tablet in the hand, Safari, a screen reader.
+- The section pages still do not say what the three make together.

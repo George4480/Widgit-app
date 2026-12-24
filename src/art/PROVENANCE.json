@@ -192,6 +192,18 @@
       "derivedFrom": "docs/brand/start-menu-pictures/rhythm.jpg"
     },
     {
+      "path": "src/hub/lanes-frame.png",
+      "sha256": "94d88316ecddc6ad88476bbc4c220640505e5814f1b1af9fd6105f0ad22f0749",
+      "creator": "made by the tests (Chromium, driven by Playwright) from the app's own drawing code",
+      "date": "2026-12-23",
+      "method": "a copy, byte for byte, of a golden frame of the lanes, test/e2e/__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png: the brief's tune written in Notation's Create, drawn in the three lanes in the middle of its second beat, 640 x 360 px. It carries no metadata. A test (test/e2e/hub.spec.ts) fails when the two files differ, so the start menu shows the lanes as the app draws them",
+      "licence": "owner to state",
+      "copyright": "unverified",
+      "permission": "unverified",
+      "thirdParty": false,
+      "note": "It shows, at reduced size, cards of src/teach/cards/ and the three pictures of src/hub/icons/. A frame that shows a card is a copy of that card, so what holds for them holds for it, as the set for test/e2e/__goldens__/ says of every frame of the lanes."
+    },
+    {
       "path": "src/hub/seesong-mark.png",
       "sha256": "8dc5fa0cb3a45af7fe4e9f63cb55e4dccdb4abe7be004cf62451f26b39ccd76e",
       "creator": "derived from the logo master by docs/brand/make-hub-mark.py",

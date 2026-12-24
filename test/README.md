@@ -344,8 +344,9 @@ expected-fail test, and a fixed one only normal tests.
 | KD110 | fixed (pending release) | C17 | The Delete tool beside the board stopped being a picture card once anything was selected. `updateToolbarUI` (`index.tsx`) wrote "Delete Selected" or "Delete Selected (2)" as the button's whole content whenever the selection changed or a page was turned. That took out its bin picture and the word under it, and the words were wider than the card: at a card of 45 px they were cut off at both its edges. They were also not what the tool is called anywhere else ("Delete"; on a board of cards its hint is "Delete selected card"). It stayed so until the page was loaded again. It was so on See Song's own page and on every Create page of cards, where the first card placed did it, since a card placed is selected. Noted for See Song's side on 22 December 2026, in the pull request for stage B's follow-ups (#115); its row and its test came with the Create page's new layout, which put it in plain sight. See Song's side mended it: the tool is never rewritten, and how many tiles it would take is said in its name, out of sight ("Delete 2 selected" to a screen reader, "Delete" with nothing selected), in an element of its own. No count is in sight. The mark came off the layout's test where the two pieces of work met. | `make-layout.spec.ts`, `characterisation/c05-define.spec.ts` |
 | KD111 | fixed (pending release) | C17 | In a window too short for a board of cards, what did not fit was cut off out of reach. The stage hides what its column cannot show: See Song's rule, whose own page has only the board in that column. A board of cards has its tray and its controls there too. With the cards under the page, as they were until 22 December 2026 and are in what is live, the part cut off was the row with Make my video: on Pitch's bells out of reach at 900 x 600 and at 940 x 700, and cut through at 1000 x 600. With the cards over the page it would be the page. Found 22 December 2026, measuring the new layout in small windows. On a board of cards the column now scrolls, so each part is reached; See Song's own column is as it was. | `make-layout.spec.ts` |
 | KD112 | fixed (pending release) | C05 | On a Create page's board of cards, "Add your own picture" took a card's place. The Picture tool beside the board pressed See Song's Upload Image, which changes the picture of a tile that is selected, and the card last placed on a board is always selected. So a picture chosen after a card took that card's place without a word, while the notice over the board said "Add"; a second picture took the first one's place, so several could not be added one at a time; and on an empty board the picture stood off the page's slots, 220 px at 40, 56 against a card's 153 px in its slot. It was so on all five Create pages of cards, and Undo brought the card back. Found 23 December 2026, trying the tool before building several-at-once on it. The tool is the board's own now (`addOwnPictures`): every picture is a new tile in the next empty slot, as a card from the tray is, whatever is selected. On See Song's own page one picture with one tile selected still replaces that tile's picture: that is what the tool is for there. | `own-pictures-many.spec.ts` |
-| KD113 | open | C17 | At 1280 x 720 the Audio panel of a video made from cards does not show the line that says how the making went. The panel shows about 345 px of itself there and holds about 495, so it scrolls, and its status line ("Making the audio again...", "The audio is ready.", or that the audio could not be made) is the last thing in it: some 90 px below what is in sight when the Key or the Tempo has just been changed. A screen reader is told, since the line is a status; a person looking is not, until the panel is scrolled. In what is live. Found 23 December 2026, placing the line that says what a key did to the three lanes: it stands under the Key for this reason, and its test fails if it is moved to the panel's foot. Not mended here: the fix is the panel's own layout (the status beside the panel's heading, kept in sight as the panel scrolls). | `notation-lanes-start.spec.ts` |
+| KD113 | fixed (pending release) | C17 | At 1280 x 720 the Audio panel of a video made from cards did not show the line that says how the making went. The panel showed about 345 px of itself there and held about 495, so it scrolled, and its status line ("Making the audio again...", "The audio is ready.", or that the audio could not be made) was the last thing in it: some 90 px below what was in sight when the Key or the Tempo had just been changed. A screen reader was told, since the line is a status; a person looking was not, until the panel was scrolled. Found 23 December 2026, placing the line that says what a key did to the three lanes. Mended: the line stands beside the panel's name, in the panel's first row, and where the panel scrolls inside itself that row stays in sight over what scrolls under it; a setting the keyboard reaches going back up the panel is brought clear of the row. Where it is the page that scrolls (a tablet upright, a phone) the row goes with the panel, and the line is 79 px above the Key, where it was 338 px under it at 390 x 800. | `notation-lanes-start.spec.ts` |
 | KD114 | open | C10 | What is done while the audio of a video made from cards is being made again is undone when the new video opens, about a second after a change in the Audio panel. Back to the board is answered by the video opening again, and a card placed on the board in between is gone; a style picked in between is put back to the one before. The video made again is built from the board, the settings and the marks read as its making begins (`src/workspace/make-board.ts`, `build`), and it replaces the open project when it lands: `setDoor` (`index.tsx`) opens a video made again whatever view is on show, and the loader then shows the view the project names. In what is live, and so since the Audio panel first made a video again. Found 23 December 2026 by a review of the lanes' start, which mended the other half: a change still waiting its quarter second when the person goes back now makes nothing. Not mended here: the mend is where the video lands (dropped where the Result view is no longer on show, and given the style on show rather than the one read a second before), or the Result view held still while it is made, as it is for a video first made. | `notation-lanes-start.spec.ts` (two tests) |
+| KD115 | fixed (pending release) | C17 | In the Audio panel of a video made from cards, "Play the steady beat with the sounds" (a box to tick and its words) was a row 26 px tall wherever the words fitted beside the box, as at 1280 x 720 and 768 x 1024: a target under the 44 px this app keeps to. Wherever they did not fit, as at 1024 x 768 and on a phone, the words stood under the box, not beside it. Found 23 December 2026, mending KD113. Mended: the words stand beside the box at every size, on as many lines as they take, and the row is 44 px tall or more, all of it a press on the box. | `notation-lanes-start.spec.ts` |
 | KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD132 | open | C11 | A round's video does not wait for its last voice. A round's following voices sing the leader's line later, each by the round's gap, and a voice that has finished repeats the marked phrase with the others until the last has finished, so that the round ends in unison. A video runs as long as the song, or 1.5 s past the leader's last tile, or past the last of a canon's voices; a round's voices are not counted, so where the song is shorter than the round the video stops before that. In the reference round (a 30 s song, the leader's line ending at 18 s, a gap of 7 s) the third voice ends its line at 32 s, and the video stops at 30 s with that voice on tile 14 of 16. Not a new finding: the checklist above has said it since Release 0 (C10, "the following voices are cut off at the song's end"). It is given a number on 23 December because of what the owner said of the canon's ending on 22 December: "Do not invent audio or silently truncate the performance." The canon's rule would mend it; that makes the reference round's video 3.5 s longer and changes eight of its golden frames and its expected sound, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
@@ -1206,6 +1207,47 @@ Firefox and WebKit job runs them.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
 
+**The three lanes' band** (23 December 2026) stands over the four cards, and `hub.spec.ts` has 45 tests where it had
+33. The tests that went over the four cards go over the band as well (`LINKS`): nothing inside it a second control,
+its picture decoration, its own picture loaded, a target of 44 px, the keyboard, a hover, every look, forced colours,
+reduced motion, 320 px with enlarged text, and the first paint. New for the band:
+- one link named "See a tune three ways at once Make a three-lane video", described by its sentence, first of five in
+  the menu's reading order, with the four cards after it as they were;
+- its picture is the frame the tests keep of the lanes (`__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png`), byte
+  for byte, so a change to how the lanes are drawn fails here until the picture is copied again;
+- a visitor sent straight to an area fetches none of the menu's pictures;
+- its five forms, each at a window size: a computer (the picture 264 px wide, the sentence and the button); a short
+  computer window, 1280 x 600 (135 px, no sentence); a tablet with room, 820 x 1180 (the button under the words); a
+  tablet without, 768 x 1024 (a row, 220 px); a phone, 390 x 800 (a row, 118 px, the heading in line with the cards'
+  words);
+- "the band gives up its own height": twenty window sizes with the picture's width at each, to a pixel, and the four
+  cards' size unchanged at every one; and the least height at which the page fits with nothing scrolled, in each of
+  the three layouts;
+- pressed, and by Enter, it opens Notation's Create;
+- "the band keeps its promise": from the band, the brief's tune is written and its video made, and the video is in
+  the lanes and drawn in them. If a new video stops opening in the lanes, the band's words are untrue and this fails;
+- Tab reaches the band and then the four cards, and a sixth Tab leaves the menu;
+- its colours in each look: the words against the band 4.5 to 1 or more, the button's words against the button the
+  same, the button against the band 3 to 1, the band's edge against the page 3 to 1; its edge and its ground a
+  card's; no underline; its focus ring a card's.
+
+The comparison with the reference page is at five sizes now (1280 x 600 and 820 x 1180 added), with the band's parts
+among the boxes that must match to half a pixel. Measured on the first run: 0.27 and 0.52% at 1280 x 720, 0.34 and
+0.71% at 768 x 1024, 0.32 and 0.72% at 390 x 800, 0.39 and 0.74% at 1280 x 600, 0.31 and 0.64% at 820 x 1180. The
+limits are as they were (0.7 and 1.5%).
+
+The band was broken on purpose in 33 ways, one at a time, and each was caught by a failing check, none by a failed
+build or a wait run out: the wrong page, a name without the button's words, no description, a picture that is read
+out, Tab passing it by, another picture, the picture's file changed, each of the sizes at which a form begins, a
+form showing what it should have given up, a picture too large for a phone, no focus ring, a faint sentence, each
+rule for forced colours and for more contrast, no hover, a fade under reduced motion, a band narrower than the cards,
+a picture fetched by a visitor sent straight to an area, a reference page that says something else, a tune that no
+longer opens in the lanes, a button too low, a real button inside the link, underlined words, a phone's page that no
+longer fits, a heading squeezed beside the picture with enlarged text, and a button the colour of the band.
+
+Not tested: the rule for the height a phone really shows (`dvh`), which Chromium on a computer cannot try; and
+anything a person must judge, such as whether the picture can be read at 118 px.
+
 ## Rhythm: the board maker
 
 The example Rhythm sets were removed on 2026-12-14 (CHANGELOG); Rhythm on the menu opens the board maker. Its music is tested without a browser:
@@ -2034,9 +2076,28 @@ Five more are for what a review found before the work was merged (23 December 20
   decoded), the board is still on show a second later, the video left behind is as it was, a save does not wait, and
   the next video made from the board has the tempo, on the panel too.
 
-The last three tests of the file are expected to fail. KD113's: after a change of key at 1280 x 720, "The audio is
-ready." is in sight with nothing scrolled. It is not: the panel shows about 345 px of itself and the line is some 90 px
-below that. KD114's two hold a video part of the way through being made again: Back pressed and a card placed meanwhile
+Three tests are of the tempo's field in the Audio panel, at 1280 x 720, 390 x 800 and 320 x 640: the number stands
+a field's gap after the word Tempo and level with it, the slider is under the two and as wide as the field, the field
+is 48 px tall, the page is written as it was (the word, the slider, the number that describes it), and the number
+changes where it stands when the slider is moved. At 320 px a number of three figures goes under the word.
+
+KD113's six tests (it is mended) are of the Audio panel after a change of key. At 1280 x 720, 1366 x 650, 1280 x 600
+and 1024 x 768 the panel holds more than it shows: "The audio is ready." is in sight beside the panel's name with
+nothing scrolled; the row it is in reaches the panel's own edges, with the panel's ground, its top corners and a line
+along its foot; scrolled to the panel's end the row has not moved, the line is still in sight and the row is on top of
+what scrolls under it, as it is at every place the panel can be scrolled to (tried every 3 px); each setting reached
+by Shift+Tab going back up the panel is clear of the row; and the longest thing the line says goes under the name, in
+sight, with the row no taller than the 96 px the keyboard is kept clear by. At 768 x 1024 and 390 x 800, where the
+page scrolls, the row is a row like any other and the line is in sight, 79 px above the Key, with the Key in the
+middle of the screen.
+
+KD115's five tests (it is mended) are of the steady beat's box at 1280 x 720, 1024 x 768, 768 x 1024, 390 x 800 and
+320 x 640: its row is 44 px tall or more, its words start beside it and are level with it, on one line or two as the
+size has room for, inside the row; every setting of the panel that is pressed is 44 px tall or more; and a press in
+the corner of the row, well clear of the box, unticks it.
+
+The last two tests of the file are expected to fail. KD114's two hold a video part of the way through being made
+again: Back pressed and a card placed meanwhile
 (the board should stay on show with the card: the video opens again and the card is gone), and Spotlight picked
 meanwhile (it should be the video's style once made: the video is in lanes again). Each was run once as a plain test
 to see it fail on the check that states the defect, and not on a wait.
