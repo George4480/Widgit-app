@@ -271,7 +271,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(inked.map((n) => n.dot), 'a dot on the dotted minim only').toEqual([false, false, true, false]);
     });
 
-    test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it', async ({ page }) => {
+    test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it @smoke', async ({ page }) => {
         await startMaking(page);
         await pitchKey(page, 'C').click();
         await expect(said(page)).toHaveText('C in bar 1, beat 1.');
@@ -1200,7 +1200,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await onTheStave('A');
     });
 
-    test('a tune written on the stave is shown in lanes, where it starts, or as its sheet: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown', async ({ page }) => {
+    test('a tune written on the stave is shown in lanes, where it starts, or as its sheet: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown @smoke', async ({ page }) => {
         test.setTimeout(150_000);
         const styles = page.locator('.seg-group[data-style="displayMode"] button');
         const note = page.locator('#stave-sheet-only');
@@ -1458,7 +1458,7 @@ test.describe('Notation Create on a phone @notation-make', () => {
         }
     });
 
-    test('a note is tapped, then a pitch: it is written at that length; each note is at least 44 px each way, all four in a row over the keys', async ({ page }) => {
+    test('a note is tapped, then a pitch: it is written at that length; each note is at least 44 px each way, all four in a row over the keys @smoke', async ({ page }) => {
         await startMaking(page);
         await noteLength(page, 2).tap();
         await expect(said(page)).toHaveText('Minim: each new note lasts 2 beats.');

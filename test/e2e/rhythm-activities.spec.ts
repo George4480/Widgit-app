@@ -71,7 +71,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect(page.locator('.levels .level .desc')).toHaveText(levelsOf('rhythm', 'pulse', 'beat').map((l) => l.about));
     });
 
-    test('Keep the beat: a count-in, then the beats light in time; every beat on time is right; Try again makes it prompted', async ({ page }) => {
+    test('Keep the beat: a count-in, then the beats light in time; every beat on time is right; Try again makes it prompted @smoke', async ({ page }) => {
         await enter(page, 'pulse', 'beat', 1);
         await expect(page.locator('.lamp')).toHaveCount(8);
         await page.locator('button.play').click();
@@ -108,7 +108,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect(page.locator('.status')).toHaveText('Yes! 6 of 8 on time · some early, some late · 1 extra tap · +675');
     });
 
-    test('Tap the rhythm: the cards are shown; the rhythm is heard first, then the pupil taps it; a silent beat is not tapped; each card is marked', async ({ page }) => {
+    test('Tap the rhythm: the cards are shown; the rhythm is heard first, then the pupil taps it; a silent beat is not tapped; each card is marked @smoke', async ({ page }) => {
         await enter(page, 'tap', 'characters', 1);
         const r = (await round(page))!;
         await expect(page.locator('.slot img')).toHaveCount(r.sequence.length);
@@ -191,7 +191,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect.poll(async () => (await said()).slice(-3), { timeout: 15_000 }).toEqual([ONE, TWO, message]);
     });
 
-    test('Echo it back: the rhythm is heard with its cards hidden; the cards are shown once it is tapped back', async ({ page }) => {
+    test('Echo it back: the rhythm is heard with its cards hidden; the cards are shown once it is tapped back @smoke', async ({ page }) => {
         await enter(page, 'echo', 'characters', 2);
         await expect(page.locator('button.play')).toHaveText('Listen');
         await expect(page.locator('.slot img')).toHaveCount(0);
@@ -203,7 +203,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         await expect(page.locator('.status')).toHaveText(/^Yes!/);
     });
 
-    test('real presses of the pad are taps: a pointer, and the space bar, each counted once however long it is held', async ({ page }) => {
+    test('real presses of the pad are taps: a pointer, and the space bar, each counted once however long it is held @smoke', async ({ page }) => {
         await enter(page, 'pulse', 'beat', 1);
         await page.locator('button.play').click();
         await expect.poll(async () => (await take(page))?.collecting).toBe(true);
@@ -219,7 +219,7 @@ test.describe('rhythm: tapping activities @resources', () => {
         expect((await take(page))!.taps).toBe(2);
     });
 
-    test('the tap-timing check measures the device delay, keeps it, and every tap is timed allowing for it', async ({ page }) => {
+    test('the tap-timing check measures the device delay, keeps it, and every tap is timed allowing for it @smoke', async ({ page }) => {
         await open(page, '#rhythm');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         await expect(page.locator('.tap-check .delay')).toHaveText('Tap delay: not checked');

@@ -370,7 +370,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.levels [data-level="1"] .best')).toHaveText('Best: 333');
     });
 
-    test('aural perception: the first card appears as it sounds; right scores by speed, a replay makes it prompted, wrong shows and plays the right card; the score says which', async ({ page }) => {
+    test('aural perception: the first card appears as it sounds; right scores by speed, a replay makes it prompted, wrong shows and plays the right card; the score says which @smoke', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 2);
         await expect(page.locator('.slot.given.waiting')).toHaveCount(1);
         await expect(page.locator('.slot img')).toHaveCount(0);
@@ -438,7 +438,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.levels [data-level="2"] .best')).toHaveText(`Best: ${final}`);
     });
 
-    test('dictation: a card cannot be answered before it is heard; each card lights as it sounds; Undo takes one back', async ({ page }) => {
+    test('dictation: a card cannot be answered before it is heard; each card lights as it sounds; Undo takes one back @smoke', async ({ page }) => {
         await enter(page, 'rhythm', 'dictation', 'characters', 2);
         await expect(page.locator('.beats li')).toHaveCount(4);                                // the count-in
         await page.locator('button.play').click();
@@ -457,7 +457,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.right')).toHaveCount(3);
     });
 
-    test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch', async ({ page }) => {
+    test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch @smoke', async ({ page }) => {
         await enter(page, 'notation', 'reading', 'pitches', 4);
         await expect(page.locator('button.play')).toHaveText('Show me');
         await expect(page.locator('.slot.given img')).toHaveCount(0);
@@ -524,7 +524,7 @@ test.describe('ready-made activities @resources', () => {
         expect(width).toBeGreaterThan(0.9);
     });
 
-    test('Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key the teacher picks; Notation at its written pitches', async ({ page }) => {
+    test('Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key the teacher picks; Notation at its written pitches @smoke', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 1);
         const r = (await round(page))!;
         expect(r.tonic, 'the round\'s key, from the seed').toBe(keysOf(8, 42)[0]);
@@ -583,7 +583,7 @@ test.describe('ready-made activities @resources', () => {
         }
     });
 
-    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time', async ({ page }) => {
+    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time @smoke', async ({ page }) => {
         // The key was a list, greyed while each round brought a new key, and read as a setting that could not be reached.
         const kept = () => page.evaluate(() => (window as any).__seesongTest.exercises.settings());
         await open(page, '#pitch/perception/bells');
@@ -1089,7 +1089,7 @@ test.describe('ready-made activities @resources', () => {
         }), 'lists that mix :has() with plain selectors; and the open drawer\'s own rule').toEqual({ found: [], plain: ['1 / -1'], looked: true, has: true });
     });
 
-    test('the teaching settings and the keyboard: they open on the first setting and shut back onto their button; on a small phone what Tab reaches is clear of the foot, its words too; a drawer\'s name has the page\'s ring', async ({ page }) => {
+    test('the teaching settings and the keyboard: they open on the first setting and shut back onto their button; on a small phone what Tab reaches is clear of the foot, its words too; a drawer\'s name has the page\'s ring @smoke', async ({ page }) => {
         const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
         const dialog = page.locator('dialog.settings:not(.check)'), check = page.locator('dialog.settings.check');
         const focused = () => page.evaluate(() => { const at = document.activeElement as HTMLElement; return { tag: at.tagName, name: (at.closest('label')?.textContent ?? at.textContent ?? '').trim().slice(0, 30), type: at.getAttribute('type'), hidden: at.getAttribute('aria-hidden'), stop: at.getAttribute('tabindex'), box: at.className }; });
@@ -1532,7 +1532,7 @@ test.describe('ready-made activities @resources', () => {
         expect(kept).not.toHaveProperty('staveColour');
     });
 
-    test('write the tune, answered wrongly: each right note with the pupil\'s drawn over it, see-through, so both shapes are seen', async ({ page }) => {
+    test('write the tune, answered wrongly: each right note with the pupil\'s drawn over it, see-through, so both shapes are seen @smoke', async ({ page }) => {
         await enter(page, 'notation', 'dictation', 'stave', 1);
         await page.locator('button.play').click();
         const r = await heardAll(page);
@@ -1713,7 +1713,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot img.yours')).toHaveCount(0);
     });
 
-    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, reduce animation', async ({ page }) => {
+    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, reduce animation @smoke', async ({ page }) => {
         await open(page, '#pitch');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });

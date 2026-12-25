@@ -980,7 +980,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         });
     }
 
-    test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind', async ({ page }) => {
+    test('Make my video times the cards in reading order from the tempo, opens the result, and the project is the ordinary kind @smoke', async ({ page }) => {
         await startMaking(page);
         for (const name of ['Beet', 'Cherry', 'Pineapple', 'Avocado', 'Shh']) await card(page, name).click();
         await expect.poll(async () => (await cellsFilled(page))[0]).toEqual([0, 1, 2, 3, 4]);
