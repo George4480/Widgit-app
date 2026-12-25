@@ -4,11 +4,11 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Firefox: the note's length is in sight on a Create page of cards; more journeys run in Firefox and WebKit
+## Unreleased — Firefox: the note's length is in sight on a Create page of cards; WebKit: a choice reached by an arrow key is ringed; more journeys run in Firefox and WebKit
 
 **Where this comes from:** the tests that also run in Firefox and WebKit were 14 of 1,150. 22 more were given the
 mark, each a journey a pupil or a teacher makes in Rhythm, Pitch or Notation, to see which pass there. Of 72 runs
-(36 tests in two browsers) 69 passed. The three that did not are below.
+(36 tests in two browsers) 69 passed. The three that did not are below: each was a fault of the app.
 
 **A fault, in Firefox, mended.** On a Create page of bells, hand signs or written note cards, in a window 1000 px
 wide or more, "Note length" was not in sight: the page said "Choose how long the next card is held" and offered no
@@ -24,20 +24,30 @@ which is no button there, holding the focus. They are fitted now to the width th
 it changes size, as well as when the browser says that it changed. A person would have had to open them within a
 frame of turning a phone to meet this.
 
-**A test, not the app.** After a press of the pointer, with the focus then put on a choice by the test's own hand,
-WebKit shows no ring at the arrow key that follows; Chromium does. A person at the keyboard does not arrive that
-way. The test now arrives as they do, by Tab.
+**A fault, in WebKit, mended.** One of a few choices is ringed where the keyboard is: the tempo, where do is and
+the key do stays on in the Teaching settings, and a note's length on Notation's Create. WebKit says that a ring is
+due on the choice Tab reaches and not on the next, reached by an arrow key, so the ring was drawn on the first and
+lost at the next. The choice still showed as chosen; where the keyboard was did not. The page now keeps its own note
+of whether the keyboard or a pointer was used last, and a choice that has the focus is ringed while that note
+stands. For a pointer or a finger nothing changes: a press takes the note away. (The first run showed this with the
+focus put there by the test's own hand, which no person does; the test was made to arrive by Tab, and the second
+run showed it was the app.)
 
 Tests changed:
-- `resources.spec.ts`, "the key do stays on can be chosen while do moves": the pair is reached by Tab before the arrow.
+- `resources.spec.ts`, "the key do stays on can be chosen while do moves": the pair is reached by Tab before the
+  arrow; the choice the arrow left is not ringed; and the page's own note of the keyboard is tried alone, in the
+  browser that can be made to say no ring is due: no note and no ring after a press of the pointer or a key that only
+  shifts another, both after a key, the ring yellow with more contrast, neither after the next press.
+- `notation-make.spec.ts`, "a note's length by the keys": the note an arrow reaches is ringed and the others are not;
+  the page's own note tried alone there too, with the ring in the text colour in forced colours.
 
 New test:
 - `resources.spec.ts`: the settings are fitted to the width the window has as they open and as it changes size,
   whether or not the browser has yet said that it changed.
 
-Marked to run in Firefox and WebKit as well (no step of theirs changed): 22 tests in `resources.spec.ts`,
-`rhythm-activities.spec.ts`, `place.spec.ts`, `notation-make.spec.ts`, `rhythm-make.spec.ts` and
-`notation-lanes-start.spec.ts`.
+Marked to run in Firefox and WebKit as well: 23 tests in `resources.spec.ts`, `rhythm-activities.spec.ts`,
+`place.spec.ts`, `notation-make.spec.ts`, `rhythm-make.spec.ts` and `notation-lanes-start.spec.ts`. No step of
+theirs changed but those above.
 
 ## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
 

@@ -24,6 +24,7 @@ import {
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
 import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
+import { noteTheKeyboard } from './keyboard-ring';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -1085,4 +1086,6 @@ if (import.meta.env.MODE === 'test') {
 applySettings();
 injectVercelAnalytics();
 window.addEventListener('hashchange', render);
+// A choice reached by an arrow key is ringed in every browser (keyboard-ring.ts).
+noteTheKeyboard();
 void picturesReady().then(render);

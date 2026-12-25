@@ -583,7 +583,7 @@ test.describe('ready-made activities @resources', () => {
         }
     });
 
-    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time @smoke', async ({ page }) => {
+    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time @smoke', async ({ page, browserName }) => {
         // The key was a list, greyed while each round brought a new key, and read as a setting that could not be reached.
         const kept = () => page.evaluate(() => (window as any).__seesongTest.exercises.settings());
         await open(page, '#pitch/perception/bells');
@@ -628,6 +628,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(moves).toBeChecked();
         await expect(moves).toBeFocused();
         expect(await moves.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth]; }), 'where the keyboard is, is ringed on the card').toEqual(['solid', '4px']);
+        expect(await stays.evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle), 'and not the one the arrow left').toBe('none');
         // The key is kept, and no key is shown as chosen while do moves; "Do stays" chosen again, it is F again.
         expect(await kept()).toMatchObject({ changeKey: true, key: 65 });
         expect(await keys.getByRole('radio', { checked: true }).count(), 'no key chosen while do moves').toBe(0);
@@ -645,6 +646,29 @@ test.describe('ready-made activities @resources', () => {
         await expect(stays, 'chosen by the key').toBeChecked();
         expect(await kept()).toMatchObject({ changeKey: false, key: 64 });
         await moves.check();
+        // WebKit does not say that a ring is due on a choice reached by an arrow key, so the page keeps its own note of
+        // the keyboard, and a choice with the focus is ringed while the note stands (src/exercises/keyboard-ring.ts). The
+        // arrow above tries it in WebKit. Here it is tried alone, in the browser that can be made to say no ring is
+        // due: a choice pressed with the pointer has the focus, no ring and no note; a key that the page hears and the
+        // browser does not (the test makes it) brings the note, and with it the ring; a key that only shifts another
+        // brings neither; the next press of the pointer takes both away.
+        if (browserName === 'chromium') {
+            const ringed = () => moves.evaluate((el) => [document.documentElement.hasAttribute('data-keys'), el === document.activeElement, el.matches(':focus-visible'), getComputedStyle(el.nextElementSibling!).outlineStyle]);
+            const key = (name: string) => page.evaluate((k) => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); }, name);
+            expect(await ringed(), 'pressed with the pointer').toEqual([false, true, false, 'none']);
+            await key('Shift');
+            expect(await ringed(), 'a key that only shifts another').toEqual([false, true, false, 'none']);
+            await key('ArrowDown');
+            expect(await ringed(), 'a key: the note, and the ring by it alone').toEqual([true, true, false, 'solid']);
+            // With more contrast asked for, that ring is the yellow every other ring is.
+            const colour = () => moves.evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineColor);
+            const usual = await colour();
+            await page.emulateMedia({ contrast: 'more' });
+            expect([await colour(), usual === 'rgb(255, 255, 0)'], 'yellow with more contrast, and not otherwise').toEqual(['rgb(255, 255, 0)', false]);
+            await page.emulateMedia({ contrast: 'no-preference' });
+            await page.mouse.click(...await moves.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] as [number, number]; }));
+            expect(await ringed(), 'the pointer again').toEqual([false, true, false, 'none']);
+        }
         await settings.getByRole('button', { name: 'Done' }).click();
         await page.locator('.levels [data-level="1"]').click();
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');

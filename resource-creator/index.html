@@ -1987,7 +1987,10 @@
             border-radius: 10px; }
         .stave-length svg { display: block; width: auto; height: 34px; fill: currentColor; }
         .stave-length input:checked + .stave-length-face { background: #ffe45e; box-shadow: inset 0 0 0 3px #1a1640; }
-        .stave-length input:focus-visible + .stave-length-face { outline: 3px solid var(--primary); outline-offset: 2px; }
+        /* Ringed where the keyboard is, also where the browser does not say that a ring is due: WebKit says so of the
+           note Tab reached and not of the next, reached by an arrow key (src/exercises/keyboard-ring.ts keeps the note). */
+        .stave-length input:focus-visible + .stave-length-face,
+        :root[data-keys] .stave-length input:focus + .stave-length-face { outline: 3px solid var(--primary); outline-offset: 2px; }
         /* Forced colours (Windows' high contrast) drop the yellow and its dark edge: each note is edged in the text colour, and
            the note chosen is filled with the highlight colour, as a chosen item is in the system's own lists (an edge alone
            can be near the text colour: navy against black). Its colours are left as they are (forced-color-adjust): else the
@@ -1997,7 +2000,8 @@
         @media (forced-colors: active) {
             .stave-length-face { border: 3px solid CanvasText; }
             .stave-length input:checked + .stave-length-face { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
-            .stave-length input:focus-visible + .stave-length-face { outline-color: CanvasText; }
+            .stave-length input:focus-visible + .stave-length-face,
+            :root[data-keys] .stave-length input:focus + .stave-length-face { outline-color: CanvasText; }
         }
         .stave-field select { min-height: 44px; padding: 0 8px; font: inherit; color: #fff; background: #2e2a75; border: 2px solid #8f89ee; border-radius: 10px; }
         .stave-switch, .stave-check { cursor: pointer; }

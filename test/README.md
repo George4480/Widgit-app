@@ -1408,7 +1408,11 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   its card's middle reaches it; a key pressed chooses "Do stays", and every round is then in that key; while do moves
   no key is shown as chosen (nothing says do is on a pitch when it is not), and the key is kept for when "Do stays" is
   chosen again; the keyboard moves through the two ways and through the keys as through any radio buttons, with a
-  ring on the card it is on; the drawing of "Do stays" has do over the step of its key; and a device that kept "do
+  ring on the card it is on and none on the one it left, reached by Tab and then by an arrow (WebKit says a ring is
+  due on the first and not on the next: the page's own note of the keyboard rings it there, and is tried alone where
+  the browser can be made to say no ring is due: neither note nor ring after a press of the pointer or a key that
+  only shifts another, both after a key, the ring yellow with more contrast, neither after the next press); the
+  drawing of "Do stays" has do over the step of its key; and a device that kept "do
   stays on E flat" opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
   turned off.);
 - the button that opens the settings carrying the picture that is on their dialog, before its words;
@@ -1529,7 +1533,9 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   at least 3% of the box in their colour; a contrast of at least 4.5:1); the focus ring in the text colour; a board
   opened keeping the note chosen;
 - the length by the keys: 1 to 4 choosing it and stopping the browser's own, 5 and 0 left alone; Tab reaching the note
-  chosen, its ring drawn and no other; the arrows moving between the notes without moving the blue box; a pitch, R or
+  chosen, its ring drawn and no other; the arrows moving between the notes without moving the blue box, the ring on
+  the note an arrow reached and on no other (by the page's own note of the keyboard in WebKit, tried alone as in the
+  settings, and in the text colour in forced colours); a pitch, R or
   Home typed on a note doing as it does on the board; a number typed there taking the focus to its note, and Space
   choosing the note with the focus;
 - writing with the pitch keys, Rest, ◀ ▶, a click on a line or space (a see-through note and the pitch beside the
@@ -3140,13 +3146,13 @@ on Node 22:
 - **Slow Chromium tests:** the tests tagged `@slow` (`long`'s three-minute
   exports), in a job of their own alongside the shards.
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
-  that doesn't block. They are 36 of the browser tests: the app's start, the routes, the start menu and the areas'
+  that doesn't block. They are 37 of the browser tests: the app's start, the routes, the start menu and the areas'
   pages, the exports, and since 25 December 2026 the journeys a pupil and a teacher make in Rhythm, Pitch and
   Notation: a round of each kind of ready-made activity (hearing a card, dictation, reading a note, writing a tune,
   a tune in a moving and in a kept key), Rhythm's tapping (the beat, a rhythm, an echo, real presses of the pad, the
   tap-timing check), the Teaching settings by pointer and by keyboard, the ways between a section's Resources and
-  its Create by pointer and by touch, a tune written on the stave on a computer and on a phone, and a tune and a
-  board of cards made into a video. A test is given the mark only when it passes in both browsers, and says what
+  its Create by pointer and by touch, a tune written on the stave on a computer and on a phone, a note's length
+  chosen by the keys, and a tune and a board of cards made into a video. A test is given the mark only when it passes in both browsers, and says what
   happens and not how many pixels something is.
 - **Older builds open the saved files:** `npm run compat-check`, on a pull request
   that changes a file that defines the save format, and when started by hand (it
