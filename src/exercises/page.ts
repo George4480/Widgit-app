@@ -24,6 +24,7 @@ import {
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
 import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
+import { noteTheKeyboard } from './keyboard-ring';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -796,6 +797,8 @@ function drawEnd(): void {
 let dialog: HTMLDialogElement | null = null;
 /** The width at which the settings' groups are drawers, one open at a time: a phone's. */
 const NARROW = '(max-width: 700px)';
+/** Fits the settings to the window's width where it is not the width they were last fitted to (buildSettings). */
+let fitSettings: () => void = () => {};
 function openSettings(): void {
     dialog ??= buildSettings();
     for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
@@ -804,6 +807,7 @@ function openSettings(): void {
     }
     showDelay();
     showKey();
+    fitSettings();
     dialog.showModal();
     // Where the keyboard starts: at the top, on the first setting. Left to the browser it was the first group's name,
     // which on a wide screen is no stop and is hidden from a screen reader, or, where the columns scroll, the
@@ -922,22 +926,32 @@ function buildSettings(): HTMLDialogElement {
     // While the tap-timing check is open over the settings the focus is in it, and comes back to its button when it
     // is shut: the drawer left open is then the button's. (It was the first, the button was shut away in another, and
     // the focus came back to nothing.)
+    // The width is asked afresh each time, and the answer kept: a browser tells the page of a change of width a moment
+    // after it happens, and a press that opens the settings can come first (it did in WebKit, straight after a window
+    // was narrowed: the settings opened as a wide screen's, on a group's name that was no button). So the settings
+    // are fitted again when they open and when the window changes size, wherever the width is not the one they were
+    // last fitted to, as well as when the browser says that it changed.
+    let fitted: boolean | null = null;
     const fit = () => {
+        const isNarrow = matchMedia(NARROW).matches;
+        fitted = isNarrow;
         const at = document.activeElement?.closest('dialog.check') ? checkButton : document.activeElement;
         const held = Math.max(0, groups.findIndex((g) => g.contains(at)));
         groups.forEach((g, i) => {
-            g.open = !narrow.matches || i === held;
+            g.open = !isNarrow || i === held;
             const handle = g.querySelector('summary')!;
-            for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (narrow.matches) handle.removeAttribute(name); else handle.setAttribute(name, value);
+            for (const [name, value] of [['tabindex', '-1'], ['aria-hidden', 'true']]) if (isNarrow) handle.removeAttribute(name); else handle.setAttribute(name, value);
             // The first setting under the name; of a few choices, the one chosen (the keyboard's stop among them).
-            if (!narrow.matches && handle === document.activeElement) {
+            if (!isNarrow && handle === document.activeElement) {
                 const first = g.querySelector<HTMLInputElement>('input')!;
                 (first.type === 'radio' ? g.querySelector<HTMLInputElement>(`input[name="${first.name}"]:checked`) ?? first : first).focus();
             }
         });
     };
     fit();
-    narrow.addEventListener('change', fit);
+    fitSettings = () => { if (fitted !== matchMedia(NARROW).matches) fit(); };
+    narrow.addEventListener('change', fitSettings);
+    window.addEventListener('resize', fitSettings);
     // On a phone the drawer left open is the one opened last, however it was opened: a press, a key, or with no press
     // at all (a browser's find-in-page opens a drawer on what it finds). The openings are read as the changes they
     // are, which come in the order they were made and before anything else is run. (The others were shut when the
@@ -947,11 +961,11 @@ function buildSettings(): HTMLDialogElement {
     // read in its turn, and so without end.
     const opened = new MutationObserver((changes) => {
         const last = changes.map((c) => c.target as HTMLDetailsElement).filter((g) => g.open).pop();
-        if (narrow.matches && last) groups.forEach((o) => { if (o !== last) o.open = false; });
+        if (fitted && last) groups.forEach((o) => { if (o !== last) o.open = false; });
     });
     for (const g of groups) {
         opened.observe(g, { attributes: true, attributeFilter: ['open'] });
-        g.querySelector('summary')!.addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
+        g.querySelector('summary')!.addEventListener('click', (e) => { if (!fitted) e.preventDefault(); });
     }
     // A setting reached by the keyboard is brought into view whole: its row with its words, not its switch alone. (A
     // browser brings in only what has the focus, which is the switch: a row of several lines was left with its
@@ -1072,4 +1086,6 @@ if (import.meta.env.MODE === 'test') {
 applySettings();
 injectVercelAnalytics();
 window.addEventListener('hashchange', render);
+// A choice reached by an arrow key is ringed in every browser (keyboard-ring.ts).
+noteTheKeyboard();
 void picturesReady().then(render);

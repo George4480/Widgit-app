@@ -235,7 +235,9 @@ function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
             }
             last(controls, row);
             last(tray, [...(at.scale ? shown(scale) : []), ...(at.word ? shown(word) : [])]);
-            controls.toggleAttribute('data-empty', controls.querySelector(':scope > :not([hidden])') === null);
+            // A place with nothing in it is not shown, and is told by this mark: the row over the tray, and the bar's
+            // place for the note's length.
+            for (const place of [controls, barLength]) place.toggleAttribute('data-empty', place.querySelector(':scope > :not([hidden])') === null);
         };
         arrange();
         if (oneRow) {

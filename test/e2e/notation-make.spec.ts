@@ -271,7 +271,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(inked.map((n) => n.dot), 'a dot on the dotted minim only').toEqual([false, false, true, false]);
     });
 
-    test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it', async ({ page }) => {
+    test('a pitch key writes its note in the blue box and moves the box on; Rest writes a rest; ◀ ▶ move the box, so a note is changed by writing over it @smoke', async ({ page }) => {
         await startMaking(page);
         await pitchKey(page, 'C').click();
         await expect(said(page)).toHaveText('C in bar 1, beat 1.');
@@ -532,7 +532,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(eventsOf(await boardMusic(page))).toEqual(cd);
     });
 
-    test('a note\'s length by the keys: 1 2 3 4 choose it; Tab reaches the notes, the arrows move between them and the focus shows; a pitch typed there writes it', async ({ page }) => {
+    test('a note\'s length by the keys: 1 2 3 4 choose it; Tab reaches the notes, the arrows move between them and the focus shows; a pitch typed there writes it @smoke', async ({ page, browserName }) => {
         await startMaking(page);
         const chosen = () => lengths(page).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).checked));
         await stave(page).focus();
@@ -549,8 +549,13 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await prevented(page, '5'), 'no note is 5 beats long: 5 is left to the page').toBe(false);
         expect(await prevented(page, '0')).toBe(false);
         expect(await chosen(), '5 and 0 choose nothing').toEqual([false, false, true, false]);
-        // Tab from the board reaches the notes, at the one chosen, and its tile shows the focus.
+        // Tab from the board reaches the notes, at the one chosen, and its tile shows the focus. Firefox stops first on a
+        // box that scrolls, so that the keyboard can scroll it: here the panel that holds the notes, where it is taller
+        // than its room. The next Tab is then the notes. No other stop comes between the board and the notes.
         await page.keyboard.press('Tab');
+        const stop = await page.evaluate(() => { const at = document.activeElement as HTMLElement; return at.className || at.tagName; });
+        expect(['stave-panel', 'INPUT'], `the first stop after the board (${stop})`).toContain(stop);
+        if (stop === 'stave-panel') await page.keyboard.press('Tab');
         await expect(noteLength(page, 3)).toBeFocused();
         const ring = await lengths(page).locator('.stave-length-face').nth(2).evaluate((f) => {
             const c = getComputedStyle(f);
@@ -561,6 +566,9 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // The arrows choose between the notes, and do not move the blue box.
         await type('ArrowRight', 'Semibreve: each new note lasts 4 beats.');
         await expect(noteLength(page, 4)).toBeFocused();
+        // The note the arrow reached shows the focus, and the one it left does not. (WebKit says a ring is due on the
+        // note Tab reached and not on the next: the page's own note of the keyboard rings it there.)
+        expect(await lengths(page).locator('.stave-length-face').evaluateAll((fs) => fs.map((f) => getComputedStyle(f).outlineStyle)), 'the focus is seen on the note the arrow reached').toEqual(['none', 'none', 'none', 'solid']);
         await type('ArrowLeft', 'Dotted minim: each new note lasts 3 beats.');
         await type('ArrowLeft', 'Minim: each new note lasts 2 beats.');
         await blueBox(page, 'bar 1, beat 3: a rest.');
@@ -576,6 +584,25 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Dotted minim: each new note lasts 3 beats.');
         // The rest written in bar 2 begins it, and three more fill it.
         expect(eventsOf(await boardMusic(page))).toEqual([[3, 2], [5, 2], [null, 1], [null, 1], [null, 1], [null, 1]]);
+        // The page's own note of the keyboard, by which the arrow's note is ringed in WebKit, tried alone in the browser
+        // that can be made to say no ring is due (resources.spec.ts says how): a note pressed with the pointer has the
+        // focus, no ring and no note of the keyboard; a key the page hears and the browser does not brings both.
+        if (browserName === 'chromium') {
+            await noteLength(page, 2).check();
+            const ringed = () => noteLength(page, 2).evaluate((el) => [document.documentElement.hasAttribute('data-keys'), el === document.activeElement, el.matches(':focus-visible'), getComputedStyle(el.nextElementSibling!).outlineStyle]);
+            expect(await ringed(), 'pressed with the pointer').toEqual([false, true, false, 'none']);
+            await page.evaluate(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); });
+            expect(await ringed(), 'a key: the note, and the ring by it alone').toEqual([true, true, false, 'solid']);
+            // In forced colours that ring is in the text colour, as the ring the browser asks for is.
+            await page.emulateMedia({ forcedColors: 'active' });
+            expect(await noteLength(page, 2).evaluate((el) => {
+                const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: CanvasText' }));
+                const text = getComputedStyle(probe).color;
+                probe.remove();
+                return getComputedStyle(el.nextElementSibling!).outlineColor === text;
+            }), 'the ring in the text colour').toBe(true);
+            await page.emulateMedia({ forcedColors: 'none' });
+        }
     });
 
     // Windows' high-contrast themes come both ways round: dark words on a light page and light words on a dark one.
@@ -1200,7 +1227,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await onTheStave('A');
     });
 
-    test('a tune written on the stave is shown in lanes, where it starts, or as its sheet: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown', async ({ page }) => {
+    test('a tune written on the stave is shown in lanes, where it starts, or as its sheet: the other styles are not offered and a note says why; saved in another, it opens as its sheet; a board of stave cards keeps every style but the lanes, which it is not shown @smoke', async ({ page }) => {
         test.setTimeout(150_000);
         const styles = page.locator('.seg-group[data-style="displayMode"] button');
         const note = page.locator('#stave-sheet-only');
@@ -1458,7 +1485,7 @@ test.describe('Notation Create on a phone @notation-make', () => {
         }
     });
 
-    test('a note is tapped, then a pitch: it is written at that length; each note is at least 44 px each way, all four in a row over the keys', async ({ page }) => {
+    test('a note is tapped, then a pitch: it is written at that length; each note is at least 44 px each way, all four in a row over the keys @smoke', async ({ page }) => {
         await startMaking(page);
         await noteLength(page, 2).tap();
         await expect(said(page)).toHaveText('Minim: each new note lasts 2 beats.');

@@ -16,7 +16,11 @@ main { width: min(1120px, 100%); margin: 0 auto; display: flex; flex-direction: 
 .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; white-space: nowrap;
     color: var(--primary-text); font-weight: 700; border-radius: var(--radius-sm); }
 .open-settings { grid-column: 3; grid-row: 1; justify-self: end; }
-a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible + span { outline: 4px solid var(--primary); outline-offset: 3px; }
+/* One of a few choices is ringed where the keyboard is, also where the browser does not say that a ring is due: WebKit
+   says so of a choice Tab reached and not of the next, reached by an arrow key. The page's own note of the keyboard
+   (keyboard-ring.ts) stands in for it. */
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible + span,
+:root[data-keys] input[type="radio"]:focus + span { outline: 4px solid var(--primary); outline-offset: 3px; }
 
 button, .button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
@@ -409,7 +413,8 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .preview .dot:first-child { background: var(--warn); border-color: var(--warn); }
     .slot.lit { border-color: #ffff00; box-shadow: 0 0 0 6px #ffff00; }
     .back { color: #ffff00; }
-    a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible + span, .settings input[type="checkbox"]:focus-visible { outline-color: #ffff00; }
+    a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible + span, :root[data-keys] input[type="radio"]:focus + span,
+    .settings input[type="checkbox"]:focus-visible { outline-color: #ffff00; }
     /* The settings: black and white, with the colours they have in the ordinary look. Each stands out from black by
        5.9 to 1 or more (the teal by 7.8), so they are kept: a group's own on its top edge and behind its drawing, and
        the teal for what is on or chosen. A chosen card is black with a teal edge and tick, so its words are white on
