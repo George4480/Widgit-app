@@ -1457,6 +1457,12 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   shut them in turn); shut, the page is not drawn a second time when it hears of it; on a phone the 7 px of a ring
   are clear of Done's foot and of the dialog's top edge, with the keyboard taken both ways round at 320 x 480,
   320 x 256 and 667 x 375, and with each drawer's name brought to the top and to the foot by the browser;
+- the settings fitted to the width the window has as they open and as it changes size, with the page never told by
+  the browser that the width changed (a query answers with the width when it was asked and no news follows, as
+  WebKit left the page straight after a window was narrowed): opened at a phone's width they are a phone's, one
+  drawer open and each name a button that opens its own and shuts the other; made wide while open, by the window's
+  change of size alone, every group is open, no name is a button and a press on one does nothing; made narrow again,
+  the drawer left open is the one the focus is in;
 - the settings with a tap delay measured (120 ms, -150 ms, and none): 568 px tall at 1000, 1010, 1027, 1028 and 1280
   px wide by 600, nothing scrolling, the words on one line or two beside the button and inside their row;
 - the tap-timing check: Start and Done side by side, with the padding and letter size they had, at 1280 x 720,
@@ -3134,7 +3140,14 @@ on Node 22:
 - **Slow Chromium tests:** the tests tagged `@slow` (`long`'s three-minute
   exports), in a job of their own alongside the shards.
 - **Firefox and WebKit:** the `@smoke` tests, with no golden frames, in a job
-  that doesn't block.
+  that doesn't block. They are 36 of the browser tests: the app's start, the routes, the start menu and the areas'
+  pages, the exports, and since 25 December 2026 the journeys a pupil and a teacher make in Rhythm, Pitch and
+  Notation: a round of each kind of ready-made activity (hearing a card, dictation, reading a note, writing a tune,
+  a tune in a moving and in a kept key), Rhythm's tapping (the beat, a rhythm, an echo, real presses of the pad, the
+  tap-timing check), the Teaching settings by pointer and by keyboard, the ways between a section's Resources and
+  its Create by pointer and by touch, a tune written on the stave on a computer and on a phone, and a tune and a
+  board of cards made into a video. A test is given the mark only when it passes in both browsers, and says what
+  happens and not how many pixels something is.
 - **Older builds open the saved files:** `npm run compat-check`, on a pull request
   that changes a file that defines the save format, and when started by hand (it
   fetches the whole history to build the older builds). Its results are uploaded,

@@ -1808,9 +1808,11 @@
 
         /* The page's name, in the bar: over the kinds of card, or alone where they have no room under it. */
         .make-title { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; color: var(--text); white-space: nowrap; }
-        /* The bar's two places: nothing where nothing is put in them. */
+        /* The bar's two places: nothing where nothing is put in them. A place with nothing in it is marked so by what
+           fills it (make-board.ts), as the row over the tray is. (It was told by being empty. In Firefox the place
+           stayed out of sight after the note's length was put in it: the length was in the bar and never seen.) */
         .make-bar-slot { display: none; }
-        body.make-cards .make-bar-slot:not(:empty) { display: flex; flex: none; min-width: 0; align-self: center; }
+        body.make-cards .make-bar-slot:not([data-empty]) { display: flex; flex: none; min-width: 0; align-self: center; }
         /* The name over the kinds, after the way back and a short line, as one parts Undo and Redo from Save. */
         #make-bar-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-left: 12px; border-left: 2px solid var(--border); }
         /* Under 1000 px the bar is not one row: the name has a row of its own at the bar's foot, in the middle. */
@@ -3385,7 +3387,7 @@
 
         <!-- A board of bells, hand signs or written notes, on a window wide enough: how long the next card is held stands
              here, beside the logo (put here and taken out as the page's name is). -->
-        <div id="make-bar-length" class="make-bar-slot"></div>
+        <div id="make-bar-length" class="make-bar-slot" data-empty></div>
 
         <!-- Global Control & Accessibility Bar -->
         <div class="global-control-bar">

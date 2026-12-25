@@ -4,6 +4,41 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Firefox: the note's length is in sight on a Create page of cards; more journeys run in Firefox and WebKit
+
+**Where this comes from:** the tests that also run in Firefox and WebKit were 14 of 1,150. 22 more were given the
+mark, each a journey a pupil or a teacher makes in Rhythm, Pitch or Notation, to see which pass there. Of 72 runs
+(36 tests in two browsers) 69 passed. The three that did not are below.
+
+**A fault, in Firefox, mended.** On a Create page of bells, hand signs or written note cards, in a window 1000 px
+wide or more, "Note length" was not in sight: the page said "Choose how long the next card is held" and offered no
+way to. Every card could only be held for one beat. It has been so since the page was laid out as the owner drew it
+(23 December). The length stands in a place in the bar, and that place was shown by a rule for a place that is not
+empty; in Firefox it stayed out of sight after the length was put in it. The place is now marked empty or not by
+what fills it, as the row over the tray already was.
+
+**A fault of timing, mended.** A browser tells a page that its window's width changed a moment after it did. The
+Teaching settings were fitted to a phone's width only when told, so settings opened in that moment (WebKit opened
+them so, straight after a window was narrowed) were a wide screen's: every group open and the first group's name,
+which is no button there, holding the focus. They are fitted now to the width the window has as they open and as
+it changes size, as well as when the browser says that it changed. A person would have had to open them within a
+frame of turning a phone to meet this.
+
+**A test, not the app.** After a press of the pointer, with the focus then put on a choice by the test's own hand,
+WebKit shows no ring at the arrow key that follows; Chromium does. A person at the keyboard does not arrive that
+way. The test now arrives as they do, by Tab.
+
+Tests changed:
+- `resources.spec.ts`, "the key do stays on can be chosen while do moves": the pair is reached by Tab before the arrow.
+
+New test:
+- `resources.spec.ts`: the settings are fitted to the width the window has as they open and as it changes size,
+  whether or not the browser has yet said that it changed.
+
+Marked to run in Firefox and WebKit as well (no step of theirs changed): 22 tests in `resources.spec.ts`,
+`rhythm-activities.spec.ts`, `place.spec.ts`, `notation-make.spec.ts`, `rhythm-make.spec.ts` and
+`notation-lanes-start.spec.ts`.
+
 ## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
 
 **Where this comes from:** a third reader, set to read the last commit alone before this work was merged. It judged
