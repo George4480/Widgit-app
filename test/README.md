@@ -1533,7 +1533,8 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   at least 3% of the box in their colour; a contrast of at least 4.5:1); the focus ring in the text colour; a board
   opened keeping the note chosen;
 - the length by the keys: 1 to 4 choosing it and stopping the browser's own, 5 and 0 left alone; Tab reaching the note
-  chosen, its ring drawn and no other; the arrows moving between the notes without moving the blue box, the ring on
+  chosen (in Firefox after one stop on the panel that holds the notes, where it scrolls, and on nothing else), its
+  ring drawn and no other; the arrows moving between the notes without moving the blue box, the ring on
   the note an arrow reached and on no other (by the page's own note of the keyboard in WebKit, tried alone as in the
   settings, and in the text colour in forced colours); a pitch, R or
   Home typed on a note doing as it does on the board; a number typed there taking the focus to its note, and Space

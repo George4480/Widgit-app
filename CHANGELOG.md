@@ -39,7 +39,9 @@ Tests changed:
   browser that can be made to say no ring is due: no note and no ring after a press of the pointer or a key that only
   shifts another, both after a key, the ring yellow with more contrast, neither after the next press.
 - `notation-make.spec.ts`, "a note's length by the keys": the note an arrow reaches is ringed and the others are not;
-  the page's own note tried alone there too, with the ring in the text colour in forced colours.
+  the page's own note tried alone there too, with the ring in the text colour in forced colours. Tab from the board
+  may stop once on the panel that holds the notes before it reaches them: Firefox stops on a box that scrolls, so
+  that the keyboard can scroll it. Any other stop there still fails the test.
 
 New test:
 - `resources.spec.ts`: the settings are fitted to the width the window has as they open and as it changes size,

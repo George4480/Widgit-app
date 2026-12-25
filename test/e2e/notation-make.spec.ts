@@ -549,8 +549,13 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await prevented(page, '5'), 'no note is 5 beats long: 5 is left to the page').toBe(false);
         expect(await prevented(page, '0')).toBe(false);
         expect(await chosen(), '5 and 0 choose nothing').toEqual([false, false, true, false]);
-        // Tab from the board reaches the notes, at the one chosen, and its tile shows the focus.
+        // Tab from the board reaches the notes, at the one chosen, and its tile shows the focus. Firefox stops first on a
+        // box that scrolls, so that the keyboard can scroll it: here the panel that holds the notes, where it is taller
+        // than its room. The next Tab is then the notes. No other stop comes between the board and the notes.
         await page.keyboard.press('Tab');
+        const stop = await page.evaluate(() => { const at = document.activeElement as HTMLElement; return at.className || at.tagName; });
+        expect(['stave-panel', 'INPUT'], `the first stop after the board (${stop})`).toContain(stop);
+        if (stop === 'stave-panel') await page.keyboard.press('Tab');
         await expect(noteLength(page, 3)).toBeFocused();
         const ring = await lengths(page).locator('.stave-length-face').nth(2).evaluate((f) => {
             const c = getComputedStyle(f);
