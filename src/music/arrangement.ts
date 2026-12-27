@@ -1,0 +1,504 @@
+// What a piece of several parts IS, apart from how it is drawn or sounded.
+//
+// The lanes of a video have two uses, and they are kept apart (the owner, 27 December 2026):
+//
+//   1. One phrase, three representations. One tune shown as its rhythm cards, its stave and its bells, lit on the same
+//      beat (docs/cohesion.md, stage A). Nothing here is used by it, and nothing here changes it.
+//   2. One piece, several parts. Independent parts played at the same time by different groups, each lane a different
+//      part. That piece is an arrangement, and this file says what one is.
+//
+// An arrangement is parts on one timeline. The timeline is counted in beats from the piece's first beat, at one tempo,
+// in one time where the piece has bars. A part is not a lane and not a section of the app: it has a name of its own that
+// lasts, its own music, its own sound, and its own way of being shown, and any of those can change without the others.
+// So Rhythm, Notation and Pitch are where a part may have been made, never what it has to be: two parts may both be
+// rhythms, and a tune may be shown as bells, on the stave or as the syllables of its rhythm.
+//
+// A part's music is a copy of the music it was brought in as (src/music/rhythm.ts, pitch.ts), whole and unchanged, with
+// what its numbers mean said beside it rather than guessed:
+//
+//   - `bars`: whether it is written in bars. Only then are its beats in a bar its own time; a board of cards says 4
+//     because the format wants a number, and nobody chose it.
+//   - `tonal` (a tune): what its tonic is. A key it is written in (`key`), the pitch do sounds on (`do`), or nothing at
+//     all (`written`: note cards are pitches with no do, filed under C because they must be filed under something).
+//     A rhythm has no tonic, and is given none.
+//
+// Nothing here moves a note. Parts in different keys are said to be (`findingsOf`), and each sounds where its own music
+// puts it. A part's events are never split, joined or re-barred: a part written in bars comes in on a bar line, in a
+// piece of its own time, so every tie it has is the tie it had.
+//
+// A part comes in on the beat its `entry` names and ends when its music does. Where that is before the piece ends, it
+// does what the teacher chose for it, and never repeats unless that was the choice:
+//
+//   - `once`      it has finished: nothing more is played, and nothing more is its to show;
+//   - `ostinato`  it starts again, as many times as the piece lasts, and stops where the piece does;
+//   - `silent`    it rests to the end of the piece, counting with the others.
+//
+// The piece lasts as long as its longest part that does not repeat. An ostinato goes on for as long as the others do, so
+// it never makes the piece longer, and a piece of ostinatos alone would have no end: it is refused.
+//
+// Where a sound falls is a whole number of beats and an exact fraction of a beat, as in a rhythm, and every time in
+// seconds is worked out from the beats before it, never by adding earlier times: parts of different lengths and
+// different rhythms stay together to the last beat of a long piece.
+//
+// Pure data and pure functions: nothing here touches the page, a sound or a file.
+
+import { keyName, validatePitch, type PitchDefinition } from './pitch';
+import { RHYTHM_LIMITS, validateRhythm, type Click, type Fraction, type Problem, type RhythmDefinition, type Schedule } from './rhythm';
+
+export const ARRANGEMENT_VERSION = 1;
+
+/** What a part does where its music ends before the piece does. */
+export type WhenShorter = 'once' | 'ostinato' | 'silent';
+export const WHEN_SHORTER: readonly WhenShorter[] = ['once', 'ostinato', 'silent'];
+
+/** What a tune's tonic is: the key it is written in, the pitch do sounds on, or nothing (written pitches, which have no do). */
+export type Tonal = 'key' | 'do' | 'written';
+export const TONALS: readonly Tonal[] = ['key', 'do', 'written'];
+
+/** A part's music: a rhythm (sounds with no pitch) or a tune (notes), as it was brought in, and what its numbers mean. */
+export type PartMusic =
+    | { readonly kind: 'rhythm'; readonly definition: RhythmDefinition; readonly bars: boolean }
+    | { readonly kind: 'pitch'; readonly definition: PitchDefinition; readonly bars: boolean; readonly tonal: Tonal };
+
+/** How a part is shown in its lane: as cards of a set (a resource set's id), or written on the stave. */
+export type Representation =
+    | { readonly as: 'cards'; readonly set: string }
+    | { readonly as: 'stave'; readonly colours: boolean; readonly names: boolean };
+
+/** How a part is heard. */
+export interface PartSound {
+    /** What plays it: an instrument's id (a rhythm) or a pitched sound's (a tune). */
+    readonly voice: string;
+    /** How loud, from 0 (not heard) to 100 (as loud as it goes). */
+    readonly volume: number;
+    readonly muted: boolean;
+    /** Heard alone, with any other part marked so: the parts not marked are not heard while one is. */
+    readonly solo: boolean;
+}
+
+/** Where a part was brought from, as it was then. */
+export interface PartSource {
+    /** What it was made as: a resource set's id (the cards of a board), or "stave" for a tune written on the stave. */
+    readonly set: string;
+    /** What it was called there. */
+    readonly title: string;
+    /** Its music as it was brought in, as a digest ("sha256:" and 64 hex digits): tells this copy from the original as it is now. */
+    readonly digest: string;
+    /** When it was brought in (an ISO date and time), where that is known. */
+    readonly on?: string;
+}
+
+export interface Part {
+    /** Names the part for good in its arrangement. It is never its place among the parts, so it is still the part's when the lanes are put in another order. */
+    readonly id: string;
+    /** What it is called on its lane and in a list of the parts. */
+    readonly name: string;
+    readonly music: PartMusic;
+    /** Null for a part that was not brought from anywhere. */
+    readonly from: PartSource | null;
+    readonly entry: {
+        /** The beat it comes in on: 0 is the piece's first beat. */
+        readonly at: number;
+        readonly whenShorter: WhenShorter;
+    };
+    readonly sound: PartSound;
+    readonly shown: Representation;
+}
+
+export interface Arrangement {
+    readonly version: typeof ARRANGEMENT_VERSION;
+    /** Names the arrangement: lower-case words joined by hyphens. */
+    readonly id: string;
+    readonly title: string;
+    /** Beats a minute: the one tempo every part is played at. */
+    readonly tempo: number;
+    /** Beats of clicks before the piece's first beat. */
+    readonly countIn: number;
+    /** Beats in a bar, where the piece has bars. Null where no part is written in bars and no time was chosen: it has none. */
+    readonly time: number | null;
+    /** Whether the steady beat plays under the parts. */
+    readonly beat: boolean;
+    /** In the order of their lanes, the first at the top. */
+    readonly parts: readonly Part[];
+}
+
+export const ARRANGEMENT_LIMITS = {
+    tempo: RHYTHM_LIMITS.tempo,
+    countIn: RHYTHM_LIMITS.countIn,
+    time: RHYTHM_LIMITS.beatsPerBar,
+    /** The first screens offer three; nothing here is written for three. */
+    parts: { min: 1, max: 16 },
+    volume: { min: 0, max: 100 },
+    /** The longest a piece may run, count-in included. */
+    seconds: RHYTHM_LIMITS.seconds,
+    /** The most beats a piece of that length can have, at the quickest tempo: no part comes in later. */
+    beats: { max: Math.floor(RHYTHM_LIMITS.seconds * RHYTHM_LIMITS.tempo.max / 60) },
+} as const;
+
+export class ArrangementError extends Error {
+    constructor(readonly problems: readonly Problem[]) {
+        super(`This arrangement is not valid: ${problems.map((p) => `${p.path}: ${p.message}`).join('; ')}`);
+        this.name = 'ArrangementError';
+    }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const inRange = (v: unknown, r: { readonly min: number; readonly max: number }): v is number => isInt(v) && v >= r.min && v <= r.max;
+const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isName = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && NAME.test(v);
+const isWords = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+const ARRANGEMENT_KEYS = ['version', 'id', 'title', 'tempo', 'countIn', 'time', 'beat', 'parts'];
+const PART_KEYS = ['id', 'name', 'music', 'from', 'entry', 'sound', 'shown'];
+const ENTRY_KEYS = ['at', 'whenShorter'];
+const SOUND_KEYS = ['voice', 'volume', 'muted', 'solo'];
+const SOURCE_KEYS = ['set', 'title', 'digest', 'on'];
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The beats of a list of events, where each is a whole number: what a part's music lasts, once through. */
+const beatsOfEvents = (events: unknown): number | null => {
+    if (!Array.isArray(events)) return null;
+    let total = 0;
+    for (const e of events) {
+        if (!isRecord(e) || !isInt(e.beats)) return null;
+        total += e.beats;
+    }
+    return total;
+};
+
+/**
+ * Everything wrong with a value that is meant to be an arrangement, in the order it is found. An empty list means it is
+ * one. A file is whatever was found on a disk, so nothing is taken on trust: every part's music is checked as a rhythm
+ * or a tune is, and then the rules that hold the parts together.
+ */
+export function validateArrangement(raw: unknown): Problem[] {
+    const problems: Problem[] = [];
+    const bad = (path: string, message: string) => { problems.push({ path, message }); };
+    if (!isRecord(raw)) return [{ path: '', message: 'An arrangement is an object.' }];
+
+    for (const key of Object.keys(raw)) if (!ARRANGEMENT_KEYS.includes(key)) bad(key, 'is not a part of an arrangement.');
+    if (raw.version !== ARRANGEMENT_VERSION) bad('version', `must be ${ARRANGEMENT_VERSION}.`);
+    if (!isName(raw.id, 64)) bad('id', 'must be lower-case words joined by hyphens, up to 64 characters.');
+    if (!isWords(raw.title, 120)) bad('title', 'must be some words, up to 120 characters.');
+    const L = ARRANGEMENT_LIMITS;
+    if (!inRange(raw.tempo, L.tempo)) bad('tempo', `must be a whole number of beats a minute from ${L.tempo.min} to ${L.tempo.max}.`);
+    if (!inRange(raw.countIn, L.countIn)) bad('countIn', `must be a whole number of beats from ${L.countIn.min} to ${L.countIn.max}.`);
+    const time = raw.time === null ? null : inRange(raw.time, L.time) ? raw.time : undefined;
+    if (time === undefined) bad('time', `must be a whole number of beats in a bar from ${L.time.min} to ${L.time.max}, or null for a piece with no bars.`);
+    if (typeof raw.beat !== 'boolean') bad('beat', 'must be true or false.');
+
+    if (!Array.isArray(raw.parts) || raw.parts.length < L.parts.min) {
+        bad('parts', 'must list at least one part.');
+        return problems;
+    }
+    if (raw.parts.length > L.parts.max) bad('parts', `can hold at most ${L.parts.max} parts.`);
+
+    const seen = new Set<string>();
+    /** The beat each part would end on, played once, where that can be told; and whether any part does not repeat. */
+    let end = 0;
+    let ends = false;
+    const ostinatos: { at: string; from: number }[] = [];
+    // An indexed loop, as a rhythm's events are read: a hole in the list is read as undefined and refused.
+    for (let i = 0; i < raw.parts.length; i++) {
+        const p: unknown = raw.parts[i];
+        const at = `parts[${i}]`;
+        if (!isRecord(p)) { bad(at, 'must be an object.'); continue; }
+        for (const key of Object.keys(p)) if (!PART_KEYS.includes(key)) bad(`${at}.${key}`, 'is not a part of a part.');
+        if (!isName(p.id, 64)) bad(`${at}.id`, 'must be lower-case words joined by hyphens, up to 64 characters.');
+        else if (seen.has(p.id)) bad(`${at}.id`, `is used by an earlier part (${p.id}).`);
+        else seen.add(p.id);
+        if (!isWords(p.name, 60)) bad(`${at}.name`, 'must be some words, up to 60 characters.');
+
+        // Its music: a rhythm or a tune, checked as one, and what its numbers mean.
+        const m = p.music;
+        let own: number | null = null;
+        let bars = false;
+        if (!isRecord(m) || (m.kind !== 'rhythm' && m.kind !== 'pitch')) {
+            bad(`${at}.music`, 'must be a rhythm or a tune.');
+        } else {
+            const keys = m.kind === 'pitch' ? ['kind', 'definition', 'bars', 'tonal'] : ['kind', 'definition', 'bars'];
+            for (const key of Object.keys(m)) if (!keys.includes(key)) bad(`${at}.music.${key}`, m.kind === 'rhythm' && key === 'tonal' ? 'is not a part of a rhythm: a rhythm has no pitch.' : 'is not a part of a part\'s music.');
+            const inside = m.kind === 'rhythm' ? validateRhythm(m.definition) : validatePitch(m.definition);
+            for (const q of inside) bad(`${at}.music.definition${q.path ? `.${q.path}` : ''}`, q.message);
+            if (typeof m.bars !== 'boolean') bad(`${at}.music.bars`, 'must be true (it is written in bars) or false.');
+            else bars = m.bars;
+            if (m.kind === 'pitch' && !TONALS.includes(m.tonal as Tonal)) bad(`${at}.music.tonal`, 'must be "key" (the key it is written in), "do" (the pitch do sounds on) or "written" (pitches with no do).');
+            if (inside.length === 0 && isRecord(m.definition)) {
+                own = beatsOfEvents(m.definition.events);
+                // A part written in bars keeps them: the piece is in its time, or the part's ties would not be its own.
+                const its = m.definition.beatsPerBar;
+                if (bars && time !== undefined && time !== its) {
+                    bad(`${at}.music.definition.beatsPerBar`, time === null
+                        ? `is its own time (${plural(its as number, 'beat')} in a bar), and the piece has none: the parts of a piece share its time.`
+                        : `is its own time (${plural(its as number, 'beat')} in a bar), and the piece has ${time}: the parts of a piece share its time.`);
+                }
+            }
+            if (isRecord(p.shown) && p.shown.as === 'stave' && m.kind !== 'pitch') bad(`${at}.shown`, 'cannot be the stave: a rhythm has no pitches to write on it.');
+        }
+
+        const from = p.from;
+        if (from !== null) {
+            if (!isRecord(from)) bad(`${at}.from`, 'must say where the part was brought from, or be null.');
+            else {
+                for (const key of Object.keys(from)) if (!SOURCE_KEYS.includes(key)) bad(`${at}.from.${key}`, 'is not a part of where a part was brought from.');
+                if (!isName(from.set, 40)) bad(`${at}.from.set`, 'must name what it was made as, in lower-case words joined by hyphens.');
+                if (!isWords(from.title, 120)) bad(`${at}.from.title`, 'must be some words, up to 120 characters.');
+                if (typeof from.digest !== 'string' || !DIGEST.test(from.digest)) bad(`${at}.from.digest`, 'must be "sha256:" and 64 hex digits.');
+                if (from.on !== undefined && (typeof from.on !== 'string' || !DATE.test(from.on))) bad(`${at}.from.on`, 'must be a date and time, as 2026-12-27T21:00:00.000Z.');
+            }
+        }
+
+        const entry = p.entry;
+        let comes: number | null = null;
+        let when: WhenShorter | null = null;
+        if (!isRecord(entry)) bad(`${at}.entry`, 'must say the beat the part comes in on and what it does where it is shorter than the piece.');
+        else {
+            for (const key of Object.keys(entry)) if (!ENTRY_KEYS.includes(key)) bad(`${at}.entry.${key}`, 'is not a part of an entry.');
+            if (!inRange(entry.at, { min: 0, max: L.beats.max })) bad(`${at}.entry.at`, `must be a whole number of beats from 0 to ${L.beats.max}.`);
+            else {
+                comes = entry.at;
+                if (bars && typeof time === 'number' && comes % time !== 0) bad(`${at}.entry.at`, `must be the first beat of a bar (a multiple of ${time}): a part written in bars comes in on a bar line.`);
+            }
+            if (!WHEN_SHORTER.includes(entry.whenShorter as WhenShorter)) bad(`${at}.entry.whenShorter`, 'must be "once", "ostinato" or "silent".');
+            else when = entry.whenShorter as WhenShorter;
+        }
+        if (comes !== null && own !== null && when !== null) {
+            if (when === 'ostinato') ostinatos.push({ at, from: comes });
+            else { ends = true; end = Math.max(end, comes + own); }
+        }
+
+        const s = p.sound;
+        if (!isRecord(s)) bad(`${at}.sound`, 'must say how the part is heard.');
+        else {
+            for (const key of Object.keys(s)) if (!SOUND_KEYS.includes(key)) bad(`${at}.sound.${key}`, 'is not a part of a sound.');
+            if (!isName(s.voice, 40)) bad(`${at}.sound.voice`, 'must name what plays it, in lower-case words joined by hyphens.');
+            if (!inRange(s.volume, L.volume)) bad(`${at}.sound.volume`, `must be a whole number from ${L.volume.min} to ${L.volume.max}.`);
+            if (typeof s.muted !== 'boolean') bad(`${at}.sound.muted`, 'must be true or false.');
+            if (typeof s.solo !== 'boolean') bad(`${at}.sound.solo`, 'must be true or false.');
+        }
+
+        const shown = p.shown;
+        if (!isRecord(shown) || (shown.as !== 'cards' && shown.as !== 'stave')) bad(`${at}.shown`, 'must be cards or the stave.');
+        else if (shown.as === 'cards') {
+            for (const key of Object.keys(shown)) if (key !== 'as' && key !== 'set') bad(`${at}.shown.${key}`, 'is not a part of cards.');
+            if (!isName(shown.set, 40)) bad(`${at}.shown.set`, 'must name the cards, in lower-case words joined by hyphens.');
+        } else {
+            for (const key of Object.keys(shown)) if (key !== 'as' && key !== 'colours' && key !== 'names') bad(`${at}.shown.${key}`, 'is not a part of a stave.');
+            if (typeof shown.colours !== 'boolean') bad(`${at}.shown.colours`, 'must be true or false.');
+            if (typeof shown.names !== 'boolean') bad(`${at}.shown.names`, 'must be true or false.');
+        }
+    }
+
+    // What holds the parts together. It is said only of parts that are themselves sound: one fault is not said twice.
+    if (problems.length === 0) {
+        if (!ends) bad('parts', 'must have a part that does not repeat: the piece ends where its longest such part does, and a piece of ostinatos alone would have no end.');
+        else for (const o of ostinatos) if (o.from >= end) bad(`${o.at}.entry.at`, `is beat ${o.from}, and the piece has ended by then (it is ${plural(end, 'beat')} long): an ostinato does not make the piece longer.`);
+        if (ends && isInt(raw.tempo) && isInt(raw.countIn) && (raw.countIn + end) * 60 / raw.tempo > L.seconds) {
+            bad('parts', `make the piece run longer than ${L.seconds} seconds.`);
+        }
+    }
+    return problems;
+}
+
+/** The arrangement, or an ArrangementError listing everything wrong with it. */
+export function parseArrangement(raw: unknown): Arrangement {
+    const problems = validateArrangement(raw);
+    if (problems.length > 0) throw new ArrangementError(problems);
+    return raw as Arrangement;
+}
+
+// ---- The timeline ----
+
+/** How many beats a part's own music lasts, once through. */
+export const ownBeats = (part: Pick<Part, 'music'>): number => part.music.definition.events.reduce((n: number, e: { readonly beats: number }) => n + e.beats, 0);
+
+/**
+ * How many beats the piece lasts: to the end of its longest part that does not repeat. An ostinato goes on for as long
+ * as the others do, so it is not counted.
+ */
+export function lengthOf(arr: Pick<Arrangement, 'parts'>): number {
+    return arr.parts.reduce((end, p) => (p.entry.whenShorter === 'ostinato' ? end : Math.max(end, p.entry.at + ownBeats(p))), 0);
+}
+
+/** An event of a part where it falls in the piece. */
+export interface PlacedEvent {
+    /** The event's own name in its part's music. */
+    readonly id: string;
+    /** Which time through its music this is: 0 the first, and more only in an ostinato. */
+    readonly pass: number;
+    /** The beat it starts on: 0 is the piece's first beat. */
+    readonly at: number;
+    /** The beats it lasts here: its own, but for an ostinato's last event where the piece ends first, which stops with the piece. */
+    readonly beats: number;
+    /** Where its sounds fall, as parts of a beat from its start, earliest first: a rhythm's own; a note's one, at its start; none for a rest. */
+    readonly onsets: readonly Fraction[];
+    /** A note's scale point in its part's own music, 1 (do) to 7 (ti); null for a rest and for every event of a rhythm. */
+    readonly degree: number | null;
+    readonly octave: number;
+}
+
+const AT_START: readonly Fraction[] = [[0, 1]];
+
+/** A part's events as one shape, whichever music it is: a note sounds once, at its start. */
+function eventsOf(music: PartMusic): { id: string; beats: number; onsets: readonly Fraction[]; degree: number | null; octave: number }[] {
+    return music.kind === 'rhythm'
+        ? music.definition.events.map((e) => ({ id: e.id, beats: e.beats, onsets: e.onsets, degree: null, octave: 0 }))
+        : music.definition.events.map((e) => ({ id: e.id, beats: e.beats, onsets: e.degree === null ? [] : AT_START, degree: e.degree, octave: e.octave }));
+}
+
+/**
+ * A part's events where they fall in the piece, in order: its music once from the beat it comes in on, and for an
+ * ostinato again and again to the end of the piece. No event is split or joined. The one that is ever cut is the last
+ * of an ostinato, where the piece ends part of the way through it: it stops with the piece, and a sound of it that would
+ * fall after the end is left out.
+ */
+export function placedEvents(arr: Pick<Arrangement, 'parts'>, part: Part): PlacedEvent[] {
+    const end = lengthOf(arr);
+    const events = eventsOf(part.music);
+    const own = events.reduce((n, e) => n + e.beats, 0);
+    const out: PlacedEvent[] = [];
+    if (own === 0) return out;
+    const passes = part.entry.whenShorter === 'ostinato' ? Infinity : 1;
+    for (let pass = 0, from = part.entry.at; pass < passes && from < end; pass++, from += own) {
+        let at = from;
+        for (const e of events) {
+            if (at >= end) break;
+            const beats = Math.min(e.beats, end - at);
+            const onsets = beats === e.beats ? e.onsets : e.onsets.filter(([n, d]) => n < beats * d);
+            out.push({ id: e.id, pass, at, beats, onsets, degree: e.degree, octave: e.octave });
+            at += e.beats;
+        }
+    }
+    return out;
+}
+
+/** What a part is doing on a beat of the piece. */
+export type PartState = 'waiting' | 'playing' | 'resting' | 'ended';
+
+/**
+ * What a part is doing on a beat of the piece (0 is its first): waiting to come in; playing its music; resting to the
+ * end, where that was chosen for a part that is shorter; or ended, where it plays once and has finished.
+ */
+export function stateAt(arr: Pick<Arrangement, 'parts'>, part: Part, beat: number): PartState {
+    if (beat < part.entry.at) return 'waiting';
+    if (part.entry.whenShorter === 'ostinato' || beat < part.entry.at + ownBeats(part)) return beat < lengthOf(arr) ? 'playing' : 'ended';
+    return part.entry.whenShorter === 'silent' && beat < lengthOf(arr) ? 'resting' : 'ended';
+}
+
+/**
+ * The piece's beat in seconds: a click on every beat, the count-in included, and where it ends. The first beat of each
+ * bar is accented where the piece has bars, counted from its first beat as a rhythm's are; a piece with no time has no
+ * accent, since no beat of it is the first of anything. Its `events` are empty: each part's are its own (timedEvents).
+ */
+export function scheduleOf(arr: Pick<Arrangement, 'tempo' | 'countIn' | 'time' | 'parts'>): Schedule {
+    const beatSeconds = 60 / arr.tempo;
+    const totalBeats = arr.countIn + lengthOf(arr);
+    const clicks: Click[] = [];
+    for (let beat = 0; beat < totalBeats; beat++) clicks.push({ beat, at: beat * beatSeconds, accent: arr.time !== null && (beat - arr.countIn) % arr.time === 0 });
+    return { beatSeconds, events: [], clicks, totalBeats, endsAt: totalBeats * beatSeconds };
+}
+
+/** A placed event in seconds from the start of the track (the count-in comes first). */
+export interface TimedEvent extends PlacedEvent {
+    readonly start: number;
+    readonly end: number;
+    /** Seconds from the start of the track to each of its sounds. */
+    readonly sounds: readonly number[];
+}
+
+/**
+ * A part's events in seconds from the start of the track. Every time is worked out from the whole beats before it and
+ * the event's own fraction, at the piece's one tempo, as a rhythm's are (schedule, rhythm.ts): no part drifts from
+ * another, whatever their lengths.
+ */
+export function timedEvents(arr: Pick<Arrangement, 'tempo' | 'countIn' | 'parts'>, part: Part): TimedEvent[] {
+    const beatSeconds = 60 / arr.tempo;
+    return placedEvents(arr, part).map((e) => {
+        const startBeat = arr.countIn + e.at;
+        return {
+            ...e,
+            start: startBeat * beatSeconds,
+            end: (startBeat + e.beats) * beatSeconds,
+            sounds: e.onsets.map(([n, d]) => (startBeat + n / d) * beatSeconds),
+        };
+    });
+}
+
+// ---- What is heard ----
+
+/** A choice of what to hear, over what the parts say of themselves: one part alone, or every part but one (to play it oneself). */
+export type Hear = { readonly only: string } | { readonly without: string } | null;
+
+/**
+ * How loud each part is heard, from 0 (not at all) to 1, by its id.
+ *
+ * With no choice, the parts say: a muted part is not heard, and while any part is marked solo only those marked are.
+ * `only` hears one part and no other, muted or not: it was asked for by name. `without` hears every other part that is
+ * not muted, whatever is marked solo, and not the one named: the rest of the band, for the group that plays that part.
+ */
+export function levelsOf(arr: Pick<Arrangement, 'parts'>, hear: Hear = null): Map<string, number> {
+    const anySolo = arr.parts.some((p) => p.sound.solo && !p.sound.muted);
+    const out = new Map<string, number>();
+    for (const p of arr.parts) {
+        let heard: boolean;
+        if (hear === null) heard = !p.sound.muted && (!anySolo || p.sound.solo);
+        else if ('only' in hear) heard = p.id === hear.only;
+        else heard = p.id !== hear.without && !p.sound.muted;
+        out.set(p.id, heard ? p.sound.volume / 100 : 0);
+    }
+    return out;
+}
+
+// ---- What a teacher should be told ----
+
+/** Something true of an arrangement that a teacher should be told. It is not a fault: the arrangement is played as it is. */
+export interface Finding {
+    readonly code: 'keys-differ' | 'ostinato-cut-short' | 'ostinato-ends-part-way';
+    /** The parts it is about, by id. */
+    readonly parts: readonly string[];
+    readonly message: string;
+}
+
+/** A tune's tonic in words: the key it is written in, or where its do sounds. Written pitches have neither. */
+const tonalWords = (part: Part): string | null => {
+    if (part.music.kind !== 'pitch' || part.music.tonal === 'written') return null;
+    const name = keyName(part.music.definition.tonic);
+    return part.music.tonal === 'key' ? `"${part.name}" is in ${name} major` : `"${part.name}" has do on ${name}`;
+};
+
+/**
+ * What a teacher should be told of an arrangement, in the order of its parts.
+ *
+ * - Its tunes are not in one key. Each is said, and none is moved: a part sounds where its own music puts it, and only
+ *   the teacher can change that. A rhythm has no key, and written pitches have no do, so neither is counted.
+ * - An ostinato is longer than the rest of the piece, so it is never played once through.
+ * - An ostinato is part of the way through its pattern when the piece ends.
+ */
+export function findingsOf(arr: Pick<Arrangement, 'parts'>): Finding[] {
+    const out: Finding[] = [];
+    const keyed = arr.parts.filter((p) => tonalWords(p) !== null);
+    const classes = new Set(keyed.map((p) => (((p.music.definition as PitchDefinition).tonic % 12) + 12) % 12));
+    if (classes.size > 1) {
+        out.push({
+            code: 'keys-differ', parts: keyed.map((p) => p.id),
+            message: `The tunes of this piece are not in one key: ${keyed.map((p) => tonalWords(p)).join('; ')}. Nothing has been moved: each sounds where its own music puts it.`,
+        });
+    }
+    const end = lengthOf(arr);
+    for (const p of arr.parts) {
+        if (p.entry.whenShorter !== 'ostinato') continue;
+        const own = ownBeats(p);
+        const room = end - p.entry.at;
+        if (own === 0 || room <= 0) continue;
+        if (room < own) {
+            out.push({ code: 'ostinato-cut-short', parts: [p.id], message: `"${p.name}" is ${plural(own, 'beat')} long and has ${plural(room, 'beat')} before the piece ends, so it stops before it has been played once through.` });
+        } else if (room % own !== 0) {
+            out.push({ code: 'ostinato-ends-part-way', parts: [p.id], message: `"${p.name}" is ${plural(room % own, 'beat')} into its pattern when the piece ends, and stops there with the others.` });
+        }
+    }
+    return out;
+}

@@ -140,6 +140,16 @@ versioned step, rather than ahead of an editor that can write them.
 alignment still comes before G's recording part. Buttons, whole PDF pages (KD55), the lanes' card sizes (KD28) and the
 canon's ending (C11) follow from the queue; none of them depends on a stage.
 
+**A second use of the lanes, as the owner set it on 27 December: one piece, several parts.** The route above is one
+tune, shown and changed by each section. The owner asked for the other thing a teacher may want of the lanes:
+independent parts played at the same time by different groups, each lane a different part, with the first use left as
+it is. It is its own line of work, and it is written up at the end of this file ("One piece, several parts"). It takes
+from D only what a piece of parts needs, and takes it at the part: a name for each part that lasts, what the numbers
+in a part's music mean (whether its bars are its own; whether its tonic is a key, where do sounds, or nothing), and
+where a part was brought from. It takes from E that a board is brought in as a copy and nothing is written back. D
+and E for one tune are still to do: an event's name is still its place in its board, and a board of cards still says
+4, C and 80 whether or not anyone chose them.
+
 ## Decisions, and who made them
 
 | Decision | Made by |
@@ -1371,3 +1381,115 @@ three views of one tune, or that the app can show all three at once. A person me
 **Open**
 - A person's checks: a phone and a tablet in the hand, Safari, a screen reader.
 - The section pages still do not say what the three make together.
+
+## One piece, several parts: the arrangement, as built so far (27 December 2026; a draft PR)
+
+The owner, 27 December, on a sketch of the lanes with a different part in each: develop it, "but distinguish between
+two fundamentally different uses of the lanes".
+
+1. **One phrase, three representations.** One tune as its rhythm cards, its stave and its bells, lit on the same
+   beat. This is stage A and what followed it, and it "must remain unchanged".
+2. **One piece, multiple parts.** "Independent musical parts performed simultaneously, with each lane representing a
+   different part." A piece of that kind is an arrangement.
+
+"The architecture should distinguish a musical part from its visual representation. A part should have its own
+identity, musical events, sound and presentation settings. Do not permanently assign Rhythm, Notation and Pitch to
+three fixed instrumental roles." And the order: "First establish an independently testable three-part arrangement
+using existing functionality. Then implement the arrangement interface, playback/mixing, persistence and export
+incrementally."
+
+**This is the first of those: the arrangement itself, with nothing on any page yet.** Three boards made as Rhythm's,
+Notation's and Pitch's Create make them go in as three parts of one piece, and what comes out is each part's lane,
+the piece's sound and a text of the piece that comes back as it went. All of it is the app's own, used as it stands:
+the boards' compilers, the cards, the stave's reading of a tune, the instruments, the levels, the mixer and the
+lanes' drawing. No page uses it, nothing is saved, and the first use of the lanes is untouched.
+
+**What an arrangement is** (`src/music/arrangement.ts`)
+- Parts on one timeline. The timeline is counted in beats from the piece's first beat, at one tempo, in one time
+  where the piece has bars.
+- A part is not a lane and not a section. It has a name that lasts (never its place among the parts), its own music,
+  where it was brought from, where it comes in, how it is heard and how it is shown. Any of those changes without the
+  others. Two parts may both be rhythms; a tune may be shown as bells, on the stave or as the syllables of its rhythm.
+- A part's music is a copy of a board's music, whole and unchanged, with what its numbers mean said beside it:
+  whether it is written in bars (only then are its beats in a bar its own time), and for a tune what its tonic is: the
+  key it is written in, the pitch do sounds on, or nothing at all (written note cards have no do). A rhythm has no
+  tonic and is given none: one that says it has is refused.
+- Sixteen parts at most. The first screens will offer three; nothing in the model is written for three.
+
+**What holds the parts together**
+- One tempo, the piece's. A part keeps the tempo its board was made at, unused.
+- One time, where it is stated. A part written in bars keeps them: the piece is in its time, and the part comes in on
+  a bar line, so every tie it has is the tie it had. A board of cards has no bars and comes in on any beat. A piece
+  none of whose parts is written in bars has no time unless one is chosen for it.
+- No note is moved. Tunes in different keys are said to be, each by name, and each sounds where its own music puts
+  it. The same key an octave apart is the same key. Written pitches have no do and are not counted.
+- A part comes in on the beat its entry names and finishes where its music does. Where that is before the piece ends
+  it does what was chosen for it: play once, repeat as an ostinato, or stay silent. Brought in, a part plays once.
+- The piece is as long as its longest part that does not repeat. An ostinato goes on as long as the others do, so it
+  never makes the piece longer; a piece of ostinatos alone has no end and is refused. An ostinato stops where the
+  piece does: its last note stops with it, and a teacher is told where that is part of the way through its pattern.
+- Every time in seconds is worked out from the whole beats before it and the event's own fraction of a beat, never by
+  adding earlier times, as a rhythm's are. Two parts of different lengths are on the same instant after two hundred
+  beats.
+
+**What a part's lane shows, and what is heard** (`src/teach/arrangement.ts`)
+- As cards: a card for each event on its own beat of the piece. The card is the one its own section uses for it. A
+  rest is a Shh on each of its beats.
+- On the stave: a tune written on the stave as it was written; a board of cards as the stave already reads a board,
+  with no bars made up in a piece with none, and in the piece's bars where it has them.
+- Each lane lights its own events. The test goes beat by beat through the lanes' own rule for which card is ringed.
+- A part is heard on its own instrument or sound, at its own level. It sounds exactly as its own board does: the
+  tests compare the two sample for sample, and compare again with the tune a tone lower to show the check can fail.
+- A board's levels keep one tune over the beat under 1. Several parts can pass it, so where they would the whole mix
+  comes down by one number and the parts keep their balance; where they would not, nothing is changed.
+- Mute, solo and a level for each part. One part alone, or every part but one, can be asked for by name over what
+  the parts say: the second is the rest of the band, for the group that plays that part.
+
+**Readings of the owner's words that are mine, to be confirmed**
+1. "Playing once" and "remaining silent" sound the same. I have taken the difference to be what the lane shows: a
+   part that plays once has finished and shows nothing more; a part that stays silent shows a rest on each beat to the
+   end, counting with the others.
+2. Before a part comes in, its lane shows a rest on each beat, so that its group can count their way in. Those rests
+   are not events of its music, and are marked so.
+3. Where a piece has no time, no beat of the steady beat is accented. A board by itself still accents every fourth.
+4. A muted part marked solo is not heard, and its mark silences nothing.
+
+**How it is built**
+- `src/music/arrangement.ts`: the model, its check (`validateArrangement`, in the manner of a rhythm's and a tune's),
+  the timeline (`lengthOf`, `placedEvents`, `stateAt`), the beat and the parts in seconds (`scheduleOf`,
+  `timedEvents`), what is heard (`levelsOf`) and what a teacher is told (`findingsOf`). Pure.
+- `src/teach/arrangement.ts`: a board's music as a part (`partOf`, with a digest of the board's music as it was), a
+  part's lane (`laneOf`), the sound and the mix (`soundOf`, `mixOf`), what is in the way (`partProblems`), and the
+  piece as the three lanes are drawn today (`asThreeLanes`). Pure.
+- `src/teach/lanes.ts`: the syllables a held note is said with (`saidCards`) are exported. Nothing in it is changed.
+
+**What it is not yet**
+- No page gathers parts, plays a piece or makes its video.
+- Nothing is saved. A piece comes back from text as it went, which is the model's half of that.
+- The lanes' drawing is as it was: cards, the stave, cards, named Rhythm, Notation and Pitch. It draws a piece of
+  three parts in that order and no other, and it does not yet write a part's own name on its lane.
+
+**Not as tidy as it could be**
+- An event's name inside a part is still its place in its board (`card-3`, `note-7`). A part's name lasts; an
+  event's does not yet. That is stage D's.
+- A board has no name that lasts either, so where a part came from is what the board was, what it was called and a
+  digest of its music, not a link to it.
+- A copy of a board's music carries the board's own tempo, count-in and beats in a bar, which a piece does not use.
+- Written note cards are still filed under C in their music. The part says they have no do; the music still says 60.
+- The functions take an arrangement and one of its parts. Given a part that is not that arrangement's, they answer
+  for a piece it is not in. One of the tests here made that mistake.
+- A piece needs a part that does not repeat. Two ostinatos for a chosen number of bars cannot be said yet.
+
+**What was tested**
+- 70 unit tests in two files: the model with its parts written out (30), and the three boards through the real
+  compilers (40).
+- 56 faults were put in one at a time. 49 failed a test at once. The other seven each showed a check that was
+  missing; each was added, and the seven were tried again and caught.
+- The piece was also drawn by the lanes' own drawing in a scratch page, to be looked at. That picture is not in the
+  repository.
+
+**Open**
+- The owner's four readings above.
+- The next steps, in the owner's order: the arrangement on a page; playing and mixing it; saving it, opening it again
+  identical in a fresh session, with the boards unchanged and every older project opening as it does; its videos, for
+  the whole band and for each group.
