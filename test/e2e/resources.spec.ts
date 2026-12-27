@@ -645,6 +645,21 @@ test.describe('ready-made activities @resources', () => {
         await expect(key('E')).toBeFocused();
         await expect(stays, 'chosen by the key').toBeChecked();
         expect(await kept()).toMatchObject({ changeKey: false, key: 64 });
+        // Every group of a few choices is ringed where an arrow takes the keyboard, not the pair alone: a key, and a
+        // tempo's card. (The ring was tried on "Do moves" and nowhere else: a rule for that pair alone passed.)
+        const ringOn = (choice: typeof moves) => choice.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth]; });
+        expect(await ringOn(key('E')), 'a key reached by an arrow is ringed').toEqual(['solid', '4px']);
+        expect(await key('F').evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle), 'and not the key the arrow left').toBe('none');
+        const tempos = settings.locator('input[name="tempo"]');
+        const was = await tempos.evaluateAll((all) => all.findIndex((t) => (t as HTMLInputElement).checked));
+        await tempos.nth(was).focus();
+        await page.keyboard.press('ArrowRight');
+        const now = await tempos.evaluateAll((all) => all.findIndex((t) => (t as HTMLInputElement).checked));
+        expect([was, now, now !== was], 'the arrow chose the next tempo').toEqual([was, (was + 1) % 3, true]);
+        await expect(tempos.nth(now)).toBeFocused();
+        expect(await ringOn(tempos.nth(now)), 'a tempo reached by an arrow is ringed').toEqual(['solid', '4px']);
+        await page.keyboard.press('ArrowLeft');
+        await expect(tempos.nth(was), 'and the tempo is put back').toBeChecked();
         await moves.check();
         // WebKit does not say that a ring is due on a choice reached by an arrow key, so the page keeps its own note of
         // the keyboard, and a choice with the focus is ringed while the note stands (src/exercises/keyboard-ring.ts). The
@@ -658,6 +673,15 @@ test.describe('ready-made activities @resources', () => {
             expect(await ringed(), 'pressed with the pointer').toEqual([false, true, false, 'none']);
             await key('Shift');
             expect(await ringed(), 'a key that only shifts another').toEqual([false, true, false, 'none']);
+            // Nor is a key pressed while Ctrl, Cmd or Alt is held: undo, zoom, copy. The browser gives no ring for
+            // those, and the page's note does not either. (It did: a card pressed with the pointer was ringed at
+            // Ctrl+Z.) Two real presses, and Cmd as the test makes it.
+            await page.keyboard.press('Control+z');
+            expect(await ringed(), 'a key under Ctrl').toEqual([false, true, false, 'none']);
+            await page.keyboard.press('Alt+a');
+            expect(await ringed(), 'a key under Alt').toEqual([false, true, false, 'none']);
+            await page.evaluate(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '=', metaKey: true, bubbles: true })); });
+            expect(await ringed(), 'a key under Cmd').toEqual([false, true, false, 'none']);
             await key('ArrowDown');
             expect(await ringed(), 'a key: the note, and the ring by it alone').toEqual([true, true, false, 'solid']);
             // With more contrast asked for, that ring is the yellow every other ring is.
@@ -1296,6 +1320,47 @@ test.describe('ready-made activities @resources', () => {
         await expect(dialog.getByRole('button', { name: 'Check the tap timing' }), 'the check shut: the focus is back on its button').toBeFocused();
     });
 
+    test('on a small phone a choice reached by an arrow key is clear of the foot too, it and its ring @smoke', async ({ page }) => {
+        // What Tab reaches is brought into view whole (the test above). A choice among a few is reached by an arrow
+        // from the one beside it, and where a browser does not say that a ring is due there (WebKit), the page did not
+        // bring it in either: the fifth key, at the start of the second row, was left partly under the foot Done is in.
+        const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
+        const dialog = page.locator('dialog.settings:not(.check)');
+        const at = () => page.evaluate(() => {
+            const a = document.activeElement as HTMLInputElement, d = document.querySelector('dialog.settings:not(.check)')!;
+            const row = (a.closest('label') ?? a).getBoundingClientRect(), foot = d.querySelector('form > .actions')!.getBoundingClientRect();
+            const top = d.getBoundingClientRect().top + d.clientTop;
+            return {
+                what: `${a.name} ${(a.closest('label')?.textContent ?? '').trim()}`, chosen: a.checked,
+                under: Math.max(0, Math.round(row.bottom - foot.top)), over: Math.max(0, Math.round(top - row.top)),
+                ringUnder: Math.max(0, Math.round(row.bottom + 7 - foot.top)), ringOver: Math.max(0, Math.round(top - (row.top - 7))),
+            };
+        });
+        for (const [width, height] of [[320, 480], [360, 640]]) {
+            await page.setViewportSize({ width, height });
+            await open(page, '#pitch');
+            await opener.focus();
+            await page.keyboard.press('Enter');
+            await expect(dialog).toBeVisible();
+            // Pitch's drawer, opened by its name with the keyboard, and Tab on to the keys.
+            const name = dialog.locator('details.group > summary').nth(3);
+            await name.focus();
+            await page.keyboard.press('Enter');
+            await expect.poll(() => dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => (g as HTMLDetailsElement).open))).toEqual([false, false, false, true]);
+            let on = '';
+            for (let i = 0; i < 8 && !on.startsWith('key '); i++) { await page.keyboard.press('Tab'); on = (await at()).what; }
+            expect(on, 'Tab reaches the keys').toMatch(/^key /);
+            // Along the keys by the arrow: each is chosen as it is reached, and each is clear of the foot and of the
+            // dialog's top, with the 7 px of its ring.
+            const seen: Awaited<ReturnType<typeof at>>[] = [];
+            for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowRight'); seen.push(await at()); }
+            expect(new Set(seen.map((s) => s.what)).size, `${width} x ${height}: seven keys, one after another`).toBe(7);
+            expect(seen.every((s) => s.what.startsWith('key ') && s.chosen), 'each a key, chosen as it is reached').toBe(true);
+            expect(seen.filter((s) => s.under || s.over || s.ringUnder || s.ringOver), `${width} x ${height}: keys reached by an arrow and left under the foot or over the top, they or their ring`).toEqual([]);
+            await page.keyboard.press('Escape');
+        }
+    });
+
     test('the teaching settings are fitted to the width the window has as they open and as it changes size, whether or not the browser has yet said that it changed', async ({ page }) => {
         // A browser tells a page that its width changed a moment after it did, and a query the page kept from before
         // is not brought up to date until then. WebKit opened the settings in that moment, straight after a window was
@@ -1339,6 +1404,14 @@ test.describe('ready-made activities @resources', () => {
         await expect.poll(async () => (await state()).open, 'a press on a name opens its drawer and shuts the other').toEqual([false, true, false, false]);
         await page.keyboard.press('Escape');
 
+        // And the other way: wide again, and nothing has said so. They open as a wide screen's. (Fitted at opening
+        // only where the window was narrow, they opened as the phone's they were last: this was not tried.)
+        await width(false, false);
+        await opener.click();
+        expect(await state(), 'opened at a wide screen\'s width after a phone\'s').toEqual(WIDE);
+        await page.keyboard.press('Escape');
+        await width(true, false);
+
         // Wide again while they are open, and the page told only that the window changed size.
         await opener.click();
         await width(false, true);
@@ -1350,6 +1423,16 @@ test.describe('ready-made activities @resources', () => {
         // And a phone's width again while open: the drawer left open is the one the focus is in.
         await width(true, true);
         expect(await state(), 'made narrow while open').toEqual({ ...PHONE, focus: WIDE.focus });
+        // A change of size that leaves the width a phone's fits nothing again: the drawer a person opened stays open,
+        // though the focus is in another. (Fitted again at every change of size, a phone turned or a keyboard coming
+        // up shut the drawer that was open and opened the first: this was not tried.) Told of a change, and then a
+        // real one, of the window's height alone.
+        await pressName(3);
+        await expect.poll(async () => (await state()).open, 'the last drawer opened by its name').toEqual([false, false, false, true]);
+        await width(true, true);
+        await page.setViewportSize({ width: 1280, height: 956 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
+        expect(await state(), 'the window changed size and is still a phone\'s width: the drawer opened stays open').toMatchObject({ ...PHONE, open: [false, false, false, true] });
     });
 
     test('the teaching settings with a tap delay measured: its longer words take two lines beside the button, and the dialog is no taller', async ({ page }) => {

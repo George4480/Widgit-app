@@ -5,7 +5,8 @@
 // drawn on the choice Tab reached and lost at the next. So the page keeps its own note of whether the keyboard or a
 // pointer was used last, on the page's root (`data-keys`), and a choice that has the focus while the note stands is
 // ringed too (the styles: `:root[data-keys] input[type="radio"]:focus + …`). A key that only shifts another is not
-// the keyboard being used.
+// the keyboard being used. Nor is a key pressed while Ctrl, Cmd or Alt is held (undo, zoom, copy): a browser gives no
+// ring for those, and a card pressed with the pointer was ringed at Ctrl+Z.
 
 const SHIFTS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 let noting = false;
@@ -15,6 +16,6 @@ export function noteTheKeyboard(): void {
     if (noting) return;
     noting = true;
     const root = document.documentElement;
-    document.addEventListener('keydown', (e) => { if (!SHIFTS.has(e.key)) root.setAttribute('data-keys', ''); }, true);
+    document.addEventListener('keydown', (e) => { if (!SHIFTS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) root.setAttribute('data-keys', ''); }, true);
     document.addEventListener('pointerdown', () => root.removeAttribute('data-keys'), true);
 }
