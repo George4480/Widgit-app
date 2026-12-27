@@ -1358,6 +1358,10 @@ test.describe('ready-made activities @resources', () => {
             expect(seen.every((s) => s.what.startsWith('key ') && s.chosen), 'each a key, chosen as it is reached').toBe(true);
             expect(seen.filter((s) => s.under || s.over || s.ringUnder || s.ringOver), `${width} x ${height}: keys reached by an arrow and left under the foot or over the top, they or their ring`).toEqual([]);
             await page.keyboard.press('Escape');
+            // The next size starts as this one did, with no key chosen, so that Tab reaches the first key and the arrow
+            // goes along all eight. Left as it is, the last key is the one chosen: the arrow goes round from it to the
+            // first in Chromium and Firefox, and stays on it in WebKit, where a group of choices has two ends.
+            await page.evaluate(() => localStorage.clear());
         }
     });
 
