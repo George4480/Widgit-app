@@ -2157,7 +2157,10 @@ out, no board and no sound:
 | The beat | A click on every beat, the count-in first; the first beat of each bar accented from the piece's first beat, in 4 and in 3 and after a count-in of three; none accented where the piece has no time |
 | Nothing drifts | A triplet against two even sounds, each exact, struck on the same instant on every beat. After two hundred beats at 0.4 seconds a beat, two parts of different lengths are on the same instant, and a sum of 0.4s is shown not to be |
 | What is heard | Each part's level; muted; solo, also with a muted part marked; one part by name, muted or not; all but one, whatever is marked solo |
-| What a teacher is told | Tunes in two keys, each named, and nothing moved; nothing for the same key an octave apart, for a rhythm, or for written pitches; an ostinato part of the way through at the end, or never once through |
+| What a teacher is told | Tunes in two keys, each named, and nothing moved; nothing for the same key an octave apart, for a rhythm, or for written pitches; an ostinato part of the way through at the end, or never once through; a piece that goes on to the end of its bar; a count-in that is not whole bars, as it will be counted |
+| A piece in bars is whole bars long | Its length, each part's state and the beat's clicks in the last bar; an ostinato's room counted from where it comes in; the longest a piece may be, to the bar line. A part written in bars that is not whole bars long is refused, and so is a rhythm that says it is written in bars in a piece of another time |
+| Where a part lies | `placementOf`: the beat it comes in on, the beat it has finished by, each beat it starts again on; for a part that plays once, repeats, or rests to the end |
+| What a file may hold | A name of 60 letters and not 61, an id of 64, a title of 120, a voice of 40; a date that is one (not the thirtieth of February); minus nought; a file's name; written pitches filed under 60 and nowhere else; a name in "hear" that is no part's |
 
 `test/unit/arrangement-parts.test.ts` makes three boards as the three sections make them, through the same
 compilers (`compileBoard`, `staveMusicOf`), freezes them so that a write to one throws, and brings them together
@@ -2175,18 +2178,31 @@ stave, and two bells coming in at the second bar.
 | The piece is its parts added together | The three parts each alone add up to the piece; all but the bells is the drum and the tune |
 | Levels | Half as loud is half the level, for a rhythm and for a tune; muted; solo; no beat where it is off; the track runs until the last bell has rung out |
 | The mix | Untouched where the sounds stay under the ceiling. Six organs together pass it: the mix comes down by one number to the ceiling and every sample is the unmixed sample times that number |
+| One level for the piece | The number is the same with a part muted, marked solo, turned down, heard alone, left out, and with the beat off; five of six organs are five sixths as loud as the six. The whole piece's own mix is never held, to the last bit, in four pieces whose peak times their number is one bit over. Two hand drums and two xylophones without the beat are held, by the number the test works out from the sounds |
+| Each sound worked out once | A sound struck twice is one sound, in one part and across parts; two lengths of one pitch on the organ are two. `addHits` gives the samples `mixHits` gives. A mixer made once gives the mixes `mixOf` gives |
 | A part is not its lane | A tune as syllables and as bells is exactly what the lanes of that tune show (`lanesOf`); in G it is G that is do. A board of bells on the stave is the stave's own reading of the board (`boardOnStave`), free in a piece with no time, in the piece's bars in a piece with them. Written pitches have their own cards and no bells. Cards that have no card for a sound, or are not for the music, say so in words |
 | Shorter than the piece, in its lane | Once: nothing after. Silent: a rest on each beat left, which is no event of its music. Ostinato: again, the last card cut to the beat left. The same on the stave |
 | The piece kept as text | It comes back equal, gives the same text again, the same lanes, and the same sound to the last sample |
 
-Deliberate faults, one at a time, each against these two files: 56. Forty-nine failed a test at once. Seven did not,
-and each showed a check that was missing: all but one part with another marked solo; a rhythm part that was the
-board's own music; a tune's level; a held note's length; whether a board on the stave shows its pitches; the track's
-end; a rest of several beats. Each check was added and the seven were tried again: all caught, each by a failed
-expectation.
+Deliberate faults, one at a time, each against these two files.
 
-**Not tested here:** anything on a page, since there is none; a saved file; a video. The lanes' drawing was looked at
-once, in a scratch page, with this piece in it; no test keeps that picture.
+- **Before an independent reading, 56.** Forty-nine failed a test at once. Seven did not, and each showed a check
+  that was missing: all but one part with another marked solo; a rhythm part that was the board's own music; a tune's
+  level; a held note's length; whether a board on the stave shows its pitches; the track's end; a rest of several
+  beats. Each check was added and the seven were tried again: all caught, each by a failed expectation.
+- **The reader's own forty** (28 December). Thirty-four of them passed the tests above, which is why the tables
+  have the rows they now have. Against the mended code and its tests: thirty-six still fit the code, and all
+  thirty-six fail a test. The other four had nothing left to be put into; three were made again and are caught.
+- **Thirty-four new ones in the mended code.** Thirty-two failed a test at once. One of the two that did not showed
+  a missing test (two lengths of one pitch on a held sound). The other, that a mix that would still clip is not held,
+  passed because no test reached that number; looking for a piece that does found that the whole piece's own mix was
+  held by 0.9999999999999999, a rounding of one bit. That is mended, a real piece that needs the number is a test,
+  and both faults are caught.
+
+**Not tested here:** anything on a page, since there is none; a saved file; a video; how long a mix takes (measured
+once by hand: fifteen parts over five minutes, a second and a half to make ready and a tenth of a second a mix; no
+test keeps a time). The lanes' drawing was looked at once, in a scratch page, with this piece in it; no test keeps
+that picture.
 
 ## The telemetry workflow
 

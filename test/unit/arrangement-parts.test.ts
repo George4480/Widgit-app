@@ -5,20 +5,20 @@
 // to; and the piece comes back from text as it went.
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../../src/audio/levels';
-import { mixHits, peakOf, type Hit } from '../../src/audio/synth';
+import { addHits, mixHits, peakOf, samplesOf, type Hit, type Voice } from '../../src/audio/synth';
 import { placedOn, stateOf } from '../../src/lanes/draw';
-import { findingsOf, lengthOf, parseArrangement, placedEvents, validateArrangement, type Arrangement, type Part, type Representation, type WhenShorter } from '../../src/music/arrangement';
+import { findingsOf, lengthOf, parseArrangement, placedEvents, placementOf, validateArrangement, type Arrangement, type Part, type PartMusic, type Representation, type WhenShorter } from '../../src/music/arrangement';
 import type { PitchDefinition } from '../../src/music/pitch';
 import type { RhythmDefinition } from '../../src/music/rhythm';
-import { FREE, NEW_TUNE, noteAt, write, type StaveTune } from '../../src/notation/stave-board';
+import { FREE, NEW_TUNE, barEndOf, noteAt, restsOf, write, type StaveTune } from '../../src/notation/stave-board';
 import type { BoardResource } from '../../src/project/resources';
-import { MIX_CEILING, PartError, asThreeLanes, digestOf, laneOf, mixOf, partOf, partProblems, soundOf, type PartItem } from '../../src/teach/arrangement';
+import { MIX_CEILING, PartError, asThreeLanes, digestOf, laneOf, mixOf, mixerOf, partOf, partProblems, roomFor, soundOf, type PartItem } from '../../src/teach/arrangement';
 import { boardOnStave } from '../../src/teach/board-stave';
 import { hitsOf } from '../../src/teach/compile';
 import { compileBoard, type BoardPage } from '../../src/teach/compile-board';
 import { pitchHitsOf } from '../../src/teach/compile-pitch';
 import { staveMusicOf } from '../../src/teach/compile-stave';
-import { itemAt, lanesOf } from '../../src/teach/lanes';
+import { lanesOf } from '../../src/teach/lanes';
 
 // ---- Three boards, made as the three sections make them ----
 
@@ -197,16 +197,19 @@ describe('the band\'s piece: three boards as three parts', () => {
         ]);
     });
 
-    it('the drum\'s lane is its own cards, twice through; the bells\' lane waits four beats and then is its two bells', () => {
+    it('the drum\'s lane is its own cards, twice through; the bells\' lane is its two bells from the beat they come in on, with no rest made up for the wait', () => {
         expect(rows(cardsOf(BAND, 'drum'))).toEqual([
             ['ta', 0, 1, 'card-1#0'], ['ta-di', 1, 1, 'card-2#0'], ['ta-a', 2, 2, 'card-3#0'],
             ['ta', 4, 1, 'card-1#1'], ['ta-di', 5, 1, 'card-2#1'], ['ta-a', 6, 2, 'card-3#1'],
         ]);
-        expect(rows(cardsOf(BAND, 'bells'))).toEqual([
-            ['shh', 0, 1, null], ['shh', 1, 1, null], ['shh', 2, 1, null], ['shh', 3, 1, null],
-            ['do', 4, 2, 'card-1#0'], ['sol', 6, 2, 'card-2#0'],
-        ]);
+        expect(rows(cardsOf(BAND, 'bells'))).toEqual([['do', 4, 2, 'card-1#0'], ['sol', 6, 2, 'card-2#0']]);
         expect(cardsOf(BAND, 'drum').every((i) => !i.tied)).toBe(true);
+        // Where each part lies in the piece is the arrangement's to say, and no part's music holds it.
+        expect(BAND.parts.map((p) => placementOf(BAND, p))).toEqual([
+            { from: 0, to: 8, repeats: [4] },
+            { from: 0, to: 8, repeats: [] },
+            { from: 4, to: 8, repeats: [] },
+        ]);
     });
 
     it('the tune\'s lane is the tune as it was written: its key, its time and its notes, the F sharp held over the bar line one note still', () => {
@@ -218,16 +221,17 @@ describe('the band\'s piece: three boards as three parts', () => {
         const drum = cardsOf(BAND, 'drum'), bells = cardsOf(BAND, 'bells');
         const lane = laneOf(BAND, BAND.parts[1]);
         const tune = lane.ok && lane.as === 'stave' ? lane.tune : null;
+        const cardOn = (items: readonly PartItem[], b: number) => items.find((i) => i.at <= b && b < i.at + i.beats)?.card ?? 'waiting';
         const lit = Array.from({ length: 8 }, (_, b) => [
-            drum[itemAt(drum, b)].card,
+            cardOn(drum, b),
             noteAt(tune!, b)?.step ?? 'rest',
-            bells[itemAt(bells, b)].card,
+            cardOn(bells, b),
         ]);
         expect(lit).toEqual([
-            ['ta', 2, 'shh'],
-            ['ta-di', 3, 'shh'],
-            ['ta-a', 3, 'shh'],
-            ['ta-a', 1, 'shh'],
+            ['ta', 2, 'waiting'],
+            ['ta-di', 3, 'waiting'],
+            ['ta-a', 3, 'waiting'],
+            ['ta-a', 1, 'waiting'],
             ['ta', 1, 'do'],
             ['ta-di', 'rest', 'do'],
             ['ta-a', 2, 'sol'],
@@ -239,8 +243,10 @@ describe('the band\'s piece: three boards as three parts', () => {
             const placed = placedEvents(BAND, part);
             for (let b = 0; b < 8; b++) {
                 const own = placed.find((e) => e.at <= b && b < e.at + e.beats);
-                const shown = items[itemAt(items, b)].event;
-                expect(shown, `${id}, beat ${b}`).toEqual(own ? { id: own.id, pass: own.pass } : null);
+                const shown = items.find((i) => i.at <= b && b < i.at + i.beats);
+                expect(shown?.event ?? null, `${id}, beat ${b}`).toEqual(own ? { id: own.id, pass: own.pass } : null);
+                // Before a part comes in its lane has no card at all: waiting is not a rest.
+                if (!own) expect(shown, `${id}, beat ${b}`).toBeUndefined();
             }
         }
     });
@@ -252,7 +258,7 @@ describe('the band\'s piece: three boards as three parts', () => {
             const shown = placedOn(items, 8, 8, 0);
             for (let b = 0; b < 8; b++) {
                 const now = shown.filter((p) => stateOf(p, b, items) === 'now').map((p) => p.item);
-                expect(now, `${id}, beat ${b}`).toEqual([items[itemAt(items, b)]]);
+                expect(now, `${id}, beat ${b}`).toEqual(items.filter((i) => i.at <= b && b < i.at + i.beats));
             }
             expect(shown.every((p) => stateOf(p, -1, items) === 'next')).toBe(true);
         }
@@ -269,10 +275,14 @@ describe('the band\'s piece: three boards as three parts', () => {
     });
 
     it('any other shape of piece is told why the lanes as they stand do not draw it', () => {
-        const order = 'The lanes are drawn as cards, the stave and cards, one under another, so they show a piece of three parts in that order.';
+        const order = 'The lanes are drawn as cards that are tied when held, the stave, and cards that each say their length, one under another, so they show a piece of three parts in that order.';
         expect(asThreeLanes(piece([tunePart, entering(drumPart, 0, 'ostinato')]))).toEqual({ ok: false, why: order });
         expect(asThreeLanes(piece([tunePart, entering(drumPart, 0, 'ostinato'), bellsPart]))).toEqual({ ok: false, why: order });
-        expect(asThreeLanes(piece([entering(drumPart, 0, 'ostinato'), tunePart, showing(bellsPart, { as: 'cards', set: 'syllables' })])).ok).toBe(true);
+        // That drawing ties the top lane's cards and marks the bottom lane's with their lengths: syllables at the bottom
+        // would be given lengths they do not have, and bells at the top none of theirs.
+        expect(asThreeLanes(piece([entering(drumPart, 0, 'ostinato'), tunePart, showing(bellsPart, { as: 'cards', set: 'syllables' })]))).toEqual({ ok: false, why: order });
+        expect(asThreeLanes(piece([bellsPart, tunePart, showing(bellsPart, { as: 'cards', set: 'handsigns' })].map((p, i) => ({ ...p, id: `p${i}` }))))).toEqual({ ok: false, why: order });
+        expect(asThreeLanes(piece([showing(tunePart, { as: 'cards', set: 'syllables' }), tunePart, showing(bellsPart, { as: 'cards', set: 'handsigns' })].map((p, i) => ({ ...p, id: `p${i}` })))).ok).toBe(true);
         // A lane that cannot show its part says so itself.
         expect(asThreeLanes(piece([entering(showing(drumPart, { as: 'cards', set: 'pitch' }), 0, 'ostinato'), tunePart, bellsPart]))).toEqual({
             ok: false, why: '"Drum" is a rhythm, and these cards are not rhythm cards.',
@@ -505,9 +515,8 @@ describe('a part shorter than the piece, in its lane', () => {
     });
 
     it('as an ostinato, it starts again and stops where the piece does', () => {
-        expect(rows(cardsOf(under('ostinato', 2).a, 'bells'))).toEqual([
-            ['shh', 0, 1, null], ['shh', 1, 1, null], ['do', 2, 2, 'card-1#0'], ['sol', 4, 2, 'card-2#0'], ['do', 6, 2, 'card-1#1'],
-        ]);
+        expect(rows(cardsOf(under('ostinato', 2).a, 'bells'))).toEqual([['do', 2, 2, 'card-1#0'], ['sol', 4, 2, 'card-2#0'], ['do', 6, 2, 'card-1#1']]);
+        expect(placementOf(under('ostinato', 2).a, under('ostinato', 2).p)).toEqual({ from: 2, to: 8, repeats: [6] });
         expect(at(soundOf(under('ostinato', 2).a, { only: 'bells' }).sounds)).toEqual([4.5, 6, 7.5]);
         // One beat later the last do has a beat left: it is cut to it in the lane, and rings for that beat.
         expect(rows(cardsOf(under('ostinato', 3).a, 'bells')).slice(-1)).toEqual([['do', 7, 1, 'card-1#1']]);
@@ -545,5 +554,387 @@ describe('the piece kept as text', () => {
     it('and the three boards are as they were before any of this', () => {
         expect(JSON.stringify([DRUM, TUNE, BELLS])).toBe(BEFORE);
         expect(BAND.parts.map((p) => p.from?.digest)).toEqual([digestOf(DRUM), digestOf(TUNE), digestOf(BELLS)]);
+    });
+});
+
+// ---- What an independent reading of the above found (27 December 2026), each as what should hold ----
+
+/** A part's music written out, for what no board the app makes holds. */
+const tuneMusic = (tonic: number, beatsPerBar: number, events: [number | null, number, number][], over: Partial<Extract<PartMusic, { kind: 'pitch' }>> = {}): PartMusic => ({
+    kind: 'pitch', bars: false, tonal: 'do', ...over,
+    definition: { version: 1, id: 'my-board', title: 'A tune', tempo: 60, beatsPerBar, countIn: 4, tonic, events: events.map(([degree, octave, beats], i) => ({ id: `note-${i + 1}`, degree, octave, beats })) },
+});
+const made = (id: string, music: PartMusic, shown: Representation): Part => ({ ...bellsPart, id, name: `${id.charAt(0).toUpperCase()}${id.slice(1)}`, music, from: null, shown });
+const STAVE: Representation = { as: 'stave', colours: false, names: true };
+const staveNotes = (a: Arrangement, id: string) => {
+    const lane = laneIn(a, id);
+    if (lane.ok === false || lane.as !== 'stave') throw new Error(lane.ok === false ? lane.why : 'not the stave');
+    return lane.tune;
+};
+
+describe('a board brought in: what the reading found', () => {
+    it('with a title longer than a part\'s name holds, is called as much of it as fits, and is a part a piece can hold', () => {
+        const title = 'A long title for a board '.repeat(4).trim();
+        expect(title).toHaveLength(99);
+        const long = partOf(boardOf('pitch', title, [['do', 2]], { tonic: 60 }), { id: 'bells' });
+        expect(long.name).toBe(title.slice(0, 60).trim());
+        expect(long.name.length).toBeLessThanOrEqual(60);
+        expect(long.from?.title).toBe(title);
+        expect(validateArrangement(piece([long], { time: null }))).toEqual([]);
+    });
+
+    it('is a part a piece can hold, or says why not: nothing of a board found in a file is taken on trust', () => {
+        expect(() => partOf(BELLS, { id: 'Bells 1' })).toThrow(PartError);
+        expect(() => partOf(BELLS, { id: 'Bells 1' })).toThrow('This board cannot be a part of a piece as it is: id must be lower-case words joined by hyphens, up to 64 characters.');
+        expect(() => partOf(BELLS, { id: 'b', name: 'x'.repeat(61) })).toThrow('name must be some words, up to 60 characters.');
+        expect(() => partOf(BELLS, { id: 'b', on: 'yesterday' })).toThrow('from.on must be a date and time');
+        // A tune written in bars that stops part of the way through one: the stave never saves that, and a file may hold it.
+        const cut = { ...TUNE, definition: { ...TUNE.definition, events: TUNE.definition.events.slice(0, -1) } } as BoardResource;
+        expect(() => partOf(cut, { id: 't' })).toThrow('last 6 beats, which is not a whole number of bars of 4');
+        const odd = { ...BELLS, definition: { ...BELLS.definition, events: [{ id: 'card-1', degree: 9, octave: 0, beats: 1 }] } } as BoardResource;
+        expect(() => partOf(odd, { id: 'o' })).toThrow('music.definition.events[0].degree must be a whole number from 1 (do) to 7 (ti), or null for a rest.');
+    });
+
+    it('keeps the name of the file it came from, which is what tells two boards Create gave one title apart for a person', () => {
+        const one = boardOf('pitch', 'My Pitch board', [['do', 2], ['sol', 2]], { tonic: 60 });
+        const two = boardOf('pitch', 'My Pitch board', [['mi', 2], ['sol', 2]], { tonic: 62 });
+        const a = partOf(one, { id: 'one', file: 'Year 3 bells.json' });
+        const b = partOf(two, { id: 'two', file: 'Year 4 bells.seesong' });
+        expect([a.from?.title, b.from?.title]).toEqual(['My Pitch board', 'My Pitch board']);
+        expect([a.from?.file, b.from?.file]).toEqual(['Year 3 bells.json', 'Year 4 bells.seesong']);
+        expect(a.from?.digest).not.toBe(b.from?.digest);
+        expect('file' in partOf(one, { id: 'one' }).from!).toBe(false);
+        expect(validateArrangement(piece([a, b], { time: null }))).toEqual([]);
+    });
+
+    it('is shown as its board showed it: a stave\'s colours and its pitches under the notes are the board\'s own', () => {
+        expect(partOf({ ...TUNE, stave: { colours: true, names: false } }, { id: 't' }).shown).toEqual({ as: 'stave', colours: true, names: false });
+        expect(partOf({ ...TUNE, stave: { colours: false, names: true } }, { id: 't' }).shown).toEqual({ as: 'stave', colours: false, names: true });
+    });
+
+    it('the digest tells a rhythm from a tune and a board with its beat from one without', () => {
+        expect(digestOf({ ...DRUM, kind: 'pitch' } as unknown as BoardResource)).not.toBe(digestOf(DRUM));
+        expect(digestOf({ ...BELLS, sound: { ...BELLS.sound, beat: !BELLS.sound.beat } })).not.toBe(digestOf(BELLS));
+    });
+});
+
+describe('what a lane shows: what the reading found unguarded', () => {
+    it('the stave says in words what it cannot write: five beats in a bar, a tune written in bars of five, a key it has not got', () => {
+        expect(why(piece([showing(bellsPart, STAVE)], { time: 5 }), 'bells')).toBe('The stave here writes 2, 3 or 4 beats in a bar, and this piece has 5.');
+        const five = made('infive', tuneMusic(60, 5, [[1, 0, 4], [2, 0, 1]], { bars: true, tonal: 'key' }), STAVE);
+        expect(validateArrangement(piece([five], { time: 5 }))).toEqual([]);
+        expect(why(piece([five], { time: 5 }), 'infive')).toBe('The stave here cannot write "Infive" as it is: its key, its time or one of its notes is not one this stave writes.');
+        // As cards it is five beats like any other.
+        expect(rows(cardsOf(piece([showing(five, { as: 'cards', set: 'syllables' })], { time: 5 }), 'infive')).map((r) => [r[0], r[1], r[2]])).toEqual([['ta-a-a-a', 0, 4], ['ta', 4, 1]]);
+        expect(rows(cardsOf(piece([showing(five, { as: 'cards', set: 'pitch' })], { time: 5 }), 'infive')).map((r) => r[0])).toEqual(['do', 're']);
+        const odd = made('odd', tuneMusic(63, 4, [[1, 0, 4]], { bars: true, tonal: 'key' }), { as: 'cards', set: 'pitch' });
+        expect(why(piece([odd]), 'odd')).toBe('The key "Odd" is written in is not one the stave here writes, so its scale points cannot be told.');
+    });
+
+    it('a note with no bell says so, and is not shown as a rest', () => {
+        const two = (set: string) => piece([made('two', tuneMusic(60, 4, [[1, 0, 1], [2, 1, 1]]), { as: 'cards', set })], { time: null });
+        expect(why(two('pitch'), 'two')).toBe('A note of "Two" has no bell: they go from do up to the high do.');
+        expect(why(two('handsigns'), 'two')).toBe('A note of "Two" has no hand sign: they go from do up to the high do.');
+    });
+
+    it('the high do is the high do: a board\'s as it was laid, a written tune\'s where another do is under it', () => {
+        const high = partOf(boardOf('pitch', 'High', [['do', 1], ['do-high', 1], ['sol', 2]], { tonic: 60 }), { id: 'high', name: 'High' });
+        const cards = (p: Part, set: string, time: number | null = null) => rows(cardsOf(piece([showing(p, { as: 'cards', set })], { time }), p.id)).map((r) => r[0]);
+        expect(cards(high, 'pitch')).toEqual(['do', 'do-high', 'sol']);
+        expect(cards(high, 'handsigns')).toEqual(['hand-do', 'hand-do-high', 'hand-sol']);
+        // Written in C from middle C to the C above: the upper one is the high do. In G the stave shows one G, and it is do.
+        const inC = partOf(staveMusicOf(tuneFrom([[-2, 1], [5, 1], [-2, 2]], { tonic: 60 }), { title: 'Two dos', tempo: 80 }), { id: 'dos', name: 'Dos' });
+        expect(cards(inC, 'pitch', 4)).toEqual(['do', 'do-high', 'do']);
+        expect(cards(inC, 'handsigns', 4)).toEqual(['hand-do', 'hand-do-high', 'hand-do']);
+        expect(cards(tunePart, 'pitch', 4)).toEqual(['do', 're', 'ti', 'shh', 'do']);
+    });
+
+    it('a tune written on the stave is drawn as the part says: its colours and its pitches under the notes', () => {
+        const drawn = staveNotes(piece([showing(tunePart, { as: 'stave', colours: true, names: false })]), 'tune');
+        expect([drawn.colours, drawn.names]).toEqual([true, false]);
+        expect([WRITTEN.colours, WRITTEN.names]).toEqual([false, true]);
+    });
+
+    it('a board of bells on a stave with bars is written in the stave\'s key for its do, in the bell colours where the part says', () => {
+        // Do on the D above middle C: the stave's D major is filed an octave lower (50), and the notes are where they sound.
+        const inD = partOf(boardOf('pitch', 'In D', [['do', 2], ['mi', 2]], { tonic: 62 }), { id: 'ind', name: 'Ind' });
+        const drawn = staveNotes(piece([showing(inD, { as: 'stave', colours: true, names: true }), tunePart]), 'ind');
+        expect(drawn).toEqual({ time: 4, tonic: 50, colours: true, names: true, notes: [{ at: 0, beats: 2, step: -1 }, { at: 2, beats: 2, step: 1 }] });
+        expect((inD.music.definition as PitchDefinition).tonic).toBe(62);
+        // Written pitches have no scale points, so they have no bell colours whatever the part says.
+        const notes = partOf(boardOf('pitches', 'Notes', [['pitch-c4', 1], ['pitch-g4', 2]]), { id: 'notes', name: 'Notes' });
+        expect(staveNotes(piece([showing(notes, { as: 'stave', colours: true, names: true })], { time: null }), 'notes').colours).toBe(false);
+        expect(staveNotes(piece([showing(bellsPart, { as: 'stave', colours: true, names: true })], { time: null }), 'bells').colours).toBe(true);
+    });
+
+    it('in a piece with no bars a held note\'s syllables are cut where a line of the lanes ends: every eight beats in rows, every four in the grid', () => {
+        // Two, four and four beats: the second note crosses beat 4 and the third beat 8.
+        const held = showing(partOf(boardOf('pitch', 'Held', [['do', 2], ['re', 4], ['mi', 4]], { tonic: 60 }), { id: 'held', name: 'Held' }), { as: 'cards', set: 'syllables' });
+        const a = piece([held], { time: null });
+        const said = (style?: 'lanes' | 'lanesGrid') => { const l = laneOf(a, held, style); return l.ok && l.as === 'cards' ? l.items.map((i) => [i.card, i.at, i.beats, i.tied]) : []; };
+        expect(said('lanes')).toEqual([['ta-a', 0, 2, false], ['ta-a-a-a', 2, 4, false], ['ta-a', 6, 2, false], ['ta-a', 8, 2, true]]);
+        expect(said('lanesGrid')).toEqual([['ta-a', 0, 2, false], ['ta-a', 2, 2, false], ['ta-a', 4, 2, true], ['ta-a', 6, 2, false], ['ta-a', 8, 2, true]]);
+        expect(said()).toEqual(said('lanes'));
+        // In a piece with bars it is the bar lines, whichever the layout.
+        const barred = (style: 'lanes' | 'lanesGrid') => { const l = laneOf(piece([held], { time: 3 }), held, style); return l.ok && l.as === 'cards' ? l.items.map((i) => [i.card, i.at, i.tied]) : []; };
+        expect(barred('lanes')).toEqual([['ta-a', 0, false], ['ta', 2, false], ['ta-a', 3, true], ['ta', 5, true], ['ta-a', 6, false], ['ta', 8, true], ['ta', 9, true]]);
+        expect(barred('lanesGrid')).toEqual(barred('lanes'));
+        // And the three lanes are given the same layout they are drawn in.
+        const three = (style: 'lanes' | 'lanesGrid') => asThreeLanes(piece([held, { ...showing(held, { as: 'stave', colours: false, names: true }), id: 'middle' }, { ...showing(held, { as: 'cards', set: 'pitch' }), id: 'under' }], { time: null }), style);
+        const rhythm = (style: 'lanes' | 'lanesGrid') => { const t = three(style); return t.ok ? t.lanes.rhythm.map((i) => [i.card, i.at]) : []; };
+        expect(rhythm('lanes')).toEqual([['ta-a', 0], ['ta-a-a-a', 2], ['ta-a', 6], ['ta-a', 8]]);
+        expect(rhythm('lanesGrid')).toEqual([['ta-a', 0], ['ta-a', 2], ['ta-a', 4], ['ta-a', 6], ['ta-a', 8]]);
+    });
+
+    it('a rhythm\'s rest of several beats is a Shh on each of them, all the one event', () => {
+        const gapped: PartMusic = { kind: 'rhythm', bars: false, definition: { version: 1, id: 'my-board', title: 'Gapped', tempo: 60, beatsPerBar: 4, countIn: 4, events: [
+            { id: 'a', beats: 1, onsets: [[0, 1]] }, { id: 'gap', beats: 3, onsets: [] }, { id: 'b', beats: 1, onsets: [[0, 1]] },
+        ] } };
+        const a = piece([{ ...drumPart, id: 'gapped', music: gapped, from: null }], { time: null });
+        expect(validateArrangement(a)).toEqual([]);
+        expect(rows(cardsOf(a, 'gapped'))).toEqual([['ta', 0, 1, 'a#0'], ['shh', 1, 1, 'gap#0'], ['shh', 2, 1, 'gap#0'], ['shh', 3, 1, 'gap#0'], ['ta', 4, 1, 'b#0']]);
+    });
+
+    it('a part that comes in late and rests to the end rests from where its own music ends, in its cards and on the stave', () => {
+        const late = entering(bellsPart, 2, 'silent');
+        expect(rows(cardsOf(piece([tunePart, late]), 'bells'))).toEqual([['do', 2, 2, 'card-1#0'], ['sol', 4, 2, 'card-2#0'], ['shh', 6, 1, null], ['shh', 7, 1, null]]);
+        expect(placementOf(piece([tunePart, late]), late)).toEqual({ from: 2, to: 8, repeats: [] });
+        // Played once it has finished where its music ends, and its place in the piece ends there.
+        expect(placementOf(piece([tunePart, entering(bellsPart, 2, 'once')]), entering(bellsPart, 2, 'once'))).toEqual({ from: 2, to: 6, repeats: [] });
+        expect(staveNotes(piece([tunePart, showing(late, STAVE)]), 'bells').notes).toEqual([
+            { at: 2, beats: 2, step: -2 }, { at: 4, beats: 2, step: 2 }, { at: 6, beats: 1, step: null }, { at: 7, beats: 1, step: null },
+        ]);
+        // A tune written in bars rests to the end as a board does: a rest in every box after it, to the piece's last.
+        const long = partOf(boardOf('pitch', 'Long', [['do', 4], ['re', 4], ['mi', 4], ['do', 4]]), { id: 'long' });
+        const resting = staveNotes(piece([long, entering(tunePart, 0, 'silent')]), 'tune');
+        expect(resting.notes.slice(WRITTEN.notes.length)).toEqual(Array.from({ length: 8 }, (_, i) => ({ at: 8 + i, beats: 1, step: null })));
+        expect(barEndOf(resting as StaveTune)).toBe(16);
+    });
+
+    it('the middle of three lanes that cannot show its part says why itself', () => {
+        const flat = showing(partOf(boardOf('pitch', 'Flat', [['do', 1]], { tonic: 63 }), { id: 'flat', name: 'Flat' }), STAVE);
+        const told = asThreeLanes(piece([drumPart, flat, bellsPart], { time: null }));
+        expect(told.ok === false ? told.why : '').toMatch(/^"Flat" cannot be shown on the stave\. Do is on E flat, a key of three flats\./);
+    });
+});
+
+describe('a piece in bars, on the stave: what the reading found', () => {
+    const six = boardOf('syllables', 'Six', [['ta'], ['ta'], ['ta-a'], ['ta'], ['ta']]);
+    const oneBar = staveMusicOf(tuneFrom([[2, 1], [3, 1], [4, 2]], { tonic: 60 }), { title: 'One bar', tempo: 80, sound: 'bell' });
+
+    it('the piece ends on a bar line, so a tune that rests to the end is written in whole bars and nothing stands past the last', () => {
+        const drum = partOf(six, { id: 'drum', name: 'Drum' });
+        const tune = entering(partOf(oneBar, { id: 'tune', name: 'Tune' }), 0, 'silent');
+        const a = piece([drum, tune]);
+        expect(validateArrangement(a)).toEqual([]);
+        expect(lengthOf(a)).toBe(8);
+        expect(findingsOf(a).map((f) => f.message)).toEqual(['"Drum" ends 2 beats before the end of bar 2. The piece goes on to the end of that bar, so it is 8 beats long: 2 bars of 4.']);
+        const drawn = staveNotes(a, 'tune') as StaveTune;
+        expect(barEndOf(drawn)).toBe(8);
+        // Its second bar is a bar of rest, and the piece plays the whole of it.
+        expect(restsOf(drawn)).toEqual([{ at: 4, beats: 4, kind: 'bar' }]);
+        // The drum has finished after six beats and shows nothing more; the beat goes on to the bar line.
+        expect(rows(cardsOf(a, 'drum')).map((r) => r[1])).toEqual([0, 1, 2, 4, 5]);
+        expect(soundOf(a).clicks).toHaveLength(12);
+    });
+
+    it('a part that plays once has finished where its music ends: on a stave with bars that bar is filled with rests, as written music is, and nothing is written after it', () => {
+        const three = partOf(boardOf('pitch', 'Three', [['do', 2], ['sol', 1]], { tonic: 60 }), { id: 'bells', name: 'Bells' });
+        const long = partOf(boardOf('syllables', 'Long', [['ta-a-a-a'], ['ta-a-a-a']]), { id: 'long', name: 'Long' });
+        const a = piece([long, showing(three, STAVE)]);
+        // In its cards it shows nothing after its third beat.
+        expect(rows(cardsOf(piece([long, three]), 'bells')).map((r) => [r[0], r[1], r[2]])).toEqual([['do', 0, 2], ['sol', 2, 1]]);
+        const drawn = staveNotes(a, 'bells') as StaveTune;
+        // No rest is added to its music: the two notes are all the lane was given.
+        expect(drawn.notes).toEqual([{ at: 0, beats: 2, step: -2 }, { at: 2, beats: 1, step: 2 }]);
+        // The stave fills the bar it ended in, and stops there: the piece's second bar is not written for it.
+        expect(restsOf(drawn)).toEqual([{ at: 3, beats: 1, kind: 'crotchet' }]);
+        expect(barEndOf(drawn)).toBe(4);
+        expect(lengthOf(a)).toBe(8);
+    });
+});
+
+describe('what the piece sounds like: what the reading found', () => {
+    const organ = (id: string) => partOf(boardOf('pitch', id, [['do', 4]], { sound: 'organ', tonic: 60 }), { id });
+    const LOUD = piece(['one', 'two', 'three', 'four', 'five', 'six'].map(organ), { time: null });
+    const withSound = (a: Arrangement, id: string, sound: Partial<Part['sound']>): Arrangement => ({ ...a, parts: a.parts.map((p) => (p.id === id ? hearing(p, sound) : p)) });
+
+    it('the piece is brought down by one number, whatever is heard of it: muting a part, or hearing one alone, makes no other louder', () => {
+        const all = mixOf(LOUD);
+        expect(all.master).toBeLessThan(0.7);
+        expect(all.held).toBe(1);
+        const others = [
+            mixOf(withSound(LOUD, 'six', { muted: true })),
+            mixOf(withSound(LOUD, 'six', { solo: true })),
+            mixOf(withSound(LOUD, 'six', { volume: 10 })),
+            mixOf(LOUD, { only: 'one' }),
+            mixOf(LOUD, { without: 'six' }),
+            mixOf({ ...LOUD, beat: false }),
+        ];
+        for (const m of others) expect([m.master, m.held, m.seconds]).toEqual([all.master, 1, all.seconds]);
+        // Five of the six organs are five sixths as loud as the six were: nothing was turned up to fill the room.
+        const raw = (hear: Parameters<typeof soundOf>[1], a = LOUD) => { const s = soundOf(a, hear); return mixHits(s.sounds, s.seconds); };
+        expect(apart(mixOf({ ...LOUD, beat: false }, { without: 'six' }).samples, raw({ without: 'six' }).map((v) => v * all.master))).toBe(0);
+        expect(peakOf(mixOf({ ...LOUD, beat: false }, { without: 'six' }).samples)).toBeCloseTo(peakOf(mixOf({ ...LOUD, beat: false }).samples) * 5 / 6, 6);
+        expect(peakOf(mixOf({ ...LOUD, beat: false }, { only: 'one' }).samples)).toBeCloseTo(peakOf(mixOf({ ...LOUD, beat: false }).samples) / 6, 6);
+    });
+
+    it('the whole piece is never held, to the last bit: the one number brings it to the ceiling as nearly as numbers multiply', () => {
+        // Pieces whose peak times their master number is the ceiling and one bit more: a second number just under 1 would
+        // be a second level in every resource made of the piece, for nothing.
+        const bells = (id: string) => partOf(boardOf('pitch', id, [['do', 1], ['mi', 1], ['sol', 2]], { sound: 'bell', tonic: 60 }), { id });
+        const held = (id: string) => partOf(boardOf('pitch', id, [['do', 4]], { sound: 'organ', tonic: 60 }), { id });
+        const struck = (id: string, instrument: string) => partOf(boardOf('syllables', id, [['ta'], ['ta-di'], ['ta-ka-di-mi'], ['ta']], { instrument }), { id });
+        const pieces = [
+            piece(['one', 'two', 'three', 'four', 'five', 'six'].map(bells), { time: null }),
+            piece([...['a', 'b', 'c', 'd'].map((id) => struck(id, 'claves')), ...['e', 'f', 'g', 'h'].map(held)], { time: null }),
+            piece([...['a', 'b', 'c', 'd'].map((id) => struck(id, 'drum')), ...['e', 'f', 'g', 'h'].map(held)], { time: null }),
+            LOUD,
+        ];
+        for (const a of pieces) {
+            const m = mixOf(a);
+            expect(m.master).toBeLessThan(1);
+            expect(m.held).toBe(1);
+            expect(peakOf(m.samples)).toBeCloseTo(MIX_CEILING, 9);
+        }
+    });
+
+    it('a mix that would still pass the ceiling is held: two hand drums and two xylophones are louder without the beat than with it', () => {
+        const drum = (id: string) => partOf(boardOf('syllables', id, [['ta'], ['ta-di'], ['ta-ka-di-mi'], ['ta']], { instrument: 'drum' }), { id });
+        const xylophone = (id: string) => partOf(boardOf('pitch', id, [['do', 4]], { sound: 'xylophone', tonic: 60 }), { id });
+        const withBeat = piece([drum('d1'), drum('d2'), xylophone('x1'), xylophone('x2')], { time: null });
+        const without: Arrangement = { ...withBeat, beat: false };
+        const all = mixOf(withBeat), quiet = mixOf(without);
+        // One number for the piece, with its beat or without: worked out with the beat, which every resource may have.
+        expect(all.master).toBeLessThan(0.9);
+        expect(quiet.master).toBe(all.master);
+        expect(all.held).toBe(1);
+        // Without the clicks the drums' first sounds are a little louder than with them: under the one number alone the
+        // mix would pass the ceiling. It is held to it, and says by how much.
+        const raw = soundOf(without);
+        const unheld = peakOf(mixHits(raw.sounds, raw.seconds)) * all.master;
+        expect(unheld).toBeGreaterThan(MIX_CEILING);
+        expect(quiet.held).toBeCloseTo(MIX_CEILING / unheld, 12);
+        expect(quiet.held).toBeLessThan(0.99);
+        expect(peakOf(quiet.samples)).toBeCloseTo(MIX_CEILING, 9);
+        expect(apart(quiet.samples, mixHits(raw.sounds, raw.seconds).map((v) => v * all.master * quiet.held))).toBeLessThan(1e-12);
+    });
+
+    it('two notes of one pitch held for different lengths are two sounds: the organ holds each as long as its own card says', () => {
+        const board = boardOf('pitch', 'Long and short', [['do', 4], ['do', 1], ['do', 4]], { sound: 'organ', tonic: 60 });
+        const a = piece([partOf(board, { id: 'held', name: 'Held' })], { time: null });
+        const own = pitchHitsOf({ ...(board.definition as PitchDefinition), tempo: 80, countIn: 4 }, 'organ');
+        const here = soundOf(a);
+        expect(here.sounds.map((h) => h.voice.length)).toEqual(own.bells.map((h) => h.voice.length));
+        expect(here.sounds[0].voice.length).toBeGreaterThan(here.sounds[1].voice.length);
+        // The two long ones are the one sound, struck twice; the short one is another.
+        expect(here.sounds[2].voice).toBe(here.sounds[0].voice);
+        expect(here.sounds[1].voice).not.toBe(here.sounds[0].voice);
+        expect(apart(mixHits(here.sounds, here.seconds), mixHits(own.bells, here.seconds))).toBe(0);
+    });
+
+    it('the track is one length whatever is heard of it: to the last sound of every part, heard or not', () => {
+        // A bell on the last beat rings on past the piece's own tail; the drum alone would end sooner.
+        const drum = partOf(boardOf('syllables', 'Four', [['ta'], ['ta'], ['ta'], ['ta']]), { id: 'drum', name: 'Drum' });
+        const bell = hearing(made('bell', tuneMusic(60, 4, [[null, 0, 3], [1, 0, 1]]), { as: 'cards', set: 'pitch' }), { voice: 'bell' });
+        const a = piece([drum, bell], { tempo: 160, countIn: 0, time: null });
+        const whole = soundOf(a).seconds;
+        expect(whole).toBeCloseTo(3 * 0.375 + 1.4 + 0.1, 10);
+        for (const hear of [{ without: 'bell' }, { only: 'drum' }, { only: 'bell' }, { without: 'drum' }] as const) {
+            expect(soundOf(a, hear).seconds, JSON.stringify(hear)).toBe(whole);
+            expect(mixOf(a, hear).samples, JSON.stringify(hear)).toHaveLength(Math.round(whole * 44100));
+        }
+        expect(soundOf(withSound(a, 'bell', { muted: true })).seconds).toBe(whole);
+    });
+
+    it('what is asked for by name is what is mixed', () => {
+        const { clicks, seconds } = soundOf(BAND);
+        const tune = mixOf(BAND, { only: 'tune' });
+        expect(apart(tune.samples, mixHits([...clicks, ...soundOf(BAND, { only: 'tune' }).sounds], seconds))).toBe(0);
+        expect(apart(tune.samples, mixOf(BAND).samples)).toBeGreaterThan(0.1);
+        expect(apart(mixOf(BAND, { without: 'tune' }).samples, mixHits([...clicks, ...soundOf(BAND, { without: 'tune' }).sounds], seconds))).toBe(0);
+        // A part turned down as far as it goes without being off is still heard, a hundredth as loud.
+        const quiet = soundOf(withSound(BAND, 'bells', { volume: 1 })).sounds;
+        expect(quiet).toHaveLength(14);
+        expect(quiet.slice(-2).map((h) => h.gain)).toEqual([0.3 * 0.01, 0.3 * 0.01]);
+    });
+
+    it('a rhythm\'s instrument takes its turns through its own part, so a part sounds the same alone as among the others', () => {
+        // Three claps, then another part of claps: the second starts on the first of the clap's variants, as its own board does.
+        const one = hearing(partOf(boardOf('syllables', 'One', [['ta'], ['ta-di']]), { id: 'one' }), { voice: 'clap' });
+        const two = hearing(partOf(boardOf('syllables', 'Two', [['ta'], ['ta'], ['ta'], ['ta'], ['ta']]), { id: 'two' }), { voice: 'clap' });
+        const a = piece([one, two], { time: null });
+        const all = soundOf(a).sounds.map((h) => h.voice);
+        const [first, second] = [all.slice(0, 3), all.slice(3)];
+        expect(second).toHaveLength(5);
+        expect(second[0]).toBe(first[0]);
+        expect(second[1]).toBe(first[1]);
+        expect(second[4]).toBe(second[0]);
+        expect(new Set(second.slice(0, 4)).size).toBe(4);
+        // Heard alone it is struck with the same turns, sound for sound.
+        const alone = soundOf(a, { only: 'two' }).sounds;
+        expect(alone.map((h) => h.at)).toEqual(soundOf(a).sounds.slice(3).map((h) => h.at));
+        expect(new Set(alone.slice(0, 4).map((h) => h.voice)).size).toBe(4);
+        expect(alone[4].voice).toBe(alone[0].voice);
+        const own = hitsOf({ ...(two.music.definition as RhythmDefinition), tempo: 80, countIn: 4 });
+        expect(apart(mixHits(soundOf(a, { only: 'two' }).sounds, 9), mixHits(own.claps, 9))).toBe(0);
+    });
+
+    it('a sound struck many times is one voice, worked out once, and the mix is the same to the last bit', () => {
+        // One bell a beat, again and again, under sixty-four beats: sixty-four hits of the one voice.
+        const long = partOf(boardOf('syllables', 'Long', Array.from({ length: 16 }, () => ['ta-a-a-a'] as const)), { id: 'long' });
+        const bell = entering(partOf(boardOf('pitch', 'One', [['do', 1]], { tonic: 60 }), { id: 'bell' }), 0, 'ostinato');
+        const a = piece([long, bell], { time: null });
+        const { clicks, sounds, seconds } = soundOf(a);
+        const bells = soundOf(a, { only: 'bell' }).sounds;
+        expect(bells).toHaveLength(64);
+        expect(new Set(bells.map((h) => h.voice)).size).toBe(1);
+        expect(new Set(clicks.map((h) => h.voice)).size).toBe(1);
+        expect(apart(mixOf(a).samples, mixHits([...clicks, ...sounds], seconds))).toBe(0);
+        // addHits is mixHits to the bit, and asks a voice for each of its samples once however often it is struck.
+        const into = new Float64Array(Math.round(seconds * 44100));
+        addHits(into, [...clicks, ...sounds]);
+        expect(apart(into, mixHits([...clicks, ...sounds], seconds))).toBe(0);
+        let asked = 0;
+        const counted: Voice = { length: 0.01, at: (t) => { asked++; return Math.sin(t * 5000); } };
+        const out = new Float64Array(44100);
+        addHits(out, Array.from({ length: 1000 }, (_, i) => ({ at: i / 1000, voice: counted, gain: 0.001 })));
+        expect(asked).toBe(441);
+        expect(samplesOf(counted)).toHaveLength(441);
+        // A sound before the start or over the end is added for as much of it as is on the track.
+        const edge = new Float64Array(10);
+        addHits(edge, [{ at: -3 / 44100, voice: { length: 5 / 44100, at: () => 1 }, gain: 1 }, { at: 8 / 44100, voice: { length: 5 / 44100, at: () => 1 }, gain: 2 }]);
+        expect([...edge]).toEqual([1, 1, 0, 0, 0, 0, 0, 0, 2, 2]);
+    });
+
+    it('several resources are made of one piece with its sounds worked out once: each is what a mix of its own would be', () => {
+        const mixer = mixerOf(BAND);
+        expect([mixer.master, mixer.seconds]).toEqual([1, soundOf(BAND).seconds]);
+        for (const hear of [null, { only: 'drum' }, { without: 'drum' }, { only: 'bells' }] as const) {
+            const made_ = mixer.mix(hear);
+            expect(apart(made_.samples, mixOf(BAND, hear).samples), JSON.stringify(hear)).toBe(0);
+            expect([made_.master, made_.held, made_.seconds]).toEqual([1, 1, mixer.seconds]);
+        }
+        // What one mix was given is its own: a second is not changed by writing on the first.
+        const first = mixer.mix();
+        first.samples.fill(9);
+        expect(peakOf(mixer.mix().samples)).toBeLessThan(1);
+        const loud = mixerOf(LOUD);
+        expect(apart(loud.mix().samples, mixOf(LOUD).samples)).toBe(0);
+        loud.mix().samples.fill(9);
+        expect(peakOf(loud.mix().samples)).toBeCloseTo(MIX_CEILING, 12);
+    });
+
+    it('the number that keeps a mix under the ceiling is 1 until the ceiling is passed', () => {
+        expect([roomFor(0), roomFor(0.5), roomFor(MIX_CEILING)]).toEqual([1, 1, 1]);
+        expect(roomFor(1.96)).toBe(0.5);
+        expect(roomFor(1)).toBe(MIX_CEILING);
+    });
+
+    it('a part this version cannot play is left out of the room the piece is given, and still said when it is to be heard', () => {
+        const odd = piece([hearing(drumPart, { voice: 'kazoo' }), tunePart]);
+        expect(() => mixerOf(odd)).not.toThrow();
+        expect(() => mixerOf(odd).mix()).toThrow('There is no instrument called "kazoo" to play "Drum".');
+        expect(apart(mixerOf(odd).mix({ only: 'tune' }).samples, mixOf(piece([tunePart]), { only: 'tune' }).samples)).toBe(0);
     });
 });

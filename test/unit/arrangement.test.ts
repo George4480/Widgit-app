@@ -3,7 +3,7 @@
 // what is heard, and what a teacher is told. No board, no card and no sound is used here: the parts are written out.
 import { describe, expect, it } from 'vitest';
 import {
-    ARRANGEMENT_LIMITS, ArrangementError, findingsOf, lengthOf, levelsOf, ownBeats, parseArrangement, placedEvents, scheduleOf, stateAt, timedEvents,
+    ARRANGEMENT_LIMITS, ArrangementError, findingsOf, lastEndOf, lengthOf, levelsOf, ownBeats, parseArrangement, placedEvents, scheduleOf, stateAt, timedEvents,
     validateArrangement, type Arrangement, type Part, type PartMusic, type WhenShorter,
 } from '../../src/music/arrangement';
 import type { PitchDefinition } from '../../src/music/pitch';
@@ -379,5 +379,190 @@ describe('what a teacher is told', () => {
         ]);
         expect(findingsOf(piece([part('bells', BELLS), part('drum', rhythm([[1, ON]]), 3, 'ostinato')]))).toEqual([]);
         expect(findingsOf(piece([part('tune', TUNE), part('drum', DRUM, 0, 'ostinato')], { time: 4 }))).toEqual([]);
+    });
+});
+
+// ---- What an independent reading of the above found (27 December 2026), each as what should hold ----
+
+describe('the check takes nothing on trust: what the reading found it let through', () => {
+    const words = (n: number): string => 'a'.repeat(n);
+
+    it('a name, an id, a title and a voice are each as long as they may be and no longer', () => {
+        expect(said(spoiled((a) => { a.parts[0].name = words(60); }))).toEqual([]);
+        expect(said(spoiled((a) => { a.parts[0].name = words(61); }))).toEqual(['parts[0].name: must be some words, up to 60 characters.']);
+        expect(said(spoiled((a) => { a.parts[0].id = words(64); }))).toEqual([]);
+        expect(said(spoiled((a) => { a.parts[0].id = words(65); }))).toEqual(['parts[0].id: must be lower-case words joined by hyphens, up to 64 characters.']);
+        expect(said(spoiled((a) => { a.id = words(64); a.title = words(120); }))).toEqual([]);
+        expect(said(spoiled((a) => { a.id = words(65); a.title = words(121); }))).toEqual([
+            'id: must be lower-case words joined by hyphens, up to 64 characters.',
+            'title: must be some words, up to 120 characters.',
+        ]);
+        expect(said(spoiled((a) => { a.parts[0].sound.voice = words(40); }))).toEqual([]);
+        expect(said(spoiled((a) => { a.parts[0].sound.voice = words(41); }))).toEqual(['parts[0].sound.voice: must name what plays it, in lower-case words joined by hyphens.']);
+    });
+
+    it('a date that has the shape of one and is not one is refused; the file a part came from is a name, or is left out', () => {
+        const from = { set: 'syllables', title: 'My Syllable board', digest: `sha256:${'0123456789abcdef'.repeat(4)}` };
+        const on = (date: unknown) => said(spoiled((a) => { a.parts[0].from = { ...from, on: date }; }));
+        const no = ['parts[0].from.on: must be a date and time, as 2026-12-27T21:00:00.000Z.'];
+        for (const date of ['2026-13-45T25:61:61Z', '2026-02-30T12:00:00Z', '2026-12-27T24:00:00Z', '2026-12-27T21:00:00+01:00', '2026-12-27', 20261227]) expect(on(date), String(date)).toEqual(no);
+        for (const date of ['2026-12-27T21:00:00Z', '2026-12-27T21:00:00.5Z', '2026-12-27T21:00:00.000Z', '2024-02-29T23:59:59.999Z']) expect(on(date), date).toEqual([]);
+        expect(said(spoiled((a) => { a.parts[0].from = { ...from, file: 'Year 3 drums.json' }; }))).toEqual([]);
+        expect(said(spoiled((a) => { a.parts[0].from = { ...from, file: words(200) }; }))).toEqual([]);
+        for (const file of ['', '  ', words(201), 7]) expect(said(spoiled((a) => { a.parts[0].from = { ...from, file }; })), String(file)).toEqual(['parts[0].from.file: must be a file\'s name, up to 200 characters.']);
+    });
+
+    it('minus nought is not the nought a file gives back, so it is no beat, no count and no level', () => {
+        expect(said(spoiled((a) => { a.parts[2].entry.at = -0; }))).toEqual(['parts[2].entry.at: must be a whole number of beats from 0 to 800.']);
+        expect(said(spoiled((a) => { a.countIn = -0; }))).toEqual(['countIn: must be a whole number of beats from 0 to 8.']);
+        expect(said(spoiled((a) => { a.parts[0].sound.volume = -0; }))).toEqual(['parts[0].sound.volume: must be a whole number from 0 to 100.']);
+        expect(said(spoiled((a) => { a.parts[2].entry.at = 0; a.countIn = 0; a.parts[0].sound.volume = 0; }))).toEqual([]);
+    });
+
+    it('written pitches have no do: they are kept as steps from middle C, and filed anywhere else they are refused', () => {
+        const cards = (tonic: number): PartMusic => ({ kind: 'pitch', definition: tuneOf(tonic, 4, [[3, 0, 4]]), bars: false, tonal: 'written' });
+        expect(said(piece([part('notes', cards(60))]))).toEqual([]);
+        for (const tonic of [62, 48, 72]) expect(said(piece([part('notes', cards(tonic))])), String(tonic)).toEqual(['parts[0].music.definition.tonic: must be 60 (middle C) for written pitches: they have no do, and are kept as steps from middle C.']);
+        // Do may be on any pitch, and a key may be any key: it is only pitches with no do that are filed in one place.
+        expect(said(piece([part('bells', bells(62, [[3, 0, 4]]))]))).toEqual([]);
+        expect(said(piece([part('tune', written(4, 62, [[3, 0, 4]]))], { time: 4 }))).toEqual([]);
+    });
+
+    it('a part written in bars is whole bars long, so it ends, and an ostinato of it starts again, on a bar line', () => {
+        const six = written(4, 60, [[1, 0, 4], [3, 0, 2]]);
+        expect(said(piece([part('six', six)], { time: 4 }))).toEqual(['parts[0].music.definition.events: last 6 beats, which is not a whole number of bars of 4: a part written in bars ends at the end of a bar.']);
+        expect(said(piece([part('long', bells(60, [[1, 0, 4], [2, 0, 4], [3, 0, 4]])), part('six', six, 0, 'ostinato')], { time: 4 }))).toHaveLength(1);
+        expect(said(piece([part('three', written(3, 60, [[1, 0, 2], [2, 0, 1], [3, 0, 3]]))], { time: 3 }))).toEqual([]);
+        // A whole number of bars, again and again: every pass starts on a bar line, and a note is never cut by one that was not there.
+        const eight = piece([part('long', bells(60, [[1, 0, 4], [2, 0, 4], [3, 0, 4], [4, 0, 4]])), part('tune', TUNE, 0, 'ostinato')], { time: 4 });
+        expect(said(eight)).toEqual([]);
+        expect(placedEvents(eight, eight.parts[1]).filter((e) => e.id === 'note-1').map((e) => e.at)).toEqual([0, 8]);
+        // A board of cards has no bars of its own, and may be any length in a piece with bars.
+        expect(said(piece([part('bells', bells(60, [[1, 0, 2], [5, 0, 1]])), part('tune', TUNE)], { time: 4 }))).toEqual([]);
+    });
+
+    it('a rhythm written in bars is held to the piece\'s time as a tune is', () => {
+        const barred: PartMusic = { kind: 'rhythm', definition: rhythmOf([[1, ON], [1, ON], [2, ON]]), bars: true };
+        expect(said(piece([part('drum', barred)], { time: 4 }))).toEqual([]);
+        expect(said(piece([part('drum', barred)], { time: 2 }))).toEqual(['parts[0].music.definition.beatsPerBar: is its own time (4 beats in a bar), and the piece has 2: the parts of a piece share its time.']);
+        expect(said(piece([part('drum', barred)]))).toEqual(['parts[0].music.definition.beatsPerBar: is its own time (4 beats in a bar), and the piece has none: the parts of a piece share its time.']);
+    });
+});
+
+describe('a piece in bars is whole bars long', () => {
+    /** Six beats of cards in a piece of four in a bar: a bar and a half. */
+    const SIX = rhythm([[1, ON], [1, ON], [2, ON], [1, ON], [1, ON]]);
+    const on = (whenShorter: WhenShorter, time: number | null = 4) => piece([part('drum', SIX), part('bells', BELLS, 0, whenShorter)], { time });
+
+    it('it goes on to the end of the bar its last part ends in; with no bars it ends where that part does', () => {
+        expect([lastEndOf(on('once')), lengthOf(on('once'))]).toEqual([6, 8]);
+        expect([lastEndOf(on('once', null)), lengthOf(on('once', null))]).toEqual([6, 6]);
+        expect(lengthOf(on('once', 3))).toBe(6);
+        expect(lengthOf(on('once', 2))).toBe(6);
+        expect(lengthOf(on('once', 8))).toBe(8);
+        // An ostinato is still not counted, wherever it would have got to.
+        expect(lengthOf(piece([part('bells', BELLS), part('drum', SIX, 0, 'ostinato')], { time: 4 }))).toBe(4);
+        expect(lengthOf(piece([part('bells', BELLS, 1), part('drum', SIX, 0, 'ostinato')], { time: 4 }))).toBe(8);
+    });
+
+    it('to that bar line the beat goes on, an ostinato goes on, a part that rests goes on resting, and a part that plays once has finished', () => {
+        const a = piece([part('drum', SIX), part('bells', BELLS, 0, 'silent'), part('one', rhythm([[1, ON]]), 0, 'ostinato'), part('tune', TUNE, 0, 'once', { music: written(4, 55, [[1, 1, 4]]) })], { time: 4 });
+        expect(said(a)).toEqual([]);
+        const row = (i: number) => Array.from({ length: 9 }, (_, b) => stateAt(a, a.parts[i], b).charAt(0)).join('');
+        expect(row(0)).toBe('ppppppeee');
+        expect(row(1)).toBe('pppprrrre');
+        expect(row(2)).toBe('ppppppppe');
+        expect(row(3)).toBe('ppppeeeee');
+        expect(placedEvents(a, a.parts[2]).map((e) => e.at)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(placedEvents(a, a.parts[0]).map((e) => e.at)).toEqual([0, 1, 2, 4, 5]);
+        const s = scheduleOf({ ...a, countIn: 0 });
+        expect(s.totalBeats).toBe(8);
+        expect(s.clicks.filter((c) => c.accent).map((c) => c.beat)).toEqual([0, 4]);
+    });
+
+    it('the teacher is told where that is past the last part\'s end, and nothing where the parts end on a bar line', () => {
+        expect(findingsOf(on('once'))).toEqual([{
+            code: 'ends-with-its-bar', parts: ['drum'],
+            message: '"Drum" ends 2 beats before the end of bar 2. The piece goes on to the end of that bar, so it is 8 beats long: 2 bars of 4.',
+        }]);
+        const two = piece([part('drum', rhythm([[1, ON], [2, ON]])), part('more', rhythm([[2, ON], [1, ON]]))], { time: 4, countIn: 4 });
+        expect(findingsOf(two)).toEqual([{
+            code: 'ends-with-its-bar', parts: ['drum', 'more'],
+            message: '"Drum" and "More" end 1 beat before the end of bar 1. The piece goes on to the end of that bar, so it is 4 beats long: 1 bar of 4.',
+        }]);
+        expect(findingsOf(on('once', null))).toEqual([]);
+        // Six beats are two whole bars of three: nothing is said of where the piece ends (its count-in of four is another matter).
+        expect(findingsOf(on('once', 3)).map((f) => f.code)).toEqual(['count-in-part-bar']);
+        expect(findingsOf({ ...on('once', 3), countIn: 3 })).toEqual([]);
+        expect(findingsOf(piece([part('tune', TUNE), part('drum', DRUM, 0, 'ostinato')], { time: 4 }))).toEqual([]);
+    });
+
+    it('an ostinato may come in during those last beats, and its room is counted from where it comes in', () => {
+        expect(said(piece([part('drum', SIX), part('one', rhythm([[1, ON]]), 7, 'ostinato')], { time: 4 }))).toEqual([]);
+        expect(said(piece([part('drum', SIX), part('one', rhythm([[1, ON]]), 8, 'ostinato')], { time: 4 }))).toEqual([
+            'parts[1].entry.at: is beat 8, and the piece has ended by then (it is 8 beats long): an ostinato does not make the piece longer.',
+        ]);
+        // Four beats of pattern coming in on beat 5 of eight: three beats of room, so it never gets through once. From beat 4 it would.
+        const late = (at: number) => findingsOf(piece([part('bells', bells(60, [[1, 0, 4], [5, 0, 4]])), part('drum', DRUM, at, 'ostinato')])).map((f) => f.code);
+        expect(late(5)).toEqual(['ostinato-cut-short']);
+        expect(late(4)).toEqual([]);
+        expect(late(2)).toEqual(['ostinato-ends-part-way']);
+    });
+
+    it('how long a piece may run is counted to that bar line', () => {
+        // 40 beats a minute: 300 seconds is 200 beats, 196 after a count-in of 4. A part ending on beat 194 ends the piece on 196 in 4s.
+        expect(said(piece([part('drum', rhythm([[2, ON]]), 192)], { tempo: 40, time: 4 }))).toEqual([]);
+        expect(said(piece([part('drum', rhythm([[2, ON]]), 195)], { tempo: 40, time: 4 }))).toEqual(['parts: make the piece run longer than 300 seconds.']);
+        expect(said(piece([part('drum', rhythm([[2, ON]]), 195)], { tempo: 40 }))).toEqual(['parts: make the piece run longer than 300 seconds.']);
+        expect(said(piece([part('drum', rhythm([[1, ON]]), 195)], { tempo: 40 }))).toEqual([]);
+    });
+});
+
+describe('the count-in and the bars', () => {
+    it('a count-in of whole bars, or none, needs no word; any other is said as it will be counted', () => {
+        const three = (countIn: number) => findingsOf(piece([part('tune', written(3, 60, [[1, 0, 3], [2, 0, 3]]))], { time: 3, countIn }));
+        expect(three(3)).toEqual([]);
+        expect(three(6)).toEqual([]);
+        expect(three(0)).toEqual([]);
+        expect(three(4)).toEqual([{ code: 'count-in-part-bar', parts: [], message: 'The count-in is 4 beats and the piece has 3 beats in a bar, so it is counted "3, 1, 2, 3" and the piece starts on the next 1.' }]);
+        expect(findingsOf({ ...BAND, countIn: 2 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['The count-in is 2 beats and the piece has 4 beats in a bar, so it is counted "3, 4" and the piece starts on the next 1.']);
+        expect(findingsOf({ ...BAND, countIn: 1 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['The count-in is 1 beat and the piece has 4 beats in a bar, so it is counted "4" and the piece starts on the next 1.']);
+        // A piece with no bars has no bar for its count to be part of.
+        expect(findingsOf(piece([part('drum', DRUM), part('bells', BELLS)], { countIn: 3 }))).toEqual([]);
+    });
+
+    it('what is said is what is played: the accents of the count are the 1s it names', () => {
+        // Counted "3, 1, 2, 3": the second click is the 1. Two bars of four counted in: both their first beats.
+        expect(scheduleOf(piece([part('tune', written(3, 60, [[1, 0, 3]]))], { time: 3, countIn: 4 })).clicks.map((c) => (c.accent ? '1' : '.')).join('')).toBe('.1..1..');
+        expect(scheduleOf({ ...BAND, countIn: 8 }).clicks.filter((c) => c.accent).map((c) => c.beat)).toEqual([0, 4, 8, 12]);
+    });
+});
+
+describe('what is heard: a name, a level and a mark', () => {
+    const levels = (a: Arrangement, hear?: Parameters<typeof levelsOf>[1]) => Object.fromEntries(levelsOf(a, hear));
+    const mixed = (over: Record<string, Partial<Part['sound']>>): Arrangement => ({ ...BAND, parts: BAND.parts.map((p) => ({ ...p, sound: { ...p.sound, ...over[p.id] } })) });
+
+    it('a name that is no part of the piece is refused: it is not silence, and it is not the whole piece', () => {
+        for (const hear of [{ only: 'drums' }, { without: 'drums' }, { only: '' }, { without: 'Drum' }]) {
+            expect(() => levelsOf(BAND, hear), JSON.stringify(hear)).toThrow(ArrangementError);
+        }
+        expect(() => levelsOf(BAND, { only: 'drums' })).toThrow('hear: names "drums", which is no part of this piece.');
+        expect(levels(BAND, { only: 'drum' })).toEqual({ drum: 1, tune: 0, bells: 0 });
+    });
+
+    it('a part\'s level is its own volume however it comes to be heard, to the last hundredth', () => {
+        const quiet = mixed({ drum: { volume: 40 }, bells: { volume: 1 }, tune: { volume: 99 } });
+        expect(levels(quiet)).toEqual({ drum: 0.4, tune: 0.99, bells: 0.01 });
+        expect(levels(quiet, { without: 'tune' })).toEqual({ drum: 0.4, tune: 0, bells: 0.01 });
+        expect(levels(quiet, { only: 'bells' })).toEqual({ drum: 0, tune: 0, bells: 0.01 });
+    });
+
+    it('a part marked solo and turned right down is still the one marked: the others are not heard', () => {
+        expect(levels(mixed({ bells: { solo: true, volume: 0 } }))).toEqual({ drum: 0, tune: 0, bells: 0 });
+    });
+
+    it('a part that rests to the end is resting on the piece\'s last beat, and has ended only after it', () => {
+        const a = piece([part('tune', TUNE), part('bells', BELLS, 0, 'silent')], { time: 4 });
+        expect([stateAt(a, a.parts[1], 7), stateAt(a, a.parts[1], 8)]).toEqual(['resting', 'ended']);
     });
 });

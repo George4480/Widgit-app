@@ -11,18 +11,23 @@
 //   board is not touched by being read. What the copy's numbers mean is said from what the board was made as, and a
 //   digest of the board's music as it was is kept, so the copy can be told from the board as it is later.
 // - `laneOf` is what a part's lane shows: its cards, each on its own beat of the piece, or its tune on the stave. A
-//   part that has not come in yet, or that rests to the end, shows a rest on each of those beats. They are not events
-//   of its music, and are marked so. A part that has finished shows nothing more.
-// - `soundOf` and `mixOf` are what is heard: each part on its own sound at its own level, on the piece's one beat.
+//   part that has not come in yet shows nothing: waiting is not resting (the owner, 28 December 2026: a Shh on each of
+//   those beats "conflates two different musical states"), and where it comes in is the arrangement's to say
+//   (placementOf). A part that plays once and then shows rests has a rest on each beat that is left: they are not
+//   events of its music, and are marked so. A part that has finished shows nothing more; on a stave with bars, the bar
+//   it finished in is filled with rests first, as written music is, and nothing is written after that bar.
+// - `soundOf` and `mixOf` are what is heard: each part on its own sound at its own level, on the piece's one beat. How
+//   long the track runs and how far the piece is brought down to stay under 1 are the whole piece's, whatever is heard
+//   of it: a part is as loud alone, and among all but one, as it is with every part playing.
 //
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { LEVELS } from '../audio/levels';
-import { mixHits, peakOf, type Hit } from '../audio/synth';
+import { SAMPLE_RATE, addHits, peakOf, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
-    lengthOf, levelsOf, ownBeats, placedEvents, scheduleOf, timedEvents,
+    ARRANGEMENT_VERSION, lengthOf, levelsOf, ownBeats, placedEvents, scheduleOf, timedEvents, validateArrangement,
     type Arrangement, type Hear, type Part, type PartMusic, type Representation, type Tonal,
 } from '../music/arrangement';
 import { frequencyOf, midiOf, type PitchDefinition } from '../music/pitch';
@@ -36,7 +41,7 @@ import { instrumentFor } from './instruments';
 import { REST_CARD, bellOf, saidCards, type LaneItem, type Lanes } from './lanes';
 import { BELL_CARDS, noteKey } from './pitch-cards';
 import { pitchSoundFor } from './pitch-sounds';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, SYLLABLE_RESOURCES } from './resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
 
 /** Something about a part that cannot be done, in words a teacher can act on. */
 export class PartError extends Error {
@@ -84,10 +89,14 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
  * It starts as it was made: heard on the board's own instrument or sound, at full level; shown as the board showed it;
  * coming in on the piece's first beat and played once. Nothing repeats until a teacher says so.
  *
- * `id` names the part for good in its arrangement, `name` is what its lane is called (the board's title if left out),
- * and `on` is when it is brought in, where that is to be kept.
+ * `id` names the part for good in its arrangement, and `name` is what its lane is called: the board's title if left out,
+ * or as much of it as a part's name holds. `on` is when it is brought in, and `file` the name of the file it came from,
+ * where those are to be kept.
+ *
+ * The part it gives is one a piece can hold (validateArrangement), or a PartError says why not: a board is whatever was
+ * found in a file, and nothing of it is taken on trust.
  */
-export function partOf(resource: BoardResource, as: { readonly id: string; readonly name?: string; readonly on?: string }): Part {
+export function partOf(resource: BoardResource, as: { readonly id: string; readonly name?: string; readonly on?: string; readonly file?: string }): Part {
     let music: PartMusic;
     const written = resource.stave !== undefined;
     if (resource.kind === 'rhythm') {
@@ -102,16 +111,29 @@ export function partOf(resource: BoardResource, as: { readonly id: string; reado
     const shown: Representation = resource.stave
         ? { as: 'stave', colours: resource.stave.colours, names: resource.stave.names }
         : { as: 'cards', set: resource.set };
-    return {
+    const part: Part = {
         id: as.id,
-        name: as.name ?? resource.definition.title,
+        name: as.name ?? String(resource.definition.title).trim().slice(0, PART_NAME_MOST).trim(),
         music,
-        from: { set: written ? 'stave' : resource.set, title: resource.definition.title, digest: digestOf(resource), ...(as.on !== undefined ? { on: as.on } : {}) },
+        from: {
+            set: written ? 'stave' : resource.set, title: resource.definition.title, digest: digestOf(resource),
+            ...(as.on !== undefined ? { on: as.on } : {}), ...(as.file !== undefined ? { file: as.file } : {}),
+        },
         entry: { at: 0, whenShorter: 'once' },
         sound: { voice, volume: 100, muted: false, solo: false },
         shown,
     };
+    // Checked as a piece of this one part, in the part's own tempo and time: what is wrong with it is wrong in any piece.
+    const def = music.definition;
+    const [wrong] = validateArrangement({
+        version: ARRANGEMENT_VERSION, id: 'piece', title: 'A piece', tempo: def.tempo, countIn: def.countIn, time: music.bars ? def.beatsPerBar : null, beat: true, parts: [part],
+    });
+    if (wrong) throw new PartError(`This board cannot be a part of a piece as it is: ${wrong.path.replace(/^parts\[0\]\.?/, '') || 'it'} ${wrong.message}`);
+    return part;
 }
+
+/** The most characters a part's name holds (src/music/arrangement.ts): a board's title may be twice as long. */
+const PART_NAME_MOST = 60;
 
 // ---- What a part's lane shows ----
 
@@ -233,8 +255,9 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
             notes.push({ at, beats: Math.min(n.beats, end - at), step: n.step });
         }
     }
-    // Resting to the end is written: a rest in each box, so the stave goes on to the end of the piece. The beats before
-    // it comes in need nothing written: a box with no note in it before a tune's end is a rest as the stave draws it.
+    // Resting to the end is written: a rest in each box, so the stave goes on to the end of the piece. Nothing is written
+    // for the beats before it comes in. The stave itself fills an empty box before a tune's end with a rest; a drawing of
+    // the piece leaves those out before the part's entry (placementOf), since waiting is not resting.
     if (part.entry.whenShorter === 'silent') for (let b = part.entry.at + own; b < end; b++) notes.push({ at: b, beats: 1, step: null });
     return { ok: true, as: 'stave', tune: made(notes) };
 }
@@ -245,8 +268,8 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
  * they are cut at its bar lines.
  *
  * As cards: a card for each event on the beat it starts, for the beats it lasts; a rest of its music a Shh on each of
- * its beats. Before the part comes in, and after it where it rests to the end, a Shh on each beat that is no event of
- * its music (`event` is null). After a part that plays once has finished, nothing.
+ * its beats. After it, where it rests to the end, a Shh on each beat that is no event of its music (`event` is null).
+ * Before the part comes in, and after a part that plays once has finished, nothing: neither is a rest.
  */
 export function laneOf(arr: Arrangement, part: Part, style: LanesStyle = 'lanes'): LaneContent {
     const shown = part.shown;
@@ -257,7 +280,6 @@ export function laneOf(arr: Arrangement, part: Part, style: LanesStyle = 'lanes'
     const end = lengthOf(arr);
     const items: PartItem[] = [];
     const rest = (at: number, event: PartItem['event']): PartItem => ({ at, beats: 1, card: REST_CARD, tied: false, event });
-    for (let b = 0; b < Math.min(part.entry.at, end); b++) items.push(rest(b, null));
     for (const e of placedEvents(arr, part)) {
         const event = { id: e.id, pass: e.pass };
         const card = cards.get(e.id);
@@ -272,19 +294,26 @@ export function laneOf(arr: Arrangement, part: Part, style: LanesStyle = 'lanes'
 /**
  * An arrangement as the lanes are drawn today (src/lanes/draw.ts): cards over the stave over cards, the beats of the
  * piece their columns. It is the three lanes' drawing as it stands, given three parts instead of one tune three ways, so
- * it takes an arrangement of three parts shown in that order and no other; any other is told why. The drawing's labels
- * are still the sections' names: a part's own name on its lane is the drawing's to learn.
+ * it takes an arrangement of three parts shown in that order and no other; any other is told why. That drawing ties the
+ * top lane's held cards together and marks each of the bottom lane's with its length, so the top lane is cards a held
+ * sound is tied in (a rhythm's, or a tune's syllables) and the bottom lane cards that are each a note of some length
+ * (bells, hand signs, note cards). The drawing's labels are still the sections' names: a part's own name on its lane is
+ * the drawing's to learn.
  */
 export function asThreeLanes(arr: Arrangement, style: LanesStyle = 'lanes'): { readonly ok: true; readonly tune: DrawnTune; readonly lanes: Lanes } | { readonly ok: false; readonly why: string } {
-    const order = 'The lanes are drawn as cards, the stave and cards, one under another, so they show a piece of three parts in that order.';
+    const order = 'The lanes are drawn as cards that are tied when held, the stave, and cards that each say their length, one under another, so they show a piece of three parts in that order.';
     if (arr.parts.length !== 3) return { ok: false, why: order };
     const [top, middle, bottom] = arr.parts.map((p) => laneOf(arr, p, style));
     if (top.ok === false) return { ok: false, why: top.why };
     if (middle.ok === false) return { ok: false, why: middle.why };
     if (bottom.ok === false) return { ok: false, why: bottom.why };
     if (top.as !== 'cards' || middle.as !== 'stave' || bottom.as !== 'cards') return { ok: false, why: order };
+    if (heldCards(arr.parts[0]) || !heldCards(arr.parts[2])) return { ok: false, why: order };
     return { ok: true, tune: middle.tune, lanes: { rhythm: top.items, bells: bottom.items, beats: lengthOf(arr) } };
 }
+
+/** Whether a part is shown as cards that are each a note of some length (bells, hand signs, note cards), and not as cards tied together when held. */
+const heldCards = (part: Part): boolean => part.shown.as === 'cards' && resourceSetFor(part.shown.set)?.timing === 'held';
 
 // ---- What is heard ----
 
@@ -292,57 +321,153 @@ export function asThreeLanes(arr: Arrangement, style: LanesStyle = 'lanes'): { r
 const RING_OUT_SECONDS = 0.1;
 
 /**
- * The piece's sounds: the beat (where the piece has it on), and each part that is heard, on its own instrument or
- * pitched sound, at its own level. A rhythm is struck on each of its sounds, its instrument's variants taking turns
- * through the part as they do through a board. A tune's note sounds at the pitch its own music gives it, in its own key,
- * for as long as it is held. Every sound is where the piece's one tempo puts it (timedEvents).
+ * What a piece is made of in sound, whatever is heard of it: the beat's clicks, each part's own sounds at its full
+ * level (null for a part whose sound this version has not got), and how long its track runs.
  *
- * `hear` chooses what is heard over what the parts say of themselves (levelsOf): one part alone, or all but one.
- * A part sounds the same alone as it does among the others.
+ * A rhythm is struck on each of its sounds, its instrument's variants taking turns through the part as they do through
+ * a board. A tune's note sounds at the pitch its own music gives it, in its own key, for as long as it is held. Every
+ * sound is where the piece's one tempo puts it (timedEvents). A sound that is the same sound (an instrument's variant;
+ * a pitch held as long, on the same sound) is one voice however many times and in however many parts it is struck, so
+ * it is worked out once when the piece is mixed.
  */
-export function soundOf(arr: Arrangement, hear: Hear = null): { clicks: Hit[]; sounds: Hit[]; seconds: number } {
+function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[] | null>; seconds: number } {
     const sched = scheduleOf(arr);
+    const kits = new Map<string, Voice[]>();
+    const notes = new Map<string, Voice>();
+    const parts = new Map<string, Hit[] | null>();
+    let lastRing = 0;
+    for (const part of arr.parts) {
+        const timed = timedEvents(arr, part);
+        const hits: Hit[] = [];
+        if (part.music.kind === 'rhythm') {
+            const instrument = instrumentFor(part.sound.voice);
+            if (!instrument) { parts.set(part.id, null); continue; }
+            let voices = kits.get(instrument.id);
+            if (!voices) { voices = instrument.voices(); kits.set(instrument.id, voices); }
+            let n = 0;
+            for (const e of timed) for (const at of e.sounds) hits.push({ at, voice: voices[n++ % voices.length], gain: LEVELS.clap });
+        } else {
+            const sound = pitchSoundFor(part.sound.voice);
+            if (!sound) { parts.set(part.id, null); continue; }
+            for (const e of timed) {
+                const hz = frequencyOf(part.music.definition, e);
+                if (hz === null) continue;
+                const held = e.end - e.start;
+                const name = `${sound.id} ${hz} ${held}`;
+                let voice = notes.get(name);
+                if (!voice) { voice = sound.voice(hz, held); notes.set(name, voice); }
+                hits.push({ at: e.sounds[0], voice, gain: LEVELS.bellOverBeat });
+            }
+        }
+        for (const h of hits) lastRing = Math.max(lastRing, h.at + h.voice.length + RING_OUT_SECONDS);
+        parts.set(part.id, hits);
+    }
+    return { clicks: clickHits(sched), parts, seconds: Math.max(tracksSeconds(sched), lastRing) };
+}
+
+const noVoice = (part: Part): PartError => new PartError(`There is no ${part.music.kind === 'rhythm' ? 'instrument' : 'sound'} called "${part.sound.voice.slice(0, 40)}" to play "${part.name}".`);
+
+/** The sounds that are heard, of the whole piece's: the beat where the piece has it on, and each part that is heard, at its level. */
+function heardOf(arr: Arrangement, whole: ReturnType<typeof wholeSound>, hear: Hear): { clicks: Hit[]; sounds: Hit[] } {
     const levels = levelsOf(arr, hear);
     const sounds: Hit[] = [];
     for (const part of arr.parts) {
         const level = levels.get(part.id) ?? 0;
         if (level === 0) continue;
-        const timed = timedEvents(arr, part);
-        if (part.music.kind === 'rhythm') {
-            const instrument = instrumentFor(part.sound.voice);
-            if (!instrument) throw new PartError(`There is no instrument called "${part.sound.voice.slice(0, 40)}" to play "${part.name}".`);
-            const voices = instrument.voices();
-            let n = 0;
-            for (const e of timed) for (const at of e.sounds) sounds.push({ at, voice: voices[n++ % voices.length], gain: LEVELS.clap * level });
-        } else {
-            const sound = pitchSoundFor(part.sound.voice);
-            if (!sound) throw new PartError(`There is no sound called "${part.sound.voice.slice(0, 40)}" to play "${part.name}".`);
-            for (const e of timed) {
-                const hz = frequencyOf(part.music.definition, e);
-                if (hz !== null) sounds.push({ at: e.sounds[0], voice: sound.voice(hz, e.end - e.start), gain: LEVELS.bellOverBeat * level });
-            }
-        }
+        const hits = whole.parts.get(part.id);
+        if (!hits) throw noVoice(part);
+        for (const h of hits) sounds.push({ at: h.at, voice: h.voice, gain: h.gain * level });
     }
-    const lastRing = sounds.reduce((latest, h) => Math.max(latest, h.at + h.voice.length + RING_OUT_SECONDS), 0);
-    return { clicks: arr.beat ? clickHits(sched) : [], sounds, seconds: Math.max(tracksSeconds(sched), lastRing) };
+    return { clicks: arr.beat ? whole.clicks : [], sounds };
+}
+
+/**
+ * The piece's sounds: the beat (where the piece has it on), and each part that is heard, on its own instrument or
+ * pitched sound, at its own level.
+ *
+ * `hear` chooses what is heard over what the parts say of themselves (levelsOf): one part alone, or all but one. A part
+ * sounds the same alone as it does among the others, and the track is as long whatever is heard of it: to the end of
+ * the piece and of its last sound, of every part's, so the resources made for each group from one piece are one length.
+ * A part that is heard and whose sound this version has not got is a PartError; one that is not heard is passed over.
+ */
+export function soundOf(arr: Arrangement, hear: Hear = null): { clicks: Hit[]; sounds: Hit[]; seconds: number } {
+    const whole = wholeSound(arr);
+    return { ...heardOf(arr, whole, hear), seconds: whole.seconds };
 }
 
 /** The loudest a mix is let be: under 1, with a little room. */
 export const MIX_CEILING = 0.98;
 
+/** The number that brings samples down to the ceiling where they pass it, and 1 where they do not. */
+export const roomFor = (peak: number): number => (peak > MIX_CEILING ? MIX_CEILING / peak : 1);
+
 /**
- * The piece as samples. A board's levels are chosen so that one tune over the beat stays under 1 (src/audio/levels.ts);
- * several parts at once can pass it. Where they would, the whole mix is brought down together by one number (`master`),
- * so nothing is clipped and the parts keep their balance; where they would not, nothing is changed (`master` is 1).
+ * How near the ceiling counts as at it. `master` is the ceiling over the whole piece's peak, and that peak times
+ * `master` is the ceiling only as nearly as two rounded numbers multiply: a part in a billion over is the ceiling.
  */
-export function mixOf(arr: Arrangement, hear: Hear = null): { samples: Float64Array; seconds: number; master: number } {
-    const { clicks, sounds, seconds } = soundOf(arr, hear);
-    const samples = mixHits([...clicks, ...sounds], seconds);
-    const peak = peakOf(samples);
-    const master = peak > MIX_CEILING ? MIX_CEILING / peak : 1;
-    if (master !== 1) for (let i = 0; i < samples.length; i++) samples[i] *= master;
-    return { samples, seconds, master };
+const AT_CEILING = 1e-9;
+
+/** A piece mixed: the samples, and the two numbers they were brought down by. */
+export interface Mix {
+    readonly samples: Float64Array;
+    /** How long the track runs, in seconds: the whole piece's, whatever is heard of it. */
+    readonly seconds: number;
+    /**
+     * The one number the piece is brought down by: 1 where it needs none. It is the whole piece's, with the beat and every
+     * part at its full level, so it is the same whatever is muted, marked solo, turned down or chosen to be heard.
+     */
+    readonly master: number;
+    /**
+     * A second number, for this mix alone: 1, but where what is heard would still pass the ceiling under `master`. That
+     * is where sounds that quieten each other in the whole piece are heard without one another: two hand drums and two
+     * xylophones are a little louder with the beat's clicks left out than with them in. It is here so that nothing is
+     * ever clipped; such a mix is at the ceiling, a little quieter than `master` alone would make it, and says so.
+     */
+    readonly held: number;
 }
+
+/**
+ * A piece ready to be mixed more than once: for the whole ensemble, for one part alone, for all but one. What does not
+ * depend on what is heard is worked out once: every sound of the piece, how long its track runs, and `master`.
+ *
+ * A board's levels are chosen so that one tune over the beat stays under 1 (src/audio/levels.ts); several parts at once
+ * can pass it. `master` brings the whole piece under the ceiling together, so nothing is clipped and the parts keep
+ * their balance, and it is one number for the piece: muting a part, or hearing it alone, does not make another louder
+ * or quieter. Where the piece does not pass the ceiling nothing is changed (`master` is 1), and a part heard alone with
+ * the beat is its own board's track.
+ */
+export function mixerOf(arr: Arrangement): { readonly seconds: number; readonly master: number; mix(hear?: Hear): Mix } {
+    const whole = wholeSound(arr);
+    const frames = Math.round(whole.seconds * SAMPLE_RATE);
+    const made = new Map<Voice, Float64Array>();
+    // The whole piece as loud as it can be: the beat, and every part this version can play at its full level.
+    const full = new Float64Array(frames);
+    addHits(full, whole.clicks, made);
+    for (const part of arr.parts) addHits(full, whole.parts.get(part.id) ?? [], made);
+    const master = roomFor(peakOf(full));
+    return {
+        seconds: whole.seconds,
+        master,
+        mix(hear: Hear = null): Mix {
+            const { clicks, sounds } = heardOf(arr, whole, hear);
+            // Where everything is heard at its full level, that is the piece already added up: the same sounds in the same order.
+            const everything = arr.beat && arr.parts.every((p) => whole.parts.get(p.id)) && [...levelsOf(arr, hear).values()].every((level) => level === 1);
+            const samples = everything ? full.slice() : new Float64Array(frames);
+            if (!everything) {
+                addHits(samples, clicks, made);
+                addHits(samples, sounds, made);
+            }
+            const peak = peakOf(samples) * master;
+            const held = peak > MIX_CEILING * (1 + AT_CEILING) ? MIX_CEILING / peak : 1;
+            const by = master * held;
+            if (by !== 1) for (let i = 0; i < samples.length; i++) samples[i] *= by;
+            return { samples, seconds: whole.seconds, master, held };
+        },
+    };
+}
+
+/** The piece as samples, with what is heard chosen (mixerOf, for one mix). */
+export const mixOf = (arr: Arrangement, hear: Hear = null): Mix => mixerOf(arr).mix(hear);
 
 /**
  * What stands in the way of showing or playing an arrangement as it is, part by part, in words: a sound this version
