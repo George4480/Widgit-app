@@ -11,6 +11,9 @@
 const SHIFTS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 let noting = false;
 
+/** Whether the keyboard was used last, by the page's own note: true of a choice an arrow key has just reached, in every browser. */
+export const keysInUse = (): boolean => document.documentElement.hasAttribute('data-keys');
+
 /** Keeps the note from now on. Asked for more than once, it is kept once. */
 export function noteTheKeyboard(): void {
     if (noting) return;

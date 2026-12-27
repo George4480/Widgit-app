@@ -51,6 +51,30 @@ Marked to run in Firefox and WebKit as well: 23 tests in `resources.spec.ts`, `r
 `place.spec.ts`, `notation-make.spec.ts`, `rhythm-make.spec.ts` and `notation-lanes-start.spec.ts`. No step of
 theirs changed but those above.
 
+**What an independent reading of the above found (27 December), each seen before it was acted on.**
+
+- *A fault this work caused, mended.* The page's note of the keyboard left out the four keys that only shift
+  another, and not a key pressed while one is held. So a card pressed with the pointer was ringed at Ctrl+Z, at a
+  zoom key, or at Alt with a letter, where a browser rings nothing. A key under Ctrl, Cmd or Alt no longer counts.
+- *An older fault, in WebKit, mended.* A setting reached by the keyboard is brought into view with its words. The
+  page asked the browser whether the keyboard was in use, and WebKit does not say so of a choice an arrow reaches:
+  on a small phone the fifth key of "Do stays on" was ringed (since the mend above) and left 22 px under the foot
+  Done is in. The page now goes by its own note of the keyboard as well. A new test showed the fault in WebKit's
+  run before the mend, and passes in Firefox, where there was none. A press of the pointer still moves nothing.
+- *Three weak tests.* The settings' fit passed when they were fitted at opening only where the window is narrow,
+  and when they were fitted again at every change of size (which shuts a drawer a person had opened, at a phone's
+  address bar sliding away). The ring at an arrow was tried on "Do moves" and on the note lengths only. Each is
+  tried now, and the two breaks fail.
+- *A test that failed on arithmetic.* `notation-make.spec.ts`, "a note is tapped, then a pitch", asked for a note
+  length's radio button to be the whole tile to the last digit, by two routes of measuring. It passed four runs in
+  Firefox and failed the fifth by 7.6 millionths of a pixel. The first tap brings the tiles into view while the page
+  is still settling, and leaves the page at one of two places (seen in two runs of eight, and six); at one of them
+  Firefox's two routes differ by one step of its arithmetic. The two are compared to a hundredth of a pixel: a
+  button a fiftieth of a pixel short of its tile still fails.
+
+Not checked by the reader or here: Firefox and WebKit outside these tests, Safari itself, and a page zoomed so
+that its width is a part of a pixel off 700 or 1000 px.
+
 ## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
 
 **Where this comes from:** a third reader, set to read the last commit alone before this work was merged. It judged

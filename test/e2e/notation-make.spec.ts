@@ -1502,7 +1502,14 @@ test.describe('Notation Create on a phone @notation-make', () => {
         const under = (await keys(page).boundingBox())!;
         for (const [i, t] of tiles.entries()) {
             expect(Math.min(t.w, t.h), `${NOTE_LENGTHS[i]}: at least 44 px each way`).toBeGreaterThanOrEqual(44);
-            expect(await noteLength(page, i + 1).boundingBox(), `${NOTE_LENGTHS[i]}: the radio button is the whole tile`).toEqual({ x: t.x, y: t.y, width: t.w, height: t.h });
+            // To a hundredth of a pixel. The two are measured by two routes (the page's own, and the test tool's). The first
+            // tap brings the tiles into view while the page is still settling, and leaves it at one of two places (the
+            // tiles 372 px down the window in two runs of eight here, 100 px in the other six); at one of them Firefox's
+            // two routes came 7.6 millionths of a pixel apart, in one run of five. Asked to be equal to the last digit,
+            // the test failed on arithmetic, not on the tile.
+            const radio = (await noteLength(page, i + 1).boundingBox())!;
+            const apart = Math.max(Math.abs(radio.x - t.x), Math.abs(radio.y - t.y), Math.abs(radio.width - t.w), Math.abs(radio.height - t.h));
+            expect(apart, `${NOTE_LENGTHS[i]}: the radio button is the whole tile (${JSON.stringify(radio)} against ${JSON.stringify(t)})`).toBeLessThan(0.01);
             expect(t.y, `${NOTE_LENGTHS[i]}: in one row`).toBe(tiles[0].y);
             expect(t.y + t.h, `${NOTE_LENGTHS[i]}: over the keys`).toBeLessThanOrEqual(under.y);
             expect(t.x + t.w, `${NOTE_LENGTHS[i]}: on the screen`).toBeLessThanOrEqual(390);

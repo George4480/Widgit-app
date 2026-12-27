@@ -24,7 +24,7 @@ import {
 import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, type Mark, type Tap } from './rhythm-time';
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
 import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
-import { noteTheKeyboard } from './keyboard-ring';
+import { keysInUse, noteTheKeyboard } from './keyboard-ring';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
@@ -971,10 +971,12 @@ function buildSettings(): HTMLDialogElement {
     // browser brings in only what has the focus, which is the switch: a row of several lines was left with its
     // words under the foot on a small phone, and its top edge cut where the columns scroll.) The keyboard only. A
     // press on a switch gives it the focus as the button goes down: a row moved then is gone from under the pointer
-    // by the time the button comes up, and the press is lost.
+    // by the time the button comes up, and the press is lost. A choice reached by an arrow key is the keyboard's too,
+    // though WebKit does not say that a ring is due there (keyboard-ring.ts): by the page's own note it is brought in
+    // as well. On a small phone the fifth key of "Do stays on" was ringed, and left 22 px under the foot Done is in.
     form.addEventListener('focusin', (e) => {
         const at = e.target as HTMLElement;
-        if (at.matches(':focus-visible')) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });
+        if (at.matches(':focus-visible') || keysInUse()) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });
     });
     // Enter held down is one press here too: repeated on a setting or on Done it shut the settings that the same
     // held key had just opened, and repeated on "Check the tap timing" it opened that check again as it was shut.

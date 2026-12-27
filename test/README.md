@@ -1411,7 +1411,9 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   ring on the card it is on and none on the one it left, reached by Tab and then by an arrow (WebKit says a ring is
   due on the first and not on the next: the page's own note of the keyboard rings it there, and is tried alone where
   the browser can be made to say no ring is due: neither note nor ring after a press of the pointer or a key that
-  only shifts another, both after a key, the ring yellow with more contrast, neither after the next press); the
+  only shifts another, both after a key, the ring yellow with more contrast, neither after the next press; nor
+  after Ctrl+Z, Alt with a letter or a key under Cmd, which a browser rings nothing for), the ring tried on a key
+  and on a tempo's card as well as on the pair; the
   drawing of "Do stays" has do over the step of its key; and a device that kept "do
   stays on E flat" opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
   turned off.);
@@ -1466,7 +1468,15 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   WebKit left the page straight after a window was narrowed): opened at a phone's width they are a phone's, one
   drawer open and each name a button that opens its own and shuts the other; made wide while open, by the window's
   change of size alone, every group is open, no name is a button and a press on one does nothing; made narrow again,
-  the drawer left open is the one the focus is in;
+  the drawer left open is the one the focus is in; opened wide after a phone's width with nothing said, they are a
+  wide screen's (fitted at opening only where the window is narrow, they stayed a phone's); and a change of the
+  window's size that leaves its width a phone's leaves the drawer opened by its name open (fitted again at every
+  change of size, it was shut and the first opened);
+- on a small phone (320 x 480 and 360 x 640), the keys of "Do stays on" reached one after another by the arrow: each
+  chosen as it is reached, and clear of the foot Done is in and of the dialog's top, with the 7 px of its ring. It
+  runs in Firefox and WebKit too, and WebKit is where it matters: Chromium brings such a choice into view by itself,
+  WebKit does not, and the page did not either, since it asked the browser whether a ring was due (the fifth key was
+  22 px under the foot in WebKit's run of 27 December, before the mend);
 - the settings with a tap delay measured (120 ms, -150 ms, and none): 568 px tall at 1000, 1010, 1027, 1028 and 1280
   px wide by 600, nothing scrolling, the words on one line or two beside the button and inside their row;
 - the tap-timing check: Start and Done side by side, with the padding and letter size they had, at 1280 x 720,
