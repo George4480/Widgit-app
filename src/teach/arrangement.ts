@@ -27,7 +27,8 @@ import { LEVELS } from '../audio/levels';
 import { SAMPLE_RATE, addHits, peakOf, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
-    ARRANGEMENT_VERSION, lengthOf, levelsOf, ownBeats, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement,
+    ARRANGEMENT_VERSION, lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents,
+    validateArrangement,
     type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
 import { frequencyOf, midiOf, type PitchDefinition } from '../music/pitch';
@@ -211,9 +212,11 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
         return out;
     }
     if (Object.hasOwn(WRITTEN_CARDS, set)) {
+        // Written pitches are where the tune sounds in this piece: with its tonic put somewhere else, they are other cards.
+        const played = musicAsPlayed(part).definition as PitchDefinition;
         for (const e of m.definition.events) {
             if (e.degree === null) { out.set(e.id, null); continue; }
-            const card = WRITTEN_CARDS[set].get(midiOf(m.definition, e)!);
+            const card = WRITTEN_CARDS[set].get(midiOf(played, e)!);
             if (card === undefined) return `A note of "${part.name}" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.`;
             out.set(e.id, card);
         }
@@ -224,7 +227,9 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
 
 /** A part's tune as the stave draws it, where it falls in the piece. */
 function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { as: 'stave' }>): LaneContent {
-    const m = part.music;
+    // The stave writes pitches: the tune where it sounds in this piece, which is its own music's unless a teacher has
+    // put its tonic somewhere else.
+    const m = musicAsPlayed(part);
     if (m.kind !== 'pitch') return no(`"${part.name}" is a rhythm: it has no pitches to write on the stave.`);
     let once: readonly TuneNote[];
     let made: (notes: readonly TuneNote[]) => DrawnTune;
@@ -248,7 +253,7 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
     const end = lengthOf(arr);
     const own = ownBeats(part);
     const notes: TuneNote[] = [];
-    const passes = part.entry.whenShorter === 'ostinato' ? Infinity : 1;
+    const passes = passesOf(part);
     for (let pass = 0, from = part.entry.at; own > 0 && pass < passes && from < end; pass++, from += own) {
         for (const n of once) {
             const at = from + n.at;
@@ -322,6 +327,45 @@ export function asThreeLanes(arr: Arrangement, style: LanesStyle = 'lanes'): { r
 /** Whether a part is shown as cards that are each a note of some length (bells, hand signs, note cards), and not as cards tied together when held. */
 const heldCards = (part: Part): boolean => part.shown.as === 'cards' && resourceSetFor(part.shown.set)?.timing === 'held';
 
+// ---- Playing a piece from a beat ----
+
+/** What to play, and when each thing is heard, to play a piece from one of its beats. */
+export interface Playing {
+    /** The beat it is played from: -1 from before the first beat, with the count-in. */
+    readonly from: number;
+    /** The sound from there to the end of the track: a part of the mix, which is not copied. */
+    readonly samples: Float64Array;
+    /** Each click of the count-in, as it is counted: which it is (from 1), and when it is heard, in seconds from the start of `samples`. None when played from a beat of the piece. */
+    readonly counts: readonly { readonly count: number; readonly at: number }[];
+    /** Each beat of the piece from `from` on, and when it begins. */
+    readonly beats: readonly { readonly beat: number; readonly at: number }[];
+    /** When the piece's last beat ends: what is heard after that is the last sounds ringing on. */
+    readonly ends: number;
+}
+
+/**
+ * A mix of the piece (mixerOf) as it is played from beat `from`: from before the first beat (-1) the count-in is heard
+ * first; from a beat of the piece, the sound starts at that beat with no count-in, and a note struck before it that is
+ * still sounding goes on sounding, since the sound is the one mix played from part of the way in and nothing is struck
+ * again. Every time is worked out from the whole beats before it, as the mix's own are.
+ */
+export function playFrom(arr: Arrangement, mix: Pick<Mix, 'samples'>, from: number): Playing {
+    const length = lengthOf(arr);
+    const beatSeconds = 60 / arr.tempo;
+    const start = Number.isInteger(from) && from >= 0 ? Math.min(from, length - 1) : -1;
+    // The first sample played: the track's first, or the one the beat begins on.
+    const first = start < 0 ? 0 : Math.min(mix.samples.length, Math.round((arr.countIn + start) * beatSeconds * SAMPLE_RATE));
+    const zero = first / SAMPLE_RATE;
+    const at = (wholeBeats: number): number => wholeBeats * beatSeconds - zero;
+    return {
+        from: start,
+        samples: mix.samples.subarray(first),
+        counts: start < 0 ? Array.from({ length: arr.countIn }, (_, i) => ({ count: i + 1, at: at(i) })) : [],
+        beats: Array.from({ length: length - Math.max(start, 0) }, (_, i) => ({ beat: Math.max(start, 0) + i, at: at(arr.countIn + Math.max(start, 0) + i) })),
+        ends: at(arr.countIn + length),
+    };
+}
+
 // ---- The lanes of a piece, for any parts in any order ----
 
 /** A part's lane, as the lanes of a piece draw it (src/lanes/draw.ts, drawParts). */
@@ -385,10 +429,11 @@ export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): Piece
             const corner = set?.badge === 'top-right' ? { corner: 'top-right' as const } : {};
             return { ...base, content: { as: 'cards', items: lane.items, lengths: held, ties: !held, ...corner }, beats: last ? last.at + last.beats : 0 };
         }
-        // The stave goes on to the end of the piece where the part does (an ostinato, or one that rests to the end), and
-        // to the end of the part's own music where it plays once; in bars, its lines go on to the end of that bar, with
-        // nothing written after the part's last beat (the drawing leaves the stave's own rests out there: restsOf).
-        const upTo = part.entry.whenShorter === 'once' ? Math.min(end, part.entry.at + ownBeats(part)) : end;
+        // The stave goes on to the end of the piece where the part does (one that repeats to it, or rests to it), and
+        // to the end of the part's own music where it plays once or a set number of times; in bars, its lines go on to
+        // the end of that bar, with nothing written after the part's last beat (the drawing leaves the stave's own
+        // rests out there: restsOf).
+        const upTo = base.placement.to;
         const time = lane.tune.time;
         return { ...base, content: { as: 'stave', tune: lane.tune }, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
     });
@@ -440,7 +485,8 @@ const RING_OUT_SECONDS = 0.1;
  * level (null for a part whose sound this version has not got), and how long its track runs.
  *
  * A rhythm is struck on each of its sounds, its instrument's variants taking turns through the part as they do through
- * a board. A tune's note sounds at the pitch its own music gives it, in its own key, for as long as it is held. Every
+ * a board. A tune's note sounds at the pitch its own music gives it, in its own key (or from the tonic a teacher has
+ * put it on for this piece), for as long as it is held. Every
  * sound is where the piece's one tempo puts it (timedEvents). A sound that is the same sound (an instrument's variant;
  * a pitch held as long, on the same sound) is one voice however many times and in however many parts it is struck, so
  * it is worked out once when the piece is mixed.
@@ -464,8 +510,10 @@ function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[]
         } else {
             const sound = pitchSoundFor(part.sound.voice);
             if (!sound) { parts.set(part.id, null); continue; }
+            // Where the tune sounds in this piece: its own music's tonic, unless a teacher has put it somewhere else.
+            const played = musicAsPlayed(part).definition as PitchDefinition;
             for (const e of timed) {
-                const hz = frequencyOf(part.music.definition, e);
+                const hz = frequencyOf(played, e);
                 if (hz === null) continue;
                 const held = e.end - e.start;
                 const name = `${sound.id} ${hz} ${held}`;
@@ -482,7 +530,11 @@ function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[]
 
 const noVoice = (part: Part): PartError => new PartError(`There is no ${part.music.kind === 'rhythm' ? 'instrument' : 'sound'} called "${part.sound.voice.slice(0, 40)}" to play "${part.name}".`);
 
-/** The sounds that are heard, of the whole piece's: the beat where the piece has it on, and each part that is heard, at its level. */
+/**
+ * The sounds that are heard, of the whole piece's: the count-in; the beat under the parts, where the piece has it on;
+ * and each part that is heard, at its level. The count-in is heard whether or not the beat under the parts is: it is
+ * what brings everyone in, and a piece that wants none has a count-in of no beats.
+ */
 function heardOf(arr: Arrangement, whole: ReturnType<typeof wholeSound>, hear: Hear): { clicks: Hit[]; sounds: Hit[] } {
     const levels = levelsOf(arr, hear);
     const sounds: Hit[] = [];
@@ -493,12 +545,13 @@ function heardOf(arr: Arrangement, whole: ReturnType<typeof wholeSound>, hear: H
         if (!hits) throw noVoice(part);
         for (const h of hits) sounds.push({ at: h.at, voice: h.voice, gain: h.gain * level });
     }
-    return { clicks: arr.beat ? whole.clicks : [], sounds };
+    // The clicks are one for each beat in order, the count-in's first (scheduleOf).
+    return { clicks: arr.beat ? whole.clicks : whole.clicks.slice(0, arr.countIn), sounds };
 }
 
 /**
- * The piece's sounds: the beat (where the piece has it on), and each part that is heard, on its own instrument or
- * pitched sound, at its own level.
+ * The piece's sounds: the count-in, the beat under the parts (where the piece has it on), and each part that is heard,
+ * on its own instrument or pitched sound, at its own level.
  *
  * `hear` chooses what is heard over what the parts say of themselves (levelsOf): one part alone, or all but one. A part
  * sounds the same alone as it does among the others, and the track is as long whatever is heard of it: to the end of

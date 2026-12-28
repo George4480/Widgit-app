@@ -30,12 +30,19 @@
 // does what the teacher chose for it, and never repeats unless that was the choice:
 //
 //   - `once`      it has finished: nothing more is played, and nothing more is its to show;
-//   - `ostinato`  it starts again, as many times as the piece lasts, and stops where the piece does;
+//   - `ostinato`  it starts again: as many times as it says (`times`), and then it has finished; or, with no number,
+//                 for as long as the piece lasts, stopping where the piece does;
 //   - `silent`    it rests to the end of the piece, counting with the others.
 //
-// The piece lasts as long as its longest part that does not repeat, and where it has bars, to the end of the bar that
-// part ends in: a piece in bars does not stop part of the way through one. An ostinato goes on for as long as the others
-// do, so it never makes the piece longer, and a piece of ostinatos alone would have no end: it is refused.
+// The piece lasts as long as its longest part that ends by itself (one played once, or a set number of times), and
+// where it has bars, to the end of the bar that part ends in: a piece in bars does not stop part of the way through one.
+// A part that repeats for as long as the piece lasts never makes it longer. A teacher may say how long the piece is
+// instead (`ends`): never shorter than its parts that end by themselves take, so that nothing of them is cut off, and
+// the one way a piece whose every part repeats without a number has an end. Without it, such a piece is refused.
+//
+// A tune sounds where its own music puts it. A teacher may put its tonic somewhere else for this piece (a part's
+// `tonic`): the tune's own music is not changed by that, so what it was is always there to go back to, and nothing
+// moves a note unless a teacher says so.
 //
 // Where a sound falls is a whole number of beats and an exact fraction of a beat, as in a rhythm, and every time in
 // seconds is worked out from the beats before it, never by adding earlier times: parts of different lengths and
@@ -43,7 +50,7 @@
 //
 // Pure data and pure functions: nothing here touches the page, a sound or a file.
 
-import { keyName, validatePitch, type PitchDefinition } from './pitch';
+import { PITCH_LIMITS, keyName, validatePitch, type PitchDefinition } from './pitch';
 import { RHYTHM_LIMITS, validateRhythm, type Click, type Fraction, type Problem, type RhythmDefinition, type Schedule } from './rhythm';
 
 export const ARRANGEMENT_VERSION = 1;
@@ -103,9 +110,20 @@ export interface Part {
         /** The beat it comes in on: 0 is the piece's first beat. */
         readonly at: number;
         readonly whenShorter: WhenShorter;
+        /**
+         * For a part that repeats (`ostinato`): how many times its music is played in all, 2 or more. It has finished
+         * after the last. Left out, it repeats for as long as the piece lasts.
+         */
+        readonly times?: number;
     };
     readonly sound: PartSound;
     readonly shown: Representation;
+    /**
+     * For a tune that has a tonic (a key, or a do): the pitch its tonic sounds on in this piece, as a MIDI note number,
+     * where a teacher has put it somewhere other than where its own music has it. Left out, the tune sounds where it
+     * was made. Its music is not changed: the same notes of the same scale, from another tonic.
+     */
+    readonly tonic?: number;
 }
 
 export interface Arrangement {
@@ -119,11 +137,19 @@ export interface Arrangement {
     readonly countIn: number;
     /** Beats in a bar, where the piece has bars. Null where no part is written in bars and no time was chosen: it has none. */
     readonly time: number | null;
-    /** Whether the steady beat plays under the parts. */
+    /** Whether the steady beat plays under the parts. The count-in is heard either way. */
     readonly beat: boolean;
+    /**
+     * How many beats the piece lasts, where a teacher has said. Left out, it lasts as long as its longest part that ends
+     * by itself. It is never less than those parts take, and in a piece with bars it is whole bars.
+     */
+    readonly ends?: number;
     /** In the order of their lanes, the first at the top. */
     readonly parts: readonly Part[];
 }
+
+/** What says how long a piece is and where its parts fall in it. */
+export type Timeline = Pick<Arrangement, 'parts' | 'time' | 'ends'>;
 
 export const ARRANGEMENT_LIMITS = {
     tempo: RHYTHM_LIMITS.tempo,
@@ -136,6 +162,8 @@ export const ARRANGEMENT_LIMITS = {
     seconds: RHYTHM_LIMITS.seconds,
     /** The most beats a piece of that length can have, at the quickest tempo: no part comes in later. */
     beats: { max: Math.floor(RHYTHM_LIMITS.seconds * RHYTHM_LIMITS.tempo.max / 60) },
+    /** How many times a part that repeats a set number of times is played: twice at least, or it would not repeat. */
+    times: { min: 2, max: Math.floor(RHYTHM_LIMITS.seconds * RHYTHM_LIMITS.tempo.max / 60) },
 } as const;
 
 export class ArrangementError extends Error {
@@ -163,9 +191,9 @@ const isDate = (v: unknown): v is string => {
 /** The pitch written pitches are filed under: middle C. They have no do, and must be filed under something (compile-board.ts). */
 const WRITTEN_FILED_UNDER = 60;
 
-const ARRANGEMENT_KEYS = ['version', 'id', 'title', 'tempo', 'countIn', 'time', 'beat', 'parts'];
-const PART_KEYS = ['id', 'name', 'music', 'from', 'entry', 'sound', 'shown'];
-const ENTRY_KEYS = ['at', 'whenShorter'];
+const ARRANGEMENT_KEYS = ['version', 'id', 'title', 'tempo', 'countIn', 'time', 'beat', 'ends', 'parts'];
+const PART_KEYS = ['id', 'name', 'music', 'from', 'entry', 'sound', 'shown', 'tonic'];
+const ENTRY_KEYS = ['at', 'whenShorter', 'times'];
 const SOUND_KEYS = ['voice', 'volume', 'muted', 'solo'];
 const SOURCE_KEYS = ['set', 'title', 'digest', 'on', 'file'];
 
@@ -205,6 +233,8 @@ export function validateArrangement(raw: unknown): Problem[] {
     const time = raw.time === null ? null : inRange(raw.time, L.time) ? raw.time : undefined;
     if (time === undefined) bad('time', `must be a whole number of beats in a bar from ${L.time.min} to ${L.time.max}, or null for a piece with no bars.`);
     if (typeof raw.beat !== 'boolean') bad('beat', 'must be true or false.');
+    const said = raw.ends === undefined ? null : inRange(raw.ends, { min: 1, max: L.beats.max }) ? raw.ends : undefined;
+    if (said === undefined) bad('ends', `must be a whole number of beats from 1 to ${L.beats.max}, or left out for a piece that ends when its parts do.`);
 
     if (!Array.isArray(raw.parts) || raw.parts.length < L.parts.min) {
         bad('parts', 'must list at least one part.');
@@ -213,9 +243,10 @@ export function validateArrangement(raw: unknown): Problem[] {
     if (raw.parts.length > L.parts.max) bad('parts', `can hold at most ${L.parts.max} parts.`);
 
     const seen = new Set<string>();
-    /** The beat each part would end on, played once, where that can be told; and whether any part does not repeat. */
+    /** The beat the last part to end by itself ends on, where that can be told; and whether any part does. */
     let end = 0;
     let ends = false;
+    /** The parts that repeat for as long as the piece lasts. */
     const ostinatos: { at: string; from: number }[] = [];
     // An indexed loop, as a rhythm's events are read: a hole in the list is read as undefined and refused.
     for (let i = 0; i < raw.parts.length; i++) {
@@ -264,6 +295,13 @@ export function validateArrangement(raw: unknown): Problem[] {
             }
             if (isRecord(p.shown) && p.shown.as === 'stave' && m.kind !== 'pitch') bad(`${at}.shown`, 'cannot be the stave: a rhythm has no pitches to write on it.');
         }
+        // A tonic of the piece's own for a tune: only a tune that has one can be given another.
+        if (p.tonic !== undefined) {
+            if (!isRecord(m) || m.kind !== 'pitch') bad(`${at}.tonic`, 'is for a tune: a rhythm has no pitch, and is given none.');
+            else if (m.tonal === 'written') bad(`${at}.tonic`, 'is for a tune with a tonic: written pitches have no do to put anywhere else.');
+            else if (!inRange(p.tonic, PITCH_LIMITS.tonic)) bad(`${at}.tonic`, `must be a MIDI note number from ${PITCH_LIMITS.tonic.min} to ${PITCH_LIMITS.tonic.max} (60 is middle C).`);
+            else if (isRecord(m.definition) && p.tonic === m.definition.tonic) bad(`${at}.tonic`, 'is where the tune\'s own music has it already: it is left out for a tune that sounds where it was made.');
+        }
 
         const from = p.from;
         if (from !== null) {
@@ -281,6 +319,8 @@ export function validateArrangement(raw: unknown): Problem[] {
         const entry = p.entry;
         let comes: number | null = null;
         let when: WhenShorter | null = null;
+        /** How many times it is played, for a part that repeats a set number of times. */
+        let times: number | null = null;
         if (!isRecord(entry)) bad(`${at}.entry`, 'must say the beat the part comes in on and what it does where it is shorter than the piece.');
         else {
             for (const key of Object.keys(entry)) if (!ENTRY_KEYS.includes(key)) bad(`${at}.entry.${key}`, 'is not a part of an entry.');
@@ -291,10 +331,15 @@ export function validateArrangement(raw: unknown): Problem[] {
             }
             if (!WHEN_SHORTER.includes(entry.whenShorter as WhenShorter)) bad(`${at}.entry.whenShorter`, 'must be "once", "ostinato" or "silent".');
             else when = entry.whenShorter as WhenShorter;
+            if (entry.times !== undefined) {
+                if (entry.whenShorter !== 'ostinato') bad(`${at}.entry.times`, 'is for a part that repeats ("ostinato"): how many times its music is played.');
+                else if (!inRange(entry.times, L.times)) bad(`${at}.entry.times`, `must be a whole number of times from ${L.times.min} to ${L.times.max}, or left out for a part that repeats for as long as the piece lasts.`);
+                else times = entry.times;
+            }
         }
         if (comes !== null && own !== null && when !== null) {
-            if (when === 'ostinato') ostinatos.push({ at, from: comes });
-            else { ends = true; end = Math.max(end, comes + own); }
+            if (when === 'ostinato' && times === null) ostinatos.push({ at, from: comes });
+            else { ends = true; end = Math.max(end, comes + own * (times ?? 1)); }
         }
 
         const s = p.sound;
@@ -323,10 +368,20 @@ export function validateArrangement(raw: unknown): Problem[] {
     if (problems.length === 0) {
         // A piece in bars goes on to the end of the bar its longest part ends in (lengthOf).
         if (typeof time === 'number') end = wholeBars(end, time);
-        if (!ends) bad('parts', 'must have a part that does not repeat: the piece ends where its longest such part does, and a piece of ostinatos alone would have no end.');
-        else for (const o of ostinatos) if (o.from >= end) bad(`${o.at}.entry.at`, `is beat ${o.from}, and the piece has ended by then (it is ${plural(end, 'beat')} long): an ostinato does not make the piece longer.`);
-        if (ends && isInt(raw.tempo) && isInt(raw.countIn) && (raw.countIn + end) * 60 / raw.tempo > L.seconds) {
-            bad('parts', `make the piece run longer than ${L.seconds} seconds.`);
+        /** How long the piece is: as a teacher said, or as its parts that end by themselves make it. Null where neither says. */
+        let length: number | null = ends ? end : null;
+        if (typeof said === 'number') {
+            if (typeof time === 'number' && said % time !== 0) bad('ends', `is ${plural(said, 'beat')}, which is not a whole number of bars of ${time}: a piece in bars ends at the end of a bar.`);
+            else if (said < end) bad('ends', `is ${plural(said, 'beat')}, and the parts that end by themselves take ${plural(end, 'beat')}: a piece does not end before they have.`);
+            else length = said;
+        } else if (!ends) {
+            bad('parts', 'must have a part that does not repeat without end, or the piece must say how long it is (ends): the piece ends where its longest such part does, and a piece of ostinatos alone would have no end.');
+        }
+        if (problems.length === 0 && length !== null) {
+            for (const o of ostinatos) if (o.from >= length) bad(`${o.at}.entry.at`, `is beat ${o.from}, and the piece has ended by then (it is ${plural(length, 'beat')} long): an ostinato does not make the piece longer.`);
+            if (isInt(raw.tempo) && isInt(raw.countIn) && (raw.countIn + length) * 60 / raw.tempo > L.seconds) {
+                bad('parts', `make the piece run longer than ${L.seconds} seconds.`);
+            }
         }
     }
     return problems;
@@ -344,17 +399,28 @@ export function parseArrangement(raw: unknown): Arrangement {
 /** How many beats a part's own music lasts, once through. */
 export const ownBeats = (part: Pick<Part, 'music'>): number => part.music.definition.events.reduce((n: number, e: { readonly beats: number }) => n + e.beats, 0);
 
-/** The beat the last part to finish ends on, of the parts that do not repeat: an ostinato goes on for as long as the others do, so it is not counted. */
+/** How many times a part's music is played: once, unless it repeats; then as many times as it says, or without end (for as long as the piece lasts). */
+export const passesOf = (part: Pick<Part, 'entry'>): number => (part.entry.whenShorter !== 'ostinato' ? 1 : part.entry.times ?? Infinity);
+
+/** The beat a part's music ends on by itself, played as many times as it is: null for a part that repeats for as long as the piece lasts. */
+export function endsBy(part: Pick<Part, 'entry' | 'music'>): number | null {
+    const passes = passesOf(part);
+    return passes === Infinity ? null : part.entry.at + ownBeats(part) * passes;
+}
+
+/** The beat the last part to finish ends on, of the parts that end by themselves: one that repeats for as long as the piece lasts goes on as long as the others do, so it is not counted. */
 export function lastEndOf(arr: Pick<Arrangement, 'parts'>): number {
-    return arr.parts.reduce((end, p) => (p.entry.whenShorter === 'ostinato' ? end : Math.max(end, p.entry.at + ownBeats(p))), 0);
+    return arr.parts.reduce((end, p) => Math.max(end, endsBy(p) ?? 0), 0);
 }
 
 /**
- * How many beats the piece lasts: to the end of its longest part that does not repeat, and in a piece with bars, on to
- * the end of that bar. A piece in bars is whole bars long: its beat, its ostinatos and the parts that rest go on to the
- * bar line, and a part that plays once has finished where its own music ends (`findingsOf` says where that is short of it).
+ * How many beats the piece lasts: as a teacher said (`ends`); or to the end of its longest part that ends by itself, and
+ * in a piece with bars, on to the end of that bar. A piece in bars is whole bars long: its beat, its ostinatos and the
+ * parts that rest go on to the bar line, and a part that plays once has finished where its own music ends (`findingsOf`
+ * says where that is short of it).
  */
-export function lengthOf(arr: Pick<Arrangement, 'parts' | 'time'>): number {
+export function lengthOf(arr: Timeline): number {
+    if (arr.ends !== undefined) return arr.ends;
     const end = lastEndOf(arr);
     return arr.time === null ? end : wholeBars(end, arr.time);
 }
@@ -387,17 +453,17 @@ function eventsOf(music: PartMusic): { id: string; beats: number; onsets: readon
 
 /**
  * A part's events where they fall in the piece, in order: its music once from the beat it comes in on, and for an
- * ostinato again and again to the end of the piece. No event is split or joined. The one that is ever cut is the last
- * of an ostinato, where the piece ends part of the way through it: it stops with the piece, and a sound of it that would
- * fall after the end is left out.
+ * ostinato again, as many times as it says or to the end of the piece. No event is split or joined. The one that is
+ * ever cut is the last of an ostinato, where the piece ends part of the way through it: it stops with the piece, and a
+ * sound of it that would fall after the end is left out.
  */
-export function placedEvents(arr: Pick<Arrangement, 'parts' | 'time'>, part: Part): PlacedEvent[] {
+export function placedEvents(arr: Timeline, part: Part): PlacedEvent[] {
     const end = lengthOf(arr);
     const events = eventsOf(part.music);
     const own = events.reduce((n, e) => n + e.beats, 0);
     const out: PlacedEvent[] = [];
     if (own === 0) return out;
-    const passes = part.entry.whenShorter === 'ostinato' ? Infinity : 1;
+    const passes = passesOf(part);
     for (let pass = 0, from = part.entry.at; pass < passes && from < end; pass++, from += own) {
         let at = from;
         for (const e of events) {
@@ -415,7 +481,7 @@ export function placedEvents(arr: Pick<Arrangement, 'parts' | 'time'>, part: Par
 export interface Placement {
     /** The beat it comes in on. Before it the part is waiting, which is not resting: no rest of its music is there. */
     readonly from: number;
-    /** The beat after the last it plays or rests through: where its own music ends for a part that plays once, and the piece's end for one that repeats or rests to it. */
+    /** The beat after the last it plays or rests through: where its music ends for a part that plays it once or a set number of times, and the piece's end for one that repeats or rests to it. */
     readonly to: number;
     /** The beats it starts again on, in order: none unless it repeats. */
     readonly repeats: readonly number[];
@@ -426,13 +492,15 @@ export interface Placement {
  * again on. These are the arrangement's, and none of them is in the part's music: waiting, repeating and having finished
  * change nothing of the phrase that was brought in.
  */
-export function placementOf(arr: Pick<Arrangement, 'parts' | 'time'>, part: Part): Placement {
+export function placementOf(arr: Timeline, part: Part): Placement {
     const end = lengthOf(arr);
     const own = ownBeats(part);
     const from = Math.min(part.entry.at, end);
+    const passes = passesOf(part);
     const repeats: number[] = [];
-    if (part.entry.whenShorter === 'ostinato' && own > 0) for (let at = part.entry.at + own; at < end; at += own) repeats.push(at);
-    return { from, to: part.entry.whenShorter === 'once' ? Math.min(end, part.entry.at + own) : end, repeats };
+    if (own > 0) for (let pass = 1, at = part.entry.at + own; pass < passes && at < end; pass++, at += own) repeats.push(at);
+    const stops = endsBy(part);
+    return { from, to: part.entry.whenShorter === 'silent' || stops === null ? end : Math.min(end, stops), repeats };
 }
 
 /** What a part is doing on a beat of the piece. */
@@ -442,9 +510,10 @@ export type PartState = 'waiting' | 'playing' | 'resting' | 'ended';
  * What a part is doing on a beat of the piece (0 is its first): waiting to come in; playing its music; resting to the
  * end, where that was chosen for a part that is shorter; or ended, where it plays once and has finished.
  */
-export function stateAt(arr: Pick<Arrangement, 'parts' | 'time'>, part: Part, beat: number): PartState {
+export function stateAt(arr: Timeline, part: Part, beat: number): PartState {
     if (beat < part.entry.at) return 'waiting';
-    if (part.entry.whenShorter === 'ostinato' || beat < part.entry.at + ownBeats(part)) return beat < lengthOf(arr) ? 'playing' : 'ended';
+    const stops = endsBy(part);
+    if (stops === null || beat < stops) return beat < lengthOf(arr) ? 'playing' : 'ended';
     return part.entry.whenShorter === 'silent' && beat < lengthOf(arr) ? 'resting' : 'ended';
 }
 
@@ -453,7 +522,7 @@ export function stateAt(arr: Pick<Arrangement, 'parts' | 'time'>, part: Part, be
  * bar is accented where the piece has bars, counted from its first beat as a rhythm's are; a piece with no time has no
  * accent, since no beat of it is the first of anything. Its `events` are empty: each part's are its own (timedEvents).
  */
-export function scheduleOf(arr: Pick<Arrangement, 'tempo' | 'countIn' | 'time' | 'parts'>): Schedule {
+export function scheduleOf(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeline): Schedule {
     const beatSeconds = 60 / arr.tempo;
     const totalBeats = arr.countIn + lengthOf(arr);
     const clicks: Click[] = [];
@@ -474,7 +543,7 @@ export interface TimedEvent extends PlacedEvent {
  * the event's own fraction, at the piece's one tempo, as a rhythm's are (schedule, rhythm.ts): no part drifts from
  * another, whatever their lengths.
  */
-export function timedEvents(arr: Pick<Arrangement, 'tempo' | 'countIn' | 'time' | 'parts'>, part: Part): TimedEvent[] {
+export function timedEvents(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeline, part: Part): TimedEvent[] {
     const beatSeconds = 60 / arr.tempo;
     return placedEvents(arr, part).map((e) => {
         const startBeat = arr.countIn + e.at;
@@ -529,11 +598,31 @@ export interface Finding {
     readonly message: string;
 }
 
-/** A tune's tonic in words: the key it is written in, or where its do sounds. Written pitches have neither. */
-const tonalWords = (part: Part): string | null => {
+/**
+ * The pitch a tune's tonic sounds on in this piece (a MIDI note number): where a teacher has put it, or where its own
+ * music has it. Null for a rhythm, which has no pitch, and for written pitches, which have no do.
+ */
+export function tonicOf(part: Pick<Part, 'music' | 'tonic'>): number | null {
     if (part.music.kind !== 'pitch' || part.music.tonal === 'written') return null;
-    const name = keyName(part.music.definition.tonic);
-    return part.music.tonal === 'key' ? `"${part.name}" is in ${name} major` : `"${part.name}" has do on ${name}`;
+    return part.tonic ?? part.music.definition.tonic;
+}
+
+/**
+ * A part's music as it sounds in this piece: its own, and for a tune whose tonic a teacher has put somewhere else, the
+ * same notes of the same scale from that tonic. The part's own music is not changed by this, or by anything.
+ */
+export function musicAsPlayed(part: Pick<Part, 'music' | 'tonic'>): PartMusic {
+    const m = part.music;
+    if (m.kind !== 'pitch' || m.tonal === 'written' || part.tonic === undefined) return m;
+    return { ...m, definition: { ...m.definition, tonic: part.tonic } };
+}
+
+/** A tune's tonic in words: the key it is in, or where its do sounds, and whether that is this piece's doing. Written pitches have neither. */
+const tonalWords = (part: Part): string | null => {
+    const tonic = tonicOf(part);
+    if (tonic === null || part.music.kind !== 'pitch') return null;
+    const here = part.tonic !== undefined ? ' here' : '';
+    return part.music.tonal === 'key' ? `"${part.name}" is in ${keyName(tonic)} major${here}` : `"${part.name}" has do on ${keyName(tonic)}${here}`;
 };
 
 /**
@@ -546,21 +635,22 @@ const tonalWords = (part: Part): string | null => {
  * - An ostinato is longer than the rest of the piece, so it is never played once through.
  * - An ostinato is part of the way through its pattern when the piece ends.
  */
-export function findingsOf(arr: Pick<Arrangement, 'parts' | 'time' | 'countIn'>): Finding[] {
+export function findingsOf(arr: Pick<Arrangement, 'countIn'> & Timeline): Finding[] {
     const out: Finding[] = [];
-    const keyed = arr.parts.filter((p) => tonalWords(p) !== null);
-    const classes = new Set(keyed.map((p) => (((p.music.definition as PitchDefinition).tonic % 12) + 12) % 12));
+    const keyed = arr.parts.filter((p) => tonicOf(p) !== null);
+    const classes = new Set(keyed.map((p) => ((tonicOf(p)! % 12) + 12) % 12));
     if (classes.size > 1) {
         out.push({
             code: 'keys-differ', parts: keyed.map((p) => p.id),
-            message: `The tunes of this piece are not in one key: ${keyed.map((p) => tonalWords(p)).join('; ')}. Nothing has been moved: each sounds where its own music puts it.`,
+            message: `The tunes of this piece are not in one key: ${keyed.map((p) => tonalWords(p)).join('; ')}. ${keyed.some((p) => p.tonic !== undefined) ? 'No other has been moved.' : 'Nothing has been moved: each sounds where its own music puts it.'}`,
         });
     }
     const end = lengthOf(arr);
     if (arr.time !== null) {
         const last = lastEndOf(arr);
-        if (last < end) {
-            const longest = arr.parts.filter((p) => p.entry.whenShorter !== 'ostinato' && p.entry.at + ownBeats(p) === last);
+        // Said only where the bar line is what ended the piece: an ending a teacher chose needs no telling.
+        if (last < end && arr.ends === undefined) {
+            const longest = arr.parts.filter((p) => endsBy(p) === last);
             out.push({
                 code: 'ends-with-its-bar', parts: longest.map((p) => p.id),
                 message: `${longest.map((p) => `"${p.name}"`).join(' and ')} ${longest.length === 1 ? 'ends' : 'end'} ${plural(end - last, 'beat')} before the end of bar ${end / arr.time}. The piece goes on to the end of that bar, so it is ${plural(end, 'beat')} long: ${plural(end / arr.time, 'bar')} of ${arr.time}.`,
@@ -576,7 +666,8 @@ export function findingsOf(arr: Pick<Arrangement, 'parts' | 'time' | 'countIn'>)
         }
     }
     for (const p of arr.parts) {
-        if (p.entry.whenShorter !== 'ostinato') continue;
+        // Of the parts that repeat for as long as the piece lasts: one that repeats a set number of times ends by itself.
+        if (passesOf(p) !== Infinity) continue;
         const own = ownBeats(p);
         const room = end - p.entry.at;
         if (own === 0 || room <= 0) continue;

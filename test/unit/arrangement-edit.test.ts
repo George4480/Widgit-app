@@ -288,13 +288,29 @@ describe('taking a part out, copying it, and moving its lane', () => {
         expect(removePart(pieceOf([DRUM, 'drum.json']), 'part-1')).toBe(null);
     });
 
-    it('a piece needs a part that does not repeat: taking out the only one makes the first of the others play once, and says so', () => {
+    it('taking out the last part that ends by itself leaves the piece as long as it was, and says so: no part that is left is changed', () => {
         const repeating = done(setWhenShorter(done(setWhenShorter(BAND, 'part-1', 'ostinato')), 'part-3', 'ostinato'));
-        const two = done(removePart(done(removePart(repeating, 'part-4')), 'part-2'));
-        expect(two.parts.map((p) => [p.id, p.entry.whenShorter])).toEqual([['part-1', 'once'], ['part-3', 'ostinato']]);
-        const edit = removePart(done(removePart(repeating, 'part-4')), 'part-2');
-        expect(edit).toMatchObject({ ok: true, note: '"drum" now plays once: a piece needs a part that does not repeat, to say where it ends.' });
+        // The fruit goes first: the tune still says where the piece ends, so nothing else changes and nothing is said.
+        const three = removePart(repeating, 'part-4');
+        expect(three).toEqual({ ok: true, arr: { ...repeating, parts: repeating.parts.filter((p) => p.id !== 'part-4') } });
+        // The tune goes: the drum and the bells both repeat until the piece ends, so the piece says where that is.
+        const edit = removePart(done(three), 'part-2');
+        expect(edit).toMatchObject({ ok: true, note: 'Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".' });
+        const two = done(edit);
+        expect(two.parts).toEqual(repeating.parts.filter((p) => p.id === 'part-1' || p.id === 'part-3'));
+        expect([two.ends, lengthOf(two), lengthOf(repeating)]).toEqual([8, 8, 8]);
         expect(validateArrangement(two)).toEqual([]);
+    });
+
+    it('taking out the part a repeating part came in after leaves the piece as long as it was, and says so', () => {
+        // The drum repeats and comes in on beat 5, while the tune is still playing: with the tune gone the bells and the
+        // fruit end after beat 4, before the drum comes in. Nothing is refused and nothing of the drum is changed.
+        const late = done(setEntry(done(setWhenShorter(BAND, 'part-1', 'ostinato')), 'part-1', 4));
+        const edit = removePart(late, 'part-2');
+        expect(edit).toMatchObject({ ok: true, note: 'The piece still ends after bar 2, as "drum" comes in on bar 2, beat 1. You can change that under "The piece ends".' });
+        expect(done(edit).parts).toEqual(late.parts.filter((p) => p.id !== 'part-2'));
+        expect(done(edit).ends).toBe(8);
+        expect(validateArrangement(done(edit))).toEqual([]);
     });
 
     it('a copy is in the lane under its original, the same in everything but its id and its name', () => {
@@ -379,11 +395,17 @@ describe('when a part comes in', () => {
         expect(part(done(setEntry(repeating, 'part-1', 6)), 'part-1').entry.at).toBe(6);
     });
 
-    it('a step that another part\'s repeat is in the way of is refused in that part\'s name, with where it comes in', () => {
-        // The example with its bells repeating from beat five. Without the tune, the fruit's four beats would be all the piece.
+    it('a step that another part\'s repeat is in the way of: taking a part out keeps the piece its length, and any other is refused in that part\'s name', () => {
+        // The example with its bells repeating from beat five. Without the tune, the fruit's four beats would be all the
+        // piece, and the bells would never be heard. The tune can still be taken out: the piece keeps its two bars, as an
+        // ending that is said, and says so, naming the part it is kept for.
         const ex = done(setWhenShorter(demoArrangement(), 'part-3', 'ostinato'));
-        const bells = '"Bells" repeats and comes in on beat 5, and the piece would then end after beat 4: "Bells" would never be heard. Bring "Bells" in earlier, or let it play once, first.';
-        expect(whyNot(removePart(ex, 'part-2'))).toBe(bells);
+        const without = removePart(ex, 'part-2');
+        if (without === null || without.ok === false) throw new Error('the tune was not taken out');
+        expect(without.arr.ends).toBe(8);
+        expect(lengthOf(without.arr)).toBe(8);
+        expect(without.note).toBe('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that under "The piece ends".');
+        expect(without.arr.parts.map((p) => p.id)).toEqual(['part-1', 'part-3', 'part-4']);
         // Bringing another part in earlier, where a third part's repeat would then come in after the end.
         let late = done(setEntry(demoArrangement(), 'part-3', 8));
         late = done(setWhenShorter(done(setEntry(late, 'part-4', 9)), 'part-4', 'ostinato'));
@@ -424,14 +446,24 @@ describe('what a part does when its music ends before the piece does', () => {
         expect(lengthOf(done(setWhenShorter(BAND, 'part-1', 'ostinato')))).toBe(lengthOf(BAND));
     });
 
-    it('a piece needs a part that does not repeat, to say where it ends', () => {
+    it('every part may repeat: the piece then keeps the length it had, as an ending that is said, and the step says so', () => {
         const one = pieceOf([DRUM, 'drum.json']);
-        expect(whyNot(setWhenShorter(one, 'part-1', 'ostinato'))).toBe('A piece needs a part that does not repeat, to say where it ends, and this is its only part.');
-        const two = done(setWhenShorter(pieceOf([DRUM, 'drum.json'], [BELLS, 'bells.json']), 'part-1', 'ostinato'));
-        expect(whyNot(setWhenShorter(two, 'part-2', 'ostinato'))).toBe('A piece needs a part that does not repeat, to say where it ends. Every other part repeats already.');
-        // The part that repeats may be set to repeat again, and either may rest.
-        expect(setWhenShorter(two, 'part-1', 'ostinato').ok).toBe(true);
-        expect(setWhenShorter(two, 'part-2', 'silent').ok).toBe(true);
+        const alone = setWhenShorter(one, 'part-1', 'ostinato');
+        expect(alone).toEqual({
+            ok: true, arr: { ...one, ends: 4, parts: [{ ...one.parts[0], entry: { at: 0, whenShorter: 'ostinato' } }] },
+            note: 'Every part repeats now, so the piece still ends after beat 4. You can change that under "The piece ends".',
+        });
+        // With another part that ends by itself, nothing is said and no ending is: the bells say where the piece ends.
+        const two = setWhenShorter(pieceOf([DRUM, 'drum.json'], [BELLS, 'bells.json']), 'part-1', 'ostinato');
+        expect(two.ok && two.note).toBeUndefined();
+        expect(done(two).ends).toBeUndefined();
+        const both = setWhenShorter(done(two), 'part-2', 'ostinato');
+        expect(both).toMatchObject({ ok: true, note: 'Every part repeats now, so the piece still ends after beat 4. You can change that under "The piece ends".' });
+        expect([done(both).ends, lengthOf(done(both))]).toEqual([4, 4]);
+        expect(validateArrangement(done(both))).toEqual([]);
+        // Choosing what a part already does is no step at all; and either may still rest.
+        expect(setWhenShorter(done(two), 'part-1', 'ostinato')).toEqual({ ok: true, arr: done(two) });
+        expect(setWhenShorter(done(two), 'part-2', 'silent').ok).toBe(true);
     });
 
     it('a part that would never be heard if it repeated is refused in the piece\'s own beats', () => {
