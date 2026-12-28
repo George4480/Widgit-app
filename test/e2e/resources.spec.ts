@@ -370,7 +370,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.levels [data-level="1"] .best')).toHaveText('Best: 333');
     });
 
-    test('aural perception: the first card appears as it sounds; right scores by speed, a replay makes it prompted, wrong shows and plays the right card; the score says which', async ({ page }) => {
+    test('aural perception: the first card appears as it sounds; right scores by speed, a replay makes it prompted, wrong shows and plays the right card; the score says which @smoke', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 2);
         await expect(page.locator('.slot.given.waiting')).toHaveCount(1);
         await expect(page.locator('.slot img')).toHaveCount(0);
@@ -438,7 +438,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.levels [data-level="2"] .best')).toHaveText(`Best: ${final}`);
     });
 
-    test('dictation: a card cannot be answered before it is heard; each card lights as it sounds; Undo takes one back', async ({ page }) => {
+    test('dictation: a card cannot be answered before it is heard; each card lights as it sounds; Undo takes one back @smoke', async ({ page }) => {
         await enter(page, 'rhythm', 'dictation', 'characters', 2);
         await expect(page.locator('.beats li')).toHaveCount(4);                                // the count-in
         await page.locator('button.play').click();
@@ -457,7 +457,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.right')).toHaveCount(3);
     });
 
-    test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch', async ({ page }) => {
+    test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch @smoke', async ({ page }) => {
         await enter(page, 'notation', 'reading', 'pitches', 4);
         await expect(page.locator('button.play')).toHaveText('Show me');
         await expect(page.locator('.slot.given img')).toHaveCount(0);
@@ -524,7 +524,7 @@ test.describe('ready-made activities @resources', () => {
         expect(width).toBeGreaterThan(0.9);
     });
 
-    test('Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key the teacher picks; Notation at its written pitches', async ({ page }) => {
+    test('Pitch is heard in a new key each round (do moves, the steps stay), or kept in the key the teacher picks; Notation at its written pitches @smoke', async ({ page }) => {
         await enter(page, 'pitch', 'perception', 'bells', 1);
         const r = (await round(page))!;
         expect(r.tonic, 'the round\'s key, from the seed').toBe(keysOf(8, 42)[0]);
@@ -583,7 +583,7 @@ test.describe('ready-made activities @resources', () => {
         }
     });
 
-    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time', async ({ page }) => {
+    test('the key do stays on can be chosen while do moves: choosing it is the choice for do to stay there; "Do moves" chosen again, the key is kept for the next time @smoke', async ({ page, browserName }) => {
         // The key was a list, greyed while each round brought a new key, and read as a setting that could not be reached.
         const kept = () => page.evaluate(() => (window as any).__seesongTest.exercises.settings());
         await open(page, '#pitch/perception/bells');
@@ -617,11 +617,18 @@ test.describe('ready-made activities @resources', () => {
         await page.getByRole('link', { name: 'Stop' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         await expect(stays).toBeChecked();
+        // Reached as the keyboard reaches it: away from the pair and back by Tab, which stops on the one chosen. (Put
+        // there by the test's own hand after a press of the pointer, WebKit showed no ring at the arrow that followed.
+        // That is its own rule for when a ring is due, and a person at the keyboard does not arrive that way.)
         await stays.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(stays).toBeFocused();
         await page.keyboard.press('ArrowLeft');
         await expect(moves).toBeChecked();
         await expect(moves).toBeFocused();
         expect(await moves.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth]; }), 'where the keyboard is, is ringed on the card').toEqual(['solid', '4px']);
+        expect(await stays.evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle), 'and not the one the arrow left').toBe('none');
         // The key is kept, and no key is shown as chosen while do moves; "Do stays" chosen again, it is F again.
         expect(await kept()).toMatchObject({ changeKey: true, key: 65 });
         expect(await keys.getByRole('radio', { checked: true }).count(), 'no key chosen while do moves').toBe(0);
@@ -638,7 +645,54 @@ test.describe('ready-made activities @resources', () => {
         await expect(key('E')).toBeFocused();
         await expect(stays, 'chosen by the key').toBeChecked();
         expect(await kept()).toMatchObject({ changeKey: false, key: 64 });
+        // Every group of a few choices is ringed where an arrow takes the keyboard, not the pair alone: a key, and a
+        // tempo's card. (The ring was tried on "Do moves" and nowhere else: a rule for that pair alone passed.)
+        const ringOn = (choice: typeof moves) => choice.evaluate((el) => { const c = getComputedStyle(el.nextElementSibling!); return [c.outlineStyle, c.outlineWidth]; });
+        expect(await ringOn(key('E')), 'a key reached by an arrow is ringed').toEqual(['solid', '4px']);
+        expect(await key('F').evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle), 'and not the key the arrow left').toBe('none');
+        const tempos = settings.locator('input[name="tempo"]');
+        const was = await tempos.evaluateAll((all) => all.findIndex((t) => (t as HTMLInputElement).checked));
+        await tempos.nth(was).focus();
+        await page.keyboard.press('ArrowRight');
+        const now = await tempos.evaluateAll((all) => all.findIndex((t) => (t as HTMLInputElement).checked));
+        expect([was, now, now !== was], 'the arrow chose the next tempo').toEqual([was, (was + 1) % 3, true]);
+        await expect(tempos.nth(now)).toBeFocused();
+        expect(await ringOn(tempos.nth(now)), 'a tempo reached by an arrow is ringed').toEqual(['solid', '4px']);
+        await page.keyboard.press('ArrowLeft');
+        await expect(tempos.nth(was), 'and the tempo is put back').toBeChecked();
         await moves.check();
+        // WebKit does not say that a ring is due on a choice reached by an arrow key, so the page keeps its own note of
+        // the keyboard, and a choice with the focus is ringed while the note stands (src/exercises/keyboard-ring.ts). The
+        // arrow above tries it in WebKit. Here it is tried alone, in the browser that can be made to say no ring is
+        // due: a choice pressed with the pointer has the focus, no ring and no note; a key that the page hears and the
+        // browser does not (the test makes it) brings the note, and with it the ring; a key that only shifts another
+        // brings neither; the next press of the pointer takes both away.
+        if (browserName === 'chromium') {
+            const ringed = () => moves.evaluate((el) => [document.documentElement.hasAttribute('data-keys'), el === document.activeElement, el.matches(':focus-visible'), getComputedStyle(el.nextElementSibling!).outlineStyle]);
+            const key = (name: string) => page.evaluate((k) => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); }, name);
+            expect(await ringed(), 'pressed with the pointer').toEqual([false, true, false, 'none']);
+            await key('Shift');
+            expect(await ringed(), 'a key that only shifts another').toEqual([false, true, false, 'none']);
+            // Nor is a key pressed while Ctrl, Cmd or Alt is held: undo, zoom, copy. The browser gives no ring for
+            // those, and the page's note does not either. (It did: a card pressed with the pointer was ringed at
+            // Ctrl+Z.) Two real presses, and Cmd as the test makes it.
+            await page.keyboard.press('Control+z');
+            expect(await ringed(), 'a key under Ctrl').toEqual([false, true, false, 'none']);
+            await page.keyboard.press('Alt+a');
+            expect(await ringed(), 'a key under Alt').toEqual([false, true, false, 'none']);
+            await page.evaluate(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '=', metaKey: true, bubbles: true })); });
+            expect(await ringed(), 'a key under Cmd').toEqual([false, true, false, 'none']);
+            await key('ArrowDown');
+            expect(await ringed(), 'a key: the note, and the ring by it alone').toEqual([true, true, false, 'solid']);
+            // With more contrast asked for, that ring is the yellow every other ring is.
+            const colour = () => moves.evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineColor);
+            const usual = await colour();
+            await page.emulateMedia({ contrast: 'more' });
+            expect([await colour(), usual === 'rgb(255, 255, 0)'], 'yellow with more contrast, and not otherwise').toEqual(['rgb(255, 255, 0)', false]);
+            await page.emulateMedia({ contrast: 'no-preference' });
+            await page.mouse.click(...await moves.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] as [number, number]; }));
+            expect(await ringed(), 'the pointer again').toEqual([false, true, false, 'none']);
+        }
         await settings.getByRole('button', { name: 'Done' }).click();
         await page.locator('.levels [data-level="1"]').click();
         await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
@@ -1089,7 +1143,7 @@ test.describe('ready-made activities @resources', () => {
         }), 'lists that mix :has() with plain selectors; and the open drawer\'s own rule').toEqual({ found: [], plain: ['1 / -1'], looked: true, has: true });
     });
 
-    test('the teaching settings and the keyboard: they open on the first setting and shut back onto their button; on a small phone what Tab reaches is clear of the foot, its words too; a drawer\'s name has the page\'s ring', async ({ page }) => {
+    test('the teaching settings and the keyboard: they open on the first setting and shut back onto their button; on a small phone what Tab reaches is clear of the foot, its words too; a drawer\'s name has the page\'s ring @smoke', async ({ page }) => {
         const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
         const dialog = page.locator('dialog.settings:not(.check)'), check = page.locator('dialog.settings.check');
         const focused = () => page.evaluate(() => { const at = document.activeElement as HTMLElement; return { tag: at.tagName, name: (at.closest('label')?.textContent ?? at.textContent ?? '').trim().slice(0, 30), type: at.getAttribute('type'), hidden: at.getAttribute('aria-hidden'), stop: at.getAttribute('tabindex'), box: at.className }; });
@@ -1264,6 +1318,51 @@ test.describe('ready-made activities @resources', () => {
         await check.getByRole('button', { name: 'Done' }).click();
         await expect(check).toBeHidden();
         await expect(dialog.getByRole('button', { name: 'Check the tap timing' }), 'the check shut: the focus is back on its button').toBeFocused();
+    });
+
+    test('on a small phone a choice reached by an arrow key is clear of the foot too, it and its ring @smoke', async ({ page }) => {
+        // What Tab reaches is brought into view whole (the test above). A choice among a few is reached by an arrow
+        // from the one beside it, and where a browser does not say that a ring is due there (WebKit), the page did not
+        // bring it in either: the fifth key, at the start of the second row, was left partly under the foot Done is in.
+        const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
+        const dialog = page.locator('dialog.settings:not(.check)');
+        const at = () => page.evaluate(() => {
+            const a = document.activeElement as HTMLInputElement, d = document.querySelector('dialog.settings:not(.check)')!;
+            const row = (a.closest('label') ?? a).getBoundingClientRect(), foot = d.querySelector('form > .actions')!.getBoundingClientRect();
+            const top = d.getBoundingClientRect().top + d.clientTop;
+            return {
+                what: `${a.name} ${(a.closest('label')?.textContent ?? '').trim()}`, chosen: a.checked,
+                under: Math.max(0, Math.round(row.bottom - foot.top)), over: Math.max(0, Math.round(top - row.top)),
+                ringUnder: Math.max(0, Math.round(row.bottom + 7 - foot.top)), ringOver: Math.max(0, Math.round(top - (row.top - 7))),
+            };
+        });
+        for (const [width, height] of [[320, 480], [360, 640]]) {
+            await page.setViewportSize({ width, height });
+            await open(page, '#pitch');
+            await opener.focus();
+            await page.keyboard.press('Enter');
+            await expect(dialog).toBeVisible();
+            // Pitch's drawer, opened by its name with the keyboard, and Tab on to the keys.
+            const name = dialog.locator('details.group > summary').nth(3);
+            await name.focus();
+            await page.keyboard.press('Enter');
+            await expect.poll(() => dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => (g as HTMLDetailsElement).open))).toEqual([false, false, false, true]);
+            let on = '';
+            for (let i = 0; i < 8 && !on.startsWith('key '); i++) { await page.keyboard.press('Tab'); on = (await at()).what; }
+            expect(on, 'Tab reaches the keys').toMatch(/^key /);
+            // Along the keys by the arrow: each is chosen as it is reached, and each is clear of the foot and of the
+            // dialog's top, with the 7 px of its ring.
+            const seen: Awaited<ReturnType<typeof at>>[] = [];
+            for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowRight'); seen.push(await at()); }
+            expect(new Set(seen.map((s) => s.what)).size, `${width} x ${height}: seven keys, one after another`).toBe(7);
+            expect(seen.every((s) => s.what.startsWith('key ') && s.chosen), 'each a key, chosen as it is reached').toBe(true);
+            expect(seen.filter((s) => s.under || s.over || s.ringUnder || s.ringOver), `${width} x ${height}: keys reached by an arrow and left under the foot or over the top, they or their ring`).toEqual([]);
+            await page.keyboard.press('Escape');
+            // The next size starts as this one did, with no key chosen, so that Tab reaches the first key and the arrow
+            // goes along all eight. Left as it is, the last key is the one chosen: the arrow goes round from it to the
+            // first in Chromium and Firefox, and stays on it in WebKit, where a group of choices has two ends.
+            await page.evaluate(() => localStorage.clear());
+        }
     });
 
     test('the teaching settings are fitted to the width the window has as they open and as it changes size, whether or not the browser has yet said that it changed', async ({ page }) => {
@@ -1606,7 +1705,7 @@ test.describe('ready-made activities @resources', () => {
         expect(kept).not.toHaveProperty('staveColour');
     });
 
-    test('write the tune, answered wrongly: each right note with the pupil\'s drawn over it, see-through, so both shapes are seen', async ({ page }) => {
+    test('write the tune, answered wrongly: each right note with the pupil\'s drawn over it, see-through, so both shapes are seen @smoke', async ({ page }) => {
         await enter(page, 'notation', 'dictation', 'stave', 1);
         await page.locator('button.play').click();
         const r = await heardAll(page);
@@ -1787,7 +1886,7 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot img.yours')).toHaveCount(0);
     });
 
-    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, reduce animation', async ({ page }) => {
+    test('teaching settings are separate switches, kept on the device: no speed score, no lights, no hearing again, no words, reduce animation @smoke', async ({ page }) => {
         await open(page, '#pitch');
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });

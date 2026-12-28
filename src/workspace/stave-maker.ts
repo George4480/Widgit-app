@@ -23,6 +23,7 @@ import { REST_PATH, noteIcon, paintScene, staveScene, type SceneMarks } from '..
 import type { BoardResource } from '../project/resources';
 import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
+import { noteTheKeyboard } from '../exercises/keyboard-ring';
 import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
@@ -400,6 +401,8 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     pageOn.onclick = () => change({ type: 'page', by: 1 });
     // The note lengths: each note the stave writes, drawn as it is written, its beats under it. One is chosen at a time,
     // before its pitch: a pitch key then writes that note. The radio button is see-through over the whole tile.
+    // The one an arrow key reaches is ringed in every browser (src/exercises/keyboard-ring.ts).
+    noteTheKeyboard();
     lengths.replaceChildren(...[1, 2, 3, 4].map((beats) => {
         const choice = Object.assign(document.createElement('input'), { type: 'radio', name: 'stave-length', value: String(beats) });
         choice.onchange = () => { if (choice.checked) change({ type: 'hold', beats }); };

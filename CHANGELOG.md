@@ -4,6 +4,77 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Firefox: the note's length is in sight on a Create page of cards; WebKit: a choice reached by an arrow key is ringed; more journeys run in Firefox and WebKit
+
+**Where this comes from:** the tests that also run in Firefox and WebKit were 14 of 1,150. 22 more were given the
+mark, each a journey a pupil or a teacher makes in Rhythm, Pitch or Notation, to see which pass there. Of 72 runs
+(36 tests in two browsers) 69 passed. The three that did not are below: each was a fault of the app.
+
+**A fault, in Firefox, mended.** On a Create page of bells, hand signs or written note cards, in a window 1000 px
+wide or more, "Note length" was not in sight: the page said "Choose how long the next card is held" and offered no
+way to. Every card could only be held for one beat. It has been so since the page was laid out as the owner drew it
+(23 December). The length stands in a place in the bar, and that place was shown by a rule for a place that is not
+empty; in Firefox it stayed out of sight after the length was put in it. The place is now marked empty or not by
+what fills it, as the row over the tray already was.
+
+**A fault of timing, mended.** A browser tells a page that its window's width changed a moment after it did. The
+Teaching settings were fitted to a phone's width only when told, so settings opened in that moment (WebKit opened
+them so, straight after a window was narrowed) were a wide screen's: every group open and the first group's name,
+which is no button there, holding the focus. They are fitted now to the width the window has as they open and as
+it changes size, as well as when the browser says that it changed. A person would have had to open them within a
+frame of turning a phone to meet this.
+
+**A fault, in WebKit, mended.** One of a few choices is ringed where the keyboard is: the tempo, where do is and
+the key do stays on in the Teaching settings, and a note's length on Notation's Create. WebKit says that a ring is
+due on the choice Tab reaches and not on the next, reached by an arrow key, so the ring was drawn on the first and
+lost at the next. The choice still showed as chosen; where the keyboard was did not. The page now keeps its own note
+of whether the keyboard or a pointer was used last, and a choice that has the focus is ringed while that note
+stands. For a pointer or a finger nothing changes: a press takes the note away. (The first run showed this with the
+focus put there by the test's own hand, which no person does; the test was made to arrive by Tab, and the second
+run showed it was the app.)
+
+Tests changed:
+- `resources.spec.ts`, "the key do stays on can be chosen while do moves": the pair is reached by Tab before the
+  arrow; the choice the arrow left is not ringed; and the page's own note of the keyboard is tried alone, in the
+  browser that can be made to say no ring is due: no note and no ring after a press of the pointer or a key that only
+  shifts another, both after a key, the ring yellow with more contrast, neither after the next press.
+- `notation-make.spec.ts`, "a note's length by the keys": the note an arrow reaches is ringed and the others are not;
+  the page's own note tried alone there too, with the ring in the text colour in forced colours. Tab from the board
+  may stop once on the panel that holds the notes before it reaches them: Firefox stops on a box that scrolls, so
+  that the keyboard can scroll it. Any other stop there still fails the test.
+
+New test:
+- `resources.spec.ts`: the settings are fitted to the width the window has as they open and as it changes size,
+  whether or not the browser has yet said that it changed.
+
+Marked to run in Firefox and WebKit as well: 23 tests in `resources.spec.ts`, `rhythm-activities.spec.ts`,
+`place.spec.ts`, `notation-make.spec.ts`, `rhythm-make.spec.ts` and `notation-lanes-start.spec.ts`. No step of
+theirs changed but those above.
+
+**What an independent reading of the above found (27 December), each seen before it was acted on.**
+
+- *A fault this work caused, mended.* The page's note of the keyboard left out the four keys that only shift
+  another, and not a key pressed while one is held. So a card pressed with the pointer was ringed at Ctrl+Z, at a
+  zoom key, or at Alt with a letter, where a browser rings nothing. A key under Ctrl, Cmd or Alt no longer counts.
+- *An older fault, in WebKit, mended.* A setting reached by the keyboard is brought into view with its words. The
+  page asked the browser whether the keyboard was in use, and WebKit does not say so of a choice an arrow reaches:
+  on a small phone the fifth key of "Do stays on" was ringed (since the mend above) and left 22 px under the foot
+  Done is in. The page now goes by its own note of the keyboard as well. A new test showed the fault in WebKit's
+  run before the mend, and passes in Firefox, where there was none. A press of the pointer still moves nothing.
+- *Three weak tests.* The settings' fit passed when they were fitted at opening only where the window is narrow,
+  and when they were fitted again at every change of size (which shuts a drawer a person had opened, at a phone's
+  address bar sliding away). The ring at an arrow was tried on "Do moves" and on the note lengths only. Each is
+  tried now, and the two breaks fail.
+- *A test that failed on arithmetic.* `notation-make.spec.ts`, "a note is tapped, then a pitch", asked for a note
+  length's radio button to be the whole tile to the last digit, by two routes of measuring. It passed four runs in
+  Firefox and failed the fifth by 7.6 millionths of a pixel. The first tap brings the tiles into view while the page
+  is still settling, and leaves the page at one of two places (seen in two runs of eight, and six); at one of them
+  Firefox's two routes differ by one step of its arithmetic. The two are compared to a hundredth of a pixel: a
+  button a fiftieth of a pixel short of its tile still fails.
+
+Not checked by the reader or here: Firefox and WebKit outside these tests, Safari itself, and a page zoomed so
+that its width is a part of a pixel off 700 or 1000 px.
+
 ## Unreleased — Ensemble, stage 2: a part is placed where it lies, and the piece is heard
 
 **Where this comes from:** the owner's brief of 28 December, the second of its four stages ("part editing and

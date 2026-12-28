@@ -737,7 +737,7 @@ test.describe('the place cards in the bar, from a desktop to a small phone @make
 test.describe('the place cards on a phone, by touch @make', () => {
     test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
 
-    test('the way back is pressed with a finger and asks where there is work; the way across leaves when told to', async ({ page }) => {
+    test('the way back is pressed with a finger and asks where there is work; the way across leaves when told to @smoke', async ({ page }) => {
         await open(page, RHYTHM.path);
         await page.locator('#resource-tray').getByRole('button', { name: /^Place Beet\b/ }).tap();
         await back(page).tap();
@@ -764,7 +764,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
     test.use({ viewport: { width: 1280, height: 720 } });
 
     for (const [area, name] of AREAS) {
-        test(`${name} resources: Create is beside the way back, goes to ${name}'s Create, and that page's Resources comes back`, async ({ page }) => {
+        test(`${name} resources: Create is beside the way back, goes to ${name}'s Create, and that page's Resources comes back @smoke`, async ({ page }) => {
             await openResources(page, `#${area}`);
             const create = page.getByRole('link', { name: `${name}: Create`, exact: true });
             await expect(create).toBeVisible();

@@ -82,7 +82,7 @@ async function holdQuarterSeconds(page: Page): Promise<{ end(): Promise<void>; s
 test.describe('The three lanes are where a video starts @lanes', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
-    test('a tune written on the stave and a board of bells open in the lanes with nothing pressed: drawn in them, nothing to undo, the two lanes the first of their styles', async ({ page }) => {
+    test('a tune written on the stave and a board of bells open in the lanes with nothing pressed: drawn in them, nothing to undo, the two lanes the first of their styles @smoke', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
         await writeTheFixture(page);
