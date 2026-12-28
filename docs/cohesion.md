@@ -1846,7 +1846,11 @@ the parts do, so the piece goes back to being as long as its parts.
 13. **The count-in says the beat of the bar**: "1 of 4" to "4 of 4" twice for two bars, and "3 of 3, 1 of 3, 2 of 3,
     3 of 3" for four beats before a piece in three. (The owner, 28 December, of a waiting lane: never down, and from
     the start to the bar's length. That the count-in is counted the same way is my reading.)
-14. **A silent part listened to alone is heard**, and "How loud" then says "Silent in the piece".
+14. **A silent part listened to alone is heard**, and a line under the lists says why.
+15. **On a phone a part's lists stay two to a line**, so that what a rehearsal changes is in the window without
+    scrolling the sheet. The price: a choice too long for half the sheet is cut short in the closed list once chosen
+    (at 390 wide, "Play once, then show rests" and "Written note cards"; more at 320), and read whole only as the
+    list opens. The other way, each list as wide as its longest choice needs, costs a line or two of the sheet.
 
 **What it is not yet, and which stage each belongs to**
 - Stage 3: "Use in Ensemble" on the Create pages; a part opened where it was made and brought up to date when a

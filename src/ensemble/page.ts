@@ -584,9 +584,6 @@ function live(id: string): { readonly arr: Arrangement; readonly part: Part; rea
     return arr && index >= 0 ? { arr, part: arr.parts[index], index } : null;
 }
 
-/** What "How loud" says of a silent part while it is listened to alone, and so is heard. */
-const SILENT_BUT_HEARD = 'Silent in the piece';
-
 /** Choose a part, opening its inspector; chosen already, it is let go and the inspector is put away. */
 function choose(id: string | null, focus?: string): void {
     const arr = piece();
@@ -854,10 +851,15 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
         const to = here ? voiceChoices(here.part).find((v) => v.value === voice.value) : undefined;
         if (here && to) apply(id, setVoice(here.arr, id, to.value), () => `"${here.part.name}" is played on: ${to.label}.`);
     });
+    const loud = choiceOf(`loud:${id}`, LOUDNESS, loudnessOf(part));
     // A part that is silent in the piece is still heard when it is listened to alone (it was asked for by name), at the
-    // level it had: the list then says where it is silent, so that the two lists do not say two things.
+    // level it had. "How loud" goes on saying what the piece has, and a line under the lists says why the part is
+    // heard, so that the two lists do not say two things. (Said in the list itself, the words were too long for
+    // the half of a phone's sheet a list has.)
     const alone = hear !== null && 'only' in hear && hear.only === id;
-    const loud = choiceOf(`loud:${id}`, LOUDNESS.map((l) => (alone && l.value === 'silent' ? { value: l.value, label: SILENT_BUT_HEARD } : l)), loudnessOf(part));
+    const heardThough = alone && loudnessOf(part) === 'silent'
+        ? el('p', { class: 'ens-heard', 'data-key': `heard:${id}`, text: `"${part.name}" is silent in the piece. It is heard now because it is listened to alone.` })
+        : null;
     loud.addEventListener('change', () => {
         const here = live(id);
         const to = LOUDNESS.find((l) => l.value === (loud.value as Loudness));
@@ -922,6 +924,7 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
             field('Listen to', listenTo),
             field('How loud', loud),
         ),
+        heardThough,
         // What it is called, how it is shown and what plays it: set once, as a rule.
         more && el('div', { class: 'ens-insp-fields ens-insp-more', 'data-key': `more-at:${id}` },
             field('Name', name),

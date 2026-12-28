@@ -130,7 +130,8 @@ was run again here, and failed as the reader said, before anything was changed.
 - **Picked up in a note held on the soft organ, the sound began in the middle of a wave** (a first sample of 0.22,
   where the sound moves 0.035 at most between two samples). What was sounding now comes in from nothing.
 - **A part that is Silent and is listened to alone was heard, and still said "Silent".** While it is listened to
-  alone the list says "Silent in the piece".
+  alone, a line under the lists says why it is heard: "… is silent in the piece. It is heard now because it is
+  listened to alone." (Said in the list itself, the words were too long for a list on a phone.)
 - **Escape while the handle was held put the settings away, and letting go still moved the part.** Escape now gives
   the slide up and nothing else.
 - **In a piece with no bars whose parts all repeat, the latest ending offered was "After beat 17".** Endings are
@@ -143,7 +144,17 @@ was run again here, and failed as the reader said, before anything was changed.
   sight. A double press on a lane's head, a lane or "Count-in, beat, ending" opened and shut it: the second press
   of a double press is passed over.
 
-**Not mended, of what that reading found**
+**Found by looking at pictures of the mended page, and mended (28 December).** On a phone, "How many times" showed
+"Until the piece er": the choice was too long for half the sheet's width. It is now "Until the end". The page's tests
+had measured only the choice each list opens on. Every choice of every list in a part's settings is now measured at
+320 and 390 wide, and the ones that are too long are named in the test, so that another fails it.
+
+**Not mended, of what that reading and those pictures found**
+- **On a phone, some choices are too long for the half of the sheet a list has**, and are cut short in the closed
+  list once chosen. At 390 wide: the owner's "Play once, then show rests" and, behind "Name, look, sound", "Written
+  note cards". At 320 also "This part alone", "The other parts", "Soft organ (held)" and both places for do. The
+  list as it opens shows each whole. Giving each list the room its longest choice needs makes the sheet a line or
+  two taller, and "How loud" then needs the sheet scrolled: the owner's to choose (`docs/cohesion.md`).
 - **Bars chosen and taken away again can leave a piece longer** (an ending after beat 7 becomes 8 with four in a bar,
   and stays 8). An ending is whole bars where there are bars; putting it back would need the piece to remember what
   was said before, which it does not hold. Each move is said.
@@ -195,7 +206,8 @@ was run again here, and failed as the reader said, before anything was changed.
   added and then caught, and five things that did nothing, each removed. On the second reading's mends: 30 in the
   rules, the sound and the player, 26 failing at once; 22 in the page and its styles, 19 failing at once. What did
   not fail showed three missing checks, each added and then caught; two things that could never matter, each
-  removed; one fault that changes nothing; and one that is not caught and is said (`test/README.md`).
+  removed; one fault that changes nothing; and one that is not caught and is said (`test/README.md`). Four more on
+  the two things found in pictures afterwards, all failing at once.
 - On this tree: lint clean (1,230 browser tests tagged); 2,568 unit tests in 92 files.
 
 ## Unreleased — Ensemble, stage 1: one piece of several parts on a page of its own, with nothing heard or saved yet

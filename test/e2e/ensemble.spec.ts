@@ -503,7 +503,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(field(page, 'Sound').locator('option')).toHaveText(['Clap', 'Wood block', 'Claves', 'Hand drum', 'Shaker']);
         await expect(field(page, 'Sound').locator('option:checked')).toHaveText('Hand drum');
         await expect(inspector(page).getByLabel('Do is on')).toHaveCount(0);
-        await expect(field(page, 'How many times').locator('option:checked')).toHaveText('Until the piece ends');
+        await expect(field(page, 'How many times').locator('option:checked')).toHaveText('Until the end');
         await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played twice, from bar 1, beat 1 to bar 2, beat 4 (8 beats).');
         // Put away again, they are away for every part.
         await lookAndSound(page).click();
@@ -1450,7 +1450,7 @@ test.describe('Ensemble: where a part lies in the piece', () => {
         await example(page);
         await headOf(page, 'Drum').click();
         const times = field(page, 'How many times');
-        await expect(times.locator('option')).toHaveText(['Until the piece ends', '2 times', '3 times', '4 times', '5 times', '6 times', '7 times', '8 times']);
+        await expect(times.locator('option')).toHaveText(['Until the end', '2 times', '3 times', '4 times', '5 times', '6 times', '7 times', '8 times']);
         await times.selectOption({ label: '3 times' });
         await expect(said(page)).toHaveText('"Drum" is played 3 times.');
         expect((await piece(page))!.parts[0].entry).toEqual({ at: 0, whenShorter: 'ostinato', times: 3 });
@@ -1464,7 +1464,7 @@ test.describe('Ensemble: where a part lies in the piece', () => {
         await headOf(page, 'Bells').click();
         await expect(inspector(page).getByLabel('How many times')).toHaveCount(0);
         await headOf(page, 'Drum').click();
-        await times.selectOption({ label: 'Until the piece ends' });
+        await times.selectOption({ label: 'Until the end' });
         await expect(said(page)).toHaveText('"Drum" repeats until the piece ends.');
         expect((await piece(page))!.parts[0].entry).toEqual({ at: 0, whenShorter: 'ostinato' });
         await expect(beatLabel(page)).toHaveText('Beat 8 of 8');
@@ -2546,6 +2546,29 @@ test.describe('Ensemble: files as a teacher has them', () => {
     });
 });
 
+/**
+ * The choices, of every list in the settings open, that are too long for the room their list has: each list's width,
+ * less its padding and the arrow at its end (some 28 pixels). `spare` leaves out a choice within that many pixels of
+ * fitting either way, so that a pixel of rounding between two machines does not change the answer.
+ */
+function choicesTooLong(page: Page, spare: number): Promise<{ over: string[]; near: string[] }> {
+    return inspector(page).locator('select').evaluateAll((lists: HTMLSelectElement[], by: number) => {
+        const over: string[] = [], near: string[] = [];
+        for (const select of lists) {
+            const style = getComputedStyle(select);
+            const measure = document.createElement('canvas').getContext('2d')!;
+            measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const room = select.clientWidth - parseFloat(style.paddingLeft) - Math.max(parseFloat(style.paddingRight), 28);
+            for (const option of select.options) {
+                const words = measure.measureText(option.textContent ?? '').width;
+                if (words > room + by) over.push(option.textContent ?? '');
+                else if (words > room - by) near.push(option.textContent ?? '');
+            }
+        }
+        return { over, near };
+    }, spare);
+}
+
 test.describe('Ensemble: the smallest phone', () => {
     test.use({ viewport: { width: 320, height: 640 } });
 
@@ -2592,6 +2615,12 @@ test.describe('Ensemble: the smallest phone', () => {
             const fit = await fits(field(page, name));
             expect(fit.words, `"${fit.said}" in "${name}"`).toBeLessThanOrEqual(fit.room);
         }
+        // That was the choice each list opens on. Of every choice of every list, these are too long for half of a
+        // sheet 320 wide, and are cut short in the closed list once chosen (the list as it opens shows them whole).
+        // They are known and said (docs/cohesion.md): a choice added here that is cut as well fails this.
+        expect((await choicesTooLong(page, 3)).over).toEqual([
+            'Play once, then show rests', 'This part alone', 'The other parts', 'Written note cards', 'Soft organ (held)', 'C, as it was made', 'G, as "Tune" has',
+        ]);
     });
 });
 
@@ -2648,6 +2677,10 @@ test.describe('Ensemble: a narrow window, used', () => {
             });
             expect(fits.words, `"${fits.said}" in "${name}"`).toBeLessThanOrEqual(fits.room);
         }
+        // Every choice of those four lists, and not only the one chosen: "Until the end" and each number of times, the
+        // three things to listen to and the four of how loud are read whole. One is not, and is known: the owner's
+        // own words for the third thing a part may do, which are cut short in the closed list on a phone once chosen.
+        expect((await choicesTooLong(page, 3)).over).toEqual(['Play once, then show rests']);
         // The bells' head says that they are not heard now, and still has its name and its picture whole on a phone.
         const head = headOf(page, 'Bells');
         await expect(head.locator('.ens-head-tag')).toHaveText('Not heard');
@@ -3096,7 +3129,8 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         expect((await piece(page))!.parts[2].tonic).toBeUndefined();
     });
 
-    test('a part that is silent in the piece and is listened to alone is heard, and "How loud" says where it is silent', async ({ page }) => {
+    test('a part that is silent in the piece and is listened to alone is heard, and its settings say why', async ({ page }) => {
+        const heardThough = page.locator('.ens-heard');
         await open(page);
         await example(page);
         await openPiece(page);
@@ -3106,23 +3140,31 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await field(page, 'How loud').selectOption({ label: 'Silent' });
         expect(await chosenOf(field(page, 'How loud'))).toBe('Silent');
         await field(page, 'Listen to').selectOption({ label: 'This part alone' });
-        // Heard alone, it is heard; the list says it is the piece it is silent in. The piece is not changed by listening.
-        expect(await chosenOf(field(page, 'How loud'))).toBe('Silent in the piece');
+        // Heard alone, it is heard. "How loud" says what the piece has, and a line under the lists says why the part is
+        // heard all the same, inside its settings. The piece is not changed by listening.
+        expect(await chosenOf(field(page, 'How loud'))).toBe('Silent');
+        await expect(heardThough).toHaveText('"Bells" is silent in the piece. It is heard now because it is listened to alone.');
+        await expect(heardThough).toBeVisible();
+        expect(await heardThough.evaluate((el) => !!el.closest('.ens-inspector'))).toBe(true);
         expect((await piece(page))!.parts[2].sound).toMatchObject({ muted: true });
         await playButton(page).click();
         const heard = (await played(page))!;
         await playButton(page).click();
         expect(Math.max(...heard.beats.map((b) => b.peak))).toBeGreaterThan(0.15);
-        // The others without it, and every part: it is not heard, and the list says "Silent" again.
+        // The others without it, and every part: it is not heard, and there is nothing more to say.
         await field(page, 'Listen to').selectOption({ label: 'The other parts' });
-        expect(await chosenOf(field(page, 'How loud'))).toBe('Silent');
+        await expect(heardThough).toHaveCount(0);
         await field(page, 'Listen to').selectOption({ label: 'All the parts' });
-        expect(await chosenOf(field(page, 'How loud'))).toBe('Silent');
+        await expect(heardThough).toHaveCount(0);
         // Another part listened to alone: these bells are not heard, and are silent with no more to say.
         await headOf(page, 'Tune').click();
         await field(page, 'Listen to').selectOption({ label: 'This part alone' });
         await headOf(page, 'Bells').click();
-        expect(await chosenOf(field(page, 'How loud'))).toBe('Silent');
+        await expect(heardThough).toHaveCount(0);
+        // A part that is not silent, listened to alone, has nothing to explain.
+        await field(page, 'How loud').selectOption({ label: 'Quiet' });
+        await field(page, 'Listen to').selectOption({ label: 'This part alone' });
+        await expect(heardThough).toHaveCount(0);
         expect(await field(page, 'How loud').locator('option').allTextContents()).toEqual(['Loud', 'Medium', 'Quiet', 'Silent']);
     });
 

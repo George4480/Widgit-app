@@ -2433,7 +2433,7 @@ reader's own reason.
 | One sound for a tonic | The proposal pressed with the bells drawn as bells, as hand signs and on the stave: the same tonic each time |
 | The handle given up | Escape with the handle held: said, the settings stay, letting go moves nothing and makes no step; a second Escape puts the settings away |
 | Enter held | On a tonic that is tried, with the focus gone to Undo: three repeats of the key undo nothing; let go and pressed again, it is a press of Undo |
-| Silent and alone | A silent part listened to alone is heard, and "How loud" says "Silent in the piece"; with the others, with every part, and with another part alone, it says "Silent" |
+| Silent and alone | A silent part listened to alone is heard; "How loud" still says "Silent" and a line in its settings says why it is heard. With the others, with every part, with another part alone, and for a part that is not silent, there is no such line |
 | A double press | On what is set once for the piece, a lane's head and a lane: left open; a single press still shuts it |
 | A small laptop | At 1024 by 640 the chosen lane is clear of its settings as they open, with "Name, look, sound" open, and with the piece's settings open as well |
 | Small phones | At 320, 375, 390, 400 and 430 wide: the bar and beat boxes inside their field and the sheet, over no other control, a finger wide and no wider than 100 pixels, nothing scrolling sideways |
@@ -2493,6 +2493,10 @@ Deliberate faults, one at a time.
   count only where the change comes within a twentieth of a second after a count begins, since the count's own cue
   puts the count back before anything is drawn. The line is kept; no test here can land a press in that window.
 - A control, a fault that must fail (every press taken for the second of a double press), failed.
+- **Found in pictures afterwards** ("Until the piece er" in a list on a phone; a silent part's line): four faults,
+  all failing a test at once. The phone tests now measure every choice of every list in a part's settings, at 390
+  and at 320 wide, and name the ones known to be too long for half the sheet (one at 390 with the lists a rehearsal
+  uses; seven at 320 with "Name, look, sound" open): a choice added that is cut as well fails them.
 - Every fault counted as caught failed an expectation; none by a build that would not start.
 
 **What the second reading showed of the tests.** Each of these passed with the behaviour broken, and why: a change

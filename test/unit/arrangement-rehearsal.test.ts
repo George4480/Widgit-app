@@ -147,7 +147,7 @@ describe('a part that repeats a number of times', () => {
 
     it('the choices are until the piece ends, or twice to eight times; a number it already has is among them', () => {
         expect(timesChoices(part(EXAMPLE, DRUM))).toEqual([
-            { value: 0, label: 'Until the piece ends' }, { value: 2, label: '2 times' }, { value: 3, label: '3 times' }, { value: 4, label: '4 times' },
+            { value: 0, label: 'Until the end' }, { value: 2, label: '2 times' }, { value: 3, label: '3 times' }, { value: 4, label: '4 times' },
             { value: 5, label: '5 times' }, { value: 6, label: '6 times' }, { value: 7, label: '7 times' }, { value: 8, label: '8 times' },
         ]);
         const twelve = part(done(setTimes(EXAMPLE, DRUM, 12)), DRUM);

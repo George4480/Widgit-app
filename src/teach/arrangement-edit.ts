@@ -351,7 +351,8 @@ export function setWhenShorter(arr: Arrangement, id: string, whenShorter: WhenSh
  * and the number it has, where that is another.
  */
 export function timesChoices(part: Pick<Part, 'entry'>): Choice<number>[] {
-    const out: Choice<number>[] = [{ value: 0, label: 'Until the piece ends' }, ...[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: `${n} times` }))];
+    // ("Until the piece ends" was cut to "Until the piece er" in its list on a phone: half the sheet's width is all it has.)
+    const out: Choice<number>[] = [{ value: 0, label: 'Until the end' }, ...[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: `${n} times` }))];
     const has = part.entry.times;
     if (has !== undefined && !out.some((c) => c.value === has)) out.push({ value: has, label: `${has} times` });
     return out;
