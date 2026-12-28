@@ -1381,11 +1381,27 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
 - a pentatonic level played to its end: all eight rounds from the five notes; its best score kept under the level's
   own name and the whole scale's level 3 left as it was; Choose a level and Back staying on the scale; the button to
   the next level naming it and opening it; a level the scales share showing its one best on both;
-- a whole perception level: the first card appearing as it sounds, a press before the sound starting it, right scoring
+- an activity's start (the owner, 28 December 2026: "it's not clean enough of a start point for the user"), in all
+  ten activities: on the page are the bar, what to do, one button and the number of rounds, and nothing of the round
+  (its round and score, dots, cards, pad and choices are put away, nothing sounding or scored); what to do is the
+  activity's own description, a sentence to a line, and the level's own; the one button is Start, described by those
+  words; the way back is "Back", to the levels; the title has the focus and Start is the next stop; Enter on it puts
+  the start away, shows "Stop" and round 1 of 4 or 8, and the round has begun (taps taken, the note shown, or the
+  sound heard). Only a level opened is a start: the same round again, the next round, the same level again and the
+  next level begin at once; a page loaded again and a level chosen again are starts; Back from a start leaves none
+  behind. A double click on Start begins a tapping round once; a press on the pad in the same moment is one knock,
+  and a round then left to end by itself says 8 missed and no extra tap (the hook's taps take the place of real
+  ones, so only a round left alone shows it). At 320 x 480, 412 x 785, 740 x 360 and 1280 x 800: nothing wider than
+  the window; the title, the words, Start and the rounds whole in it; the words 20 px or more, in the middle, in a
+  column of 34 rem or the window's; Start 70 px tall or more, 200 wide or the window's, under the words, in the
+  middle;
+- a whole perception level: the first card appearing as it sounds, no card on the page before Start, right scoring
   by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
 - the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a
-  name of its own (the high do too); a hidden button handing the focus to the cards; a double click on "Show me" or on a
-  card showing the note once, counted neither as a second hearing nor as an answer;
+  name of its own (the high do too); a hidden button handing the focus to the cards; a double click on Start showing
+  the note once, counted neither as a second hearing nor as an answer, wherever its second click lands (a click that
+  says it is the second of two, sent to the right card in the same turn as Start); a card pressed once straight
+  after it an answer at once;
 - a card not answerable before it is heard (during a count-in), a card lighting as it sounds, Undo;
 - a tune on the stave answered wrongly (Write the tune, and Hear and find): each right note with the pupil's drawn over
   it, see-through (in the picture: the right note solid, the pupil's grey, a stave line showing through it), each slot
@@ -2310,8 +2326,8 @@ day, is in `docs/network-trace.md`; no test asks anything of the live site).
 hook, because a test machine cannot keep real taps steady:
 - Keep the beat: the count-in, the beats lighting in time, all on time, early and late marked, extra taps costing, and Try
   again counting as help;
-- Tap the rhythm: the rhythm heard first with its cards lit and shown, then tapped; a silent beat not tapped; each card
-  marked; hearing it first not counted as help;
+- Tap the rhythm: its start saying what to do in two sentences; the rhythm heard first with its cards lit and shown,
+  then tapped; a silent beat not tapped; each card marked; hearing it first not counted as help;
 - long notes held, or marked short;
 - Echo it back: the cards hidden until it is tapped back;
 - the count-in where it is longer than the pattern (Echo it back's two-beat level, and a listening round's two cards):

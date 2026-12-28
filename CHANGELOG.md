@@ -119,6 +119,71 @@ unless the test says it is coming back. `read-board.test.ts`: a board read gives
 - Whether a download reached the device is not something a page is told. "Saved as ..." says the file was given.
 - On a computer several people use, the next to open the page in the same browser finds the piece. New takes it off
   the device.
+
+## Unreleased — Resources: an activity opens on its start, with what to do and one button
+
+**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: "it's not
+clean enough of a start point for the user".
+
+**What was there.** A level opened on its first round's own screen, with nothing begun: "Round 1 of 4" and
+"Score 0"; four dots that meant nothing yet; the round's cards; a small button with one of four names (Listen, Go,
+Play or Show me, by the activity); what to do, in a line under that button; and in the three tapping activities a
+round Tap pad several times the button's size, which started the round as well. Two things to press, the larger of
+them not the one the words named, and the words below both.
+
+**What is there now.** A level opens on a start, and nothing of the round is on the page:
+- the activity's name and its level, as before;
+- what to do, in the words of the activity's own list, large, a sentence to a line;
+- what the level holds, in the words of its level card;
+- one button, **Start**, large and in the middle;
+- how many rounds there are (4 of tapping, 8 of anything else).
+
+Start begins round 1 at once: the count-in, the sound or the note. Next, Try again, Play again and Try Level N
+already began their rounds at once, and still do. It is so in all ten activities of Rhythm, Pitch and Notation.
+
+**With it:**
+- The way back reads "Back" until Start is pressed, when nothing has begun to be stopped, and "Stop" after it.
+- Start is described by the words over it for someone who is read the page, and is the next stop after the title.
+- The first button has one name. After the first round the buttons are as they were ("Hear it again" and the rest).
+- The pad no longer starts a round, and a card can no longer be pressed before the sound to start it: neither is on
+  the page until the round has begun. The lines that said how to begin ("Press Listen. Hear the rhythm, then tap
+  it." and its like) are gone with what they explained.
+- The cards to answer with come onto the page as Start is pressed, and one may be where the button was. The rest of
+  a double click on Start is not an answer (a click says whether it is the second of two). A card pressed once is an
+  answer at once, however soon.
+- A press that lands on the pad in that moment is heard as a knock and is not counted. Taps made before the rhythm
+  begins never were.
+- "Tap the rhythm" is described in two sentences where it was one with a semicolon: "See the cards and hear the
+  rhythm, then tap it. Hold the long notes." On its list as well.
+
+**Not changed:** the rounds, the scoring, the levels, the sounds and their timing, the Teaching settings, the score
+screen, and every round after the first.
+
+**Tests whose expectations changed** (`resources.spec.ts`, `rhythm-activities.spec.ts`): the first button's name
+(Start, for "Show me" and "Listen"); the way back pressed before a level is begun ("Back"); "a card pressed before
+the sound plays the sound" (there is no card to press: the round is not on the page); the double click, which is
+now on Start. `enter()` takes a level to be open when its first round is made, 4 rounds or 8.
+
+**New tests** ("an activity opens on its start: what to do, and one button", seven): every activity's start, what
+is on it and what is not, and Start by the keyboard; that only a level opened is a start; the double click in a
+tapping round; and the start whole in the window on a small phone, a phone, a phone on its side and a computer.
+
+**A fault of this work, found before it was sent.** The sentences were first told apart by a pattern that looks
+behind. Safari before 16.4, which older tablets cannot be taken past, reads such a pattern as an error in the page's
+whole script: none of the Resources pages would have loaded there. Nothing here runs that Safari, so no check
+showed it. The pattern is gone, and a unit test now refuses one anywhere in the Resources pages' code.
+
+**Checked:** 206 browser tests in the twelve files that use the Resources pages, the whole unit suite and
+lint. 37 deliberate faults, some of them the same fault tried again as the code changed. 33 were caught at first by
+a failed expectation. Two got through and showed checks too slack (Start's height in a short window, the width of
+the words' column): made exact, the checks catch both. Two more got through because the step each took out did
+nothing (a trim, and a space matched for no reason): both steps were taken out.
+
+**Not checked:** on a phone or a tablet in the hand, in Firefox or WebKit here (GitHub's checks run their marked
+tests there), or with a pupil.
+
+**Open, the owner's:** the start is words and one button. The activity's own picture from its list is not on it.
+
 ## Unreleased — Teaching settings: the page is drawn again once for each time they are opened, whenever the browser says they have shut
 
 **Where this comes from:** one of `main`'s checks failed on 28 December, after the other-browsers work was merged:
