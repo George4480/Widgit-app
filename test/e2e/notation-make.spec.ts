@@ -462,8 +462,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 
     // The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing surface; unrelated controls must
     // never alter the tune." The maker took its keys from anywhere inside it, so with the focus on Make my video,
-    // Download PDF or Practise the rhythm a pitch key wrote a note and Delete took one out. Practise the pitch came after.
-    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Download PDF, either practice button or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
+    // Make a PDF or Practise the rhythm a pitch key wrote a note and Delete took one out. Practise the pitch came after.
+    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Make a PDF, either practice button or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
         await startMaking(page);
         await stave(page).focus();
         for (const key of ['c', 'd', 'e']) await page.keyboard.press(key);
@@ -479,7 +479,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // Every key the stave knows, typed on each control of the maker that is not the stave's: none is taken, and
         // nothing changes. (Enter and Space press the button itself, so they are not among them.)
         const KEYS = ['c', 'r', '2', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown'];
-        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise', 'btn-stave-pitch']) {
+        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise', 'btn-stave-pitch', 'btn-stave-ensemble']) {
             await page.locator(`#${id}`).focus();
             for (const key of KEYS) expect(await prevented(page, key), `${key} on #${id} is left to the page`).toBe(false);
             await page.keyboard.press('Shift+C');
@@ -1357,11 +1357,11 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(t[191][1], 'the last box ends at 300 seconds').toBe(300);
     });
 
-    test('Download PDF: a page of A4 for each page the tune reaches; a tune longer than a page turns over with Previous and Next page', async ({ page }) => {
+    test('Make a PDF: a page of A4 for each page the tune reaches; a tune longer than a page turns over with Previous and Next page', async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
         await pitchKey(page, 'C').click();
-        const one = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
+        const one = await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF' }).click());
         expect(one.name).toBe('my-tune.pdf');
         expect(pdfPages(one.buffer)).toBe(1);
         // Its picture is deflated: left raw, a page of A4 at twice its size is 10.7 MB.
@@ -1384,7 +1384,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Page 1 of 2. Bar 1, beat 2: E, held 4 beats.');
         await expect(page.locator('#stave-page-label')).toHaveText('Page 1 of 2');
         await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
-        const two = await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click());
+        const two = await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF' }).click());
         expect(pdfPages(two.buffer)).toBe(2);
         expect(two.buffer.length, 'two pages are not megabytes of raw pixels').toBeLessThan(2_000_000);
         await expect(said(page)).toHaveText('The board is saved as a PDF of 2 pages.');
@@ -1398,7 +1398,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await expect(said(page)).toHaveText('Page 2 of 2. Bar 25, beat 2: a rest.');
     });
 
-    test('Download PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
+    test('Make a PDF is A4: printed at Actual size, each page of a score is 210 x 297 mm, both pages of a two-page score, with the whole page of music on it', {
         tag: ['@KD101', '@C11'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
@@ -1406,7 +1406,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         const drawn = { width: 1588, height: 2246 };
         await startMaking(page);
         await pitchKey(page, 'C').click();
-        const one = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        const one = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF' }).click())).buffer);
         expect(one, 'a score of one page').toHaveLength(1);
         expectA4Sheet(one[0], drawn, 'a one-page score');
         // Then 24 notes of 4 beats: 97 beats with the C, past the 96 of a page of 4/4.
@@ -1414,7 +1414,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await stave(page).focus();
         for (let i = 0; i < 24; i++) await page.keyboard.press('e');
         await expect(page.locator('#stave-page-label')).toHaveText('Page 2 of 2');
-        const two = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Download PDF' }).click())).buffer);
+        const two = await readPapers((await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF' }).click())).buffer);
         expect(two, 'a score of two pages').toHaveLength(2);
         two.forEach((paper, i) => expectA4Sheet(paper, drawn, `page ${i + 1} of a two-page score`));
     });
@@ -1423,7 +1423,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         const maker = page.locator('#stave-maker');
         expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
-            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', '➜ Make my video', 'Download PDF', 'Practise the rhythm', 'Practise the pitch']);
+            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', 'Practise the rhythm', 'Practise the pitch', 'Make my video', 'Make a PDF', 'Use in Ensemble']);
         for (const name of ['Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
         await expect(maker.getByRole('combobox')).toHaveCount(2);
         for (const name of NOTE_LENGTHS) await expect(lengths(page).getByRole('radio', { name, exact: true })).toBeVisible();
@@ -1448,20 +1448,104 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
             expect(box.x + box.width, `${what}: in the window`).toBeLessThanOrEqual(1280);
             expect(box.y, `${what}: below the top`).toBeGreaterThanOrEqual(0);
         }
-        // The two ways to practise share one row, the rhythm first, each a full touch target: a second row of buttons
-        // would push the last of them under the foot of the panel's frame.
-        const [rhythm, pitch] = await Promise.all(['Practise the rhythm', 'Practise the pitch'].map(async (name) => (await maker.getByRole('button', { name, exact: true }).boundingBox())!));
-        expect(Math.abs(rhythm.y - pitch.y), 'the two practice buttons on one row').toBeLessThanOrEqual(0.5);
-        expect(rhythm.x + rhythm.width, 'the rhythm first, the pitch beside it').toBeLessThanOrEqual(pitch.x);
-        for (const b of [rhythm, pitch]) expect(Math.min(b.width, b.height), 'each practice button at least 44 px each way').toBeGreaterThanOrEqual(44);
+        // What the tune is for is one row of tiles (the test after this one): a second row of buttons would push the last
+        // of them under the foot of the panel's frame.
         expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
         // The board is drawn as wide as its frame: none of the stave is off to the side.
         expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(0);
-        for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-go, .stave-pdf, .stave-panel label > span').all(), page.locator('#stave-hint')]) {
+        for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-panel label > span').all(), page.locator('#stave-hint')]) {
             const { fg, bg } = await colours(t);
             const ratio = contrastRatio(parseColour(fg), parseColour(bg) as Rgba);
             expect(ratio, `${(await t.textContent())?.trim()}: its text can be read (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
         }
+    });
+});
+
+// What the tune is for (the owner, 28 December 2026: ordered and laid out by what each does and where it comes in the
+// app; pictures before words; and of "the rhythm", "the pitch": no). Five picture tiles under a line, in the order the
+// work goes and in three groups: practise it (its rhythm, its pitches), make it (its video, its printed page), use it
+// in a piece. Each is a picture and one word, as the page's other tools are.
+test.describe('Notation Create: what the tune is for @notation-make', () => {
+    const TILES = [
+        { id: 'btn-stave-practise', name: 'Practise the rhythm', word: 'Rhythm', group: 'Practise', picture: /\/rhythm[^/]*\.png$/ },
+        { id: 'btn-stave-pitch', name: 'Practise the pitch', word: 'Pitch', group: 'Practise', picture: /\/pitch[^/]*\.png$/ },
+        { id: 'btn-stave-video', name: 'Make my video', word: 'Video', group: 'Make', picture: /^#pi-film$/ },
+        { id: 'btn-stave-pdf', name: 'Make a PDF', word: 'PDF', group: 'Make', picture: /^#pi-pdf$/ },
+        { id: 'btn-stave-ensemble', name: 'Use in Ensemble', word: 'Ensemble', group: 'Use in a piece', picture: /^#pi-ensemble$/ },
+    ] as const;
+
+    for (const [width, height, lines] of [[1280, 720, 1], [1024, 768, 1], [390, 800, 1], [360, 740, 1], [320, 640, 2]] as const) {
+        test(`at ${width} x ${height}: five picture tiles in the order the work goes, in three groups with a line between, ${lines === 1 ? 'on one line' : 'on two lines'}; each a picture and one word, a full touch target, with its whole name for a reader and under the pointer`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await startMaking(page);
+            const uses = page.locator('.stave-uses');
+            await expect(uses).toHaveRole('group');
+            await expect(uses).toHaveAccessibleName('What to do with the tune');
+            await uses.scrollIntoViewIfNeeded();
+            const seen = await uses.evaluate(async (root) => {
+                const box = (e: Element) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+                await Promise.all([...root.querySelectorAll('img')].map((i) => i.decode().catch(() => undefined)));
+                const panel = root.closest('.stave-panel')!;
+                return {
+                    line: getComputedStyle(root).borderTopWidth, panel: box(panel), ground: getComputedStyle(panel).backgroundColor, root: box(root),
+                    tiles: [...root.querySelectorAll('button')].map((b) => {
+                        const pic = b.querySelector('.pi')!, word = b.querySelector('.rail-lbl')!, use = pic.querySelector('use')?.getAttribute('href');
+                        return {
+                            id: b.id, name: b.getAttribute('aria-label'), title: b.title, word: word.textContent, group: b.parentElement!.getAttribute('aria-label'), groupRole: b.parentElement!.getAttribute('role'),
+                            box: box(b), pic: box(pic), wordBox: box(word), tile: getComputedStyle(b).backgroundColor, ink: getComputedStyle(word).color,
+                            picture: pic instanceof HTMLImageElement ? new URL(pic.src).pathname : use!,
+                            drawn: pic instanceof HTMLImageElement ? pic.complete && pic.naturalWidth > 0 : !!document.querySelector(use!),
+                        };
+                    }),
+                };
+            });
+            expect(seen.tiles.map(({ id, name, title, word, group, groupRole }) => ({ id, name, title, word, group, groupRole })))
+                .toEqual(TILES.map(({ id, name, word, group }) => ({ id, name, title: name, word, group, groupRole: 'group' })));
+            expect(seen.line, 'a line parts them from the writing of the tune').toBe('2px');
+            seen.tiles.forEach((t, i) => {
+                expect(t.picture, `${t.word}: its picture`).toMatch(TILES[i].picture);
+                expect(t.drawn, `${t.word}: the picture is there to be drawn`).toBe(true);
+                expect(Math.round(Math.min(t.box.width, t.box.height) * 10) / 10, `${t.word}: a full touch target`).toBeGreaterThanOrEqual(44);
+                expect(Math.min(t.pic.width, t.pic.height), `${t.word}: a picture large enough to read`).toBeGreaterThanOrEqual(28);
+                expect(t.pic.left >= t.box.left && t.pic.right <= t.box.right && t.pic.top >= t.box.top && t.pic.bottom <= t.box.bottom, `${t.word}: the picture inside its tile`).toBe(true);
+                expect(t.wordBox.top, `${t.word}: its word under its tile`).toBeGreaterThanOrEqual(t.box.bottom);
+                expect(Math.abs((t.wordBox.left + t.wordBox.right) / 2 - (t.box.left + t.box.right) / 2), `${t.word}: its word under its middle`).toBeLessThanOrEqual(1);
+                expect(t.wordBox.left >= seen.panel.left && t.wordBox.right <= seen.panel.right, `${t.word}: its word inside the panel`).toBe(true);
+                expect(t.wordBox.bottom, `${t.word}: its word inside the row`).toBeLessThanOrEqual(seen.root.bottom + 0.5);
+                expect(contrastRatio(parseColour(t.ink), parseColour(seen.ground) as Rgba), `${t.word}: its word can be read on the panel`).toBeGreaterThanOrEqual(4.5);
+                // The video's tile is yellow, as the way on is everywhere; the others are the page's lavender.
+                expect(t.tile, `${t.word}: its tile's colour`).toBe(t.id === 'btn-stave-video' ? 'rgb(255, 228, 92)' : 'rgb(199, 195, 255)');
+            });
+            // In reading order they are in the page's order, and no word runs into the next on its line.
+            const rows = [...new Set(seen.tiles.map((t) => Math.round(t.box.top)))];
+            expect(rows, 'the lines they take').toHaveLength(lines);
+            const read = [...seen.tiles].sort((a, b) => Math.round(a.box.top) - Math.round(b.box.top) || a.box.left - b.box.left);
+            expect(read.map((t) => t.id), 'read across and down, the order the work goes').toEqual(TILES.map((t) => t.id));
+            for (let i = 1; i < read.length; i++) {
+                if (Math.round(read[i].box.top) !== Math.round(read[i - 1].box.top)) continue;
+                expect(read[i].wordBox.left, `${read[i].word}: its word clear of ${read[i - 1].word}'s`).toBeGreaterThanOrEqual(read[i - 1].wordBox.right + 2);
+                // A group is parted from the one before it by more than its own tiles are from each other: a line stands between.
+                const gap = read[i].box.left - read[i - 1].box.right;
+                if (read[i].group === read[i - 1].group) expect(gap, `${read[i - 1].word} and ${read[i].word}: side by side`).toBeLessThanOrEqual(8);
+                else expect(gap, `${read[i - 1].word} | ${read[i].word}: a line between the groups`).toBeGreaterThanOrEqual(14);
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing wider than the window').toBeLessThanOrEqual(0);
+        });
+    }
+
+    test('each tile does what its name says: the rhythm and the pitch open here, the PDF is made, and the video opens', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
+        await page.getByRole('button', { name: 'Practise the rhythm', exact: true }).click();
+        await expect(page.locator('#rhythm-practice')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Practise the pitch', exact: true }).click();
+        await expect(page.locator('#pitch-practice')).toBeVisible();
+        await page.keyboard.press('Escape');
+        const pdf = await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF', exact: true }).click());
+        expect(pdf.name).toMatch(/\.pdf$/);
+        await page.getByRole('button', { name: 'Make my video', exact: true }).click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
     });
 });
 

@@ -108,10 +108,10 @@ const SEE_SONG: Place = {
 
 /** How a board is begun on each Create page, said under its heading. */
 const helperOf = (set: ResourceSet): string => (set.id === 'notation'
-    ? 'Write your tune on the stave, then press Make my video.'
+    ? 'Write your tune on the stave, then press Video.'
     : set.timing === 'held'
-        ? 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Make my video.'
-        : 'Press a card to put it in the next empty slot, then press Make my video.');
+        ? 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Video.'
+        : 'Press a card to put it in the next empty slot, then press Video.');
 
 /**
  * The place of the version of the app an address names: `variant` is the <id> of /resource-creator-<id>/, or null for

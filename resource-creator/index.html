@@ -1853,7 +1853,14 @@
         .make-pages-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px;
             background: var(--pt-lav); border-radius: 9px; box-shadow: var(--pt-shadow); }
         .make-pages-ico .pi { width: 24px; height: 24px; }
-        .make-pages > #btn-make-video { flex: none; margin-left: auto; min-height: 44px; }
+        /* What the board is for, at the strip's end. Under 900 px, where the strip's parts take a line each as they need
+           one, the two take a line of their own when they do not fit beside the pages; on a phone, where a button is as
+           wide as what holds it, a line each. */
+        .make-pages > .make-pages-go { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; margin-left: auto; }
+        .make-pages-go > .button { flex: none; min-height: 44px; margin: 0; white-space: nowrap; }
+        @media (max-width: 600px) {
+            .make-pages > .make-pages-go { flex: 1 1 100%; }
+        }
         /* The note's length at the strip's start, where the bar has no room for it. */
         .make-pages > .make-field { flex: none; }
         /* From 900 px the ways between pages stand in the strip's middle, under the tray's cards, as drawn: the part
@@ -1864,7 +1871,20 @@
             .make-pages { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
             .make-pages > .make-field { grid-column: 1; justify-self: start; }
             .make-pages > .make-pages-turn { grid-column: 2; }
-            .make-pages > #btn-make-video { grid-column: 3; justify-self: end; margin-left: 0; }
+            .make-pages > .make-pages-go { grid-column: 3; justify-self: end; flex-wrap: nowrap; margin-left: 0; }
+        }
+        /* The strip's end holds two buttons, and the page under it is not to be made shorter for them: where the strip
+           has not the room for every word on one line, the pages' words give way, each button keeping its picture, its
+           name for a reader and its name under the pointer. First the two ways between pages; then, in a narrower window
+           still, Add page. (By the window's width, taken for the narrowest the strip is at that width, which is the
+           window's less 262 px, in a short window with the side tools in two columns; each word goes while the strip
+           still has 30 px to spare with it, since another browser's letters are a little wider.) Under 900 px the strip
+           takes more lines instead, as it did. */
+        @media (min-width: 900px) and (max-width: 1109px) {
+            .make-pages-pager .make-pages-word { display: none; }
+        }
+        @media (min-width: 900px) and (max-width: 959px) {
+            #make-add-page .make-pages-word { display: none; }
         }
 
         /* The side tools in one column, as drawn, where the nine of them fit in it at a full touch size (44 px) with
@@ -2015,8 +2035,17 @@
         .stave-go:disabled { opacity: 0.6; cursor: progress; }
         .stave-pdf { min-height: 44px; font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 2px solid #8f89ee; border-radius: 12px; cursor: pointer; }
         .stave-pdf:disabled { opacity: 0.6; cursor: progress; }
-        .stave-practise { flex-wrap: nowrap; gap: 8px; }
-        .stave-practise .stave-pdf { flex: 1 1 0; min-width: 0; padding: 0 .3rem; white-space: nowrap; }
+        /* What the tune is for: picture tiles in one row, in three groups with a line between them, under a line that
+           parts them from the writing of the tune. The tiles are the page's own (.rail-btn: a picture card, its word under
+           it), at a full touch size; the video's is yellow, as the way on is everywhere. In the narrowest windows the
+           last group takes a second line. */
+        .stave-uses { --cap-fs: 0.72rem; --cap-gap: 4px; --cap-spill: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 7px; padding-top: 12px; border-top: 2px solid #5753c6; }
+        .stave-uses .rail-btn { --card: 44px; --pic: 32px; }
+        .stave-use { display: flex; gap: 6px; }
+        .stave-use + .stave-use { padding-left: 7px; border-left: 2px solid #5753c6; }
+        .stave-uses .rail-btn.is-go { background: var(--pt-go); }
+        .stave-uses .rail-btn.is-go:hover:not(:disabled) { background: var(--pt-go-h); }
+        .stave-uses .rail-btn:disabled { cursor: progress; }
         /* Practise the rhythm and Practise the pitch: the tune over the stave, in the app's own colours. In the rhythm
            each beat is named in words (Strike, Hold, Rest) as well as drawn: a held beat dashed, a rest on the darker
            ground, the beat heard ringed. In the pitch each note is its bell, named by the bell's own word, with its pitch
@@ -3332,6 +3361,7 @@
 <symbol id="pi-check" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 33l14 14 26-30" stroke="#1b1740" stroke-width="13"/><path d="M12 33l14 14 26-30" stroke="#009e73" stroke-width="6.6"/></g></symbol>
 <symbol id="pi-out" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M36 8h16a5 5 0 0 1 5 5v38a5 5 0 0 1-5 5H36z" fill="#c7c3ff"/><path d="M46 25H26V14L6 32l20 18V39h20z" fill="#56b4e9"/></g></symbol>
 <symbol id="pi-resources" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 37V31a19 19 0 0 1 38 0v6" stroke-width="4.4"/><rect x="7" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><rect x="44" y="34" width="13" height="21" rx="5.5" fill="#56b4e9"/><path d="M26 45l5 5 9-12" stroke="#1b1740" stroke-width="7.4"/><path d="M26 45l5 5 9-12" stroke="#009e73" stroke-width="3.8"/></g></symbol>
+<symbol id="pi-ensemble" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="19" r="7" fill="#56b4e9"/><path d="M3 49v-5a12 12 0 0 1 24 0v5z" fill="#56b4e9"/><circle cx="49" cy="19" r="7" fill="#009e73"/><path d="M37 49v-5a12 12 0 0 1 24 0v5z" fill="#009e73"/><circle cx="32" cy="27" r="8.5" fill="#e69f00"/><path d="M15 59v-7a17 17 0 0 1 34 0v7z" fill="#e69f00"/></g></symbol>
 <symbol id="pi-shape-locked" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#009e73"/><path d="M40 34v-5a6 6 0 0 1 12 0v5"/></g></symbol>
 <symbol id="pi-shape-free" viewBox="0 0 64 64"><g fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="42" height="33" rx="5" fill="#fff"/><path d="M9 35l12-12 9 9 5-5 8 8"/><circle cx="17" cy="18" r="3.6" fill="#e69f00"/><rect x="34" y="34" width="24" height="21" rx="4" fill="#e69f00"/><path d="M40 34v-5a6 6 0 0 1 11-3"/></g></symbol>
 </svg>
@@ -3461,12 +3491,16 @@
                 Press a card on the board to choose it; Delete takes it off. Add page starts another page.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Video</strong>
                 Makes the video with its sound. On the video, Audio changes the sound, the tempo, the count-in and the steady beat (and the key, for bells and hand signs); Style changes how it looks; Back returns to the board.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Keep it</strong>
                 Full Video and Backing Video download the video. Save all keeps the board with its sound, to open again with Load. PDF saves the board as a file to print.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #8f89ee; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #8f89ee; font-size: 0.9rem;">5. Ensemble</strong>
+                Puts a copy of the board's music on the Ensemble page, as one group's part in a piece with other boards. The board here is not changed, and changing it later changes no piece.
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
@@ -3486,12 +3520,16 @@
                 Time sets how many beats are in a bar. Key sets the tune's key, which is where do is. With Bell colours on, each note takes the colour of its place in that key. Show the pitch writes each note's pitch under it.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Make my video</strong>
-                Makes the video with its sound: the tune as its sheet, each beat's box lit in turn. On the video, Style can show it in lanes instead; Audio changes the sound, the tempo, the count-in and the steady beat; Back returns to the stave.
+                <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Rhythm, Pitch</strong>
+                Rhythm shows the tune's rhythm beat by beat and plays it. Pitch shows its pitches in order, as bells, and plays them. Both stay on this page.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Use it</strong>
-                Practise the rhythm shows the tune's rhythm beat by beat and plays it. Practise the pitch shows its pitches in order, as bells, and plays them. Download PDF saves the tune as a file to print. Full Video and Backing Video download the video. Save all keeps the tune, to open again with Load.
+                <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Video, PDF</strong>
+                Video makes the video with its sound: the tune as its sheet, each beat's box lit in turn. On the video, Style can show it in lanes instead; Audio changes the sound, the tempo, the count-in and the steady beat; Full Video and Backing Video download it; Back returns to the stave. PDF saves the tune as a file to print. Save all keeps the tune, to open again with Load.
+            </div>
+            <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #8f89ee; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <strong style="display: block; margin-bottom: 5px; color: #8f89ee; font-size: 0.9rem;">5. Ensemble</strong>
+                Puts a copy of the tune on the Ensemble page, as one group's part in a piece with other boards. The tune here is not changed, and changing it later changes no piece.
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
@@ -3646,9 +3684,15 @@
                             <button id="make-next" class="make-pages-btn" type="button" title="Next page" aria-label="Next page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-next"/></svg></span><span class="make-pages-word">Next pg</span></button>
                         </span>
                         <span class="make-pages-line" aria-hidden="true"></span>
-                        <button id="make-add-page" class="make-pages-btn" type="button" title="Add a blank page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span>Add page</span></button>
+                        <button id="make-add-page" class="make-pages-btn" type="button" title="Add a blank page" aria-label="Add page"><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-add"/></svg></span><span class="make-pages-word">Add page</span></button>
                     </div>
-                    <button id="btn-make-video" class="button" type="button"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-next"/></svg><span class="tile-label">Make my video</span></button>
+                    <!-- What the board is for, at the strip's end, in the order the work goes, with the pictures Notation's
+                         page has for the same two things and one word each: its video, then a part of a piece on the
+                         Ensemble page (a copy of its music: src/workspace/send-board.ts). -->
+                    <span class="make-pages-go" role="group" aria-label="What to do with the board">
+                        <button id="btn-make-video" class="button" type="button" title="Make my video" aria-label="Make my video"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg><span class="tile-label">Video</span></button>
+                        <button id="btn-make-ensemble" class="button secondary" type="button" title="Use in Ensemble" aria-label="Use in Ensemble" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-ensemble"/></svg><span class="tile-label">Ensemble</span></button>
+                    </span>
                     <!-- What the page says that has nothing else to show for it (a refusal, a fault), in sight under the
                          strip, over the head of the board, until the next press or key (tellMake in index.tsx). It is read
                          out from #resource-live, so it is hidden from a reader here; a press goes through it. -->
@@ -3698,13 +3742,25 @@
                         </div>
                         <label class="stave-row stave-switch" for="stave-colours"><input type="checkbox" id="stave-colours" role="switch"><span>Bell colours</span></label>
                         <label class="stave-row stave-check" for="stave-names"><input type="checkbox" id="stave-names" checked><span>Show the pitch</span></label>
-                        <button id="btn-stave-video" type="button" class="stave-go">➜ Make my video</button>
-                        <button id="btn-stave-pdf" type="button" class="stave-pdf">Download PDF</button>
-                        <!-- One row for the two practice views, read across as a sentence, so the panel is no taller for the second. -->
-                        <div class="stave-row stave-practise" role="group" aria-labelledby="stave-practise-word">
-                            <span id="stave-practise-word">Practise</span>
-                            <button id="btn-stave-practise" type="button" class="stave-pdf" aria-haspopup="dialog" aria-label="Practise the rhythm">the rhythm</button>
-                            <button id="btn-stave-pitch" type="button" class="stave-pdf" aria-haspopup="dialog" aria-label="Practise the pitch">the pitch</button>
+                        <!-- What the tune is for, parted from the writing of it by a line: picture tiles, as the page's other
+                             tools are, a picture and one word (the owner, 28 December 2026: pictures before words, and no
+                             "the rhythm", "the pitch"). They stand in the order the work goes, in three groups by what they
+                             do (the owner, the same day: ordered and laid out by what each does and where it comes in the
+                             app): practise it here, as its rhythm and as its pitches; make its video and its printed page;
+                             use it in a piece on the Ensemble page (src/workspace/send-board.ts). Rhythm and Pitch carry
+                             their sections' own pictures. For a reader, and under the pointer, each has its whole name. -->
+                        <div class="stave-uses" role="group" aria-label="What to do with the tune">
+                            <span class="stave-use" role="group" aria-label="Practise">
+                                <button id="btn-stave-practise" type="button" class="rail-btn" title="Practise the rhythm" aria-label="Practise the rhythm" aria-haspopup="dialog"><span class="rail-ico"><img class="pi" src="/src/hub/icons/rhythm.png" alt="" draggable="false"></span><span class="rail-lbl">Rhythm</span></button>
+                                <button id="btn-stave-pitch" type="button" class="rail-btn" title="Practise the pitch" aria-label="Practise the pitch" aria-haspopup="dialog"><span class="rail-ico"><img class="pi" src="/src/hub/icons/pitch.png" alt="" draggable="false"></span><span class="rail-lbl">Pitch</span></button>
+                            </span>
+                            <span class="stave-use" role="group" aria-label="Make">
+                                <button id="btn-stave-video" type="button" class="rail-btn is-go" title="Make my video" aria-label="Make my video"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-film"/></svg></span><span class="rail-lbl">Video</span></button>
+                                <button id="btn-stave-pdf" type="button" class="rail-btn" title="Make a PDF" aria-label="Make a PDF"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-pdf"/></svg></span><span class="rail-lbl">PDF</span></button>
+                            </span>
+                            <span class="stave-use" role="group" aria-label="Use in a piece">
+                                <button id="btn-stave-ensemble" type="button" class="rail-btn" title="Use in Ensemble" aria-label="Use in Ensemble"><span class="rail-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-ensemble"/></svg></span><span class="rail-lbl">Ensemble</span></button>
+                            </span>
                         </div>
                         <p id="stave-kbd" class="stave-kbd"><b>Keys:</b> <b>1 2 3 4</b> choose a note's length in beats · C D E F G A B write a pitch (Shift+C for high C) · <b>R</b> a rest · <b>← →</b> move between boxes · <b>↑ ↓</b> move a note a step · <b>Delete</b> clears a box · <b>Ctrl+Z</b> undo.</p>
                     </div>

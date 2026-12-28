@@ -1938,11 +1938,78 @@ says so as the board is added. On a tune written on the stave there are none to 
 - The piece kept on the device is written whole at every change. For eight long parts that is some hundreds of
   thousands of characters; it was not timed on a slow tablet.
 - A phone's bar wraps to a third line with the three buttons, and the lanes start that much lower.
-- The first screen's heading still says "Start with a saved board", over a button that opens a piece.
+- The first screen's heading said "Start with a saved board", over a button that opens a piece. (It is "Start a
+  piece" since the second part.)
 
 **What it is not yet**
-- "Use in Ensemble" on the Create pages, and a part opened where it was made and brought up to date when a teacher
-  asks: the rest of this stage.
+- A part opened where it was made and brought up to date when a teacher asks: the rest of this stage. ("Use in
+  Ensemble" is the next section.)
+- The videos and printed parts: stage 4.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").
+
+## Ensemble, stage 3, second part: a board sent straight to a piece, and what a board is for (28 December 2026; a draft PR)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**The same thing as a saved board, by a shorter road.** A part has always been a copy of a board's music, read from
+the board's saved file. "Use in Ensemble" makes that copy without the file: the Create page times the board as it
+would for its video and hands over the music alone (`src/workspace/send-board.ts`). Nothing new is said about a
+part: where it came from, what it was called, and the digest that tells this copy from the board as it is now are
+what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved and
+added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a tune.
+
+**Why it waits in the browser's storage.** The brief rules out the address ("never put phrase data, media or
+private asset identifiers in a public URL"). Between two pages of one site that leaves the browser's own storage or
+a message to an open window. A message needs the other page to be open and listening, and a teacher's first board
+has no Ensemble page yet. So the music is written under one name, and the Ensemble page takes it as it opens, once,
+and takes it off the device whether or not it could be used. What it reads is text it did not write: it is checked
+as a file is (`src/teach/board-sent.ts`), and nothing in it is trusted.
+
+**Why a tab of its own, and one tab.** The board being made is not saved anywhere, so the Create page must stay as
+it is: leaving it would lose the board. The Ensemble page opens beside it, under one name, so the second board goes
+to the tab the first opened and a class's piece does not end up spread over five tabs. All of it is done inside the
+press: a browser opens a tab for a press, and may refuse one that comes a moment after.
+
+**One slot, not a queue.** A second board sent before the first is taken replaces it. The first is taken as the tab
+loads, which is at once; a queue would be for a case that needs a stopped tab and two presses, and would have to be
+kept in order across pages.
+
+**What a board is for: the order, the groups and the pictures.** The owner's three sentences decided it, in the
+order they came. First, order and layout by what each does and where it comes in the app: practise the tune, make
+it, use it with others. That is the order a class meets a tune in, a part at a time, then whole, then together; and
+it is one order on every Create page. Second, no "the rhythm", "the pitch": a button is named by the thing alone.
+Third, pictures before words, which is what the app is for. So the rows of words became the page's own picture
+tiles: the same card, shadow and press as its other tools, a picture and one word. The groups are kept apart by a
+line and not by a word.
+
+**The whole name is still there.** A tile's one word is not its name. To a screen reader, and under the pointer,
+each is the sentence it was: "Practise the rhythm", "Make my video", "Use in Ensemble". The word on the tile is in
+that name, so what is seen and what is said to a voice control agree.
+
+**The strip's end, and the page under it.** A second button at the end of the strip under the cards would have
+given the strip a second line at a tablet's width and taken 48 px from the page, which the page was laid out to
+keep. The strip's words were measured at 78 window sizes: the narrowest the strip is, is its window's width less
+262 px. The words of the ways between pages give way first, then Add page's, each while the strip still has 30 px to
+spare, since letters are a little wider in other browsers. Nothing is hidden that has no picture.
+
+**Pictures that are stand-ins.** Rhythm and Pitch use their sections' pictures: one picture for rhythm and one for
+pitch wherever they are met. The video's is the clapperboard already in the app's set. Ensemble had none, so one
+was drawn in the set's own manner: three players, in the colours of a round's three voices. The owner has the list
+of what still needs a picture of its own.
+
+**Not as tidy as it could be**
+- The storage is the same browser's on the same device. A board made on another device comes by its saved file.
+- The Ensemble tab loads again for each board. The piece is kept, so it is as it was; its steps of Undo before that
+  are gone.
+- Two tabs of the Ensemble page still share one kept piece (the first part's limit), and a tab not opened by the
+  button does not hear of a board sent.
+- The Ensemble page itself is still words: its bar has no pictures. That is the next thing to change, with the
+  pictures the app has and the ones on the owner's list.
+
+**What it is not yet**
+- A part opened where it was made, changed, and brought up to date in the piece when a teacher asks: the last part
+  of this stage.
 - The videos and printed parts: stage 4.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").

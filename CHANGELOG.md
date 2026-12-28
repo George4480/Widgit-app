@@ -4,6 +4,69 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 3, second part: a board goes straight from Create to a piece; and what a board is for is shown as pictures, in the order the work goes
+
+**Where this comes from:** the owner's brief of 28 December ("Use in Ensemble" on the Rhythm, Pitch and Notation
+Create pages, a copy that changes nothing where it came from), and three things the owner said of its buttons the
+same day: order and lay them out by what each does and where it comes in the app; no "the rhythm", "the pitch"; and
+pictures before words.
+
+**A board goes straight to a piece**
+- **Ensemble**, on every Create page: at the end of the strip under the cards, and among the tiles under Notation's
+  stave. One press puts a copy of the board's music on the Ensemble page, which opens beside the Create page in a tab
+  of its own (the same tab however many boards are sent). There it is one part: of a new piece, or added to the piece
+  on show, as one step that Undo takes back.
+- **A copy, and no more.** The board is not changed, saved or left. Changing it later changes no piece. What goes is
+  the music the board's own saved file holds: a part sent and the same board saved and added by hand are the same
+  music, and are known as the same board.
+- **A saved board's file is still the way in** for a board made on another device: the copy waits in this browser's
+  own storage, and only the Ensemble page in the same browser can take it.
+- **Said, never guessed.** An empty board or stave says so and opens nothing. A browser that stops the tab says so,
+  and the board waits for the Ensemble page to be opened by hand. A device that keeps nothing says so, with what to
+  do instead. On the Ensemble page a board that cannot be used, a piece that is full, or text that is no board is
+  refused in words, and is not tried again each time the page opens. Pictures of a teacher's own on the board are no
+  part of its music: how many did not come is said.
+
+**What a board is for, the same on every Create page: pictures, in the order the work goes**
+- **Notation:** five picture tiles under a line, where four rows of words were: Rhythm, Pitch | Video, PDF |
+  Ensemble. Practise it, make it, use it in a piece. Each is a picture and one word, a full touch target; for a
+  screen reader and under the pointer each keeps its whole name. The panel is 79 px shorter for it: in a 1024 x 768
+  window it no longer scrolls (it scrolled by 32 px, with the foot of its list of keys cut off).
+- **Cards (Rhythm, Pitch):** at the strip's end, Video and then Ensemble, with the same two pictures.
+- **The page under the strip is no shorter for the second button.** Where the strip has not the room, the words of
+  Prev pg and Next pg give way (under 1110 px), then Add page's (under 960 px); each keeps its picture and its name.
+- **Renamed.** "Make my video" is "Video" on its button and in the line under a Create page's heading ("then press
+  Video"); to a reader it is still "Make my video". Notation's "Download PDF" is "PDF", and "Make a PDF" to a reader.
+  "Practise the rhythm" and "Practise the pitch" are "Rhythm" and "Pitch", with their names unchanged for a reader.
+- **Pictures.** Rhythm and Pitch carry their sections' own pictures. Video is the clapperboard the app already had
+  (it was an arrow). Ensemble is new, drawn here: three players. The clapperboard and the players are stand-ins
+  until the owner's own pictures replace them; each is one line to change.
+- **The guides** (Help) list the steps in the new order, by the new words.
+- **The Ensemble page's first screen** is headed "Start a piece" (it was "Start with a saved board"), and for a
+  teacher with no board says "Make one, and press Ensemble there".
+
+**Not as tidy as it could be**
+- The board waits in the browser's storage, so it reaches only the Ensemble page of the same browser on the same
+  device, and not a private window that keeps its storage apart.
+- The Ensemble tab is loaded again for each board sent: the piece is as it was, but its earlier steps of Undo are
+  gone. An Ensemble page open in some other tab does not hear of the board until it is loaded again.
+- Under 1280 px the ways between pages stand left of the strip's middle, by up to 64 px: its end holds two buttons.
+- Rhythm's and Pitch's tiles carry a place's picture for a thing done here. They are the app's pictures for rhythm
+  and for pitch; a picture of practising would say more.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `make-layout.spec.ts`, the strip as drawn | the ways between pages in the strip's middle at 1280 px; Make my video at its end | in the middle from 1440 px and at 1280 x 800, against the end at 1280 x 720; Make my video then Use in Ensemble at the end | a second button at the strip's end |
+| `make-layout.spec.ts`, the strip on a phone | Make my video the strip's last line | Make my video, then Use in Ensemble under it, each as wide as the strip | the same |
+| `rhythm-make.spec.ts`, the first page | the strip ends with Make my video; `#make-pages > #btn-make-video` | it ends with Make my video and Use in Ensemble; the button is inside the strip's last group | the same |
+| `notation-make.spec.ts`, every control is named | "➜ Make my video", "Download PDF", then the two practice buttons | the two practice buttons, "Make my video", "Make a PDF", "Use in Ensemble" | the order the work goes; one more |
+| `notation-make.spec.ts`, eight places | a button named "Download PDF" | "Make a PDF" | renamed |
+| `notation-make.spec.ts`, the practice row | two buttons on one row, 44 px each way | checked with the other three in the new tests | they are tiles now |
+| `place.spec.ts`, `place.test.ts` | "…then press Make my video." | "…then press Video." | the button's word |
+| `ensemble.spec.ts`, eleven places | "Start with a saved board"; "No saved board yet? Make one, save it, and come back:" | "Start a piece"; "No board yet? Make one, and press Ensemble there:" | a board need not be saved first |
+
 ## Unreleased — Ensemble, stage 3, first part: a piece is saved as a file of its own, opens anywhere, and is kept on the device as it is changed
 
 **Where this comes from:** the owner's brief of 28 December, the third of its four stages ("direct transfer and

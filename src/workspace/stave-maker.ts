@@ -30,6 +30,7 @@ import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { openMade, type SetDoor } from './open-made';
 import { pitchPractice } from './pitch-practice';
 import { rhythmPractice } from './rhythm-practice';
+import { sendToEnsemble } from './send-board';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -124,6 +125,21 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         new MutationObserver(() => {
             if (view.style.display === 'none' && dialog.open) practice.close();
         }).observe(view, { attributes: true, attributeFilter: ['style'] });
+    }
+
+    // Use in Ensemble: the tune's music, sent to the Ensemble page as a part (send-board.ts), in the press itself.
+    const send = byId<HTMLButtonElement>('btn-stave-ensemble');
+    if (send) {
+        send.onclick = (e) => {
+            if (e.detail > 1) return;                                                           // the rest of a double click sends nothing more
+            try {
+                const board = music(editor.state.tune);
+                if (!board) { say('Write a note on the stave first.'); return; }
+                say(sendToEnsemble(board, 0));
+            } catch (error) {
+                say(error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.');
+            }
+        };
     }
 
     // Practise the pitch: the same tune's pitches without its rhythm, in the sound the tune's video is made with.
@@ -500,7 +516,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
 
     // The editing surface: the stave, and the controls that write on it or move about it. A key reaches the tune only
     // from there, or from nowhere (no control has the focus). Every other control keeps its keys to itself, in the
-    // maker as outside it: with the focus on Make my video, Download PDF or Practise the rhythm, a letter wrote a note
+    // maker as outside it: with the focus on Make my video, Make a PDF or Practise the rhythm, a letter wrote a note
     // and Delete took one away. (The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing
     // surface; unrelated controls must never alter the tune.")
     const surface: readonly HTMLElement[] = [frame, pagesRow, lengths, keys, back, on, rest];

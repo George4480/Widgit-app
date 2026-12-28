@@ -61,6 +61,7 @@ import { resourceSetFor } from '../teach/resource-sets';
 import { CARD_FILES } from '../workspace/card-art';
 import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
+import { SENT_KEY, readSent } from '../teach/board-sent';
 import {
     LOUDNESS, NAME_MOST, TIMES, TITLE_MOST, WHEN_WORDS, addPart, beatSaid, countInChoices, duplicatePart, endChoices, fromWords, kindWords, loudnessOf, movePart,
     placementWords, removePart, renamePart, sameLane, setBeat, setCountIn, setEnds, setEntry, setLoudness, setShown, setTempo, setTime, setTimes, setTitle, setTonic,
@@ -293,14 +294,14 @@ const save = el('button', { type: 'button', class: 'small', text: 'Save', 'aria-
 const fileBox = el('div', { class: 'ens-file', role: 'group', 'aria-label': 'This piece: new, open and save' }, fresh, openPiece, save);
 
 const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-h' },
-    el('h2', { id: 'ens-start-h', text: 'Start with a saved board' }),
+    el('h2', { id: 'ens-start-h', text: 'Start a piece' }),
     // What a board becomes here, and that a piece is not one board of each kind. The links to where boards are made
     // stood first, three in a row over "Add a board", and were read as the lanes themselves (the owner, 28 December
     // 2026: "What if you want more than one of these same ones in the lanes"). They come last now, under what they are.
     el('p', { class: 'ens-start-says', text: `Each board you add is one group's part, in a lane of its own. Add up to ${PARTS_MOST}, of any kind, and as many of one kind as you like: three rhythms and two tunes, say. The boards themselves are not changed.` }),
     el('div', { class: 'ens-start-do' }, addFirst, openFirst, example),
     toldAt('start'),
-    el('p', { class: 'ens-makers' }, el('span', { class: 'ens-makers-says', text: 'No saved board yet? Make one, save it, and come back:' }), ...(['rhythm', 'pitch', 'notation'] as const).map((s) => {
+    el('p', { class: 'ens-makers' }, el('span', { class: 'ens-makers-says', text: 'No board yet? Make one, and press Ensemble there:' }), ...(['rhythm', 'pitch', 'notation'] as const).map((s) => {
         const link = createOf(s);
         return el('a', { class: 'ens-button small', href: link.href, text: link.says });
     })),
@@ -1757,6 +1758,36 @@ if (import.meta.env.MODE === 'test') {
     keptOf = read.piece;
     loadPictures(read.piece);
     told = { where: 'file', text: `"${read.piece.title}" is here as it was left. It is kept on this device; Save puts it in a file.`, refused: false };
+})();
+
+/**
+ * A board sent from a Create page ("Use in Ensemble") is taken as a part, once: into the piece on show, or as the
+ * first part of a new one. It is a step, so Undo takes it out again. What waited is taken off the device whether or
+ * not it could be used, so a board that could not be is not offered again each time the page opens: why is told.
+ */
+(() => {
+    let text: string | null = null;
+    try {
+        text = localStorage.getItem(SENT_KEY);
+        if (text !== null) localStorage.removeItem(SENT_KEY);
+    } catch { /* storage refused: nothing was sent */ }
+    if (text === null) return;
+    const was = piece();
+    const where = was ? 'file' : 'start';
+    const read = readSent(text);
+    if (read.ok === false) { told = { where, text: `The board from Create was not added. ${read.why}`, refused: true }; return; }
+    if ((was?.parts.length ?? 0) >= PARTS_MOST) { told = { where, text: `The board from Create was not added: a piece has up to ${PARTS_MOST} parts. Take one out, and send it again.`, refused: true }; return; }
+    const edit = addPart(was, read.resource, { on: read.sent, pieceId });
+    if (edit.ok === false) { told = { where, text: `The board from Create was not added. ${edit.why}`, refused: true }; return; }
+    history.push(edit.arr);
+    at = history.length - 1;
+    loadPictures(edit.arr);
+    const name = edit.arr.parts[edit.arr.parts.length - 1].name;
+    const pictures = read.pictures === 0 ? '' : ` ${read.pictures === 1 ? 'Your own picture on it is' : `Your ${read.pictures} own pictures on it are`} not in the piece.`;
+    told = {
+        where: 'file', refused: false,
+        text: `"${name}" added from Create${was ? '' : ', in a new piece'}. It is a copy: changing the board changes nothing here.${edit.note ? ` ${edit.note}` : ''}${pictures}`,
+    };
 })();
 if (told) say(told.text);
 render();

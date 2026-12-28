@@ -211,7 +211,7 @@ test.describe('Ensemble: the empty page', () => {
     test('says what a piece is made of, links to where boards are made, and offers an example @smoke', async ({ page }) => {
         await open(page);
         await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
-        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
         // What a board becomes, and that a piece is not one of each kind: said before anything is pressed.
         await expect(page.locator('.ens-start-says')).toHaveText('Each board you add is one group\'s part, in a lane of its own. Add up to 8, of any kind, and as many of one kind as you like: three rhythms and two tunes, say. The boards themselves are not changed.');
         const makers = page.locator('.ens-makers a');
@@ -221,7 +221,7 @@ test.describe('Ensemble: the empty page', () => {
         await expect(page.getByRole('button', { name: 'See an example piece' })).toBeVisible();
         // The links to where boards are made come last, under words that say what they are: they are not what goes in
         // the lanes, and stood where they were read as that.
-        await expect(page.locator('.ens-makers-says')).toHaveText('No saved board yet? Make one, save it, and come back:');
+        await expect(page.locator('.ens-makers-says')).toHaveText('No board yet? Make one, and press Ensemble there:');
         const add = (await page.getByRole('button', { name: 'Add a board' }).boundingBox())!;
         const says = (await page.locator('.ens-makers-says').boundingBox())!;
         expect(add.y + add.height).toBeLessThanOrEqual(says.y);
@@ -1775,7 +1775,7 @@ test.describe('Ensemble: bringing saved boards in', () => {
         const undo = page.getByRole('button', { name: 'Undo' });
         for (let i = 0; i < 8; i++) await undo.click();
         await expect(heads(page)).toHaveCount(0);
-        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
         await expect(undo).toBeDisabled();
         // Redo is all there is to do with a piece that is not there: nothing that is for a piece is offered.
         await expect(page.getByRole('button', { name: 'Redo' })).toBeVisible();
@@ -2165,7 +2165,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         const undo = page.getByRole('button', { name: 'Undo' }), redo = page.getByRole('button', { name: 'Redo' });
         await undo.focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
         await expect(undo).toBeDisabled();
         await expect(undo).toBeFocused();
         await redo.focus();
@@ -2271,7 +2271,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         expect(await steps(page)).toEqual(before);
         // One Undo is the example itself.
         await page.getByRole('button', { name: 'Undo' }).click();
-        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
     });
 });
 
@@ -3513,7 +3513,7 @@ test.describe('Ensemble: a piece is kept', () => {
         await page.getByRole('button', { name: 'Undo' }).click();
         await page.reload();
         await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
-        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
         await expect(told(page)).toHaveCount(0);
     });
 
@@ -3523,7 +3523,7 @@ test.describe('Ensemble: a piece is kept', () => {
         await playButton(page).click();
         await expect(playButton(page)).toHaveText('Pause');
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
-        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
         await expect(heads(page)).toHaveCount(0);
         expect(await api(page, 'playing'), 'the piece is not left playing').toMatchObject({ playing: false });
         await expect(toldStart(page)).toHaveText('"Example piece" is put away. Undo brings it back.');
@@ -3540,7 +3540,7 @@ test.describe('Ensemble: a piece is kept', () => {
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
         await page.reload();
         await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
-        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
         await expect(told(page)).toHaveCount(0);
     });
 
@@ -3712,7 +3712,7 @@ test.describe('Ensemble: a piece is kept', () => {
         const later = fileOf((await piece(page))!, { format: 7 });
         await page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, later] as const);
         await open(page, true);
-        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
         await expect(heads(page)).toHaveCount(0);
         await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It was saved by a newer version of SeeSong (a piece file of kind 7; this version reads kind 1). Nothing of it was opened.');
         await expect(toldStart(page)).toHaveClass(/\brefused\b/);

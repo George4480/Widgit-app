@@ -2327,7 +2327,7 @@ hook, because a test machine cannot keep real taps steady:
 ## The Ensemble page
 
 One piece of several parts on a page of its own (`ensemble/`, `src/ensemble/`; `docs/cohesion.md`, "Ensemble, stage
-1", "Ensemble, stage 2" and "Ensemble, stage 3, first part"). Stage 1 is the layout and the timeline; stage 2 places
+1", "Ensemble, stage 2" and "Ensemble, stage 3", both parts). Stage 1 is the layout and the timeline; stage 2 places
 a part where it lies and plays the piece; stage 3's first part saves a piece, opens it and keeps it on the device.
 Nothing is made into a video yet, so nothing here tests that. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
 change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
@@ -2650,9 +2650,56 @@ page. 40 were caught at first by a failed expectation. One (the save key doing n
 that ran out of time waiting for a download: its check now counts the files given and fails on the count. One got
 through (the save key held down saving again at each repeat): a check was added, and catches it.
 
+**A board sent straight from a Create page (stage 3, second part).** `test/unit/board-sent.test.ts` (11 tests) is
+the rule for what waits on the device, with no page: a rhythm, bells with their key and a tune are read back as they
+were written; what is read makes the same part as the board's saved file, but for the file's name; and text that is
+not a board that was sent (not this kind of text, a newer kind, music that cannot be used, no time, too long) is
+refused in words with nothing of it taken.
+
+`test/e2e/ensemble-send.spec.ts` (9 browser tests; the first also runs in Firefox and WebKit), with two tabs of one
+browser, the second opened by the press as a teacher's is:
+- a board of rhythm cards: one press opens the Ensemble page with the board as the one part of a new piece; nothing
+  is left waiting; the Create page says what was done and its board is byte for byte as it was. Then the same board
+  is made into its video, saved with Save and added by hand: the two parts are the same music under the same digest;
+- the same for bells, in D with a note of two beats, and for a tune written on the stave: each is the music its own
+  saved file holds;
+- a second board, sent with a double click: sent once, to the tab already open, as one step that Undo takes back and
+  Redo brings back; the page loaded again by hand adds nothing more;
+- an empty board and an empty stave say so and open nothing; a browser that stops the tab is said, and the board is
+  there when the Ensemble page is opened by hand; a device that keeps nothing is said and no tab is opened;
+- a picture of the teacher's own on the board: counted on the Create page, and said on the Ensemble page;
+- on the Ensemble page by itself: three texts that are no usable board, each refused in its own words, taken off the
+  device and not said again; a piece of eight parts refuses a ninth and is as it was; two pictures said as two; when
+  it was sent kept with the part;
+- the cards' pages: the video's picture and Ensemble's at the strip's end, one word each, with their whole names.
+
+**What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for" (6
+tests): at 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the five tiles are in the order the work goes,
+in three named groups with a line between; each is a picture that is there to be drawn and one word under its
+middle, 44 px or more each way, with its whole name for a reader and under the pointer; the video's tile is yellow;
+no word runs into the next or out of the panel, and each can be read on it (4.5 to 1); one line of tiles, two at
+320 px. And each tile does what its name says. `test/e2e/make-layout.spec.ts` has the strip's end (the two buttons
+together at the end, in the middle where there is room and against the end where there is not, with the note's
+length in the strip) and one new test at eleven window sizes each side of the two widths where a word gives way,
+with the side tools in one column and in two: the word shown or not, the button's name, its name under the pointer
+and its picture kept, every button 44 px, nothing run into its neighbour, the strip one line with 25 px to spare.
+
+**Its deliberate faults, one at a time (41, and four more runs).** Seven in the rule for what waits, ten on the
+Create pages, eight on the Ensemble page, seven in the strip, nine in Notation's tiles. 39 were caught at first by
+a failed expectation. Two got through, and one of the 39 was also caught in a way that proves nothing:
+- the key not sent with bells got through, because the test's board was in C, the key a board is in when nothing
+  says. The board is now in D, and the fault is caught;
+- a button's own width on a phone got through: the page's buttons have that width already. The rule was taken out;
+- taking the part as no step of its own was caught by an expectation in one test and, in another, only by a press
+  on a button that could not be pressed running out of time. Both tests now look first that Undo can be pressed,
+  and run again every failure is an expectation.
+Of the four more runs, three were caught (those two, and the strip's end not taking a phone's width). The fourth,
+a limit on the width of the strip's end, got through: nothing reaches it, and it was taken out.
+
 **Not tested here:** video, which the page has not got. A real download folder, a real device's storage being full,
 two tabs at once, and a file carried to another machine are not tried: a second visit here is the same browser with
-its storage emptied. Firefox and WebKit run five of these tests
+its storage emptied. A browser's own pop-up blocker is not tried: the test puts a `window.open` that refuses in its
+place. A private window, whose storage is its own, is not tried. Firefox and WebKit run six of these tests
 in the pull request's checks and nowhere else. No person has used the page: nothing here says a teacher finds it
 plain, or that it reads across a room. Touch, a screen reader and a phone in the hand are untried.
 
